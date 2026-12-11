@@ -22,21 +22,24 @@ _Static_assert(FORECAST_MARK_NONE == TICK_NONE && FORECAST_MARK_TICK == TICK_SMA
                && FORECAST_MARK_LABEL == TICK_BIG, "forecast_span.h's marks are ChartTickKind");
 
 ChartDef forecast_grid_def_for(ForecastSpan span) {
-    ChartDef d = FORECAST_GRID_DEF;   // tick_w and the insets
+    ChartDef d = FORECAST_GRID_DEF;   // the insets
     d.num_slots = span.slots;
+    d.tick_w    = span.tick_w;
     d.bar_pad   = span.bar_pad;
     d.bar_w     = span.bar_w;
     return d;
 }
 
 void forecast_grid_fill_axis_span(ChartAxisSlot *slots, ForecastSpan span, time_t start,
-                                  int x0, int left, int right, bool large, bool skip_first) {
+                                  int32_t step_s, int x0, int left, int right, bool large,
+                                  bool skip_first) {
     const int pitch_q = forecast_span_pitch_q(span);
     int prev = -1;
     for (int i = 0; i < span.slots; ++i) {
         // emery: the slot's own wall-clock hour, so a daylight-saving change inside the window
-        // keeps the labels true (one slot per hour: bottom_view.h BOTTOM_VIEW_STEP_SECONDS).
-        const time_t t = start + (time_t)i * 3600;
+        // keeps the labels true (one slot per step: an hour, bottom_view.h
+        // BOTTOM_VIEW_STEP_SECONDS, on an hourly graph).
+        const time_t t = start + (time_t)i * step_s;
         const int hour = localtime(&t)->tm_hour;
         const int mark = forecast_span_mark(span, i, hour, prev);
         prev = hour;
@@ -47,6 +50,19 @@ void forecast_grid_fill_axis_span(ChartAxisSlot *slots, ForecastSpan span, time_
         if (forecast_span_label_fits(x0 + slot_x(pitch_q, i), label, large, left, right)) {
             snprintf(slots[i].label, sizeof(slots[i].label), "%d", label);
         }
+    }
+}
+
+void forecast_grid_fill_axis_days(ChartAxisSlot *slots, int n, time_t start) {
+    int prev_day = -1;
+    for (int i = 0; i < n; ++i) {
+        // emery: each step's own local date and hour, so a daylight-saving change keeps a big
+        // tick on every new day's first step.
+        const time_t t = start + (time_t)i * FORECAST_DAYS_STEP_S;
+        const struct tm *const tm = localtime(&t);
+        slots[i].label[0] = '\0';
+        slots[i].tick = (ChartTickKind)forecast_days_mark(i, tm->tm_hour, tm->tm_mday != prev_day);
+        prev_day = tm->tm_mday;
     }
 }
 

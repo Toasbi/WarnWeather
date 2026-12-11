@@ -1,0 +1,430 @@
+// Grid lines (emery only): src/pkjs/forecast-graphs/domain/temp-grid.js, the settings page's
+// mirror of src/c/appendix/temp_grid.h. scripts/check-temp-grid-lockstep.js (run by
+// scripts/test-c.sh) holds every result to the header's over a grid of plots; these are the
+// mirror's own cases, the same as test/c/temp_grid_test.c's, and its constants against the
+// header's and graph_style.h's.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const grid = require('../../../src/pkjs/forecast-graphs/domain/temp-grid.js');
+const { readC, cDefine } = require('../../helpers/c-source.js');
+
+const HEADER = readC('src/c/appendix/temp_grid.h');
+const STYLE = readC('src/c/appendix/graph_style.h');
+const MARGIN = 7;
+
+/**
+ * math.c f_to_c: what the high and low labels print in °C.
+ * @param {number} f Whole °F.
+ * @returns {number} Whole °C, rounded half away from zero.
+ */
+function fToC(f) {
+  const num = (f - 32) * 5;
+  return num >= 0 ? Math.trunc((num + 4) / 9) : Math.trunc((num - 4) / 9);
+}
+
+/**
+ * The lines of a plot from row top to its zero row base whose curve spans tMin .. tMax °F,
+ * over the low and the high its labels print (test/c/temp_grid_test.c plot_scale).
+ * @param {number} top The plot's top row.
+ * @param {number} base Its zero row.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @param {number} [lineTop] The top row the lines take (top by default).
+ * @param {number} [lineBase] The zero row they take (base by default).
+ * @returns {Object} lines()'s set.
+ */
+function plotLines(top, base, tMin, tMax, celsius, lineTop, lineBase) {
+  const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMax) : tMax;
+  return grid.lines(plotScale(top, base, tMin, tMax, celsius), lineTop === undefined ? top : lineTop,
+    lineBase === undefined ? base : lineBase, lo, hi, celsius);
+}
+
+/**
+ * The scale of a plot from row top to its zero row base whose curve spans tMin .. tMax °F on
+ * bytes 0 .. 250, the band on the margin rows (test/c/temp_grid_test.c plot_scale).
+ * @param {number} top The plot's top row.
+ * @param {number} base Its zero row.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @returns {?Object} The scale.
+ */
+function plotScale(top, base, tMin, tMax, celsius) {
+  return grid.scale(base, MARGIN, base - top - 2 * MARGIN, 250, 0, 250, tMin, tMax, celsius);
+}
+
+/**
+ * The lines' values in order, "t" or "td" for a dashed line.
+ * @param {{lines: !Array<{t: number, dashed: boolean}>}} set lines()'s.
+ * @returns {string}
+ */
+function said(set) {
+  return set.lines.map((l) => l.t + (l.dashed ? 'd' : '')).join(' ');
+}
+
+/**
+ * The lines' numbers in order, "t:ink" or "t:-".
+ * @param {{lines: !Array<{t: number, ink: ?number}>}} set lines()'s, after numbers().
+ * @returns {string}
+ */
+function inks(set) {
+  return set.lines.map((l) => l.t + ':' + (l.ink === null ? '-' : l.ink)).join(' ');
+}
+
+test('the constants are temp_grid.h\'s and graph_style.h\'s', () => {
+  ['STEP_C', 'STEP_F', 'DASHED_C', 'DASHED_F', 'MIN_GAP', 'ROW_TOP', 'ROW_BASE', 'DOT_EVERY',
+    'DASH_ON', 'DASH_OFF', 'INK_H', 'INK_TOP', 'INK_H_SMALL', 'INK_TOP_SMALL', 'SMALL_DAYS', 'NUM_GAP',
+    'OUTLINE', 'EVERY_MAX', 'EDGE', 'GIVE_SIDE', 'GIVE_OVER', 'MAX_LINES', 'F_MAX', 'T_LIMIT']
+    .forEach((name) => assert.equal(grid[name], cDefine(HEADER, 'TEMP_GRID_' + name), name));
+  assert.match(HEADER, new RegExp('#define\\s+TEMP_GRID_F_MIN\\s+\\(' + grid.F_MIN + '\\)'));
+  assert.equal(grid.SIDE.LEFT, cDefine(STYLE, 'GS_GRID_VALUES_LEFT'));
+  assert.equal(grid.SIDE.RIGHT, cDefine(STYLE, 'GS_GRID_VALUES_RIGHT'));
+  assert.equal(grid.SIDE.BOTH, cDefine(STYLE, 'GS_GRID_VALUES_BOTH'));
+  assert.equal(grid.SIDE.OFF, cDefine(STYLE, 'GS_GRID_VALUES_OFF'));
+});
+
+test('the scale: the band on the margin rows, a value on its floored row', () => {
+  assert.equal(plotScale(0, 60, 40, 40, false), null, 'a flat band');
+  assert.equal(plotScale(0, 14, 40, 50, false), null, 'no rows');
+  assert.equal(plotScale(0, 60, -160, 50, false), null);
+  assert.equal(plotScale(0, 60, 40, 210, false), null);
+  let s = plotScale(0, 60, 40, 80, false);
+  assert.equal(grid.row(s, 40), 60 - MARGIN);
+  assert.equal(grid.row(s, 80), MARGIN);
+  assert.equal(grid.row(s, 60), 60 - MARGIN - 23);
+  assert.equal(grid.row(s, 90), MARGIN - 11);
+  s = plotScale(0, 60, 40, 80, true);
+  assert.equal(grid.row(s, 10), 60 - MARGIN - 11);
+  assert.equal(grid.row(s, 0), 60 - MARGIN + 10);
+  s = grid.scale(100, 7 - Math.floor(50 * 86 / 200), 86, 200, 50, 200, 40, 70, false);
+  assert.equal(grid.row(s, 40), 100 - MARGIN);
+  assert.equal(grid.row(s, 70), 100 + 14 - 86);
+  s = plotScale(0, 100, 20, 60, false);
+  for (let y = -20; y <= 120; y++) {
+    const from = grid.valueFrom(s, y), to = grid.valueTo(s, y);
+    assert.ok(grid.row(s, from) <= y && grid.row(s, from - 1) > y, 'from ' + y);
+    assert.ok(grid.row(s, to) >= y && grid.row(s, to + 1) < y, 'to ' + y);
+  }
+  assert.equal(grid.floorDiv(-7, 2), -4);
+  assert.equal(grid.floorDiv(-8, 2), -4);
+  assert.equal(grid.ceilDiv(-7, 2), -3);
+  assert.equal(grid.ceilDiv(7, 2), 4);
+});
+
+test('the lines: their steps, dashed lines, rows and order in °C and °F', () => {
+  let set = plotLines(0, 200, 14, 86, true);
+  assert.equal(set.step, 5);
+  assert.equal(said(set), '0d 20d -5 5 -10 10 15 25 30');
+  assert.equal(set.dy, 23);
+  set = plotLines(0, 40, 14, 86, true);
+  assert.equal(set.step, 20, 'doubled twice on a short plot');
+  assert.equal(said(set), '0d 20d');
+  set = plotLines(0, 200, 20, 60, false);
+  assert.equal(said(set), '40d 20 30 50 60', '32 °F has no line');
+  set = plotLines(0, 62, -20, 60, false);
+  assert.equal(set.step, 20);
+  assert.equal(said(set), '0d 40d -20 20 60');
+  set = plotLines(0, 40, -20, 60, false);
+  assert.equal(said(set), '0d 40d');
+  assert.equal(said(plotLines(0, 62, -13, 23, true)), '-20d -5 -10 -15 -25');
+  assert.equal(said(plotLines(0, 120, 14, 50, true)), '0d -5 5 -10 10');
+  const s = plotScale(0, 60, 14, 32, true);
+  assert.equal(said(grid.lines(s, 0, 60, -10, 0, true)), '0d -5 -10');
+  assert.equal(said(grid.lines(s, 6, 60, -10, 0, true)), '-5 -10', 'under 2 rows from the top');
+  assert.equal(said(grid.lines(s, 0, 55, -10, 0, true)), '0d -5', 'under 3 rows over the zero row');
+  assert.equal(said(grid.lines(s, 0, 56, -10, 0, true)), '0d -5 -10');
+  assert.equal(grid.lines(s, 0, 4, -10, 0, true).n, 0);
+  const s75 = plotScale(0, 120, 14, 75, true);
+  assert.equal(said(grid.lines(s75, 0, 120, fToC(14), fToC(75), true)), '0d 20d -5 5 -10 10 15',
+    'never above the high (24 °C) or below the low');
+  assert.equal(said(grid.lines(s75, 0, 120, -9, 25, true)), '0d 20d -5 5 10 15 25');
+  assert.equal(said(grid.lines(s75, 0, 120, 1, 4, true)), '0d 20d', 'no step inside the range: the dashed lines');
+  assert.equal(said(grid.lines(s75, 0, 120, 0, 0, true)), '0d 20d');
+  assert.equal(said(grid.lines(plotScale(0, 40, 14, 86, true), 0, 40, -10, 10, true)), '0d 20d',
+    'the doubling counts the dashed lines past the range too');
+  const steep = grid.lines(grid.scale(200, 7, 1, 250, 0, 1, 0, 199, false), 0, 200, -5000, 5000, false);
+  assert.ok(steep.n > 0);
+  steep.lines.forEach((l) => assert.ok(Math.abs(l.t) <= grid.T_LIMIT));
+});
+
+test('the dashed lines past the range show where the rows hold them; a dotted one never', () => {
+  assert.equal(said(plotLines(0, 60, 33, 50, true)), '0d 5 10', '0 °C under a low of 1 °C');
+  assert.equal(said(plotLines(0, 120, 33, 50, true)), '5 10', 'under the zero row - 3 on a taller plot');
+  assert.equal(said(plotLines(0, 60, -4, 31, true)), '0d -20d -5 -10 -15', '0 °C over a high of -1 °C');
+  assert.equal(said(plotLines(0, 60, 2, 31, false)), '0d 10 20 30', '0 °F under a low of 2 °F');
+  assert.equal(said(plotLines(0, 30, 42, 50, true)), '10', 'never 5 °C under a low of 6 °C');
+});
+
+/**
+ * THE TWO LINES' pipeline (test/c/temp_grid_test.c widened): the air alone on bytes 0 .. 250 =
+ * tMin .. tMax °F on a plot 0 .. base, the margins the inset, the labels the band's ends.
+ * @param {number} base The plot's zero row.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @returns {{grid: Object, fit: Object, set: Object}} fit()'s and the lines on its fit.
+ */
+function widened(base, tMin, tMax, celsius) {
+  const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMax) : tMax;
+  const w = grid.fit({ lo: 0, hi: 250 }, { top: MARGIN, bottom: MARGIN }, base, 250,
+    { gLo: 0, gHi: 250, tMinF: tMin, tMaxF: tMax }, lo, hi, celsius);
+  const g = w.grid, f = w.fit;
+  const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
+  return { grid: g, fit: f, set: s ? grid.lines(s, 0, base, g.low, g.high, celsius) : { n: 0, lines: [] } };
+}
+
+test('two lines at least: the range and the fit widen to the nearest line past the low or the high', () => {
+  let w = widened(200, 54, 58, true);   // 12.4 .. 14.2 °C
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [3, 10, 15], 'none between: both ends');
+  assert.equal(said(w.set), '10 15');
+  assert.equal(w.fit.span, 313 + 250);
+  assert.equal(said(widened(40, 54, 58, true).set), '10 15', 'a short plot');
+  w = widened(200, 53, 57, false);
+  assert.deepEqual([w.grid.low, w.grid.high], [50, 60]);
+  assert.equal(said(w.set), '50 60');
+  w = widened(120, 46, 54, true);   // 8 .. 12 °C: 10 shows, 5 and 15 as near
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 5, 12], 'the lower on a tie');
+  assert.equal(said(w.set), '5 10');
+  w = widened(120, 48, 55, true);   // 9 .. 13 °C
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [2, 9, 15], 'the nearer, past the high');
+  w = widened(100, 33, 41, true);   // the owner's 0.6 .. 5 °C
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 0, 5]);
+  assert.equal(said(w.set), '0d 5');
+  w = widened(38, 33, 39, true);    // 0 °C shows past the low: the high widens to 5
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [2, 1, 5]);
+  assert.equal(said(w.set), '0d 5');
+  w = widened(120, 41, 59, true);   // 5 .. 15 °C: two show, nothing widens
+  assert.equal(w.grid.ends, 0);
+  assert.deepEqual(w.fit, grid.fitRange(0, 250, { top: MARGIN, bottom: MARGIN }, 120, 250));
+  assert.equal(widened(4, 54, 58, true).grid.ends, 0, 'no rows');
+  assert.equal(said(widened(20, 54, 58, true).set), '20d 10', 'the step decided once on the widened scale');
+  assert.equal(grid.byte(0, 250, 54, 58, 15, true, true), 313);
+  assert.equal(grid.byte(0, 250, 33, 41, 0, true, false), -32);
+  assert.equal(grid.byte(0, 250, 40, 80, 61, false, false), 131);
+});
+
+/**
+ * THE TWO NUMBERS' pipeline (test/c/temp_grid_test.c numbered): the air alone on bytes 0 .. 250 =
+ * tMin .. tMax °F on a plot 0 .. base, its margins m, the labels the band's ends, the fit with the
+ * numbers' ink fitInk (0: THE TWO LINES), the lines on it, their numbers placed by ink (none: 0).
+ * @param {number} base The plot's zero row.
+ * @param {{top: number, bottom: number}} m The margins.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @param {number} fitInk The numbers' ink the fit counts by.
+ * @param {number} ink The ink the numbers are placed by.
+ * @returns {{grid: Object, fit: Object, set: Object, placed: number}}
+ */
+function numbered(base, m, tMin, tMax, celsius, fitInk, ink) {
+  const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMax) : tMax;
+  const w = grid.fit({ lo: 0, hi: 250 }, m, base, 250, { gLo: 0, gHi: 250, tMinF: tMin, tMaxF: tMax }, lo, hi,
+    celsius, fitInk);
+  const g = w.grid, f = w.fit;
+  const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
+  const set = s ? grid.lines(s, 0, base, g.low, g.high, celsius) : { n: 0, lines: [] };
+  return { grid: g, fit: f, set: set, placed: ink ? grid.numbers(set, 0, base, ink) : 0 };
+}
+
+test("two numbers' margins: the rows a number needs with its line on a margin row", () => {
+  const inset = { top: MARGIN, bottom: MARGIN };
+  assert.deepEqual(grid.margins(inset, grid.INK_H), { top: 7, bottom: 9 }, 'Gothic 24: 7 over, 9 under');
+  assert.deepEqual(grid.margins(inset, grid.INK_H_SMALL), { top: 7, bottom: 7 }, 'Gothic 18: 6 over, 7 under');
+  assert.deepEqual(grid.margins({ top: 0, bottom: 0 }, grid.INK_H), { top: 7, bottom: 9 });
+  assert.deepEqual(grid.margins({ top: 0, bottom: 0 }, grid.INK_H_SMALL), { top: 6, bottom: 7 });
+  // A line on either margin row: its number's ink and its outline inside the plot, the outline
+  // over the zero row (the axis line).
+  [grid.INK_H, grid.INK_H_SMALL].forEach((ink) => {
+    const rows = grid.margins({ top: 0, bottom: 0 }, ink), base = 100;
+    const set = { n: 2, step: 40, dy: base - rows.bottom - rows.top, lines: [
+      { t: 0, y: base - rows.bottom, ink: null, dashed: true }, { t: 40, y: rows.top, ink: null, dashed: true }] };
+    assert.equal(grid.numbers(set, 0, base, ink), 2);
+    assert.deepEqual([set.lines[0].ink + ink - 1 + grid.OUTLINE, set.lines[1].ink - grid.OUTLINE], [base - 1, 0]);
+  });
+  assert.deepEqual(grid.margins({ top: MARGIN, bottom: 24 }, grid.INK_H), { top: 7, bottom: 24 }, 'anchored');
+  assert.deepEqual(grid.margins(inset, 0), inset, 'Grid line values Off');
+  assert.deepEqual(grid.margins(inset), inset, 'no ink given');
+});
+
+test('two numbers, not just two lines, while the lines print them (the owner, 11 Dec)', () => {
+  const m = { top: MARGIN, bottom: MARGIN };
+  // Oslo: a 24 h graph in °F, the high 31 and the low 22, a plot of 62 rows.
+  let w = numbered(62, m, 22, 31, false, 0, grid.INK_H);
+  assert.equal(w.placed, 1, 'the two lines alone: one number');
+  assert.equal(inks(w.set), '20:- 30:7');
+  w = numbered(62, m, 22, 31, false, grid.INK_H, grid.INK_H);
+  assert.equal(w.placed, 2);
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 20, 31]);
+  assert.equal(inks(w.set), '20:47 30:5');
+  assert.equal(w.set.lines[0].y, 62 - 9, '20 on its margin row');
+  assert.deepEqual([w.fit.off, w.fit.d, w.fit.span], [18, 46, 306], 'the exact fit');
+  assert.equal(62 - (w.fit.off + Math.trunc(250 * w.fit.d / w.fit.span)), MARGIN, 'the curve up to the top margin row');
+  w = numbered(62, m, 22, 31, false, grid.INK_H_SMALL, grid.INK_H_SMALL);
+  assert.equal(inks(w.set), '20:50 30:7', 'Gothic 18');
+  // The same day in °C.
+  assert.equal(numbered(62, m, 22, 31, true, 0, grid.INK_H).placed, 1);
+  w = numbered(62, m, 22, 31, true, grid.INK_H, grid.INK_H);
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [2, -6, 0]);
+  assert.equal(inks(w.set), '0:2 -5:43');
+  assert.equal(numbered(62, m, 22, 31, true, 0, grid.INK_H_SMALL).placed, 1);
+  assert.equal(inks(numbered(62, m, 22, 31, true, grid.INK_H_SMALL, grid.INK_H_SMALL).set), '0:3 -5:46');
+  assert.equal(inks(numbered(40, m, 22, 31, true, grid.INK_H, grid.INK_H).set), '0:2 -5:23', 'the top graph');
+  // The rhythm: every other line's number, from 20 °C: the low widens to 0, two steps out.
+  assert.equal(inks(numbered(46, m, 50, 78, true, 0, grid.INK_H).set), '20:13 10:- 15:- 25:-');
+  w = numbered(46, m, 50, 78, true, grid.INK_H, grid.INK_H);
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 0, 26]);
+  assert.equal(inks(w.set), '0:31 20:8 10:-');
+  // The nearer end alone leaves one number: both ends widen.
+  assert.equal(inks(numbered(46, m, 23, 38, false, 0, grid.INK_H).set), '40:- 30:19');
+  w = numbered(46, m, 23, 38, false, grid.INK_H, grid.INK_H);
+  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [3, 20, 40]);
+  assert.equal(inks(w.set), '40:1 20:31 30:-');
+  const nearer = grid.fitOn({ lo: 0, hi: 250 }, grid.margins(m, grid.INK_H), 46, 250,
+    { gLo: 0, gHi: 250, tMinF: 23, tMaxF: 38 }, false, 23, 38, false, grid.INK_H, false);
+  assert.deepEqual([nearer.grid.ends, nearer.grid.high, nearer.placed], [2, 40, 1], 'the nearer end tried first');
+  // Too short for two: the fit without numbers, exactly.
+  [[33, grid.INK_H], [20, grid.INK_H_SMALL]].forEach(([base, ink]) => {
+    const was = numbered(base, m, 22, 31, false, 0, ink), now = numbered(base, m, 22, 31, false, ink, ink);
+    assert.deepEqual([now.fit, now.grid], [was.fit, was.grid], base + ' rows');
+  });
+  // A 5-day graph that prints two already keeps its fit; an anchored edge keeps its margin.
+  const five = numbered(62, m, 37, 48, false, 0, grid.INK_H_SMALL);
+  assert.deepEqual(numbered(62, m, 37, 48, false, grid.INK_H_SMALL, grid.INK_H_SMALL).fit, five.fit);
+  w = numbered(111, { top: MARGIN, bottom: 24 }, 22, 31, false, grid.INK_H, grid.INK_H);
+  assert.equal(inks(w.set), '20:81 30:8');
+  // THE FLAT BAND with numbers.
+  const flat = grid.fit({ lo: 125, hi: 125 }, m, 40, 250, { gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 10, 10, true,
+    grid.INK_H);
+  const fs = grid.scale(40, flat.fit.off, flat.fit.d, flat.fit.span, flat.grid.gLo, flat.grid.gHi, flat.grid.tMinF,
+    flat.grid.tMaxF, true);
+  const fset = grid.lines(fs, 0, 40, flat.grid.low, flat.grid.high, true);
+  assert.equal(grid.numbers(fset, 0, 40, grid.INK_H), 2);
+  assert.equal(inks(fset), '5:25 10:- 15:1');
+});
+
+test('a flat band: one °F a byte through the curve, which lands between the lines either side', () => {
+  assert.deepEqual(grid.flatBand({ gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 125, 125),
+    { gLo: 125, gHi: 126, tMinF: 50, tMaxF: 51 });
+  assert.deepEqual(grid.flatBand({ gLo: 255, gHi: 255, tMinF: 50, tMaxF: 50 }, 255, 255),
+    { gLo: 254, gHi: 255, tMinF: 49, tMaxF: 50 });
+  assert.equal(grid.flatBand({ gLo: 0, gHi: 250, tMinF: 40, tMaxF: 60 }, 125, 125), null);
+  assert.equal(grid.flatBand({ gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 100, 140), null);
+  [40, 200].forEach((base) => {
+    const w = grid.fit({ lo: 125, hi: 125 }, { top: MARGIN, bottom: MARGIN }, base, 250,
+      { gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 10, 10, true);
+    assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high, w.fit.span], [3, 5, 15, 18], base + ' rows');
+    const s = grid.scale(base, w.fit.off, w.fit.d, w.fit.span, w.grid.gLo, w.grid.gHi, w.grid.tMinF,
+      w.grid.tMaxF, true);
+    assert.equal(said(grid.lines(s, 0, base, 5, 15, true)), '5 10 15');
+    assert.equal(base - (w.fit.off + Math.trunc(125 * w.fit.d / w.fit.span)), grid.row(s, 10), 'the curve on 10');
+  });
+});
+
+test('the numbers: rhythm, placement, sides and giving way', () => {
+  const ink = grid.INK_H;
+  assert.deepEqual([20, 19, 10, 9, 32767].map((dy) => grid.every(dy, ink)), [1, 2, 2, 4, 1]);
+  assert.equal(grid.from([{ t: 0, dashed: true }, { t: 20, dashed: true }, { t: -5, dashed: false }]), 0);
+  assert.equal(grid.from([{ t: -20, dashed: true }, { t: -5, dashed: false }]), -20);
+  assert.equal(grid.from([{ t: 5, dashed: false }, { t: 10, dashed: false }]), 5);
+  let set = plotLines(0, 200, 14, 86, true);
+  assert.equal(grid.numbers(set, 0, 200, ink), 8);
+  assert.equal(inks(set), '0:141 20:48 -5:164 5:118 -10:- 10:94 15:71 25:25 30:1',
+    "-10's ink would reach the zero row");
+  set = plotLines(0, 200, 14, 86, true, 3, 200);
+  grid.numbers(set, 3, 200, ink);
+  assert.equal(inks(set), '0:141 20:48 -5:164 5:118 -10:- 10:94 15:71 25:25 30:-');
+  set = plotLines(0, 80, 14, 50, true);
+  assert.equal(set.dy, 16);
+  grid.numbers(set, 0, 80, ink);
+  assert.equal(inks(set), '0:34 -5:- 5:- -10:- 10:1', 'every other line, from 0');
+  set = plotLines(0, 50, 14, 50, true);
+  assert.equal(set.dy, 9);
+  grid.numbers(set, 0, 50, ink);
+  assert.equal(inks(set), '0:19 -5:- 5:- -10:- 10:-', 'every fourth line');
+  set = plotLines(0, 70, -40, 4, true);
+  grid.numbers(set, 0, 70, ink);
+  assert.equal(inks(set), '-20:12 -40:- -25:- -30:35 -35:-', 'from the dashed line');
+  const tight = { n: 3, step: 40, dy: 20, lines: [{ t: 0, y: 50, dashed: true },
+    { t: 40, y: 30, dashed: true }, { t: 80, y: 36, dashed: false }] };
+  grid.numbers(tight, 0, 100, ink);
+  assert.equal(inks(tight), '0:44 40:24 80:-');
+  assert.equal(grid.numbers({ n: 0, step: 5, dy: 32767, lines: [] }, 0, 100, ink), 0);
+
+  assert.deepEqual(grid.xs(grid.SIDE.LEFT, 20, 200, 12), [22]);
+  assert.deepEqual(grid.xs(grid.SIDE.RIGHT, 20, 200, 12), [186]);
+  assert.deepEqual(grid.xs(grid.SIDE.BOTH, -9, 200, 12), [-7, 186]);
+  assert.deepEqual(grid.xs(grid.SIDE.OFF, 20, 200, 12), []);
+
+  const hi = [{ x0: 100, x1: 112, inkTop: 40, inkH: 14 }];
+  assert.equal(grid.givesWay(20, 12, 40, ink, hi), false);
+  assert.equal(grid.givesWay(100, 12, 40, ink, []), false);
+  assert.equal(grid.givesWay(100, 12, 40, ink, hi), true);
+  assert.equal(grid.givesWay(86, 12, 40, ink, hi), false);
+  assert.equal(grid.givesWay(87, 12, 40, ink, hi), true);
+  assert.equal(grid.givesWay(114, 12, 40, ink, hi), false);
+  assert.equal(grid.givesWay(113, 12, 40, ink, hi), true);
+  assert.equal(grid.givesWay(100, 12, 23, ink, hi), false);
+  assert.equal(grid.givesWay(100, 12, 24, ink, hi), true);
+  assert.equal(grid.givesWay(100, 12, 57, ink, hi), false);
+  assert.equal(grid.givesWay(100, 12, 56, ink, hi), true);
+});
+
+test('5 days: the numbers in Gothic 18, by its ink, and the high and low by Larger graph fonts alone', () => {
+  assert.deepEqual([0, 3, 5].map(grid.small), [false, false, true], 'hourly and 3 days keep Gothic 24');
+  assert.equal(grid.inkH(false), 14);
+  assert.equal(grid.inkH(true), 11);
+  assert.equal(grid.inkTop(false), 10);
+  assert.equal(grid.inkTop(true), 7);
+  assert.equal(grid.hiloLarge(true, false, 0), true, 'hourly: Gothic 24 beside the numbers');
+  assert.equal(grid.hiloLarge(true, false, 3), true);
+  assert.equal(grid.hiloLarge(true, false, 5), false, '5 days: Larger graph fonts says');
+  assert.equal(grid.hiloLarge(false, false, 0), false, 'no numbers');
+  assert.equal(grid.hiloLarge(true, true, 0), false, 'Gothic 24 anyway');
+  const ink = grid.inkH(true);
+  assert.deepEqual([17, 16, 9, 8, 32767].map((dy) => grid.every(dy, ink)), [1, 2, 2, 4, 1]);
+  let set = plotLines(0, 200, 14, 86, true);
+  assert.equal(grid.numbers(set, 0, 200, ink), 9);
+  assert.equal(inks(set), '0:142 20:49 -5:165 5:119 -10:188 10:95 15:72 25:26 30:2',
+    "the line on the ink's 6th row; -10's ink clear of the zero row");
+  set = plotLines(0, 86, 14, 50, true);
+  assert.equal(set.dy, 18);
+  grid.numbers(set, 0, 86, ink);
+  assert.equal(inks(set), '0:38 -5:56 5:20 -10:74 10:2', 'every line 18 rows apart');
+  grid.numbers(set, 0, 86, grid.INK_H);
+  assert.equal(inks(set), '0:37 -5:- 5:- -10:- 10:1', 'every other one in Gothic 24');
+  const hi = [{ x0: 100, x1: 112, inkTop: 40, inkH: 14 }];
+  assert.equal(grid.givesWay(100, 12, 26, ink, hi), false, 'its ink to 36, 3 rows clear');
+  assert.equal(grid.givesWay(100, 12, 27, ink, hi), true);
+  assert.equal(grid.givesWay(100, 12, 57, ink, hi), false);
+  assert.equal(grid.givesWay(100, 12, 56, ink, hi), true);
+});
+
+test('the look: dotted 1 px every 3 px from the left edge + 1, dashed 3 on and 3 off from the edge', () => {
+  /**
+   * A line's runs as "x+w" words.
+   * @param {boolean} dashed A dashed line.
+   * @param {number} x0 The plot's left edge.
+   * @param {number} x1 Its right end (exclusive).
+   * @returns {string}
+   */
+  function runs(dashed, x0, x1) {
+    return grid.runs(dashed, x0, x1).map((r) => r.x + '+' + r.w).join(' ');
+  }
+  assert.equal(runs(false, 10, 30), '11+1 14+1 17+1 20+1 23+1 26+1 29+1');
+  assert.equal(runs(true, 10, 40), '10+3 16+3 22+3 28+3 34+3');
+  assert.equal(runs(true, 10, 36), '10+3 16+3 22+3 28+3 34+2', 'the last dash cut at the right end');
+  assert.equal(runs(true, 10, 34), '10+3 16+3 22+3 28+3');
+  assert.equal(runs(true, 10, 10), '');
+  assert.deepEqual(grid.run(true, 13, 10, 200), { x: 16, w: 3 }, 'anchored to the left edge');
+  assert.deepEqual(grid.run(true, 11, 10, 200), { x: 16, w: 3 });
+  for (let x0 = 0; x0 <= 12; x0 += 1) {
+    const dots = grid.runs(false, x0, x0 + 60).map((r) => r.x);
+    grid.runs(true, x0, x0 + 60).forEach((r) => {
+      assert.ok(dots.indexOf(r.x + 1) !== -1 && (r.x - x0) % 6 === 0, 'each dash centred on every other dot');
+    });
+    assert.equal(grid.runs(true, x0, x0 + 60).reduce((n, r) => n + r.w, 0), 30, 'half the columns inked');
+    assert.equal(dots.length, 20, 'a third');
+  }
+});

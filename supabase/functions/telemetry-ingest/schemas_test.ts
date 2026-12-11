@@ -202,6 +202,49 @@ Deno.test("Bold values is accepted and kept, and so are the Bold rows older apps
   assertEquals(storedSettings({ statusBoldAll: "all" }), null, "the Bold card's old word is no switch");
 });
 
+// Daily summary (ADR 0015), each screen's in one number while a screen shows it: 0 without it,
+// else 10000 with Bold values + its place * 1000 + its days * 100 + 10 with Weather icons + 1
+// with Weekdays.
+Deno.test("Daily summary's screens are accepted and kept", () => {
+  const screens = { dailySummary0: 2511, dailySummary1: 0, dailySummary2: 6300 };
+  assertEquals(storedSettings(screens), screens);
+  const bold = { dailySummary0: 12511, dailySummary1: 16300, dailySummary2: 0 };
+  assertEquals(storedSettings(bold), bold, "with Bold values");
+  assertEquals(storedSettings({ dailySummary0: 9999 }), { dailySummary0: 9999 }, "a later place or look");
+  for (const settings of [{ dailySummary0: -1 }, { dailySummary1: 2.5 }, { dailySummary2: "2511" }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
+// Each screen's Forecast length (docs/adr/0016), the option its forecast graph draws: 12, 24, 48 (the
+// long span), 72 or 120, 0 for a screen without the forecast graph. The graph's own length, which
+// the apps before it send, is kept as it comes.
+Deno.test("each screen's Forecast length is accepted and kept, and so are the graph lengths older apps send", () => {
+  const screens = { graphLength0: 24, graphLength1: 120, graphLength2: 0 };
+  assertEquals(storedSettings(screens), screens);
+  assertEquals(storedSettings({ graphLength0: 168 }), { graphLength0: 168 }, "a later length");
+  const older = { forecastHours: 48, graphStyleCount: 2, graphStyle2Hours: 24 };
+  assertEquals(storedSettings(older), older);
+  for (const settings of [{ graphLength0: -1 }, { graphLength1: 2.5 }, { graphLength2: "24" }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
+// Each screen's graph display (docs/adr/0017) in one number: High and low (1 On axis, 2 On graph, 3
+// Off) * 100 + the grid lines (0 off, else 1 + Grid line values' choice) * 10 + 1 with Day / night
+// shading, 0 for a screen without the forecast graph. The first graph's High and low and grid,
+// which the apps before it send, are kept as they come.
+Deno.test("each screen's graph display is accepted and kept, and so are the first graph's values older apps send", () => {
+  const screens = { graphDisplay0: 201, graphDisplay1: 151, graphDisplay2: 0 };
+  assertEquals(storedSettings(screens), screens);
+  assertEquals(storedSettings({ graphDisplay0: 461 }), { graphDisplay0: 461 }, "a later place or choice");
+  const older = { forecastAxisNumbers: "graph", grid: 4, dayNightShading: true };
+  assertEquals(storedSettings(older), older);
+  for (const settings of [{ graphDisplay0: -1 }, { graphDisplay1: 2.5 }, { graphDisplay2: "201" }]) {
+    assertEquals(storedSettings(settings), null, JSON.stringify(settings));
+  }
+});
+
 // The settings this schema dropped (each read the same on every 2.6 watch, and provider
 // repeats the event's own) are still sent by the apps in the field. The strip step drops
 // them, so those apps keep posting whichever of them and this function deploys first.

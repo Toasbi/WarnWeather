@@ -1,19 +1,23 @@
 // src/pkjs/forecast-graphs/domain/draw-from.js — ES5. Draw from / Bars from [Bottom | Top]: where a forecast
 // line of an amount metric, the forecast's rain bars and the radar graph's rain bars
-// start. Bottom (the default) stands them on the graph's bottom, as always; Top hangs
-// them from the top of the graph, a bigger value reaching further down. THE one reading
-// of the six settings, for the wire (forecast-graphs/domain/graph-wire.js, which encodes it), telemetry
-// and the settings page (which picker a Draw from row sits under, the rows' hints, the
-// Visible values: Alert scale hint, the forecast and radar previews), so they can never
-// disagree.
+// start. Bottom (the default, but for a new install's radar bars) stands them on the graph's
+// bottom, as always; Top hangs them from the top of the graph, a bigger value reaching further
+// down. THE one reading of the six settings, for the wire (forecast-graphs/domain/graph-wire.js,
+// which encodes it), telemetry and the settings page (which picker a Draw from row sits under,
+// the rows' hints, the Visible values: Alert scale hint, the forecast and radar previews), so
+// they can never disagree.
 //
 // THE SETTINGS. One key per amount metric with a real zero (line-style.js
 // STRIPE_METRIC_IDS: rain chance, clouds, wind, gusts, UV), except that wind speed and
 // wind gusts share one (windLineFrom): they share the Wind graph scale and, on Visible
 // values: Alert, one band, and drawn in opposite directions they would cross in a gale.
 // Plus one key per chart's rain bars. Each holds 'bottom' or 'top'; only the exact string
-// 'top' means Top, so an absent key or junk reads Bottom and no migration is needed. Not
-// for temperature, feels-like, dew point or pressure, nor for health: they never hang.
+// 'top' means Top, so an absent key or junk reads Bottom and no migration is needed. The
+// radar's bars are the one Top by default (the owner, 11 Dec: "The rain radar bars should be
+// drawn top to bottom"): a new install stores it from the schema's default, and an existing
+// install that lacks the key is backfilled Bottom, as it read (clay-settings.js
+// upgradeBackfill). Not for temperature, feels-like, dew point or pressure, nor for health:
+// they never hang.
 //
 // PER METRIC, NOT PER LINE. The choice follows its metric from picker to picker (as the
 // Visible values row and the graph colours do). A line hangs only while the watch draws

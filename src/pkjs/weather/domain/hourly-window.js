@@ -28,6 +28,11 @@ var PEAK_HOURS = 2 * FORECAST_HOURS + 1;
 // right edge. The watch picks what it shows (src/c/appendix/forecast_span.h). Lockstep with
 // FORECAST_MAX_ENTRIES there (test/weather/domain/forecast-span.test.js reads both).
 var MAX_FORECAST_HOURS = 68;
+// The days graph and Daily summary (Pebble Time 2, docs/adr/0014 and 0015): while a screen shows
+// one, a fetch reads through the end of the fifth local day (today + 4), and on through the step
+// whose vertex lies past it: the days series' 41st 3-hour step, the sixth day's 00:00 to 03:00.
+var DAYS = 5;
+var DAYS_STEP_HOURS = 3;
 
 /**
  * How many hourly buckets an adapter maps for this fetch: the graph's span when it is
@@ -42,6 +47,33 @@ var MAX_FORECAST_HOURS = 68;
 function windowHours(options) {
     var span = options && options.forecastHours;
     return span > FORECAST_HOURS ? Math.min(span, MAX_FORECAST_HOURS) : FORECAST_HOURS;
+}
+
+/**
+ * The end of the days' reach (DAYS): the sixth local day's midnight plus one step, epoch seconds.
+ *
+ * @param {number} nowEpoch Current time in epoch seconds.
+ * @returns {number} Epoch seconds.
+ */
+function daysEnd(nowEpoch) {
+    return localDayStart(nowEpoch, nowEpoch, DAYS) + DAYS_STEP_HOURS * HOUR_SECONDS;
+}
+
+/**
+ * How many hourly buckets an adapter maps and asks for: windowHours(), or while a screen shows a
+ * days graph or Daily summary (options.days) the hours from the current hour to daysEnd() when
+ * that is longer. The payload's hours stay sendHours()': the hours past them feed the days series
+ * and Daily summary alone (forecast-model.js buildPayload).
+ *
+ * @param {?Object} [options] The fetch options (fetch-options.js); reads forecastHours and days.
+ * @param {number} nowEpoch Current time in epoch seconds.
+ * @returns {number} The hours to map.
+ */
+function fetchHours(options, nowEpoch) {
+    var hours = windowHours(options);
+    if (!(options && options.days)) { return hours; }
+    var hourFloor = Math.floor(nowEpoch / HOUR_SECONDS) * HOUR_SECONDS;
+    return Math.max(hours, Math.ceil((daysEnd(nowEpoch) - hourFloor) / HOUR_SECONDS));
 }
 
 /**
@@ -288,8 +320,12 @@ module.exports = {
     FORECAST_HOURS: FORECAST_HOURS,
     PEAK_HOURS: PEAK_HOURS,
     MAX_FORECAST_HOURS: MAX_FORECAST_HOURS,
+    DAYS: DAYS,
+    DAYS_STEP_HOURS: DAYS_STEP_HOURS,
     HOUR_SECONDS: HOUR_SECONDS,
     windowHours: windowHours,
+    daysEnd: daysEnd,
+    fetchHours: fetchHours,
     sendHours: sendHours,
     reachHours: reachHours,
     hourlyRun: hourlyRun,

@@ -16,6 +16,13 @@
 #include "c/appendix/theme.h"
 #include "c/appendix/temp_axis_pad.h"
 #include "c/appendix/graph_style.h"
+#if defined(PBL_PLATFORM_EMERY)
+#include "c/appendix/temp_grid.h"   // emery: the grid lines
+#include "c/appendix/forecast_days.h"   // emery: the days graph's columns
+#include "c/appendix/days_series.h"     // emery: and its series
+#include "c/appendix/daily_summary.h"   // emery: Daily summary joined to it
+#include "c/services/watch_services.h"  // emery: the watch's now, which a days graph's past ends at
+#endif
 #include "paint_scratch.h"
 
 #define TEMP_LABEL_PAD 2
@@ -83,6 +90,47 @@ static void style_reload(void) {
     const int n = persist_get_graph_style(s_style, s_style_rec, sizeof(s_style_rec));
     s_style_len = graph_style_valid(s_style_rec, n) ? n : 0;
 }
+
+// emery: whether the graph on screen draws grid lines (temp_grid.h): its style's record turns
+// them on for the temperature, the one metric this watch draws them for. No record, none.
+static inline bool grid_on(void) {
+    return s_style_len && graph_style_grid_on(s_style_rec)
+           && graph_style_grid_metric(s_style_rec) == GS_GRID_METRIC_TEMP;
+}
+
+// emery: whether its grid lines carry numbers (Grid line values not Off).
+static inline bool grid_numbers_on(void) {
+    return grid_on() && graph_style_grid_values(s_style_rec) != GS_GRID_VALUES_OFF;
+}
+
+// emery: the days the graph on screen draws (forecast_days.h): its style's record's hours byte
+// over FORECAST_MAX_ENTRIES makes it a days graph, which draws the days series
+// (days_series.h), never the hourly one. 0: an hourly graph.
+static inline int style_days(void) {
+    return s_style_len ? forecast_days_count(s_style_rec[GS_HOURS]) : 0;
+}
+
+// emery: whether a days graph prints its weekdays under its ticks: not while Daily summary of as
+// many days is joined to it, over or under, showing its weekdays or with its screen's Weekdays off
+// (daily_summary_ticks_only, forecast_layer_set_weekdays; docs/adr/0015).
+static bool s_weekdays = true;
+
+// emery: the lowest and highest temperature (°F) the curve's bytes span: the days series' own
+// on a days graph (0 while there is none), else TEMP_MIN / TEMP_MAX as sent.
+static int forecast_temp_min(void) {
+    if (!style_days()) { return persist_get_temp_min(); }
+    const uint8_t *const d = days_series_get();
+    return d ? days_series_temp_min(d) : 0;
+}
+
+static int forecast_temp_max(void) {
+    if (!style_days()) { return persist_get_temp_max(); }
+    const uint8_t *const d = days_series_get();
+    return d ? days_series_temp_max(d) : 0;
+}
+#else
+#define forecast_temp_min() persist_get_temp_min()
+#define forecast_temp_max() persist_get_temp_max()
 #endif
 
 // The day/night shading and the left axis's options (config.h GRAPH_OPT_*; 0 off emery) of
@@ -96,8 +144,11 @@ static inline bool forecast_night_on(void) {
 }
 
 static inline uint8_t forecast_axis_opts(void) {
-    if (s_style_len) { return s_style_rec[GS_FLAGS] & GS_FLAG_AXIS_MASK; }
-    return config_forecast_axis();
+    if (!s_style_len) { return config_forecast_axis(); }
+    const uint8_t opts = s_style_rec[GS_FLAGS] & GS_FLAG_AXIS_MASK;
+    // A days graph has no axis strip: High and low On axis reads as On graph (ADR 0014).
+    if (style_days() && !(opts & GRAPH_OPT_NUMS_MASK)) { return opts | GRAPH_OPT_NUMS_GRAPH; }
+    return opts;
 }
 #else
 #define forecast_night_on() (config_get()->day_night_shading)
@@ -188,6 +239,48 @@ static void style_apply(ForecastDataset *ds, const uint8_t *rec) {
         if (series->present && series->line.inset_y) { drawn |= (uint8_t) (1u << t); }
     }
     ds->scale_undrawn = rec[GS_SCALE] & (uint8_t) ~drawn;
+}
+
+// emery: n bytes into a series' values, widened.
+static void days_values(int16_t *out, const uint8_t *bytes, int n) {
+    for (int i = 0; i < n; ++i) { out[i] = bytes[i]; }
+}
+
+// emery: a days graph's dataset (forecast_days.h), its style's look already applied: the days
+// series (days_series.h) in 3-hour steps from today's midnight, each line reading its trend
+// through the record's map as an hourly graph reads the hourly ones, the bars while the record
+// draws them. Without a series yet: the empty frame, the widest graph's steps from today's
+// local midnight and no series at all (no curve), never the hourly data.
+static void load_days(ForecastDataset *ds, const uint8_t *rec, int days) {
+    ds->days = (uint8_t) days;
+    ds->step_s = FORECAST_DAYS_STEP_S;
+    ds->scale_undrawn = 0;   // the series' scale is its own temperature's
+    for (SeriesId s = SERIES_FIRST; s < SERIES_COUNT; ++s) { ds->series[s].present = false; }
+    const uint8_t *const d = days_series_get();
+    const uint8_t *const temp = d ? days_series_trend(d, DAYS_SERIES_BIT_TEMP) : NULL;
+    if (!temp) {
+        const time_t now = watch_services_now();
+        const struct tm *const tm = localtime(&now);
+        ds->forecast_start = now - (tm->tm_hour * 3600 + tm->tm_min * 60 + tm->tm_sec);
+        ds->num_entries = ds->sent_entries = FORECAST_DAYS_STEPS_MAX;
+        return;
+    }
+    const int n = days_series_n(d);
+    ds->num_entries = ds->sent_entries = n;
+    ds->forecast_start = (time_t) days_series_start(d);
+    ds->series[SERIES_FIRST].present = true;
+    days_values(ds->series[SERIES_FIRST].line.values, temp, n);
+    for (int s = SERIES_SECOND; s <= SERIES_FIFTH; ++s) {
+        const uint8_t t = graph_style_trend(rec, s);
+        const uint8_t *const bytes = t ? days_series_trend(d, t) : NULL;
+        ds->series[s].present = bytes != NULL;
+        if (bytes) { days_values(ds->series[s].line.values, bytes, n); }
+    }
+    const uint8_t *const bars = days_series_trend(d, DAYS_SERIES_BIT_BARS);
+    ds->series[SERIES_BARS].present = bars && graph_style_bars(s_style_len);
+    if (ds->series[SERIES_BARS].present) {
+        days_values(ds->series[SERIES_BARS].bars.values, bars, n);
+    }
 }
 #endif
 
@@ -288,9 +381,16 @@ static void load_dataset(ForecastDataset *ds) {
     // draws its own number of the hours sent (graph_style.h). Every hour sent still loads:
     // the labels' readback runs through them all (forecast_numbers.h).
     ds->sent_entries = n;
+    ds->step_s = SLOT_X_STEP_S;
     const uint8_t *const rec = s_style_len ? s_style_rec : NULL;
     if (rec) {
         style_apply(ds, rec);
+        // A days graph draws the days series, never the hourly one (ADR 0014).
+        const int days = forecast_days_count(rec[GS_HOURS]);
+        if (days) {
+            load_days(ds, rec, days);
+            return;
+        }
         ds->num_entries = graph_style_shown(n, rec[GS_HOURS]);
         // A style without a bar palette draws no rain bars, though another style may.
         ds->series[SERIES_BARS].present &= graph_style_bars(s_style_len);
@@ -356,12 +456,24 @@ static void load_dataset(ForecastDataset *ds) {
  * mark line (only SERIES_THIRD is reachable there) draws DOTS, its Main metric SOLID.
  * `hi` is the line's full scale, LINE_HI: its rows on the temperature axis, else 250.
  */
+#if defined(PBL_PLATFORM_EMERY)
+// emery: the steps of a days graph before now (forecast_days.h forecast_days_past), set by each
+// paint: they draw only the temperature, so every other layer reads its values and count from
+// the step that holds now on, in a chart whose columns start there. 0 on an hourly graph.
+static int s_paint_past;
+#define FROM_NOW(v) ((v) + s_paint_past)
+#define FROM_NOW_N(n) ((n) - s_paint_past)
+#else
+#define FROM_NOW(v) (v)
+#define FROM_NOW_N(n) (n)
+#endif
+
 static void draw_metric_line(ChartRender *cr, const Series *s, int count, int hi,
                              ChartLineStyle frozen) {
     (void) frozen;   // read only where series_style_pick picks it
     ChartLayer *const l = &g_paint_scratch.forecast.layer;
     *l = (ChartLayer){ CHART_LAYER_LINE, .from_top = SERIES_FROM_TOP(s), .line = {
-        .values = s->line.values, .points = g_paint_scratch.forecast.area_pts, .count = count,
+        .values = FROM_NOW(s->line.values), .points = g_paint_scratch.forecast.area_pts, .count = count,
         .lo = 0, .hi = hi,
         .inset_top = LINE_INSET(s->line.inset_y), .inset_bottom = LINE_INSET(s->line.inset_y),
         .color = s->line.color, .width = s->line.width,
@@ -379,6 +491,11 @@ static Layer *s_forecast_clip;
 #endif
 static char s_buffer_lo[12];
 static char s_buffer_hi[12];
+#if defined(PBL_PLATFORM_EMERY)
+// emery: the values s_buffer_lo and s_buffer_hi print, the low first: the curve's range, which
+// the grid lines keep inside (temp_grid.h THE LINES).
+static int s_label_vals[2];
+#endif
 
 #if defined(WW_LINE_STYLE)
 // Bold values (persist.h persist_get_forecast_numbers_bold): the hi/lo numbers print in the
@@ -386,8 +503,32 @@ static char s_buffer_hi[12];
 // (text_labels_refresh), so the strip is measured and the numbers drawn in one font. aplite,
 // whose settings page has no Bold values, keeps the label font.
 static bool s_numbers_bold;
+#if defined(PBL_PLATFORM_EMERY)
+// emery: while the grid lines' numbers show, the high and low print in Gothic 24 with Larger
+// graph fonts off too, and the lines' numbers in the same font (ADR 0013: the owner found
+// Gothic 18 too small), but on a 5-day graph, whose lines' numbers print in Gothic 18
+// (temp_grid.h THE SIZES, temp_grid_hilo_large). Set with the label texts
+// (text_labels_refresh), so the strip is measured and the numbers drawn in one font; false, the
+// label font as everywhere.
+static bool s_hilo_large;
+
+static GFont numbers_font_pick(void) {
+    if (!s_hilo_large) { return bottom_view_number_font(s_numbers_bold); }
+    return fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_LARGE_BOLD
+                                                : BOTTOM_VIEW_LABEL_FONT_KEY_LARGE);
+}
+
+static GSize numbers_size_pick(const char *text) {
+    if (!s_hilo_large) { return bottom_view_number_size(text, s_numbers_bold); }
+    return graphics_text_layout_get_content_size(text, numbers_font_pick(), GRect(0, 0, 200, 40),
+                                                 GTextOverflowModeFill, GTextAlignmentRight);
+}
+#define numbers_font() numbers_font_pick()
+#define numbers_size(text) numbers_size_pick(text)
+#else
 #define numbers_font() bottom_view_number_font(s_numbers_bold)
 #define numbers_size(text) bottom_view_number_size((text), s_numbers_bold)
+#endif
 #else
 #define numbers_font() bottom_view_label_font()
 #define numbers_size(text) bottom_view_label_size(text)
@@ -413,7 +554,7 @@ static void day_lines_draw(const ChartRender *r, const ForecastDataset *ds) {
     int day = 0;   // no date's tm_mday: slot 0 sets it
     const int n = FORECAST_FIT_N(ds, ds->num_entries);   // emery: only the hours on screen
     time_t t = ds->forecast_start;
-    for (int i = 0; i < n; ++i, t += BOTTOM_VIEW_STEP_SECONDS) {
+    for (int i = 0; i < n; ++i, t += FORECAST_STEP_S(ds)) {   // emery: an hour, or 3
         const int slot_day = localtime(&t)->tm_mday;
         if (slot_day != day) {
             if (i > 0) {
@@ -491,18 +632,19 @@ static void draw_left_axis(GContext *ctx, int h, int16_t baseline_y,
 // number over its own (forecast_numbers.h). Off: none. On the graph and Off leave no strip:
 // the plot starts at the screen's left edge (forecast_update_proc).
 // noinline: its locals stay off forecast_update_proc's frame while the chart layers draw
-// (fit_temp_axis' reason).
-static __attribute__((noinline)) void draw_axis_numbers(GContext *ctx, const ForecastDataset *ds,
-                                                         const ChartDef *grid, int h,
-                                                         int16_t zero_y, int top,
-                                                         int graph_left, int screen_w,
-                                                         uint8_t opts) {
+// (fit_temp_axis' reason). Returns how many ink boxes of the numbers On graph it wrote to
+// `ink` (the grid lines' numbers give way to them, grid_numbers_draw): none for the others.
+static __attribute__((noinline)) int draw_axis_numbers(GContext *ctx, const ForecastDataset *ds,
+                                                        const ChartDef *grid, int h,
+                                                        int16_t zero_y, int top,
+                                                        int graph_left, int screen_w,
+                                                        uint8_t opts, TempGridInkBox *ink) {
     const int n = ds->fit_entries;   // the hours the scale and the labels cover (on screen)
     const bool scale = (opts & GRAPH_OPT_SCALE_NUMS) != 0;
     const int mode = opts & GRAPH_OPT_NUMS_MASK;
     if (!mode && !scale) {   // today's call, today's pixels
         draw_left_axis(ctx, h, zero_y, ds->series[SERIES_FIRST].line.values, n);
-        return;
+        return 0;
     }
     const Series *hi_s, *lo_s;
     const TempAxisExtremes e = forecast_numbers_extremes(ds, n, scale, &hi_s, &lo_s);
@@ -510,13 +652,92 @@ static __attribute__((noinline)) void draw_axis_numbers(GContext *ctx, const For
         // On axis, naming the scale: the strip's labels line up with the scale's ends.
         const int16_t ends[2] = { (int16_t)e.lo, (int16_t)e.hi };
         draw_left_axis(ctx, h, zero_y, ends, 2);
-        return;
+        return 0;
     }
     if (mode == GRAPH_OPT_NUMS_GRAPH) {
-        forecast_numbers_on_graph(ctx, ds, grid, e, hi_s, lo_s, zero_y, top, graph_left,
-                                  screen_w, numbers_font(), s_buffer_hi,
-                                  numbers_size(s_buffer_hi), s_buffer_lo,
-                                  numbers_size(s_buffer_lo));
+        return forecast_numbers_on_graph(ctx, ds, grid, e, hi_s, lo_s, zero_y, top, graph_left,
+                                         screen_w, numbers_font(), s_buffer_hi,
+                                         numbers_size(s_buffer_hi), s_buffer_lo,
+                                         numbers_size(s_buffer_lo), ink);
+    }
+    return 0;
+}
+
+// emery: the grid lines of the graph on screen (temp_grid.h), into lines[]: on the curve's
+// scale (the fit fit_temp_axis left in ds, and the band it took, ds->grid: THE SCALE), over the
+// range ds->grid names (the low and the high the labels print, s_label_vals, as THE TWO LINES
+// widened them), in the plot's content rows from `top` (under a top stripe band) to its zero
+// row `zero_y`, their numbers placed unless Grid line values is Off, by the ink of the size they
+// print in (THE SIZES: Gothic 18 on a 5-day graph). How many: none without a record that turns
+// them on, or without a scale (fit_temp_axis left ds->grid.ok 0).
+// noinline: fit_temp_axis' reason.
+static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempGridLine *lines,
+                                                 int top, int zero_y) {
+    const TempGridFit *const g = &ds->grid;
+    const bool celsius = config_get()->celsius;
+    TempGridScale s;
+    if (!g->ok || !temp_grid_scale(zero_y, ds->fit.off, ds->fit.d, ds->fit.span, g->g_lo,
+                                   g->g_hi, g->t_min_f, g->t_max_f, celsius, &s)) {
+        return 0;
+    }
+    const TempGridSet set = temp_grid_lines(&s, top, zero_y, g->low, g->high, celsius, lines);
+    if (grid_numbers_on()) {
+        temp_grid_numbers(lines, set, top, zero_y, temp_grid_ink_h(temp_grid_small(ds->days)));
+    }
+    return set.n;
+}
+
+// emery: the grid lines, over the fill and under the rain bars and the curve, in light gray (black
+// in the light theme, theme_furniture: the owner, 11 Dec, "its barely visible when its grey"), on a
+// plot from column x0 (its left edge, which the pattern is anchored to) to x1 (exclusive): a
+// dotted line 1 px every 3 px from x0 + 1, a dashed one 3 px on and 3 off from x0 (temp_grid.h
+// THE LOOK, temp_grid_run).
+static __attribute__((noinline)) void grid_lines_draw(GContext *ctx, const TempGridLine *lines,
+                                                      int n, int x0, int x1) {
+    graphics_context_set_fill_color(ctx, theme_furniture(GColorLightGray));
+    for (int i = 0; i < n; ++i) {
+        const bool dashed = lines[i].dashed;
+        int w;
+        for (int x = temp_grid_run(dashed, x0, x0, x1, &w); x < x1;
+             x = temp_grid_run(dashed, x + w, x0, x1, &w)) {
+            graphics_fill_rect(ctx, GRect(x, lines[i].y, w, 1), 0, GCornerNone);
+        }
+    }
+}
+
+// emery: the grid lines' numbers, with the high and low: in their font, Gothic 24 whenever the
+// numbers show (numbers_font, s_hilo_large), or with `small` (a 5-day graph: temp_grid.h THE
+// SIZES) in Gothic 18 whatever Larger graph fonts says; bold with Bold values, outlined as the
+// numbers On graph are (draw_number), at the plot's left edge x0, its right end x1 or both (Grid
+// line values), each left out where it would touch the high's or the low's ink, hilo[0..n_hilo)
+// (draw_axis_numbers).
+static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const TempGridLine *lines,
+                                                        int n, const TempGridInkBox *hilo,
+                                                        int n_hilo, int x0, int x1, bool small) {
+    const GFont font = small
+        ? fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_BOLD
+                                               : BOTTOM_VIEW_LABEL_FONT_KEY)
+        : numbers_font();
+    const int ink_h = temp_grid_ink_h(small);
+    const int side = graph_style_grid_values(s_style_rec);
+    char text[8];
+    for (int i = 0; i < n; ++i) {
+        if (lines[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
+        snprintf(text, sizeof(text), "%d", lines[i].t);
+        // Measured as the high and low are (bottom_view.c bottom_view_number_size).
+        const GSize size = graphics_text_layout_get_content_size(text, font, GRect(0, 0, 200, 40),
+                                                                 GTextOverflowModeFill,
+                                                                 GTextAlignmentRight);
+        int xs[2];
+        const int k = temp_grid_xs(side, x0, x1, size.w, xs);
+        for (int j = 0; j < k; ++j) {
+            if (temp_grid_gives_way(xs[j], size.w, lines[i].ink, ink_h, hilo, n_hilo)) {
+                continue;
+            }
+            // 2 px of slack, as the high and low have (forecast_numbers_on_graph).
+            draw_number(ctx, text, font, GRect(xs[j], lines[i].ink - status_ink_top(size.h),
+                                               size.w + 2, size.h + 2));
+        }
     }
 }
 #endif
@@ -548,15 +769,68 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
             temp_axis_range_widen(&range, s->line.values, fit_n, s->line.floating);
         }
     }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: with grid lines on, the fit THE TWO LINES widen (temp_grid.h temp_grid_fit), on the
+    // grid lines' band (THE SCALE): the air's bytes over every hour sent, read before they turn
+    // into rows below, are TEMP_MIN and TEMP_MAX, or, with the high and low naming the scale,
+    // bytes 0 and 250 are. While the lines print numbers, THE TWO NUMBERS: on margins with room
+    // for a number's ink and outline, two numbers where the plot has room for them, counted by
+    // the ink of the size they print in (THE SIZES), in the paint scratch's lines, which
+    // grid_build fills again after. The fit and the lines' band and range stay in ds for
+    // grid_build. No grid lines over a days graph's empty frame (no series yet).
+    const TempMargin margins = temp_axis_margins(first->line.inset_y, plot_h, anchors);
+    TempAxisFit fit;
+    ds->grid.ok = 0;
+    if (grid_on() && first->present) {
+        TempAxisRange air = TEMP_AXIS_RANGE_NONE;
+        temp_axis_range_widen(&air, first->line.values, ds->sent_entries, false);
+        const bool scale_nums = (forecast_axis_opts() & GRAPH_OPT_SCALE_NUMS) != 0;
+        fit = temp_grid_fit(range, margins, plot_h, FORECAST_TREND_FULL_SCALE,
+                            scale_nums ? 0 : air.lo,
+                            scale_nums ? FORECAST_TREND_FULL_SCALE : air.hi,
+                            forecast_temp_min(), forecast_temp_max(), s_label_vals[0],
+                            s_label_vals[1], config_get()->celsius,
+                            grid_numbers_on() ? temp_grid_ink_h(temp_grid_small(ds->days)) : 0,
+                            g_paint_scratch.forecast.grid_lines, &ds->grid);
+    } else {
+        fit = temp_axis_fit_range(range, margins, plot_h, FORECAST_TREND_FULL_SCALE);
+    }
+    ds->fit = fit;
+#else
     const TempAxisFit fit = temp_axis_fit_range(range,
                                                 temp_axis_margins(first->line.inset_y, plot_h,
                                                                   anchors),
                                                 plot_h, FORECAST_TREND_FULL_SCALE);
+#endif
     for (Series *s = first; s < end; ++s) {
         if (s == first || (s->present && s->line.inset_y)) {
             // Every hour sent: a clipped hour past the right edge holds to the content rows.
             temp_axis_rows(s->line.values, n, fit, s->line.floating);
         }
+    }
+}
+#endif
+
+#if defined(PBL_PLATFORM_EMERY)
+// emery: a days graph's weekdays (forecast_days.h THE AXIS): each whole day's, Gothic 18
+// whatever Larger graph fonts says, centred in its day where an hourly graph has its hour
+// labels (chart.c's Gothic 18 box: its bottom on the axis strip's last row), on a plot from
+// column x0, `w` px wide, `pitch` px a step, whose zero row's axis row is `axis_y`. The names
+// are strftime's %a in the app's locale, as the date slot's month names are (date_format.h).
+static __attribute__((noinline)) void days_labels_draw(GContext *ctx, const ForecastDataset *ds,
+                                                       int x0, int pitch, int w, int axis_y) {
+    const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_18);
+    const int day_w = forecast_days_day_w(pitch);
+    const int box_y = axis_y + BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H;
+    graphics_context_set_text_color(ctx, theme_fg());
+    char name[8];
+    for (int d = 0; forecast_days_whole(d, pitch, w); ++d) {
+        if (!forecast_days_weekday(name, sizeof(name), ds->forecast_start + (time_t)d * 24 * 3600)) {
+            continue;
+        }
+        graphics_draw_text(ctx, name, font,
+                           GRect(x0 + d * day_w, box_y, day_w, BOTTOM_VIEW_LABEL_FONT_H),
+                           GTextOverflowModeFill, GTextAlignmentCenter, NULL);
     }
 }
 #endif
@@ -586,9 +860,18 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 #else
     const int graph_left = bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST);
 #endif
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: a days graph that names its days no more (s_weekdays) keeps its ticks alone under
+    // its zero row: the zero row DAILY_GRAPH_TICKS rows over the frame's bottom, where it is
+    // BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD rows over it with its weekdays.
+    const int bottom_pad = s_weekdays ? BOTTOM_VIEW_BOTTOM_PAD
+                                      : DAILY_GRAPH_TICKS - BOTTOM_VIEW_AXIS_H;
+#else
+    const int bottom_pad = BOTTOM_VIEW_BOTTOM_PAD;
+#endif
     const GRect graph_bounds = GRect(graph_left, 0,
                                      bounds.size.w - graph_left,
-                                     bounds.size.h - BOTTOM_VIEW_BOTTOM_PAD);
+                                     bounds.size.h - bottom_pad);
     const int h = graph_bounds.size.h;
 
     // The per-redraw buffers are the shared paint scratch's (paint_scratch.h), not stack:
@@ -611,8 +894,11 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the grid follows the hours the phone sent and the plot's width (forecast_span.h):
     // 2..14 (12 h), 15..26 (FORECAST_GRID_DEF's pitch; itself up to 24) or 27..68; the marks
-    // follow its bar columns.
-    const ForecastSpan span = forecast_span(ds->num_entries, bounds.size.w - graph_left);
+    // follow its bar columns. A days graph's columns fit its days into the width
+    // (forecast_days.h).
+    const ForecastSpan span = ds->days
+        ? forecast_days_span(ds->days, ds->num_entries, bounds.size.w - graph_left)
+        : forecast_span(ds->num_entries, bounds.size.w - graph_left);
     const ChartDef grid_def = forecast_grid_def_for(span);
     const ChartDef *const grid = &grid_def;
     for (SeriesId sid = SERIES_SECOND; sid < SERIES_BARS; ++sid) {
@@ -631,7 +917,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     const time_t forecast_start = ds->forecast_start;
     const time_t forecast_end = forecast_start
                               + (ds->num_entries - 1 + FORECAST_NIGHT_PAST_LAST)
-                                    * BOTTOM_VIEW_STEP_SECONDS;
+                                    * FORECAST_STEP_S(ds);   // emery: an hour, or 3
 #if !defined(PBL_PLATFORM_EMERY)
     struct tm *forecast_start_local = localtime(&forecast_start);
 #endif
@@ -640,7 +926,14 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     NightSegments night_segments = {0};
     if (night_on)
     {
+#if defined(PBL_PLATFORM_EMERY)
+        // emery: each night of a days graph repeats today's sunset and sunrise, up to 5 days on.
+        night_segments = compute_night_segments(forecast_start, forecast_end,
+                                                ds->days ? FORECAST_DAYS_NIGHT_LAST_DAY
+                                                         : FORECAST_NIGHT_LAST_DAY);
+#else
         night_segments = compute_night_segments(forecast_start, forecast_end);
+#endif
     }
     const int16_t axis_y     = h - BOTTOM_VIEW_AXIS_H;
     const int16_t grid_right = graph_bounds.origin.x + GRID_X(ds->num_entries);
@@ -713,8 +1006,14 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // screen's edges would slice, and none on the current hour while the left axis is gone
     // (owner, 2026-10-09: "skip the first hour mark and draw one after the current one"); a
     // dropped label keeps its tick.
-    forecast_grid_fill_axis_span(axis_slots, span, forecast_start, outer.origin.x, screen_left,
-                                 bounds.size.w - 1, config_large_graph_font(), !axis_on);
+    // A days graph's ticks mark its midnights and every 6 hours (forecast_days.h THE AXIS).
+    if (ds->days) {
+        forecast_grid_fill_axis_days(axis_slots, ds->num_entries, forecast_start);
+    } else {
+        forecast_grid_fill_axis_span(axis_slots, span, forecast_start, SLOT_X_STEP_S,
+                                     outer.origin.x, screen_left, bounds.size.w - 1,
+                                     config_large_graph_font(), !axis_on);
+    }
 #else
     forecast_grid_fill_axis_slots(axis_slots, MAX_BOTTOM_VIEW_ENTRIES,
                              outer.origin.x, chart_def_pitch(&FORECAST_GRID_DEF),
@@ -746,7 +1045,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         // no further than the screen's right edge, past which every column is clipped.
         num_night_bands = build_night_bands(night_bands, FORECAST_NIGHTS_MAX, &night_segments,
                                             outer.origin.x, (int16_t)bounds.size.w, pitch_q,
-                                            forecast_start, forecast_end);
+                                            ds->step_s, forecast_start, forecast_end);
 #else
         num_night_bands = build_night_bands(night_bands, FORECAST_NIGHTS_MAX, &night_segments,
                                             night_plot_rect, forecast_start, forecast_end);
@@ -816,10 +1115,17 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     if (!day8 || ds->num_entries < ds->sent_entries
             || (scale_nums && ds->scale_undrawn)) {
         forecast_numbers_relabel(ds, scale_nums, paint->scale_trend,   // every paint
-                                 s_buffer_hi, s_buffer_lo, sizeof(s_buffer_hi));
+                                 s_buffer_hi, s_buffer_lo, sizeof(s_buffer_hi), s_label_vals);
     }
 #endif
     fit_temp_axis(ds, temp_rows, edges.anchors);
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines on the curve's scale, in the plot's content rows (temp_grid.h).
+    const int grid_n = grid_build(ds, paint->grid_lines, top_band, plot_axis_y);
+    // The plot's right end on screen: its last column, or the screen's edge before it.
+    const int grid_x1 = (outer.origin.x + outer.size.w < bounds.size.w)
+                        ? outer.origin.x + outer.size.w : bounds.size.w;
+#endif
 #endif
 
     // Z-order = drawing order, bottom first: each layer is built into the one scratch
@@ -829,15 +1135,39 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     ChartLayer *const l = &paint->layer;
     ChartRender cr;
     chart_begin(&cr, ctx, grid, plot);
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: a days graph's steps before now draw only the temperature, in the past colour:
+    // the fill, the bars and the metric lines draw in `fr`, the same columns from the step that
+    // holds now on (FROM_NOW). An hourly graph has none: `fr` is the plot's chart.
+    s_paint_past = (ds->days && first->present)
+                   ? forecast_days_past(watch_services_now(), forecast_start, ds->num_entries) : 0;
+    ChartRender from_now;
+    ChartRender *const fr = s_paint_past ? &from_now : &cr;
+    if (s_paint_past) {
+        const int dx = slot_x(pitch_q, s_paint_past);
+        chart_begin(fr, ctx, grid, GRect(plot.origin.x + dx, plot.origin.y, plot.size.w - dx,
+                                         plot.size.h));
+    }
+    // emery: the fill's night re-shade only where the fill is: its bands from the step that
+    // holds now on (a contour hatch holds the contour's first row to its left).
+    ChartBand under_bands[FORECAST_NIGHTS_MAX];
+    for (int i = 0; i < num_night_bands; ++i) {
+        under_bands[i] = night_bands[i];
+        if (under_bands[i].x0 < fr->geo.anchor_x) { under_bands[i].x0 = fr->geo.anchor_x; }
+    }
+#else
+#define fr (&cr)
+#define under_bands night_bands
+#endif
     // "Draw from: Top" of the Main metric: its fill, the fill's night re-shade and its
     // line or marks all hang.
     const bool second_top = SERIES_FROM_TOP(second);
     if (fill_on) {
         *l = (ChartLayer){ CHART_LAYER_AREA, .from_top = second_top, .area = {
-            .values = second->line.values, .points = area_pts,
-            .count = ds->num_entries, .lo = 0, .hi = LINE_HI(second->line.inset_y),
+            .values = FROM_NOW(second->line.values), .points = area_pts,
+            .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = LINE_HI(second->line.inset_y),
             .fill_color = second->line.fill_color } };
-        chart_layer(&cr, l);
+        chart_layer(fr, l);
     }
     // night_under re-shades the filled area, so it needs the AREA layer's
     // exported contour and only runs when the fill is present. Both polarities
@@ -849,14 +1179,14 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // B&W's night texture; the underlay is color-only anyway).
     if (night_on && fill_on) {
         *l = (ChartLayer){ CHART_LAYER_HATCH, .from_top = second_top, .hatch = {
-            .bands = night_bands, .num_bands = num_night_bands,
+            .bands = under_bands, .num_bands = num_night_bands,
             .hatch_color    = theme_pick(NIGHT_C(NIGHT_INK_AREA_HATCH), theme_fg()),
             .spacing        = night_hatch_spacing,
             .underlay_color = NIGHT_C(NIGHT_INK_AREA_BASE),
             .has_underlay   = !theme_is_bw(),
             .contour        = area_pts,
-            .contour_count  = ds->num_entries + FORECAST_NIGHT_PAST_LAST } };
-        chart_layer(&cr, l);
+            .contour_count  = FROM_NOW_N(ds->num_entries) + FORECAST_NIGHT_PAST_LAST } };
+        chart_layer(fr, l);
     }
     // night_over is the full-height day/night hatch, then the day line over it, behind the
     // bars and lines — independent of line/bars.
@@ -876,15 +1206,23 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         chart_layer(&cr, l);
         day_lines_draw(&cr, ds);
     }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines, over the fill and the night shading, under the rain bars, the
+    // metric lines and the curve (the owner, 7 Dec: "I want rain bars drawn over the grid lines,
+    // not behind it").
+    if (grid_n) {
+        grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
+    }
+#endif
     if (bars_on) {
         // "Bars from: Top" rides the bar palette (palette.h palette_from_top); the
         // scaled copy's stop 0 is negative too, and the renderer clamps it.
         *l = (ChartLayer){ CHART_LAYER_BARS, .from_top = palette_from_top(bar_stops),
                            .bars = {
-            .values = bars->bars.values, .count = ds->num_entries,
+            .values = FROM_NOW(bars->bars.values), .count = FROM_NOW_N(ds->num_entries),
             .lo = 0, .hi = FORECAST_TREND_FULL_SCALE,
             .stops = scaled_bar_stops, .num_stops = bar_num_stops } };
-        chart_layer(&cr, l);
+        chart_layer(fr, l);
     }
     // Mark lines (second + third metric): bar-aligned marks whose styles are
     // user-selectable off the LINE_STYLES blob on capable platforms. The loop
@@ -901,26 +1239,42 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // the plot's first row when it hangs (chart_flip_vertex_y) where the fill's zero
     // stretch stays on the zero row.
     if (fill_on) {
-        draw_metric_line(&cr, second, ds->num_entries, LINE_HI(second->line.inset_y),
-                         CHART_LINE_SOLID);
+        draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
+                         LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
     }
     for (SeriesId sid = SERIES_THIRD; sid < SERIES_BARS; ++sid) {
         if (ds->series[sid].present && !SERIES_IS_STRIPE(&ds->series[sid])) {
-            draw_metric_line(&cr, &ds->series[sid], ds->num_entries,
+            draw_metric_line(fr, &ds->series[sid], FROM_NOW_N(ds->num_entries),
                              LINE_HI(ds->series[sid].line.inset_y), CHART_LINE_DOTS);
         }
     }
     if (line_on && !fill_on) {
-        draw_metric_line(&cr, second, ds->num_entries, LINE_HI(second->line.inset_y),
-                         CHART_LINE_SOLID);
+        draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
+                         LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
     }
 
-    *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
-        .values = first->line.values, .points = area_pts, .count = ds->num_entries,
-        .lo = 0, .hi = TEMP_HI,
-        .inset_top = LINE_INSET(first->line.inset_y), .inset_bottom = LINE_INSET(first->line.inset_y),
-        .color = first->line.color, .width = first->line.width } };
-    chart_layer(&cr, l);
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: a days graph's steps before now: the curve up to the step that holds now, in the
+    // past colour and a size thinner (the approved days graph, ADR 0014), under the rest.
+    if (s_paint_past) {
+        *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
+            .values = first->line.values, .points = area_pts, .count = s_paint_past + 1,
+            .lo = 0, .hi = TEMP_HI,
+            .color = theme_pick(GColorRoseVale, theme_fg()), .width = first->line.width - 1 } };
+        chart_layer(&cr, l);
+    }
+    // emery: a days graph's empty frame (no series yet) draws no curve.
+    if (first->present)
+#endif
+    {
+        *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
+            .values = FROM_NOW(first->line.values), .points = area_pts,
+            .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = TEMP_HI,
+            .inset_top = LINE_INSET(first->line.inset_y),
+            .inset_bottom = LINE_INSET(first->line.inset_y),
+            .color = first->line.color, .width = first->line.width } };
+        chart_layer(fr, l);
+    }
     *l = (ChartLayer){ CHART_LAYER_FRAME, .frame = {
         .left = axis_on, .bottom = 1, .color = axis_color } };
     chart_layer(&cr, l);
@@ -970,14 +1324,32 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 
     // hi/lo temp strip: chart-adjacent chrome, not a chart layer
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: beside the graph, on it or off, naming the curve or the scale (left axis).
-    draw_axis_numbers(ctx, ds, grid, h, plot_axis_y, top_band, graph_left, bounds.size.w,
-                      axis_opts);
+    // emery: a days graph's weekdays under its ticks (none beside a joined Daily summary's weekdays,
+    // or one whose screen has its Weekdays off).
+    if (ds->days && s_weekdays) {
+        days_labels_draw(ctx, ds, outer.origin.x, chart_def_pitch(grid),
+                         bounds.size.w - graph_left, axis_y);
+    }
+    // emery: beside the graph, on it or off, naming the curve or the scale (left axis); none
+    // over a days graph's empty frame.
+    const int n_hilo = first->present
+        ? draw_axis_numbers(ctx, ds, grid, h, plot_axis_y, top_band, graph_left, bounds.size.w,
+                            axis_opts, paint->hilo_ink)
+        : 0;
+    // emery: the grid lines' numbers with the high and low, giving way to them.
+    if (grid_n) {
+        grid_numbers_draw(ctx, paint->grid_lines, grid_n, paint->hilo_ink, n_hilo,
+                          outer.origin.x, grid_x1, temp_grid_small(ds->days));
+    }
 #else
     draw_left_axis(ctx, h, plot_axis_y, first->line.values, ds->num_entries);
 #endif
 #if !defined(WW_LINE_STYLE)
 #undef plot
+#endif
+#if !defined(PBL_PLATFORM_EMERY)
+#undef fr
+#undef under_bands
 #endif
 #undef GRID_X
     MEMORY_HEAP_PROBE_LOG_MIN(&redraw_probe);
@@ -986,13 +1358,25 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 
 static void text_labels_refresh()
 {
-    // Lo/hi are read from the dedicated persisted keys (set by PKJS alongside the trend).
-    const int temp_lo = persist_get_temp_min();
-    const int temp_hi = persist_get_temp_max();
+    // Lo/hi are read from the dedicated persisted keys (set by PKJS alongside the trend; emery:
+    // a days graph's from its series).
+    const int temp_lo = forecast_temp_min();
+    const int temp_hi = forecast_temp_max();
     snprintf(s_buffer_hi, sizeof(s_buffer_hi), "%d", config_localize_temp(temp_hi));
     snprintf(s_buffer_lo, sizeof(s_buffer_lo), "%d", config_localize_temp(temp_lo));
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the grid lines' range, as the labels print it.
+    s_label_vals[0] = config_localize_temp(temp_lo);
+    s_label_vals[1] = config_localize_temp(temp_hi);
+#endif
 #if defined(WW_LINE_STYLE)
     s_numbers_bold = persist_get_forecast_numbers_bold();
+#endif
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the high and low in Gothic 24 while the grid lines' numbers show, in their font,
+    // but on a 5-day graph, whose numbers print in Gothic 18 (temp_grid.h THE SIZES).
+    s_hilo_large = temp_grid_hilo_large(grid_numbers_on(), config_large_graph_font(),
+                                        style_days());
 #endif
     // The left axis's numbers On graph or Off (emery's options; 0 elsewhere) claim no strip:
     // the forecast then draws from the screen's left edge (forecast_update_proc).
@@ -1069,6 +1453,37 @@ void forecast_layer_set_style(uint8_t k)
     style_reload();
     text_labels_refresh();
     layer_mark_dirty(s_forecast_layer);
+}
+
+// emery: the days the graph on screen draws (style_days): 0 for an hourly graph.
+int forecast_layer_days(void)
+{
+    return style_days();
+}
+
+// emery: Daily summary joined to a days graph of as many days, over or under it, names its days
+// while it shows its weekdays, and with its screen's Weekdays off no one names them: the graph
+// drops its own and keeps its ticks (docs/adr/0015, daily_summary_ticks_only). main_window sets it
+// on every render.
+void forecast_layer_set_weekdays(bool on)
+{
+    if (on == s_weekdays) { return; }
+    s_weekdays = on;
+    layer_mark_dirty(s_forecast_layer);
+}
+
+// emery: the line at midnight's colour (day_lines_draw): the night colours of the style on
+// screen, or the ones the phone sent, read fresh.
+GColor forecast_layer_day_line_color(void)
+{
+    uint8_t ink[NIGHT_COLOR_BYTES];
+    if (s_style_len) {
+        memcpy(ink, s_style_rec + GS_LINE_STYLE + GS_LS_NIGHT, NIGHT_COLOR_BYTES);
+    } else {
+        persist_get_night_colors(ink);
+    }
+    return theme_pick((GColor){ .argb = ink[NIGHT_INK_DAY_LINE] },
+                      theme_is_light() ? GColorDarkGray : GColorLightGray);
 }
 #endif
 

@@ -1384,7 +1384,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     // Hand the interaction module this tab's state hooks; it attaches the
-    // document listeners once.
+    // document listeners that block no scroll once.
     interact.wire({
         view: function () { return fetchState.view; },
         day: function () { return panDay; },
@@ -1397,6 +1397,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             if (refreshWeather() && ctx) { ctx.render(); }
         }
     });
+
+    // Its touch listeners only while this tab is on screen: on the document,
+    // they make a touch anywhere on the page wait for the main thread before
+    // it scrolls (weather-tab-interact.js listen; ADR 0018). Every way to a
+    // tab ends in a render, and the render hook names the tab on screen.
+    if (PConf.hooks && PConf.hooks.onRender) {
+        PConf.hooks.onRender(function (c) { interact.listen(Boolean(c) && c.tab === WEATHER_TAB); });
+    }
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = {

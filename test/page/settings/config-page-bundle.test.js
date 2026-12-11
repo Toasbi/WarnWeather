@@ -379,11 +379,33 @@ test('the left axis module is bundled after line-style.js and before its readers
     'nothing assigns window.ForecastAxis in the generated page');
 });
 
+// graph-display.js (window.GraphDisplay, a screen's graph display: docs/adr/0017) binds
+// window.VIEW_CYCLE, window.ForecastAxis and window.ForecastSpanHours (a days graph's On axis:
+// axisPicked) while its own body runs, and graph-styles.js binds window.GraphDisplay while its own
+// does: out of order, the page throws at boot on a real phone while every Node test passes through
+// require().
+test('the graph display module is bundled after view-cycle.js, forecast-axis.js and forecast-span-hours.js, '
+  + 'before graph-styles.js', () => {
+  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
+  const idx = (suffix) => {
+    const at = appFiles.findIndex((f) => f.endsWith('/' + suffix));
+    assert.notEqual(at, -1, suffix + ' is not in APP_FILES at all');
+    return at;
+  };
+  ['layout/domain/view-cycle.js', 'forecast-graphs/domain/forecast-axis.js',
+    'weather/domain/forecast-span-hours.js'].forEach((dep) => {
+    assert.ok(idx(dep) < idx('forecast-graphs/domain/graph-display.js'), dep + ' must precede graph-display.js');
+  });
+  assert.ok(idx('forecast-graphs/domain/graph-display.js') < idx('forecast-graphs/domain/graph-styles.js'),
+    'graph-display.js must precede graph-styles.js');
+  assert.ok(assignedAt(page(), 'window.GraphDisplay') !== -1, 'nothing assigns window.GraphDisplay in the generated page');
+});
+
 // forecast-span-hours.js (window.ForecastSpanHours, the long time span's whole hours) binds
 // window.ForecastAxis while its own body runs, and forecast-hints.js binds
 // window.ForecastSpanHours while its own does: out of order, the page throws at boot on a real
-// phone while every Node test passes through require(). Its resolver, forecastSpanOptions,
-// is the Forecast length row's, registered by forecast-hints.js's own part of the page.
+// phone while every Node test passes through require(). The Forecast length row and its
+// resolver, forecastSpanOptions, are gone: the length is each screen's (docs/adr/0016).
 test('the span hours module is bundled after forecast-axis.js, before forecast-hints.js', () => {
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => {
@@ -400,8 +422,8 @@ test('the span hours module is bundled after forecast-axis.js, before forecast-h
     'nothing assigns window.ForecastSpanHours in the generated page');
   const from = src.indexOf('/* app: forecast-hints.js */');
   const part = src.slice(from, src.indexOf('/* app: ', from + 1));
-  assert.ok(part.indexOf(".optionsResolvers.register('forecastSpanOptions'") !== -1,
-    'forecast-hints.js does not register the forecastSpanOptions resolver in the generated page');
+  assert.ok(part.indexOf('window.ForecastSpanHours') !== -1, 'forecast-hints.js binds window.ForecastSpanHours');
+  assert.equal(src.indexOf("register('forecastSpanOptions'"), -1, 'no Forecast length row, so no resolver of it');
 });
 
 // The forecast preview and its axis mirrors (preview-axis.js, window.PreviewAxis), each with the

@@ -41,10 +41,12 @@ function cDefine(name) {
   return Number(m[1]);
 }
 
+// The grid byte (ADR 0013) and the palette after it: the phone's layout, which the layout test
+// holds equal to graph_style.h's GS_GRID and GS_PALETTE.
 const GS = {
   HOURS: cDefine('GS_HOURS'), FLAGS: cDefine('GS_FLAGS'), SCALE: cDefine('GS_SCALE'),
   MAP: cDefine('GS_MAP'), INSETS: cDefine('GS_INSETS'), LINE_STYLE: cDefine('GS_LINE_STYLE'),
-  PALETTE: cDefine('GS_PALETTE'), SPARE: cDefine('GS_TREND_SPARE'), MAX: 41
+  GRID: wire.AT_GRID, PALETTE: wire.AT_PALETTE, SPARE: cDefine('GS_TREND_SPARE'), MAX: 42
 };
 
 /**
@@ -74,13 +76,16 @@ const LONG = { forecastHours: '48', forecastAxisNumbers: 'graph', secondaryLine:
   barSource: 'off', dayNightShading: false };
 
 test('the record layout is graph_style.h\'s', () => {
-  assert.deepEqual([GS.HOURS, GS.FLAGS, GS.SCALE, GS.MAP, GS.INSETS, GS.LINE_STYLE, GS.PALETTE],
-    [0, 1, 2, 3, 7, 12, 26]);
+  assert.deepEqual([GS.HOURS, GS.FLAGS, GS.SCALE, GS.MAP, GS.INSETS, GS.LINE_STYLE, GS.GRID, GS.PALETTE],
+    [0, 1, 2, 3, 7, 12, 26, 27]);
+  assert.equal(GS.LINE_STYLE + cDefine('GS_LINE_STYLE_BYTES'), GS.GRID, 'the grid byte after the line styling');
+  assert.equal(cDefine('GS_GRID'), GS.GRID);
+  assert.equal(cDefine('GS_PALETTE'), GS.PALETTE);
   assert.equal(cDefine('GS_MAP_BYTES'), 4);
   assert.equal(cDefine('GS_LINE_STYLE_BYTES'), graphWire.buildLineStyleBytes({}, EMERY).length);
   assert.equal(cDefine('GS_INSETS') + graphWire.buildCurveInsetBytes({}).length, GS.LINE_STYLE);
   assert.equal(cDefine('GS_FLAG_NIGHT'), wire.FLAG_NIGHT);
-  assert.equal(cDefine('GS_PALETTE') + cDefine('GS_STOP_BYTES') * cDefine('GS_MAX_STOPS'), GS.MAX);
+  assert.equal(GS.PALETTE + cDefine('GS_STOP_BYTES') * cDefine('GS_MAX_STOPS'), GS.MAX);
   assert.match(HEADER, /#define\s+GRAPH_STYLE_MIN_BYTES\s+GS_PALETTE\b/, 'a style without rain bars has no palette');
   // The axis bits fit the flags byte above the night bit, as the watch masks them.
   assert.equal(forecastAxis.BIT.NUMS_GRAPH & wire.FLAG_NIGHT, 0);
@@ -108,7 +113,8 @@ test('the first style\'s record is the look the flat tuples carry', () => {
     | (payload.CLAY_LARGE_GRAPH_FONT & 0xFE));
   assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows');
   assert.deepEqual(rec.slice(GS.INSETS, GS.LINE_STYLE), payload.CLAY_CURVE_INSET_UINT8);
-  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.PALETTE), payload.CLAY_LINE_STYLE_UINT8);
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), payload.CLAY_LINE_STYLE_UINT8);
+  assert.equal(rec[GS.GRID], 0, 'no grid lines');
   assert.deepEqual(rec.slice(GS.PALETTE), payload.BAR_PALETTE_UINT8);
   assert.equal(rec.length, GS.MAX, 'multicolor: five stops');
   assert.deepEqual(payload.CLAY_GRAPH_STYLE_3_UINT8, [], 'no screen shows style 3');
@@ -123,8 +129,43 @@ test('another style\'s record: its own hours, look and rows, no palette without 
   assert.equal(rec[GS.SCALE], 0);
   assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 3, 0, 0], 'the rain chance shared, cloud on a free row');
   assert.deepEqual(rec.slice(GS.INSETS, GS.LINE_STYLE), graphWire.buildCurveInsetBytes(S2));
-  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.PALETTE), graphWire.buildLineStyleBytes(S2, EMERY));
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), graphWire.buildLineStyleBytes(S2, EMERY));
   assert.equal(rec.length, GS.PALETTE, 'no rain bars: no palette');
+});
+
+test('grid lines: a single style with them on sends its record, the grid byte at [26], the bake its own', () => {
+  const flat = styled(['1', '1'], LONG);
+  const lone = Object.assign({}, flat, { gridLines: true, gridValues: 'auto', forecastAxisNumbers: 'graph' });
+  const payload = buildClayPayload(lone, EMERY, NOW);
+  const rec = payload.CLAY_GRAPH_STYLE_1_UINT8;
+  assert.equal(rec[GS.GRID], 0x03, 'on, Right (auto with High and low On graph), the temperature');
+  assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows, the flat bake\'s');
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), payload.CLAY_LINE_STYLE_UINT8);
+  assert.deepEqual(rec.slice(GS.PALETTE), payload.BAR_PALETTE_UINT8, 'the palette after the grid byte');
+  assert.equal(rec.length, GS.MAX);
+  assert.deepEqual([payload.CLAY_GRAPH_STYLE_2_UINT8, payload.CLAY_GRAPH_STYLE_3_UINT8], [[], []]);
+  // The bake, the fetch and the signature are the first style's own, as without grid lines.
+  assert.equal(wire.weatherSettings(lone, EMERY), lone, 'no union copy');
+  assert.equal(renderSignature(lone, EMERY), renderSignature(Object.assign({}, lone, { gridLines: false }), EMERY),
+    'grid lines re-fetch nothing');
+  // Grid lines off again: no record.
+  const off = buildClayPayload(Object.assign({}, lone, { gridLines: false }), EMERY, NOW);
+  assert.deepEqual(wire.KEYS.map((k) => off[k]), [[], [], []]);
+  // Off emery, nothing.
+  [{ platform: 'basalt' }, null].forEach((w) => assert.deepEqual(wire.buildStyleTuples(lone, w), {}));
+});
+
+test('grid lines: each style its own grid byte, the values dormant while the lines are off', () => {
+  const S = styled(['1', '2'], Object.assign({}, LONG, { gridLines: true, gridValues: 'both' }), null,
+    { gridLines: false, gridValues: 'right' });
+  const payload = buildClayPayload(S, EMERY, NOW);
+  assert.equal(payload.CLAY_GRAPH_STYLE_1_UINT8[GS.GRID], 0, 'the first style: no grid lines');
+  assert.equal(payload.CLAY_GRAPH_STYLE_2_UINT8[GS.GRID], 0x05, 'style 2: on, Both');
+  assert.equal(payload.CLAY_GRAPH_STYLE_2_UINT8.length, GS.PALETTE, 'no rain bars: the grid byte last');
+  [['left', 0x01], ['right', 0x03], ['both', 0x05], ['off', 0x07]].forEach(([v, byte]) => {
+    const T = styled(['1', '2'], Object.assign({}, LONG, { gridLines: true, gridValues: v }));
+    assert.equal(wire.buildStyleTuples(T, EMERY).CLAY_GRAPH_STYLE_2_UINT8[GS.GRID], byte, v);
+  });
 });
 
 test('Bold values rides the flat line styling alone: no record carries it, a flip moves none', () => {
@@ -192,6 +233,178 @@ test('the bake\'s settings: the union\'s rows, the bars while one style draws th
   const noBars = wire.weatherSettings(styled(['2'], LONG), EMERY);
   assert.equal(noBars.barSource, 'off', 'style 2 alone: no rain bars');
   assert.equal(S.thirdLine, 'uv', 'the settings are not touched');
+});
+
+test('a days graph (ADR 0014): its record names its days, On axis packs as On graph, no hourly length', () => {
+  const FIVE = Object.assign({}, LONG, { forecastHours: '120', forecastAxisNumbers: 'axis' });
+  const S = styled(['1', '2'], FIVE);
+  const payload = buildClayPayload(S, EMERY, NOW);
+  const rec = payload.CLAY_GRAPH_STYLE_2_UINT8;
+  assert.equal(rec[GS.HOURS], 120);
+  assert.equal(rec[GS.FLAGS] & ~wire.FLAG_NIGHT,
+    forecastAxis.wireBits(Object.assign({}, S, FIVE, { forecastAxisNumbers: 'graph' }), require('../../../src/pkjs/config-ui/lib/platform.js').computeEnv(EMERY)),
+    'On axis packs as On graph');
+  assert.equal(buildClayPayload(styled(['1', '2'], Object.assign({}, FIVE, { forecastHours: '72' })), EMERY, NOW)
+    .CLAY_GRAPH_STYLE_2_UINT8[GS.HOURS], 72);
+  // The hourly series follows the first style's 24 h: the days graph counts as no length.
+  assert.equal(wire.hoursSent(S, EMERY), 24);
+  assert.equal(wire.weatherSettings(S, EMERY).forecastHours, '24');
+  assert.equal(wire.hoursSent(styled(['2'], FIVE), EMERY), 24, 'a days graph alone: today\'s 24 h');
+  assert.equal(wire.hoursSent(styled(['1', '2', '3'], FIVE, LONG), EMERY), 68, 'the longest hourly style\'s');
+  // A days graph as the first style alone: its record rides, the bake its own.
+  const lone = styled(['1'], null, null, { forecastHours: '72' });
+  const loneRec = buildClayPayload(lone, EMERY, NOW).CLAY_GRAPH_STYLE_1_UINT8;
+  assert.equal(loneRec[GS.HOURS], 72);
+  assert.deepEqual(loneRec.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows');
+  assert.equal(wire.hoursSent(lone, EMERY), 24);
+});
+
+// ── The screen's Forecast length (docs/adr/0016) ───────────────────────────────────────────────
+
+test('one graph on two screens at two lengths: two records, alike but for their hours, in two slots', () => {
+  const S = styled(['2', '2'], LONG, null, { viewLength0: '24', viewLength1: '120' });
+  const recs = wire.buildStyleTuples(S, EMERY);
+  const first = recs.CLAY_GRAPH_STYLE_2_UINT8, second = recs.CLAY_GRAPH_STYLE_1_UINT8;
+  assert.equal(first[GS.HOURS], 26, 'the first length in the style\'s own slot: 24 h with the high and low On graph');
+  assert.equal(second[GS.HOURS], 120, 'the other length in the slot no graph needs');
+  assert.deepEqual(recs.CLAY_GRAPH_STYLE_3_UINT8, []);
+  assert.deepEqual(first.slice(GS.MAP), second.slice(GS.MAP), 'the same lines, look and palette');
+  assert.equal(first[GS.FLAGS] & wire.FLAG_NIGHT, second[GS.FLAGS] & wire.FLAG_NIGHT);
+  // The view words name each screen's slot.
+  const payload = buildClayPayload(S, EMERY, NOW);
+  assert.deepEqual([payload.CLAY_VIEW_0, payload.CLAY_VIEW_1].map((w) => (Math.floor(w / 65536) >> 9) & 3), [1, 0]);
+  // The hourly series is the longest hourly graph's: 24 hours with the high and low On graph, 26.
+  assert.equal(wire.hoursSent(S, EMERY), 26);
+});
+
+test('the first style at two lengths rides its records; at its stored length alone nothing changes', () => {
+  const two = styled(['1', '1'], null, null, { viewLength0: '12', viewLength1: '48' });
+  const recs = wire.buildStyleTuples(two, EMERY);
+  assert.deepEqual([recs.CLAY_GRAPH_STYLE_1_UINT8[GS.HOURS], recs.CLAY_GRAPH_STYLE_2_UINT8[GS.HOURS]], [14, 68]);
+  assert.deepEqual(recs.CLAY_GRAPH_STYLE_1_UINT8.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows');
+  assert.equal(wire.weatherSettings(two, EMERY).graphStyleSlots, undefined, 'the bake: the first style\'s own lines');
+  assert.equal(wire.hoursSent(two, EMERY), 68, 'the longest');
+  // One length, the one the style stores: today's tuples and the settings themselves.
+  const same = styled(['1', '1'], null, null, { viewLength0: '24', viewLength1: '24' });
+  assert.deepEqual(wire.buildStyleTuples(same, EMERY),
+    { CLAY_GRAPH_STYLE_1_UINT8: [], CLAY_GRAPH_STYLE_2_UINT8: [], CLAY_GRAPH_STYLE_3_UINT8: [] });
+  assert.equal(wire.weatherSettings(same, EMERY), same);
+  // One length of the screens' own, hourly: no records, the bake at that length.
+  const long = styled(['1', '1'], null, null, { viewLength0: '48', viewLength1: '48' });
+  assert.deepEqual(wire.buildStyleTuples(long, EMERY).CLAY_GRAPH_STYLE_1_UINT8, []);
+  assert.equal(wire.weatherSettings(long, EMERY).forecastHours, '48');
+  assert.equal(wire.hoursSent(long, EMERY), 68);
+  assert.notEqual(renderSignature(long, EMERY), renderSignature(same, EMERY), 'a screen\'s length re-fetches');
+  // A days length on the one screen: its record rides; the hourly series stays 24 hours.
+  const days = styled(['1'], null, null, { viewLength0: '120' });
+  assert.equal(wire.buildStyleTuples(days, EMERY).CLAY_GRAPH_STYLE_1_UINT8[GS.HOURS], 120);
+  assert.equal(wire.hoursSent(days, EMERY), 24);
+  // Off emery the length is 24 hours, whatever a screen stores.
+  assert.equal(wire.hoursSent(long, { platform: 'basalt' }), 24);
+  assert.equal(wire.weatherSettings(long, { platform: 'basalt' }), long);
+});
+
+test('stored before the length was the screen\'s: each style at the length it stores, byte for byte', () => {
+  // The same settings with each screen's length written as its style's stored one: the same wire.
+  const S = styled(['1', '2', '3'], LONG, Object.assign({}, LONG, { forecastHours: '120' }));
+  const pinned = Object.assign({}, S, { viewLength0: '24', viewLength1: '48', viewLength2: '120' });
+  assert.deepEqual(buildClayPayload(pinned, EMERY, NOW), buildClayPayload(S, EMERY, NOW));
+  const bake = (T) => Object.assign({}, wire.weatherSettings(T, EMERY), { viewLength0: 0, viewLength1: 0, viewLength2: 0 });
+  assert.deepEqual(bake(pinned), bake(S));
+  assert.equal(renderSignature(pinned, EMERY), renderSignature(S, EMERY));
+});
+
+test('a screen\'s graph display (ADR 0017): its record carries it, the other screen its graph\'s', () => {
+  // The first style on two screens at one length: the Default with High and low Off, Grid lines on
+  // at the right and no shading, Flick 1 with none of its own.
+  const S = styled(['1', '1'], null, null, { viewHighLow0: 'off', viewGridLines0: true, viewGridValues0: 'right',
+    viewShading0: false });
+  const recs = wire.buildStyleTuples(S, EMERY);
+  const own = recs.CLAY_GRAPH_STYLE_1_UINT8, other = recs.CLAY_GRAPH_STYLE_2_UINT8;
+  assert.equal(own[GS.HOURS], 26, '24 h without the left axis: 26 hours');
+  assert.equal(own[GS.FLAGS], forecastAxis.BIT.NUMS_OFF, 'no shading, the high and low off');
+  assert.equal(own[GS.GRID], forecastAxis.GRID.ON | (1 << forecastAxis.GRID.PLACE_SHIFT), 'the grid lines, values at the right');
+  assert.equal(other[GS.HOURS], 24, 'its graph\'s High and low: On axis');
+  assert.equal(other[GS.FLAGS], wire.FLAG_NIGHT, 'its graph\'s shading');
+  assert.equal(other[GS.GRID], 0);
+  assert.deepEqual(own.slice(GS.MAP, GS.GRID), other.slice(GS.MAP, GS.GRID), 'the same lines and look');
+  assert.deepEqual(own.slice(GS.PALETTE), other.slice(GS.PALETTE));
+  assert.deepEqual(recs.CLAY_GRAPH_STYLE_3_UINT8, []);
+  const payload = buildClayPayload(S, EMERY, NOW);
+  assert.deepEqual([payload.CLAY_VIEW_0, payload.CLAY_VIEW_1].map((w) => (Math.floor(w / 65536) >> 9) & 3), [0, 1],
+    'each screen its own slot');
+  // The flat tuples keep the graph's stored values: an unknown watch draws those.
+  assert.equal(payload.CLAY_DAY_NIGHT_SHADING, true);
+  assert.equal(payload.CLAY_LARGE_GRAPH_FONT & forecastAxis.AXIS_MASK, 0);
+  assert.deepEqual(buildClayPayload(S, null, NOW).CLAY_DAY_NIGHT_SHADING, true);
+  // The hourly series is the longest graph's: the Default's 26 hours.
+  assert.equal(wire.hoursSent(S, EMERY), 26);
+  assert.equal(wire.weatherSettings(S, EMERY).forecastAxisNumbers, 'off');
+});
+
+test('a screen\'s graph display alike its graph\'s, or none of its own, changes nothing on the wire', () => {
+  const S = styled(['1', '2'], LONG);
+  const alike = Object.assign({}, S, { viewHighLow0: 'axis', viewShading0: true, viewGridLines1: false,
+    viewGridValues1: 'auto', viewShading1: false });
+  assert.deepEqual(buildClayPayload(alike, EMERY, NOW), buildClayPayload(S, EMERY, NOW));
+  const blank = Object.assign({}, S, { viewHighLow0: '', viewGridLines0: '', viewGridValues0: '', viewShading0: '' });
+  assert.deepEqual(buildClayPayload(blank, EMERY, NOW), buildClayPayload(S, EMERY, NOW));
+  const one = styled(['1', '1']);
+  const oneAlike = Object.assign({}, one, { viewHighLow1: 'axis', viewShading1: true });
+  assert.deepEqual(wire.buildStyleTuples(oneAlike, EMERY),
+    { CLAY_GRAPH_STYLE_1_UINT8: [], CLAY_GRAPH_STYLE_2_UINT8: [], CLAY_GRAPH_STYLE_3_UINT8: [] });
+  assert.equal(wire.weatherSettings(oneAlike, EMERY), oneAlike, 'the bake: the settings themselves');
+  // Off emery the flat keys alone, whatever a screen stores.
+  const basalt = { platform: 'basalt' };
+  const own = Object.assign({}, one, { viewHighLow0: 'off', viewShading0: false });
+  assert.deepEqual(buildClayPayload(own, basalt, NOW), buildClayPayload(one, basalt, NOW));
+  assert.equal(wire.hoursSent(own, basalt), 24);
+});
+
+test('a days graph\'s grid line values on Auto stand at the right, beside its high and low On graph', () => {
+  // A stored On axis draws On graph on a days graph (ADR 0014), so Auto resolves as it does
+  // beside the high and low On graph (ADR 0013): Right. The same graph at 24 h keeps its axis, and
+  // its values stand at the right beside it too (forecast-axis.js BESIDE THE AXIS).
+  const grid = { gridLines: true, gridValues: 'auto', forecastAxisNumbers: 'axis' };
+  const place = (rec) => (rec[GS.GRID] >> forecastAxis.GRID.PLACE_SHIFT) & 3;
+  const record = (over) => buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, over)), EMERY, NOW)
+    .CLAY_GRAPH_STYLE_2_UINT8;
+  const days = record({ forecastHours: '120' });
+  assert.equal(days[GS.GRID] & forecastAxis.GRID.ON, forecastAxis.GRID.ON);
+  assert.equal(place(days), forecastAxis.GRID_PLACES.indexOf('right'));
+  assert.equal(place(record({ forecastHours: '24' })), forecastAxis.GRID_PLACES.indexOf('right'));
+  // A side picked stays where it was picked beside the days graph's high and low On graph; at 24 h
+  // beside its axis, Left and Both stand at the right.
+  ['left', 'both'].forEach((v) => {
+    assert.equal(place(record({ forecastHours: '120', gridValues: v })), forecastAxis.GRID_PLACES.indexOf(v), v);
+    assert.equal(place(record({ forecastHours: '24', gridValues: v })), forecastAxis.GRID_PLACES.indexOf('right'), v);
+  });
+});
+
+// The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
+// only [offer] none or right, because it would clash with the values on the graph on the left side".
+test('a screen with High and low On axis sends its grid line values at the right, whatever it stores', () => {
+  const place = (rec) => (rec[GS.GRID] >> forecastAxis.GRID.PLACE_SHIFT) & 3;
+  // The first graph on two screens, the Default with grid lines of its own, Flick 1 with none.
+  const recordOf = (own) => wire.buildStyleTuples(styled(['1', '1'], null, null, Object.assign({ viewGridLines0: true },
+    own)), EMERY).CLAY_GRAPH_STYLE_1_UINT8;
+  [['left', 'right'], ['both', 'right'], ['auto', 'right'], ['right', 'right'], ['off', 'off']].forEach(([v, want]) => {
+    const rec = recordOf({ viewHighLow0: 'axis', viewGridValues0: v });
+    assert.equal(rec[GS.GRID] & forecastAxis.GRID.ON, forecastAxis.GRID.ON, v + ': the grid lines on');
+    assert.equal(place(rec), forecastAxis.GRID_PLACES.indexOf(want), v + ' beside On axis');
+    assert.equal(rec[GS.HOURS], 24, v + ': the left axis kept');
+  });
+  // Its graph's Left, under High and low On axis of its own or its graph's: Right.
+  assert.equal(place(recordOf({ gridValues: 'left' })), forecastAxis.GRID_PLACES.indexOf('right'), 'the graph\'s On axis');
+  assert.equal(place(recordOf({ gridValues: 'left', forecastAxisNumbers: 'graph', viewHighLow0: 'axis' })),
+    forecastAxis.GRID_PLACES.indexOf('right'), 'the screen\'s own On axis over the graph\'s On graph');
+  // Beside High and low On graph or Off, Left and Both as stored.
+  ['graph', 'off'].forEach((numbers) => ['left', 'both'].forEach((v) =>
+    assert.equal(place(recordOf({ viewHighLow0: numbers, viewGridValues0: v })), forecastAxis.GRID_PLACES.indexOf(v),
+      v + ' beside ' + numbers)));
+  // At 5 days the stored On axis draws On graph (ADR 0014): Left stays at the left.
+  assert.equal(place(recordOf({ viewHighLow0: 'axis', viewGridValues0: 'left', viewLength0: '120' })),
+    forecastAxis.GRID_PLACES.indexOf('left'));
 });
 
 test('the bake sends one metric twice when one style draws it as a line and another as a stripe', () => {

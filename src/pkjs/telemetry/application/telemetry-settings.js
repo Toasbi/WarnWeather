@@ -50,6 +50,8 @@ var color = require('../../lib/color.js');
 // instead of a second opinion about it.
 var lineStyle = require('../../forecast-graphs/domain/line-style.js');
 var viewCycle = require('../../layout/domain/view-cycle.js');
+// Daily summary's screens as the watch draws them (ADR 0015).
+var dailySummary = require('../../layout/domain/daily-summary.js');
 // enabledAlerts, rainAlert and warnLookFor — the bake's and the packer's own reading
 // of the weather alerts and the warn looks, so the report and the watch cannot
 // disagree on what is on or how it looks.
@@ -64,6 +66,9 @@ var forecastSpan = require('../../weather/domain/forecast-span.js');
 var forecastAxis = require('../../forecast-graphs/domain/forecast-axis.js');
 // Graph styles (emery): how many exist, and the length of each one a screen shows.
 var graphStyles = require('../../forecast-graphs/domain/graph-styles.js');
+// A screen's graph display (emery, docs/adr/0017): what its forecast graph shows, as the watch
+// reads it.
+var graphDisplay = require('../../forecast-graphs/domain/graph-display.js');
 // SLOT_KEYS / parseSlot — the Weather tab's saved places, read like the tab reads them.
 var weatherTabModel = require('../../weather/domain/weather-tab-model.js');
 // The reading picks (Setup › Data sources): their setting keys and stored values.
@@ -301,8 +306,9 @@ function warningsCode(list) {
 // The most a batch's settings header may weigh, as JSON.stringify measures it: the ingest's own
 // MAX_SETTINGS_BYTES (supabase/functions/telemetry-ingest/handler.ts). The ingest writes the header
 // into every row of the batch, and answers a batch over it with a 413 that nothing retries, so the
-// fetches the batch reports would be lost.
-var MAX_SETTINGS_BYTES = 4096;
+// fetches the batch reports would be lost. 4096 until Daily summary's fields (4608 since): an ingest
+// still on 4096 answers the heaviest headers with that 413, so handler.ts deploys first.
+var MAX_SETTINGS_BYTES = 4608;
 
 /**
  * Fit a snapshot under MAX_SETTINGS_BYTES. Past it, its text fields go, the longest first, until it
@@ -323,6 +329,50 @@ function fitHeader(snapshot) {
         snapshot[texts[i]] = undefined;
     }
     return snapshot;
+}
+
+/**
+ * A graph's length as telemetry reports it, categorical: forecast-span.js option (12 / 24 / 48,
+ * 48 the long span whatever its label), or a days graph's 72 or 120 (3 days, 5 days: forecast-span.js
+ * storedDays, on a known emery), which option reads as the 24 h its hour axis would draw.
+ * @param {?Object} settings The settings a screen's forecast graph draws (graph-styles.js
+ *     graphSettings: its style's at the screen's length).
+ * @param {?Object} env platform.js computeEnv() result.
+ * @returns {number} 12, 24, 48, 72 or 120
+ */
+function spanOption(settings, env) {
+    var days = forecastSpan.storedDays(settings, env);
+    return days ? days * 24 : forecastSpan.option(settings, env);
+}
+
+// Grid line values' choices as the grid field counts them (gridCode): 1 + the index.
+var GRID_CODES = ['auto', 'left', 'right', 'both', 'off'];
+
+/**
+ * Grid lines as telemetry reports them, as chosen (forecast-axis.js readers): 0 while they are
+ * off, else 1 + the Grid line values choice's index in GRID_CODES: 1 Auto, 2 Left, 3 Right,
+ * 4 Both, 5 Off.
+ * @param {Object} settings Clay settings.
+ * @returns {number} 0 to 5
+ */
+function gridCode(settings) {
+    return forecastAxis.gridLines(settings) ? 1 + GRID_CODES.indexOf(forecastAxis.gridChoice(settings)) : 0;
+}
+
+/**
+ * What a screen's forecast graph shows (docs/adr/0017: its own High and low, Grid lines, Grid line
+ * values and Day / night shading, else its graph's), as chosen, in one number: High and low (1 On
+ * axis, 2 On graph, 3 Off: forecast-axis.js NUMBERS) times 100, plus the grid (gridCode: 0 off,
+ * else 1 + Grid line values' choice) times 10, plus 1 with Day / night shading (graph-display.js
+ * drawn, as the watch reads it). A stored On axis on a days graph reports On axis, as chosen.
+ * @param {Object} settings The settings a screen's forecast graph draws (graph-styles.js
+ *     viewGraphs: its graph's, the screen's own display over them).
+ * @returns {number} 100 to 351
+ */
+function displayCode(settings) {
+    var shown = graphDisplay.drawn(settings);
+    return (1 + forecastAxis.NUMBERS.indexOf(shown[forecastAxis.KEYS.numbers])) * 100 + gridCode(settings) * 10
+        + (shown.dayNightShading ? 1 : 0);
 }
 
 /**
@@ -557,6 +607,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     var customExt = customCycle
         ? graphStyles.wireCycle(safe, env, customCycle).map(function (v) { return viewCycle.packExt(v); })
         : null;
+    // Daily summary (ADR 0015) on each screen as the watch draws it (daily-summary.js
+    // telemetryCodes), while a screen shows it: only a known emery's custom screens do.
+    var dailyCodes = dailySummary.shown(safe, env) ? dailySummary.telemetryCodes(safe, env) : null;
     // --- the Nighttime card's gates, resolved once for the fields below ---------
     // Dim backlight is HARDWARE-gated, not only setting-gated: the red tint is
     // light_set_color_rgb888() and emery is the only watch with the LED
@@ -570,16 +623,30 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     // The left axis options' watch (forecast-axis.js isEmery: a KNOWN emery), which is
     // also the one watch with Larger graph fonts.
     var isEmery = forecastAxis.isEmery(env);
-    // The graph styles the screens show past the first (graph-styles.js stylesSent; none
-    // while only the first shows, and on every watch without styles).
-    var stylesSent = graphStyles.stylesSent(safe, env);
+    // Each screen's Forecast length as its forecast graph draws it (docs/adr/0016: the screen's own,
+    // else its graph style's stored one; graph-styles.js viewGraphs), on the one watch that offers a
+    // length (env.forecastSpan: emery); null elsewhere.
+    var screenGraphs = env.forecastSpan ? graphStyles.viewGraphs(safe, env) : null;
     /**
-     * The length option of graph style k (forecastHours' reading) while a screen shows it.
-     * @param {number} k Style index.
-     * @returns {(number|undefined)} 12 / 24 / 48, or undefined while no screen shows it.
+     * Screen i's Forecast length option (spanOption), 0 for a screen without the forecast graph.
+     * @param {number} i View slot.
+     * @returns {(number|undefined)} 12 / 24 / 48 / 72 / 120, 0, or undefined off emery
      */
-    function shownStyleHours(k) {
-        return stylesSent.indexOf(k) !== -1 ? forecastSpan.option(graphStyles.settingsFor(safe, k), env) : undefined;
+    function screenLength(i) {
+        if (!screenGraphs) { return undefined; }
+        return screenGraphs[i] ? spanOption(screenGraphs[i], env) : 0;
+    }
+    // Each screen's graph display (docs/adr/0017), on the one watch whose screens have one of their
+    // own (env.graphStyles: emery), off the same settings; null elsewhere.
+    var displayGraphs = env.graphStyles ? (screenGraphs || graphStyles.viewGraphs(safe, env)) : null;
+    /**
+     * Screen i's graph display (displayCode), 0 for a screen without the forecast graph.
+     * @param {number} i View slot.
+     * @returns {(number|undefined)} 100 to 351, 0, or undefined off emery
+     */
+    function screenDisplay(i) {
+        if (!displayGraphs) { return undefined; }
+        return displayGraphs[i] ? displayCode(displayGraphs[i]) : 0;
     }
     var snapshot = {
         temperatureUnits: safe.temperatureUnits,
@@ -621,7 +688,9 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // condition's), which the ingest still takes from older apps. Absent on aplite, which
         // bolds no value. Lockstep with handler.ts -- deploy it first.
         statusBoldAll: isAplite ? undefined : statusThresholds.boldAll(safe),
-        dayNightShading: !!safe.dayNightShading,
+        // The one graph's Day / night shading. On emery each screen's (graphDisplay0..2 below,
+        // docs/adr/0017), so the first graph's stored one says nothing there.
+        dayNightShading: displayGraphs ? undefined : !!safe.dayNightShading,
         healthMode: safe.healthMode || 'off',
         fetchIntervalMin: toIntOrUndefined(safe.fetchIntervalMin),
         rainCountdownHorizon: toIntOrUndefined(safe.rainCountdownHorizon),
@@ -791,6 +860,14 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         customViewExt0: customExt ? customExt[0] : undefined,
         customViewExt1: customExt ? (customExt[1] || 0) : undefined,
         customViewExt2: customExt ? (customExt[2] || 0) : undefined,
+        // Daily summary (ADR 0015), each screen's while a screen shows it, absent while none does:
+        // 0 for a screen without it, else 10000 with Bold values, its place (1 + the bands above
+        // it) times 1000, its days times 100, 10 with Weather icons and 1 with Weekdays (2511: 5
+        // days under one band, with both; 12511 the same in bold). Lockstep with handler.ts --
+        // deploy it first.
+        dailySummary0: dailyCodes ? dailyCodes[0] : undefined,
+        dailySummary1: dailyCodes ? (dailyCodes[1] || 0) : undefined,
+        dailySummary2: dailyCodes ? (dailyCodes[2] || 0) : undefined,
         viewResetMin: toIntOrUndefined(safe.viewResetMin),
         // The Screen switching card's Double flick switch. Lockstep with the Deno telemetry-ingest
         // .strip() schema (handler.ts); ships OFF, so aplite's constant false is the default.
@@ -800,22 +877,32 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         settingsTrimmed: undefined,
         // emery only: the one watch with the toggle (schema.js shows the row there alone).
         largeGraphFont: isEmery ? Boolean(safe.largeGraphFont) : undefined,
-        // The forecast's time span, the option: 12 / 24 / 48 (48 = the long span, whatever
-        // its label), on the one watch that offers a span (env.forecastSpan: emery); every
-        // other watch is sent 24 whatever is stored, so it reports nothing. Categorical, not
-        // the hours sent (forecast-span.js option()). Lockstep with handler.ts.
-        forecastHours: env.forecastSpan ? forecastSpan.option(safe, env) : undefined,
-        // Graph styles (3.0.0, emery only): how many exist (1-6), and the length option of
-        // styles 2 and 3 while a screen shows them (the first style's is forecastHours).
+        // Each screen's Forecast length (docs/adr/0016), the option its forecast graph draws: 12 /
+        // 24 / 48 (48 = the long span, whatever its label), or 72 / 120 for 3 days and 5 days, 0 for
+        // a screen without the forecast graph (or none: the Default only), on the one watch that
+        // offers a length (env.forecastSpan: emery); every other watch is sent 24 whatever is
+        // stored, so it reports nothing. Categorical, not the hours sent (spanOption). They replace
+        // forecastHours and graphStyle2Hours / graphStyle3Hours, a graph style's stored length,
+        // which no longer says what a screen draws: the ingest keeps those for older apps.
         // Lockstep with handler.ts -- deploy it first.
+        graphLength0: screenLength(0),
+        graphLength1: screenLength(1),
+        graphLength2: screenLength(2),
+        // Each screen's graph display (docs/adr/0017), what its forecast graph shows in one number
+        // (displayCode: High and low, the grid lines and their values, Day / night shading), 0 for a
+        // screen without the forecast graph, on the one watch whose screens have one of their own
+        // (env.graphStyles: emery). They replace forecastAxisNumbers and grid, the first graph's
+        // stored values, which no longer say what a screen shows (and on emery dayNightShading):
+        // the ingest keeps those for older apps. Lockstep with handler.ts -- deploy it first.
+        graphDisplay0: screenDisplay(0),
+        graphDisplay1: screenDisplay(1),
+        graphDisplay2: screenDisplay(2),
+        // Graph styles (3.0.0, emery only): how many exist (1-6). Lockstep with handler.ts.
         graphStyleCount: env.graphStyles ? graphStyles.count(safe) : undefined,
-        graphStyle2Hours: shownStyleHours(1),
-        graphStyle3Hours: shownStyleHours(2),
-        // The forecast's left axis options, emery only (the one watch that offers
-        // them), as chosen (forecast-axis.js readers: absent or junk reads the default, a
-        // beta's 'beside' included), the Draw from precedent below: whether the scale applies
-        // at all is the numbers and line fields. Lockstep with handler.ts -- deploy it first.
-        forecastAxisNumbers: isEmery ? forecastAxis.numbers(safe) : undefined,
+        // High/low includes feels-like & dew point, emery only (the one watch that offers it), one
+        // setting for every screen and graph (graph-styles.js SHARED), as chosen (forecast-axis.js
+        // scale: absent or junk reads the default): whether it applies at all is each screen's High
+        // and low (graphDisplay0..2) and the line fields. Lockstep with handler.ts -- deploy it first.
         forecastAxisScale: isEmery ? forecastAxis.scale(safe) : undefined,
         vibe: !!safe.vibe,
         btIcons: safe.btIcons,

@@ -79,6 +79,9 @@ static Config config_defaults(void) {
         // emery: the forecast's left axis as it always was (config.h GRAPH_OPT_*), until the
         // phone sends the graph-options word. Guarded because the field itself is.
         .forecast_axis = 0,
+        // emery: Daily summary on no screen (daily_summary.h THE SETTING), until the phone
+        // sends CLAY_DAILY_SUMMARY.
+        .daily_summary = 0,
 #endif
     };
 }

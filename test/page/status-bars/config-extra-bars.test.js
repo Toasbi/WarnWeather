@@ -159,7 +159,8 @@ test('the screen editor: + New status bar puts an empty bar on the screen and op
   page.tapAction('openScreen', 0);
   let ed = editorBody(page);
   // The screen shows the Forecast bar: the other bars by name, then New status bar, then the graphs.
-  assert.deepEqual(editorAddChips(ed), ['Radar bar', 'Health bar', 'New status bar', 'Rain radar', 'Health graph', 'Calendar']);
+  assert.deepEqual(editorAddChips(ed), ['Radar bar', 'Health bar', 'New status bar', 'Rain radar', 'Health graph', 'Calendar',
+    'Daily summary']);
   assert.ok(ed.indexOf(ui.chip('New status bar', { 'data-se': 'newbar' }, { icon: 'plus' })) !== -1);
   page.tapEditor({ se: 'newbar' });
   assert.equal(page.S.statusBar4Made, true);
@@ -177,7 +178,8 @@ test('the screen editor: + New status bar puts an empty bar on the screen and op
   // The new bar's row is a bar's row: its name and its Edit.
   assert.ok(ed.indexOf('<div class="se-mid"><span class="se-name">Commute</span><span class="se-ctl">'
     + '<button type="button" class="thr-btn" data-se="editbar"') !== -1, 'the editor shows the new name');
-  assert.deepEqual(editorAddChips(ed), ['Calendar'], 'two bars on the screen: no room for a third, nor for a second graph');
+  assert.deepEqual(editorAddChips(ed), ['Calendar', 'Daily summary'],
+    'two bars on the screen: no room for a third, nor for a second graph; Daily summary still fits');
   page.tapEditor({ se: 'newbar' });
   assert.notEqual(page.S.statusBar5Made, true, 'nor does a forged tap make one');
 });

@@ -477,6 +477,64 @@ function customState(over) {
   }, over || {});
 }
 
+test('a screen\'s Forecast length rides its view as graphLength, never the wire (docs/adr/0016)', () => {
+  const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+  assert.deepEqual(vc.GRAPH_LENGTHS, spanHours.CHOICES.concat(spanHours.DAYS_CHOICES),
+    'the stored lengths are forecast-span-hours.js\'s');
+  const view = (over) => vc.buildCustomCycle(customState(over))[0];
+  assert.equal(view({ viewLength0: '120' }).graphLength, '120');
+  assert.equal(view({ viewLength0: '12', viewTop0: 'forecast', viewBody0: 'health', healthMode: 'all' }).graphLength, '12',
+    'the top area\'s forecast graph too');
+  assert.ok(!('graphLength' in view({})), 'none stored: none on the view');
+  assert.ok(!('graphLength' in view({ viewLength0: '' })));
+  assert.ok(!('graphLength' in view({ viewLength0: '96' })), 'an unknown length reads as none');
+  assert.ok(!('graphLength' in view({ viewLength0: '120', viewBody0: 'none' })), 'no forecast graph, no length');
+  // The view word is the same at every length: the watch reads it off the slot's record.
+  assert.equal(vc.packWire(view({ viewLength0: '120' })), vc.packWire(view({})));
+  // A clone keeps it, and specToKeys writes it back ('' for none).
+  assert.equal(vc.cloneSpec(view({ viewLength0: '72' })).graphLength, '72');
+  assert.equal(vc.specToKeys([view({ viewLength0: '72' })]).viewLength0, '72');
+  assert.equal(vc.specToKeys(vc.buildViewCycle('fullCal', 'all', 'graph', false)).viewLength0, '',
+    'a preset\'s screens have none: a stale stored one is cleared as the preset turns custom');
+});
+
+test('a screen\'s graph display rides its view as graphDisplay, never the wire (docs/adr/0017)', () => {
+  const forecastAxis = require('../../../src/pkjs/forecast-graphs/domain/forecast-axis.js');
+  const table = Object.fromEntries(vc.GRAPH_DISPLAY.map((d) => [d.key, d]));
+  assert.deepEqual(vc.GRAPH_DISPLAY.map((d) => d.key), [forecastAxis.KEYS.numbers, forecastAxis.KEYS.gridLines,
+    forecastAxis.KEYS.gridValues, 'dayNightShading'], 'the graph\'s own keys');
+  assert.deepEqual(vc.GRAPH_DISPLAY.map((d) => d.view), ['viewHighLow', 'viewGridLines', 'viewGridValues', 'viewShading']);
+  assert.deepEqual(table.forecastAxisNumbers.values, forecastAxis.NUMBERS, 'High and low\'s are forecast-axis.js\'s');
+  assert.deepEqual(table.gridValues.values, [forecastAxis.GRID_AUTO].concat(forecastAxis.GRID_PLACES));
+  assert.deepEqual(table.gridLines.values, [true, false]);
+  assert.deepEqual(table.dayNightShading.values, [true, false]);
+  const view = (over) => vc.buildCustomCycle(customState(over))[0];
+  assert.deepEqual(view({ viewHighLow0: 'off', viewGridLines0: true, viewGridValues0: 'both', viewShading0: false }).graphDisplay,
+    { forecastAxisNumbers: 'off', gridLines: true, gridValues: 'both', dayNightShading: false });
+  assert.deepEqual(view({ viewHighLow0: 'graph', viewTop0: 'forecast', viewBody0: 'health', healthMode: 'all' }).graphDisplay,
+    { forecastAxisNumbers: 'graph' }, 'the top area\'s forecast graph too, each value on its own');
+  assert.ok(!('graphDisplay' in view({})), 'none stored: none on the view');
+  assert.ok(!('graphDisplay' in view({ viewHighLow0: '', viewGridLines0: '', viewGridValues0: '', viewShading0: '' })));
+  assert.ok(!('graphDisplay' in view({ viewHighLow0: 'beside', viewGridLines0: 'true', viewShading0: 1 })),
+    'a value the setting does not take reads as none');
+  assert.ok(!('graphDisplay' in view({ viewHighLow0: 'off', viewBody0: 'none' })), 'no forecast graph, no display');
+  // The view word is the same with any display: the watch reads it off the slot's record.
+  assert.equal(vc.packWire(view({ viewHighLow0: 'off', viewShading0: false })), vc.packWire(view({})));
+  // A clone keeps its own copy, and specToKeys writes it back ('' for each value it has none of).
+  const own = view({ viewHighLow0: 'off', viewShading0: false });
+  const clone = vc.cloneSpec(own);
+  assert.deepEqual(clone.graphDisplay, own.graphDisplay);
+  clone.graphDisplay.forecastAxisNumbers = 'axis';
+  assert.equal(own.graphDisplay.forecastAxisNumbers, 'off', 'never the view\'s own object');
+  const keys = vc.specToKeys([own]);
+  assert.deepEqual([keys.viewHighLow0, keys.viewGridLines0, keys.viewGridValues0, keys.viewShading0], ['off', '', '', false]);
+  const preset = vc.specToKeys(vc.buildViewCycle('fullCal', 'all', 'graph', false));
+  assert.deepEqual([preset.viewHighLow0, preset.viewGridLines1, preset.viewShading2], ['', '', ''],
+    'a preset\'s screens have none: a stale stored one is cleared as the preset turns custom');
+  assert.deepEqual(vc.graphDisplayOf({ viewShading2: true }, 2), { dayNightShading: true });
+  assert.equal(vc.graphDisplayOf(null, 0), null);
+});
+
 test('specToKeys emits the three new keys per view at their defaults for presets', () => {
   const keys = vc.specToKeys(vc.buildViewCycle('fullCal', 'all', 'graph', false));
   for (let i = 0; i < 3; i++) {
@@ -960,4 +1018,76 @@ test('packExt: the graph style rides bits 9-10, only on a view with a forecast g
   assert.equal(vc.unpackWire(vc.packWire(extSpec({ body: vc.BODY_NONE, graphStyle: 2 })))
     .graphStyle, undefined, 'dropped where no forecast graph is');
   assert.equal(vc.packExt(extSpec({})), 0, 'no style → the word every watch had');
+});
+
+// Daily summary (Pebble Time 2, docs/adr/0015): a band of the stack, fixed before a walk slot from
+// its place (placeDaily, the watch's view_spec_place_daily), sized by its look (daily_summary.h
+// daily_summary_h) and joined to a forecast graph beside it (dailyJoin); it rides
+// CLAY_DAILY_SUMMARY, never the view word. scripts/check-fit-lockstep.js holds all of it to the
+// watch's engine shape by shape.
+test('placeDaily: the walk slot it stands before, from 1 + the bands above it, and the view word untouched', () => {
+  const noTop = () => extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY });
+  // No top area, the clock, the Forecast bar, the forecast graph: a NONE view walks T C A B.
+  assert.equal(vc.placeDaily(noTop(), 1, 13).daily, 2, 'first: before the clock');
+  assert.equal(vc.placeDaily(noTop(), 3, 13).daily, 5, 'before the graph');
+  assert.equal(vc.placeDaily(noTop(), 4, 13).daily, 6, 'after the graph');
+  assert.equal(vc.placeDaily(noTop(), 6, 13).daily, 6, 'past every band');
+  const s = vc.placeDaily(noTop(), 2, 11);
+  assert.deepEqual([s.daily, s.dailyLook, s.order], [3, 11, 1], 'its look kept, its legacy order made its own');
+  assert.equal(vc.dailyPlace(s), 2, 'dailyPlace reads the place back');
+  assert.equal(vc.placeDaily(s, 0, 11).daily, undefined, 'place 0: none');
+  // A compact calendar's legacy order is code 0: it keeps it.
+  const cal = vc.placeDaily(extSpec({}), 2, 13);
+  assert.deepEqual([cal.daily, cal.order], [2, undefined], 'after the calendar, before the Forecast bar (T A C B)');
+  assert.ok(vc.isStacked(cal), 'a view with it stacks its walk literally');
+  // The view word carries none of it: bits 13-15 stay clear.
+  assert.equal(vc.packExt(cal), 0);
+  assert.equal(vc.cloneSpec(cal).dailyLook, 13, 'cloneSpec keeps the look');
+  assert.equal(vc.resolveForFit(cal, true, true).daily, 2, 'the fit check keeps its slot');
+});
+
+test('dailyJoin: right over or right under the forecast graph, the body\'s or a top graph\'s', () => {
+  const at = (over, place) => vc.placeDaily(extSpec(Object.assign({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }, over)), place, 13);
+  assert.equal(vc.dailyJoin(at({}, 3)), vc.DAILY_JOIN_OVER);
+  assert.equal(vc.dailyJoin(at({}, 4)), vc.DAILY_JOIN_UNDER);
+  assert.equal(vc.dailyJoin(at({}, 2)), vc.DAILY_JOIN_NONE, 'between the clock and the bar');
+  assert.equal(vc.dailyJoin(at({ body: vc.BODY_GRAPH }, 4)), vc.DAILY_JOIN_NONE, 'under the health graph');
+  assert.equal(vc.dailyJoin(at({ body: vc.BODY_RADAR }, 3)), vc.DAILY_JOIN_NONE, 'over the radar');
+  const top = at({ top: vc.TOP_GRAPH, body: vc.BODY_NONE, order: 1 }, 2);
+  assert.equal(vc.dailyJoin(top), vc.DAILY_JOIN_UNDER, 'under a forecast graph in the top band');
+  assert.equal(vc.dailyJoin(Object.assign({}, top, { topKind: vc.TOP_KIND_HEALTH })), vc.DAILY_JOIN_NONE);
+  // The radar folded to the forecast without radar data: the slot stays, and it joins.
+  assert.equal(vc.dailyJoin(vc.resolveForFit(at({ body: vc.BODY_RADAR }, 3), false, true)), vc.DAILY_JOIN_OVER);
+  assert.equal(vc.dailyJoin(null), vc.DAILY_JOIN_NONE);
+});
+
+test('dailySummaryH: the heights ADR 0015 names, in Gothic 18 at 5 days and Gothic 24 at 3', () => {
+  const icons = vc.DAILY_LOOK_ICONS, noWd = vc.DAILY_LOOK_NO_WD;
+  assert.equal(vc.dailySummaryH(5 | icons), 49, '5 days with icons');
+  assert.equal(vc.dailySummaryH(5), 29, 'icons off');
+  assert.equal(vc.dailySummaryH(5 | icons | noWd), 35, 'Weekdays off');
+  assert.equal(vc.dailySummaryH(5 | noWd), 15, 'the numbers alone');
+  // 3 days: the weekday over the icon and the numbers side by side.
+  assert.equal(vc.dailySummaryH(3 | icons), 38, '3 days, the weekday over the icon beside the numbers');
+  assert.equal(vc.dailySummaryH(3), 35, 'icons off');
+  assert.equal(vc.dailySummaryH(3 | icons | noWd), 21, 'Weekdays off: the icon beside the numbers');
+  assert.equal(vc.dailySummaryH(3 | noWd), 18);
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 63, 'every high over its low');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_SMALL), 47, '15 px icons');
+  assert.equal(vc.dailyLook({}), 5 | icons, 'the default look: 5 days with icons and weekdays');
+});
+
+test('Daily summary in the fit check: a band at its height, flush over the graph, its gap under it, emery only', () => {
+  const s = vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 1, 13);
+  const seats = vc.stackSeats(s, 1).seats.map((seat) => seat.band + seat.pitch);
+  assert.deepEqual(seats.slice(0, 1), ['D50'], 'the default look, 49 px, slid onto the Watch bar\'s ink');
+  s.dailyLook = 5;
+  assert.equal(vc.stackSeats(s, 1).seats[0].pitch, 30, 'icons off: 29 px');
+  assert.equal(vc.stackSeats(s, 0).seats[0].band, 'C', 'the 144 px watches have none');
+  assert.equal(vc.stackNeed(s, 1).need + 20, vc.stackNeed(Object.assign({}, s, { dailyLook: 13 }), 1).need);
+  const over = vc.stackSeats(vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 3, 13), 1).seats;
+  assert.deepEqual(over.slice(-2).map((x) => [x.band, x.gap]), [['D', 0], ['G', 0]], 'flush on the graph');
+  const under = vc.stackSeats(vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 4, 13), 1).seats;
+  assert.deepEqual(under.slice(-2).map((x) => [x.band, x.pitch, x.gap]), [['G', 60, 0], ['D', 49 + 4, 0]],
+    'the graph at its floor, then its rows and the 4 between');
 });

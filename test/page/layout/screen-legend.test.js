@@ -108,14 +108,17 @@ test('the health graph\'s and the rain radar\'s rows, as each draws on this watc
   assert.deepEqual(said(legendOf('health', BASALT)), [['health', 'Steps: bars', 'Sleep: band along the bottom']],
     'no heart-rate sensor');
   // The radar draws its sky rows as a graph: the card's picture holds the modes the screens need
-  // with it added, so it draws them too.
-  assert.deepEqual(said(legendOf('radar', BASALT)), [['radar', 'Rain: bars', 'Clouds: stripe', 'Sun: stripe', 'Lightning: bolt']]);
-  assert.deepEqual(said(legendOf('radar', BASALT, fresh(BASALT, { radarSky: false }))), [['radar', 'Rain: bars']]);
+  // with it added, so it draws them too. A Rain radar card hangs the radar's bars from the top (the
+  // owner, 11 Dec), an existing install's on the bottom too: adding it hangs them.
+  assert.deepEqual(said(legendOf('radar', BASALT)), [['radar', 'Rain: bars from the top', 'Clouds: stripe', 'Sun: stripe',
+    'Lightning: bolt']]);
+  assert.deepEqual(said(legendOf('radar', BASALT, fresh(BASALT, { radarSky: false, radarBarFrom: 'bottom' }))),
+    [['radar', 'Rain: bars from the top']]);
   assert.deepEqual(said(legendOf('radar', BASALT, fresh(BASALT, { radarProvider: 'dwd', radarSky: false }))),
-    [['radar', 'Rain: bars', 'Rain nearby: faint bars']], 'DWD\'s rain nearby');
+    [['radar', 'Rain: bars from the top', 'Rain nearby: faint bars']], 'DWD\'s rain nearby');
   // Two graphs: the upper one first.
   assert.deepEqual(said(legendOf('radarfc', BASALT, fresh(BASALT, { radarSky: false }))),
-    [['radar', 'Rain: bars'], ['forecast', 'Temperature: thick line', 'Rain chance: shaded area', 'Rain: bars']]);
+    [['radar', 'Rain: bars from the top'], ['forecast', 'Temperature: thick line', 'Rain chance: shaded area', 'Rain: bars']]);
 });
 
 test('a template screen\'s rows are its graph\'s, at its length (the Pebble Time 2)', () => {

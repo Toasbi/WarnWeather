@@ -29,13 +29,17 @@
 // at the 3 px pitch, plus the hour whose vertex lies past the right edge. The watch picks
 // what it shows (forecast_span()).
 #define FORECAST_MAX_ENTRIES 68
-// emery: the nights a 68 h graph can meet (night k + 4 starts 96 h after night k starts; a
-// night is under a day long).
-#define FORECAST_NIGHTS_MAX 4
+// emery: the nights a graph can meet: a 68 h graph four (night k + 4 starts 96 h after night k
+// starts; a night is under a day long), a days graph six (5 days from midnight and a step
+// past them, 123 h: the night it starts in, four between, and the one it ends in).
+#define FORECAST_NIGHTS_MAX 6
 // emery: a long graph runs up to two days past the sun-event pair, so the pair repeats on day
 // offsets -1..FORECAST_NIGHT_LAST_DAY (forecast_night.h compute_night_segments; its trailing
-// close covers the night the last repeat opens).
+// close covers the night the last repeat opens). A days graph runs up to five
+// (forecast_days.h FORECAST_DAYS_NIGHT_LAST_DAY), the most it is ever asked for
+// (FORECAST_NIGHT_LAST_DAY_MAX).
 #define FORECAST_NIGHT_LAST_DAY 2
+#define FORECAST_NIGHT_LAST_DAY_MAX 5
 // emery: the night shading runs on through the last hour's column, to the frame's end on slot
 // num_entries' tick, which every grid runs to or past the screen's right edge (the edge
 // pitch, forecast_span below; 24 h is pixel-identical): the graph's end lies num_entries - 1 + this
@@ -65,6 +69,8 @@ typedef struct {
     int8_t label_every;  // an hour label + big tick on every Nth unit
     int8_t tick_every;   // a small tick on every Nth unit between labels
     int8_t by_clock;     // the units are clock hours (the long class), else slots from slot 0
+    int8_t tick_w;       // ChartDef.tick_w: 1 on every grid, a days graph's (forecast_days.h)
+                         // too
 } ForecastSpan;
 
 // emery: the hour counts that bound the classes: up to FORECAST_SPAN_HALF_SENT is the 12 h
@@ -143,25 +149,26 @@ static inline ForecastSpan forecast_span(int n, int visible_w) {
         const int label_h = FORECAST_SPAN_CLOCK_TICK_H * px >= FORECAST_SPAN_LABEL_MIN_PX
                             ? FORECAST_SPAN_CLOCK_TICK_H : FORECAST_SPAN_CLOCK_LABEL_H;
         return (ForecastSpan){ (int8_t)n, (int8_t)pad, (int8_t)(px - 1 - 2 * pad),
-                               (int8_t)label_h, FORECAST_SPAN_CLOCK_TICK_H, 1 };
+                               (int8_t)label_h, FORECAST_SPAN_CLOCK_TICK_H, 1, 1 };
     }
     if (n > FORECAST_SPAN_HALF_SENT) {
         const int slots = n > FORECAST_SPAN_DAY_SLOTS ? n : FORECAST_SPAN_DAY_SLOTS;
         int px = forecast_span_edge_px(slots - 1, visible_w);
         if (px < FORECAST_SPAN_DAY_PITCH) { px = FORECAST_SPAN_DAY_PITCH; }
         return (ForecastSpan){ (int8_t)slots, FORECAST_SPAN_DAY_PAD,
-                               (int8_t)(px - 1 - 2 * FORECAST_SPAN_DAY_PAD), 3, 1, 0 };
+                               (int8_t)(px - 1 - 2 * FORECAST_SPAN_DAY_PAD), 3, 1, 0, 1 };
     }
     int pitch = visible_w / FORECAST_SPAN_HALF_SLOTS;
     if (pitch < FORECAST_SPAN_HALF_PITCH_MIN) { pitch = FORECAST_SPAN_HALF_PITCH_MIN; }
     if (pitch > FORECAST_SPAN_HALF_PITCH_MAX) { pitch = FORECAST_SPAN_HALF_PITCH_MAX; }
     return (ForecastSpan){ (int8_t)n, FORECAST_SPAN_HALF_PAD,
-                           (int8_t)(pitch - 1 - 2 * FORECAST_SPAN_HALF_PAD), 2, 1, 0 };
+                           (int8_t)(pitch - 1 - 2 * FORECAST_SPAN_HALF_PAD), 2, 1, 0, 1 };
 }
 
-// emery: the span's pitch in px: chart.h chart_def_pitch over its grid (tick_w 1).
+// emery: the span's pitch in px: chart.h chart_def_pitch over its grid (tick_w 1 on every
+// hourly grid).
 static inline int forecast_span_pitch(ForecastSpan s) {
-    return 1 + 2 * s.bar_pad + s.bar_w;
+    return s.tick_w + 2 * s.bar_pad + s.bar_w;
 }
 
 // emery: the span's pitch in 1/256 px, the unit slot_x.h maps in (chart.h chart_def_pitch_q
@@ -183,24 +190,25 @@ static inline int forecast_span_drawn(ForecastSpan s, int n, int visible_w) {
 
 // emery: the hours the plot's layout reads (temp_axis_pad.h WHAT TAKES PART: the stripe
 // bands and the anchored edges): the n slots whose bar starts on the `visible_w` columns,
-// slot_x(i) + 1 + bar_pad <= visible_w - 1. An hour cut at its tick column (its tick on the
+// slot_x(i) + tick_w + bar_pad <= visible_w - 1. An hour cut at its tick column (its tick on the
 // plot's last column) shows no bar, mark or stripe cell to speak of, so it takes no band and
 // anchors no edge. The 24 h grid at its 8 px counts its started columns (forecast_span_drawn),
 // as it always has: 24 h keeps its pixels.
 static inline int forecast_span_laid_out(ForecastSpan s, int n, int visible_w) {
     const int pq = forecast_span_pitch_q(s);
     const bool day = !s.by_clock && pq == SLOT_X_PITCH_Q(FORECAST_SPAN_DAY_PITCH);
-    return slot_x_count(pq, n, day ? visible_w : visible_w - 1 - s.bar_pad);
+    return slot_x_count(pq, n, day ? visible_w : visible_w - s.tick_w - s.bar_pad);
 }
 
 // emery: the whole hours on screen: the n slots whose bar ends on the `visible_w` columns,
-// slot_x(i) + bar_pad + bar_w <= visible_w - 1. The settings page labels the long span with
+// slot_x(i) + tick_w + bar_pad + bar_w - 1 <= visible_w - 1. The settings page labels the long span with
 // this count (src/pkjs/weather/domain/forecast-span-hours.js wholeHours; scripts/test-c.sh holds the two in
 // lockstep over test/c/forecast_span_dump.c). The hours past the edge are cut, so a short
 // feed shows as many whole hours as its pitch fits, and a full feed at the 3 px floor
 // floor(visible_w / 3). The drawing reads forecast_span_drawn and _laid_out, never this.
 static inline int forecast_span_whole(ForecastSpan s, int n, int visible_w) {
-    return slot_x_count(forecast_span_pitch_q(s), n, visible_w - s.bar_pad - s.bar_w);
+    return slot_x_count(forecast_span_pitch_q(s), n,
+                        visible_w - s.tick_w + 1 - s.bar_pad - s.bar_w);
 }
 
 // emery: what the hour axis draws on one slot. The values are chart.h's ChartTickKind

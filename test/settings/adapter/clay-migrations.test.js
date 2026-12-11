@@ -313,8 +313,10 @@ test('a night tint the 1.15.0 page carried from the fill is released on upgrade'
   seedUpgradedInstall(store, mods.claySettings, mods.KEYS, now);
 
   const blob = mods.claySettings.read();
+  // Bold values off, as an install from 1.15.0 keeps it whatever a new install's default (the seed
+  // above is a new install's): its bit in the flag byte [3] postdates 1.15.0.
   Object.assign(blob, { theme: 'light', secondaryLine: 'wind', thirdLine: 'uv',
-    secondaryLineFill: true, rainBarColor: 'multi' });
+    secondaryLineFill: true, rainBarColor: 'multi', statusBoldAll: false });
   shippedPageFillPick(blob, lineStyle, 'wind', 'Light', 0xFF0000);
   mods.claySettings.save(blob);
 

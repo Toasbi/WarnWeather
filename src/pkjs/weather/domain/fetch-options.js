@@ -36,6 +36,11 @@ var platform = require('../../config-ui/lib/platform.js');
 // The graph styles' bake settings (emery): graph-wire.js, forecast-span.js and the dual-context
 // graph-styles.js leaves, none of which touches Pebble or a provider, so the invariant holds.
 var graphStyleWire = require('../../forecast-graphs/domain/graph-style-wire.js');
+// The days graph and Daily summary (emery): which screens show them. graph-styles.js (already
+// loaded above) and layout/domain/daily-summary.js (view-cycle.js, a leaf): the invariant holds.
+var graphStyles = require('../../forecast-graphs/domain/graph-styles.js');
+var dailySummary = require('../../layout/domain/daily-summary.js');
+var dayPeaks = require('./day-peaks.js');
 
 var DEFAULTS = {
     // Request/adopt the UV series (DWD/Open-Meteo spend a request on it; the rest
@@ -81,6 +86,11 @@ var DEFAULTS = {
     // of this (24, or 26 or 68 past it) and getPayload sends
     // WeatherProvider#payloadEntries() hours.
     forecastHours: forecastSpan.DAY_HOURS,
+    // Whether a screen shows a days graph or Daily summary (a known emery: daysWanted): the
+    // adapters then map and ask through the end of the fifth local day (hourly-window.js
+    // fetchHours), with an hourly condition series and the provider's own daily forecast where it
+    // has one; off, every request is today's.
+    days: false,
     // Which of the readings only some screens draw the watch draws (drawn-readings.js): the
     // source plan asks for one, and fills one its provider lacks, only while it is drawn
     // (source-plan.js wanted, fillSteps); fetchUv is whether it holds UV. None by default.
@@ -125,6 +135,21 @@ function defaults(overrides) {
 }
 
 /**
+ * Whether a screen shows a days graph (graph-styles.js daysShown) or Daily summary
+ * (layout/domain/daily-summary.js shown): both are a known emery's alone.
+ *
+ * @param {?Object} settings Clay settings.
+ * @param {?Object} [watchInfo] getActiveWatchInfo() result, or null/undefined.
+ * @returns {boolean}
+ */
+function daysWanted(settings, watchInfo) {
+    if (!settings) { return false; }
+    var watchEnv = platform.computeEnv(watchInfo);
+    if (!watchEnv.graphStyles) { return false; }
+    return graphStyles.daysShown(settings, watchEnv).length > 0 || dailySummary.shown(settings, watchEnv);
+}
+
+/**
  * Build one fetch's options from the Clay settings.
  *
  * The five forecast-series predicates receive `settings` UNCHANGED: they guard
@@ -154,6 +179,7 @@ function build(settings, watchInfo, env) {
     // shown graph styles' union from the settings themselves.
     var watchEnv = platform.computeEnv(watchInfo);
     var drawn = drawnReadings.drawn(settings, watchEnv);
+    var days = daysWanted(settings, watchInfo);
     return defaults({
         // Whether UV is wanted: DWD/Open-Meteo spend a request on it; every
         // adapter adopts it only when this is on (adoptMapped).
@@ -173,7 +199,10 @@ function build(settings, watchInfo, env) {
         // The day-max kinds whose peaks are wanted (a slot shows one, or the kind's
         // alert is placed): only they keep a day record (a flash write per fetch) and
         // widen their provider requests to the end of tomorrow.
-        dayPeakCodes: forecastSeries.dayPeakCodes(settings, watchInfo),
+        // The days take today's hours already begun from the temperature's day record, as
+        // Today's high and low does (day-peaks.js TEMP_RANGE).
+        dayPeakCodes: withDayRecord(forecastSeries.dayPeakCodes(settings, watchInfo), days),
+        days: days,
         // The Units tab's feels-like formula: it changes the baked FEELS_* values,
         // so it is in renderSignature too.
         feelsFormula: (settings && settings.feelsFormula) || DEFAULTS.feelsFormula,
@@ -189,8 +218,21 @@ function build(settings, watchInfo, env) {
     });
 }
 
+/**
+ * The day-max codes, with today's high and low's while the days are fetched (its record gives
+ * the days today's hours already begun).
+ * @param {string[]} codes forecast-series.js dayPeakCodes.
+ * @param {boolean} days Whether the days are fetched.
+ * @returns {string[]}
+ */
+function withDayRecord(codes, days) {
+    var code = dayPeaks.TEMP_RANGE.code;
+    return days && codes.indexOf(code) === -1 ? codes.concat([code]) : codes;
+}
+
 module.exports = {
     build: build,
+    daysWanted: daysWanted,
     defaults: defaults,
     DEFAULTS: DEFAULTS
 };

@@ -34,6 +34,7 @@ var KEY_SOURCES = require('../weather/keys/key-sources.js');
 // The custom layout's storage (the per-view keys the screens are written to, in a
 // sheetOnly section, and the modes worked out from them) lives in its own module.
 var customLayout = require('../layout/custom-layout-schema.js');
+// Daily summary's keys (layout/domain/daily-summary.js, ADR 0015): its card's row.
 // The gates and copy links the schema's modules share (page/settings/schema-gates.js): the
 // named capability and setting gates, the one-pass gateAll, the link that brings a tab to
 // the front and the link row a reset rides.
@@ -54,6 +55,11 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 var LINE_STYLES_WHEN = gates.LINE_STYLES_WHEN;
 var EMERY_WHEN = gates.EMERY_WHEN;
 var GRAPH_STYLES_WHEN = gates.GRAPH_STYLES_WHEN;
+var DAILY_SUMMARY_WHEN = gates.DAILY_SUMMARY_WHEN;
+// Every watch without graph styles (all but the Pebble Time 2, and one the page cannot name): its one
+// graph's dialog keeps Day / night shading, which the Pebble Time 2 sets on each screen
+// (docs/adr/0017).
+var NO_GRAPH_STYLES_WHEN = {not: GRAPH_STYLES_WHEN};
 var gateAll = gates.gateAll;
 var alsoWhen = gates.alsoWhen;
 var bothWhen = gates.bothWhen;
@@ -1350,18 +1356,18 @@ function hoursPair(startKey, endKey, startDefault, endDefault, when) {
 // The screens and their switching: aplite has no flick cycle at all (WW_VIEW_CYCLE is
 // compiled out), so it keeps one screen and a plain Layout choice.
 var VIEW_FLICK_WHEN = {env: 'platform', ne: 'aplite'};
-// The forecast's Forecast length row: emery only (platform.js isForecastSpanPlatform, the
-// env.forecastSpan fact), hidden on an unknown watch (fail closed: the 640 / 536 B
-// inboxes of every other watch cannot take the long span's 68-hour bundle).
-var FORECAST_SPAN_WHEN = {env: 'forecastSpan'};
 // The owner's text (2026-11-06), the tap rewritten (2026-11-14): a tap anywhere on a bar opens
 // all its settings, its slots among them (screens-page.js barsCard).
 var STATUS_INTRO = 'Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of '
     + 'its settings.';
-// "up to 66": a full feed on the whole screen (the Left axis values On graph or Off).
-var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to '
-    + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W)) + ' hours under Forecast length. '
-    + 'Temperature is always drawn, and the metrics and rain bars you pick below are added to it.';
+// "up to 66": a full feed on the whole screen (High and low On graph or Off). The Forecast length
+// is each screen's own (docs/adr/0016), set in the screen editor (screens-page.js), on emery only
+// (env.forecastSpan: the 640 / 536 B inboxes of every other watch cannot take the long span).
+var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 each screen sets its own '
+    + 'forecast length: 12, 24, or up to ' + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W))
+    + ' hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast '
+    + 'graph\'s row. To change the screen\'s High and low, Grid lines, and Day / night shading, tap Edit on that '
+    + 'row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it.';
 var GRAPH_COLORS_INTRO = 'There is a row for each metric and one for the night shading. Each row keeps '
     + 'separate colors for the Dark and the Light theme.';
 
@@ -1476,11 +1482,15 @@ function keyRow(picker, when) {
  * A graph's dialog (the owner's ask, 2026-11-09: the graphs in a list with their pictures, a
  * graph's settings behind a tap). The Your graphs list opens it on the graph a row picks
  * (graph-styles-page.js openGraph), whose values the page holds in the flat keys while it shows
- * (THE SWAP there), so every row edits that graph. Its preview pinned, then its cards: Lines,
- * Rain bars, Other, Left axis (Pebble Time 2), Graph colors (colour themes) and, with several
- * graphs, the screens it shows on (block 'graphShowOn') with Delete under them. Its title is
- * the graph's name, which the pencil renames where a watch has several graphs (the page-only
- * graphStyleName: graph-styles-page.js renameStyle); elsewhere it is the Forecast graph.
+ * (THE SWAP there), so every row edits that graph; so does a screen's forecast graph sheet's Edit
+ * graph, over that sheet. Its preview pinned, then its cards: Lines, Rain bars, Other (every watch
+ * but the Pebble Time 2: Day / night shading), Graph colors (colour themes) and, with several
+ * graphs, the screens it shows on (block 'graphShowOn') with Delete under them. What the graph
+ * draws stays here, its lines and their styles, the rain bars and the colors; how a screen shows
+ * it (High and low, Grid lines, Grid line values, Day / night shading) is each screen's on the
+ * Pebble Time 2 (docs/adr/0017: custom-layout-schema.js graphSection). Its title is the graph's
+ * name, which the pencil renames where a watch has several graphs (the page-only graphStyleName:
+ * graph-styles-page.js renameStyle); elsewhere it is the Forecast graph.
  * @returns {Object} Schema section (sheetOnly).
  */
 function graphDialog() {
@@ -1491,8 +1501,9 @@ function graphDialog() {
         defaultValue: 'rain',
         hintByValue: {rain: 'Adds bars that show how much rain falls in each hour.'},
         // With the bars on, the scale note (colour) or the B&W legend joins the
-        // hint (blocks.js colorNoteHint).
-        hintFrom: {resolver: 'colorNoteHint', args: {colorNote: SCALE_NOTE, bwNote: BW_LEGEND}},
+        // hint (blocks.js colorNoteHint). A days graph's bars are 3-hour sums (ADR 0014).
+        hintFrom: {resolver: 'colorNoteHint', args: {colorNote: SCALE_NOTE, bwNote: BW_LEGEND,
+            daysHint: 'Adds bars that show how much rain falls in each 3-hour period.'}},
         // Open-Meteo's weather model may bring no precipitation amount: then the bars stay empty
         // until a source of it is picked (weather-sources-page.js weatherAmountBarsTail).
         hintTailFrom: {resolver: 'weatherAmountBarsTail', args: {link: DATA_SOURCES_LINK}},
@@ -1527,27 +1538,29 @@ function graphDialog() {
         more: true,
         showWhen: {all: [{key: 'barSource', eq: 'rain'}, LINE_STYLES_WHEN]}
     }];
-    // Other: the graph-wide rows that belong to no line and no bars. Every watch shows
-    // the card (the shading is everywhere); Forecast length is emery's alone.
+    // Other: the graph-wide rows that belong to no line and no bars: on every watch but the Pebble
+    // Time 2 Day / night shading, as before. The Pebble Time 2's held the Forecast length alone, and
+    // the shading sat in a card of its own under Axis values (the owner's, round 51: "its not as
+    // relevant as the forecast length"); both are each screen's now (docs/adr/0016, 0017).
     //
-    // Forecast length (emery only): how many hours the forecast graph looks ahead. The phone
-    // fetches and sends 14, 24 (26 with no left axis) or 68 hourly points
-    // (src/pkjs/weather/domain/forecast-span.js); the watch's grid follows the count it receives and
-    // fills the plot's width, so the hours on screen follow the layout
-    // (src/c/appendix/forecast_span.h). '48' is the long span's stored token. Its label
-    // names the whole hours the watch will show for the picked weather provider and the
-    // layout (forecastSpanOptions, src/pkjs/weather/domain/forecast-span-hours.js spanOptions); the
-    // stored value never moves.
-    // The default is the long span, a new install's; setup starts a new install on the
-    // Clean look, which takes it too (page/settings/wizard/wizard-forecast.js FIRST_RUN; the
-    // defaults are none of the looks on emery). An existing install without the key
-    // keeps the 24 h it had (clay-settings.js upgradeBackfill), and an absent value still
-    // reads 24 h (forecast-span-hours.js storedHours).
-    // Every other watch keeps 24 h, whatever the key holds: the 640 B / 536 B inboxes
-    // cannot take the long span's 68-hour bundle and the 64 KB images have no room. A
-    // changed span re-fetches (render-signature.js). Not `more`: the span frames the
-    // whole graph.
-    var other = [{
+    // The Forecast length (emery only) is each screen's since 2026-12-07 (docs/adr/0016: the
+    // screen editor's dropdown on the forecast graph's row, screens-page.js), so it left this
+    // dialog. The phone fetches and sends 14, 24 (26 with no left axis) or 68 hourly points
+    // (src/pkjs/weather/domain/forecast-span.js) for the longest a screen shows; the watch's grid
+    // follows the count each graph's record names and fills the plot's width, so the hours on
+    // screen follow the layout (src/c/appendix/forecast_span.h). '48' is the long span's stored
+    // token, labelled by the whole hours the watch will show for the weather provider and the
+    // layout (forecast-span-hours.js spanOptions); the stored value never moves. The stored
+    // forecastHours stays (graphStyleKeys below): what a screen without a length of its own draws.
+    // Every other watch keeps 24 h, whatever is stored: the 640 B / 536 B inboxes cannot take
+    // the long span's 68-hour bundle and the 64 KB images have no room. A changed length
+    // re-fetches (render-signature.js).
+    // Day / night shading: on a watch with graph styles (the Pebble Time 2) each screen's since
+    // 2026-12-11 (docs/adr/0017: the screen editor's forecast graph sheet, custom-layout-schema.js
+    // graphSection), so it left this dialog there. Every other watch has one graph and no records:
+    // the switch stays in Other, as before. Its key stays every graph's stored value, what a screen
+    // without its own draws (graph-styles.js GOVERNED).
+    var shading = [{
         type: 'toggle',
         messageKey: 'dayNightShading',
         label: 'Day / night shading',
@@ -1557,81 +1570,15 @@ function graphDialog() {
         hintFrom: {resolver: 'colorNoteHint', args: {
             colorNote: 'Set their colors under Graph colors › Night shading. '
                 + 'A color that matches the background hides it.'
-        }}
-    }, {
-        type: 'segmented',
-        messageKey: 'forecastHours',
-        label: 'Forecast length',
-        defaultValue: '48',
-        hintByValue: {
-            '12': 'The next 12 hours, in wider columns.',
-            '24': 'The next 24 hours.',
-            '48': 'As many hours as your weather provider\'s hourly forecast covers and the '
-                + 'graph can fit, in narrow columns. The number of hours depends on the provider '
-                + 'and the graph\'s layout.'
-        },
-        optionsFrom: {resolver: 'forecastSpanOptions'},
-        showWhen: FORECAST_SPAN_WHEN
+        }},
+        showWhen: NO_GRAPH_STYLES_WHEN
     }];
-    // Left axis, emery only (owner, 2026-10-09): where the high / low values go
-    // (On axis: beside the axis line on the left, today's look; On graph: the high one
-    // under its point, the low one over its own; Off: none; the last two draw no left
-    // axis at all, so the graph starts at the screen's left edge) and whether they name
-    // the whole temperature scale. The axis line and the numbers' outline follow the place (the 2.2.0 betas
-    // had a row each; a beta's stored 'beside' reads as 'axis', the default).
-    // src/pkjs/forecast-graphs/domain/forecast-axis.js is the one reading (wire bits on the
-    // CLAY_LARGE_GRAPH_FONT word, the scale bake, the 24 h span's 26 hours, the
-    // preview); the watch's rules live in src/c/appendix/temp_axis_pad.h (THE NUMBERS
-    // ON THE GRAPH) and forecast_layer.c. The scale is `more`: its card opens by itself
-    // when it differs from its default. A dormant scale (the
-    // numbers off, or no feels-like / dew point line) is kept and sent as the default,
-    // so it never costs a resend. At 24 h, moving the numbers between On axis and the
-    // other two re-fetches: the hours sent follow (forecast-span.js hours()).
-    var axis = [{
-        type: 'segmented',
-        messageKey: FORECAST_AXIS.KEYS.numbers,
-        label: 'Left axis values',
-        // On graph out of the box since 2.6 (2.6's Clean graph; setup's Clean
-        // look keeps it). An existing install that lacks the key keeps its axis
-        // (clay-settings.js upgradeBackfill).
-        defaultValue: FORECAST_AXIS.GRAPH,
-        options: [['On axis', FORECAST_AXIS.AXIS], ['On graph', FORECAST_AXIS.GRAPH],
-            ['Off', FORECAST_AXIS.OFF]],
-        hintByValue: {
-            graph: 'Removes the left axis and draws the high and low values on the graph.',
-            off: 'Removes the left axis and the high and low values.'
-        },
-        showWhen: EMERY_WHEN
-    }, {
-        // Gated on a drawn feels-like or dew point line (when-resolvers.js
-        // tempAxisLineDrawn): without one the scale is the air temperature's own.
-        // Changes what the phone bakes into TEMP_MIN / TEMP_MAX, so a flip re-fetches
-        // (render-signature.js).
-        type: 'toggle',
-        messageKey: FORECAST_AXIS.KEYS.scale,
-        label: 'High/low includes feels-like & dew point',
-        defaultValue: false,
-        hint: 'The high and low values come from all temperature lines on the graph, not '
-            + 'only the air temperature.',
-        more: true,
-        showWhen: {all: [EMERY_WHEN, {key: FORECAST_AXIS.KEYS.numbers, ne: FORECAST_AXIS.OFF},
-            {when: 'tempAxisLineDrawn'}]}
-    }, {
-        type: 'toggle',
-        messageKey: 'largeGraphFont',
-        label: 'Larger graph fonts',
-        // ON out of the box: on emery's 200 px screen the taller tier is simply the
-        // more readable one at a glance, and it costs no band height (chart.c solves
-        // both tiers against the same ink floor). Only a FRESH install -- or an
-        // upgrade from before the setting existed, whose missing key seedDefaults
-        // backfills -- lands here; a v1.14.0 install already stores its own value.
-        defaultValue: true,
-        hint: 'Draw the graph axis labels in bigger type.',
-        more: true,
-        // Emery only (the card's gate): on a 144 px watch the graph's left axis is
-        // already drawn at the calendar size, so there is nothing to step.
-        showWhen: {env: 'platform', eq: 'emery'}
-    }];
+    // Axis values (Grid lines, Grid line values, High and low, the scale and Larger graph fonts)
+    // were this dialog's card on the Pebble Time 2 (ADR 0013) until 2026-12-11. Grid lines, Grid line
+    // values and High and low are each screen's now, and the scale went with them (docs/adr/0017: the
+    // screen editor's forecast graph sheet, custom-layout-schema.js graphSection); Larger graph fonts,
+    // every graph's labels, went to the Watchface tab's Screens card. Their keys stay every graph's
+    // stored values (graphStyleKeys below), what a screen without its own draws.
     // The Graph colors row, a card of its own: one dialog holding one row per graph metric plus
     // the night band, each opening that row's colours. B&W watches and themes have no colours to
     // pick, so the card is gone there.
@@ -1661,8 +1608,11 @@ function graphDialog() {
         block: 'graphShowOn',
         items: [{type: 'subheader', text: 'Lines', intro: FORECAST_INTRO}].concat(GRAPH_LINES.map(lineRow),
             [{type: 'subheader', text: 'Rain bars'}], bars,
-            [{type: 'subheader', text: 'Other'}], other,
-            [{type: 'subheader', text: 'Left axis'}], axis,
+            // Other: the shading, on every watch without graph styles. On the Pebble Time 2 it has
+            // nothing left to show since the Forecast length and the display went to the screens
+            // (docs/adr/0016, 0017), so it hides there. Graph colors keeps a card of its own (the
+            // untitled subheader) on every watch.
+            [{type: 'subheader', text: 'Other', showWhen: NO_GRAPH_STYLES_WHEN}], shading,
             [{type: 'subheader', text: ''}], colors,
             [{type: 'subheader', text: 'Show on'}, {
                 // Delete <the graph>, any but the first, under the card as the screen editor's
@@ -1787,13 +1737,35 @@ module.exports = {
                 // on, as before (status-thresholds.js boldAll, which the phone packs into every
                 // kind's bold cell), and the forecast graph's high and low print in bold
                 // (forecast-axis.js numbersBold; the owner's, 2026-12-06). Only where the watch
-                // bolds values (aplite compiles that out).
+                // bolds values (aplite compiles that out). On for a new install (the owner, 11 Dec:
+                // "yes its easier to read, enable it"); an existing install keeps what it had
+                // (clay-settings.js upgradeBackfill).
                 type: 'toggle',
                 messageKey: 'statusBoldAll',
                 label: 'Bold values',
-                defaultValue: false,
+                defaultValue: true,
                 hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
                 showWhen: THRESHOLD_WHEN
+            }, {
+                // One setting for every screen and every graph (graph-styles.js SHARED): the watch's
+                // type for the forecast graphs', the rain radar's and the health graph's labels. ON
+                // out of the box: on emery's 200 px screen the taller tier is simply the more
+                // readable one at a glance, and it costs no band height (chart.c solves both tiers
+                // against the same ink floor). Only a FRESH install -- or an upgrade from before the
+                // setting existed, whose missing key seedDefaults backfills -- lands here; a v1.14.0
+                // install already stores its own value. It sat in the graph's dialog (Axis values)
+                // until the graph's display went to the screens (docs/adr/0017); here, beside Bold
+                // values, it shows whatever the screens show, a forecast graph or not. Emery only
+                // (fails closed): on a 144 px watch the graph's left axis is already drawn at the
+                // calendar size, so there is nothing to step. Its hint says every graph shares it
+                // while there are several (the SHARED pass at the end).
+                type: 'toggle',
+                messageKey: 'largeGraphFont',
+                label: 'Larger graph fonts',
+                defaultValue: true,
+                hint: 'Draw the graph axis labels in bigger type.',
+                more: true,
+                showWhen: {env: 'platform', eq: 'emery'}
             }]
         }, {
             // aplite keeps a plain Layout choice: its watch draws one screen, a preset (a
@@ -1854,6 +1826,11 @@ module.exports = {
         },
         // Custom-layout storage (sheetOnly per-view keys) — custom-layout-schema.js.
         customLayout.storageSection,
+        // Daily summary's editor (Pebble Time 2), over the screen editor — custom-layout-schema.js.
+        Object.assign({showWhen: DAILY_SUMMARY_WHEN}, customLayout.dailySection),
+        // The forecast graph's sheet (Pebble Time 2: a screen's High and low, grid lines and night
+        // shading, docs/adr/0017), over the screen editor — custom-layout-schema.js.
+        Object.assign({showWhen: GRAPH_STYLES_WHEN}, customLayout.graphSection),
         {
             // The theme and everything that changes after dark, in one card. ONE Night hours
             // row drives all three night features (their hours are written together); under
@@ -2444,9 +2421,9 @@ module.exports = {
             label: 'Name',
             showWhen: {key: 'conditionSlotLook', ne: 'icon'},
             hintByValue: {
-                auto: 'Shows the full name, like Partly cloudy, and switches to PCLDY where the bar is short of room, so the other slots stay whole.',
-                full: 'Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows PCLDY.',
-                'short': 'Always shows the short name, like PCLDY.'
+                auto: 'Shows the full name, like Partly cloudy, and switches to P.cldy where the bar is short of room, so the other slots stay whole.',
+                full: 'Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows P.cldy.',
+                'short': 'Always shows the short name, like P.cldy.'
             },
             defaultValue: 'auto',
             options: [['Auto', 'auto'], ['Full', 'full'], ['Short', 'short']]
@@ -2544,6 +2521,33 @@ module.exports = {
             sheetId: 'graphStyleKeys',
             title: 'Graph styles',
             items: [{type: 'hidden', messageKey: 'graphStyles', defaultValue: ''}, {
+                // The first graph's Forecast length as stored before the length was each screen's
+                // (docs/adr/0016): no row shows it any more. A screen without a length of its own
+                // (stored before, and a preset's) still draws it, as each other graph's in
+                // graphStyles (graph-styles.js THE LENGTH), so no watch changes; a new install's
+                // preset draws the long span, as before.
+                type: 'hidden',
+                messageKey: 'forecastHours',
+                defaultValue: '48'
+            }, {
+                // The first graph's High and low, Grid lines and Grid line values as stored before they
+                // were each screen's (docs/adr/0017): no row shows them any more (the screen editor's
+                // forecast graph sheet sets a screen's own). A screen without its own still draws them,
+                // as each other graph's in graphStyles (graph-display.js over), so no watch changes.
+                // High and low is On graph out of the box since 2.6 (2.6's Clean graph); an existing
+                // install that lacks the key keeps its axis (clay-settings.js upgradeBackfill).
+                type: 'hidden',
+                messageKey: FORECAST_AXIS.KEYS.numbers,
+                defaultValue: FORECAST_AXIS.GRAPH
+            }, {
+                type: 'hidden',
+                messageKey: FORECAST_AXIS.KEYS.gridLines,
+                defaultValue: false
+            }, {
+                type: 'hidden',
+                messageKey: FORECAST_AXIS.KEYS.gridValues,
+                defaultValue: FORECAST_AXIS.GRID_AUTO
+            }, {
                 // The name the graph dialog's title renames (rename.key): written into graphStyles
                 // for the graph the dialog shows (graph-styles-page.js renameStyle). Page-only.
                 type: 'hidden',
@@ -2768,11 +2772,14 @@ module.exports = {
                 // Bars from [Bottom | Top] (draw-from.js radarBarFrom): the radar graph's
                 // rain bars, the exact spot's and DWD's nearby-area ones together, hang
                 // under the time axis (and under the sky rows). Only the graph draws bars;
-                // LINE_STYLES_WHEN states the watch side's WW_LINE_STYLE dependency.
+                // LINE_STYLES_WHEN states the watch side's WW_LINE_STYLE dependency. Top for a
+                // new install (the owner, 11 Dec: "The rain radar bars should be drawn top to
+                // bottom"); an existing install keeps what it had (clay-settings.js
+                // upgradeBackfill), and a Rain radar card sets Top (screen-presets.js KINDS sets).
                 type: 'segmented',
                 messageKey: 'radarBarFrom',
                 label: 'Bars from',
-                defaultValue: DRAW_FROM.BOTTOM,
+                defaultValue: DRAW_FROM.TOP,
                 hintByValue: {top: BARS_TOP_HINT},
                 options: [['Bottom', DRAW_FROM.BOTTOM], ['Top', DRAW_FROM.TOP]],
                 more: true,
@@ -3107,10 +3114,12 @@ module.exports = {
 
 // Every row of a key the graph styles share (graph-styles.js SHARED: what the phone bakes into
 // the weather data, and Larger graph fonts, a watch-wide tier) says so while more than one style
-// exists (graph-styles-page.js 'graphStyleShared'), wherever the row sits. One pass, so a row
-// added later cannot miss it.
+// exists (graph-styles-page.js 'graphStyleShared'), wherever the row sits, unless it says so in
+// words of its own (a screen's forecast graph sheet's: "Every screen shares this."). One pass, so
+// a row added later cannot miss it.
 require('../../config-ui/lib/schema-walk.js').eachItem(module.exports, function (item) {
-    if (require('../../forecast-graphs/domain/graph-styles.js').SHARED.indexOf(item.messageKey) !== -1) {
+    if (require('../../forecast-graphs/domain/graph-styles.js').SHARED.indexOf(item.messageKey) !== -1
+        && !item.hintTailFrom) {
         item.hintTailFrom = {resolver: 'graphStyleShared'};
     }
 });

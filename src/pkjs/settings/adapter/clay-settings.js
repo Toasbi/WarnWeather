@@ -308,7 +308,14 @@ function upgradeBackfill() {
         forecastAxisNumbers: 'axis',
         // A new install's graph looks as far ahead as the feed reaches on emery (the long
         // span, setup's Clean look's too); an existing install keeps the 24 hours it had.
-        forecastHours: '24'
+        forecastHours: '24',
+        // A new install prints its values bold (Bold values on: the owner, 11 Dec, "its easier
+        // to read"); an existing install keeps the regular weight it had.
+        statusBoldAll: false,
+        // A new install's rain radar hangs its bars from the top (Bars from Top: the owner, 11
+        // Dec, "The rain radar bars should be drawn top to bottom"); an existing install keeps
+        // them standing on the bottom, as an absent key reads (draw-from.js).
+        radarBarFrom: 'bottom'
     };
     var toggles = statusCatalog.UNIT_TOGGLES;
     for (var i = 0; i < toggles.length; i++) {

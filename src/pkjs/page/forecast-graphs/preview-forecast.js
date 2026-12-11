@@ -59,6 +59,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         numbersArea = previewAxis.numbersArea, bothNumbers = previewAxis.bothNumbers,
         anchorShare = previewAxis.anchorShare, alignLabels = previewAxis.alignLabels,
         tempAxisRange = previewAxis.tempAxisRange;
+    // Grid lines (ADR 0013): the watch's rules for where the temperature's lines and their
+    // numbers go (temp_grid.h, mirrored; in the page bundle ahead of this file).
+    var tempGrid = (typeof require !== 'undefined')
+        ? require('../../forecast-graphs/domain/temp-grid.js') : window.TempGrid;
+    // The grid lines' colour on the watch (forecast_layer.c grid_lines_draw: GColorLightGray, black
+    // in the light theme through theme_furniture).
+    var GRID_COLOR = '#AAAAAA';
+    var GRID_COLOR_LIGHT = '#000000';
+    // Grid line values' places, by the grid byte's codes (temp-grid.js SIDE).
+    var GRID_SIDE = { left: tempGrid.SIDE.LEFT, right: tempGrid.SIDE.RIGHT, both: tempGrid.SIDE.BOTH,
+        off: tempGrid.SIDE.OFF };
+    // The scale's denominator for the preview's mapping (gridScale): fine enough that a line's row
+    // rounds as the preview's own y does.
+    var GRID_SCALE_R = 4096;
     var resolveInkLib = (typeof require !== 'undefined')
         ? require('../../theme/domain/resolve-ink.js') : window.ResolveInk;
     var isLightPolarity = resolveInkLib.isLightPolarity;
@@ -70,6 +84,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         ? require('./forecast-sample.js') : window.ForecastSample;
     var spanHours = (typeof require !== 'undefined')
         ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
+    // A days graph's columns, bars, ticks and weekdays (Forecast length 3 days or 5 days, emery:
+    // ADR 0014): the watch's forecast_days.h, mirrored (in the page bundle ahead of this file).
+    var daysGraph = (typeof require !== 'undefined')
+        ? require('../../forecast-graphs/domain/days-graph.js') : window.DaysGraph;
 
     // 0xRRGGBB int -> uppercase '#RRGGBB'. line-style.js speaks ints; SVG wants strings.
     // The canonical converter, not a local copy: lib/color.js is the page
@@ -140,6 +158,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     var PX0_AXIS = 20;
     // A bare frame's room under its hour axis (opts.bare): the labels hang 11 below it.
     var BARE_FOOT = 13;
+    // A days graph's weekdays (the watch's Gothic 18) take 20 rows under its axis: outside a screen
+    // picture its axis rises DAYS_LIFT and its frame keeps an hourly graph's height, so the
+    // pictures in a row (Add a screen's roll, New graph's sheet) stand alike.
+    var DAYS_LIFT = 10;
+    // A days graph's weekdays (forecast_layer.c days_labels_draw): Gothic 18 whatever Larger graph
+    // fonts says, in chart.c's box under the axis row, its bottom on the strip's last row
+    // (BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H rows down).
+    var DAYS_LABEL_CH = 18;
+    var DAYS_LABEL_DY = 2;
+    // The past colour a days graph draws the temperature before now in (forecast_layer.c:
+    // GColorRoseVale on a colour theme, the foreground on a black-and-white one), a pixel thinner.
+    var DAYS_PAST_COLOR = '#AA5555';
     var PX0_NO_AXIS = 0;
     var LEGEND_X0_NO_AXIS = 8;
     // The frame's edges (preview-svg.js svgFrame's viewBox is 200 units wide).
@@ -441,7 +471,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      * @param {Object} env Config-UI environment facts ({ color, platform, … }).
      * @param {Object} [userData] Page userData; `palette` is the page-open snapshot.
      * @param {{sample: Object, minHeight: number, bleed: boolean, bare: boolean, axisY: number,
-     *     watch: {u: number, f: number, w: number, h: number, pad: number, large: boolean}}} [opts]
+     *     watch: {u: number, f: number, w: number, h: number, pad: number, large: boolean},
+     *     ticksOnly: boolean}} [opts]
      *   For the setup wizard and the Watchface tab's watch, which call this directly
      *   (window.PreviewForecast); the settings page's block call passes none. `sample`: the
      *   weather to draw in its shape (forecast-sample.js sample), so a span draws its own hours;
@@ -455,6 +486,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      *   `w` the band's width and `h` its height in frame units, `pad` the screen's side pad,
      *   `large` emery's larger graph fonts. Its labels, ticks and frame lines are the watch's
      *   (watch-text.js Gothic, no degree sign), its plot runs to the band's right edge.
+     *   A days graph (Forecast length 3 days or 5 days on emery: forecast-span-hours.js
+     *   storedDays) draws THE DAYS below: forecast-sample.js' days in 3-hour steps, whatever hourly
+     *   `sample` the caller hands (a days sample, one with stepHours, is drawn as given), each named
+     *   from `now`'s day (the clock's without). `ticksOnly`: a days graph right over or right
+     *   under Daily summary of its days while the summary names them or its screen's Weekdays are
+     *   off (forecast_layer.c forecast_layer_set_weekdays, daily-summary-look.js ticksOnly): its
+     *   ticks without its weekdays.
      * @returns {string} SVG markup.
      */
     function forecastPreview(state, env, userData, opts) {
@@ -463,15 +501,26 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var cx = key.cx, gc = key.gc, isColor = key.isColor, ink = key.ink, P = key.P;
         var barFg = key.barFg, barEdge = key.barEdge, stylesFrozen = key.stylesFrozen, LINES = key.lines;
 
-        // The weather drawn: the caller's sample (the setup wizard's spans), else on a watch
-        // with a Forecast length the hours its graph shows (spanSample), else the noon scenario
-        // above in the watch's temperature unit. Its nights are [from, to] slot positions.
-        var sample = (opts && opts.sample) || spanSample(state, env)
-            || noonIn(state && state.temperatureUnits);
+        // THE DAYS. A days graph (ADR 0014) draws as the watch does (forecast_layer.c's days mode,
+        // forecast_days.h mirrored by days-graph.js): the sample's days in 3-hour steps from
+        // today's midnight, a whole number of pixels a step from the plot's left edge to the
+        // screen's right one (the 3-day graph runs on into the 4th day), a rain bar a step with
+        // every bar and gap alike, a big tick at each midnight and a small one every 6 hours under
+        // the zero row, each whole day's weekday under them, the nights hatched, and the steps
+        // before now drawing only the temperature, in the past colour. It has no axis strip: High
+        // and low On axis draws On graph (forecast-span-hours.js axisDrawn).
+        var daysN = spanHours.storedDays(state, env);
+        // The weather drawn: a days graph's days; else the caller's sample (the setup wizard's
+        // spans), else on a watch with a Forecast length the hours its graph shows (spanSample),
+        // else the noon scenario above in the watch's temperature unit. Its nights are [from, to]
+        // slot positions.
+        var sample = daysN ? ((opts && opts.sample && opts.sample.stepHours) ? opts.sample
+            : forecastSample.days(daysN, state && state.temperatureUnits, opts && opts.now))
+            : (opts && opts.sample) || spanSample(state, env) || noonIn(state && state.temperatureUnits);
         var temps = sample.temps, precip = sample.precip, wind = sample.wind, rain = sample.rain,
             gust = sample.gust, uv = sample.uv, feels = sample.feels, dew = sample.dew,
             pressure = sample.pressure, cloud = sample.cloud;
-        var startHour = sample.startHour, nights = sample.nights;
+        var startHour = sample.startHour, nights = sample.nights, stepH = sample.stepHours || 1;
 
         var n = temps.length;
         var windMax = lineAlert.scaleTop(state, 'wind');
@@ -555,7 +604,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         }
         // The Watchface tab's watch (opts.axisY) sets its own: the plot's height for the band
         // the graph takes on the watch's screen.
-        var AXIS_Y = (opts && opts.axisY) || 94;
+        var AXIS_Y = ((opts && opts.axisY) || 94) - (daysN && !(opts && opts.watch) ? DAYS_LIFT : 0);
         var stripeBand = bottomStripes
             ? bottomStripes * STRIPE_H + (bottomStripes - 1) * STRIPE_GAP + 1 : 0;
         // Top stripes get a band of their own ABOVE the plot (forecast_layer.c's top_band):
@@ -576,7 +625,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // (PX0_NO_AXIS), and the zero line, the ticks and the vertices follow PX0; the legend
         // keeps LEGEND_X0_NO_AXIS in. The axis line itself is not modelled (no preview draws
         // one).
-        var ax = forecastAxis.resolved(state, env);
+        // A days graph's On axis draws On graph (axisDrawn), and Grid line values' Auto follows.
+        var drawnAxis = spanHours.axisDrawn(state, env);
+        var ax = forecastAxis.resolved(drawnAxis, env);
         var axisOn = ax.numbers === forecastAxis.AXIS;
         // The temperature axis (temp_axis_pad.h THE SCALE, mirrored; owner, 2026-10-04:
         // "always fit all lines"): the lowest and highest value of the temperature and of
@@ -617,7 +668,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // Gothic hi/lo numbers need (forecast_layer.c text_labels_refresh: 2 px more, 15 at
         // least, then BOTTOM_VIEW_LABEL_GAP to the plot), from the screen's edge or emery's pad.
         var watch = (opts && opts.watch) || null;
-        var labelCh = watch && watch.large ? 24 : 18;
+        // Grid lines (ADR 0013, forecast-axis.js gridDrawn: a known emery with them on) and
+        // whether they print their numbers (Grid line values not Off).
+        var gridOn = forecastAxis.gridDrawn(state, env);
+        var gridNumbers = gridOn && forecastAxis.gridValues(drawnAxis) !== 'off';
+        // The high and low print in GOTHIC_24 with Larger graph fonts, or on emery while the
+        // grid lines print their numbers, but on a 5-day graph (temp-grid.js hiloLarge;
+        // forecast_layer.c s_hilo_large), On axis too, where the strip follows. The lines'
+        // numbers print in the high and low's font, but on a 5-day graph in GOTHIC_18 whatever
+        // Larger graph fonts says (temp-grid.js small, temp_grid.h THE SIZES): gridCh.
+        var gridSmall = tempGrid.small(daysN);
+        var labelCh = watch && (watch.large || (watch.f && tempGrid.hiloLarge(gridNumbers, watch.large, daysN)))
+            ? 24 : 18;
+        var gridCh = gridSmall ? 18 : labelCh;
         // Bold values (forecast-axis.js numbersBold): the watch prints the hi/lo numbers in the
         // label font's bold face, and sizes the strip by them (bottom_view.c
         // bottom_view_number_size).
@@ -628,17 +691,30 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 WT.width(labelCh, labelBold, String(tLabelMin))) + 2);
         }
         var PX0 = !axisOn ? PX0_NO_AXIS : watch ? (watch.pad + stripW + 2) * watch.u : PX0_AXIS;
-        var PX1 = watch ? FRAME_W : 197, PT = watch ? 0 : 4, PB = AXIS_Y - stripeBand;
+        // A days graph's plot runs to the screen's right edge in every preview: the frame's 200
+        // units are emery's 200 px, so its columns are the watch's.
+        var PX1 = watch || daysN ? FRAME_W : 197, PT = watch ? 0 : 4, PB = AXIS_Y - stripeBand;
         var PTL = PT + topBand;
         var MT = topBand ? PTL : PT + 3;   // where a full-height metric value lands
         var plotW = PX1 - PX0, plotH = PB - PTL;
+        // A watch pixel in frame units: a screen picture's `u`, one unit in the other previews.
+        var pxU = watch ? watch.u : 1;
         // One watch-faithful slot grid (chart.c): N hourly slots, one tick per slot. Slot 0 is
         // 12:00; hour = 12 + i. Line vertices sit ON the ticks (so a line spans the first tick to
         // the last), and rain bars / second-metric dots sit centred in the hour COLUMN between two
         // ticks — exactly how chart_render_line vs chart_render_bars place them on the watch.
-        var pitch = plotW / (n - 1);
+        // A days graph's slots are its steps, a whole number of watch pixels each (days-graph.js
+        // span), its bars `bar` px wide past the tick column and a pad.
+        var daysSpan = daysN ? daysGraph.span(daysN, n, Math.round(plotW / pxU)) : null;
+        var pitch = daysSpan ? daysSpan.pitch * pxU : plotW / (n - 1);
         var tickX = function (i) { return PX0 + i * pitch; };              // line vertex / hour tick x
-        var gapCenter = function (i) { return PX0 + (i + 0.5) * pitch; };  // bar / dot column centre
+        var gapCenter = daysSpan                                           // bar / dot column centre
+            ? function (i) { return tickX(i) + (daysSpan.tickW + daysSpan.pad + daysSpan.bar / 2) * pxU; }
+            : function (i) { return PX0 + (i + 0.5) * pitch; };
+        // A days graph's steps before now (days-graph.js past, from the sample's now): they draw
+        // the temperature alone, in the past colour; the fill, the bars and the metric lines start
+        // at the step that holds now. 0 on an hourly graph.
+        var from = daysN ? daysGraph.past((sample.nowHour - startHour) * 3600, 0, n) : 0;
         // Configurable curve offset: the temp axis (temp + feels/dew via isTempAxisMetric
         // below) is inset symmetrically from the shared full-height band
         // ([MT .. PB], the mapping every other metric uses), mirroring the
@@ -688,8 +764,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var nightXs = nights.map(function (nt) {
             return [tickX(Math.max(0, nt[0])), tickX(Math.min(n - 1, nt[1]))];
         });
-        // Rain-bar / dot width: 9, narrower only where a longer sample's columns are.
-        var bw = Math.min(9, pitch * 0.56);
+        // Rain-bar / dot width: 9, narrower only where a longer sample's columns are; a days
+        // graph's its step's bar.
+        var bw = daysSpan ? daysSpan.bar * pxU : Math.min(9, pitch * 0.56);
 
         // The graph strokes, as SVG colours. Every rule that used to be restated
         // here — the effective-colour gate, the per-polarity colours, gust's coupling to
@@ -726,7 +803,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var lightInk = isLightPolarity(cx.theme);
         var FUR = !isColor ? { big: ink.fg, small: ink.fg, line: ink.fg }
             : { big: lightInk ? '#000000' : '#AAAAAA',
-                small: lightInk ? '#000000' : (watch && watch.f ? '#555555' : '#AAAAAA'),
+                small: lightInk ? '#000000' : ((watch && watch.f) || daysN ? '#555555' : '#AAAAAA'),
                 line: !state.dayNightShading ? '#FF5500' : (lightInk ? '#000000' : '#555555') };
         /**
          * The night band: the hatch, from the top of the graph (PT) down to the zero line —
@@ -755,7 +832,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var stroke = nightPicksApply ? hexColor(gc.night.dayLine) : ink.rgba('0.45');
             var xs = [];
             for (var i = 1; i < n; i += 1) {
-                if ((startHour + i) % 24 === 0) { xs.push(tickX(i)); }
+                if ((startHour + i * stepH) % 24 === 0) { xs.push(tickX(i)); }
             }
             if (!xs.length && nightXs.length) { xs.push((nightXs[0][0] + nightXs[0][1]) / 2); }
             return xs.map(function (x) {
@@ -763,7 +840,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             }).join('');
         }
         function drawTempCurve() {
-            return '<path d="' + smooth(temps.map(function (t, i) { return [tickX(i), yT(t)]; }))
+            var pts = temps.map(function (t, i) { return [tickX(i), yT(t)]; });
+            // A days graph's steps before now: the curve up to the step that holds now, in the past
+            // colour and a pixel thinner, under the rest (forecast_layer.c).
+            var past = from ? '<path class="past" d="' + smooth(pts.slice(0, from + 1)) + '" fill="none" stroke="'
+                + (isColor ? DAYS_PAST_COLOR : ink.fg) + '" stroke-width="' + (tempW - pxU)
+                + '" stroke-linecap="round"></path>' : '';
+            return past + '<path d="' + smooth(pts.slice(from))
                 + '" fill="none" stroke="' + tempColor + '" stroke-width="' + tempW + '" stroke-linecap="round"></path>';
         }
         function drawAxis() {
@@ -774,6 +857,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             // setting (config.c config_axis_hour: 0 → 12). With no left axis slot 0 (the
             // current hour) keeps its tick but no label, and no label a frame edge would cut is
             // drawn (axisLabelFits).
+            if (daysN) { return drawDaysAxis(); }
             var cad = axisCadence(state, env);
             if (watch) { return drawWatchAxis(cad); }
             var out = '', prev = -1;
@@ -792,6 +876,33 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 }
             }
             return out;
+        }
+        /**
+         * A days graph's axis as the watch draws it (forecast_grid.c forecast_grid_fill_axis_days,
+         * days-graph.js mark), in watch pixels in every preview: a big tick (7 px) on each new
+         * day's first step and a small one (5 px) every 6 hours between, none on step 0, a pixel
+         * wide from the axis row down in the furniture's colours (FUR); under them each whole
+         * day's weekday (days-graph.js whole), Gothic 18, centred in its day (days_labels_draw).
+         * @returns {string} SVG markup.
+         */
+        function drawDaysAxis() {
+            var u = pxU, ticks = '', labels = '', prevDay = -1;
+            var top = Math.round(AXIS_Y / u) + DAYS_LABEL_DY;
+            for (var i = 0; i < n; i += 1) {
+                var at = startHour + i * stepH, day = Math.floor(at / 24);
+                var mark = daysGraph.mark(i, at % 24, day !== prevDay);
+                prevDay = day;
+                if (mark === MARK_NONE) { continue; }
+                var big = mark === MARK_LABEL;
+                ticks += rect(Math.round(tickX(i) / u) * u, AXIS_Y, u, (big ? 7 : 5) * u, big ? FUR.big : FUR.small);
+            }
+            var w = Math.round(plotW / u), dayW = daysGraph.dayW(daysSpan.pitch), x0 = Math.round(PX0 / u);
+            var named = !(opts && opts.ticksOnly);
+            for (var d = 0; named && daysGraph.whole(d, daysSpan.pitch, w) && sample.weekdays[d]; d += 1) {
+                labels += WT.inBox(DAYS_LABEL_CH, false, { x: x0 + d * dayW, y: top, w: dayW }, 'center', ink.fg,
+                    sample.weekdays[d]);
+            }
+            return ticks + (labels ? '<g class="days-labels" transform="scale(' + u + ')">' + labels + '</g>' : '');
         }
         /**
          * The hour axis as the watch draws it, in a screen picture's band (opts.watch): each
@@ -898,7 +1009,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var m = METRIC[metric];
             if (!m) { return null; }
             var pts = [];
-            for (var i = 0; i < m.vals.length; i += 1) {
+            for (var i = from; i < m.vals.length; i += 1) {
                 pts.push([tickX(i), metricY(m, i, false)]);
             }
             return pts.length >= 2 ? pts : null;
@@ -989,7 +1100,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             if (!m) { return ''; }
             var absent = [];
             for (var i = 0; i < m.vals.length; i += 1) { absent.push(!sampleShown(m, i)); }
-            var runs = lineRuns(absent, !(m.tempAxis || m.curve)), out = '';
+            // From the step that holds now on (a days graph's past draws no line).
+            var runs = lineRuns(absent.slice(from), !(m.tempAxis || m.curve)), out = '';
             // A temperature-axis curve's smoothed stretch is held inside the plot too
             // (holdT), the way the watch's straight segments are.
             var hold = m.tempAxis ? holdT : hangs(metric)
@@ -997,7 +1109,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 : function (y) { return Math.min(y, PB); };
             for (var r = 0; r < runs.length; r += 1) {
                 var run = [], zeroVertex = false;
-                for (var k = runs[r][0]; k < runs[r][0] + runs[r][1]; k += 1) {
+                for (var k = from + runs[r][0]; k < from + runs[r][0] + runs[r][1]; k += 1) {
                     run.push([tickX(k), metricY(m, k, false)]);
                     if (absent[k]) { zeroVertex = true; }
                 }
@@ -1030,7 +1142,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var dh = (isColor && (col === ink.fg || col === '#AAAAAA' || col === '#555555'))
                 ? 3 : 4;
             var out = '';
-            for (var i = 0; i < n - 1; i += 1) {
+            for (var i = from; i < n - 1; i += 1) {
                 var cy = metricY(m, i, true);
                 if (cy === null) { continue; }
                 out += rect(gapCenter(i) - bw / 2, cy - dh / 2, bw, dh, col);
@@ -1048,7 +1160,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var m = METRIC[metric];
             if (!m) { return ''; }
             var out = '', arm = Math.min(2.4, bw / 2);
-            for (var i = 0; i < n - 1; i += 1) {
+            for (var i = from; i < n - 1; i += 1) {
                 var cy = metricY(m, i, true);
                 if (cy === null) { continue; }
                 var cx = gapCenter(i);
@@ -1124,6 +1236,149 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             return lineFor(metric, color, style === 'bold' ? boldW : mainW);
         }
 
+        // The grid lines' geometry in watch pixels (a screen picture's `u` frame units each; one
+        // frame unit in the other previews, whose 200-unit frame is emery's 200 px): the plot's
+        // columns and its content rows, from its top (under a top stripe band) to its zero row.
+        var gu = watch ? watch.u : 1;
+        var gridX0 = Math.round(PX0 / gu), gridX1 = Math.round(PX1 / gu);
+        /**
+         * The preview's temperature scale as temp-grid.js takes one: row(t) = y0 - floor((p t + q)
+         * / r), here the row nearest yT(t) (in watch pixels), the curve's own mapping, so the
+         * lines stand where the preview's curve says each temperature is.
+         * @returns {?{p: number, q: number, r: number, y0: number}} null for a flat range.
+         */
+        function gridScale() {
+            if (!(tmax > tmin)) { return null; }
+            var k = (ybot - ytop) / (tmax - tmin) / gu;
+            var p = Math.round(k * GRID_SCALE_R);
+            if (p <= 0) { return null; }
+            return { p: p, q: Math.round(((-ybot / gu) - tmin * k + 0.5) * GRID_SCALE_R), r: GRID_SCALE_R, y0: 0 };
+        }
+        /**
+         * The grid lines of this graph (forecast_layer.c grid_build): over the range its labels
+         * print, and the dashed lines past it, in the plot's content rows, their numbers placed
+         * while they show, by the ink of the size they print in (gridSmall: Gothic 18 on a 5-day
+         * graph). Where fewer than two would show at the first step, the range and the
+         * curve's scale widen first (temp-grid.js widen, the watch's temp_grid_fit THE TWO LINES):
+         * the scale's ends (tmin, tmax) to the nearest line past the low or the high, so the
+         * curve, drawn later on yT, keeps its shape on a slightly taller scale, and those lines
+         * take the margin rows. A flat curve's scale widens to both lines either side of it. The
+         * high and low keep printing the curve's own values (tLabelMin, tLabelMax). While the
+         * numbers show, THE TWO NUMBERS first, as temp-grid.js fit tries them: the curve's
+         * margins (ytop, ybot) at least the rows a number needs with its line on a margin row
+         * (temp-grid.js margins), the scale as it is, or widened at the nearer end to the line
+         * whose number the rhythm names, or at both, the first whose lines print two numbers;
+         * where none does, the margins and THE TWO LINES as without numbers.
+         * @returns {!Array<{t: number, y: number, ink: ?number, dashed: boolean}>} none while it
+         *   draws no grid lines.
+         */
+        function gridLines() {
+            if (!gridOn) { return []; }
+            var top = Math.round(PTL / gu), base = Math.round(PB / gu);
+            var celsius = state.temperatureUnits !== 'f';
+            var ink = gridNumbers ? tempGrid.inkH(gridSmall) : 0;
+            var own = { ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax };
+            /**
+             * One try (temp-grid.js fitOn): the scale on the margins ytop and ybot from the curve's
+             * own ends, widened by THE TWO LINES, or by THE TWO NUMBERS with `numbersInk` (both ends
+             * with `both`), and its lines, their numbers placed while they show.
+             * @param {number} numbersInk The numbers' ink THE TWO NUMBERS count by; 0: THE TWO LINES.
+             * @param {boolean} both Both ends widen.
+             * @returns {{ends: number, set: ?Object, placed: number}} The ends widened, the lines
+             *   (null without a scale) and how many have a number.
+             */
+            function attempt(numbersInk, both) {
+                tmin = own.tmin;
+                tmax = own.tmax;
+                var w = tempGrid.widen(gridScale(), top, base, tLabelMin, tLabelMax, celsius, numbersInk, both);
+                if (w.ends) {
+                    var flat = !(tmax > tmin);
+                    if (w.ends & 1) { tmin = flat ? w.low : Math.min(tmin, w.low); }
+                    if (w.ends & 2) { tmax = flat ? w.high : Math.max(tmax, w.high); }
+                }
+                var sc = gridScale();
+                var set = sc ? tempGrid.lines(sc, top, base, w.low, w.high, celsius) : null;
+                return { ends: w.ends, set: set, placed: set && ink ? tempGrid.numbers(set, top, base, ink) : 0 };
+            }
+            var a;
+            if (ink) {
+                // The rows a number needs over its line and under it (its ink, its outline and the
+                // zero row), in watch rows from the plot's top and its zero row.
+                var rows = tempGrid.margins({ top: 0, bottom: 0 }, ink);
+                ytop = Math.max(own.ytop, PTL + rows.top * gu);
+                ybot = Math.min(own.ybot, PB - rows.bottom * gu);
+                for (var both = 0; both <= 1; both += 1) {
+                    a = attempt(ink, both === 1);
+                    if (a.placed >= 2) { return a.set.lines.slice(0, a.set.n); }
+                    if (a.ends !== 1 && a.ends !== 2) { break; }   // both widened, or nothing to widen
+                }
+                ytop = own.ytop;
+                ybot = own.ybot;
+            }
+            a = attempt(0, false);
+            return a.set ? a.set.lines.slice(0, a.set.n) : [];
+        }
+        var grid = gridLines();
+        // The high's and low's ink boxes On graph (drawNumbersOnGraph writes them), in watch
+        // pixels: the grid lines' numbers give way to them.
+        var hiloInk = [];
+        /**
+         * The grid lines, over the fill and under the rain bars and the curve (forecast_layer.c
+         * grid_lines_draw), both light gray (black in the light theme) and anchored to the plot's
+         * left edge (temp-grid.js
+         * run, temp_grid.h THE LOOK): a dotted one 1 px every 3 px from the edge + 1, a dashed one
+         * 3 px on and 3 off from the edge itself, as a dash pattern from the line's first run to
+         * the plot's right end, which cuts the last run as the watch does.
+         * @returns {string} SVG markup.
+         */
+        function drawGridLines() {
+            return grid.map(function (l) {
+                var y = l.y * gu + gu / 2;
+                var on = l.dashed ? tempGrid.DASH_ON : 1;
+                var off = l.dashed ? tempGrid.DASH_OFF : tempGrid.DOT_EVERY - 1;
+                var x = tempGrid.run(l.dashed, gridX0, gridX0, gridX1).x;
+                return '<line class="grid-line" x1="' + x * gu + '" y1="' + y + '" x2="' + gridX1 * gu + '" y2="' + y
+                    + '" stroke="' + (lightInk ? GRID_COLOR_LIGHT : GRID_COLOR) + '" stroke-width="' + gu
+                    + '" stroke-dasharray="' + on * gu + ' '
+                    + off * gu + '" shape-rendering="crispEdges"></line>';
+            }).join('');
+        }
+        /**
+         * The grid lines' numbers (forecast_layer.c grid_numbers_draw): at the plot's left edge,
+         * its right end or both (Grid line values), 2 px in, each left out where it would touch
+         * the high's or the low's ink. A screen picture prints them as the watch does, in the high
+         * and low's font, Gothic 24 while they show, or Gothic 18 on a 5-day graph (gridCh; bold
+         * with Bold values), outlined in the background; the other previews in their own small
+         * type, as their high and low.
+         * @returns {string} SVG markup.
+         */
+        function drawGridNumbers() {
+            if (!gridNumbers) { return ''; }
+            var side = GRID_SIDE[forecastAxis.gridValues(drawnAxis)], out = '';
+            var inkH = tempGrid.inkH(gridSmall);
+            grid.forEach(function (l) {
+                if (l.ink === null) { return; }
+                var t = String(l.t);
+                var w = watch ? WT.width(gridCh, labelBold, t) : t.length * NUMBER_CHAR_W;
+                tempGrid.xs(side, gridX0, gridX1, w).forEach(function (x) {
+                    if (tempGrid.givesWay(x, w, l.ink, inkH, hiloInk)) { return; }
+                    if (watch) {
+                        var top = l.ink - tempGrid.inkTop(gridSmall);
+                        out += '<g class="grid-num" transform="scale(' + gu + ')">'
+                            + WT.line(gridCh, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
+                                + '" stroke-width="2" stroke-linejoin="round"')
+                            + WT.line(gridCh, labelBold, x, top, ink.fg, t) + '</g>';
+                        return;
+                    }
+                    out += '<g class="grid-num"><text x="' + x + '" y="' + (l.y + 3) + '" font-size="8" fill="' + ink.bg
+                        + '" stroke="' + ink.bg + '" stroke-width="2" stroke-linejoin="round" font-family="sans-serif"'
+                        + ' font-weight="600" text-anchor="start">' + t + '</text>'
+                        + txt(x, l.y + 3, 8, '#AEB4BD', 'start', 600, t) + '</g>';
+                });
+            });
+            return out;
+        }
+
         /**
          * The hi/lo numbers on the graph (left axis, On graph): forecast_numbers.h
          * forecast_numbers_on_graph (via forecast_layer.c draw_axis_numbers), mirrored. The hi
@@ -1196,11 +1451,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             function number(b, t) {
                 if (watch) {
                     var u = watch.u, x = Math.round(b.x / u), top = Math.round(b.base / u) - labelCh;
+                    // Its ink box, which the grid lines' numbers give way to (forecast_numbers.h:
+                    // status_ink_top and status_cap_h of the label font).
+                    var cap = Math.floor(labelCh / 2) + 2;
+                    hiloInk.push({ x0: x, x1: x + WT.width(labelCh, labelBold, t), inkTop: top + labelCh - cap,
+                        inkH: cap });
                     return '<g transform="scale(' + u + ')">'
                         + WT.line(labelCh, labelBold, x, top, ink.bg, t, 'stroke="' + ink.bg
                             + '" stroke-width="2" stroke-linejoin="round"')
                         + WT.line(labelCh, labelBold, x, top, ink.fg, t) + '</g>';
                 }
+                // The small type's ink, about 6 units over its baseline.
+                hiloInk.push({ x0: Math.round(b.x), x1: Math.round(b.x + t.length * NUMBER_CHAR_W),
+                    inkTop: Math.round(b.base) - 6, inkH: 6 });
                 var under = '<text x="' + b.x + '" y="' + b.base + '" font-size="8" fill="' + ink.bg + '" stroke="' + ink.bg
                     + '" stroke-width="2" stroke-linejoin="round" font-family="sans-serif" font-weight="600" text-anchor="start">'
                     + t + '</text>';
@@ -1246,7 +1509,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             // gap, ~4.3 units per label character, 8-unit trailing gap. An entry that
             // would cross the right edge starts the next row (never the first in a
             // row, so an over-long single entry still renders).
-            var ROW_H = 10, RIGHT_EDGE = 198, gy0 = AXIS_Y + 18;
+            // Under a days graph's weekdays (Gothic 18) a row further down.
+            var ROW_H = 10, RIGHT_EDGE = 198, gy0 = AXIS_Y + (daysN ? 18 + DAYS_LIFT : 18);
             var X0 = axisOn ? PX0 : LEGEND_X0_NO_AXIS;
             var x = X0, row = 0, i, en;
             for (i = 0; i < entries.length; i += 1) {
@@ -1317,7 +1581,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // background rect below needs before any chart markup is emitted.
         // opts.bare (the Watchface tab's watch): no legend, the frame ends under the hour labels.
         var bare = Boolean(opts && opts.bare);
-        var legend = bare ? { height: watch ? watch.h : AXIS_Y + BARE_FOOT, markup: '' } : drawLegend();
+        var legend = bare ? { height: watch ? watch.h : AXIS_Y + BARE_FOOT + (daysN ? DAYS_LIFT : 0), markup: '' }
+            : drawLegend();
         var frameH = Math.max(legend.height, (opts && opts.minHeight) || 0);
         var e = '';
         e += rect(0, 0, 200, frameH, ink.bg);
@@ -1346,6 +1611,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         e += nightTint;
         // The day line crosses the fill and its tint, behind the bars and lines.
         e += drawDayLine();
+        // The grid lines, over the fill and the night shading, under the rain bars, the metric
+        // lines and the curve (forecast_layer.c grid_lines_draw: the owner wants the rain bars
+        // over them).
+        e += drawGridLines();
         // Stripes: in their own band above the plot (top), over the night shading that
         // runs up through it — each cell that draws covers it — or in their own band
         // below the zero line (bottom) — forecast_layer.c's CHART_LAYER_STRIPE slots.
@@ -1367,7 +1636,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             // Bars from: Top hangs them from the plot's top (PTL: under a top stripe band),
             // the way the watch anchors them under its content's top row.
             var barsTop = drawFrom.barsFromTop(state, 'rain', env);
-            for (var i = 0; i < n - 1; i += 1) {
+            for (var i = from; i < n - 1; i += 1) {
                 e += rainBars(rain[i], gapCenter(i) - bw / 2, bw, barsTop ? PTL : PB, plotH, rainWhite,
                     P.rainTiers, !isColor, barFg, ink.bg, barEdge, barsTop);
             }
@@ -1378,6 +1647,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             }
         }
         e += drawTempCurve();
+        // On axis the watch clears the label strip after everything the plot drew
+        // (forecast_layer.c draw_left_axis: the strip filled with the background down to the hour
+        // axis), so nothing of the plot, the curve's round cap included, shows left of the axis
+        // line; the frame and the labels come after.
+        if (axisOn) {
+            e += '<rect class="axis-strip" x="0" y="0" width="' + PX0 + '" height="' + PB + '" fill="' + ink.bg
+                + '"></rect>';
+        }
         if (watch) {
             // The plot's frame over the curve (forecast_layer.c CHART_LAYER_FRAME): its zero
             // row and, with the left axis on, its left edge, a watch pixel wide.
@@ -1422,6 +1699,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         } else if (ax.numbers === forecastAxis.GRAPH) {
             e += drawNumbersOnGraph();
         }
+        // The grid lines' numbers, with the high and low, giving way to them.
+        e += drawGridNumbers();
         e += drawAxis();
         e += legend.markup;
         return svgFrame(e, frameH, { bleed: !(opts && opts.bleed === false) });

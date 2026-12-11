@@ -23,8 +23,24 @@ ViewSpec view_spec_unpack(uint16_t v);
 // top_kind only on a graph top, one band fills at most (both → the body), and align only
 // while nothing fills. Call after view_spec_unpack, before view_spec_resolve. ext 0 is
 // the identity, so a preset (or a pre-v2 phone) renders exactly as before. On emery bits
-// 11 and 12 move the upper and the lower row to bars 4 to 6 (VIEW_EXT_UPPER_BAR_HI below).
+// 11 and 12 move the upper and the lower row to bars 4 to 6 (VIEW_EXT_UPPER_BAR_HI below); bits
+// 13-15 stay clear.
 void view_spec_apply_ext(ViewSpec *s, uint16_t ext);
+
+#if defined(PBL_PLATFORM_EMERY)
+// emery: Daily summary on a configured view (unpack + apply_ext, before view_spec_resolve) at
+// CLAY_DAILY_SUMMARY's place for its screen (daily_summary.h THE SETTING: 0 none, else 1 + how
+// many of the view's bands, in the order it stacks them, the body last, stand above it), in
+// `look` (daily_summary.h DailyLook: the setting's days, icons, weekdays and Bold values). Fixed
+// as the walk slot it stands before (ViewSpec.daily), so a data fold that drops a band keeps it
+// between the same neighbours. A view that shows it renders STACK_ORDER[order] literally
+// (ViewSpec.stacked). Place 0 clears it.
+void view_spec_place_daily(ViewSpec *s, uint8_t place, uint16_t look);
+
+// emery: how Daily summary meets a forecast graph beside it in the view's stack
+// (daily_summary.h DailyJoin): right over it, right under it, or neither (no summary either).
+uint8_t layout_daily_join(const ViewSpec *s);
+#endif
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the ext bits that name bars 4 to 6 (StatusSource above): set, they add 3 to the
@@ -106,6 +122,9 @@ static inline void layout_peek_spec(ViewSpec *s) {
     s->top_size = 0;
     s->body_size = 0;
     s->align = 0;
+#if defined(PBL_PLATFORM_EMERY)
+    s->daily = 0;   // emery: no Daily summary in the peek
+#endif
 #endif
 }
 

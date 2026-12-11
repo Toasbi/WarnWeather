@@ -220,6 +220,9 @@ test('gate: windows 24 and 48 (and none) map exactly as 1fb8bb9 did, no hour syn
       assert.equal(typeof mapped.currentHumidity, 'number', `${name} at ${w}: a humidity now`);
       assert.equal(mapped.currentHumidity, details(anchor).relative_humidity, `${name} at ${w}: the humidity now`);
       delete mapped.currentHumidity;
+      // So did each hour's condition, for the days (days-fetch.test.js): one per hour.
+      assert.equal(mapped.conditionTrend.length, mapped.tempTrend.length, `${name} at ${w}: a condition an hour`);
+      delete mapped.conditionTrend;
       // So did the chance outside the Nordics as none (null), where 1fb8bb9 mapped 0: the graph
       // still draws 0 (forecast-model.js).
       if (c.feed.nordic === false) {

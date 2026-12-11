@@ -9,7 +9,7 @@
 //
 // Every pitch is whole px (forecast_span.h: the owner's, 2026-11-16, every bar and every gap
 // one width), SLOT_X_PITCH_Q(p), so slot_x is exactly i * p, slot_time_x exactly
-// secs * p / 3600 and slot_x_count temp_axis_pad.h temp_axis_drawn_entries (all host-tested):
+// secs * p / step (3600 s an hour, or the days graph's 3 hours: forecast_days.h) and slot_x_count temp_axis_pad.h temp_axis_drawn_entries (all host-tested):
 // the 1/256 px unit is a leftover of the fractional pitch the long span used to draw, and
 // changes no pixel. The chart engine maps its slots in whole px (chart.h chart_slot_tick_x).
 #include <stdint.h>
@@ -17,8 +17,10 @@
 #define SLOT_X_Q 8                              // fraction bits: 1/256 px
 #define SLOT_X_ONE (1 << SLOT_X_Q)
 #define SLOT_X_PITCH_Q(px) ((px) << SLOT_X_Q)   // a whole-px pitch in 1/256 px
-#define SLOT_X_STEP_S 3600                      // one slot is one hour (bottom_view.h
-                                                // BOTTOM_VIEW_STEP_SECONDS, asserted equal)
+#define SLOT_X_STEP_S 3600                      // an hourly graph's slot is one hour
+                                                // (bottom_view.h BOTTOM_VIEW_STEP_SECONDS,
+                                                // asserted equal); a days graph's is 3
+                                                // (forecast_days.h FORECAST_DAYS_STEP_S)
 
 /**
  * emery: slot i's tick column, px right of the grid's anchor: floor(i * pitch), i * pitch at
@@ -31,12 +33,14 @@ static inline int slot_x(int pitch_q, int i) {
 }
 
 /**
- * emery: the column `secs` seconds after slot 0's hour: floor(secs * pitch / 3600), the same
- * line through the ticks, so hour i lands exactly on slot_x(pitch_q, i) and everything between
- * is monotonic. secs in [0, 68 h]: 68 * 3600 * 2048 (an 8 px pitch) is about 5e8, under 2^31.
+ * emery: the column `secs` seconds after slot 0's time, a slot `step_s` seconds long:
+ * floor(secs * pitch / step_s), the same line through the ticks, so slot i's time lands
+ * exactly on slot_x(pitch_q, i) and everything between is monotonic. secs up to 5 days and a
+ * few steps (a days graph's 41 steps of 3 hours, 123 h): 123 * 3600 * 2048 (an 8 px pitch) is
+ * about 9.1e8, under 2^32.
  */
-static inline int slot_time_x(int pitch_q, int32_t secs) {
-    return (int)(((uint32_t)secs * (uint32_t)pitch_q) / ((uint32_t)SLOT_X_STEP_S << SLOT_X_Q));
+static inline int slot_time_x(int pitch_q, int32_t secs, int32_t step_s) {
+    return (int)(((uint32_t)secs * (uint32_t)pitch_q) / ((uint32_t)step_s << SLOT_X_Q));
 }
 
 /**

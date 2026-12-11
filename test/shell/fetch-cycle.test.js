@@ -1965,22 +1965,28 @@ test('the watchdog outlasts the longest chain a healthy fetch makes, the reading
     const openMeteoModels = require('../../src/pkjs/weather/domain/open-meteo-models.js');
     const http = require('../../src/pkjs/weather/adapter/http.js');
     // Each provider's requests with UV but `left`'s, and Weather Underground's re-scrape of a
-    // refused key (its page, then its two requests again).
-    const others = (left) => Object.keys(providerReadings.PROVIDERS).filter((id) => id !== left)
-        .reduce((n, id) => n + providerReadings.requests(id, true), 0) + 3;
-    // The fix, the radar (twice), the city, the two fills, air quality (twice, with pollen's one
-    // beside it), the ACK.
-    const fills = 2;
-    const around = 1 + 2 + 1 + fills + 2 + 1;
-    const chains = {
-        'every provider, the default model': others(null) + around,
-        // Open-Meteo as the Provider with its most asking weather model (ECMWF's chance first),
-        // whose forecast falls back to the default's: one main request more. The fills never
-        // run then: Open-Meteo sends every drawn-only reading itself.
-        'Open-Meteo with a model that falls back': Math.max(...openMeteoModels.IDS.map((id) =>
-            providerReadings.requests('openmeteo', true, id))) + 1 + others('openmeteo') + around - fills
+    // refused key (its page, then its requests again); with the days on the screens, each
+    // provider's own requests for them too.
+    const others = (left, days) => Object.keys(providerReadings.PROVIDERS).filter((id) => id !== left)
+        .reduce((n, id) => n + providerReadings.requests(id, true, undefined, days), 0)
+        + 1 + providerReadings.requests('wunderground', true, undefined, days);
+    // The fix, the radar (twice), the city, the fills (the two, and the days fill while the days
+    // are read), air quality (twice, with pollen's one beside it), the ACK.
+    const chainsOf = (days) => {
+        const fills = days ? 3 : 2;
+        const around = 1 + 2 + 1 + fills + 2 + 1;
+        return {
+            'every provider, the default model': others(null, days) + around,
+            // Open-Meteo as the Provider with its most asking weather model (ECMWF's chance first),
+            // whose forecast falls back to the default's: one main request more. The fills never
+            // run then: Open-Meteo sends every drawn-only reading and reaches the days itself.
+            'Open-Meteo with a model that falls back': Math.max(...openMeteoModels.IDS.map((id) =>
+                providerReadings.requests('openmeteo', true, id, days))) + 1 + others('openmeteo', days) + around - fills
+        };
     };
-    assert.deepEqual(Object.values(chains), [23, 23]);
+    assert.deepEqual(Object.values(chainsOf(false)), [23, 23]);
+    assert.deepEqual(Object.values(chainsOf(true)), [27, 26], 'with the days on the screens');
+    const chains = chainsOf(true);
     Object.keys(chains).forEach((name) => assert.ok(chains[name] * http.XHR_TIMEOUT_MS < WATCHDOG_MS, name));
 });
 

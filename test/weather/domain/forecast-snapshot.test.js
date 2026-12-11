@@ -113,7 +113,8 @@ test('every fetch option either changes the request or is one no answer depends 
   const changed = { fetchUv: false, fetchAqi: true, fetchPollen: true, pollenSource: 'dwd', fetchFeels: false,
     feelsFormula: 'steadman',
     dayPeakCodes: ['wind'], windUnits: 'mph', aqiScale: 'us', aqiSource: 'openmeteo', aqicnToken: 'x', forecastHours: 68,
-    drawn: ['cloud'], sources: { choices: { wind: 'dwd' }, keyed: ['yandex'] }, openMeteoModel: 'chmi_aladin_seamless' };
+    drawn: ['cloud'], sources: { choices: { wind: 'dwd' }, keyed: ['yandex'] }, openMeteoModel: 'chmi_aladin_seamless',
+    days: true };
   assert.deepEqual(Object.keys(changed).sort(), Object.keys(fetchOptions.defaults()).sort(),
     'every option has a changed value here');
   const ids = Object.keys(providerReadings.PROVIDERS);
@@ -230,6 +231,30 @@ test('a readings fill keeps its readings, serves as a forecast does and only for
     null, 'a forecast an hour on would leave its 24 hours short');
 });
 
+test('a days fill depends on the days\' end, its readings and the feels-like formula; it serves DAYS_REUSE_MS, kept by time', () => {
+  assert.equal(snap.DAYS_REUSE_MS, 3 * HOUR * 1000, 'as long as the UV fill: the hours 4 and 5 days on change slowly');
+  const END = START + 123 * HOUR;
+  const step = (readings, end) => ({ provider: 'openmeteo', ask: 'days', readings: readings, end: end || END });
+  const p = Object.assign(provider({ id: 'tomorrowio', options: { days: true } }),
+    { daysFill: { startTime: START, tempTrend: series(123, 50) } });
+  const q = snap.queryOf(step(['temperature', 'rainChance']), p, PLACE.lat, PLACE.lon);
+  assert.deepEqual(q.request, { hours: 24, end: END, readings: ['temperature', 'rainChance'] });
+  assert.deepEqual(snap.queryOf(step(['temperature', 'feels']), p, PLACE.lat, PLACE.lon).request,
+    { hours: 24, end: END, readings: ['temperature', 'feels'], formula: 'provider' }, 'the formula with the feels-like');
+  const e = snap.snapshotOf(q, p, T0);
+  assert.deepEqual(Object.keys(e.fields), ['daysFill']);
+  const at = (now, query, anchorStart) => snap.reuse([e], query || q, now, QUARTER,
+    Object.assign({}, p, { startTime: anchorStart || START }));
+  assert.deepEqual(at(T0 + snap.DAYS_REUSE_MS), e.fields, 'until it ends, whatever the slot');
+  assert.equal(at(T0 + snap.DAYS_REUSE_MS + 1), null, 'then it asks again');
+  assert.deepEqual(at(T0 + 2 * HOUR * 1000, q, START + 2 * HOUR).daysFill, p.daysFill,
+    'two hours on, kept with its own first hour: the join reads it by time (days-fill.js)');
+  assert.equal(at(T0 + MIN_MS, snap.queryOf(step(['temperature', 'rainChance'], END + 24 * HOUR), p, PLACE.lat, PLACE.lon)),
+    null, 'a new local day moves the end on');
+  assert.equal(at(T0 + MIN_MS, snap.queryOf(step(['temperature']), p, PLACE.lat, PLACE.lon)), null,
+    'other readings are another request');
+});
+
 // 3.5.0's test builds kept the cloud cover now beside its hours, for the Cloud cover slot, which is
 // no more: a fill such a build stored still restores and serves, the cover now unread.
 test('a readings fill an older build kept with the cloud cover now still restores and serves', () => {
@@ -250,15 +275,15 @@ test('a new snapshot replaces its provider\'s and kind\'s; only those that can s
     entries = snap.remember(entries, kept(provider({ id: id }), T0 + i * MIN_MS), T0 + i * MIN_MS, hour);
   });
   assert.deepEqual(entries.map((e) => e.provider), ids.slice().reverse(), 'every provider\'s, newest first');
-  assert.equal(snap.MAX_ENTRIES, ids.length + 2, 'and room for the two fills');
-  ['spare1', 'spare2', 'spare3'].forEach((id, i) => {
+  assert.equal(snap.MAX_ENTRIES, ids.length + 3, 'and room for the three fills');
+  ['spare1', 'spare2', 'spare3', 'spare4'].forEach((id, i) => {
     entries = snap.remember(entries, kept(provider({ id: id }), T0 + (7 + i) * MIN_MS), T0 + (7 + i) * MIN_MS, hour);
   });
   assert.equal(entries.length, snap.MAX_ENTRIES, 'never more');
   assert.equal(entries.some((e) => e.provider === 'dwd'), false, 'the oldest goes first');
-  entries = snap.remember(entries, kept(provider({ id: 'metno' }), T0 + 10 * MIN_MS), T0 + 10 * MIN_MS, hour);
+  entries = snap.remember(entries, kept(provider({ id: 'metno' }), T0 + 11 * MIN_MS), T0 + 11 * MIN_MS, hour);
   assert.equal(entries.filter((e) => e.provider === 'metno').length, 1, 'one per provider and kind');
-  const uv = snap.remember(entries, kept(provider({ id: 'dwd' }), T0 + 11 * MIN_MS, 'uv'), T0 + 11 * MIN_MS, hour);
+  const uv = snap.remember(entries, kept(provider({ id: 'dwd' }), T0 + 12 * MIN_MS, 'uv'), T0 + 12 * MIN_MS, hour);
   const next = T0 + hour + 5 * MIN_MS;
   assert.deepEqual(snap.remember(uv, kept(provider({ id: 'yandex' }), next), next, hour).map((e) => e.kind + ' ' + e.provider),
     ['forecast yandex', 'uv openmeteo'], 'in the next slot the forecasts can no longer serve; the UV fill still can');

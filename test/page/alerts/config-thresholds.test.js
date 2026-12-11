@@ -2135,11 +2135,17 @@ test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only wh
     'the dialog\'s intro, which says what Day length shows');
 });
 
-test('Bold values hydrates off and rides the save blob, the one Bold key', () => {
+test('Bold values hydrates on and rides the save blob, the one Bold key of the slots and alerts', () => {
   const S = PC.engine.hydrate(schema, {}, ENV);
   const blob = PC.engine.serialize(schema, S);
-  assert.strictEqual(blob.statusBoldAll, false, 'Bold values must survive hydrate → serialize');
-  assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)), ['statusBoldAll'],
+  // On for a new install (the owner, 11 Dec); an existing install keeps the off it stores.
+  assert.strictEqual(blob.statusBoldAll, true, 'Bold values must survive hydrate → serialize');
+  const off = PC.engine.serialize(schema, PC.engine.hydrate(schema, { statusBoldAll: false }, ENV));
+  assert.strictEqual(off.statusBoldAll, false, 'and so must a stored off');
+  // Besides it, each screen's Daily summary has a Bold values of its own (ADR 0015): a screen's,
+  // no slot's or alert's.
+  assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)),
+    ['statusBoldAll', 'viewDailyBold0', 'viewDailyBold1', 'viewDailyBold2'],
     'no slot\'s or alert\'s Bold key is left');
   assert.equal(blob.tempSlotDisplay, 'actual',
     'tempSlotDisplay must survive hydrate → serialize');
@@ -2168,9 +2174,9 @@ test('Bold values is the last row of Watchface › Screens, on the page, and on 
   assert.ok(next === -1 || at < next, 'its last row, before the next card');
   assert.ok(html.indexOf('All status bars, alerts, and the forecast graph\'s high and low show their values in bold.')
     !== -1, 'with its hint');
-  assert.strictEqual(page.S.statusBoldAll, false, 'off by default');
+  assert.strictEqual(page.S.statusBoldAll, true, 'on by default');
   page.clickToggle('statusBoldAll');
-  assert.strictEqual(page.S.statusBoldAll, true, 'a tap turns it on');
+  assert.strictEqual(page.S.statusBoldAll, false, 'a tap turns it off');
   ['watch', 'alerts'].forEach((tab) => {
     page.clickTab(tab);
     assert.equal(page.scroll.innerHTML.indexOf('statusBoldAll'), -1, tab + ': no Bold card');

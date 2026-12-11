@@ -29,6 +29,9 @@ var graphStyleWire = require('../../forecast-graphs/domain/graph-style-wire.js')
 var platformLib = require('../../config-ui/lib/platform.js');
 var sourcePlan = require('../../weather/domain/source-plan.js');
 var openMeteoModels = require('../../weather/domain/open-meteo-models.js');
+// The days (emery): the days graph's series and Daily summary's days.
+var daysSeries = require('../../weather/domain/days-series.js');
+var dailySummary = require('../../layout/domain/daily-summary.js');
 
 /**
  * The drawn metrics whose line is a stripe: a stripe line's bytes are level bytes on the
@@ -144,6 +147,7 @@ function signSlots(parts, settings, keys) {
  */
 function renderSignature(settings, watchInfo) {
     if (!settings) { return ''; }
+    var days = daysSignature(settings, watchInfo || null);
     settings = graphStyleWire.weatherSettings(settings, watchInfo || null);
     var env = platformLib.computeEnv(watchInfo || null);
     // Series selection and encoding — fourthLine/fifthLine change which series the phone
@@ -308,7 +312,27 @@ function renderSignature(settings, watchInfo) {
     // bake without one signs as it did before each graph had its own Visible values.
     var alerts = alertRows(settings);
     if (alerts.indexOf('1') !== -1) { parts.push(alerts); }
+    // The days (daysSignature), signed only while a screen shows them.
+    if (days) { parts.push(days); }
     return parts.join('|');
+}
+
+/**
+ * The days a fetch bakes (Pebble Time 2): the days graph's days and trends (days-series.js
+ * wanted) and Daily summary's days (layout/domain/daily-summary.js), which decide what the phone
+ * fetches and bakes into DAYS_SERIES_UINT8 and DAILY_SUMMARY_UINT8. Its icons, weekdays, Bold values
+ * and places are Clay-only and sign nothing.
+ * @param {Object} settings Clay settings (the stored ones, not the bake's union).
+ * @param {?Object} watchInfo getActiveWatchInfo() result, or null.
+ * @returns {string} e.g. 'days 5 67 daily 3'; '' while no screen shows either
+ */
+function daysSignature(settings, watchInfo) {
+    var out = [];
+    var want = daysSeries.wanted(settings, watchInfo);
+    if (want) { out.push('days', want.days, want.mask); }
+    var daily = dailySummary.days(settings, platformLib.computeEnv(watchInfo));
+    if (daily) { out.push('daily', daily); }
+    return out.join(' ');
 }
 
 module.exports = { renderSignature: renderSignature };

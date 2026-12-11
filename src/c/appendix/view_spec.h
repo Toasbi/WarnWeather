@@ -28,6 +28,10 @@ typedef struct {
     GRect bottom;        // BottomView band: forecast / health_graph (same frame)
     GRect loading;
     GRect radar;         // rain_radar frame: == top in full/compact, == bottom in none
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: Daily summary's band (ViewSpec.daily), zero rows parked at its seat without it.
+    GRect daily;
+#endif
 } MainLayout;
 
 // ── ViewSpec: what is on screen, as data ────────────────────────────────────
@@ -93,6 +97,16 @@ typedef struct {
     // order-0 view to the legacy order — a different band order for code 0, so the
     // status bar would cross the clock with the data.
     uint8_t stacked;
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: Daily summary, a band of the stack (docs/adr/0015): 0 none, else 1 + the walk slot
+    // it stands before (STACK_ORDER[order]'s four, then the body; 6: after the body), fixed on
+    // the configured view by view_spec_place_daily (layout.h) so a data fold that drops a band
+    // leaves it beside the same neighbours. It stacks at its own height, daily_summary_h of
+    // daily_look (daily_summary.h DailyLook): the setting's days, icons, weekdays and Bold values,
+    // which main_window fits to its days before the layout (the engine measures no text).
+    uint8_t daily;
+    uint16_t daily_look;
+#endif
 #endif
 } ViewSpec;
 

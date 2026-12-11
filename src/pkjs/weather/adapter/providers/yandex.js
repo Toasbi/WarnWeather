@@ -15,6 +15,16 @@ var REJECTED_QUERY_CODES = ['yandex_status_400', 'yandex_missing_fields'];
 var conditionRejected = false;
 
 /**
+ * The days the query asks for: 3 for a 24-hour window, 4 past it, 6 for the days' window.
+ * @param {number} [hours] The window (hourly-window.js fetchHours).
+ * @returns {number}
+ */
+function daysLimit(hours) {
+    if (hours > hourlyWindow.MAX_FORECAST_HOURS) { return 6; }
+    return hours > FORECAST_HOURS ? 4 : 3;
+}
+
+/**
  * Build the Yandex Weather GraphQL query. Units are requested server-side
  * (FAHRENHEIT, KILOMETERS_PER_HOUR) so mapResponse does zero conversion, and
  * days(limit: 3) guarantees >=24 future hourly buckets even late in the day
@@ -22,7 +32,11 @@ var conditionRejected = false;
  * (emery's 26 or 68) asks for 4 days: limit 4 holds 1 + 3 × 24 = 73 hours at the
  * latest anchor (the location's 23:00), past the 69 the long window and the bucket
  * after it read (72 on a 23 h DST day). A short distant day's list just makes
- * the feed short, and the watch widens its pitch to fill the plot.
+ * the feed short, and the watch widens its pitch to fill the plot. The days' window
+ * (hourly-window.js fetchHours, past 68 while a screen shows a days graph or Daily
+ * summary) asks for 6 days, through the sixth day's first hours, and each hour's
+ * condition with them (unless the condition field was rejected).
+ * A day's hours past the feed's hourly run are left out (the days then stop short).
  * Coordinates are embedded as unquoted numeric literals (GraphQL Float), never
  * quoted strings.
  *
@@ -61,9 +75,10 @@ function buildQuery(lat, lon, hours, withoutCondition) {
         // dewTrend/windDirTrend empty until Open-Meteo's fill brings them while the
         // watch draws them (source-plan.js fillSteps). Revisit if Yandex traffic ever
         // appears.
-        + ' forecast { days(limit: ' + (hours > FORECAST_HOURS ? 4 : 3) + ') { hours {'
+        + ' forecast { days(limit: ' + daysLimit(hours) + ') { hours {'
         + ' timestamp temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) precProbability prec'
         + ' windSpeed(unit: KILOMETERS_PER_HOUR) windGust(unit: KILOMETERS_PER_HOUR) uvIndex'
+        + (hours > hourlyWindow.MAX_FORECAST_HOURS && !withoutCondition ? ' condition' : '')
         + ' } } } } }';
 }
 
@@ -166,6 +181,7 @@ function mapResponse(json, nowEpoch, want) {
     var precipTrend = [];
     var rainTrend = [];
     var feelsTrend = [];
+    var conditionTrend = [];
     var i;
     var hr;
     var count = hourlyWindow.hourlyRun(hours, anchor, want || FORECAST_HOURS, hourEpoch);
@@ -180,6 +196,7 @@ function mapResponse(json, nowEpoch, want) {
         // feels-like option cannot apply here: adoptMapped ships this value
         // under either formula.
         feelsTrend.push(typeof hr.feelsLike === 'number' ? hr.feelsLike : tempTrend[i]);
+        conditionTrend.push(condition.fromYandex(hr.condition));
     }
 
     return {
@@ -194,6 +211,8 @@ function mapResponse(json, nowEpoch, want) {
         gustTrend: hourlyWindow.readHourly(hours, anchor, hourlyWindow.reachHours(want), hourEpoch, hourGust),
         uvTrend: hourlyWindow.readHourly(hours, anchor, hourlyWindow.reachHours(want), hourEpoch, hourUv),
         feelsTrend: feelsTrend,
+        // Each hour's condition, where the query asked for it (buildQuery): the days read it.
+        conditionTrend: conditionTrend.some(Boolean) ? conditionTrend : [],
         startTime: hourEpoch(hours[anchor]),
         currentTemp: now.temperature,
         // Missing → null so FEELS_CURRENT is omitted rather than echoing the temp.
@@ -235,7 +254,8 @@ YandexProvider.prototype.withProviderData = function(lat, lon, force, onSuccess,
     // pressure, dew or bearing series — mapped simply lacks those keys, and
     // adoptMapped sets each absent one to its documented empty value ([]).
     // The graph's window: 24 hours, or emery's 26 or 68 (fetch-options.js).
-    var hours = hourlyWindow.windowHours(this.options);
+    // Through the days' end while a screen shows a days graph or Daily summary (fetchHours).
+    var hours = hourlyWindow.fetchHours(this.options, Math.floor(Date.now() / 1000));
     var self = this;
     var adopt = function(mapped) {
         self.adoptMapped(mapped);

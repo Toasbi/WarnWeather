@@ -224,13 +224,14 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // into the visible form or save-and-close.
     onReady: function (fn) { readyFns.push(fn); },
     // onRender runs at the top of every render(), before anything reads the settings, with
-    // {S, env, tab, pane, dialog, expanded}: the tab on screen, its shown pane's id (null without
-    // panes), the root of the dialogs open (null for none) and the key of the list, date or
-    // palette open in the dialog (null for none). Every way to a tab, a pane, a dialog or a list
-    // ends in a render(), so a page module that holds some settings elsewhere while one shows
-    // (graph-styles-page.js: a graph style's values in the flat keys while its dialog is open)
-    // moves them here, for every path at once; and one whose list hands a pick on to the next
-    // (plugin-value-page.js: Add value's plugin) lets go of it once neither is open.
+    // {S, env, tab, pane, dialog, dialogs, expanded}: the tab on screen, its shown pane's id (null
+    // without panes), the root of the dialogs open (null for none), every dialog open, the root
+    // first ([] for none), and the key of the list, date or palette open in the dialog (null for
+    // none). Every way to a tab, a pane, a dialog or a list ends in a render(), so a page module
+    // that holds some settings elsewhere while one shows (graph-styles-page.js: a graph style's
+    // values in the flat keys while its dialog is open, as the root or over a screen's forecast
+    // graph sheet) moves them here, for every path at once; and one whose list hands a pick on to
+    // the next (plugin-value-page.js: Add value's plugin) lets go of it once neither is open.
     onRender: function (fn) { renderFns.push(fn); },
     // onNormalize: fn(state, env) returns the settings as Save stores them: the state itself
     // when nothing is held elsewhere, else a copy (never the state changed). Save and Revert
@@ -1668,7 +1669,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
     var CONTROLS = {
     toggle: function (item, view) { return renderToggle(item, view.value); },
-    segmented: function (item, view) { return renderSegmented(item, view.value, view.disabledOptions); },
+    // view.displayValue (item.displayFrom): the option a stored value that is none of them
+    // resolves to (Grid line values' 'auto'); a tap on it stores it.
+    segmented: function (item, view) {
+      return renderSegmented(item, view.displayValue == null ? view.value : view.displayValue, view.disabledOptions);
+    },
     radio: function (item, view) {
       return view.pictures ? renderPictureRadio(item, view.value, view.disabledOptions, view.pictures)
         : renderRadio(item, view.value, view.disabledOptions);
@@ -3544,10 +3549,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
     function render() {
       // First: a page module may move settings for the tab, the pane and the dialog about to show
-      // (PConf.hooks.onRender; dialog: the root of the dialogs open, null for none), and
-      // everything below reads them.
+      // (PConf.hooks.onRender; dialog: the root of the dialogs open, null for none; dialogs: every
+      // one, the root first), and everything below reads them.
+      var openIds = sheetIs('edit') ? editStack.map(function (f) { return f.id; }) : [];
       PConf.hooks.runRender({ S: S, env: ENV, tab: activeTab, pane: shownPaneId(activeTab),
-        dialog: sheetIs('edit') && editStack.length ? editStack[0].id : null,
+        dialog: openIds.length ? openIds[0] : null, dialogs: openIds,
         expanded: sheetIs('edit') ? expanded : null });
       snapShownOptions(SCHEMA, S, ENV, INITIAL);
       // A dialog's open list or date wheels (renderPickSheet) live only while their row is live:
@@ -4753,12 +4759,20 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // where it opened from; opts.onClose runs after it closes; opts.focusBack (a selector)
       // names the page's own trigger focus goes back to (a graph's row); opts.overlay: it opens
       // over a page module's own overlay (the screen editor), so focus goes back to nothing on
-      // the page.
+      // the page. opts.nested: it opens over the dialog on screen, as a row inside that dialog
+      // opens one (its ‹ steps back to it, its × puts back what the dialogs under it changed too,
+      // the kicker the dialog's title unless opts.kicker says), for an action that sets up what
+      // the new dialog shows first (a screen's forecast graph sheet's Edit graph); with no dialog
+      // open it opens as from a tab.
       openDialog: function (id, opts) {
         var o = opts || {};
         renaming = o.rename ? id : null;
-        openDialog(id, o.kicker || tabLabel(activeTab), false,
-          { onClose: o.onClose || null, focusTo: o.overlay ? null : (o.focusBack || undefined) });
+        if (o.nested && sheetIs('edit') && editStack.length) {
+          openDialog(id, o.kicker || kickerFrom(null, true), true);
+        } else {
+          openDialog(id, o.kicker || tabLabel(activeTab), false,
+            { onClose: o.onClose || null, focusTo: o.overlay ? null : (o.focusBack || undefined) });
+        }
         if (!sheetIs('edit')) { return; }
         if (renaming) {
           var inp = document.getElementById('modal').querySelector('[data-dlg-rename-in]');

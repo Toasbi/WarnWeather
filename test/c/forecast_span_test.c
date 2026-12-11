@@ -408,7 +408,7 @@ static void test_marks(void) {
     ChartAxisSlot health[24];
     const struct tm tm14 = start_at(14);
     forecast_grid_fill_axis_slots(health, 24, 24, 8, EMERY_W, &tm14);
-    forecast_grid_fill_axis_span(slots, s, t14, 24, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, 24, SCREEN_L, SCREEN_R, false, false);
     for (int i = 0; i < 24; ++i) {
         CHECK(slots[i].tick == health[i].tick && strcmp(slots[i].label, health[i].label) == 0,
               "24 h slot %d: '%s' / '%s'", i, slots[i].label, health[i].label);
@@ -418,34 +418,34 @@ static void test_marks(void) {
     CHECK(strcmp(slots[21].label, "11") == 0, "slot 21 (x 192) is whole");
     // A wider strip: slot 21's "11" at x 198 would run past the screen's last column. Dropped,
     // its big tick kept; with Larger graph fonts already from x 193.
-    forecast_grid_fill_axis_span(slots, s, t14, 30, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, 30, SCREEN_L, SCREEN_R, false, false);
     CHECK(slots[21].label[0] == '\0' && slots[21].tick == TICK_BIG
           && strcmp(slots[18].label, "8") == 0, "the cut last label");
-    forecast_grid_fill_axis_span(slots, s, t14, 25, SCREEN_L, SCREEN_R, true, false);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, 25, SCREEN_L, SCREEN_R, true, false);
     CHECK(slots[21].label[0] == '\0' && slots[21].tick == TICK_BIG, "GOTHIC_18 at x 193");
-    forecast_grid_fill_axis_span(slots, s, t14, 24, SCREEN_L, SCREEN_R, true, false);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, 24, SCREEN_L, SCREEN_R, true, false);
     CHECK(strcmp(slots[21].label, "11") == 0, "GOTHIC_18 at x 192 is whole");
 
     // 24 h on the whole screen, sent 26 (the numbers On graph or Off): the plot from the
     // screen's left edge (x -2), slot 0 never labelled (the current hour), its tick kept; a
     // label every 3rd slot from there, the 26th slot a small tick.
     s = forecast_span(26, EMERY_SCREEN_W);
-    forecast_grid_fill_axis_span(slots, s, t14, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
     expect_slots(slots, s, t14, SCREEN_L, false, true, "24 h / 26");
     CHECK(slots[0].label[0] == '\0' && slots[0].tick == TICK_BIG, "slot 0: the tick alone");
     CHECK(strcmp(slots[3].label, "17") == 0 && strcmp(slots[24].label, "14") == 0
           && slots[25].tick == TICK_SMALL && slots[25].label[0] == '\0', "24 h / 26 labels");
     // skip_first drops slot 0 even where it would be whole (a plot past a wider label strip).
-    forecast_grid_fill_axis_span(slots, s, t14, 24, SCREEN_L, SCREEN_R, false, true);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, 24, SCREEN_L, SCREEN_R, false, true);
     CHECK(slots[0].label[0] == '\0' && slots[0].tick == TICK_BIG
           && strcmp(slots[3].label, "17") == 0, "skip_first");
     // Without skip_first, slot 0 at the screen's edge is cut: dropped all the same.
-    forecast_grid_fill_axis_span(slots, s, t14, SCREEN_L, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, false);
     CHECK(slots[0].label[0] == '\0' && slots[0].tick == TICK_BIG, "slot 0 cut");
 
     // 12 h on the whole screen (pitch 16): a label every 2nd slot from slot 0, a tick on each.
     s = forecast_span(14, EMERY_SCREEN_W);
-    forecast_grid_fill_axis_span(slots, s, t14, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
     expect_slots(slots, s, t14, SCREEN_L, false, true, "12 h");
     for (int i = 0; i < 14; ++i) {
         CHECK(slots[i].tick == (i % 2 == 0 ? TICK_BIG : TICK_SMALL), "12 h slot %d tick", i);
@@ -457,7 +457,7 @@ static void test_marks(void) {
     // The long span on the whole screen from 14:00: the clock's marks, not slot 0's. A label on
     // 18, 0, 6 and 12 (slots 4, 10, 16, ...), a small tick on 15, 21, 3 and 9, nothing else.
     s = forecast_span(68, EMERY_SCREEN_W);
-    forecast_grid_fill_axis_span(slots, s, t14, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
     expect_slots(slots, s, t14, SCREEN_L, false, true, "long");
     for (int i = 0; i < 68; ++i) {
         const int hour = (14 + i) % 24;
@@ -471,26 +471,26 @@ static void test_marks(void) {
     // From 12:00 slot 0 is a 6-hour mark: its tick stays, its label goes (skipped On graph and
     // Off; cut at the screen's edge either way).
     const time_t t12 = 12 * 3600;
-    forecast_grid_fill_axis_span(slots, s, t12, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
+    forecast_grid_fill_axis_span(slots, s, t12, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
     expect_slots(slots, s, t12, SCREEN_L, false, true, "long from 12");
     CHECK(slots[0].tick == TICK_BIG && slots[0].label[0] == '\0'
           && strcmp(slots[6].label, "18") == 0, "long from 12: slot 0");
     // On axis (x0 24, no skip): slot 0's "12" is whole, so it is drawn; at x0 2 it is cut.
     s = forecast_span(68, 174);
-    forecast_grid_fill_axis_span(slots, s, t12, 24, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t12, 3600, 24, SCREEN_L, SCREEN_R, false, false);
     expect_slots(slots, s, t12, 24, false, false, "long On axis");
     CHECK(strcmp(slots[0].label, "12") == 0, "long On axis: slot 0");
     // Slot 66 (x 222, hour 6) lies off the screen: its mark, no label.
     CHECK(slots[66].label[0] == '\0' && slots[66].tick == TICK_BIG, "long On axis: the end");
-    forecast_grid_fill_axis_span(slots, s, t12, 2, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t12, 3600, 2, SCREEN_L, SCREEN_R, false, false);
     CHECK(slots[0].label[0] == '\0' && slots[0].tick == TICK_BIG, "long: slot 0 cut at x 2");
-    forecast_grid_fill_axis_span(slots, s, t12, 3, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t12, 3600, 3, SCREEN_L, SCREEN_R, false, false);
     CHECK(strcmp(slots[0].label, "12") == 0, "long: slot 0 whole at x 3");
 
     // 3 hours of 18 px or more (30 hours at W 176, 7 px): a label on every 3-hour mark, no
     // small ticks.
     s = forecast_span(30, 176);
-    forecast_grid_fill_axis_span(slots, s, t14, 22, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, 22, SCREEN_L, SCREEN_R, false, false);
     expect_slots(slots, s, t14, 22, false, false, "long pitch 6");
     for (int i = 0; i < 30; ++i) {
         const int hour = (14 + i) % 24;
@@ -503,14 +503,14 @@ static void test_marks(void) {
     // ticks, slot 40 ("6", x 24 + 160 = 184) whole; slot 43's tick (x 196) is the last on the
     // screen, slot 44's (x 200) past it: the hours after it are cut.
     s = forecast_span(48, 174);
-    forecast_grid_fill_axis_span(slots, s, t14, 24, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, 24, SCREEN_L, SCREEN_R, false, false);
     expect_slots(slots, s, t14, 24, false, false, "48 at 174");
     CHECK(24 + forecast_span_x(s, 43) == 196 && 24 + forecast_span_x(s, 44) > SCREEN_R
           && strcmp(slots[40].label, "6") == 0, "48 at 174: the end");
     // From 17:00 slot 43 is 12:00, a 6-hour label, on x 196: its "12" would run 3 px past the
     // screen, so it is dropped and its big tick stays; slot 37's "6" (x 172) is whole.
     const time_t t17 = 17 * 3600;
-    forecast_grid_fill_axis_span(slots, s, t17, 24, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, t17, 3600, 24, SCREEN_L, SCREEN_R, false, false);
     expect_slots(slots, s, t17, 24, false, false, "48 at 174 from 17");
     CHECK(slots[43].tick == TICK_BIG && slots[43].label[0] == '\0'
           && strcmp(slots[37].label, "6") == 0, "48 at 174 from 17: the cut 12");
@@ -520,10 +520,10 @@ static void test_marks(void) {
         static const int ns[] = { 48, 49 };
         for (unsigned k = 0; k < 2; ++k) {
             s = forecast_span(ns[k], 174);
-            forecast_grid_fill_axis_span(slots, s, t, 24, SCREEN_L, SCREEN_R, false, false);
+            forecast_grid_fill_axis_span(slots, s, t, 3600, 24, SCREEN_L, SCREEN_R, false, false);
             expect_slots(slots, s, t, 24, false, false, "short feed On axis");
             s = forecast_span(ns[k], EMERY_SCREEN_W);
-            forecast_grid_fill_axis_span(slots, s, t, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
+            forecast_grid_fill_axis_span(slots, s, t, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
             expect_slots(slots, s, t, SCREEN_L, false, true, "short feed, no left axis");
         }
     }
@@ -531,7 +531,7 @@ static void test_marks(void) {
     // every 3rd slot from slot 0, the labels on the mapping's ticks; slot 21 ("11", x -2 + 189)
     // whole.
     s = forecast_span(24, EMERY_SCREEN_W);
-    forecast_grid_fill_axis_span(slots, s, t14, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
+    forecast_grid_fill_axis_span(slots, s, t14, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
     expect_slots(slots, s, t14, SCREEN_L, false, true, "24 h / 24 at 9 px");
     CHECK(slots[0].label[0] == '\0' && strcmp(slots[21].label, "11") == 0
           && slots[23].tick == TICK_SMALL, "24 h / 24 at 9 px labels");
@@ -544,11 +544,11 @@ static void test_marks(void) {
 static void test_mapping(void) {
     for (int pq = 256; pq <= 16 * 256; ++pq) {
         for (int i = 0; i <= FORECAST_MAX_ENTRIES; ++i) {
-            CHECK(slot_time_x(pq, i * 3600) == slot_x(pq, i), "time pq=%d i=%d", pq, i);
+            CHECK(slot_time_x(pq, i * 3600, 3600) == slot_x(pq, i), "time pq=%d i=%d", pq, i);
         }
         int prev = 0;
         for (int32_t secs = 0; secs <= FORECAST_MAX_ENTRIES * 3600; secs += 61) {
-            const int x = slot_time_x(pq, secs);
+            const int x = slot_time_x(pq, secs, 3600);
             CHECK(x >= prev, "monotonic pq=%d at %d s", pq, (int)secs);
             prev = x;
         }
@@ -556,7 +556,7 @@ static void test_mapping(void) {
     for (int p = 3; p <= 16; ++p) {
         for (int n = 2; n <= FORECAST_MAX_ENTRIES; ++n) {
             for (int32_t e = 1; e < n * 3600; e += 97) {
-                CHECK(slot_time_x(SLOT_X_PITCH_Q(p), e) == (int)((e * (n * p)) / (n * 3600)),
+                CHECK(slot_time_x(SLOT_X_PITCH_Q(p), e, 3600) == (int)((e * (n * p)) / (n * 3600)),
                       "night p=%d n=%d e=%d", p, n, (int)e);
             }
             for (int w = 100; w <= 240; ++w) {
@@ -603,7 +603,7 @@ static void test_daylight_saving(void) {
     // marks stack a pitch apart; the 6-hour label lands on 06:00 XST.
     const time_t fall = 1792879200;
     ForecastSpan s = forecast_span(68, EMERY_SCREEN_W);
-    forecast_grid_fill_axis_span(slots, s, fall, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
+    forecast_grid_fill_axis_span(slots, s, fall, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
     expect_slots(slots, s, fall, SCREEN_L, false, true, "fall back");
     CHECK(slots[3].tick == TICK_SMALL && slots[4].tick == TICK_NONE, "the repeated 3: once");
     CHECK(slots[7].tick == TICK_BIG && strcmp(slots[7].label, "6") == 0, "06:00 on slot 7");
@@ -614,7 +614,7 @@ static void test_daylight_saving(void) {
     // The 24 h grid keeps its cadence from slot 0 (every 3rd slot) and names each slot's own
     // hour: slot 3 reads 3, slot 6 reads 5 (the hour repeated), slot 9 reads 8.
     s = forecast_span(24, 174);
-    forecast_grid_fill_axis_span(slots, s, fall, 24, SCREEN_L, SCREEN_R, false, false);
+    forecast_grid_fill_axis_span(slots, s, fall, 3600, 24, SCREEN_L, SCREEN_R, false, false);
     CHECK(strcmp(slots[3].label, "3") == 0 && strcmp(slots[6].label, "5") == 0
           && strcmp(slots[9].label, "8") == 0, "24 h across the fall back: '%s' '%s' '%s'",
           slots[3].label, slots[6].label, slots[9].label);
@@ -623,7 +623,7 @@ static void test_daylight_saving(void) {
     // XDT from 02:00 UTC), 5, 6, ... No mark on the skipped 3; the step from 0 to 6 is 5 slots.
     const time_t spring = 1774738800;
     s = forecast_span(68, EMERY_SCREEN_W);
-    forecast_grid_fill_axis_span(slots, s, spring, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
+    forecast_grid_fill_axis_span(slots, s, spring, 3600, SCREEN_L, SCREEN_L, SCREEN_R, false, true);
     expect_slots(slots, s, spring, SCREEN_L, false, true, "spring forward");
     CHECK(slots[0].tick == TICK_BIG && slots[1].tick == TICK_NONE && slots[2].tick == TICK_NONE
           && slots[3].tick == TICK_NONE && slots[5].tick == TICK_BIG
@@ -658,7 +658,7 @@ int main(void) {
 #if defined(PBL_PLATFORM_EMERY)
     CHECK(FORECAST_MAX_ENTRIES == 68 && FORECAST_MAX_ENTRIES == (EMERY_SCREEN_W + 2) / 3 + 1,
           "FORECAST_MAX_ENTRIES %d", FORECAST_MAX_ENTRIES);
-    CHECK(FORECAST_NIGHTS_MAX == 4, "FORECAST_NIGHTS_MAX %d", FORECAST_NIGHTS_MAX);
+    CHECK(FORECAST_NIGHTS_MAX == 6, "FORECAST_NIGHTS_MAX %d", FORECAST_NIGHTS_MAX);   // a days graph's
     test_classes();
     test_invariants();
     test_visible();

@@ -11,7 +11,7 @@ const forecastSeries = require('../../../src/pkjs/weather/domain/forecast-series
 
 const KNOBS = ['fetchUv', 'fetchAqi', 'fetchPollen', 'pollenSource', 'fetchFeels', 'feelsFormula',
   'dayPeakCodes', 'windUnits', 'aqiScale', 'aqiSource', 'aqicnToken', 'forecastHours', 'drawn', 'sources',
-  'openMeteoModel'];
+  'openMeteoModel', 'days'];
 
 test('DEFAULTS names every knob with its fail-safe default', () => {
   assert.deepEqual(Object.keys(fetchOptions.DEFAULTS).sort(), KNOBS.slice().sort());
@@ -19,7 +19,7 @@ test('DEFAULTS names every knob with its fail-safe default', () => {
     fetchUv: false, fetchAqi: false, fetchPollen: false, pollenSource: 'cams', fetchFeels: true,
     feelsFormula: 'provider', dayPeakCodes: null, windUnits: 'kph',
     aqiScale: 'european', aqiSource: 'waqi', aqicnToken: '', forecastHours: 24, drawn: [],
-    sources: { choices: {}, keyed: [] }, openMeteoModel: 'ecmwf_ifs025'
+    sources: { choices: {}, keyed: [] }, openMeteoModel: 'ecmwf_ifs025', days: false
   });
   assert.ok(Object.isFrozen(fetchOptions.DEFAULTS.drawn), 'one default list, shared by every defaults(), stays empty');
 });

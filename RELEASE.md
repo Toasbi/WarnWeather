@@ -127,10 +127,11 @@ prepares the release.
 - The list is for the user: what they notice on the watch or the settings page, not the
   commit log.
 - Groups, in this order and only those that apply: `Added`, `Changed`, `Fixed`.
-- Each item is one short plain sentence or phrase, present tense, with no full stop and no
-  area prefix: `A Today's high and low slot**`, `The Pollen slot works with every weather
-  provider`. Name a setting or slot as the page labels it. No marketing words, exclamation
-  marks, settings path or how-to.
+- Each item is a short phrase of a few words, as the appstore's own notes word them (the owner,
+  11 Dec 2026, pointing at the store's changelog page: "use that reference"), with no full stop
+  and no area prefix: `Fewer weather calls on start-up and save`, `Redrawn status bar icons`,
+  `Watch battery in any status slot`, `Clock cut off in Quick View`. Name a setting or slot as
+  the page labels it. No marketing words, exclamation marks, settings path or how-to.
 - `Changed` and `Fixed` name only what the release users had already had. A feature new in
   this release is one `Added` item with everything about it, and a bug in something that never
   shipped is no `Fixed` item. Small fixes and settings-page polish are one last `Minor fixes`

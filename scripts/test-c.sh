@@ -146,6 +146,25 @@ node scripts/check-alert-lane-lockstep.js build/host/alert_lane.txt
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_span_dump.c -o build/host/forecast_span_dump
 build/host/forecast_span_dump > build/host/forecast_span.txt
 node scripts/check-forecast-span-lockstep.js build/host/forecast_span.txt
+# The grid lines' rules (temp_grid.h, emery only) against the settings page's mirror
+# (src/pkjs/forecast-graphs/domain/temp-grid.js): dump the header's lines and numbers over a grid
+# of plots, bands and units and recompute each (scripts/check-temp-grid-lockstep.js).
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/temp_grid_dump.c -o build/host/temp_grid_dump
+build/host/temp_grid_dump > build/host/temp_grid.txt
+node scripts/check-temp-grid-lockstep.js build/host/temp_grid.txt
+# The days graph's columns (forecast_days.h, emery only) against the settings page's mirror
+# (src/pkjs/forecast-graphs/domain/days-graph.js): dump the header's days, pitches, bars, marks,
+# whole days and past steps and recompute each (scripts/check-forecast-days-lockstep.js).
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_days_dump.c -o build/host/forecast_days_dump
+build/host/forecast_days_dump > build/host/forecast_days.txt
+node scripts/check-forecast-days-lockstep.js build/host/forecast_days.txt
+# Daily summary's look (daily_summary.h, emery only) against the settings page's mirror
+# (src/pkjs/layout/domain/daily-summary-look.js): dump the header's rows, columns, days across, fits,
+# past days, the wire's places, the base and plot looks, and recompute each
+# (scripts/check-daily-summary-lockstep.js).
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/daily_summary_dump.c -o build/host/daily_summary_dump
+build/host/daily_summary_dump > build/host/daily_summary.txt
+node scripts/check-daily-summary-lockstep.js build/host/daily_summary.txt
 # The On demand layout (appendix/on_demand.c), in five tests sharing
 # test/c/on_demand_fixtures.h: the make-room ladder (one side, looks before slots, the
 # bleed, the drops, the invariants over random bars, down to "a quiet bar is the plain
@@ -251,6 +270,10 @@ build/host/temp_axis_pad_test
 # screen (temp_axis_byte_temp, emery only).
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/temp_axis_pad_test.c -o build/host/temp_axis_pad_test_emery
 build/host/temp_axis_pad_test_emery
+# Emery's grid lines (header-only, temp_grid.h): the scale through the curve's fit, the lines'
+# steps, rows, doubling and order in °C and °F, the numbers' rhythm, places and giving way.
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/temp_grid_test.c -o build/host/temp_grid_test
+build/host/temp_grid_test
 # The forecast's time span (forecast_span.h, header-only) and the hour axis's cadence
 # (forecast_grid.c, #included): built for a 24 h platform and for emery, whose 12 h / 24 h /
 # long classes, the long span's edge (fill) rule and floors, and the edge labels are pinned here.
@@ -258,6 +281,28 @@ cc $CFLAGS -DPBL_PLATFORM_BASALT test/c/forecast_span_test.c -o build/host/forec
 build/host/forecast_span_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_span_test.c -o build/host/forecast_span_test_emery
 build/host/forecast_span_test_emery
+# Emery's hourly grid pinned (the slot/time mapping, the hour axis and the night bands over a
+# sweep), so the days graph's step (docs/adr/0014) leaves today's graphs pixel-identical.
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_hourly_pin_test.c -o build/host/forecast_hourly_pin_test
+build/host/forecast_hourly_pin_test
+# Emery's days graph (docs/adr/0014): its columns, bars, axis, weekdays and past steps
+# (forecast_days.h, forecast_grid.c's days axis) and the days series' layout (days_series.h).
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_days_test.c -o build/host/forecast_days_test
+build/host/forecast_days_test
+# Emery's Daily summary (docs/adr/0015): its data, height, rows, columns, fit, days before
+# today, the wire and its join to a forecast graph (daily_summary.h).
+cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/daily_summary_test.c -o build/host/daily_summary_test
+build/host/daily_summary_test
+# The colour its lows print in, by the theme (layers/daily_summary_layer.h), built as emery is: a
+# colour watch with the light polarity, over the theme's accessors (appendix/theme.c).
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY test/c/daily_summary_color_test.c \
+   src/c/appendix/theme.c -o build/host/daily_summary_color_test
+build/host/daily_summary_color_test
+# The font it prints in (layers/daily_summary_layer.h daily_summary_font_key): Gothic 24 at 3 days,
+# Gothic 18 at 5, the size daily_summary.h lays its rows out for.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY test/c/daily_summary_font_test.c \
+   -o build/host/daily_summary_font_test
+build/host/daily_summary_font_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/graph_style_test.c -o build/host/graph_style_test
 build/host/graph_style_test
 # Compiled twice like layout_test: status_highlight_extent's strip floor depends on the
@@ -480,6 +525,12 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/forecast_numb
    src/c/appendix/persist.c src/c/appendix/persist_store.c \
    -o build/host/forecast_numbers_bold_persist_test_emery
 build/host/forecast_numbers_bold_persist_test_emery
+# Daily summary's days through a relaunch (emery, docs/adr/0015): slot 73, read back at the first
+# ask, change gating, and absent while there are none.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/daily_summary_persist_test.c \
+   src/c/appendix/daily_summary.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   -o build/host/daily_summary_persist_test
+build/host/daily_summary_persist_test
 # persist_store.c's RAM copy of the store (emery only): a key's second read costs no flash
 # call, absent keys too, and every write keeps the copy exact. Built again with an arena the
 # test fills, so the way back to the flash runs too.

@@ -65,7 +65,14 @@ static bool get_valid_sun_events(time_t sun_event_times[2], int *sun_event_start
     return true;
 }
 
+#if defined(PBL_PLATFORM_EMERY)
+// emery: the pair repeats on day offsets -1..last_day: FORECAST_NIGHT_LAST_DAY on an hourly
+// graph, forecast_days.h FORECAST_DAYS_NIGHT_LAST_DAY on a days graph.
+static NightSegments compute_night_segments(time_t graph_start, time_t graph_end, int last_day)
+#else
+#define last_day FORECAST_NIGHT_LAST_DAY
 static NightSegments compute_night_segments(time_t graph_start, time_t graph_end)
+#endif
 {
     NightSegments night_segments = {0};
 
@@ -83,10 +90,14 @@ static NightSegments compute_night_segments(time_t graph_start, time_t graph_end
 
     // The pair repeats a day back and on to FORECAST_NIGHT_LAST_DAY (forecast_span.h: two days
     // on emery, whose long graph runs that far past it, one elsewhere).
+#if defined(PBL_PLATFORM_EMERY)
+    SunEvent events[2 * (FORECAST_NIGHT_LAST_DAY_MAX + 2)];
+#else
     SunEvent events[2 * (FORECAST_NIGHT_LAST_DAY + 2)];
+#endif
     int event_count = 0;
 
-    for (int day_offset = -1; day_offset <= FORECAST_NIGHT_LAST_DAY; ++day_offset)
+    for (int day_offset = -1; day_offset <= last_day; ++day_offset)
     {
         const time_t offset_seconds = (time_t)day_offset * DAY_SECONDS;
         events[event_count++] = (SunEvent){
@@ -145,14 +156,17 @@ static NightSegments compute_night_segments(time_t graph_start, time_t graph_end
 
     return night_segments;
 }
+#if !defined(PBL_PLATFORM_EMERY)
+#undef last_day
+#endif
 
 #if defined(PBL_PLATFORM_EMERY)
-// emery: a time's column through the grid's one mapping (slot_x.h slot_time_x): hour i lands on
-// slot i's tick at any pitch, so the night bands meet the
-// columns the bars, the lines and the hour ticks use. Clamped to [slot 0's tick, slot n's]:
-// the graph's end is n hours after its start (forecast_span.h FORECAST_NIGHT_PAST_LAST).
+// emery: a time's column through the grid's one mapping (slot_x.h slot_time_x), its slots
+// `step_s` seconds long: slot i's time lands on slot i's tick at any pitch, so the night bands
+// meet the columns the bars, the lines and the hour ticks use. Clamped to [slot 0's tick, slot
+// n's]: the graph's end is n steps after its start (forecast_span.h FORECAST_NIGHT_PAST_LAST).
 static int16_t graph_x_for_time(time_t timestamp, time_t graph_start, time_t graph_end,
-                                int16_t graph_left, int pitch_q)
+                                int16_t graph_left, int pitch_q, int32_t step_s)
 {
     if (timestamp <= graph_start)
     {
@@ -162,21 +176,22 @@ static int16_t graph_x_for_time(time_t timestamp, time_t graph_start, time_t gra
     {
         timestamp = graph_end;
     }
-    return graph_left + (int16_t)slot_time_x(pitch_q, (int32_t)(timestamp - graph_start));
+    return graph_left + (int16_t)slot_time_x(pitch_q, (int32_t)(timestamp - graph_start), step_s);
 }
 
 // emery: night time-segments as plot-x bands through graph_x_for_time (which clamps them to the
 // graph), each ending no further than `right`, the screen's right edge: the hours past it are cut,
 // so their columns would only be clipped (a band wholly past it comes out empty, x1 <= x0).
 static int build_night_bands(ChartBand *out, int max, const NightSegments *seg,
-                             int16_t graph_left, int16_t right, int pitch_q, time_t gstart,
-                             time_t gend) {
+                             int16_t graph_left, int16_t right, int pitch_q, int32_t step_s,
+                             time_t gstart, time_t gend) {
     if (!seg) return 0;
     int n = 0;
     for (int i = 0; i < seg->count && n < max; ++i) {
         const int16_t x1 = graph_x_for_time(seg->segments[i].end, gstart, gend, graph_left,
-                                            pitch_q);
-        out[n].x0 = graph_x_for_time(seg->segments[i].start, gstart, gend, graph_left, pitch_q);
+                                            pitch_q, step_s);
+        out[n].x0 = graph_x_for_time(seg->segments[i].start, gstart, gend, graph_left, pitch_q,
+                                     step_s);
         out[n].x1 = x1 < right ? x1 : right;
         ++n;
     }

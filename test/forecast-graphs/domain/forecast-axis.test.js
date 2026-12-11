@@ -30,7 +30,8 @@ test('readers: absent or junk read the shipped defaults', () => {
   assert.equal(forecastAxis.numbers({ forecastAxisNumbers: 'off' }), 'off');
   assert.equal(forecastAxis.numbers({ forecastAxisNumbers: 'axis' }), 'axis');
   assert.deepEqual(forecastAxis.NUMBERS, ['axis', 'graph', 'off']);
-  assert.deepEqual(forecastAxis.KEYS, { numbers: 'forecastAxisNumbers', scale: 'forecastAxisScale' });
+  assert.deepEqual(forecastAxis.KEYS, { numbers: 'forecastAxisNumbers', scale: 'forecastAxisScale',
+    gridLines: 'gridLines', gridValues: 'gridValues' });
   // The betas' retired keys are read by nothing: they change no reading.
   const retired = { forecastAxisLine: false, forecastAxisOutline: false };
   assert.deepEqual(forecastAxis.resolved(retired, env('emery')), DEFAULTS);
@@ -180,4 +181,69 @@ test('numbersBold: Bold values on every watch whose page offers it, never on apl
   ['axis', 'graph', 'off'].forEach((numbers) => [true, false].forEach((scale) =>
     assert.equal(forecastAxis.numbersBold(Object.assign({ forecastAxisNumbers: numbers,
       forecastAxisScale: scale, secondaryLine: 'feels' }, on), env('emery')), true, numbers + ' ' + scale)));
+});
+
+test('grid lines: on only when stored exactly true', () => {
+  [undefined, null, {}, { gridLines: false }, { gridLines: 'true' }, { gridLines: 1 }].forEach((s) =>
+    assert.equal(forecastAxis.gridLines(s), false, JSON.stringify(s)));
+  assert.equal(forecastAxis.gridLines({ gridLines: true }), true);
+});
+
+// The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
+// only [offer] none or right, because it would clash with the values on the graph on the left side".
+test('grid line values as drawn: beside High and low On axis Right or Off, whatever is stored; else a stored side as '
+  + 'it is, and auto and junk where High and low leaves room', () => {
+  // [stored, On axis, On graph, Off]: what the graph draws beside each place of the high and low.
+  [['auto', 'right', 'right', 'left'],
+    ['left', 'right', 'left', 'left'],
+    ['right', 'right', 'right', 'right'],
+    ['both', 'right', 'both', 'both'],
+    ['off', 'off', 'off', 'off']].forEach(([v, axis, graph, off]) => {
+    assert.deepEqual(['axis', 'graph', 'off'].map((numbers) =>
+      forecastAxis.gridValues({ gridValues: v, forecastAxisNumbers: numbers })), [axis, graph, off], v);
+  });
+  [undefined, 'Left', 'middle', 2, null].forEach((v) => {
+    assert.equal(forecastAxis.gridValues({ gridValues: v, forecastAxisNumbers: 'graph' }), 'right', String(v));
+    assert.equal(forecastAxis.gridValues({ gridValues: v, forecastAxisNumbers: 'axis' }), 'right', String(v));
+    assert.equal(forecastAxis.gridValues({ gridValues: v, forecastAxisNumbers: 'off' }), 'left', String(v));
+  });
+  // High and low's own junk reads On axis, so Right; a side picked there too.
+  assert.equal(forecastAxis.gridValues({ forecastAxisNumbers: 'beside' }), 'right');
+  assert.equal(forecastAxis.gridValues({ forecastAxisNumbers: 'beside', gridValues: 'both' }), 'right');
+  assert.equal(forecastAxis.gridValues(null), 'right');
+  assert.deepEqual(forecastAxis.GRID_ON_AXIS, ['right', 'off'], 'the places beside the axis, Right first');
+  assert.equal(forecastAxis.GRID_AUTO, 'auto');
+  // The choice as stored: auto until a side is picked.
+  ['left', 'right', 'both', 'off', 'auto'].forEach((v) => assert.equal(forecastAxis.gridChoice({ gridValues: v }), v));
+  [undefined, null, 'Left', 3].forEach((v) => assert.equal(forecastAxis.gridChoice({ gridValues: v }), 'auto'));
+  assert.equal(forecastAxis.gridChoice(null), 'auto');
+  assert.deepEqual(forecastAxis.GRID_PLACES, ['left', 'right', 'both', 'off']);
+});
+
+test('grid byte: bit 0 on, bits 1-2 the place, the metric 0; 0 off a known emery or with the lines off', () => {
+  const emery = env('emery');
+  const byte = (values, numbers) => forecastAxis.gridByte({ gridLines: true, gridValues: values,
+    forecastAxisNumbers: numbers || 'graph' }, emery);
+  assert.equal(byte('left'), 0x01);
+  assert.equal(byte('right'), 0x03);
+  assert.equal(byte('both'), 0x05);
+  assert.equal(byte('off'), 0x07);
+  assert.equal(byte('auto', 'graph'), 0x03, 'auto with High and low On graph: Right');
+  assert.equal(byte('auto', 'off'), 0x01, 'auto with High and low Off: Left');
+  assert.equal(byte('left', 'off'), 0x01);
+  assert.equal(byte('both', 'off'), 0x05);
+  // Beside High and low On axis the place the graph draws there: Right, or Off.
+  [['auto', 0x03], ['left', 0x03], ['right', 0x03], ['both', 0x03], ['off', 0x07]].forEach(([v, want]) =>
+    assert.equal(byte(v, 'axis'), want, v + ' with High and low On axis'));
+  ['left', 'right', 'both', 'off', 'auto'].forEach((v) => {
+    assert.equal(byte(v) & 0xF8, 0, v + ': the metric (bits 3-5) the temperature, bits 6-7 clear');
+    // The lines off: the values dormant, the byte 0.
+    assert.equal(forecastAxis.gridByte({ gridLines: false, gridValues: v }, emery), 0, v);
+  });
+  assert.equal(forecastAxis.gridByte({}, emery), 0, 'absent: off');
+  NON_EMERY.concat([null]).forEach((p) => {
+    assert.equal(forecastAxis.gridDrawn({ gridLines: true }, env(p)), false, String(p));
+    assert.equal(forecastAxis.gridByte({ gridLines: true, gridValues: 'both' }, env(p)), 0, String(p));
+  });
+  assert.equal(forecastAxis.gridDrawn({ gridLines: true }, emery), true);
 });

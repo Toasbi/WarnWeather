@@ -27,73 +27,61 @@ Features marked * depend on your watch model.
 ### Forecast
 
 - Hourly forecast graph: temperature plus up to four lines*
-- Rain chance and amount, cloud cover, UV index, wind, gusts, air pressure, feels-like temperature and dew point
-- Lines, stripes, dots or bars, with your own colors*
-- 12 to 66 hours ahead* and up to six graphs, one per screen*
-- Day/night shading
-- Weather from Open-Meteo, Met.no, Bright Sky (DWD), OpenWeatherMap, Tomorrow.io, Weather Underground or Yandex Weather
-- Open-Meteo with ECMWF's global model or another you pick, such as your country's own. For a model without a precipitation amount, you pick where the amount comes from
-- One provider for everything, or a provider of its own for any reading, with the calls a day shown in the settings
-- Readings a provider lacks, like DWD's UV index, come from Open-Meteo
-- Pollen from DWD's pollen index with DWD, and from the CAMS forecast across Europe with every other provider
+- Rain, clouds, UV, wind, gusts, pressure, feels-like and dew point
+- 12, 24 or 66 hours ahead, or 3 or 5 days*, with day/night shading
+- Fully customizable lines and colors*
+- Grid lines for the temperature*
+- Daily summary: each day's weather and high and low, lined up with the graph*
+- Weather from Open-Meteo (with the model you pick), Met.no, Bright Sky (DWD), OpenWeatherMap, Tomorrow.io, Weather Underground or Yandex Weather
+- Pollen across Europe
 
 ### Alerts*
 
-Icons at the edge of a status bar that appear only when something needs your attention:
+Icons that show only when something needs your attention:
 
 - Rain on its way, with a countdown
-- A flick that shrinks a big alert, like the rain alert's text or your next event, to its icon, and two flicks in a row that dismiss it until the next one, each if you like. On the Pebble Time 2
-- Wind, gusts, UV index, air quality and pollen above your warn level, today or tomorrow
-- Low battery, Bluetooth lost, quiet time and battery saver hours
-- The moon at full moon, new moon or every day, with a mark the day before if you like
-- Your own warn and danger levels and colors for each alert
+- Countdowns to your next calendar event or timer, a flight, train, match or parcel
+- Wind, gusts, UV, air quality, pollen and moon phase
+- Low battery, Bluetooth lost, quiet time
+- Your own warn levels and colors
+- Shrink or dismiss a big alert with a flick
 
 ### Rain radar*
 
-- Rain for the next 2 hours in 5-minute steps, from DWD (Germany), Met.no (Nordic countries), Rainbow.ai or Tomorrow.io (worldwide)
-- Clouds, sun and lightning for the next 2 hours
+- Rain for the next 2 hours, from DWD, Met.no, Rainbow.ai or Tomorrow.io
+- Clouds, sun and lightning
 
 ### Status bars
 
-- Weather condition with a sun or moon icon, temperature, air quality, wind, gusts, UV index, pollen, dew point, air pressure, sunrise and sunset
-- Today's high and low (Pebble Time 2), humidity and the amount of precipitation this hour, from your weather provider*
-- Moon phase as a picture with its name, how much of the moon is lit or the day of the next full moon, dawn and dusk or all four turns of the sun in a Sunrise/sunset slot, and the day's length, worked out on your phone*
-- Date, calendar week, city with the current weather's icon, countdown to a date
+- Weather: condition, temperature, high and low, humidity, wind, UV, air quality, pollen
+- Sun and moon: sunrise and sunset, dawn and dusk, day length, moon phase
+- Date, week, city, countdown to a date
 - Steps, sleep, distance, heart rate*
-- Watch battery as an icon, as text or both, with the days it has left from the Muninn app*
-- Phone battery as text, with or without its icon*
-- Slots for apps on your phone: the next high or low tide from Tide, a reading of your Netatmo weather station, your Hue lights or Google Home devices, and a share price or today's change from Stocks, each in as many slots as you like*
-- Plugin values for any other app, such as your phone's Wi-Fi or one of the complications you set in the Pebble app, in as many slots as you like. Each slot shows up to four values with your own words around them: a time as a clock time, a date or a countdown the watch keeps up to date, a number short (12.3k) or with the decimals you like, for the entry you pick or by its place in the plugin's list. As text, with an icon or as the icon alone, from 48 icons for the weather, the sun and moon, health, the phone and the home, timers, travel, sport and parcels; one such as Wi-Fi or the stopwatch turns off while the value is off*
-- Countdowns from plugins on your phone: the time until your next event, a date you set in the Countdowns app, your flight takes off or lands, your next Swiss train or Paris metro, RER or tram, a La Liga kick-off, high or low water or the cheapest or greenest half-hour of electricity, and the time left to collect a parcel, on your timer or in a focus or break. On the Pebble Time 2 for now
-- An icon of your own for a slot with a fixed icon, such as temperature, wind or steps, from the Plugin values' icons, or none*
-- Short forms when a bar runs out of room (Partly cloudy becomes PCLDY, Nov 2026 becomes Nov)
-- Name your own bars and place them on any screen*
+- Watch and phone battery*
+- Values from your phone's apps: tides, Netatmo, Hue, Google Home, stocks or any plugin*
 
 ### Health*
 
 - Steps, sleep, distance and heart rate
-- 24-hour chart with steps per hour, heart rate and sleep
+- 24-hour chart of steps, heart rate and sleep
 
 ### Calendar
 
-- Two or three weeks with today highlighted
-- Weekend and public holiday colors for 150+ countries
+- Two or three weeks, with holidays for 150+ countries
 
 ### Watch
 
 - Up to three screens, switched with a wrist flick*
-- Dark, light and black & white themes, with a night theme at sunset or set hours
-- 12h/24h, clock color, smooth digits*
+- Dark, light and black & white themes, with a night theme
+- 12h/24h, clock color
 - Battery saver hours, night backlight*
 
 ### Settings
 
 - Live preview of every screen
-- Weather tab with a 5-day forecast for your location and up to three saved places
+- 5-day forecast for your saved places
 - First-run setup with defaults for your country and watch
-- Light, dark or black theme
-- What's new after an update, with a Show me button that opens its settings
-- Warnings when something keeps your watch from showing what you set up, such as no location, a missing API key or a plugin gone from your phone, and how to fix it
+- Warnings when something needs fixing
 
 ## Platforms
 

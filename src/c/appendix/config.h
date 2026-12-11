@@ -171,6 +171,19 @@ typedef struct {
 #if defined(PBL_PLATFORM_EMERY)
     uint8_t forecast_axis;
 #endif
+    // --- Daily summary (emery only; docs/adr/0015): CLAY_DAILY_SUMMARY as sent, 4 bits a
+    // screen, each its place and its 3 days, and each screen's Weather icons off, Weekdays off and
+    // Bold values on (daily_summary.h THE SETTING, DAILY_WIRE_*); a word stored before Bold values
+    // reads every screen regular until the phone sends again. Appended at the END (append-only
+    // persist offsets), after forecast_axis; Config stays within persist.c's 64 B compare buffer
+    // (test/c/config_size_test.c). An upgrader's shorter stored blob does not reach it and keeps
+    // the seeded default, no screen showing it, until the phone sends the setting. It was 16 bits
+    // wide in the first builds: their stored blob ends 2 B into it, so it reads back as their 16
+    // bits (little-endian) over the seeded 0, the places and days kept, every screen's icons and
+    // weekdays on, until the phone sends the setting again.
+#if defined(PBL_PLATFORM_EMERY)
+    uint32_t daily_summary;
+#endif
 } Config;
 
 // Read-only view of the loaded config. Non-NULL from config_load() until

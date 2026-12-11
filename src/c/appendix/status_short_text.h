@@ -28,9 +28,9 @@
 // 2026-09-30).
 //
 // Two slots bring their own (status_short_member's `alt`). The weather condition's middle
-// slot carries its short form after STATUS_TEXT_ALT_SEP ("Partly cloudy" with "PCLDY";
+// slot carries its short form after STATUS_TEXT_ALT_SEP ("Partly cloudy" with "P.cldy";
 // status_line.h), the one variant the phone bakes, since no rule turns a name into its
-// code. A condition slot that draws its glyph then gives up its text and keeps the glyph,
+// short form. A condition slot that draws its glyph then gives up its text and keeps the glyph,
 // its last member before it hides: an edge slot, which brings no short form, has only that
 // one. The date's is the shorter format its format falls back to ("Sep 2026" -> "Sep",
 // "07.09.2026" -> "7.9."; date_format.h), which the watch formats with the date

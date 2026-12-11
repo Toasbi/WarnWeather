@@ -5,6 +5,26 @@ release's `public.news` row body (the settings page's News popup) and, with plai
 headings, its appstore release notes. Write the next entry like these (RELEASE.md, Changelog
 style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.md`).
 
+## 3.6.0 (2026-12-11)
+
+```
+**Added**
+- 3-day and 5-day forecast graphs**
+- Daily summary with each day's weather icon, high and low**
+- Grid lines with their values on the forecast graph**
+
+**Changed**
+- Many more ready-made screens in Add screen*
+- Graph settings split up for easier use: each screen sets its own length, high and low, and day/night shading**
+- Updated short forms for the weather condition
+
+**Fixed**
+- Minor fixes
+
+* Not on Pebble Classic or Steel
+** Pebble Time 2 only
+```
+
 ## 3.5.0 (2026-12-06)
 
 ```

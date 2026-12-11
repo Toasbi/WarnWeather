@@ -4,7 +4,10 @@
 // THE STORED OPTION (CHOICES, storedHours, option): '12', '24' or '48'. One reading for the
 // hours sent, the render signature and telemetry (forecast-span.js re-exports it), the Time
 // span row's values (spanOptions) and the forecast preview's hour axis (preview-axis.js
-// axisCadence), here because the settings page cannot load forecast-span.js.
+// axisCadence), here because the settings page cannot load forecast-span.js. A days graph's
+// '72' and '120' (DAYS_CHOICES, ADR 0014) are read by storedDays, on emery only, and follow the
+// hourly options on the row as "3 days" and "5 days" (spanOptions with the watch's env); a days
+// graph draws its high and low On graph or Off (axisDrawn).
 //
 // THE LABEL: the whole hours the watch will show for the picked weather provider and the
 // graph's layout. "58 h" with a full feed at the default layout, "66 h" with the Left axis
@@ -33,8 +36,8 @@
 // numbers On axis the plot starts past the label strip: the 198 px layer less the strip and its
 // 2 px gap (bottom_view.h BOTTOM_VIEW_LABEL_STRIP_MIN_W / _LABEL_GAP). The strip is the
 // forecast's own: the wider of the hi/lo labels plus TEMP_LABEL_PAD (forecast_layer.c
-// text_labels_refresh), in the graph label font: GOTHIC_24 with Larger graph fonts, else
-// GOTHIC_18, in its bold face while Bold values is on (bottom_view.c bottom_view_number_font,
+// text_labels_refresh), in the graph label font: GOTHIC_24 with Larger graph fonts or while the
+// graph's grid lines print their values (forecast-axis.js numbersLarge, ADR 0013), else GOTHIC_18, in its bold face while Bold values is on (bottom_view.c bottom_view_number_font,
 // forecast-axis.js numbersBold), whose digits are 1 px wider. A health graph's step marks size
 // the health graph's strip alone (bottom_view.h). The hi/lo labels are taken as two digits, the
 // common case: 176 px with Larger graph fonts, 180 px without; 174 px and 178 px in bold. With
@@ -46,9 +49,9 @@
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated
 // <script> in the settings-page webview (scripts/build-config-page.js' APP_FILES, after
-// forecast-axis.js, which it reads at load, and ahead of forecast-hints.js,
-// whose forecastSpanOptions resolver reads window.ForecastSpanHours, and preview-axis.js, which
-// binds it at load), which has no require().
+// forecast-axis.js, which it reads at load, and ahead of forecast-hints.js, graph-styles-page.js
+// and screens-page.js, whose Forecast length labels read window.ForecastSpanHours, and
+// preview-axis.js, which binds it at load), which has no require().
 (function () {
     var forecastAxis = (typeof require !== 'undefined')
         ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
@@ -99,6 +102,12 @@
     // nothing migrates. The row labels it with the whole hours the watch will show (spanOptions:
     // "58 h" at the default layout).
     var CHOICES = ['12', '24', '48'];
+    // The days graph's lengths (docs/adr/0014-the-days-graph-has-a-series-of-its-own.md): 3 days and
+    // 5 days, stored as their hours. Emery only: on any other watch, or an unknown one, a stored one
+    // reads as the 24 h default (storedHours does not know them; storedDays reads them).
+    var DAYS_CHOICES = ['72', '120'];
+    // Their labels on the Forecast length row, after the hourly lengths (spanOptions).
+    var DAYS_OPTIONS = [['3 days', DAYS_CHOICES[0]], ['5 days', DAYS_CHOICES[1]]];
     // The 24 h span: the only one off emery, and what an absent or unknown stored value reads
     // as (an install from before the key keeps it: clay-settings.js upgradeBackfill). It is
     // hourly-window.js FORECAST_HOURS, which the webview cannot read
@@ -114,6 +123,40 @@
     function storedHours(settings) {
         var v = settings && settings.forecastHours;
         return CHOICES.indexOf(String(v)) !== -1 ? parseInt(v, 10) : DAY_HOURS;
+    }
+
+    /**
+     * The days a days graph draws (DAYS_CHOICES): 3 or 5 for a style stored at 72 or 120 hours on a
+     * span watch (a known emery), else 0, an hourly graph.
+     * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
+     * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
+     * @returns {number} 0, 3 or 5.
+     */
+    function storedDays(settings, env) {
+        var v = settings && settings.forecastHours;
+        if (!(env && env.forecastSpan) || DAYS_CHOICES.indexOf(String(v)) === -1) { return 0; }
+        return parseInt(v, 10) / 24;
+    }
+
+    /**
+     * The settings a graph draws its high and low by: a days graph (storedDays) has no axis strip,
+     * so a stored On axis reads as On graph there (ADR 0014), as the phone packs it
+     * (graph-style-wire.js packRecord) and the watch reads it (forecast_layer.c forecast_axis_opts);
+     * Grid line values follow (forecast-axis.js gridValues: beside the high and low On graph Auto is
+     * Right, and a Left or Both stays, with no axis strip to clash with). Any other graph's settings
+     * as they are.
+     * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
+     * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
+     * @returns {?Object} the settings, or a copy with the high and low On graph
+     */
+    function axisDrawn(settings, env) {
+        if (!storedDays(settings, env) || forecastAxis.numbers(settings) !== forecastAxis.AXIS) { return settings; }
+        var out = {};
+        for (var k in settings) {
+            if (Object.prototype.hasOwnProperty.call(settings, k)) { out[k] = settings[k]; }
+        }
+        out[forecastAxis.KEYS.numbers] = forecastAxis.GRAPH;
+        return out;
     }
 
     /**
@@ -200,16 +243,17 @@
 
     /**
      * The forecast plot's width. On axis: the layer less the forecast's own label strip, a
-     * two-digit hi/lo label in the graph label font, bold with Bold values. On graph or Off: the
-     * whole screen.
-     * @param {?Object} settings Clay settings (reads forecastAxisNumbers, largeGraphFont and
-     *   statusBoldAll).
+     * two-digit hi/lo label in the graph label font (GOTHIC_24 with Larger graph fonts or while
+     * the grid lines print values: forecast-axis.js numbersLarge), bold with Bold values. On
+     * graph or Off: the whole screen.
+     * @param {?Object} settings Clay settings, a graph style's (reads forecastAxisNumbers,
+     *   largeGraphFont, gridLines, gridValues and statusBoldAll).
      * @returns {number} Plot width in px.
      */
     function plotWidth(settings) {
         if (forecastAxis.numbers(settings) !== forecastAxis.AXIS) { return SCREEN_W; }
         var face = forecastAxis.numbersBold(settings) ? DIGIT_W_BOLD : DIGIT_W;
-        var digit = (settings || {}).largeGraphFont ? face.large : face.small;
+        var digit = forecastAxis.numbersLarge(settings) ? face.large : face.small;
         return LAYER_W - Math.max(STRIP_MIN_W, LABEL_DIGITS * digit + LABEL_PAD) - STRIP_GAP;
     }
 
@@ -223,25 +267,32 @@
     }
 
     /**
-     * The Forecast length row's options: 12 h, 24 h and the long span named by its whole hours.
+     * The Forecast length row's options: 12 h, 24 h and the long span named by its whole hours, and
+     * on a watch that draws days graphs (env.forecastSpan, emery) 3 days and 5 days after them.
      * @param {?Object} settings Clay settings.
+     * @param {?Object} [env] Platform env; without it, the hourly lengths alone.
      * @returns {Array.<Array.<string>>} [label, value] pairs.
      */
-    function spanOptions(settings) {
-        return [
+    function spanOptions(settings, env) {
+        var out = [
             ['12 h', CHOICES[0]],
             ['24 h', CHOICES[1]],
             [longHours(settings) + ' h', CHOICES[2]]
         ];
+        return env && env.forecastSpan ? out.concat(DAYS_OPTIONS) : out;
     }
 
     /**
-     * The stored length as the Forecast length row names it (spanOptions): "12 h", "24 h", or the
-     * long span by the hours it shows ("66 h", "40 h" with OpenWeatherMap on the same plot).
+     * The stored length as the Forecast length row names it (spanOptions): "12 h", "24 h", the
+     * long span by the hours it shows ("66 h", "40 h" with OpenWeatherMap on the same plot), or on
+     * a watch that draws days graphs "3 days" or "5 days".
      * @param {?Object} settings Clay settings.
+     * @param {?Object} [env] Platform env; without it, a days graph reads as the 24 h default.
      * @returns {string}
      */
-    function spanLabel(settings) {
+    function spanLabel(settings, env) {
+        var days = storedDays(settings, env);
+        if (days) { return DAYS_OPTIONS[DAYS_CHOICES.indexOf(String(days * 24))][0]; }
         var want = String(storedHours(settings)), opts = spanOptions(settings);
         for (var i = 0; i < opts.length; i++) {
             if (opts[i][1] === want) { return opts[i][0]; }
@@ -263,8 +314,12 @@
         PITCH_MAX: PITCH_MAX,
         PAD_FROM: PAD_FROM,
         CHOICES: CHOICES,
+        DAYS_CHOICES: DAYS_CHOICES,
+        DAYS_OPTIONS: DAYS_OPTIONS,
         DAY_HOURS: DAY_HOURS,
         storedHours: storedHours,
+        storedDays: storedDays,
+        axisDrawn: axisDrawn,
         option: option,
         wholeHours: wholeHours,
         feedHours: feedHours,

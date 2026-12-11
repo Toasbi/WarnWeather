@@ -345,12 +345,12 @@ Deno.test("a failed insert is 500 insert_failed, logged by its code alone", asyn
 // ── transport, configuration and the last line of defence ──────────────────
 
 Deno.test("transport and validation answers are unchanged, and none of them reaches the database", async () => {
-  const pad = "x".repeat(4096);
+  const pad = "x".repeat(4608);
   const cases: Array<[RequestInit, number, string]> = [
     [{ method: "GET" }, 405, '{"error":"method_not_allowed"}'],
     [{ method: "PUT", body: JSON.stringify(BATCH) }, 405, '{"error":"method_not_allowed"}'],
     [{ body: "x".repeat(65537) }, 413, '{"error":"payload_too_large"}'],
-    // A batch's shared header is written into every row: the settings keep a 4096 B bound
+    // A batch's shared header is written into every row: the settings keep a 4608 B bound
     // of their own.
     [
       { body: JSON.stringify({ ...BATCH, settings: { theme: pad } }) },

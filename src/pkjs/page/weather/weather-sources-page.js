@@ -9,7 +9,9 @@
 // phone's own rules: source-plan.js fills, drawn-readings.js), and the precipitation amount
 // Open-Meteo's weather model brings none of comes from nowhere until a source is picked for it
 // (missingAmount: the Model row and the graphs' Bars row ask for one, weatherAmountPickTail and
-// weatherAmountBarsTail). Then Use another source, whose list (weatherFreeValues) hands a picked
+// weatherAmountBarsTail). While a screen shows a days graph or Daily summary and the temperature's
+// provider stops short of the days, a row says Open-Meteo brings the end of the fifth day (the
+// days fill: daysFillRow). Then Use another source, whose list (weatherFreeValues) hands a picked
 // value on to its picker. A new Provider takes back the values picked to it or left at the old
 // one (weatherProviderPicked). The Model picker's list is the page's too (weatherModelOptions).
 // Where a reading comes from with the settings answers the status slot dialogs' notes on a
@@ -17,9 +19,10 @@
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings
 // page (scripts/build-config-page.js APP_FILES, after open-meteo-models.js, provider-readings.js,
-// source-plan.js, drawn-readings.js and weather-words.js, which it binds while its body runs;
-// window.WeatherSourcesPage). At load it reads the page's html helpers (config-ui/lib/html.js,
-// concatenated ahead of every app file).
+// source-plan.js, graph-styles.js, drawn-readings.js and weather-words.js, which it binds while its
+// body runs; window.WeatherSourcesPage). At load it reads the page's html helpers
+// (config-ui/lib/html.js, concatenated ahead of every app file). Daily summary's places
+// (window.DailySummary) it reads when it counts, wherever the page lists them.
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
@@ -29,6 +32,8 @@
     var providerReadings = node ? require('../../weather/domain/provider-readings.js') : window.ProviderReadings;
     var openMeteoModels = node ? require('../../weather/domain/open-meteo-models.js') : window.OpenMeteoModels;
     var drawnReadings = node ? require('../../weather/domain/drawn-readings.js') : window.DrawnReadings;
+    var graphStyles = node ? require('../../forecast-graphs/domain/graph-styles.js') : window.GraphStyles;
+    var dailySummary = node ? require('../../layout/domain/daily-summary.js') : null;
     var words = node ? require('./weather-words.js') : window.WeatherWords;
     // The interval and the night pause the budget read-outs count with.
     var intervalBudget = node ? require('./budgets/interval-budget.js') : PConf.intervalBudget;
@@ -44,6 +49,51 @@
     var KEY_FIRST = 'Pick it as Provider to add its key';
     // The list's last row, which adds a value (the feature tip names it: feature-tips.js).
     var USE_ANOTHER = 'Use another source';
+    // The days fill's row (daysFillRow): the hours past the temperature's reach, which end the
+    // fifth day the days graphs and Daily summary read.
+    var DAYS_ROW = 'End of day 5';
+
+    /**
+     * Whether a screen shows a days graph or Daily summary, as the phone reads it for a fetch
+     * (fetch-options.js daysWanted): only on a watch that draws the graph styles (a known emery).
+     * @param {?Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function daysShown(S, env) {
+        if (!S || !env || !env.graphStyles) { return false; }
+        var summary = dailySummary || (typeof window !== 'undefined' ? window.DailySummary : null);
+        return graphStyles.daysShown(S, env).length > 0 || Boolean(summary && summary.shown(S, env));
+    }
+
+    /**
+     * The source plan's input for the settings (source-plan.js inputOf), with whether the days are
+     * read: what the calls line and the days fill's row count with.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {Object}
+     */
+    function planInput(S, env) {
+        return Object.assign(sourcePlan.inputOf(S), { days: daysShown(S, env) });
+    }
+
+    /**
+     * The days fill's row, while the plan has it ask (source-plan.js daysFilled): a screen shows a
+     * days graph or Daily summary, the temperature's provider stops short of the days (its
+     * provider-readings.js daysHours), and no forecast from Open-Meteo is asked it could be laid on
+     * from.
+     * @param {?Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {?{provider: string, hours: number}} The temperature's provider and its hours; null
+     *   without the fill
+     */
+    function daysFillRow(S, env) {
+        if (!S || !Object.prototype.hasOwnProperty.call(NAMES, S.provider)) { return null; }
+        var input = planInput(S, env), drawn = drawnReadings.drawn(S, env || {});
+        if (!sourcePlan.daysFilled(input, drawn)) { return null; }
+        var feed = sourcePlan.feedsOf(input, drawn).temperature;
+        return { provider: feed, hours: providerReadings.daysHours(feed) };
+    }
 
     /**
      * The values that come from another provider than the Provider, in the pickers' order:
@@ -244,7 +294,10 @@
      * it comes from, opening its picker: a pick names its provider and has an × after it; a value
      * the Provider sends none of names Open-Meteo, which fills it, and says so ("Open-Meteo · DWD
      * sends none"); the precipitation amount the weather model goes without says that, in the
-     * accent ("None with ČHMÚ ALADIN · pick a source"). Then Use another source, a list's New row
+     * accent ("None with ČHMÚ ALADIN · pick a source"). Last the days fill's row (daysFillRow),
+     * which says where the temperature's provider stops ("End of day 5", "Open-Meteo · Tomorrow.io
+     * sends 118 hours") and opens the Temperature picker, whose pick decides it; it is no value,
+     * so the count below leaves it out. Then Use another source, a list's New row
      * as Your status bars draws its own (the owner's ask, 2026-11-22): the plus beside its words,
      * and at the row's end, where the status bars say how many there are, how many values still
      * come from the Provider ("12 from DWD", short enough for the row on a phone). A keyed
@@ -270,6 +323,12 @@
                 line: NAMES[o.provider] + (sourcePlan.askable(o.provider, keyed) ? '' : ' · no API key'), at: at,
                 x: { 'data-action': REMOVE, 'data-action-arg': o.id, 'aria-label': label + ' back to ' + main } });
         }).join('');
+        var days = daysFillRow(S, env);
+        if (days) {
+            rows += kit.listRow({ name: DAYS_ROW,
+                line: NAMES[sourcePlan.FILL_PROVIDER] + ' · ' + NAMES[days.provider] + ' sends ' + days.hours + ' hours',
+                at: { 'data-select': sourcePlan.choiceKey('temperature'), 'aria-haspopup': 'listbox' } });
+        }
         var rest = (list.length ? READING_IDS.length - list.length : 'All') + ' from ' + main;
         return '<div class="ui-list">' + (rows ? '<div role="list" aria-label="Other sources">' + rows + '</div>' : '')
             + kit.newRow(USE_ANOTHER, rest, { 'data-select': OTHER_FOR, 'aria-haspopup': 'listbox' }) + '</div>';
@@ -338,7 +397,8 @@
      * plan asks them: the Provider first. It counts at the update interval and the night pause
      * the budget read-outs count with (interval-budget.js readoutState and readoutInterval,
      * tomorrowio-budget.js sleepHours), so its tomorrow.io share is their figure where every
-     * reading tomorrow.io brings is drawn.
+     * reading tomorrow.io brings is drawn. While a screen shows the days it counts what they ask
+     * too (planInput): the providers' own requests for them and the days fill.
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
      * @returns {string} HTML; '' for a provider the page does not know
@@ -347,7 +407,7 @@
         if (!S || !Object.prototype.hasOwnProperty.call(NAMES, S.provider)) { return ''; }
         var state = intervalBudget.readoutState(S, env);
         var drawn = drawnReadings.drawn(S, env || {});
-        var calls = sourcePlan.callsPerDay(sourcePlan.inputOf(S), drawn,
+        var calls = sourcePlan.callsPerDay(planInput(S, env), drawn,
             intervalBudget.readoutInterval(state), tomorrowioBudget.sleepHours(state));
         var ids = Object.keys(calls).filter(function (id) { return calls[id] > 0; });
         var total = ids.reduce(function (sum, id) { return sum + calls[id]; }, 0);
@@ -404,8 +464,8 @@
         PConf.actions[REMOVE] = removePick;
     }
 
-    var api = { USE_ANOTHER: USE_ANOTHER, summary: summary, readingPicks: readingPicks, missingAmount: missingAmount,
-        sourceRows: sourceRows, providerPicked: providerPicked, valueSources: valueSources, freeValues: freeValues,
+    var api = { USE_ANOTHER: USE_ANOTHER, DAYS_ROW: DAYS_ROW, summary: summary, readingPicks: readingPicks,
+        missingAmount: missingAmount, daysShown: daysShown, daysFillRow: daysFillRow, sourceRows: sourceRows, providerPicked: providerPicked, valueSources: valueSources, freeValues: freeValues,
         otherSourcesBlock: otherSourcesBlock, amountPickTail: amountPickTail, amountBarsTail: amountBarsTail,
         modelOptions: modelOptions, callsLine: callsLine, readingFeed: readingFeed, feedIs: feedIs };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

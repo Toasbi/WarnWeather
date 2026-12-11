@@ -256,7 +256,7 @@ test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and 
   assert.ok(dialog.includes('<span class="ttl">' + showIn + '</span>'), 'a countdown\'s dialog');
   assert.ok(dialog.includes('Select the slots in the order'), 'Show in\'s own verb for its slots');
   assert.deepEqual(tip.open, { tab: 'alerts' }, 'Show me opens the Alerts tab');
-  assert.equal(featureTips.allIds()[0], 'countdowns', 'on top: the newest');
+  assert.equal(featureTips.TIPS.filter((x) => x.since === '3.5.0')[0].id, 'countdowns', 'on top of 3.5.0\'s');
   assert.equal(tip.since, '3.5.0');
 });
 
@@ -357,7 +357,7 @@ test('the pollen and model tip names the page\'s own words for the slot, the sec
 
 test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon at a bar\'s edge, in the page\'s words', () => {
   const tip = featureTips.TIPS.find((t) => t.id === 'skySlots');
-  assert.equal(featureTips.allIds()[1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
+  assert.equal(featureTips.allIds()[featureTips.allIds().indexOf('countdowns') + 1], tip.id, 'right below the countdowns: slots for every watch but the Pebble Classic and Steel');
   assert.equal(tip.title, 'New weather, sun, and moon slots');
   const label = (code) => catalog.byCode(code).label;
   const named = (code) => label(code).charAt(0).toLowerCase() + label(code).slice(1);
@@ -419,4 +419,40 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.when({}), false, 'a watch the page cannot name has the slots but no Icon rows');
   assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
   assert.equal(tip.since, '3.5.0');
+});
+
+test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place, named as the page shows them, on a '
+  + 'Pebble Time 2', () => {
+  // The three are the Pebble Time 2's, each a screen's in its editor on the Watchface tab: grid lines
+  // since the graph's display is each screen's (docs/adr/0017), so their tip of their own, on the
+  // Graphs tab, went into this one before 3.6.0 shipped.
+  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.6.0').map((x) => x.id), ['dailySummary']);
+  assert.equal(featureTips.allIds().indexOf('gridLines'), -1);
+  const tip = featureTips.TIPS.find((x) => x.id === 'dailySummary');
+  assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
+  const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
+  const screens = require('../../../src/pkjs/layout/domain/screens.js');
+  // Worded as 3.6.0's changelog (the owner, 11 Dec): what is new first, then where. Add screen is the
+  // Screens card's row (screens-page.js), which opens Add a screen's ready-made screens.
+  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, Add screen has many more ready-made screens.') !== -1,
+    tip.html);
+  assert.ok(tip.html.indexOf('Or tap a screen, then ' + screens.KINDS.daily.name + ', ') !== -1, tip.html);
+  // The days graph is the screen's Forecast length since it is each screen's (docs/adr/0016): its
+  // dropdown on the forecast graph's row shows the hours, and its picker offers 3 days and 5 days.
+  const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+  assert.deepEqual(spanHours.DAYS_OPTIONS.map((o) => o[0]), ['3 days', '5 days'], 'the "3 or 5 days" the tip names');
+  // Grid lines: the switch in the sheet the row's Edit opens (custom-layout-schema.js graphSection).
+  const sheet = require('../../../src/pkjs/page/layout/custom-layout-schema.js').graphSection;
+  const grid = sheet.items.find((it) => it.messageKey === 'screenGraphGridLines');
+  assert.ok(tip.html.indexOf('the graph\'s hours for 3 or 5 days, or Edit for ' + grid.label + '.') !== -1, tip.html);
+  assert.equal(/Graphs tab|Axis values/.test(tip.html), false, 'no more on the Graphs tab');
+  assert.equal(tip.title, '3 and 5 days, Daily summary, grid lines');
+  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
+  assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
+  assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
+  ['aplite', 'basalt', 'diorite', 'flint', 'chalk'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
+  assert.equal(tip.when({}), false, 'a watch the page cannot name');
+  assert.equal(tip.when(null), false);
+  assert.equal(tip.when({ platform: 'emery' }), true);
+  assert.equal(tip.since, '3.6.0');
 });

@@ -1,6 +1,7 @@
 // Host tests for graph_style.h (emery's graph style records): which records are whole, the
 // hours a style draws of the hours sent, the trend each line reads (the spare trend among
-// them) and whether it draws rain bars. The record layout is in lockstep with src/pkjs/forecast-graphs/domain/graph-style-wire.js packRecord
+// them), whether it draws rain bars and its grid byte (grid lines, their numbers' side, the
+// metric; a record stored before the grid byte reads as none). The record layout is in lockstep with src/pkjs/forecast-graphs/domain/graph-style-wire.js packRecord
 // (test/forecast-graphs/domain/graph-style-wire.test.js pins the same offsets).
 // Build & run via scripts/test-c.sh (-DPBL_PLATFORM_EMERY).
 #include <stdio.h>
@@ -34,8 +35,10 @@ int main(void) {
     expect("layout.map", GS_MAP, 3);
     expect("layout.insets", GS_INSETS, GS_MAP + GS_MAP_BYTES);
     expect("layout.line_style", GS_LINE_STYLE, GS_INSETS + 5);
-    expect("layout.palette", GS_PALETTE, GS_LINE_STYLE + GS_LINE_STYLE_BYTES);
-    expect("layout.max", GRAPH_STYLE_MAX_BYTES, 41);
+    expect("layout.grid", GS_GRID, GS_LINE_STYLE + GS_LINE_STYLE_BYTES);
+    expect("layout.palette", GS_PALETTE, GS_GRID + 1);
+    expect("layout.min", GRAPH_STYLE_MIN_BYTES, 27);
+    expect("layout.max", GRAPH_STYLE_MAX_BYTES, 42);
 
     // Whole records: 0 to 5 stops; with none the style draws no rain bars.
     for (int stops = 0; stops <= GS_MAX_STOPS; ++stops) {
@@ -55,6 +58,36 @@ int main(void) {
     expect("valid.bad_trend", graph_style_valid(rec, len), 0);
     rec[GS_MAP + 3] = 0;   // off
     expect("valid.off_trend", graph_style_valid(rec, len), 1);
+
+    // The grid byte: bit 0 on, bits 1-2 the values' side, bits 3-5 the metric, bits 6-7 0.
+    len = record(rec, 2);
+    rec[GS_MAP + 3] = 0;
+    expect("grid.off", graph_style_grid_on(rec), 0);
+    expect("grid.values_left", graph_style_grid_values(rec), GS_GRID_VALUES_LEFT);
+    expect("grid.metric_temp", graph_style_grid_metric(rec), GS_GRID_METRIC_TEMP);
+    rec[GS_GRID] = 0x01 | (1 << 1);
+    expect("grid.on", graph_style_grid_on(rec), 1);
+    expect("grid.values_right", graph_style_grid_values(rec), GS_GRID_VALUES_RIGHT);
+    rec[GS_GRID] = 0x01 | (2 << 1);
+    expect("grid.values_both", graph_style_grid_values(rec), GS_GRID_VALUES_BOTH);
+    rec[GS_GRID] = 0x01 | (3 << 1) | (5 << 3);
+    expect("grid.values_off", graph_style_grid_values(rec), GS_GRID_VALUES_OFF);
+    expect("grid.metric_unknown", graph_style_grid_metric(rec), 5);
+    expect("grid.valid_metric", graph_style_valid(rec, len), 1);
+    rec[GS_GRID] = 0x3F;   // every defined bit
+    expect("grid.valid_all", graph_style_valid(rec, len), 1);
+    rec[GS_GRID] = 0x41;   // bit 6
+    expect("grid.reserved6", graph_style_valid(rec, len), 0);
+    rec[GS_GRID] = 0x81;   // bit 7
+    expect("grid.reserved7", graph_style_valid(rec, len), 0);
+    rec[GS_GRID] = 0;
+
+    // A record stored by 3.5.0, before the grid byte: 26 fixed bytes and 0 to 5 stops. None
+    // is a whole record now, so the watch reads no record until the phone resends it.
+    for (int stops = 0; stops <= GS_MAX_STOPS; ++stops) {
+        record(rec, stops);
+        expect("old.refused", graph_style_valid(rec, 26 + GS_STOP_BYTES * stops), 0);
+    }
 
     // The hours a style draws of the hours sent.
     expect("shown.cap", graph_style_shown(68, 24), 24);

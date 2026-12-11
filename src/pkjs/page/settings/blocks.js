@@ -41,6 +41,10 @@ if (typeof require !== 'undefined') {
     // file): the note under the Radar provider row.
     var radarCoverage = (typeof require !== 'undefined')
         ? require('../../weather/domain/radar/radar-coverage.js') : window.RadarCoverage;
+    // Whether the graph a dialog edits is a days graph (Forecast length 3 days or 5 days): the
+    // Rain bars hint names its 3-hour bars (colorNoteHint's daysHint).
+    var spanHours = (typeof require !== 'undefined')
+        ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
     // The update-interval ladder under every active budget guard, shared with onbuild.js's
     // save-time fit so the page and the save clamp can't drift apart.
     var intervalBudget = (typeof require !== 'undefined')
@@ -1112,7 +1116,7 @@ if (typeof require !== 'undefined') {
     /**
      * Every condition the weather condition slot shows (weather/condition.js), a row each: the
      * name and short form, and the glyphs as icon keys (condition-icons.js), the night's beside
-     * the day's where it differs. The clear sky's night has its own names (Clear, CLR), so its
+     * the day's where it differs. The clear sky's night has its own names (Clear, Clr), so its
      * own row.
      * @returns {!Array<{full: string, short: string, icons: !Array<string>, night: boolean}>}
      */
@@ -1313,16 +1317,18 @@ if (typeof require !== 'undefined') {
     /**
      * A row's static hint plus the sentence for how the page draws: colorNote on a colour
      * theme, bwNote otherwise. A note can be left out, and a value with no static hint
-     * gets none (null).
+     * gets none (null). On a days graph (forecast-span-hours.js storedDays) a row's daysHint,
+     * where it has one, stands in for its static hint: the Rain bars' bars are 3-hour sums there.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
-     * @param {{staticHint: string, colorNote: string, bwNote: string}} args The row's hint
-     *     and its notes.
+     * @param {{staticHint: string, colorNote: string, bwNote: string, daysHint: (string|undefined)}}
+     *     args The row's hint, its notes and its days graph's hint.
      * @returns {?string} The hint, or null.
      */
     function colorNoteHint(S, env, args) {
         var note = colorThemeOn(S, env) ? args.colorNote : args.bwNote;
-        return args.staticHint && note ? args.staticHint + ' ' + note : null;
+        var hint = args.staticHint && args.daysHint && spanHours.storedDays(S, env) ? args.daysHint : args.staticHint;
+        return hint && note ? hint + ' ' + note : null;
     }
     PConf.hintResolvers.register('colorNoteHint', colorNoteHint);
 

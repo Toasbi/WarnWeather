@@ -77,9 +77,48 @@ function countdownsOffered(env) {
     return Boolean(env) && platformLib.isCountdownPlatform(env.platform) && Boolean(env.plugins);
 }
 
+/**
+ * Where the screen editor offers Daily summary and its editor (schema-gates.js DAILY_SUMMARY_WHEN,
+ * screens.js capable: env.graphStyles, which names emery alone), a Forecast length on the
+ * forecast graph's row that offers 3 days and 5 days (screens-page.js lengthOpt,
+ * env.forecastSpan, emery alone too) and that row's sheet with Grid lines (schema.js, the
+ * forecast graph's sheet: GRAPH_STYLES_WHEN, docs/adr/0017): a known Pebble Time 2. Read off the
+ * platform, as the tips' env names only it.
+ * @param {?Object} env The tips' env.
+ * @returns {boolean}
+ */
+function dailySummaryOffered(env) {
+    return Boolean(env) && platformLib.computeEnv({ platform: env.platform }).graphStyles === true;
+}
+
 // In the card's order: a new release's tips go on top.
 /** @type {FeatureTip[]} */
 var TIPS = [
+    {
+        id: 'dailySummary',
+        // The release after 3.5.0 (the version the package names): a feature release, so 3.6.0;
+        // the release's commit confirms it.
+        since: '3.6.0',
+        // Worded as 3.6.0's changelog is, in the store's short style (the owner, 11 Dec: "adjust the
+        // wording of whats new in this version ... in the same wording").
+        title: '3 and 5 days, Daily summary, grid lines',
+        // Daily summary (docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md), the days graph
+        // (docs/adr/0014-the-days-graph-has-a-series-of-its-own.md) and the grid lines
+        // (docs/adr/0013-grid-lines-ride-the-graph-style.md), the Pebble Time 2's alone, in one place
+        // since the length and the graph's display are each screen's (docs/adr/0016, 0017): a
+        // screen's editor (screens-page.js), opened by a tap on the screen. It adds Daily summary by
+        // its chip (screens.js KINDS), whose row's Edit opens its own editor; the forecast graph's
+        // row has the screen's Forecast length, its dropdown showing the hours, whose picker offers
+        // 3 days and 5 days, and its Edit, which opens the screen's forecast graph sheet
+        // (custom-layout-schema.js graphSection) with the Grid lines switch. Grid lines had a tip of
+        // its own, on the Graphs tab, until they went to the screens; 3.6.0 had not shipped it. Show
+        // me opens the Watchface tab.
+        html: '3-day and 5-day graphs, Daily summary with each day\'s weather icon, high and low, and grid lines. ' +
+            'On the Watchface tab, Add screen has many more ready-made screens. Or tap a screen, then Daily ' +
+            'summary, the graph\'s hours for 3 or 5 days, or Edit for Grid lines.',
+        open: { tab: 'watchface' },
+        when: dailySummaryOffered
+    },
     {
         id: 'countdowns',
         since: '3.5.0',

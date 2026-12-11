@@ -3,7 +3,8 @@
 // Forecast snapshots: what a provider answered, kept so a fetch soon after (a start-up, a
 // settings save) asks nobody again. A snapshot holds what its kind keeps of the provider after
 // a valid answer (a whole forecast: forecast-model.js ADOPTED_KEYS; a UV fill: its UV; a fill
-// of other readings: theirs), the place, when, and what the request asked for. A fetch reuses
+// of other readings: theirs; a days fill: its hours), the place, when, and what the request asked
+// for. A fetch reuses
 // one for the same provider, a place within SAME_PLACE_KM and the same request, while its kind
 // still serves it (KINDS): a forecast as it was kept, a fill re-anchored to the hour the
 // forecast it fills starts at (one that would then come up short of its hours is asked for
@@ -29,9 +30,11 @@ var HOUR_MS = HOUR_SECONDS * 1000;
 // (it reads on to the day maxima's hours: hourly-window.js reachHours), the long span's 68
 // serve only the hour they start at.
 var UV_REUSE_MS = sourcePlan.UV_REUSE_MS;
+// How long a days fill serves, the plan's (the settings page counts the fill's calls by it).
+var DAYS_REUSE_MS = sourcePlan.DAYS_REUSE_MS;
 // At most this many snapshots are kept, one per provider and kind: the reading picks may
-// ask every provider for its forecast in one fetch, and the two fills have a kind each.
-var MAX_ENTRIES = Object.keys(providerReadings.PROVIDERS).length + 2;
+// ask every provider for its forecast in one fetch, and the three fills have a kind each.
+var MAX_ENTRIES = Object.keys(providerReadings.PROVIDERS).length + 3;
 // Two places this close have the same forecast (the Weather tab's rule: weather-tab-model.js).
 var SAME_PLACE_KM = weatherTabModel.SAME_PLACE_KM;
 // The fetch options no forecast depends on: a fetch that differs from a snapshot only in these
@@ -54,6 +57,19 @@ function peaksOf(provider, fields) {
     return dayPeaks.METRICS.filter(function (metric) {
         return fields.indexOf(metric.series) !== -1 && dayPeaks.wanted(provider, metric.code);
     }).map(function (metric) { return metric.code; });
+}
+
+/**
+ * A request with the days marked while they are fetched (fetch-options.js days: the answer then
+ * reaches the days' end, hourly-window.js fetchHours). Absent otherwise, so a snapshot kept
+ * before the days existed still serves.
+ * @param {Object} request What an answer depends on (mutated).
+ * @param {?Object} options The fetch options.
+ * @returns {Object} The request.
+ */
+function withDays(request, options) {
+    if (options && options.days) { request.days = true; }
+    return request;
 }
 
 /**
@@ -104,7 +120,7 @@ var KINDS = {
                 uv: Boolean(o.fetchUv), feels: Boolean(o.fetchFeels), formula: o.feelsFormula,
                 key: keyFingerprint.fingerprint(provider.apiKey) };
             Object.keys(own).forEach(function (name) { request[name] = o[own[name]]; });
-            return request;
+            return withDays(request, o);
         },
         serves: inSlotAndHour,
         /**
@@ -123,7 +139,8 @@ var KINDS = {
          * @returns {Object} What its answer depends on.
          */
         request: function (provider) {
-            return { hours: hourlyWindow.windowHours(provider.options), peaks: peaksOf(provider, UV_KEYS) };
+            return withDays({ hours: hourlyWindow.windowHours(provider.options), peaks: peaksOf(provider, UV_KEYS) },
+                provider.options);
         },
         /**
          * @param {Object} entry A snapshot of this kind.
@@ -155,9 +172,38 @@ var KINDS = {
          * @returns {Object} What its answer depends on.
          */
         request: function (provider, step) {
-            return { hours: hourlyWindow.windowHours(provider.options), readings: step.readings.slice() };
+            return withDays({ hours: hourlyWindow.windowHours(provider.options), readings: step.readings.slice() },
+                provider.options);
         },
         serves: inSlotAndHour,
+        startOf: anchorStart
+    },
+    // The days fill (source-plan.js daysStep): Open-Meteo's hours through the days' end, kept as
+    // one value (the anchor's daysFill) that holds its own first hour, so a later hour joins it by
+    // time (days-fill.js join) without re-anchoring. Its answer depends on the days' end, which a
+    // new local day moves on, on the readings it brings and, with the feels-like among them, on
+    // the feels-like formula. It serves DAYS_REUSE_MS.
+    days: {
+        /** @returns {string[]} The anchor's daysFill. */
+        fields: function () { return ['daysFill']; },
+        /**
+         * @param {Object} provider The provider the fill is for.
+         * @param {{readings: string[], end: number}} step Its plan step, and the days' end the fetch
+         *   reads (fetch-sources.js fillDays).
+         * @returns {Object} What its answer depends on.
+         */
+        request: function (provider, step) {
+            var o = provider.options;
+            var request = { hours: hourlyWindow.windowHours(o), end: step.end, readings: step.readings.slice() };
+            if (step.readings.indexOf('feels') !== -1) { request.formula = o.feelsFormula; }
+            return request;
+        },
+        /**
+         * @param {Object} entry A snapshot of this kind.
+         * @param {number} nowMs Epoch ms.
+         * @returns {boolean} Whether it still serves.
+         */
+        serves: function (entry, nowMs) { return nowMs - entry.at <= DAYS_REUSE_MS; },
         startOf: anchorStart
     }
 };
@@ -314,6 +360,7 @@ function toStored(snapshots) {
 
 module.exports = {
     UV_REUSE_MS: UV_REUSE_MS,
+    DAYS_REUSE_MS: DAYS_REUSE_MS,
     MAX_ENTRIES: MAX_ENTRIES,
     ANSWER_NEUTRAL: ANSWER_NEUTRAL,
     queryOf: queryOf,

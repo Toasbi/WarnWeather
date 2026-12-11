@@ -81,7 +81,7 @@ void status_row_layout(int16_t content_w, const StatusSlotMeasure m[3],
                        StatusSlotPlace out[3]);
 
 // A slot that brought its own short form (the weather condition: "Partly cloudy" with
-// "PCLDY") draws that form wherever the plain row would cut or hide a text. An edge slot's
+// "P.cldy") draws that form wherever the plain row would cut or hide a text. An edge slot's
 // whole name claims its width before the middle's (status_row_layout), so it gives way
 // whenever any text is cut: it shows beside an empty or a short middle and never squeezes
 // the middle's. A slot in `own` (bit i for slot i: the date, whose short form is one of its

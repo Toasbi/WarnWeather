@@ -6,37 +6,65 @@ const assert = require('node:assert/strict');
 const C = require('../../../src/pkjs/weather/domain/condition.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 
-test('the list: full names and short forms as approved, RAIN and SNOW for every intensity', () => {
+// The owner, 11 Dec: "yes find a clearer short form". Mixed case, which reads as words and draws
+// narrower than the capitals before it (PCLDY, TSTM, …); Rain and Snow for every intensity.
+test('the list: full names and short forms, Rain and Snow for every intensity', () => {
   const rows = Object.keys(C.CONDITIONS).map((id) => [id, C.names(id, false).full, C.names(id, false).short]);
   assert.deepEqual(rows, [
-    ['clear', 'Sunny', 'SUN'], ['fair', 'Fair', 'FAIR'], ['partly', 'Partly cloudy', 'PCLDY'],
-    ['mostly', 'Mostly cloudy', 'MCLDY'], ['cloudy', 'Cloudy', 'CLDY'], ['fog', 'Fog', 'FOG'],
-    ['haze', 'Haze', 'HAZE'], ['drizzle', 'Drizzle', 'DRZL'], ['lightrain', 'Light rain', 'RAIN'],
-    ['rain', 'Rain', 'RAIN'], ['heavyrain', 'Heavy rain', 'RAIN'], ['showers', 'Showers', 'SHWR'],
-    ['freezing', 'Freezing rain', 'FZRA'], ['sleet', 'Sleet', 'SLT'], ['lightsnow', 'Light snow', 'SNOW'],
-    ['snow', 'Snow', 'SNOW'], ['heavysnow', 'Heavy snow', 'SNOW'], ['snowshowers', 'Snow showers', 'SNOW'],
-    ['hail', 'Hail', 'HAIL'], ['thunder', 'Thunderstorm', 'TSTM'], ['windy', 'Windy', 'WNDY']
+    ['clear', 'Sunny', 'Sun'], ['fair', 'Fair', 'Fair'], ['partly', 'Partly cloudy', 'P.cldy'],
+    ['mostly', 'Mostly cloudy', 'M.cldy'], ['cloudy', 'Cloudy', 'Cldy'], ['fog', 'Fog', 'Fog'],
+    ['haze', 'Haze', 'Haze'], ['drizzle', 'Drizzle', 'Drzl'], ['lightrain', 'Light rain', 'Rain'],
+    ['rain', 'Rain', 'Rain'], ['heavyrain', 'Heavy rain', 'Rain'], ['showers', 'Showers', 'Shwr'],
+    ['freezing', 'Freezing rain', 'Frz rn'], ['sleet', 'Sleet', 'Slt'], ['lightsnow', 'Light snow', 'Snow'],
+    ['snow', 'Snow', 'Snow'], ['heavysnow', 'Heavy snow', 'Snow'], ['snowshowers', 'Snow showers', 'Snow'],
+    ['hail', 'Hail', 'Hail'], ['thunder', 'Thunderstorm', 'Storm'], ['windy', 'Windy', 'Wndy']
   ]);
-  assert.deepEqual(C.names('clear', true), { full: 'Clear', short: 'CLR' }, 'a clear night');
+  assert.deepEqual(C.names('clear', true), { full: 'Clear', short: 'Clr' }, 'a clear night');
   assert.deepEqual(C.names('rain', true), C.names('rain', false), 'the rest read the same by night');
   assert.equal(C.names('nope', false), null);
 });
 
-// The owner's, 2026-11-14: a name ending in -y keeps its Y in the short form (CLDY, WNDY, PCLDY).
-test('the cloudy kinds\' short forms end in Y', () => {
+// The owner's, 2026-11-14: a name ending in -y keeps its Y in the short form (CLDY, WNDY, PCLDY,
+// in the capitals of then).
+test('the cloudy kinds\' short forms end in y', () => {
   assert.deepEqual(['partly', 'mostly', 'cloudy', 'windy'].map((id) => C.names(id, false).short),
-    ['PCLDY', 'MCLDY', 'CLDY', 'WNDY']);
+    ['P.cldy', 'M.cldy', 'Cldy', 'Wndy']);
 });
 
 test('every name fits the middle slot with its short form, and every short form an edge slot', () => {
   Object.keys(C.CONDITIONS).forEach((id) => [false, true].forEach((night) => {
     const n = C.names(id, night);
-    // The middle slot carries both: full, a separator byte, short (slot-text.js conditionText).
-    assert.ok(Buffer.byteLength(n.full + catalog.ALT_SEP + n.short) <= catalog.CAPS.MID_TEXT_MAX, id + ' fits the middle slot');
-    // At most five capitals (status_line.h STATUS_TEXT_ALT_MAX: PCLDY, MCLDY), which an edge
-    // slot's 8 bytes hold too.
-    assert.ok(n.short.length <= catalog.CAPS.ALT_TEXT_MAX && /^[A-Z]+$/.test(n.short), id + ': ' + n.short);
+    // The middle slot carries both: full, a separator byte, short (slot-text.js conditionText),
+    // in the condition's own room there (status_line.h STATUS_TEXT_COND_MAX).
+    assert.ok(Buffer.byteLength(n.full + catalog.ALT_SEP + n.short) <= catalog.textCapAt(1, 'condition'),
+      id + ' fits the middle slot');
+    // At most 6 bytes (status_line.h STATUS_TEXT_ALT_MAX: P.cldy, M.cldy, Frz rn), which an edge
+    // slot's 8 bytes hold too: a capital, then lower case, a space or a dot.
+    assert.ok(Buffer.byteLength(n.short) <= catalog.CAPS.ALT_TEXT_MAX && /^[A-Z][a-z. ]*$/.test(n.short),
+      id + ': ' + n.short);
   }));
+});
+
+// Each short form as the watch draws it, in Gothic 18 and 24, regular and bold (the page's copy of
+// the watch's fonts, watch-text.js): never wider than its name, and, where it differs from the
+// name, narrower in every font, as the condition's middle slot swaps it in to make room.
+test('every short form is narrower than its name in the watch\'s four fonts, or is the name', () => {
+  const watchText = require('../../../src/pkjs/page/layout/watch-text.js');
+  const FONTS = [[18, false], [18, true], [24, false], [24, true]];
+  Object.keys(C.CONDITIONS).forEach((id) => [false, true].forEach((night) => {
+    const n = C.names(id, night);
+    FONTS.forEach(([size, bold]) => {
+      const full = watchText.width(size, bold, n.full);
+      const short = watchText.width(size, bold, n.short);
+      assert.ok(n.short === n.full ? short === full : short < full,
+        id + ' at Gothic ' + size + (bold ? ' bold' : '') + ': ' + n.short + ' ' + short + ' px, ' + n.full + ' ' + full);
+    });
+  }));
+  // The owner's case (11 Dec): beside Berlin on the Pebble Time 2, Partly cloudy's short form in
+  // bold draws narrower than PCLDY did.
+  assert.deepEqual(FONTS.map(([size, bold]) => watchText.width(size, bold, C.names('partly', false).short)),
+    [35, 41, 39, 44]);
+  assert.deepEqual(FONTS.map(([size, bold]) => watchText.width(size, bold, 'PCLDY')), [39, 45, 41, 47]);
 });
 
 test('glyphs: sun and moon by day and night, a cloud for both cloudy kinds', () => {

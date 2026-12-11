@@ -114,12 +114,15 @@ const EXPECTED_KEYS = [
   'weatherSourceCloud', 'weatherSourcePressure',
   'barSource','rainBarColor','provider','openMeteoModel','owmApiKey','yandexApiKey','tomorrowioApiKey','tomorrowioFitBudget','rainbowApiKey','rainbowFitBudget','radarMode','radarProvider','radarColor','radarSky','radarNoRainText','rainCountdownHorizon',
   'layoutPreset','largeGraphFont','forecastHours',
-  'forecastAxisNumbers','forecastAxisScale','doubleFlick','viewResetMin','swapClockStatus','configTheme','showQt','vibe','btIcons','telemetryEnabled','onboardingDone','startOnWeatherTab',
+  'forecastAxisNumbers','forecastAxisScale','gridLines','gridValues','doubleFlick','viewResetMin','swapClockStatus','configTheme','showQt','vibe','btIcons','telemetryEnabled','onboardingDone','startOnWeatherTab',
   // Setup › Misc › Hide info text: page-only like startOnWeatherTab (rides the saved blob,
   // never read watch-side), but a stored key all the same.
   'hideInfoText','devStatsEnabled','devStatsClear','reset',
   // Custom-layout storage (sheetOnly section; see customViewItems in custom-layout-schema.js).
   'viewCount','customLayoutSeeded',
+  // Daily summary's first Weather icons, one for every screen, kept as stored (emery:
+  // layout/domain/daily-summary.js, ADR 0015).
+  'dailySummaryIcons',
   // The rain radar's Off, apart from its source (2.6; hidden until Setup's Data sources).
   'radarEnabled',
   'viewTop0','viewBody0','viewUpper0','viewLower0','viewOrder0','viewStripOff0',
@@ -128,8 +131,17 @@ const EXPECTED_KEYS = [
   'viewTopSize0','viewBodySize0','viewAlign0',
   'viewTopSize1','viewBodySize1','viewAlign1',
   'viewTopSize2','viewBodySize2','viewAlign2',
-  // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob.
+  // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob, each screen's
+  // Forecast length (docs/adr/0016) and its graph display (docs/adr/0017).
   'viewStyle0','viewStyle1','viewStyle2','graphStyles',
+  'viewLength0','viewLength1','viewLength2',
+  'viewHighLow0','viewHighLow1','viewHighLow2','viewGridLines0','viewGridLines1','viewGridLines2',
+  'viewGridValues0','viewGridValues1','viewGridValues2','viewShading0','viewShading1','viewShading2',
+  // Daily summary's place, days, Weather icons and Weekdays on each screen (Pebble Time 2,
+  // layout/domain/daily-summary.js).
+  'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
+  'viewDailyIcons0','viewDailyIcons1','viewDailyIcons2','viewDailyWeekdays0','viewDailyWeekdays1','viewDailyWeekdays2',
+  'viewDailyBold0','viewDailyBold1','viewDailyBold2',
   // The screens' names (3.0): page-only, never compiled or sent (screens.js nameOf).
   'viewName0','viewName1','viewName2',
   // The status bars' names (3.0): page-only too (screens.js barName).
@@ -1549,127 +1561,244 @@ test('the Forecast pane is the Your graphs card; a graph\'s cards are its dialog
   // The dialog: the graph's preview pinned, its cards in order.
   const dlg = graphDialog(schema);
   assert.equal(dlg.pinBlock, 'forecastPreview');
-  assert.deepEqual(dialogCards(schema).map((c) => c.head.text), ['Lines', 'Rain bars', 'Other', 'Left axis', '', 'Show on']);
+  assert.deepEqual(dialogCards(schema).map((c) => c.head.text), ['Lines', 'Rain bars', 'Other', '', 'Show on']);
   assert.deepEqual(dialogCard(schema, 'Rain bars').items.map((it) => it.messageKey), ['barSource', 'rainBarColor', 'rainBarFrom'],
     'only about the bars: the shading left');
+  // Other holds Day / night shading on every watch without graphs of its own. On the Pebble Time 2
+  // the shading is each screen's (docs/adr/0017), as the Forecast length is (docs/adr/0016), so the
+  // card hides there; the card and its row fail closed (a watch the page can't name keeps them).
+  const NO_STYLES = { not: { env: 'graphStyles' } };
   const other = dialogCard(schema, 'Other');
-  assert.equal(other.head.showWhen, undefined, 'the shading is on every watch, so the card is too');
-  assert.deepEqual(other.items.map((it) => it.messageKey), ['dayNightShading', 'forecastHours']);
+  assert.deepEqual(other.head.showWhen, NO_STYLES);
+  assert.deepEqual(other.items.map((it) => it.messageKey), ['dayNightShading']);
+  assert.deepEqual(other.items[0].showWhen, NO_STYLES);
+  const vis = (it, p) => showWhen.isVisible(it, { env: platform.computeEnv(p ? { platform: p } : null) });
+  assert.deepEqual(['emery', 'basalt', 'diorite', 'chalk', 'aplite', null].map((p) => vis(other.head, p)),
+    [false, true, true, true, true, true]);
+  // No Axis values and no Shading and colors: their rows are each screen's, in the screen
+  // editor's forecast graph sheet. Graph colors keeps its untitled card on every watch.
+  ['Axis values', 'Shading and colors'].forEach((t) => assert.equal(dialogCards(schema).some((c) => c.head.text === t), false, t));
+  assert.equal(dialogCard(schema, '').head.showWhen, undefined);
+  const keys = [].concat(...dialogCards(schema).map((c) => c.items.map((it) => it.messageKey)));
+  ['forecastAxisNumbers', 'gridLines', 'gridValues', 'forecastAxisScale', 'largeGraphFont'].forEach((key) =>
+    assert.equal(keys.indexOf(key), -1, key + ': no row in the graph\'s dialog'));
 });
 
-test('forecastHours: the Forecast length row closes the Other card, emery only', () => {
+test('forecastHours: no row of its own (docs/adr/0016); the length each graph stores, hidden, what a screen without its own draws', () => {
   const forecastSpan = require('../../../src/pkjs/weather/domain/forecast-span.js');
-  const it = byKey('forecastHours');
-  assert.equal(it.label, 'Forecast length');
-  assert.equal(it.type, 'segmented');
+  const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+  const SP = require('../../../src/pkjs/page/layout/screens-page.js');
+  const found = items.filter((i) => i.messageKey === 'forecastHours');
+  assert.equal(found.length, 1, 'one item');
+  const it = found[0];
+  assert.equal(it.type, 'hidden', 'no row: each screen sets its own length in the screen editor');
   assert.equal(it.defaultValue, '48', 'a new install looks as far ahead as the feed reaches');
-  // The options are the forecastSpanOptions resolver's (forecast-hints.js): the stored values
-  // are CHOICES whatever the settings, and the long span keeps its '48' token while its label
-  // names the whole hours the watch will show for the provider and the layout
-  // (forecast-span-hours.js, test/weather/domain/forecast-span-hours.test.js).
-  assert.equal(it.options, undefined, 'no static list: the label follows the settings');
-  assert.deepEqual(it.optionsFrom, { resolver: 'forecastSpanOptions' });
-  const resolve = global.PConf.optionsResolvers.get('forecastSpanOptions');
-  assert.equal(typeof resolve, 'function', 'forecast-hints.js registers forecastSpanOptions');
+  assert.equal(it.label, undefined);
+  const keys = schema.tabs.find((t) => t.id === 'graphs').sections.find((sec) => sec.sheetId === 'graphStyleKeys');
+  assert.ok(keys && keys.items.indexOf(it) !== -1, 'beside the graph styles\' other hidden keys');
+  assert.equal(global.PConf.optionsResolvers.get('forecastSpanOptions'), undefined, 'no row, so no options of its own');
+  // The screen editor's picker names the lengths as the row did (forecast-span-hours.js spanOptions,
+  // test/weather/domain/forecast-span-hours.test.js): the stored values are CHOICES whatever the
+  // settings, the long span keeping its '48' token while its label names the whole hours the watch
+  // will show for the provider and the layout, then a days graph's 3 days and 5 days (ADR 0014).
   const emery = platform.computeEnv({ platform: 'emery' });
-  const labels = (over) => resolve(Object.assign({}, settings.getDefaults(), over), emery, {});
-  assert.deepEqual(labels({}).map((o) => o[1]), forecastSpan.CHOICES, 'the stored values are CHOICES');
-  assert.deepEqual(labels({}), [['12 h', '12'], ['24 h', '24'], ['40 h', '48']],
+  const labels = (over) => spanHours.spanOptions(Object.assign({}, settings.getDefaults(), over), emery);
+  const DAYS = ['3 days', '5 days'];
+  assert.deepEqual(labels({}).map((o) => o[1]), forecastSpan.CHOICES.concat(['72', '120']));
+  assert.deepEqual(labels({}), [['12 h', '12'], ['24 h', '24'], ['40 h', '48'], ['3 days', '72'], ['5 days', '120']],
     'a fresh install: Weather Underground\'s 49 hours at a whole 5 px, the rest cut');
-  // A new install's graph draws the high and low on the graph: no left axis.
-  assert.deepEqual(labels({ provider: 'openmeteo' }).map((o) => o[0]), ['12 h', '24 h', '66 h']);
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'off' }).map((o) => o[0]),
-    ['12 h', '24 h', '66 h']);
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
-    ['12 h', '24 h', '58 h']);
-  assert.deepEqual(labels({ provider: 'openweathermap', forecastAxisNumbers: 'axis' }).map((o) => o[0]),
-    ['12 h', '24 h', '44 h']);
-  // A Health screen (Status + Graph) puts the health graph in the cycle, and its step marks
-  // never widen the forecast's strip: GOTHIC_18's two-digit hi/lo label leaves 60 either way.
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis', largeGraphFont: false,
-    healthMode: 'all' }).map((o) => o[0]), ['12 h', '24 h', '60 h']);
-  assert.deepEqual(labels({ provider: 'openmeteo', forecastAxisNumbers: 'axis', largeGraphFont: false,
-    healthMode: 'status' }).map((o) => o[0]), ['12 h', '24 h', '60 h']);
-  assert.equal(it.hintByValue['48'], 'As many hours as your weather provider\'s hourly forecast '
+  assert.deepEqual(labels({ provider: 'openmeteo' }).map((o) => o[0]), ['12 h', '24 h', '66 h'].concat(DAYS));
+  // The high and low On axis, regular, as an upgraded install keeps them (bold digits widen the
+  // strip: test/weather/domain/forecast-span-hours.test.js).
+  const AXIS = { forecastAxisNumbers: 'axis', statusBoldAll: false };
+  assert.deepEqual(labels(Object.assign({ provider: 'openmeteo' }, AXIS)).map((o) => o[0]),
+    ['12 h', '24 h', '58 h'].concat(DAYS));
+  assert.deepEqual(labels(Object.assign({ provider: 'openweathermap' }, AXIS)).map((o) => o[0]),
+    ['12 h', '24 h', '44 h'].concat(DAYS));
+  // Its words are the screen editor's, the row's before (screens-page.js LENGTH_DESC).
+  assert.deepEqual(Object.keys(SP.LENGTH_DESC), labels({}).map((o) => o[1]));
+  assert.equal(SP.LENGTH_DESC['48'], 'As many hours as your weather provider\'s hourly forecast '
     + 'covers and the graph can fit, in narrow columns. The number of hours depends on the provider and '
     + 'the graph\'s layout.');
-  assert.equal(it.hintByValue['12'], 'The next 12 hours, in wider columns.');
-  assert.equal(it.hintByValue['24'], 'The next 24 hours.');
-  assert.deepEqual(it.showWhen, { env: 'forecastSpan' });
-  assert.ok(!it.more, 'the span frames the whole graph: never behind More');
-  const visible = (p) => showWhen.isVisible(it, { env: platform.computeEnv(p ? { platform: p } : null) });
+  assert.equal(SP.LENGTH_DESC['12'], 'The next 12 hours, in wider columns.');
+  assert.equal(SP.LENGTH_DESC['24'], 'The next 24 hours.');
+  assert.equal(SP.LENGTH_DESC['72'], 'Today and the next 2 days, in 3-hour steps, each day named under it.');
+  assert.equal(SP.LENGTH_DESC['120'], 'Today and the next 4 days, in 3-hour steps, each day named under it.');
+  // The graph dialog's intro sends the reader to the screen's row, never to a row of the dialog.
+  const lines = schema.tabs.find((t) => t.id === 'graphs').sections.find((sec) => sec.sheetId === 'graph')
+    .items.find((i) => i.type === 'subheader' && i.text === 'Lines');
+  assert.match(lines.intro, /On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days\. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row\./);
+  assert.doesNotMatch(lines.intro, /under Forecast length/);
+  // And the screen's display to the Edit on that row (docs/adr/0017).
+  assert.match(lines.intro, /graph's row\. To change the screen's High and low, Grid lines, and Day \/ night shading, tap Edit on that row\. /);
+});
+
+// Daily summary's editor (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): a
+// dialog over the screen editor with the screen's Days, Weather icons, Weekdays and Bold values,
+// page-only rows the editor sets from the screen's row; no card of its own on the Watchface tab.
+test('Daily summary: its editor over the screen editor, Days, Weather icons, Weekdays and Bold values, page-only, emery only', () => {
+  const sections = schema.tabs.find((t) => t.id === 'watchface').sections;
+  assert.equal(sections.findIndex((s) => s.id === 'dailySummary'), -1, 'no card on the Watchface tab');
+  const dlg = sections.find((s) => s.sheetId === 'dailySummaryEdit');
+  assert.ok(dlg && dlg.sheetOnly, 'a dialog');
+  assert.equal(dlg.title, 'Daily summary');
+  assert.equal(dlg.pinBlock, 'dailyPicture', 'the screen\'s picture pinned on top');
+  assert.deepEqual(dlg.items.map((it) => [it.type, it.label, it.uiOnly]),
+    [['select', 'Days', true], ['toggle', 'Weather icons', true], ['toggle', 'Weekdays', true],
+      ['toggle', 'Bold values', true]]);
+  dlg.items.forEach((it) => assert.equal(it.onChange, 'dailyPicked', it.messageKey));
+  assert.deepEqual(dlg.items.map((it) => it.onChangeArgs.key), ['days', 'icons', 'wd', 'bold']);
+  dlg.items.slice(1).forEach((it) => {
+    assert.deepEqual(it.disabledWhen, { when: 'dailyNoRoom', args: { key: it.onChangeArgs.key } }, it.messageKey);
+  });
+  const visible = (p) => showWhen.isVisible(dlg, { env: platform.computeEnv(p ? { platform: p } : null) });
   assert.equal(visible('emery'), true, 'shown on emery');
-  ['basalt', 'diorite', 'flint', 'aplite'].forEach((p) => assert.equal(visible(p), false, p));
-  assert.equal(visible(null), false, 'hidden without watchInfo (fail closed)');
+  ['basalt', 'diorite', 'flint', 'chalk', 'aplite', null].forEach((p) => assert.equal(visible(p), false, String(p)));
+  // Each screen's Weather icons, Weekdays and Bold values are stored with no default: absent,
+  // Weekdays reads on, Weather icons the first builds' one for every screen, which stays a stored
+  // key, and Bold values the Bold values switch.
+  [0, 1, 2].forEach((i) => ['viewDailyIcons', 'viewDailyWeekdays', 'viewDailyBold'].forEach((stem) => {
+    const it = byKey(stem + i);
+    assert.equal(it.type, 'hidden', stem + i);
+    assert.equal('defaultValue' in it, false, stem + i + ': no default');
+  }));
+  assert.deepEqual([byKey('dailySummaryIcons').type, byKey('dailySummaryIcons').defaultValue], ['hidden', true]);
 });
 
 // The forecast's left axis options (emery only; src/pkjs/forecast-graphs/domain/forecast-axis.js).
-test('Left axis: Left axis values in the card, the scale and the font size under More, after Other, emery only', () => {
+// A screen's forecast graph sheet (Pebble Time 2, docs/adr/0017; custom-layout-schema.js graphSection):
+// a dialog over the screen editor with the screen's High and low, Grid lines, Grid line values and
+// Day / night shading, page-only rows the editor sets from the screen's forecast graph, the scale
+// every screen shares under More, then Edit graph. Their keys stay each graph's, hidden.
+test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line values and Day / night shading, page-only, '
+  + 'the scale under More, then Edit graph, emery only', () => {
   const forecastAxis = require('../../../src/pkjs/forecast-graphs/domain/forecast-axis.js');
-  const titles = dialogCards(schema).map((c) => c.head.text);
-  const at = titles.indexOf('Left axis');
-  assert.ok(at > 0, 'the card is in the graph dialog');
-  assert.equal(titles[at - 1], 'Other', 'directly after Other');
-  assert.equal(titles[at + 1], '', 'directly before the Graph colors card');
-  const card = dialogCard(schema, 'Left axis');
-  // Emery only: each row carries the gate, and a card with no row to show drops out (engine
-  // buildCards), so its subheader needs none.
-  assert.equal(card.head.showWhen, undefined);
-  card.items.forEach((it) => assert.match(JSON.stringify(it.showWhen), /"eq":"emery"/, it.messageKey + ': emery only'));
-  // The betas' Axis line and Number outline rows are gone: both follow where the numbers go.
-  // Larger graph fonts joined it from the Views card (the owner's Screens plan): it sizes
-  // the axis labels.
-  assert.deepEqual(card.items.map((it) => it.messageKey), ['forecastAxisNumbers', 'forecastAxisScale',
-    'largeGraphFont']);
-  const font = byKey('largeGraphFont');
-  assert.equal(font.more, true, 'Larger graph fonts is behind More options');
-  assert.equal(font.label, 'Larger graph fonts');
-  assert.equal(font.defaultValue, true);
-  assert.equal(byKey('forecastAxisLine'), undefined, 'no Axis line row');
-  assert.equal(byKey('forecastAxisOutline'), undefined, 'no Number outline row');
-  const nums = byKey('forecastAxisNumbers'), scale = byKey('forecastAxisScale');
-  assert.ok(!nums.more, 'the values are not collapsed');
-  assert.equal(scale.more, true, 'the scale is behind More options');
-  assert.equal(nums.label, 'Left axis values');
-  assert.equal(scale.label, 'High/low includes feels-like & dew point');
-  assert.equal(nums.type, 'segmented');
-  // On graph since 2.6: a new install's graph.
-  assert.equal(nums.defaultValue, 'graph');
-  assert.deepEqual(nums.options.map((o) => o[1]), forecastAxis.NUMBERS, 'the stored values are NUMBERS');
-  assert.deepEqual(nums.options.map((o) => o[0]), ['On axis', 'On graph', 'Off']);
-  assert.deepEqual(Object.keys(nums.hintByValue).sort(), ['graph', 'off'], 'On axis needs no hint');
-  assert.match(nums.hintByValue.graph, /Removes the left axis/);
-  assert.match(nums.hintByValue.off, /Removes the left axis/);
-  assert.equal(scale.type, 'toggle');
+  const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+  const sections = schema.tabs.find((t) => t.id === 'watchface').sections;
+  const dlg = sections.find((sec) => sec.sheetId === 'screenGraphEdit');
+  assert.ok(dlg && dlg.sheetOnly, 'a dialog');
+  assert.equal(sections.filter((sec) => sec.sheetId === 'screenGraphEdit').length, 1);
+  assert.equal(dlg.title, 'Forecast graph');
+  assert.equal(dlg.pinBlock, 'screenGraphPicture', 'the screen\'s picture pinned on top');
+  assert.deepEqual(dlg.showWhen, { env: 'graphStyles' }, 'the Pebble Time 2 only, failing closed');
+  assert.deepEqual(dlg.items.map((it) => [it.type, it.label || it.text, it.messageKey, Boolean(it.uiOnly), Boolean(it.more)]), [
+    ['segmented', 'High and low', 'screenGraphHighLow', true, false],
+    ['toggle', 'Grid lines', 'screenGraphGridLines', true, false],
+    ['segmented', 'Grid line values', 'screenGraphGridValues', true, false],
+    ['toggle', 'Day / night shading', 'screenGraphShading', true, false],
+    ['toggle', 'High/low includes feels-like & dew point', 'forecastAxisScale', false, true],
+    ['subheader', '', undefined, false, false],
+    ['button', 'Edit graph', undefined, false, false]]);
+  const [nums, lines, values, shading, scale, , edit] = dlg.items;
+  // Each page-only row lands on the screen's forecast block by the graph's key (graph-display.js),
+  // starting where a new graph does.
+  [nums, lines, values, shading].forEach((it, n) => {
+    assert.equal(it.onChange, 'screenGraphPicked', it.messageKey);
+    assert.deepEqual(it.onChangeArgs, { key: GD.KEYS[n] }, it.messageKey);
+  });
+  assert.deepEqual([nums, lines, values, shading].map((it) => it.defaultValue), ['graph', false, 'auto', true]);
+  // High and low: its options by the screen's length (args.screen: forecast-hints.js graphOf), a
+  // stored On axis kept on a days graph.
+  assert.equal(nums.options, undefined, 'no static list: a days graph offers two');
+  assert.deepEqual(nums.optionsFrom, { resolver: 'highLowOptions', args: { screen: true } });
+  assert.deepEqual(nums.dormantValues, ['axis']);
+  assert.deepEqual(nums.hintByValue, {
+    axis: 'Shows the temperature\'s high and low on an axis at the graph\'s left.',
+    graph: 'Shows the temperature\'s high and low on the graph, without an axis.',
+    off: 'Removes the left axis and the high and low values.' });
+  // Grid lines and their values, muted while the lines are off.
+  assert.equal(lines.hint, 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
+  assert.deepEqual(lines.hintFrom, { resolver: 'gridLinesHint' });
+  // Their options by the screen's High and low: beside On axis Right and Off alone (the owner's,
+  // 11 Dec), a side stored before that they leave out kept, shown as the side the graph draws.
+  assert.equal(values.options, undefined, 'no static list: beside On axis it offers two');
+  assert.deepEqual(values.optionsFrom, { resolver: 'gridValuesOptions', args: { screen: true } });
+  assert.deepEqual(values.dormantValues, ['auto', 'left', 'both']);
+  const gridOptions = global.PConf.optionsResolvers.get('gridValuesOptions');
+  const EMERY = platform.computeEnv({ platform: 'emery' });
+  ['graph', 'off'].forEach((numbers) => {
+    const opts = gridOptions({ forecastAxisNumbers: numbers }, EMERY);
+    assert.deepEqual(opts, [['Left', 'left'], ['Right', 'right'], ['Both', 'both'], ['Off', 'off']], numbers);
+    assert.deepEqual(opts.map((o) => o[1]), forecastAxis.GRID_PLACES, 'the places the grid byte codes');
+  });
+  assert.deepEqual(gridOptions({ forecastAxisNumbers: 'axis' }, EMERY), [['Right', 'right'], ['Off', 'off']]);
+  assert.deepEqual(gridOptions({ forecastAxisNumbers: 'axis' }, EMERY).map((o) => o[1]), forecastAxis.GRID_ON_AXIS);
+  assert.equal(gridOptions({ forecastAxisNumbers: 'axis', forecastHours: '120' }, EMERY).length, 4,
+    'a days graph draws a stored On axis On graph');
+  assert.deepEqual(values.displayFrom, { resolver: 'gridValuesShown', args: { screen: true } });
+  assert.deepEqual(values.hintFrom, { resolver: 'gridValuesHint', args: { screen: true } });
+  assert.deepEqual(values.disabledWhen, { key: 'screenGraphGridLines', ne: true });
+  // The shading's colors are the graph's: its hint sends there through Edit graph.
+  assert.equal(shading.hint, 'Hatches the hours between sunset and sunrise and draws a line at midnight.');
+  assert.deepEqual(shading.hintFrom, { resolver: 'colorNoteHint', args: {
+    colorNote: 'Set their colors under Edit graph › Graph colors › Night shading. A color that matches the background hides it.' } });
+  // The scale every graph shares (graph-styles.js SHARED) is every screen's too, and says so.
   assert.equal(scale.defaultValue, false);
-  // An absent key reads as the graph from before the key existed, On axis, which is what an
-  // existing install without it is backfilled (a new install stores On graph); a beta's
-  // stored 'beside' reads the same.
+  assert.deepEqual(scale.hintTailFrom, { resolver: 'screenGraphShared' });
+  assert.equal(scale.hint, 'The high and low values come from all temperature lines on the graph, not only the air temperature.');
+  assert.deepEqual(scale.showWhen, { all: [{ env: 'platform', eq: 'emery' }, { key: 'screenGraphHighLow', ne: 'off' },
+    { when: 'screenGraphTempLine' }] }, 'while the screen\'s high and low are drawn and its graph draws a feels-like or dew point line');
+  assert.equal(items.filter((i) => i.messageKey === 'forecastAxisScale').length, 1, 'one scale row');
+  // Larger graph fonts, every graph's labels (the rain radar's and the health graph's too), went to
+  // the Watchface tab's Screens card beside Bold values, which shows with or without a forecast graph.
+  assert.equal(items.filter((i) => i.messageKey === 'largeGraphFont').length, 1, 'one font row');
+  const screensCard = sections.find((sec) => sec.id === 'screens');
+  const font = screensCard.items.find((i) => i.messageKey === 'largeGraphFont');
+  assert.ok(font, 'in the Screens card');
+  assert.equal(screensCard.items.indexOf(font), screensCard.items.findIndex((i) => i.messageKey === 'statusBoldAll') + 1,
+    'after Bold values');
+  assert.deepEqual([font.defaultValue, font.more, font.hint], [true, true, 'Draw the graph axis labels in bigger type.']);
+  assert.deepEqual(font.hintTailFrom, { resolver: 'graphStyleShared' }, 'every graph shares it, while there are several');
+  assert.deepEqual([edit.action, edit.hintFrom], ['screenGraphEditGraph', { resolver: 'screenGraphEditHint' }]);
+  // The keys stay each graph's, hidden beside the graph styles' other hidden keys: what a screen
+  // without its own draws (graph-display.js over). High and low is On graph out of the box since
+  // 2.6; an absent key reads as On axis, which an existing install without it is backfilled.
+  const keys = graphsTab().sections.find((sec) => sec.sheetId === 'graphStyleKeys');
+  [['forecastAxisNumbers', 'graph'], ['gridLines', false], ['gridValues', 'auto']].forEach(([key, def]) => {
+    const found = items.filter((i) => i.messageKey === key);
+    assert.equal(found.length, 1, key);
+    assert.deepEqual([found[0].type, found[0].defaultValue], ['hidden', def], key);
+    assert.ok(keys.items.indexOf(found[0]) !== -1, key);
+  });
   assert.equal(forecastAxis.numbers({}), 'axis');
   assert.equal(require('../../../src/pkjs/settings/adapter/clay-settings.js').upgradeBackfill().forecastAxisNumbers, 'axis');
   assert.equal(forecastAxis.numbers({ forecastAxisNumbers: 'beside' }), 'axis');
   assert.equal(forecastAxis.scale({}), scale.defaultValue);
-
-  const vis = (it, p, S) => showWhen.isVisible(it, Object.assign({}, S || {}, {
-    env: platform.computeEnv(p ? { platform: p } : null) }));
-  // The numbers row: emery only, hidden without watchInfo (fail closed).
-  assert.equal(vis(nums, 'emery'), true, 'numbers on emery');
-  ['basalt', 'diorite', 'flint', 'aplite', null].forEach((p) =>
-    assert.equal(vis(nums, p), false, 'numbers on ' + p));
-  // The scale: numbers drawn and a feels-like or dew point line drawn, on any line.
-  ['secondaryLine', 'thirdLine', 'fourthLine', 'fifthLine'].forEach((key) => {
-    ['feels', 'dew'].forEach((metric) => {
-      const S = { forecastAxisNumbers: 'graph' };
-      S[key] = metric;
-      assert.equal(vis(scale, 'emery', S), true, key + ' ' + metric);
-      assert.equal(vis(scale, 'emery', Object.assign({}, S, { forecastAxisNumbers: 'axis' })), true,
-        key + ' ' + metric + ' on axis');
-      assert.equal(vis(scale, 'emery', Object.assign({}, S, { forecastAxisNumbers: 'off' })), false,
-        key + ' ' + metric + ' numbers off');
-      assert.equal(vis(scale, 'basalt', S), false, key + ' ' + metric + ' basalt');
-    });
-  });
-  assert.equal(vis(scale, 'emery', { secondaryLine: 'wind', thirdLine: 'uv' }), false, 'no temperature-axis line');
+  assert.equal(byKey('forecastAxisLine'), undefined, 'no Axis line row');
+  assert.equal(byKey('forecastAxisOutline'), undefined, 'no Number outline row');
+  // The resolvers without args.screen read the flat keys, as the Graphs tab's rows did: the hints in
+  // the watch's unit, the side Auto shows, a days graph's options.
+  const hint = (name, S) => global.PConf.hintResolvers.get(name)(S, {}, {});
+  assert.equal(hint('gridLinesHint', { temperatureUnits: 'c' }), 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
+  assert.equal(hint('gridLinesHint', { temperatureUnits: 'f' }), 'Draws a dotted line every 10°, and a dashed one at 0° and every 40°.');
+  assert.equal(hint('gridValuesHint', { gridLines: true, forecastAxisNumbers: 'graph' }),
+    'Where the lines\' values stand. Off draws the lines alone.');
+  assert.equal(hint('gridValuesHint', { gridLines: false }), 'To show values here, turn on Grid lines.');
+  // Beside High and low On axis (an absent key reads as On axis) it says why the values stand on
+  // the right (the owner's, 11 Dec); a days graph draws a stored On axis On graph.
+  const AXIS_HINT = 'With High and low set to On axis, values show on the right.';
+  assert.equal(hint('gridValuesHint', { gridLines: true }), AXIS_HINT);
+  assert.equal(hint('gridValuesHint', { gridLines: true, forecastAxisNumbers: 'axis' }), AXIS_HINT);
+  const emery = platform.computeEnv({ platform: 'emery' });
+  const valuesHint = (S) => global.PConf.hintResolvers.get('gridValuesHint')(S, emery, {});
+  assert.equal(valuesHint({ gridLines: true, forecastAxisNumbers: 'axis', forecastHours: '48' }), AXIS_HINT);
+  assert.equal(valuesHint({ gridLines: true, forecastAxisNumbers: 'axis', forecastHours: '120' }),
+    'Where the lines\' values stand. Off draws the lines alone.');
+  const shown = (S, env) => global.PConf.displayResolvers.get('gridValuesShown')(S, env || {}, {});
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'graph' }), 'right');
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'off' }), 'left');
+  assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'axis' }), 'right');
+  assert.equal(shown({ gridValues: 'both', forecastAxisNumbers: 'graph' }), 'both');
+  assert.equal(shown({ gridValues: 'left', forecastAxisNumbers: 'axis' }), 'right', 'beside the axis strip');
+  assert.equal(shown({ gridValues: 'left', forecastAxisNumbers: 'axis', forecastHours: '120' }, emery), 'left',
+    'a days graph has no axis strip: its On axis draws On graph (ADR 0014)');
+  assert.equal(shown({ gridValues: 'left', forecastAxisNumbers: 'axis', forecastHours: '48' }, emery), 'right');
+  const numsOptions = (S) => global.PConf.optionsResolvers.get('highLowOptions')(S, emery, {});
+  assert.deepEqual(numsOptions({}).map((o) => o[1]), forecastAxis.NUMBERS, 'the stored values are NUMBERS');
+  assert.deepEqual(numsOptions({}).map((o) => o[0]), ['On axis', 'On graph', 'Off']);
+  assert.deepEqual(numsOptions({ forecastHours: '48' }).map((o) => o[0]), ['On axis', 'On graph', 'Off']);
+  ['72', '120'].forEach((h) => assert.deepEqual(numsOptions({ forecastHours: h }), [['On graph', 'graph'], ['Off', 'off']],
+    h + ' hours: a days graph'));
 });
 
 const radarItem = () => byKey('radarSource');
@@ -2192,12 +2321,11 @@ test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in w
     ['Battery', 'Bluetooth', 'Quiet time', 'Battery saver', 'Rain alert', 'Wind gusts alert', 'UV index alert',
       'Air quality (AQI) alert', 'Pollen alert', 'Wind speed alert', 'Moon phase', 'Countdown', 'Add values'],
     'the item sheets close the Alerts tab, in the card\'s order, then a countdown\'s dialog and its Add values');
-  // Time and Calendar close the Watchface tab (order Time, Calendar) — the Status bars
-  // tab holds nothing but slot config.
+  // Time and Calendar close the Watchface tab (Daily summary has its editor over the screen
+  // editor, no card) — the Status bars tab holds nothing but slot config.
   const wfTitles = schema.tabs.find((t) => t.id === 'watchface')
     .sections.filter((s) => !s.sheetOnly).map((s) => s.title).filter(Boolean);
-  assert.deepEqual(wfTitles.slice(-2), ['Time', 'Calendar'],
-    'the Watchface tab ends with Time then Calendar');
+  assert.deepEqual(wfTitles.slice(-2), ['Time', 'Calendar'], 'the Watchface tab ends with Time, then Calendar');
   assert.equal(byKey('statusTopLeft').hint, undefined, 'left-slot hint removed');
   const wsb = watch.sections.find((s) => s.title === 'Watch bar').items;
   assert.ok(!wsb.some((i) => i.type === 'staticText'), 'no note above the Watch bar slots');
@@ -3104,21 +3232,25 @@ test('feedWhen takes a reading and a provider the readings table knows, or fails
 });
 
 // Bold is one setting (the owner, 5 Dec): Bold values, the last row of the Watchface tab's
-// Screens card, wherever the watch bolds values (the threshold gate), off by default. Every slot's
+// Screens card, wherever the watch bolds values (the threshold gate), on for a new install (the
+// owner, 11 Dec: "its easier to read"; an existing install keeps what it had). Every slot's
 // and alert's own Bold row is gone, and the Calendar week slot, whose dialog held its Bold alone,
 // has none (blocks.js NO_DIALOG). Heart rate's, which did too, holds its Icon row now, so its slot
-// has an Edit button only on a watch that draws a pick (blocks.js ICON_ONLY).
-test('Bold values is one switch, the last row of Watchface › Screens, and no slot or alert has a Bold row', () => {
+// has an Edit button only on a watch that draws a pick (blocks.js ICON_ONLY). Daily summary's own
+// Bold values (the owner, 7 Dec) is in its editor, page-only.
+test('Bold values is one switch, the last row in view of Watchface › Screens, and no slot or alert has a Bold row', () => {
   const wf = schema.tabs.find((t) => t.id === 'watchface');
   const screens = wf.sections.find((s) => s.id === 'screens');
-  assert.deepEqual(screens.items.map((it) => it.block || it.messageKey), ['screensCard', 'statusBoldAll'],
-    'the screens\' list, then the switch');
+  assert.deepEqual(screens.items.map((it) => it.block || it.messageKey), ['screensCard', 'statusBoldAll', 'largeGraphFont'],
+    'the screens\' list, then the switch; Larger graph fonts behind More options (docs/adr/0017)');
+  assert.deepEqual(screens.items.map((it) => Boolean(it.more)), [false, false, true]);
   assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold values',
-    defaultValue: false,
+    defaultValue: true,
     hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
     showWhen: { env: 'thresholds' } });
-  assert.equal(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader').length, 1,
-    'one row on the page is labelled Bold: Bold values');
+  assert.deepEqual(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader')
+    .map((it) => it.messageKey), ['statusBoldAll', 'dailyEditBold'],
+  'two rows on the page are labelled Bold: Bold values, and Daily summary\'s in its editor');
   const shown = (p) => showWhen.isVisible(screens.items[1], { env: platform.computeEnv({ platform: p }) });
   assert.deepEqual(['aplite', 'basalt', 'diorite', 'emery', 'flint'].map(shown), [false, true, true, true, true],
     'not on aplite, which bolds no value');
@@ -3422,7 +3554,8 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
   assert.ok(dialog.intro, 'the dialog says what its rows are');
   assert.equal(dialog.pinBlock, 'forecastPreview', 'the forecast preview pinned atop it');
   assert.deepEqual(dialog.capabilities, ['COLOR']);
-  assert.deepEqual(card.head, { type: 'subheader', text: '' });
+  assert.deepEqual(card.head, { type: 'subheader', text: '' },
+    'its own card on every watch, the Pebble Time 2 too since its Shading and colors card went to the screens (docs/adr/0017)');
   [card.items[0], dialog].forEach((sec) => {
     assert.deepEqual(sec.capabilities, ['COLOR']);
     assert.deepEqual(sec.showWhen, { key: 'theme', nin: ['bw', 'bw-light'] });

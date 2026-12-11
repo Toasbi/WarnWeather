@@ -3,7 +3,10 @@ var KEYS = require('../../../settings/domain/storage-keys');
 var mphToKmh = require('../../../wire/domain/wire-units.js').mphToKmh;
 var wuCache = require('./wu-current-hour-cache.js');
 var condition = require('../../domain/condition.js');
+var hourlyWindow = require('../../domain/hourly-window.js');
 var request = WeatherProvider.request;
+// The v3 forecasts the days ask for (the scraped key answers them: docs/adr/0014).
+var V3_BASE = 'https://api.weather.com/v3/wx/forecast';
 var failure = WeatherProvider.failure;
 
 // Shared bearing fold (wire-units.js): null-tolerant, [0, 360).
@@ -97,6 +100,10 @@ function mapForecast(forecast, current) {
             // v1 hourly rh (%), picked into the cached current-hour bucket too.
             return typeof entry.rh === 'number' ? entry.rh : null;
         }),
+        // Each hour's condition (The Weather Company's icon code): the days read it.
+        conditionTrend: forecast.map(function(entry) {
+            return condition.fromWu(entry.icon_code);
+        }),
         startTime: forecast[0].fcst_valid,
         currentTemp: current.temp,
         currentFeels: current.feels,
@@ -120,6 +127,103 @@ var WundergroundProvider = function() {
 WundergroundProvider.prototype = Object.create(WeatherProvider.prototype);
 WundergroundProvider.prototype.constructor = WundergroundProvider;
 WundergroundProvider.prototype._super = WeatherProvider;
+
+/**
+ * The v3 hourly forecast's parallel arrays (hourly/10day, units=e) as the v1 48-hour feed's
+ * entries, the shape mapForecast and the current-hour cache read: the same units (°F, mph,
+ * inches, inHg), the hour's stamp in fcst_valid. Stops at the first hour without a time or a
+ * temperature.
+ *
+ * @param {Object} json Parsed v3 hourly answer.
+ * @returns {?Object[]} The entries, null when the answer has no hours.
+ */
+function hourlyFromV3(json) {
+    var times = json && json.validTimeUtc;
+    if (!Array.isArray(times) || !times.length) { return null; }
+    var at = function(field, i) {
+        var list = json[field];
+        return Array.isArray(list) && typeof list[i] === 'number' ? list[i] : null;
+    };
+    var out = [];
+    for (var i = 0; i < times.length; i += 1) {
+        if (typeof times[i] !== 'number' || at('temperature', i) === null) { break; }
+        out.push({
+            fcst_valid: times[i], temp: at('temperature', i), pop: at('precipChance', i) || 0,
+            qpf: at('qpf', i), wspd: at('windSpeed', i), gust: at('windGust', i), uv_index: at('uvIndex', i),
+            mslp: at('pressureMeanSeaLevel', i), clds: at('cloudCover', i), dewpt: at('temperatureDewPoint', i),
+            wdir: at('windDirection', i), feels_like: at('temperatureFeelsLike', i), rh: at('relativeHumidity', i),
+            icon_code: at('iconCode', i)
+        });
+    }
+    return out.length ? out : null;
+}
+
+/**
+ * The v3 daily forecast (daily/5day, units=e) as the mapped daily forecast
+ * (forecast-model.js MAPPED_KEYS.daily): calendarDayTemperatureMax / Min, which stay set all day
+ * (temperatureMax reads null for today in the evening), and the day part's icon, else the night
+ * part's (today's day part is null in the evening). `at` is the day's validTimeUtc, its local
+ * 7:00.
+ *
+ * @param {Object} json Parsed v3 daily answer.
+ * @returns {?Array<{at: number, high: ?number, low: ?number, condition: ?string}>} null when unusable.
+ */
+function dailyFromV3(json) {
+    var times = json && json.validTimeUtc;
+    if (!Array.isArray(times) || !times.length) { return null; }
+    var parts = Array.isArray(json.daypart) && json.daypart[0] ? json.daypart[0].iconCode : null;
+    var num = function(list, i) { return Array.isArray(list) && typeof list[i] === 'number' ? list[i] : null; };
+    return times.map(function(t, i) {
+        var icon = num(parts, 2 * i);
+        return {
+            at: t,
+            high: num(json.calendarDayTemperatureMax, i),
+            low: num(json.calendarDayTemperatureMin, i),
+            condition: condition.fromWu(icon !== null ? icon : num(parts, 2 * i + 1))
+        };
+    });
+}
+
+/**
+ * The days' requests (a days graph or Daily summary on the screens): v3 hourly/10day in place of
+ * the v1 48-hour feed (hourlyFromV3), cut to the days' reach, then v3 daily/5day (dailyFromV3),
+ * whose failure leaves the days to the hours.
+ * @param {number} lat Latitude.
+ * @param {number} lon Longitude.
+ * @param {string} apiKey The scraped key.
+ * @param {function(Object[], ?Array)} callback Receives the v1-shaped entries and the daily forecast.
+ * @param {Function} onFailure Receives a failure() object (the hourly request's).
+ * @returns {void}
+ */
+WundergroundProvider.prototype.withWundergroundDays = function(lat, lon, apiKey, callback, onFailure) {
+    var query = '?geocode=' + lat + ',' + lon + '&format=json&units=e&language=en-US&apiKey=' + apiKey;
+    var end = hourlyWindow.daysEnd(Math.floor(Date.now() / 1000));
+    request(V3_BASE + '/hourly/10day' + query, 'GET', function(response) {
+        var entries = null;
+        try { entries = hourlyFromV3(JSON.parse(response)); }
+        catch (ex) {
+            onFailure(failure('provider_data', 'wu_forecast_parse_error'));
+            return;
+        }
+        if (!entries) {
+            onFailure(failure('provider_data', 'wu_forecast_missing_fields'));
+            return;
+        }
+        entries = entries.filter(function(entry) { return entry.fcst_valid < end; });
+        request(V3_BASE + '/daily/5day' + query, 'GET', function(dailyResponse) {
+            var daily = null;
+            try { daily = dailyFromV3(JSON.parse(dailyResponse)); }
+            catch (ex2) { daily = null; }
+            callback(entries, daily);
+        }, function(error) {
+            console.log('[!] Weather Underground daily forecast failed: ' + error.code);
+            callback(entries, null);
+        });
+    }, function(error) {
+        onFailure(failure('provider_data', 'wu_forecast_' + error.code));
+    });
+};
+
 
 WundergroundProvider.prototype.withWundergroundForecast = function(lat, lon, apiKey, callback, onFailure) {
     // callback(wundergroundResponse)
@@ -332,7 +436,7 @@ WundergroundProvider.prototype.withKeyedData = function(lat, lon, onSuccess, onF
         }).bind(this);
 
         this.withWundergroundCurrent(lat, lon, apiKey, (function(current) {
-            this.withWundergroundForecast(lat, lon, apiKey, (function(rawForecast) {
+            var adopt = (function(rawForecast, daily) {
                 // WU's hourly feed rounds up and drops the in-progress hour;
                 // anchor it to the current wall-clock hour, reusing the real
                 // forecast for that hour captured last cycle at this location.
@@ -342,15 +446,28 @@ WundergroundProvider.prototype.withKeyedData = function(lat, lon, onSuccess, onF
                 // Mapped once per cycle, only after both requests succeeded (a
                 // refused key fails before this callback runs). adoptMapped owns
                 // the fetchFeels/fetchUv gates and the feels-like formula.
-                this.adoptMapped(mapForecast(forecast, current));
+                var mapped = mapForecast(forecast, current);
+                if (daily) { mapped.dailyForecast = daily; }
+                this.adoptMapped(mapped);
                 onSuccess();
-            }).bind(this), onApiFailure);
+            }).bind(this);
+            // A days graph or Daily summary on the screens: 10 days of hours and the daily
+            // forecast (withWundergroundDays); else the 48-hour feed, as always.
+            if (this.options.days) {
+                this.withWundergroundDays(lat, lon, apiKey, adopt, onApiFailure);
+                return;
+            }
+            this.withWundergroundForecast(lat, lon, apiKey, function(rawForecast) {
+                adopt(rawForecast, null);
+            }, onApiFailure);
         }).bind(this), onApiFailure);
     }).bind(this), onFailure);
 };
 
 // The pure mapper, exposed for the adapter-shape test (the MAPPED_KEYS vocabulary).
 WundergroundProvider.mapForecast = mapForecast;
+WundergroundProvider.hourlyFromV3 = hourlyFromV3;
+WundergroundProvider.dailyFromV3 = dailyFromV3;
 WundergroundProvider.scrapeApiKey = scrapeApiKey;
 WundergroundProvider.UNAVAILABLE_RETRY_MS = UNAVAILABLE_RETRY_MS;
 

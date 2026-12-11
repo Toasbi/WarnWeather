@@ -17,7 +17,9 @@ import { z } from "zod";
 import { logEvent } from "./log.ts";
 
 // The settings header's own bound: the ingest copies the header into every row a batch writes.
-const MAX_SETTINGS_BYTES = 4096;
+// 4096 until Daily summary's fields (ADR 0015): deploy this before the app that sends them, or
+// the heaviest headers get a 413 that the phone never retries.
+const MAX_SETTINGS_BYTES = 4608;
 // The phone queues slim per-fetch records and posts them as ONE request every ~12 h
 // instead of one invocation per fetch — the cap covers 50 worst-case events (512 B
 // errors) plus the shared settings header.
@@ -101,6 +103,8 @@ const settingsSchema = z
     // aplite. DEPLOY-ORDERING: ship this function before the app release that sends it, or the
     // strip step drops it silently.
     statusBoldAll: z.boolean().optional(),
+    // Day / night shading. On emery each screen's since docs/adr/0017 (graphDisplay0..2 below), so
+    // the apps from then on send it from every other watch only.
     dayNightShading: z.boolean().optional(),
     healthMode: z.enum(['off', 'status', 'all', 'slot']).optional(),
     fetchIntervalMin: z.number().int().positive().optional(),
@@ -281,6 +285,15 @@ const settingsSchema = z
     customViewExt0: z.number().int().min(0).max(0x7FFF).optional(),
     customViewExt1: z.number().int().min(0).max(0x7FFF).optional(),
     customViewExt2: z.number().int().min(0).max(0x7FFF).optional(),
+    // Daily summary (ADR 0015, src/pkjs/layout/domain/daily-summary.js telemetryCodes), each
+    // screen's while a screen shows it (emery only): 0 for a screen without it, else 10000 with
+    // Bold values + its place (1 + the bands above it) * 1000 + its days (3 or 5) * 100 + 10 with
+    // Weather icons + 1 with Weekdays. DEPLOY-ORDERING: ship this function before the app release
+    // that sends them, or the strip step silently drops them. Open-ended ints: a place or a look a
+    // later release adds cannot 400 the batch (Bold values' 10000 needs no deploy of its own).
+    dailySummary0: z.number().int().min(0).optional(),
+    dailySummary1: z.number().int().min(0).optional(),
+    dailySummary2: z.number().int().min(0).optional(),
     viewResetMin: z.number().int().min(0).optional(),
     // The Layout card's Double flick switch (2.1.0). DEPLOY-ORDERING: ship this function
     // before the app release that sends it, or the strip step silently drops it.
@@ -292,27 +305,56 @@ const settingsSchema = z
     settingsTrimmed: z.boolean().optional(),
     // emery only, like forecastHours: the one watch with the toggle.
     largeGraphFont: z.boolean().optional(),
-    // The forecast graph's time span option the watch draws, in hours (2.2.0): 12/24/48,
-    // sent by an emery only (every other watch draws 24). DEPLOY-ORDERING: ship this
-    // function before the app release that sends it, or the strip step silently drops it.
+    // The forecast graph's time span option the watch draws, in hours (2.2.0): 12/24/48, and
+    // 72/120 for 3 days and 5 days (3.6.0), sent by an emery only (every other watch draws
+    // 24). Since the length is each screen's (docs/adr/0016) the app sends graphLength0..2
+    // instead; kept for the apps before it, which still send it.
     // An open-ended int (no max, like viewResetMin), not an enum: a longer span a later
     // release adds cannot 400 the batch.
     forecastHours: z.number().int().min(1).optional(),
     // Graph styles (3.0.0, src/pkjs/forecast-graphs/domain/graph-styles.js), emery only: how many exist, and the
-    // length option of styles 2 and 3 while a screen shows them (as forecastHours: 12/24/48).
-    // DEPLOY-ORDERING: ship this function before the app release that sends them, or the
-    // strip step silently drops them. Open-ended ints, like forecastHours.
+    // length option of styles 2 and 3 while a screen shows them (as forecastHours: 12 to 120;
+    // like it, sent by the apps before graphLength0..2 only). DEPLOY-ORDERING: ship this function
+    // before the app release that sends them, or the strip step silently drops them.
+    // Open-ended ints, like forecastHours.
     graphStyleCount: z.number().int().min(1).optional(),
     graphStyle2Hours: z.number().int().min(1).optional(),
     graphStyle3Hours: z.number().int().min(1).optional(),
+    // Each screen's Forecast length (docs/adr/0016, src/pkjs/telemetry/application/telemetry-settings.js
+    // screenLength), emery only: the option its forecast graph draws, as forecastHours (12, 24,
+    // 48, 72, 120), 0 for a screen without the forecast graph. DEPLOY-ORDERING: ship this function
+    // before the app release that sends them, or the strip step silently drops them. Open-ended
+    // ints, like forecastHours.
+    graphLength0: z.number().int().min(0).optional(),
+    graphLength1: z.number().int().min(0).optional(),
+    graphLength2: z.number().int().min(0).optional(),
+    // Each screen's graph display (docs/adr/0017, src/pkjs/telemetry/application/telemetry-settings.js
+    // displayCode), emery only: what its forecast graph shows in one number, High and low (1 On axis,
+    // 2 On graph, 3 Off) * 100 + the grid lines (0 off, else 1 + Grid line values' choice: Auto,
+    // Left, Right, Both, Off) * 10 + 1 with Day / night shading; 0 for a screen without the forecast
+    // graph. They replace forecastAxisNumbers and grid below, the first graph's stored values.
+    // DEPLOY-ORDERING: ship this function before the app release that sends them, or the strip step
+    // silently drops them. Open-ended ints: a value a later release adds cannot 400 the batch.
+    graphDisplay0: z.number().int().min(0).optional(),
+    graphDisplay1: z.number().int().min(0).optional(),
+    graphDisplay2: z.number().int().min(0).optional(),
     // The forecast graph's left axis options (2.2.0, BETA, src/pkjs/forecast-graphs/domain/forecast-axis.js),
     // emery only, as chosen. DEPLOY-ORDERING: ship this function before the app release
     // that sends them, or the strip step silently drops them. The numbers' place as a
     // plain string ('axis' | 'graph' | 'off'), not an enum: a value a later release adds
     // cannot 400 the batch. The betas' forecastAxisLine / forecastAxisOutline are gone (both
     // implied by the numbers' place): the strip step drops them from an older dev phone.
+    // The numbers' place is each screen's since docs/adr/0017 (graphDisplay0..2 above): only the
+    // apps before it send forecastAxisNumbers, the first graph's, and the ingest keeps it for them.
     forecastAxisNumbers: z.string().optional(),
     forecastAxisScale: z.boolean().optional(),
+    // Grid lines (ADR 0013, src/pkjs/forecast-graphs/domain/forecast-axis.js), emery only, the
+    // first graph's, as chosen, in one number (telemetry-settings.js gridCode): 0 off, else on
+    // with Grid line values 1 Auto, 2 Left, 3 Right, 4 Both, 5 Off. Each screen's since
+    // docs/adr/0017 (graphDisplay0..2 above): only the apps before it send this, and the ingest
+    // keeps it for them. An open-ended int: a metric or a place a later release adds cannot 400 the
+    // batch.
+    grid: z.number().int().min(0).optional(),
     vibe: z.boolean().optional(),
     btIcons: z.string().optional(),
     secondaryLine: z.string().optional(),

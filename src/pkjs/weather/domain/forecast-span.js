@@ -55,6 +55,19 @@ function hours(settings, env) {
 }
 
 /**
+ * The hours a graph style's record names (graph-style-wire.js packRecord, byte [0]): 72 or 120 for
+ * a days graph (forecast-span-hours.js storedDays, which draws the days series, ADR 0014), else
+ * the hourly hours() it draws.
+ * @param {?Object} settings A graph style's settings.
+ * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
+ * @returns {number} 14, 24, 26, 68, 72 or 120.
+ */
+function recordHours(settings, env) {
+    var days = spanHours.storedDays(settings, env);
+    return days ? days * DAY_HOURS : hours(settings, env);
+}
+
+/**
  * The most hours this watch is ever sent (the inbox budget's span).
  * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
  * @returns {number} 68 on a span watch, else 24.
@@ -75,6 +88,9 @@ function maxHours(env) {
  * @returns {string} '', '12', '26' or '48'.
  */
 function signature(settings) {
+    // A days graph draws no hourly series: it counts as 24 h, with no numbers' place of its own
+    // (ADR 0014; the days ride a signature part of their own, render-signature.js).
+    if (spanHours.DAYS_CHOICES.indexOf(String(settings && settings.forecastHours)) !== -1) { return ''; }
     var h = storedHours(settings);
     if (h !== DAY_HOURS) { return String(h); }
     return forecastAxis.numbers(settings) !== forecastAxis.AXIS ? String(DAY_WIDE_HOURS) : '';
@@ -87,6 +103,9 @@ module.exports = {
     DAY_WIDE_HOURS: DAY_WIDE_HOURS,
     storedHours: storedHours,
     hours: hours,
+    recordHours: recordHours,
+    storedDays: spanHours.storedDays,
+    axisDrawn: spanHours.axisDrawn,
     option: spanHours.option,
     maxHours: maxHours,
     signature: signature

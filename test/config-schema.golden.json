@@ -127,10 +127,25 @@
                 "type": "toggle",
                 "messageKey": "statusBoldAll",
                 "label": "Bold values",
-                "defaultValue": false,
+                "defaultValue": true,
                 "hint": "All status bars, alerts, and the forecast graph's high and low show their values in bold.",
                 "showWhen": {
                   "env": "thresholds"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "largeGraphFont",
+                "label": "Larger graph fonts",
+                "defaultValue": true,
+                "hint": "Draw the graph axis labels in bigger type.",
+                "more": true,
+                "showWhen": {
+                  "env": "platform",
+                  "eq": "emery"
+                },
+                "hintTailFrom": {
+                  "resolver": "graphStyleShared"
                 }
               }
             ]
@@ -257,6 +272,11 @@
                 "defaultValue": "off"
               },
               {
+                "type": "hidden",
+                "messageKey": "dailySummaryIcons",
+                "defaultValue": true
+              },
+              {
                 "type": "select",
                 "messageKey": "screenRowSize",
                 "uiOnly": true,
@@ -320,6 +340,48 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewLength0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewHighLow0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDaily0",
+                "defaultValue": "none"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyDays0",
+                "defaultValue": "5"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyIcons0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyWeekdays0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyBold0"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName0",
                 "defaultValue": ""
               },
@@ -372,6 +434,48 @@
                 "type": "hidden",
                 "messageKey": "viewStyle1",
                 "defaultValue": "1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewLength1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewHighLow1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDaily1",
+                "defaultValue": "none"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyDays1",
+                "defaultValue": "5"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyIcons1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyWeekdays1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyBold1"
               },
               {
                 "type": "hidden",
@@ -435,6 +539,48 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewLength2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewHighLow2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDaily2",
+                "defaultValue": "none"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyDays2",
+                "defaultValue": "5"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyIcons2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyWeekdays2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyBold2"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName2",
                 "defaultValue": ""
               },
@@ -447,6 +593,248 @@
                 "type": "hidden",
                 "messageKey": "viewStripOff2",
                 "defaultValue": false
+              }
+            ]
+          },
+          {
+            "showWhen": {
+              "env": "graphStyles"
+            },
+            "sheetOnly": true,
+            "sheetId": "dailySummaryEdit",
+            "id": "dailySummaryEdit",
+            "title": "Daily summary",
+            "pinBlock": "dailyPicture",
+            "items": [
+              {
+                "type": "select",
+                "messageKey": "dailyEditDays",
+                "uiOnly": true,
+                "label": "Days",
+                "defaultValue": "5",
+                "optionsFrom": {
+                  "resolver": "dailyDaysOptions"
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "days"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailyEditIcons",
+                "uiOnly": true,
+                "label": "Weather icons",
+                "defaultValue": true,
+                "disabledWhen": {
+                  "when": "dailyNoRoom",
+                  "args": {
+                    "key": "icons"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "dailyNoRoomHint",
+                  "args": {
+                    "key": "icons"
+                  }
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "icons"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailyEditWeekdays",
+                "uiOnly": true,
+                "label": "Weekdays",
+                "defaultValue": true,
+                "disabledWhen": {
+                  "when": "dailyNoRoom",
+                  "args": {
+                    "key": "wd"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "dailyNoRoomHint",
+                  "args": {
+                    "key": "wd"
+                  }
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "wd"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailyEditBold",
+                "uiOnly": true,
+                "label": "Bold values",
+                "defaultValue": false,
+                "disabledWhen": {
+                  "when": "dailyNoRoom",
+                  "args": {
+                    "key": "bold"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "dailyNoRoomHint",
+                  "args": {
+                    "key": "bold"
+                  }
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "bold"
+                }
+              }
+            ]
+          },
+          {
+            "showWhen": {
+              "env": "graphStyles"
+            },
+            "sheetOnly": true,
+            "sheetId": "screenGraphEdit",
+            "id": "screenGraphEdit",
+            "title": "Forecast graph",
+            "pinBlock": "screenGraphPicture",
+            "items": [
+              {
+                "type": "segmented",
+                "messageKey": "screenGraphHighLow",
+                "uiOnly": true,
+                "label": "High and low",
+                "defaultValue": "graph",
+                "optionsFrom": {
+                  "resolver": "highLowOptions",
+                  "args": {
+                    "screen": true
+                  }
+                },
+                "dormantValues": [
+                  "axis"
+                ],
+                "hintByValue": {
+                  "axis": "Shows the temperature's high and low on an axis at the graph's left.",
+                  "graph": "Shows the temperature's high and low on the graph, without an axis.",
+                  "off": "Removes the left axis and the high and low values."
+                },
+                "onChange": "screenGraphPicked",
+                "onChangeArgs": {
+                  "key": "forecastAxisNumbers"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "screenGraphGridLines",
+                "uiOnly": true,
+                "label": "Grid lines",
+                "defaultValue": false,
+                "hint": "Draws a dotted line every 5°, and a dashed one at 0° and every 20°.",
+                "hintFrom": {
+                  "resolver": "gridLinesHint"
+                },
+                "onChange": "screenGraphPicked",
+                "onChangeArgs": {
+                  "key": "gridLines"
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "screenGraphGridValues",
+                "uiOnly": true,
+                "label": "Grid line values",
+                "defaultValue": "auto",
+                "optionsFrom": {
+                  "resolver": "gridValuesOptions",
+                  "args": {
+                    "screen": true
+                  }
+                },
+                "dormantValues": [
+                  "auto",
+                  "left",
+                  "both"
+                ],
+                "displayFrom": {
+                  "resolver": "gridValuesShown",
+                  "args": {
+                    "screen": true
+                  }
+                },
+                "hint": "Where the lines' values stand. Off draws the lines alone.",
+                "hintFrom": {
+                  "resolver": "gridValuesHint",
+                  "args": {
+                    "screen": true
+                  }
+                },
+                "disabledWhen": {
+                  "key": "screenGraphGridLines",
+                  "ne": true
+                },
+                "onChange": "screenGraphPicked",
+                "onChangeArgs": {
+                  "key": "gridValues"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "screenGraphShading",
+                "uiOnly": true,
+                "label": "Day / night shading",
+                "defaultValue": true,
+                "hint": "Hatches the hours between sunset and sunrise and draws a line at midnight.",
+                "hintFrom": {
+                  "resolver": "colorNoteHint",
+                  "args": {
+                    "colorNote": "Set their colors under Edit graph › Graph colors › Night shading. A color that matches the background hides it."
+                  }
+                },
+                "onChange": "screenGraphPicked",
+                "onChangeArgs": {
+                  "key": "dayNightShading"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "forecastAxisScale",
+                "label": "High/low includes feels-like & dew point",
+                "defaultValue": false,
+                "hint": "The high and low values come from all temperature lines on the graph, not only the air temperature.",
+                "hintTailFrom": {
+                  "resolver": "screenGraphShared"
+                },
+                "more": true,
+                "showWhen": {
+                  "all": [
+                    {
+                      "env": "platform",
+                      "eq": "emery"
+                    },
+                    {
+                      "key": "screenGraphHighLow",
+                      "ne": "off"
+                    },
+                    {
+                      "when": "screenGraphTempLine"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "subheader",
+                "text": ""
+              },
+              {
+                "type": "button",
+                "action": "screenGraphEditGraph",
+                "label": "Edit graph",
+                "hintFrom": {
+                  "resolver": "screenGraphEditHint"
+                }
               }
             ]
           },
@@ -8892,9 +9280,9 @@
                   "ne": "icon"
                 },
                 "hintByValue": {
-                  "auto": "Shows the full name, like Partly cloudy, and switches to PCLDY where the bar is short of room, so the other slots stay whole.",
-                  "full": "Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows PCLDY.",
-                  "short": "Always shows the short name, like PCLDY."
+                  "auto": "Shows the full name, like Partly cloudy, and switches to P.cldy where the bar is short of room, so the other slots stay whole.",
+                  "full": "Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows P.cldy.",
+                  "short": "Always shows the short name, like P.cldy."
                 },
                 "defaultValue": "auto",
                 "options": [
@@ -14323,7 +14711,7 @@
               {
                 "type": "subheader",
                 "text": "Lines",
-                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 you can pick 12, 24, or up to 66 hours under Forecast length. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
+                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row. To change the screen's High and low, Grid lines, and Day / night shading, tap Edit on that row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
               },
               {
                 "type": "sheet",
@@ -14419,7 +14807,8 @@
                   "resolver": "colorNoteHint",
                   "args": {
                     "colorNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow.",
-                    "bwNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h."
+                    "bwNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h.",
+                    "daysHint": "Adds bars that show how much rain falls in each 3-hour period."
                   }
                 },
                 "hintTailFrom": {
@@ -14511,7 +14900,12 @@
               },
               {
                 "type": "subheader",
-                "text": "Other"
+                "text": "Other",
+                "showWhen": {
+                  "not": {
+                    "env": "graphStyles"
+                  }
+                }
               },
               {
                 "type": "toggle",
@@ -14524,96 +14918,11 @@
                   "args": {
                     "colorNote": "Set their colors under Graph colors › Night shading. A color that matches the background hides it."
                   }
-                }
-              },
-              {
-                "type": "segmented",
-                "messageKey": "forecastHours",
-                "label": "Forecast length",
-                "defaultValue": "48",
-                "hintByValue": {
-                  "12": "The next 12 hours, in wider columns.",
-                  "24": "The next 24 hours.",
-                  "48": "As many hours as your weather provider's hourly forecast covers and the graph can fit, in narrow columns. The number of hours depends on the provider and the graph's layout."
-                },
-                "optionsFrom": {
-                  "resolver": "forecastSpanOptions"
                 },
                 "showWhen": {
-                  "env": "forecastSpan"
-                }
-              },
-              {
-                "type": "subheader",
-                "text": "Left axis"
-              },
-              {
-                "type": "segmented",
-                "messageKey": "forecastAxisNumbers",
-                "label": "Left axis values",
-                "defaultValue": "graph",
-                "options": [
-                  [
-                    "On axis",
-                    "axis"
-                  ],
-                  [
-                    "On graph",
-                    "graph"
-                  ],
-                  [
-                    "Off",
-                    "off"
-                  ]
-                ],
-                "hintByValue": {
-                  "graph": "Removes the left axis and draws the high and low values on the graph.",
-                  "off": "Removes the left axis and the high and low values."
-                },
-                "showWhen": {
-                  "env": "platform",
-                  "eq": "emery"
-                }
-              },
-              {
-                "type": "toggle",
-                "messageKey": "forecastAxisScale",
-                "label": "High/low includes feels-like & dew point",
-                "defaultValue": false,
-                "hint": "The high and low values come from all temperature lines on the graph, not only the air temperature.",
-                "more": true,
-                "showWhen": {
-                  "all": [
-                    {
-                      "env": "platform",
-                      "eq": "emery"
-                    },
-                    {
-                      "key": "forecastAxisNumbers",
-                      "ne": "off"
-                    },
-                    {
-                      "when": "tempAxisLineDrawn"
-                    }
-                  ]
-                },
-                "hintTailFrom": {
-                  "resolver": "graphStyleShared"
-                }
-              },
-              {
-                "type": "toggle",
-                "messageKey": "largeGraphFont",
-                "label": "Larger graph fonts",
-                "defaultValue": true,
-                "hint": "Draw the graph axis labels in bigger type.",
-                "more": true,
-                "showWhen": {
-                  "env": "platform",
-                  "eq": "emery"
-                },
-                "hintTailFrom": {
-                  "resolver": "graphStyleShared"
+                  "not": {
+                    "env": "graphStyles"
+                  }
                 }
               },
               {
@@ -14788,6 +15097,26 @@
                 "type": "hidden",
                 "messageKey": "graphStyles",
                 "defaultValue": ""
+              },
+              {
+                "type": "hidden",
+                "messageKey": "forecastHours",
+                "defaultValue": "48"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "forecastAxisNumbers",
+                "defaultValue": "graph"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "gridLines",
+                "defaultValue": false
+              },
+              {
+                "type": "hidden",
+                "messageKey": "gridValues",
+                "defaultValue": "auto"
               },
               {
                 "type": "hidden",
@@ -18524,7 +18853,7 @@
                 "type": "segmented",
                 "messageKey": "radarBarFrom",
                 "label": "Bars from",
-                "defaultValue": "bottom",
+                "defaultValue": "top",
                 "hintByValue": {
                   "top": "The more rain, the further down they reach."
                 },

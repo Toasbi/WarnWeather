@@ -1,7 +1,7 @@
 {
   "dwd@basalt": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"dwd","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"dwd","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.brightsky.dev/weather?lat=52.52&lon=13.405&date=2026-06-20T08%3A00%3A00.000Z&last_date=2026-06-21T23%3A00%3A00.000Z&max_dist=500000",
@@ -30,7 +30,7 @@
   },
   "dwd@aplite": {
     "outcome": "ok",
-    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"dwd","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"dwd","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.brightsky.dev/weather?lat=52.52&lon=13.405&date=2026-06-20T08%3A00%3A00.000Z&last_date=2026-06-21T08%3A00%3A00.000Z&max_dist=500000",
@@ -54,7 +54,7 @@
   },
   "dwd@lines": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"dwd","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"dwd","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.brightsky.dev/weather?lat=52.52&lon=13.405&date=2026-06-20T08%3A00%3A00.000Z&last_date=2026-06-21T23%3A00%3A00.000Z&max_dist=500000",
@@ -83,7 +83,7 @@
   },
   "dwd@everything": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"dwd","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"dwd","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"days":false,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.brightsky.dev/weather?lat=52.52&lon=13.405&date=2026-06-20T08%3A00%3A00.000Z&last_date=2026-06-23T04%3A00%3A00.000Z&max_dist=500000",
@@ -99,7 +99,7 @@
       "NUM_ENTRIES": 68,
       "SUN_EVENTS": [1,40,235,54,106,240,79,55,106],
       "IS_SLEEPING": false,
-      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,11,67,108,111,117,100,121,31,67,76,68,89],
+      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,11,67,108,111,117,100,121,31,67,108,100,121],
       "STATUS_LINE_3_UINT8": [1,12,1,50,1,4,6,49,53,47,50,54,6,1,5,5,50,57,47,52,55],
       "STATUS_LEVELS_UINT8": [4,0],
       "ALERT_ENTRIES_UINT8": [135,55],
@@ -108,12 +108,14 @@
       "THIRD_LINE_TREND_UINT8": [75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0,2,9,23,46,75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0,2,9,23,46,75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0],
       "FOURTH_LINE_TREND_UINT8": [96,119,123,138,150,158,159,140,131,117,99,81,51,39,30,24,27,9,8,8,15,35,45,72,99,122,141,141,153,161,162,158,134,120,102,84,69,42,33,27,30,27,11,11,18,38,63,75,102,125,144,159,156,164,165,161,152,123,105,87,72,60,36,30,33,30,29,14],
       "FIFTH_LINE_TREND_UINT8": [85,82,80,77,69,72,74,77,80,82,85,88,85,82,80,77,79,81,84,87,89,92,95,97,95,92,89,87,79,81,84,87,89,92,95,97,95,92,89,87,88,91,94,96,99,101,104,107,104,101,99,96,88,91,94,96,99,101,104,107,104,101,99,96,98,101,103,106],
-      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0]
+      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0],
+      "DAYS_SERIES_UINT8": [],
+      "DAILY_SUMMARY_UINT8": []
     }
   },
   "metno@basalt": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=52.52&lon=13.405",
@@ -140,7 +142,7 @@
   },
   "metno@aplite": {
     "outcome": "ok",
-    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=52.52&lon=13.405",
@@ -163,7 +165,7 @@
   },
   "metno@lines": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=52.52&lon=13.405",
@@ -190,7 +192,7 @@
   },
   "metno@everything": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"days":false,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.met.no/weatherapi/locationforecast/2.0/complete?lat=52.52&lon=13.405",
@@ -204,7 +206,7 @@
       "NUM_ENTRIES": 68,
       "SUN_EVENTS": [1,40,235,54,106,240,79,55,106],
       "IS_SLEEPING": false,
-      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,11,67,108,111,117,100,121,31,67,76,68,89],
+      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,11,67,108,111,117,100,121,31,67,108,100,121],
       "STATUS_LINE_3_UINT8": [1,12,1,50,1,4,6,49,53,47,50,54,6,1,5,5,50,57,47,52,55],
       "STATUS_LEVELS_UINT8": [4,0],
       "ALERT_ENTRIES_UINT8": [135,55],
@@ -213,12 +215,14 @@
       "THIRD_LINE_TREND_UINT8": [75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0,2,9,23,46,75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0,2,9,23,46,75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0],
       "FOURTH_LINE_TREND_UINT8": [96,119,123,138,150,158,159,140,131,117,99,81,51,39,30,24,27,9,8,8,15,35,45,72,99,122,141,141,153,161,162,158,134,120,102,84,69,42,33,27,30,27,11,11,18,38,63,75,102,125,144,159,156,164,165,161,152,123,105,87,76,66,55,44,33,39,44,50],
       "FIFTH_LINE_TREND_UINT8": [85,82,80,77,69,72,74,77,80,82,85,88,85,82,80,77,79,81,84,87,89,92,95,97,95,92,89,87,79,81,84,87,89,92,95,97,95,92,89,87,88,91,94,96,99,101,104,107,104,101,99,96,88,91,94,96,99,101,104,107,105,103,101,100,98,101,103,106],
-      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0]
+      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0],
+      "DAYS_SERIES_UINT8": [],
+      "DAILY_SUMMARY_UINT8": []
     }
   },
   "openmeteo@basalt": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.405&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,windgusts_10m,pressure_msl,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&current=temperature_2m,relative_humidity_2m,weather_code&temperature_unit=fahrenheit&windspeed_unit=kmh&precipitation_unit=mm&timeformat=unixtime&timezone=GMT&models=ecmwf_ifs025&forecast_days=3",
@@ -247,7 +251,7 @@
   },
   "openmeteo@aplite": {
     "outcome": "ok",
-    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.405&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,windgusts_10m,pressure_msl,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&current=temperature_2m,relative_humidity_2m,weather_code&temperature_unit=fahrenheit&windspeed_unit=kmh&precipitation_unit=mm&timeformat=unixtime&timezone=GMT&models=ecmwf_ifs025&forecast_days=3",
@@ -271,7 +275,7 @@
   },
   "openmeteo@lines": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.405&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,windgusts_10m,pressure_msl,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&current=temperature_2m,relative_humidity_2m,weather_code&temperature_unit=fahrenheit&windspeed_unit=kmh&precipitation_unit=mm&timeformat=unixtime&timezone=GMT&models=ecmwf_ifs025&forecast_days=3",
@@ -300,7 +304,7 @@
   },
   "openmeteo@everything": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"days":false,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.405&hourly=temperature_2m,precipitation_probability,precipitation,windspeed_10m,windgusts_10m,pressure_msl,cloud_cover,cloud_cover_low,cloud_cover_mid,cloud_cover_high&current=temperature_2m,relative_humidity_2m,weather_code&temperature_unit=fahrenheit&windspeed_unit=kmh&precipitation_unit=mm&timeformat=unixtime&timezone=GMT&models=ecmwf_ifs025&forecast_days=4",
@@ -316,7 +320,7 @@
       "NUM_ENTRIES": 68,
       "SUN_EVENTS": [1,40,235,54,106,240,79,55,106],
       "IS_SLEEPING": false,
-      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,11,67,108,111,117,100,121,31,67,76,68,89],
+      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,11,67,108,111,117,100,121,31,67,108,100,121],
       "STATUS_LINE_3_UINT8": [1,12,1,50,1,4,6,49,53,47,50,54,6,1,5,5,50,57,47,52,55],
       "STATUS_LEVELS_UINT8": [4,0],
       "ALERT_ENTRIES_UINT8": [135,55],
@@ -325,12 +329,14 @@
       "THIRD_LINE_TREND_UINT8": [75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0,2,9,23,46,75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0,2,9,23,46,75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0],
       "FOURTH_LINE_TREND_UINT8": [96,118,123,138,150,158,159,139,131,117,99,81,51,39,30,24,27,9,8,8,15,34,45,72,99,122,141,141,153,161,162,158,133,120,102,84,69,42,33,27,30,27,11,11,18,38,63,75,102,124,144,159,156,163,165,161,152,123,105,87,72,60,36,30,33,30,28,13],
       "FIFTH_LINE_TREND_UINT8": [85,82,80,77,69,72,74,77,80,82,85,88,85,82,80,77,79,81,84,87,89,92,95,97,95,92,89,87,79,81,84,87,89,92,95,97,95,92,89,87,88,91,94,96,99,101,104,107,104,101,99,96,88,91,94,96,99,101,104,107,104,101,99,96,98,101,103,106],
-      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0]
+      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0],
+      "DAYS_SERIES_UINT8": [],
+      "DAILY_SUMMARY_UINT8": []
     }
   },
   "openweathermap@basalt": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.openweathermap.org/data/3.0/onecall?appid=owm-test-key&lat=52.52&lon=13.405&units=imperial&exclude=alerts,minutely",
@@ -357,7 +363,7 @@
   },
   "openweathermap@aplite": {
     "outcome": "ok",
-    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.openweathermap.org/data/3.0/onecall?appid=owm-test-key&lat=52.52&lon=13.405&units=imperial&exclude=alerts,minutely",
@@ -380,7 +386,7 @@
   },
   "openweathermap@lines": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.openweathermap.org/data/3.0/onecall?appid=owm-test-key&lat=52.52&lon=13.405&units=imperial&exclude=alerts,minutely",
@@ -407,7 +413,7 @@
   },
   "openweathermap@everything": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"days":false,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.openweathermap.org/data/3.0/onecall?appid=owm-test-key&lat=52.52&lon=13.405&units=imperial&exclude=alerts,minutely",
@@ -421,7 +427,7 @@
       "NUM_ENTRIES": 48,
       "SUN_EVENTS": [1,236,234,54,106,180,79,55,106],
       "IS_SLEEPING": false,
-      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,19,77,111,115,116,108,121,32,99,108,111,117,100,121,31,77,67,76,68,89],
+      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,20,77,111,115,116,108,121,32,99,108,111,117,100,121,31,77,46,99,108,100,121],
       "STATUS_LINE_3_UINT8": [1,12,1,50,1,4,6,49,53,47,50,54,6,1,5,5,50,57,47,52,55],
       "STATUS_LEVELS_UINT8": [4,0],
       "ALERT_ENTRIES_UINT8": [135,55],
@@ -430,12 +436,14 @@
       "THIRD_LINE_TREND_UINT8": [75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0,2,9,23,46,75,105,130,146,150,141,121,93,64,36,16,5,0,0,0,0,0,0,0,0,2,9,23,46],
       "FOURTH_LINE_TREND_UINT8": [99,123,128,143,155,163,165,144,135,121,103,84,53,41,31,25,28,10,8,8,16,35,47,74,103,126,146,146,159,167,167,163,138,124,105,87,72,43,35,28,31,28,11,11,19,39,66,78],
       "FIFTH_LINE_TREND_UINT8": [81,81,81,81,73,73,73,81,81,81,81,90,81,81,81,81,81,81,81,90,90,90,99,99,99,90,90,90,81,81,81,90,90,90,99,99,99,90,90,90,90,90,90,99,99,99,108,108],
-      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      "DAYS_SERIES_UINT8": [],
+      "DAILY_SUMMARY_UINT8": []
     }
   },
   "tomorrowio@basalt": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.tomorrow.io/v4/timelines?location=52.52,13.405&fields=temperature,precipitationProbability,precipitationIntensity,windSpeed,windGust,uvIndex,pressureSeaLevel,cloudCover,temperatureApparent,dewPoint,windDirection,humidity,weatherCode&timesteps=1h&units=metric&startTime=2026-06-20T08%3A00%3A00.000Z&endTime=2026-06-22T10%3A00%3A00.000Z&apikey=tio-test-key",
@@ -462,7 +470,7 @@
   },
   "tomorrowio@aplite": {
     "outcome": "ok",
-    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.tomorrow.io/v4/timelines?location=52.52,13.405&fields=temperature,precipitationProbability,precipitationIntensity,windSpeed,windGust,uvIndex,pressureSeaLevel,cloudCover,temperatureApparent,dewPoint,windDirection,humidity,weatherCode&timesteps=1h&units=metric&startTime=2026-06-20T08%3A00%3A00.000Z&endTime=2026-06-21T09%3A00%3A00.000Z&apikey=tio-test-key",
@@ -485,7 +493,7 @@
   },
   "tomorrowio@lines": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.tomorrow.io/v4/timelines?location=52.52,13.405&fields=temperature,precipitationProbability,precipitationIntensity,windSpeed,windGust,uvIndex,pressureSeaLevel,cloudCover,temperatureApparent,dewPoint,windDirection,humidity,weatherCode&timesteps=1h&units=metric&startTime=2026-06-20T08%3A00%3A00.000Z&endTime=2026-06-22T10%3A00%3A00.000Z&apikey=tio-test-key",
@@ -512,7 +520,7 @@
   },
   "tomorrowio@everything": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"days":false,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://api.tomorrow.io/v4/timelines?location=52.52,13.405&fields=temperature,precipitationProbability,precipitationIntensity,windSpeed,windGust,uvIndex,pressureSeaLevel,cloudCover,temperatureApparent,dewPoint,windDirection,humidity,weatherCode&timesteps=1h&units=metric&startTime=2026-06-20T08%3A00%3A00.000Z&endTime=2026-06-23T05%3A00%3A00.000Z&apikey=tio-test-key",
@@ -526,7 +534,7 @@
       "NUM_ENTRIES": 68,
       "SUN_EVENTS": [1,40,235,54,106,240,79,55,106],
       "IS_SLEEPING": false,
-      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,19,77,111,115,116,108,121,32,99,108,111,117,100,121,31,77,67,76,68,89],
+      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,49,1,24,20,77,111,115,116,108,121,32,99,108,111,117,100,121,31,77,46,99,108,100,121],
       "STATUS_LINE_3_UINT8": [1,12,1,50,1,4,6,49,53,47,50,54,6,1,5,5,50,57,47,52,55],
       "STATUS_LEVELS_UINT8": [4,0],
       "ALERT_ENTRIES_UINT8": [135,55],
@@ -535,12 +543,14 @@
       "THIRD_LINE_TREND_UINT8": [68,114,136,136,159,136,114,91,68,46,23,0,0,0,0,0,0,0,0,0,0,0,23,46,68,114,136,136,159,136,114,91,68,46,23,0,0,0,0,0,0,0,0,0,0,0,23,46,68,114,136,136,159,136,114,91,68,46,23,0,0,0,0,0,0,0,0,0],
       "FOURTH_LINE_TREND_UINT8": [96,119,123,138,150,158,159,140,131,117,99,81,51,39,30,24,27,9,8,8,15,35,45,72,99,122,141,141,153,161,162,158,134,120,102,84,69,42,33,27,30,27,11,11,18,38,63,75,102,125,144,159,156,164,165,161,152,123,105,87,72,60,36,30,33,30,29,14],
       "FIFTH_LINE_TREND_UINT8": [85,82,80,77,69,72,74,77,80,82,85,88,85,82,80,77,79,81,84,87,89,92,95,97,95,92,89,87,79,81,84,87,89,92,95,97,95,92,89,87,88,91,94,96,99,101,104,107,104,101,99,96,88,91,94,96,99,101,104,107,104,101,99,96,98,101,103,106],
-      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0]
+      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0],
+      "DAYS_SERIES_UINT8": [],
+      "DAILY_SUMMARY_UINT8": []
     }
   },
   "wunderground@basalt": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://www.wunderground.com/",
@@ -569,7 +579,7 @@
   },
   "wunderground@aplite": {
     "outcome": "ok",
-    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://www.wunderground.com/",
@@ -594,7 +604,7 @@
   },
   "wunderground@lines": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://www.wunderground.com/",
@@ -623,7 +633,7 @@
   },
   "wunderground@everything": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"days":false,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "GET https://www.wunderground.com/",
@@ -639,7 +649,7 @@
       "NUM_ENTRIES": 49,
       "SUN_EVENTS": [1,40,235,54,106,240,79,55,106],
       "IS_SLEEPING": false,
-      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,51,1,24,19,77,111,115,116,108,121,32,99,108,111,117,100,121,31,77,67,76,68,89],
+      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,52,1,15,2,49,51,1,24,20,77,111,115,116,108,121,32,99,108,111,117,100,121,31,77,46,99,108,100,121],
       "STATUS_LINE_3_UINT8": [1,12,1,50,1,4,6,49,56,47,50,54,6,1,5,5,51,52,47,52,55],
       "STATUS_LEVELS_UINT8": [4,0],
       "ALERT_ENTRIES_UINT8": [135,55],
@@ -648,12 +658,14 @@
       "THIRD_LINE_TREND_UINT8": [114,114,136,136,159,136,114,91,68,46,23,0,0,0,0,0,0,0,0,0,0,0,23,46,68,114,136,136,159,136,114,91,68,46,23,0,0,0,0,0,0,0,0,0,0,0,23,46,68],
       "FOURTH_LINE_TREND_UINT8": [116,116,125,143,152,161,161,143,134,116,98,80,45,36,27,18,18,1,1,1,9,27,36,72,98,125,143,143,152,161,161,161,134,116,98,80,63,36,27,18,27,18,1,1,9,36,63,72,98],
       "FIFTH_LINE_TREND_UINT8": [83,83,80,77,68,71,74,77,80,83,86,89,86,83,80,77,80,83,83,86,89,92,95,98,95,92,89,86,80,83,83,86,89,92,95,98,95,92,89,86,89,92,95,98,98,101,104,106,104],
-      "BAR_TREND_UINT8": [0,0,0,85,132,148,101,52,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,85,132,148,101,52,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+      "BAR_TREND_UINT8": [0,0,0,85,132,148,101,52,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,85,132,148,101,52,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0],
+      "DAYS_SERIES_UINT8": [],
+      "DAILY_SUMMARY_UINT8": []
     }
   },
   "yandex@basalt": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "POST https://api.weather.yandex.ru/graphql/query {\"query\":\"{ weatherByPoint(request: {lat: 52.52, lon: 13.405}) { now { temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) condition } forecast { days(limit: 3) { hours { timestamp temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) precProbability prec windSpeed(unit: KILOMETERS_PER_HOUR) windGust(unit: KILOMETERS_PER_HOUR) uvIndex } } } } }\"}",
@@ -680,7 +692,7 @@
   },
   "yandex@aplite": {
     "outcome": "ok",
-    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":false,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":false,"feelsFormula":"provider","dayPeakCodes":[],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":[],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "POST https://api.weather.yandex.ru/graphql/query {\"query\":\"{ weatherByPoint(request: {lat: 52.52, lon: 13.405}) { now { temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) condition } forecast { days(limit: 3) { hours { timestamp temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) precProbability prec windSpeed(unit: KILOMETERS_PER_HOUR) windGust(unit: KILOMETERS_PER_HOUR) uvIndex } } } } }\"}",
@@ -703,7 +715,7 @@
   },
   "yandex@lines": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":false,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"provider","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":24,"days":false,"drawn":["uv"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "POST https://api.weather.yandex.ru/graphql/query {\"query\":\"{ weatherByPoint(request: {lat: 52.52, lon: 13.405}) { now { temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) condition } forecast { days(limit: 3) { hours { timestamp temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) precProbability prec windSpeed(unit: KILOMETERS_PER_HOUR) windGust(unit: KILOMETERS_PER_HOUR) uvIndex } } } } }\"}",
@@ -730,7 +742,7 @@
   },
   "yandex@everything": {
     "outcome": "ok",
-    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
+    "options": {"fetchUv":true,"fetchAqi":true,"fetchPollen":true,"pollenSource":"cams","fetchFeels":true,"feelsFormula":"steadman","dayPeakCodes":["uv","wind","gust","aqi"],"windUnits":"kph","aqiScale":"european","aqiSource":"waqi","aqicnToken":"","forecastHours":68,"days":false,"drawn":["dew","windDir","uv","cloud","pressure"],"sources":{"choices":{},"keyed":["openweathermap","tomorrowio","yandex"]},"openMeteoModel":"ecmwf_ifs025"},
     "requests": [
       "GET https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/reverseGeocode?f=json&langCode=EN&location=13.405,52.52",
       "POST https://api.weather.yandex.ru/graphql/query {\"query\":\"{ weatherByPoint(request: {lat: 52.52, lon: 13.405}) { now { temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) condition } forecast { days(limit: 4) { hours { timestamp temperature(unit: FAHRENHEIT) feelsLike(unit: FAHRENHEIT) precProbability prec windSpeed(unit: KILOMETERS_PER_HOUR) windGust(unit: KILOMETERS_PER_HOUR) uvIndex } } } } }\"}",
@@ -745,7 +757,7 @@
       "NUM_ENTRIES": 68,
       "SUN_EVENTS": [1,40,235,54,106,240,79,55,106],
       "IS_SLEEPING": false,
-      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,54,1,15,2,49,49,1,24,19,77,111,115,116,108,121,32,99,108,111,117,100,121,31,77,67,76,68,89],
+      "STATUS_LINE_1_UINT8": [1,2,5,49,55,124,49,54,1,15,2,49,49,1,24,20,77,111,115,116,108,121,32,99,108,111,117,100,121,31,77,46,99,108,100,121],
       "STATUS_LINE_3_UINT8": [1,12,1,50,1,4,6,49,53,47,50,54,6,1,5,5,50,57,47,52,55],
       "STATUS_LEVELS_UINT8": [4,0],
       "ALERT_ENTRIES_UINT8": [135,55],
@@ -754,7 +766,9 @@
       "THIRD_LINE_TREND_UINT8": [68,114,136,136,159,136,114,91,68,46,23,0,0,0,0,0,0,0,0,0,0,0,23,46,68,114,136,136,159,136,114,91,68,46,23,0,0,0,0,0,0,0,0,0,0,0,23,46,68,114,136,136,159,136,114,91,68,46,23,0,0,0,0,0,0,0,0,0],
       "FOURTH_LINE_TREND_UINT8": [96,118,123,138,150,158,159,139,131,117,99,81,51,39,30,24,27,9,8,8,15,34,45,72,99,122,141,141,153,161,162,158,133,120,102,84,69,42,33,27,30,27,11,11,18,38,63,75,102,124,144,159,156,163,165,161,152,123,105,87,72,60,36,30,33,30,28,13],
       "FIFTH_LINE_TREND_UINT8": [85,82,80,77,69,72,74,77,80,82,85,88,85,82,80,77,79,81,84,87,89,92,95,97,95,92,89,87,79,81,84,87,89,92,95,97,95,92,89,87,88,91,94,96,99,101,104,107,104,101,99,96,88,91,94,96,99,101,104,107,104,101,99,96,98,101,103,106],
-      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0]
+      "BAR_TREND_UINT8": [0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,35,85,132,148,105,35,0,0,0,0,0,0,0,0,0,0,0,0],
+      "DAYS_SERIES_UINT8": [],
+      "DAILY_SUMMARY_UINT8": []
     }
   }
 }

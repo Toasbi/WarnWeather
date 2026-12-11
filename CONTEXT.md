@@ -92,7 +92,8 @@ One view of the flick cycle as the settings page edits it: a list of rows, top t
 (`src/pkjs/layout/domain/screens.js`), compiled to the custom layout's per-view keys. Its name belongs to the
 page (`viewName{i}`: never compiled, sent or in telemetry) and moves with the screen; '' reads
 as its place: Default, Flick 1 or Flick 2. The top screen is the Default, the one the watch
-returns to, and it always shows the clock. A screen moved there gets the clock, or stays where
+returns to, and it always shows the clock. On emery a screen sets its forecast graph's Forecast
+length (`viewLength{i}`, ADR 0016) and its **Graph display** (ADR 0017). A screen moved there gets the clock, or stays where
 it was when the clock does not fit (`src/pkjs/page/layout/screens-page.js` moveScreen).
 _Avoid_: view (the watch's word for what it draws).
 
@@ -122,12 +123,43 @@ other watch, an unknown one included, turns such a row off.
 _Avoid_: calling bars 4 to 6 "custom bars" or "user bars"; they are your bars like the first three.
 
 **Screen preset**:
-A screen that Add screen offers after Blank (the Watch bar and the clock): Classic, Weathergraph,
-Clean, Stripes, Health + calendar and Health (`src/pkjs/page/layout/screen-presets.js`), each only where the
-watch can draw it. On emery a forecast preset brings a graph: one of yours that reads as its
-template, or else a new one made from the template. A screen preset is one screen, while a
-layout preset (`layoutPreset`) is a whole cycle.
+A screen that Add a screen offers as a card, also for Change layout: Blank (the Watch bar and the
+clock), then a group for each graph, each a row that scrolls sideways: the 24-hour, the 3-day and
+the 5-day forecast, Rain radar and Health (`src/pkjs/page/layout/screen-presets.js` KINDS, GROUPS;
+`docs/adr/0018-add-a-screen-shows-the-combinations.md`), each only where the watch can draw it.
+A forecast card picks its graph next: one of yours or a template. On emery a 3-day or 5-day card,
+and Daily summary above the clock, brings a **card graph**: a template graph at the card's length,
+with the card's rain bars, Grid lines, Grid line values and High and low. Setup adds its screens
+from the same rows. A screen preset is one screen, while a layout preset (`layoutPreset`) is a
+whole cycle.
 _Avoid_: calling it a layout preset, or a template (a template is where a graph starts).
+
+**Daily summary**:
+On emery, a piece of the screen that shows each day's weekday, weather icon, and high and low, for 3
+or 5 days. Each screen holds it as a row of its own in its editor, dragged anywhere under the Watch
+bar; the row's Edit opens **Daily summary's editor** over it, the screen's picture over its Days,
+Weather icons, Weekdays and Bold values (`viewDaily<i>`, `viewDailyDays<i>`, `viewDailyIcons<i>`,
+`viewDailyWeekdays<i>`, `viewDailyBold<i>`; a screen without Weather icons of its own reads the
+first builds' one for every screen, `dailySummaryIcons`, and one without Bold values of its own
+reads **Bold values**, which the settings page stores for each screen at its first visit). Its
+**place** is 1 + how many of the screen's bands stand above it (0: none), four bits a screen in
+`CLAY_DAILY_SUMMARY`, its Weather icons off, Weekdays off and Bold values on a bit each beyond them;
+the watch stacks it as a band of its own (`STK_DAILY`) before that walk slot. Where a day doesn't
+fit its column beside its icon, that day's icon alone takes the next smaller box (15 px, then 13);
+where it doesn't fit at 13 either, the watch picks a look that keeps more (the icon beside its high
+over its low) before one that drops the icons or the weekdays. At 3 days with Bold values it always
+draws the icon beside its high over its low, so its band is as tall every day. A high over its low
+stands by its digits, one over the other, a minus hanging to their left (a day's icon takes a box
+smaller where that keeps them aligned beside it). Each band draws the most gap it has room for
+either side of its '|' (2 px, else 1, else none), never at the cost of a day's icon box or its
+digits' alignment. Right over or under a forecast graph it joins it; beside a days graph of as many
+days it takes the graph's columns, its day lines run on into the graph's, and the graph shows its
+ticks alone while the summary shows its weekdays or the screen's Weekdays are off; only where the
+watch drops the summary's weekdays for room does the graph keep its own. Beside it the screen's
+status bars take the size a 2-row calendar gives them (`status_tier_for`). Its data is
+`DAILY_SUMMARY_UINT8` (weather category `daily`). Being built:
+`docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
+_Avoid_: daily forecast row, day strip, forecast summary.
 
 **Tier push**:
 Per-view layout facts (calendar rows, the date slot's full-date mode, graph gap,
@@ -151,9 +183,9 @@ handlers and dirty flags, so a parse problem there cannot take the whole config 
 
 **Graph-options word (emery)**:
 The `CLAY_LARGE_GRAPH_FONT` int read as bits on emery: bit 0 is *Larger graph
-fonts*, and bits 2, 3 and 5 are the forecast's left axis options (Graphs › Forecast ›
-Left axis): high/low numbers on the graph, numbers off, and numbers naming the
-temperature scale. Bits 1 and 4 are reserved: the axis line is drawn exactly
+fonts*, and bits 2, 3 and 5 are the first graph's High and low and the scale: high/low numbers
+on the graph, numbers off, and numbers naming the temperature scale (a screen's own High and low
+rides its record, ADR 0017). Bits 1 and 4 are reserved: the axis line is drawn exactly
 when the numbers are on the axis, and their outline exactly when they are on the graph. The
 layout is `config.h`'s `GRAPH_OPT_*`, kept in lockstep with `src/pkjs/forecast-graphs/domain/forecast-axis.js` `BIT`,
 and the watch keeps bits 1-7 in `Config.forecast_axis`. The phone packs a dormant option as its
@@ -422,7 +454,8 @@ _Avoid_: short form, which is a bar's shorter text (Short form (status slot)).
 
 **Short form (status slot)**:
 The shorter text a slot draws where its bar has no room for its own. Two items have one, and a
-third on the Pebble Time 2. The weather condition's is its code ("PCLDY" for Partly cloudy),
+third on the Pebble Time 2. The weather condition's is a shorter spelling of its name, in mixed
+case ("P.cldy" for Partly cloudy, "Cldy" for Cloudy, "Storm" for Thunderstorm; `condition.js`),
 which the phone bakes after the name (`status_line.h` STATUS_TEXT_ALT_SEP). The date's is the
 shorter format of the list its format falls back to, which the watch formats with the date
 (`date_format.h` date_format_slot): the month names drop the year ("Nov 2026" to "Nov"), the
@@ -439,12 +472,14 @@ the pair tries its steps first, and takes its high alone only where its room hol
 On demand takes the short form as the slot's first short member, and the pair's as its last,
 after the pair without its spaces or its last unit (`status_short_text.h`); the settings page's
 pictures swap in the same ones (`preview-watch.js` swapShortForms). The Classic's lean row swaps in none: the phone sends it
-the condition's code alone, and it cuts the date.
+the condition's short form alone, and it cuts the date.
 _Avoid_: abbreviation.
 
 **Bold values**:
-The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`,
-off by default; the owner, 5 Dec: all bold, or off). On, every value the status bars and the alerts
+The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`;
+the owner, 5 Dec: all bold, or off), on for a new install (the owner, 11 Dec: "its easier to
+read"), while an existing install keeps what it had: off unless it was turned on
+(`clay-settings.js` upgradeBackfill). On, every value the status bars and the alerts
 print shows in bold, and so do the forecast graph's high and low, On axis or On graph (the owner,
 6 Dec); the health graph's labels stay regular. Off, a value prints bold once it reaches its warn
 level (for a goal, once you get close), as by default before: in a slot while its Alert
@@ -453,7 +488,9 @@ kind's bold cell, the rain, Battery and countdown alerts' bold bits (`status-thr
 boldAll, `status-wire.js` buildSettingsBlob) and a bit of the forecast graph's line styling
 (`forecast-axis.js` numbersBold, `graph-wire.js`); the watch reads no setting of its own. The bold
 digits are 1 px wider, so the graph's label strip widens and the long Forecast length can name an
-hour fewer. No slot or alert has a Bold row of its own since 3.5.0: a
+hour fewer. Daily summary has a Bold values of its own on each screen, in its editor, which reads
+the switch until the settings page stores it at its first visit (ADR 0015); from then on the
+switch doesn't move it. No slot or alert has a Bold row of its own since 3.5.0: a
 migration turned the Bold card's All (its choice in 3.5.0's test builds) on, and its Off and Each
 off. Not on aplite.
 _Avoid_: Bold all values (its name in 3.5.0's test builds), Bold row (each slot's and alert's own,
@@ -643,11 +680,15 @@ _Avoid_: history, past weather.
 
 **Graph style**:
 A named set of the forecast graph's settings on emery: its four lines (metric,
-style, Draw from, Visible values), the main metric's fill, the rain bars, Day / night shading,
-Forecast length, Left axis values and the graph colors (`src/pkjs/forecast-graphs/domain/graph-styles.js`
-GOVERNED). There are up to three. The first is the flat settings keys; the others live in
+style, Draw from, Visible values), the main metric's fill, the rain bars and the graph colors
+(`src/pkjs/forecast-graphs/domain/graph-styles.js`
+GOVERNED). There are up to six. The first is the flat settings keys; the others live in
 the `graphStyles` item. Each screen's forecast graph names its style
-(`viewStyle{i}`). The settings that shape the data the phone bakes stay one setting for
+(`viewStyle{i}`) and draws it at the screen's Forecast length (`viewLength{i}`, ADR 0016) with
+the screen's **Graph display** (ADR 0017); a style's stored length (`forecastHours`) and its
+stored High and low, Grid lines, Grid line values and Day / night shading (governed keys too)
+are only what a screen without values of its own draws.
+The settings that shape the data the phone bakes stay one setting for
 every style (SHARED). All the styles the screens show draw at most five series
 together, which is the weather message's five trend rows. A series is a metric, its
 stripe or line and its Visible values, so a wind line drawn All on one graph
@@ -661,18 +702,21 @@ of the graphs (`src/pkjs/page/forecast-graphs/graph-styles-page.js`).
 _Avoid_: graph profile; calling a look a style (a look is where a style starts).
 
 **Forecast span**:
-The forecast graph's Forecast length option. On emery it is 12 h, 24 h or the long span
-(Graphs › Forecast › Other › Forecast length; stored as '12' / '24' / '48'. '48' is the long
+The forecast graph's Forecast length option. On emery each screen sets it for its forecast graph,
+on the graph's row in the screen editor (`viewLength{i}`; a screen without one draws its graph
+style's stored `forecastHours`: `docs/adr/0016-the-forecast-length-belongs-to-the-screen.md`):
+12 h, 24 h or the long span (stored as '12' / '24' / '48'. '48' is the long
 span's token, and its label is the whole hours the watch will show for the provider's
-feed and the layout: `src/pkjs/weather/domain/forecast-span-hours.js`). Everywhere else, and on an unknown
-watch, it is 24 h (`src/pkjs/weather/domain/forecast-span.js`). The phone decides how many hours it sends
-for it: 14, 24 or 68, and 26 for 24 h when the graph has no left axis (the high/low numbers
+feed and the layout: `src/pkjs/weather/domain/forecast-span-hours.js`), or 3 or 5 days (a days
+graph). Everywhere else, and on an unknown watch, it is 24 h
+(`src/pkjs/weather/domain/forecast-span.js`). The phone decides how many hours it sends
+for it: 14, 24 or 68, and 26 for 24 h when the graph has no left axis (the screen's High and low
 On graph or Off on a known emery) (`hours()`; `WeatherProvider#payloadEntries`, fewer when a
 feed is shorter). The watch fits its grid to the count it receives (`NUM_ENTRIES`,
 `src/c/appendix/forecast_span.h`: 2..14 the 12 h grid, 15..26 the 24 h grid, 27..68 the long
-one) and to its own plot width. Each graph style has its own span: the phone sends the hours
-needed by the longest style that a shown screen uses, and each screen draws its own style's
-hours of them. See `docs/adr/0004-forecast-span-is-the-data.md`.
+one) and to its own plot width. Each screen has its own span: the phone sends the hours needed
+by the longest hourly graph the screens show, and each screen draws its own length's hours of
+them, off the record of its graph at that length. See `docs/adr/0004-forecast-span-is-the-data.md`.
 _Avoid_: a watch-side forecast hours setting; calling the sent hours the span.
 
 **Visible hours**:
@@ -696,6 +740,69 @@ axis the current hour (slot 0) is never labelled. Each label names its slot's ow
 hour, across a daylight-saving change too. The long grid marks the clock: a label every 6
 hours, every 3 once 3 hours span 18 px, and a small tick on the other 3-hour marks.
 _Avoid_: forecast span (that is the option).
+
+**Grid lines**:
+A forecast graph's temperature lines on emery: dotted every 5 °C or 10 °F, dashed at 0 and every
+20 °C or 40 °F (below 0 too), the step doubling where lines would stand under 8 px apart. They
+show between the low and the high, and a dashed line past either while it stays clear of the
+plot's edges; where fewer than two would show, the graph widens its temperature scale to the
+nearest line past the low or the high (both when none lies between them). While they print their
+numbers, two numbers show where the plot has room for two: the curve's margins make room for a
+number on a margin row, and the scale widens to the nearest line whose number shows (ADR 0013,
+amendment of 11 Dec, two numbers). Each
+screen turns them on for its forecast graph, in its **Graph display** (`viewGridLines<i>`, else
+its graph style's `gridLines`), and the record of its graph carries them in its grid byte. Being built:
+`docs/adr/0013-grid-lines-ride-the-graph-style.md`.
+_Avoid_: gridlines, temperature grid, scale lines.
+
+**Grid line values**:
+Where a graph's grid lines print their numbers: Left, Right, Both or Off, each screen's in its
+**Graph display** (`viewGridValues<i>`, else its graph style's `gridValues`). Beside High and low
+On axis it is Right or Off: the sheet offers those two, a stored Left, Both or Auto draws on the
+right, and picking On axis stores Right in their place (ADR 0013, amendment of 11 Dec). It reads
+'auto' until the user picks one: Left with the screen's High and low Off, Right with it On axis or
+On graph. A number gives way where it would touch the high's or the low's ink (ADR 0013).
+_Avoid_: axis labels (the high and low are those).
+
+**High and low**:
+The graph's highest and lowest temperature, printed On axis (in the strip left of the plot), On
+graph (on the curve) or Off. The setting was called Left axis values until ADR 0013; its key
+stays `FORECAST_AXIS.KEYS.numbers`. On emery it is each screen's, in its **Graph display**
+(`viewHighLow<i>`), and offers what the screen's length can draw: On graph and Off on a days
+graph, where a stored On axis shows and draws as On graph.
+_Avoid_: Left axis values (the old name), axis values (the graph dialog's card it sat in until ADR 0017).
+
+**Graph display**:
+How a screen shows its forecast graph on emery: High and low, Grid lines, Grid line values and
+Day / night shading (`viewHighLow<i>`, `viewGridLines<i>`, `viewGridValues<i>`, `viewShading<i>`;
+`view-cycle.js` `GRAPH_DISPLAY`). The forecast graph row's Edit in the screen editor opens the
+**forecast graph sheet** over it: the screen's picture, the four, then under More options
+"High/low includes feels-like & dew point" (one setting for every graph, `graph-styles.js`
+SHARED), then Edit graph, which opens the graph's dialog (its lines, rain bars and colors). Larger
+graph fonts, every graph's labels, sits in the Watchface tab's Screens card. A value the screen
+has none of is its graph style's stored one, so settings stored before read as they did.
+`src/pkjs/forecast-graphs/domain/graph-display.js` reads and writes them, and the phone lays them
+over the graph's values in the record it sends for the screen: two screens with one graph and two
+displays take two records. Every other watch has one graph, no records and no sheet: its Day /
+night shading stays in the graph's dialog. See
+`docs/adr/0017-the-graphs-display-belongs-to-the-screen.md`.
+_Avoid_: the graph's UI settings, axis values; calling it the graph's (a graph is shared by screens).
+
+**Days graph**:
+A screen's forecast graph at a Forecast length of 3 days or 5 days (stored '72' / '120', emery
+only): 3-hour steps in whole-pixel columns from the plot's left edge, a weekday under each day, and
+the graph running on to the right edge into the next day. A record's hours byte over 68 makes it
+one. It draws the days series, never the hourly one. Being built:
+`docs/adr/0014-the-days-graph-has-a-series-of-its-own.md`.
+_Avoid_: daily graph, long forecast (the long span is 48 h's option).
+
+**Days series**:
+The 3-hourly forecast a days graph draws (`DAYS_SERIES_UINT8`, weather category `days`), from
+today's midnight: up to 41 steps of each trend the shown days graphs draw. The phone sends it only
+while a screen shows a days graph. Past the provider's own forecast it is filled from Open-Meteo,
+the temperature eased into it over 12 hours (ADR 0014: the days fill, a step of the Source plan;
+Daily summary reads the same hours).
+_Avoid_: daily forecast (Daily summary's data is that).
 
 **Mapped forecast**:
 The plain object an adapter's `withProviderData` produces from its API
@@ -753,12 +860,15 @@ readings it sends, and a reading it lacks is a fill: it comes from Open-Meteo wh
 draws it (a drawn reading). The precipitation amount a weather model goes without is never a
 fill: only a reading pick brings it. DWD's UV comes by Open-Meteo's UV-only request, Yandex's
 humidity now, dew point, wind direction, cloud cover and air pressure by one request for all
-five.
+five. Last, while a screen shows a days graph or Daily summary, the days fill: where the
+temperature stops short of the days' end (tomorrow.io's free plan and OpenWeatherMap's 3-hourly
+forecast do in the night's first hours), one Open-Meteo request brings the hours past it, which
+only the days read (`days-fill.js`).
 `src/pkjs/weather/application/fetch-sources.js` runs the steps through the source ports. The
 plan also counts the calls a day it comes to while no provider fails (`callsPerDay`: each
-update's requests, outside the Battery saver's window, and the UV-only fill once its answer
-stops serving), which the settings page shows under the Provider and at the end of Setup › Data
-sources, and the tomorrow.io budget counts its share by.
+update's requests, outside the Battery saver's window, and the UV-only fill and the days fill
+once their answer stops serving), which the settings page shows under the Provider and at the
+end of Setup › Data sources, and the tomorrow.io budget counts its share by.
 _Avoid_: provider chain, fallback provider.
 
 **Reading pick**:
@@ -799,13 +909,13 @@ _Avoid_: sources (the radar, air quality and plugins have sources of their own).
 What a provider answered, kept so a fetch soon after (a start-up, a settings save) asks nobody
 again (`src/pkjs/weather/domain/forecast-snapshot.js`, stored by
 `src/pkjs/weather/adapter/forecast-snapshots.js`). It holds what its kind keeps of a valid
-answer (a provider's whole forecast, a UV fill, or the fill of the other readings a provider
-lacks), the place, the time and what the request asked for (the hours, the day maxima, the
-optional series, the feels-like formula, the key's fingerprint). It keeps one per provider and
-kind. A fetch reuses it for the same request at a place close by while its kind serves it: a
-forecast or the other readings' fill as it was kept, for the rest of its refresh slot within
-the hour it was kept in; the UV fill for a few hours, re-anchored to the hour the new forecast
-starts at.
+answer (a provider's whole forecast, a UV fill, the fill of the other readings a provider
+lacks, or the days fill), the place, the time and what the request asked for (the hours, the day
+maxima, the optional series, the feels-like formula, the key's fingerprint, the days' end). It
+keeps one per provider and kind. A fetch reuses it for the same request at a place close by while
+its kind serves it: a forecast or the other readings' fill as it was kept, for the rest of its
+refresh slot within the hour it was kept in; the UV fill for a few hours, re-anchored to the hour
+the new forecast starts at; the days fill for as long, with its own first hour.
 Force weather fetch drops them, and a fetch on its way then keeps nothing it asked for before.
 _Avoid_: forecast cache (the Weather tab has a cache of its own), response cache.
 

@@ -1,16 +1,18 @@
 // src/pkjs/page/layout/screens-page.js — ES5, WebView (+ Node for tests). The Watchface tab's
 // screens: the Screens card (one row per screen by its name, ending on the red arrow that opens
 // its editor, dragged by its ≡ or moved with the arrow keys, the top one the Default; a ✕ with
-// Undo on each other; "+ Add screen"), Add a screen (Blank, the forecast screen on each calendar
-// and the other graphs' screens, as cards; a card's screen big, under it for a screen with a
-// forecast graph a roll of your graphs and the templates, the one in its middle on the picture:
-// screen-presets.js), the screen editor (a full-screen view under a dialog's
+// Undo on each other; "+ Add screen"), Add a screen (Blank, then a group of cards for each graph,
+// each group a row that scrolls sideways: screen-presets.js; a card's screen big, under it for a
+// screen that picks its forecast graph a roll of your graphs and the templates, the one in its
+// middle on the picture), the screen editor (a full-screen view under a dialog's
 // header: the screen's name, which its pencil renames with an OK button, its picture with
 // Change layout under it (Add a screen's cards for this screen, whose pick takes its place, its
 // name kept), and its rows top to bottom, each by its name, dragged by its ≡ or moved with the
 // arrow keys, the calendar's rows and a graph's size as a dropdown that opens its picker, a
 // status bar's Edit opening the bar's dialog over the editor, the forecast graph's Edit its
-// graph's; then the Add chips,
+// sheet (its High and low, grid lines and night shading over its screen's picture, and Edit graph,
+// its graph's dialog; on a watch with one graph its graph's dialog), Daily summary's Edit its own
+// (its days, Weather icons and Weekdays over its screen's picture); then the Add chips,
 // one per thing the screen can take: each of your status bars, New status bar, and with
 // several graphs each graph, or, once the screen has its forecast graph, Switch graph's chip
 // per other graph, which puts that one in its place; and Delete screen under the card), the
@@ -53,6 +55,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var GS = (typeof require !== 'undefined') ? require('../../forecast-graphs/domain/graph-styles.js') : window.GraphStyles;
     // A graph's lengths as the Forecast length pickers name them (the long span by its hours).
     var spanHours = (typeof require !== 'undefined') ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
+    // A screen's graph display (docs/adr/0017): its forecast graph's High and low, Grid lines, Grid
+    // line values and Day / night shading, the block's own or its graph's.
+    var GD = (typeof require !== 'undefined') ? require('../../forecast-graphs/domain/graph-display.js') : window.GraphDisplay;
+    // Whether a screen's graph draws a feels-like or dew point line (the scale row's gate).
+    var forecastAxis = (typeof require !== 'undefined') ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
     // The screens Add a screen offers.
     var PRESETS = (typeof require !== 'undefined') ? require('./screen-presets.js') : window.ScreenPresets;
     // What a screen's graphs draw, as a legend (Add a screen's picked screen).
@@ -72,17 +79,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // The places' names, the Default first (a screen's own name: screens.js nameOf).
     var NAMES = M.NAMES;
     // The per-view keys a screen owns (custom-layout-schema.js customViewItems): a moved, deleted
-    // or restored screen takes all of them along, its graph style (viewStyle) and name too.
+    // or restored screen takes all of them along, its graph style (viewStyle), its Forecast length
+    // (viewLength), its graph display (viewHighLow, viewGridLines, viewGridValues, viewShading:
+    // view-cycle.js GRAPH_DISPLAY), Daily summary's place, days, Weather icons, Weekdays and Bold
+    // values (viewDaily, viewDailyDays, viewDailyIcons, viewDailyWeekdays, viewDailyBold) and name too.
     var VIEW_STEMS = ['Top', 'Body', 'Upper', 'Lower', 'Order', 'TopSize', 'BodySize', 'Align', 'ClockOff', 'StripOff',
-        'Style', 'Name'];
+        'Style', 'Length', 'HighLow', 'GridLines', 'GridValues', 'Shading', 'Daily', 'DailyDays', 'DailyIcons',
+        'DailyWeekdays', 'DailyBold', 'Name'];
     var TOO_TALL = 'Too tall for the watch. Remove a row or make a graph smaller.';
     var NOTHING_YET = 'Nothing on this screen yet, so the watch skips it.';
     var RADAR_OFF = 'The rain radar is off.';
     // Why a move snaps back: the top screen always shows the clock (the watch keeps it).
     var NO_ROOM_FOR_CLOCK = ' has no room for the clock, which the top screen always shows.';
     // A template's graph on a screen (graph-styles.js TEMPLATE GRAPHS): what its row says, and
-    // why its Edit cannot make it one of yours.
-    var TEMPLATE_NOTE = 'Not one of your graphs until you edit it.';
+    // why its sheet's Edit graph cannot make it one of yours.
+    var TEMPLATE_NOTE = 'Not one of your graphs until you edit its lines, rain bars, or colors.';
     var NO_GRAPH_ROOM = 'You have ' + GS.MAX_STYLES + ' graphs already. Delete one on the Graphs tab to edit this one.';
     // How to reorder, under the Screens card's screens and the screen editor's rows; "Drag ≡" kept
     // on one line (a no-break space).
@@ -97,9 +108,32 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             capOf: function (offers) {
                 return 'Add ' + html.andList(offers.map(function (o) { return 'the ' + o.label.toLowerCase(); }), 'or');
             } }];
-    // The editor's Rows and Size picker (custom-layout-schema.js: a page-only select), for the row
-    // in ED.sizeRow: the calendar's rows, a graph's size; why it greys one out.
+    // The editor's row picker (custom-layout-schema.js: a page-only select), for the row in
+    // ED.sizeRow and its option in ED.sizeKey: the calendar's rows, a graph's size, the forecast
+    // graph's Forecast length; why it greys one out.
     var SCREEN_SIZE = 'screenRowSize';
+    // Daily summary's editor (custom-layout-schema.js dailySection: a dialog over the screen
+    // editor, its screen's picture pinned on top) and its page-only rows: the days, Weather icons,
+    // Weekdays and Bold values of the screen in ED.i, which its Edit sets before it opens
+    // (openDaily).
+    var DAILY_SHEET = 'dailySummaryEdit';
+    var DAILY_ED = { days: 'dailyEditDays', icons: 'dailyEditIcons', wd: 'dailyEditWeekdays', bold: 'dailyEditBold' };
+    // The forecast graph's sheet (custom-layout-schema.js graphSection, Pebble Time 2: a dialog over
+    // the screen editor, its screen's picture pinned on top; docs/adr/0017) and its page-only rows
+    // by the graph's keys (graph-display.js): High and low, Grid lines, Grid line values and Day /
+    // night shading of the screen in ED.i, which its Edit sets before it opens (openGraphSheet).
+    var GRAPH_SHEET = 'screenGraphEdit';
+    var GRAPH_ED = { forecastAxisNumbers: 'screenGraphHighLow', gridLines: 'screenGraphGridLines',
+        gridValues: 'screenGraphGridValues', dayNightShading: 'screenGraphShading' };
+    // Its Edit graph row's line (graphEditHint): what the graph's dialog changes, and for a
+    // template's graph that editing makes it one of yours.
+    var EDIT_GRAPH = 'Change the graph\u2019s lines, rain bars, and colors, on every screen that shows it.';
+    var EDIT_TEMPLATE = 'Change the graph\u2019s lines, rain bars, and colors. This makes it one of your graphs.';
+    // Its row every screen shares (graph-styles.js SHARED: the scale), while there are several screens.
+    var SHARED_BY_SCREENS = 'Every screen shares this.';
+    // Its Add chip on a screen with the Calendar, where it fits only without it (the owner's pick,
+    // 2026-12-07): what a tap does, under the chips.
+    var DAILY_FOR_CAL = 'Adding Daily summary removes the Calendar to make room.';
     var FC_TOO_SMALL = 'Too small for the high and low temperatures';
     var NO_ROOM = 'Too tall for the watch';
     var FILL = 'All the room the other rows leave';
@@ -107,20 +141,36 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + ' more. To make another, delete one you made.';
     // A Delete status bar's Undo while it shows (the Your status bars card).
     var BAR_UNDO = { v: null, t: null };
-    // What a screen brings, under Add a screen's cards: with graph styles, and on a watch with
-    // one graph (screen-presets.js WHAT A SCREEN BRINGS); Blank's line; under a picked template,
-    // what it is; under one of your graphs, why its length cannot be picked here.
-    var ADD_FINE = 'A screen with a forecast graph picks its graph next: one of yours or a template.'
-        + ' Your status bars keep what they show.';
+    // What a screen brings, under Add a screen's cards: with graph styles (a card with a graph of
+    // its own names its template under its name: screen-presets.js CARD GRAPHS), and on a watch
+    // with one graph (screen-presets.js WHAT A SCREEN BRINGS); Blank's line; under a picked
+    // template, what it is; under one of your graphs, why its length cannot be picked here.
+    var ADD_FINE = 'A card with a template’s name under it brings that template’s graph. For the other cards, you pick'
+        + ' the forecast graph next: one of yours or a template. Your status bars keep what they show.';
     var ADD_FINE_ONE_GRAPH = 'A screen brings its rows. Your graph and your status bars stay as they are.';
     var BLANK_LINE = 'The Watch bar and the clock. You add the rest.';
-    var TEMPLATE_FINE = 'A template’s graph becomes one of your graphs only when you edit it.';
+    var TEMPLATE_FINE = 'A template’s graph becomes one of your graphs only when you edit its lines, rain bars, or colors.';
+    // Under a picked card that sets something for every screen (screen-presets.js setsOf), while it
+    // changes yours: a Rain radar card's bars from the top (the radar is one graph for all screens).
+    var SETS_FINE = { radarBarFrom: 'The rain radar draws its bars from the top on all your screens.' };
     // Change layout (the owner's pick, 2026-11-10): its title, what its cards say first, and its
     // last button.
     var CHANGE_LAYOUT = 'Change layout';
     var RELAYOUT_FINE = 'The screen keeps its name and its place.';
     var USE_LAYOUT = 'Use this layout';
-    var YOUR_LENGTH = 'Your graph keeps its own length. Change it on the Graphs tab.';
+    // A screen's Forecast length (Pebble Time 2, docs/adr/0016: the owner's, 2026-12-07, "set the
+    // forecast length of the graph in the screen edit screen"): the forecast graph's row has it as a
+    // dropdown beside its size, which opens the row's picker on the lengths, each saying what it
+    // shows (the words the graph's dialog had for them); Add a screen picks it too.
+    var LENGTH_CAP = 'Forecast length';
+    var LENGTH_DESC = {
+        '12': 'The next 12 hours, in wider columns.',
+        '24': 'The next 24 hours.',
+        '48': 'As many hours as your weather provider\'s hourly forecast covers and the graph can fit, in narrow '
+            + 'columns. The number of hours depends on the provider and the graph\'s layout.',
+        '72': 'Today and the next 2 days, in 3-hour steps, each day named under it.',
+        '120': 'Today and the next 4 days, in 3-hour steps, each day named under it.'
+    };
     // aplite's Layout choice, its Watchface tab having no screens: the three calendars.
     var APLITE_LAYOUTS = [['Full calendar', 'fullCal'], ['Compact calendar', 'compactCal'], ['No calendar', 'noCal']];
 
@@ -518,8 +568,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The name a screen Add a screen adds takes (freeName tells it apart): Blank none (its place's),
-     * a layout's screen (screen-presets.js KINDS layouts: its card is named after its calendar) its
-     * template's or your graph's own name (Forecast for a graph still on its default name), the
+     * a kind's own screen name where it has one (screen-presets.js KINDS screen: "5-day forecast",
+     * "Radar + forecast"), a layout's screen (KINDS layouts: its card is named after its calendar)
+     * its template's or your graph's own name (Forecast for a graph still on its default name), the
      * others their kind's.
      * @param {Object} N Settings as stored.
      * @param {?Object} env Platform env.
@@ -530,6 +581,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function screenName(N, env, kind, look, k) {
         if (!kind.graph) { return ''; }
+        if (kind.screen) { return kind.screen; }
         if (!kind.layouts) { return kind.name; }
         if (look) { return PRESETS.template(look, env).label; }
         return (k >= 0 && GS.parse(N).names[k]) || kind.name;
@@ -537,37 +589,56 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * One screen Add a screen can add: a kind on a calendar and, for a screen with a forecast
-     * graph, the graph it draws (graphOfValue), as the screen it adds after the others, or, for
-     * Change layout (the owner's pick, 2026-11-10), in screen `into`'s place, keeping its name.
-     * A template's graph is a template graph at the length picked (graph-styles-page.js
-     * templateGraph: never one of the six, so no screen waits for a free graph; the screen it
-     * replaces lets its own go). `W` is the settings with it added, which its picture draws (the
-     * radar on where the screen shows it, as adding it turns it on; the modes the screens need
-     * with it: applyModes, so its picture draws the radar as the watch will).
+     * graph, the graph it draws (graphOfValue) at its Forecast length, as the screen it adds after
+     * the others, or, for Change layout (the owner's pick, 2026-11-10), in screen `into`'s place,
+     * keeping its name. A template's graph is a template graph at the length picked
+     * (graph-styles-page.js templateGraph: never one of the six, so no screen waits for a free
+     * graph; the screen it replaces lets its own go), which is the screen's length too; one of
+     * yours is at the length picked, 24 hours without (a graph newly put on a screen: screens.js
+     * NEW_LENGTH). A card with a graph of its own (screen-presets.js CARD GRAPHS) brings its
+     * template at its length, whatever graph and length are asked, with its own changes and its
+     * display values (screen-presets.js cardGraph). `W` is the settings with it added, which its
+     * picture draws (the radar on where the screen shows it, as adding it turns it on; what the
+     * card sets for every screen, as adding it sets it: screen-presets.js setsOf, a Rain radar
+     * card's bars from the top; the modes the screens need with it: applyModes, so its picture
+     * draws the radar as the watch will).
      * @param {Object} N Settings as stored (graph-styles-page.js asStored).
      * @param {?Object} env Platform env.
      * @param {Array<Array<Object>>} lists The screens.
      * @param {Object} kind A screen-presets.js KINDS entry.
      * @param {string} cal Its calendar: '' | '2' | '3' | screen-presets.js DENSE.
      * @param {?{k: number, look: string}} g Its forecast graph (graphOfValue); null for your first.
-     * @param {string} span A template's length ('12' | '24' | '48'); its own without.
+     * @param {string} span Its Forecast length (graph-styles.js LENGTHS): a template's own without
+     *   (or one its template does not offer: screen-presets.js spanOptions), 24 hours for yours.
      * @param {number} [into] The screen it takes the place of (Change layout); after the others
      *   without.
      * @returns {{id: string, kind: Object, name: string, look: string, cal: string, span: string,
      *   list: Array<Object>, graph: ?{k: number, values: Object}, k: number, W: Object, n: number}}
-     *   k: the graph its forecast graph draws (-1 for none); span: a template's length
+     *   k: the graph its forecast graph draws (-1 for none); span: its Forecast length ('' for no
+     *   forecast graph)
      */
     function addChoice(N, env, lists, kind, cal, g, span, into) {
         var n = into >= 0 ? into : lists.length, list = PRESETS.screenOf(kind, cal), at = M.idxOf(list, 'fc');
         // The screen it replaces names no graph any more, so its template's graph is free again.
         var base = N;
         if (n < lists.length) { base = Object.assign({}, N); base['viewStyle' + n] = '1'; }
-        var look = at >= 0 && g ? g.look : '', graph = look ? GSP.templateGraph(base, env, look, span) : null;
+        var look = at < 0 ? '' : kind.look || (g ? g.look : '');
+        var offered = look ? PRESETS.spanOptions(look, env, N).map(function (o) { return o[1]; }) : GS.LENGTHS;
+        var len = kind.len || (offered.indexOf(String(span || '')) !== -1 ? String(span) : look ? '' : M.NEW_LENGTH);
+        var graph = look ? GSP.templateGraph(base, env, look, len) : null;
+        // Its display (docs/adr/0017): a template's look's, else what the screen it replaces showed
+        // of its own; a screen added after the others has none of its own. A card with a graph of its
+        // own sets its values over it (screen-presets.js cardGraph).
+        var was = n < lists.length ? lists[n][M.idxOf(lists[n], 'fc')] : null;
+        if (at >= 0) { GD.onBlock(list[at], graph ? GD.ofValues(graph.values) : GD.ofBlock(was)); }
+        if (graph) { PRESETS.cardGraph(kind, graph.values, list[at]); }
         var k = at < 0 ? -1 : graph ? graph.k : g ? g.k : 0;
         if (k > 0) { list[at].style = GS.codeOf(k); }
+        if (at >= 0) { list[at].len = graph ? String(graph.values.forecastHours) : len; }
         var W = Object.assign({}, base);
         if (graph) { W.graphStyles = GS.withTemplate(W, graph.k, look, graph.values); }
         if (PRESETS.showsRadar(kind, cal)) { W.radarEnabled = true; }
+        Object.assign(W, PRESETS.setsOf(kind));
         ensureCustom(W, env);
         putScreen(W, n, list);
         applyModes(W, env);
@@ -575,14 +646,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var name = n < lists.length ? N['viewName' + n] || '' : screenName(N, env, kind, look, k);
         W['viewName' + n] = name;
         return { id: kind.id, kind: kind, name: name, look: look, cal: cal,
-            span: graph ? String(graph.values.forecastHours) : '', list: list, graph: graph, k: k, W: W, n: n };
+            span: at >= 0 ? list[at].len : '', list: list, graph: graph, k: k, W: W, n: n };
     }
 
     /**
-     * Add a screen's cards: each kind this watch can draw, the forecast screen once per calendar it
-     * can have (screen-presets.js cards; each fits every watch it is offered, with every calendar,
-     * test/page/layout/config-screen-presets.test.js), each as addChoice reads it with your first graph. None
-     * with three screens already, but for Change layout, which replaces one.
+     * Add a screen's cards: each kind this watch can draw, a layout's once per calendar it can have
+     * (screen-presets.js cards; each fits every watch it is offered, with every calendar,
+     * test/page/layout/config-screen-presets.test.js), each as addChoice reads it with your first
+     * graph, or with its own (screen-presets.js CARD GRAPHS). None with three screens already, but
+     * for Change layout, which replaces one.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {number} [into] The screen Change layout replaces; none without.
@@ -605,7 +677,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @param {string} id A kind's id.
      * @param {string} cal Its calendar ('' | '2' | '3' | screen-presets.js DENSE).
      * @param {string} [v] Its forecast graph (graphOfValue): your first without.
-     * @param {string} [span] A template's length; its own without.
+     * @param {string} [span] Its Forecast length (addChoice): a template's own, or 24 hours for
+     *   yours, without.
      * @param {number} [into] The screen Change layout replaces; none without.
      * @returns {?Object} addChoice's result, with `why`: why it cannot be added, its graph making
      *   more metrics than the watch shows ('' when it can)
@@ -615,9 +688,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var replace = into >= 0 && into < lists.length;
         if ((!replace && lists.length >= M.MAX_SCREENS) || !(kind && PRESETS.drawable(kind, env))) { return null; }
         var cals = PRESETS.calendars(kind, env);
-        if (cal && !cals.some(function (c) { return c[1] === cal; })) { return null; }
-        var g = kind.graph === 'fc' ? graphOfValue(N, env, v) : null;
-        if (kind.graph === 'fc' && !g) { return null; }
+        if ((cal || kind.cals) && !cals.some(function (c) { return c[1] === (cal || ''); })) { return null; }
+        var g = PRESETS.rolls(kind) ? graphOfValue(N, env, v) : null;
+        if (PRESETS.rolls(kind) && !g) { return null; }
         var c = addChoice(N, env, lists, kind, cal || '', g, span || '', replace ? into : -1);
         // The top screen always shows the clock (the watch keeps it).
         if (c.n === 0 && M.idxOf(c.list, 'clock') < 0) { return null; }
@@ -628,24 +701,29 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Add the screen a kind stands for after the others (addPreview): on its calendar, drawing
      * graph v where it has a forecast graph, a template's graph stored first (graph-styles.js
-     * TEMPLATE GRAPHS), the rain radar turned on where the screen shows it, the screen named after
-     * its graph or its kind (screenName, freeName). With `into` (Change layout, the owner's pick,
-     * 2026-11-10) it takes that screen's place instead, its name and place kept, and a template's
-     * graph only it drew goes (editScreens). Mutates S.
+     * TEMPLATE GRAPHS), the rain radar turned on where the screen shows it, what the card sets for
+     * every screen set once it is in (screen-presets.js setsOf: a Rain radar card's bars from the
+     * top), the screen named after its graph or its kind (screenName, freeName). With `into`
+     * (Change layout, the owner's pick, 2026-11-10) it takes that screen's place instead, its name
+     * and place kept, and a template's graph only it drew goes (editScreens). Mutates S.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {string} id A kind's id.
      * @param {string} [cal] Its calendar ('' | '2' | '3' | screen-presets.js DENSE); the Default
-     *   screen's without, for a kind that has one.
+     *   screen's without, for a kind that has one (its first where it cannot have the Default's).
      * @param {string} [v] Its forecast graph (graphOfValue): your first without.
-     * @param {string} [span] A template's length; its own without.
+     * @param {string} [span] Its Forecast length (addChoice): a template's own, or 24 hours for
+     *   yours, without.
      * @param {number} [into] The screen it replaces (Change layout); after the others without.
      * @returns {number} the new screen's slot, -1 for none (no room, it cannot be added, no such kind
      *   or graph)
      */
     function addChosen(S, env, id, cal, v, span, into) {
         var kind = PRESETS.byId(id);
-        if (cal === undefined && kind && PRESETS.calendars(kind).length) { cal = PRESETS.calOf(M.screensOf(S, env)[0]); }
+        if (cal === undefined && kind && PRESETS.calendars(kind).length) {
+            var own = PRESETS.calOf(M.screensOf(S, env)[0]), cals = PRESETS.calendars(kind, env).map(function (x) { return x[1]; });
+            cal = cals.indexOf(own) !== -1 ? own : cals[0];
+        }
         var c = addPreview(S, env, id, cal || '', v, span, into);
         if (!c || c.why) { return -1; }
         var replace = c.n < M.screensOf(S, env).length;
@@ -663,6 +741,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 S['viewAlign' + c.n] = 'clock';
                 return true;
             });
+            Object.assign(S, PRESETS.setsOf(kind));
             return c.n;
         }
         if (!insertScreen(S, c.n, M.copy(c.list), env)) {
@@ -670,6 +749,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             if (c.graph) { S.graphStyles = held; }
             return -1;
         }
+        Object.assign(S, PRESETS.setsOf(kind));
         S['viewName' + c.n] = c.name ? freeName(S, env, c.name, c.n) : '';
         return c.n;
     }
@@ -727,7 +807,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {boolean}
      */
     function fitsWatch(list, i, env) {
-        return M.fits(list, i, (env && env.platform) || '');
+        return M.fits(list, i, (env && env.platform) || '', UI.ctx ? UI.ctx.S : null);
     }
 
     // ── Your status bars (screens.js THE NAMES) ────────────────────────────
@@ -890,8 +970,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // mockup's 96 px): each graph ROLL_W px wide. The graphs ROLL_NEAR either side of the one
     // picked draw their pictures as it opens, the rest FILL_STEP at a time after it, nearest first,
     // FILL_GAP ms (a frame) apart (fillPictures); a tap's graph rolls to the middle for at most
-    // ROLL_MS, while the graphs it passes stay unpicked.
-    var ROLL_W = 156, ROLL_NEAR = 2, FILL_STEP = 3, FILL_GAP = 16, ROLL_MS = 700;
+    // ROLL_MS, while the graphs it passes stay unpicked. A roll the user scrolls picks its graph once
+    // it comes to rest: at the WebView's scrollend, else SETTLE_MS after its last scroll (onRollScroll).
+    var ROLL_W = 156, ROLL_NEAR = 2, FILL_STEP = 3, FILL_GAP = 16, ROLL_MS = 700, SETTLE_MS = 150;
+    // Add a screen's cards: the pictures of the first CARDS_NOW cards of a row draw as it opens, the
+    // others a moment later (addCards), FILL_STEP a frame.
+    var CARDS_NOW = 2;
     // The cards' and the editor's own look. Their lists, red arrows, folding chevrons, New rows,
     // Undo, notes, chips, Delete screen, the editor's header and the icons are the page's shared
     // parts (kit: config-ui/lib/ui.js, their look in shell.html); the editor's card is the
@@ -937,9 +1021,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // A bar's dialog's picture: the bar, large, where it shows under it.
         + '.bl-pin{display:grid;gap:8px}'
         + '.bl-pin .ui-d{text-align:center}'
+        // Daily summary's editor's picture: its screen a CSS pixel for each of the watch's (the
+        // picture's 12 px bezel aside), why it is too tall under it.
+        + '.ds-pin{display:grid;justify-items:center;gap:10px}'
+        + '.ds-pin .se-pic-card{width:224px;max-width:100%}'
+        + '.ds-pin .ui-note{justify-self:stretch}'
         // The editor: a full-screen view (the wizard's pattern) under a dialog's header.
         + '#screenEditor{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;display:flex;flex-direction:column;'
         + 'max-width:460px;margin:0 auto;background:var(--bg);color:var(--fg);font-family:Inter,system-ui,sans-serif}'
+        // While the editor is open (body.se-open), the page's own animations under it pause (the
+        // header's steam and bell, a spinner): unseen, they still repainted the page every frame,
+        // the main thread's largest load while Add a screen's rows were flung (ADR 0018).
+        + 'body.se-open>.topbar *,body.se-open>#scroll *,body.se-open>#tabs *{animation-play-state:paused!important}'
         + '#screenEditor .se-body{flex:1;min-height:0;overflow-y:auto;padding:4px 16px 28px;display:flex;flex-direction:column;gap:12px}'
         + '#screenEditor .se-body>*{flex:none}'
         + '#screenEditor .se-body>.card{margin:0}'
@@ -983,22 +1076,43 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.se-hint{border-top:1px solid var(--row-line)}'
         + '.se-adds{display:grid;gap:14px;padding:12px 14px 14px;border-top:1px solid var(--row-line)}'
         + '.se-add{display:grid;gap:7px}'
-        // Add a screen (the owner's, 2026-11-10: the layout first, then the graph): Blank across
-        // the top, its picture beside its name; then each heading over its cards, two a row, each
-        // its picture over its name. A card picked: its screen big, under it the roll of graphs
-        // (a strip scrolled sideways out to the body's edges, each graph's picture over its name,
-        // larger than the mockup's, the owner's ask; the one in the middle, under the red mark, on
-        // the picture, "Your graph" or "Template" under its name: it settles on one, scroll-snap),
-        // then the legend of what it draws, its Calendar or Forecast length (a segmented control),
-        // why it cannot be added and Add screen.
+        // Add a screen (the owner's, 2026-11-10: the layout first, then the graph; 11 Dec: the
+        // combinations, docs/adr/0018): Blank across the top, its picture beside its name; then
+        // each heading over its cards, a row of them that scrolls sideways out to the body's edges
+        // (a card 42 % of its width, so two and a bit of the next show and it reads as a row to
+        // scroll; it flings freely, with no snapping, see .sa-rail; its margins space them, as gap
+        // would, for the WebViews whose flex boxes drop gap), each its picture over its name. A card
+        // picked: its screen big, under it the roll of graphs (a strip scrolled sideways out to the
+        // body's edges, each graph's picture over its name, larger than the mockup's, the owner's
+        // ask; the one in the middle, under the red mark, on the picture, "Your graph" or
+        // "Template" under its name: it settles on one, scroll-snap), then the legend of what it
+        // draws, its Calendar or Forecast length (a segmented control), why it cannot be added and
+        // Add screen.
         + '.sa-group{display:grid;gap:8px;min-width:0}'
         + '.sa-group+.sa-group{margin-top:8px}'
         + '.sa-group>.ui-cap{padding:0 4px}'
-        + '.sa-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}'
+        // A row flings freely and rests where its fling ends (the owner, 11 Dec: "when i swipe and
+        // want to scroll quickly it always stops very fast"; ADR 0018). Chrome ends a fling in a
+        // scroll container that snaps on a short curve of its own, to the snap position it guesses
+        // from the fling's first frames (on Android each frame 0.9 of the last), often the next
+        // card or the one after; proximity snaps the same here, as a card is always within a third
+        // of the row's width. Its scroll-padding brings a card the keyboard focuses in 16px from
+        // the edge.
+        + '.sa-rail{display:flex;align-items:stretch;min-width:0;margin:0 -16px;padding:2px 0 6px 16px;overflow-x:auto;'
+        + 'overflow-y:hidden;scroll-padding:0 16px;-webkit-overflow-scrolling:touch;'
+        + 'scrollbar-width:none;overscroll-behavior-x:contain}'
+        + '.sa-rail::-webkit-scrollbar{display:none}'
+        + '.sa-rail::after{content:"";flex:0 0 16px}'
+        + '.sa-rail>.sa-card{flex:0 0 42%;min-width:128px;max-width:184px}'
+        + '.sa-rail>.sa-card+.sa-card{margin-left:10px}'
+        // A card contains its layout and paint: the WebView repaints the sheet as a row's fling
+        // comes to rest, and redraws a contained card from what it drew before, not its picture
+        // anew (ADR 0018: 6 to 7 times less paint as each fling ends). Its ring is its own
+        // box-shadow, which its containment doesn't clip.
         + '.sa-card{display:flex;flex-direction:column;gap:9px;min-width:0;margin:0;padding:10px;border:none;'
         + 'border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--card-line);color:var(--lbl);'
-        + 'text-align:left;font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}'
-        + '.sa-card.sa-wide{grid-column:1/-1;flex-direction:row;align-items:center;gap:14px}'
+        + 'text-align:left;font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none;contain:layout paint}'
+        + '.sa-card.sa-wide{flex-direction:row;align-items:center;gap:14px}'
         + '.sa-pic{display:block;width:100%;border-radius:9px;overflow:hidden;line-height:0;'
         + 'box-shadow:0 0 0 1px var(--card-line)}'
         + '.sa-wide .sa-pic{flex:none;width:76px}'
@@ -1194,27 +1308,32 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // ── The editor ──────────────────────────────────────────────────────────
 
     // The overlay's state: what it shows ('edit' a screen, or 'add': Add a screen), the slot,
-    // the row whose Rows or Size picker is open, the snap-back message, the drag in progress,
+    // the row whose picker is open and which one ('len' its Forecast length, else its Rows or
+    // Size), the snap-back message, the drag in progress,
     // the name's input while the title is being renamed; Add a screen's pick while it shows one (a
     // new one for each card picked: its kind, calendar, graph and length, addPick, and how far the
     // cards were scrolled down then, backToCards), the graph last picked while it is open (a
     // layout picked after another keeps it: backToCards), whether its cards and the picked
     // screen's places are drawn (renderAdd: once while it is open, as nothing under the overlay
-    // changes what they are drawn from), the pick those places were last set up for (a new one's
-    // graph is put in the roll's middle), the roll's graphs (drawRoll: drawn with the first screen
-    // picked that has a forecast graph, kept while it is open) and the roll's scroll (the time a
-    // tap's graph has to roll to the middle, the frame asked for).
+    // changes what they are drawn from) and that drawing (a token: the pictures fillPictures draws
+    // for it go into it alone), the pick those places were last set up for (a new one's graph is
+    // put in the roll's middle), the roll's graphs (drawRoll: drawn with the first screen picked
+    // that picks its forecast graph, kept while it is open) and the roll's scroll (the time a tap's
+    // graph has to roll to the middle, the frame asked for).
     // into: the screen Change layout replaces while Add a screen's cards show for it, -1 while they
     // add one.
-    var ED = { overlay: null, mode: 'edit', i: 0, sizeRow: -1, toast: { v: null, t: null }, drag: null, nameEl: null,
-        pick: null, graph: null, drawn: false, frame: null, items: null, roll: { timer: null, raf: 0 }, into: -1 };
+    var ED = { overlay: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null, nameEl: null,
+        pick: null, graph: null, drawn: false, drawing: null, frame: null, items: null, roll: { timer: null, settle: null }, into: -1 };
 
     /**
-     * A size as its dropdown and its picker read it: "2 rows", "Fill".
-     * @param {string} v The calendar's rows or a graph's size ('2' | '3' | '4' | 'fill').
+     * A size as its dropdown and its picker read it: "2 rows", "Fill", "5 days".
+     * @param {string} v The calendar's rows, a graph's size ('2' | '3' | '4' | 'fill') or Daily
+     *     summary's days ('3' | '5').
+     * @param {Object} [b] The row's block.
      * @returns {string}
      */
-    function sizeLabel(v) {
+    function sizeLabel(v, b) {
+        if (b && M.isDaily(b)) { return v + ' days'; }
         return v === 'fill' ? 'Fill' : v + ' rows';
     }
 
@@ -1243,32 +1362,89 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The option a row's Rows or Size picker sets: the calendar's rows, a graph's size.
+     * The option a row's Rows, Size or Days picker sets: the calendar's rows, a graph's size,
+     * Daily summary's days (on its row as on the forecast graph's its length, and in its editor
+     * too: the owner, 2026-12-07, "the daily summary should keep its drop down for the days").
      * @param {Object} b A block.
      * @returns {?{key: string, values: Array<string>, cap: string}} null for a row without one
      */
     function sizeOf(b) {
         if (b.k === 'cal') { return { key: 'rows', values: M.CAL_ROWS, cap: 'Rows' }; }
+        if (M.isDaily(b)) { return { key: 'days', values: M.DAILY_DAYS, cap: 'Days' }; }
         return M.isGraph(b) ? { key: 'size', values: M.GRAPH_SIZES, cap: 'Size' } : null;
     }
 
     /**
-     * The row whose Rows or Size picker is open (ED.sizeRow) on the screen being edited.
+     * The option the forecast graph's Forecast length picker sets (docs/adr/0016): on a watch with
+     * a length per screen (env.forecastSpan: Pebble Time 2) only.
+     * @param {Object} b A block.
+     * @param {?Object} env Platform env.
+     * @returns {?{key: string, values: Array<string>, cap: string}} null for another row or watch
+     */
+    function lengthOpt(b, env) {
+        return b.k === 'fc' && env && env.forecastSpan ? { key: 'len', values: GS.LENGTHS, cap: LENGTH_CAP } : null;
+    }
+
+    /**
+     * The Forecast length a screen's forecast graph draws: its own, else the one its graph stores
+     * (graph-styles-page.js blockLength, off the settings as stored).
+     * @param {Object} S Settings.
+     * @param {Object} b The forecast block.
+     * @returns {string} one of graph-styles.js LENGTHS
+     */
+    function lengthNow(S, b) {
+        return GSP.blockLength(GSP.asStored(S), b);
+    }
+
+    /**
+     * A Forecast length as its dropdown and its picker name it for the graph a block draws
+     * (forecast-span-hours.js spanLabel: the long span by the hours that graph shows, with the
+     * screen's own High and low: docs/adr/0017): "24 h", "66 h", "5 days".
+     * @param {Object} S Settings.
+     * @param {Object} b The forecast block.
+     * @param {string} v A length (graph-styles.js LENGTHS).
+     * @param {?Object} env Platform env.
+     * @returns {string}
+     */
+    function lengthLabel(S, b, v, env) {
+        var Sk = GS.atLength(GSP.styleSettings(S, blockStyle(b, GSP.asStored(S))), v);
+        return spanHours.spanLabel(env && env.graphStyles ? GD.over(Sk, GD.ofBlock(b)) : Sk, env);
+    }
+
+    /**
+     * The row whose picker is open (ED.sizeRow) on the screen being edited, with the option it
+     * sets (ED.sizeKey): its Rows or Size, or the forecast graph's Forecast length.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {?{list: Array<Object>, j: number, b: Object, opt: Object}} null when the row is
-     *   gone or picks no size
+     *   gone or has no such picker
      */
     function sizeRow(S, env) {
-        var list = M.screensOf(S || {}, env)[ED.i] || [], b = list[ED.sizeRow], opt = b ? sizeOf(b) : null;
+        var list = M.screensOf(S || {}, env)[ED.i] || [], b = list[ED.sizeRow];
+        var opt = !b ? null : ED.sizeKey === 'len' ? lengthOpt(b, env) : sizeOf(b);
         return opt ? { list: list, j: ED.sizeRow, b: b, opt: opt } : null;
     }
 
     /**
-     * The Rows and Size picker's options (options resolver 'screenRowSizeOptions'): the
-     * calendar's 2 or 3 rows, a graph's 2, 3 or 4 rows or Fill. A size the watch has no room
-     * for is greyed out, and so is the forecast graph's 2 rows (its high and low would overlap:
-     * screens.js), each saying why.
+     * The value a row's picker shows as picked: its rows or size, or the Forecast length its
+     * forecast graph draws (lengthNow: its own, else its graph's).
+     * @param {Object} S Settings.
+     * @param {{b: Object, opt: Object}} r sizeRow's result.
+     * @returns {string}
+     */
+    function pickedOf(S, r) {
+        return r.opt.key === 'len' ? lengthNow(S, r.b) : r.b[r.opt.key];
+    }
+
+    /**
+     * The row's picker's options (options resolver 'screenRowSizeOptions'): the calendar's 2 or 3
+     * rows, a graph's 2, 3 or 4 rows or Fill, or the forecast graph's Forecast lengths, each
+     * saying what it shows (LENGTH_DESC). A size the watch has no room for is greyed out, and so
+     * are the forecast graph's 2 rows (its high and low would overlap: screens.js), each saying
+     * why. So is a length that would make a screen that fits too tall, which none does in practice:
+     * a length never changes a screen's height (a days graph's weekdays stand where an hourly
+     * graph's hours do). On a screen too tall already every length can be picked: none makes it
+     * taller (as Daily summary's editor never greys out what makes it no taller).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {Array} [label, value, meta]
@@ -1276,33 +1452,37 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function sizeOptions(S, env) {
         var r = sizeRow(S, env);
         if (!r) { return []; }
+        var now = pickedOf(S, r), len = r.opt.key === 'len', tall = len && !fitsWatch(r.list, ED.i, env);
         return r.opt.values.map(function (v) {
-            var why = v === r.b[r.opt.key] ? ''
-                : r.b.k === 'fc' && v === '2' ? FC_TOO_SMALL
+            var why = v === now || tall ? ''
+                : r.b.k === 'fc' && r.opt.key === 'size' && v === '2' ? FC_TOO_SMALL
+                : r.opt.key === 'days' ? (dailyRoom(S, env, 'days', v) ? '' : NO_ROOM)
                 : !fitsWatch(M.setOption(r.list, r.j, r.opt.key, v), ED.i, env) ? NO_ROOM : '';
-            return [sizeLabel(v), v, why ? { desc: why, disabled: true } : v === 'fill' ? { desc: FILL } : {}];
+            return [len ? lengthLabel(S, r.b, v, env) : sizeLabel(v, r.b), v, why ? { desc: why, disabled: true }
+                : len ? { desc: LENGTH_DESC[v] } : v === 'fill' ? { desc: FILL } : {}];
         });
     }
 
     /**
-     * The Rows and Size picker's title (display resolver 'screenRowSizeTitle'): "Calendar rows",
-     * "Forecast graph size".
+     * The row's picker's title (display resolver 'screenRowSizeTitle'): "Calendar rows",
+     * "Forecast graph size", "Forecast length".
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {string} '' with no row (the select's own label stands)
      */
     function sizeTitle(S, env) {
         var r = sizeRow(S, env);
-        return r ? M.blockName(r.b, S) + ' ' + r.opt.cap.toLowerCase() : '';
+        if (!r) { return ''; }
+        return r.opt.key === 'len' ? LENGTH_CAP : M.blockName(r.b, S) + ' ' + r.opt.cap.toLowerCase();
     }
 
     /**
-     * A Rows or Size pick (onChange 'screenRowSizePicked'): the row takes it (screens.js
-     * setOption: a graph set to Fill turns a filling other into 3 rows). A greyed-out size is
-     * never taken.
+     * A pick in the row's picker (onChange 'screenRowSizePicked'): the row takes it (screens.js
+     * setOption: a graph set to Fill turns a filling other into 3 rows; a Forecast length is the
+     * screen's own from then on). A greyed-out option, and the one the row has, are never taken.
      * @param {Object} S Settings.
      * @param {*} oldValue The pick before.
-     * @param {string} value The size picked.
+     * @param {string} value The option picked.
      * @param {?Object} env Platform env.
      * @returns {void}
      */
@@ -1310,8 +1490,306 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!ED.overlay) { return; }
         var r = sizeRow(S, env), v = String(value || '');
         var ok = sizeOptions(S, env).some(function (o) { return o[1] === v && !o[2].disabled; });
-        if (!r || !ok || r.b[r.opt.key] === v) { return; }
+        if (!r || !ok || pickedOf(S, r) === v) { return; }
         writeScreen(S, ED.i, M.setOption(r.list, r.j, r.opt.key, v), env);
+    }
+
+    // ── Daily summary's editor (the owner's ask, 2026-12-07) ────────────────
+    //
+    // Its Edit opens a dialog over the screen editor (custom-layout-schema.js dailySection): the
+    // screen's picture pinned on top, live, then the screen's Days (5 or 3), Weather icons,
+    // Weekdays and Bold values, page-only rows that land on the screen's Daily summary row
+    // (screens.js setOption) as each changes, so the picture, the editor and Save see them at
+    // once. What the watch has no room for is greyed out, as in the Rows and Size picker: 5 days,
+    // Weather icons, Weekdays or Bold values turned on where they would make the screen too tall
+    // (Bold values counts the room for each high over its low beside the icon: at 3 days with the
+    // icons, 52 px of 38), each saying why. What makes Daily summary shorter never is: it is how
+    // to make room. Its × puts back what it changed (the dialog's own snapshot).
+
+    /**
+     * Open Daily summary's editor for the screen in ED.i: its page-only rows set from the row
+     * first, then the dialog over the editor, its kicker the screen's name.
+     * @param {Object} S Settings.
+     * @param {Object} b The screen's Daily summary block.
+     * @returns {void}
+     */
+    function openDaily(S, b) {
+        if (!UI.ctx || !UI.ctx.openDialog) { return; }
+        S[DAILY_ED.days] = b.days === '3' ? '3' : '5';
+        S[DAILY_ED.icons] = b.icons !== false;
+        S[DAILY_ED.wd] = b.wd !== false;
+        S[DAILY_ED.bold] = b.bold === true;
+        UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, overlay: true });
+    }
+
+    /**
+     * The screen in ED.i and its Daily summary row.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {?{list: Array<Object>, j: number, b: Object}} null without one
+     */
+    function dailyRow(S, env) {
+        var list = M.screensOf(S || {}, env)[ED.i] || [], j = M.idxOf(list, 'daily');
+        return j >= 0 ? { list: list, j: j, b: list[j] } : null;
+    }
+
+    /**
+     * Whether the watch has room for the screen's Daily summary row's option: it changes
+     * nothing, makes Daily summary shorter (3 days, Weather icons, Weekdays or Bold values off: how
+     * to make room, so never refused), or leaves the screen fitting the watch.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {string} key 'days' | 'icons' | 'wd' | 'bold'
+     * @param {(string|boolean)} value Its new value.
+     * @returns {boolean} false with no row
+     */
+    function dailyRoom(S, env, key, value) {
+        var r = dailyRow(S, env);
+        if (!r) { return false; }
+        var shorter = key === 'days' ? value === '3' : value === false;
+        return r.b[key] === value || shorter || fitsWatch(M.setOption(r.list, r.j, key, value), ED.i, env);
+    }
+
+    /**
+     * The Days row's options (options resolver 'dailyDaysOptions'): 5 days and 3 days, a count the
+     * watch has no room for greyed out, saying why.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {Array} [label, value, meta]
+     */
+    function dailyDaysOptions(S, env) {
+        return M.DAILY_DAYS.map(function (v) {
+            var label = v + ' days';
+            return dailyRoom(S, env, 'days', v) ? [label, v, {}] : [label, v, { desc: NO_ROOM, disabled: true }];
+        });
+    }
+
+    /**
+     * A row turned on that the watch has no room for (when resolver 'dailyNoRoom', args.key 'icons',
+     * 'wd' or 'bold'): the toggle is greyed out while it is off.
+     * @param {Object} S Settings (the dialog's evaluation context).
+     * @param {?Object} env Platform env.
+     * @param {{key: string}} args The row's option.
+     * @returns {boolean}
+     */
+    function dailyNoRoom(S, env, args) {
+        var r = dailyRow(S, env);
+        return Boolean(r) && r.b[args.key] === false && !dailyRoom(S, env, args.key, true);
+    }
+
+    /**
+     * Why a row is greyed out (hint resolver 'dailyNoRoomHint'): "Too tall for the watch" while
+     * dailyNoRoom holds, else none.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {{key: string}} args The row's option.
+     * @returns {(string|undefined)}
+     */
+    function dailyNoRoomHint(S, env, args) {
+        return dailyNoRoom(S, env, args) ? esc(NO_ROOM) : undefined;
+    }
+
+    /**
+     * A change in Daily summary's editor (onChange 'dailyPicked', args.key 'days', 'icons', 'wd' or
+     * 'bold'): the screen's row takes it, unless the watch has no room for it (its row then reads
+     * the row's own value again).
+     * @param {Object} S Settings.
+     * @param {*} oldValue The value before.
+     * @param {(string|boolean)} value The value picked.
+     * @param {?Object} env Platform env.
+     * @param {string} key The page-only row's key.
+     * @param {{key: string}} args The row's option.
+     * @returns {void}
+     */
+    function dailyPicked(S, oldValue, value, env, key, args) {
+        var r = dailyRow(S, env), opt = args && args.key;
+        if (!r || !opt) { return; }
+        var v = opt === 'days' ? (String(value) === '3' ? '3' : '5') : Boolean(value);
+        if (!dailyRoom(S, env, opt, v)) { S[key] = r.b[opt]; return; }
+        if (r.b[opt] !== v) { writeScreen(S, ED.i, M.setOption(r.list, r.j, opt, v), env); }
+    }
+
+    /**
+     * Daily summary's editor's picture (block 'dailyPicture', pinned above it): the screen in
+     * ED.i as the watch draws it, at the watch's own size, and under it why it is too tall, as the
+     * screen editor says it.
+     * @param {Object} S Live settings.
+     * @param {?Object} env Platform env.
+     * @param {?Object} userData Page userData (the palette).
+     * @param {{sheet: string}} [opts] The dialog it is pinned above.
+     * @returns {string} HTML ('' outside Daily summary's editor)
+     */
+    function dailyDialogPicture(S, env, userData, opts) {
+        return opts && opts.sheet === DAILY_SHEET ? sheetPicture(S, env, userData, 'ds') : '';
+    }
+
+    /**
+     * The picture a dialog over the screen editor pins (Daily summary's editor, the forecast
+     * graph's sheet): the screen in ED.i as the watch draws it, at the watch's own size, and under
+     * it why it is too tall, as the screen editor says it.
+     * @param {Object} S Live settings.
+     * @param {?Object} env Platform env.
+     * @param {?Object} userData Page userData (the palette).
+     * @param {string} tag What its graphs' ids start with, unique on the page.
+     * @returns {string} HTML
+     */
+    function sheetPicture(S, env, userData, tag) {
+        var St = S || {}, cycle = VC.screensCycle(St, env), list = M.screensOf(St, env, cycle)[ED.i] || [];
+        ensureStyle();
+        return '<div class="ds-pin"><span class="se-pic-card" role="img" aria-label="'
+            + esc(M.nameOf(St, ED.i) + ': ' + contents(list, St)) + '">'
+            + screenPicture(St, ED.i, env, userData, tag + ED.i + '-', cycle).svg + '</span>'
+            + (fitsWatch(list, ED.i, env) ? '' : kit.note(TOO_TALL)) + '</div>';
+    }
+
+    // ── The forecast graph's sheet (Pebble Time 2, docs/adr/0017) ──────────
+    // The forecast graph row's Edit opens a sheet over the screen editor (custom-layout-schema.js
+    // graphSection; the owner's asks of 2026-12-11: "an option to edit the moved out options per
+    // screen per graph.. like we do for the daily summary"): the screen's picture pinned on top,
+    // live, then the screen's High and low (its options by the screen's own length: no On axis at
+    // 3 or 5 days, ADR 0014), Grid lines, Grid line values (beside High and low On axis Right and
+    // Off alone: forecast-axis.js BESIDE THE AXIS) and Day / night shading, page-only rows
+    // that land on the screen's forecast block (screens.js setOption, by the graph's keys:
+    // graph-display.js) as each changes, so the picture, the editor and Save see them at once and a
+    // value changed becomes the screen's own (On axis picked takes Grid line values Right with it in
+    // place of Left, Both or Auto: graphPicked); under More options the scale every screen shares;
+    // then Edit graph, the graph's dialog over the sheet as the screen shows the graph (its lines,
+    // rain bars and colors), a template's graph made one of yours first. Its × puts back what it
+    // and the graph's dialog changed (the dialog's own snapshot).
+
+    /**
+     * Open the forecast graph's sheet for the screen in ED.i: its page-only rows set from what the
+     * screen's forecast graph shows first (graph-styles-page.js blockDisplay), then the dialog over
+     * the editor, its kicker the screen's name.
+     * @param {Object} S Settings.
+     * @param {Object} b The screen's forecast block.
+     * @returns {void}
+     */
+    function openGraphSheet(S, b) {
+        if (!UI.ctx || !UI.ctx.openDialog) { return; }
+        var shown = GSP.blockDisplay(S, b);
+        Object.keys(GRAPH_ED).forEach(function (key) { S[GRAPH_ED[key]] = shown[key]; });
+        UI.ctx.openDialog(GRAPH_SHEET, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, overlay: true });
+    }
+
+    /**
+     * The screen in ED.i and its forecast graph's row.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {?{list: Array<Object>, j: number, b: Object}} null without one
+     */
+    function graphRow(S, env) {
+        var list = M.screensOf(S || {}, env)[ED.i] || [], j = M.idxOf(list, 'fc');
+        return j >= 0 ? { list: list, j: j, b: list[j] } : null;
+    }
+
+    /**
+     * The settings the forecast graph of the screen in ED.i draws (graph-styles-page.js
+     * screenSettings: its graph at its length, its own display over it), which the sheet's rows
+     * read (forecast-hints.js, args.screen).
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {Object}
+     */
+    function graphSheetSettings(S, env) {
+        var St = S || {};
+        return GSP.screenSettings(St, env, VC.screensCycle(St, env)[ED.i]);
+    }
+
+    /**
+     * A change in the sheet (onChange 'screenGraphPicked', args.key a graph key: graph-display.js
+     * KEYS): the screen's forecast block takes it as its own. High and low picked On axis takes Grid
+     * line values Right with it where the screen read Left, Both or Auto, its own or its graph's
+     * (graph-display.js axisPicked; the owner's, 2026-12-11), so what it stores is the side the
+     * sheet shows, and the sheet's row follows.
+     * @param {Object} S Settings.
+     * @param {*} oldValue The value before.
+     * @param {(string|boolean)} value The value picked.
+     * @param {?Object} env Platform env.
+     * @param {string} key The page-only row's key.
+     * @param {{key: string}} args The graph key it sets.
+     * @returns {void}
+     */
+    function graphPicked(S, oldValue, value, env, key, args) {
+        var r = graphRow(S, env), opt = args && args.key;
+        var d = VC.GRAPH_DISPLAY.filter(function (x) { return x.key === opt; })[0];
+        if (!r || !d) { return; }
+        var v = typeof d.values[0] === 'boolean' ? Boolean(value) : String(value);
+        if (d.values.indexOf(v) === -1 || r.b[opt] === v) { return; }
+        var next = M.setOption(r.list, r.j, opt, v);
+        if (opt === forecastAxis.KEYS.numbers) {
+            var Sk = graphSheetSettings(S, env), own = GD.axisPicked(GD.ofBlock(next[r.j]), Sk, env);
+            GD.onBlock(next[r.j], own);
+            S[GRAPH_ED[forecastAxis.KEYS.gridValues]] = forecastAxis.gridChoice(GD.over(Sk, own));
+        }
+        writeScreen(S, ED.i, next, env);
+    }
+
+    /**
+     * The sheet's picture (block 'screenGraphPicture', pinned above it): sheetPicture.
+     * @param {Object} S Live settings.
+     * @param {?Object} env Platform env.
+     * @param {?Object} userData Page userData (the palette).
+     * @param {{sheet: string}} [opts] The dialog it is pinned above.
+     * @returns {string} HTML ('' outside the sheet)
+     */
+    function graphDialogPicture(S, env, userData, opts) {
+        return opts && opts.sheet === GRAPH_SHEET ? sheetPicture(S, env, userData, 'gs') : '';
+    }
+
+    /**
+     * The tail of a row every screen shares (hint resolver 'screenGraphShared': the scale in the
+     * sheet), while there are several screens.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {string}
+     */
+    function graphShared(S, env) {
+        return hasScreens(env) && M.screensOf(S || {}, env).length > 1 ? SHARED_BY_SCREENS : '';
+    }
+
+    /**
+     * Edit graph's line (hint resolver 'screenGraphEditHint'): what the graph's dialog changes; for
+     * a template's graph that editing makes it one of yours, or, with no room for another graph,
+     * why it can't.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {string}
+     */
+    function graphEditHint(S, env) {
+        var r = graphRow(S, env);
+        if (!r || templateOf(S, env, r.list) < 0) { return esc(EDIT_GRAPH); }
+        return esc(GS.freeSlot(GSP.asStored(S)) < 0 ? NO_GRAPH_ROOM : EDIT_TEMPLATE);
+    }
+
+    /**
+     * Whether the screen's graph draws a feels-like or dew point line (when resolver
+     * 'screenGraphTempLine': the scale row's gate, forecast-axis.js tempAxisLineDrawn).
+     * @param {Object} S Settings (the show-when context).
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function graphTempLine(S, env) {
+        return forecastAxis.tempAxisLineDrawn(graphSheetSettings(S, env), env);
+    }
+
+    /**
+     * Edit graph (action 'screenGraphEditGraph'): the graph the screen in ED.i draws, its dialog
+     * over the sheet, drawing it as the screen shows it (its length and its own display:
+     * graph-styles-page.js openGraph's nested). A template's graph is made one of yours first (the
+     * owner's, 2026-11-10: a template's graph counts toward the six once it is edited), unless
+     * there is no room for another (the row says so: graphEditHint).
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {void}
+     */
+    function editGraphHere(S, env) {
+        var r = graphRow(S, env);
+        if (!r) { return; }
+        var len = lengthNow(S, r.b), own = GD.ofBlock(r.b), t = templateOf(S, env, r.list);
+        var k = t >= 0 ? GSP.adoptTemplate(S, t) : blockStyle(r.b, S);
+        if (k < 0) { return; }
+        GSP.openGraph(S, k, false, { nested: true, length: len, display: own });
     }
 
     /**
@@ -1343,13 +1821,16 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * One row of the list (the owner's picks, 2026-11-09): its ≡, its name, the calendar's rows
-     * or a graph's size as a dropdown that opens its picker, a status bar's Edit (the Watch
-     * bar's too), which opens the bar's dialog over the editor (the owner's pick, 2026-11-10),
-     * the forecast graph's Edit after its size, which opens the graph's dialog over the editor
-     * (the owner's ask, 2026-11-10; a template's graph is made yours first: adoptHere), and its
-     * ✕. Which bar or graph a row is was picked by its Add chip. The ≡ drags the row, and the
-     * arrow keys move it while it has the focus. The Watch bar's row does not move; the Default
-     * screen's Clock has no ✕.
+     * or a graph's size as a dropdown that opens its picker, before a forecast graph's size its
+     * Forecast length the same way (Pebble Time 2, the owner's ask, 2026-12-07: docs/adr/0016),
+     * a status bar's Edit (the Watch bar's too), which opens the bar's dialog over the editor
+     * (the owner's pick, 2026-11-10), the forecast graph's Edit after its size, which opens its
+     * sheet over the editor on the Pebble Time 2 (the owner's ask, 2026-12-11: openGraphSheet, a
+     * template's graph made yours by its Edit graph: editGraphHere), elsewhere the graph's dialog
+     * (the owner's ask, 2026-11-10), Daily summary's Edit, which opens its editor over the editor
+     * (the owner's ask, 2026-12-07: openDaily), and its ✕. Which bar or graph a row is was picked by its Add chip. The ≡
+     * drags the row, and the arrow keys move it while it has the focus. The Watch bar's row does
+     * not move; the Default screen's Clock has no ✕.
      * @param {Array<Object>} list The screen.
      * @param {number} j The row.
      * @param {Object} S Settings.
@@ -1359,17 +1840,26 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function rowHtml(list, j, S, env) {
         var b = list[j], fixed = !moves(b), keepClock = ED.i === 0 && b.k === 'clock';
         var name = rowName(b, S, env), size = sizeOf(b), ctl = '';
+        if (lengthOpt(b, env)) {
+            var span = lengthLabel(S, b, lengthNow(S, b), env);
+            ctl = kit.dropdown(span, { 'data-se': 'len', 'data-j': j, 'aria-haspopup': 'dialog',
+                'aria-label': LENGTH_CAP + ': ' + span });
+        }
         if (size) {
-            var shown = sizeLabel(b[size.key]);
-            ctl = kit.dropdown(shown, { 'data-se': 'size', 'data-j': j, 'aria-haspopup': 'dialog',
+            var shown = sizeLabel(b[size.key], b);
+            ctl += kit.dropdown(shown, { 'data-se': 'size', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': size.cap + ': ' + shown });
         } else if (M.barOfBlock(b)) {
             ctl = kit.editButton('Edit', { 'data-se': 'editbar', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': 'Edit ' + name });
         }
+        if (M.isDaily(b)) {
+            ctl += kit.editButton('Edit', { 'data-se': 'editdaily', 'data-j': j, 'aria-haspopup': 'dialog',
+                'aria-label': 'Edit ' + name });
+        }
         var template = b.k === 'fc' && templateOf(S, env, list) >= 0;
         if (b.k === 'fc') {
-            ctl += kit.editButton('Edit', { 'data-se': template ? 'adopt' : 'editgraph', 'data-j': j,
+            ctl += kit.editButton('Edit', { 'data-se': 'editgraph', 'data-j': j,
                 'aria-haspopup': 'dialog', 'aria-label': 'Edit ' + name });
         }
         var h = '<div class="se-row" role="listitem" data-j="' + j + '">';
@@ -1385,7 +1875,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             h += '<div class="se-sub se-off"><span>' + RADAR_OFF + '</span>'
                 + '<button type="button" class="se-link" data-se="radaron">Turn on</button></div>';
         }
-        // A template's graph (Add a screen's): what that means; its Edit makes it yours.
+        // A template's graph (Add a screen's): what that means; its sheet's Edit graph makes it yours.
         if (template) {
             h += '<div class="se-sub se-off"><span>' + esc(TEMPLATE_NOTE) + '</span></div>';
         }
@@ -1430,14 +1920,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The screen with its forecast graph drawing graph g instead (a Switch graph chip): the row
-     * keeps its place and its size.
+     * keeps its place, its size, the Forecast length it draws and the display it shows (lengthNow,
+     * graph-styles-page.js blockDisplay: the screen's own from then on, as one stored before the
+     * length and the display were the screen's read them off the graph it drew; docs/adr/0016,
+     * 0017).
      * @param {Array<Object>} list A screen with a forecast graph.
      * @param {number} g A graph (a style index; the first is no field of the block).
+     * @param {string} len The Forecast length its forecast graph draws now.
+     * @param {Object} display What its forecast graph shows now, by the graph's keys.
      * @returns {Array<Object>} the new screen
      */
-    function switchedTo(list, g) {
+    function switchedTo(list, g, len, display) {
         var next = M.copy(list), fc = next[M.idxOf(next, 'fc')];
         if (g > 0) { fc.style = GS.codeOf(g); } else { delete fc.style; }
+        fc.len = len;
+        GD.onBlock(fc, display);
         return next;
     }
 
@@ -1452,17 +1949,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @param {?Object} env Platform env.
      * @param {number} i View slot.
      * @param {Array<Object>} list The screen.
-     * @returns {Array<{se: string, k: string, g: number, label: string, off: boolean, W: Object}>}
+     * @returns {Array<{se: string, k: string, g: number, label: string, off: boolean, W: Object,
+     *   next: Array<Object>}>} next: the screen with it in place (switchedTo)
      */
     function switchOffers(S, env, i, list) {
         var at = M.idxOf(list, 'fc');
         if (at < 0 || !(manyGraphs(S, env) || templateOf(S, env, list) >= 0)) { return []; }
-        var N = GSP.asStored(S), now = GSP.drawnBy(N, list[at]);
+        var N = GSP.asStored(S), now = GSP.drawnBy(N, list[at]), len = GSP.blockLength(N, list[at]);
+        var shown = GSP.blockDisplay(N, list[at]);
         return GSP.existing(N).filter(function (g) { return g !== now; }).map(function (g) {
-            var W = Object.assign({}, N);
+            var W = Object.assign({}, N), next = switchedTo(list, g, len, shown);
             ensureCustom(W, env);
-            putScreen(W, i, switchedTo(list, g));
-            return { se: 'switch', k: 'fc', g: g, label: GS.name(N, g), off: GSP.screenOverflows(W, env, i, g), W: W };
+            putScreen(W, i, next);
+            return { se: 'switch', k: 'fc', g: g, label: GS.name(N, g), off: GSP.screenOverflows(W, env, i, g), W: W,
+                next: next };
         });
     }
 
@@ -1489,26 +1989,78 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
+     * The screen with Daily summary added (screens.js add): with 5 days, or with 3 where only 3
+     * fit, and with the screen's Bold values off where only that fits (3 days bold count the room
+     * for each high over its low beside the icon); on a screen with the Calendar where none fits
+     * beside it, without the Calendar, at the days that fit there (the owner's pick, 2026-12-07:
+     * the chip shows anyway, and a tap removes the Calendar to make room).
+     * @param {Array<Object>} list The screen.
+     * @param {number} i View slot.
+     * @param {?Object} env Platform env.
+     * @returns {?{next: Array<Object>, cal: boolean}} cal: the Calendar removed; null where it
+     *   fits neither way
+     */
+    function dailyAdded(list, i, env) {
+        var at = M.idxOf(list, 'cal'), bases = at >= 0 ? [list, M.remove(list, at)] : [list];
+        for (var t = 0; t < bases.length; t++) {
+            var next = M.add(bases[t], 'daily'), j = M.idxOf(next, 'daily');
+            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'days', '3'); }
+            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'bold', false); }
+            if (fitsWatch(next, i, env)) { return { next: next, cal: t > 0 }; }
+        }
+        return null;
+    }
+
+    /**
+     * Each screen's Daily summary Bold values, stored at the page's first visit (onLoad): a screen
+     * that has none takes the Bold values switch as it is stored (view-cycle.js dailyBoldOf, as the
+     * phone reads it until then), so a summary that was bold stays bold, and from then on the
+     * switch no longer moves it: a summary's Bold values is its own, in its editor (the owner, 7
+     * Dec). A known Pebble Time 2 only (env.graphStyles), the one watch that draws Daily summary.
+     * @param {{env: ?Object, get: function(string): *, set: function(string, *)}} ctx The load
+     *   hook's context.
+     * @returns {void}
+     */
+    function keepDailyBold(ctx) {
+        if (!(ctx.env && ctx.env.graphStyles)) { return; }
+        var S = {};
+        S[VC.BOLD_VALUES_KEY] = ctx.get(VC.BOLD_VALUES_KEY);
+        for (var i = 0; i < NAMES.length; i++) {
+            var key = VC.DAILY_KEYS.bold + i;
+            if (typeof ctx.get(key) !== 'boolean') { ctx.set(key, VC.dailyBoldOf(S, i)); }
+        }
+    }
+
+    /**
      * What the editor's Add groups offer screen i (the owner's ask, 2026-11-09: a chip for each
      * thing, no pickers): every row the screen can take and the watch has room for (screens.js
      * addable, fitsWatch), in their order, each status bar by its name; New status bar after the
      * bars while it can make one for the screen (Pebble Time 2); with several graphs a chip per
      * graph in the forecast graph's place (graphOffers), or, while the screen has its forecast
-     * graph, a chip per graph to switch it to (switchOffers). The chips are drawn from it, each in
-     * its group (addGroupOf), and a tap is taken only when it matches one.
+     * graph, a chip per graph to switch it to (switchOffers). Daily summary comes as dailyAdded
+     * makes it: on a screen with the Calendar it can take the Calendar's place (cal). The chips are
+     * drawn from it, each in its group (addGroupOf), and a tap is taken only when it matches one.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {number} i View slot.
      * @param {Array<Object>} list The screen.
      * @returns {Array<{se: string, label: string, off: boolean, k: (string|undefined), g: (number|undefined),
-     *   W: (Object|undefined)}>} W: a graph chip's settings with it added (graphOffers)
+     *   W: (Object|undefined), next: (Array<Object>|undefined), cal: (boolean|undefined)}>} W: a
+     *   graph chip's settings with it added (graphOffers); next: the screen a row's chip makes;
+     *   cal: Daily summary's chip removes the Calendar
      */
     function addOffers(S, env, i, list) {
         var out = [];
         M.addable(list, env, S).forEach(function (k) {
-            if (!fitsWatch(M.add(list, k), i, env)) { return; }
+            if (k === 'daily') {
+                var d = dailyAdded(list, i, env);
+                if (d) { out.push({ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false, next: d.next, cal: d.cal }); }
+                return;
+            }
+            var next = M.add(list, k);
+            if (!fitsWatch(next, i, env)) { return; }
             var graphs = k === 'fc' ? graphOffers(S, env, i, list) : null;
-            out = out.concat(graphs || [{ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false }]);
+            out = out.concat(graphs || [{ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false, next: next }]);
         });
         var free = M.newBarFor(list, S, env);
         if (free && fitsWatch(M.add(list, M.KIND_OF_BAR[free]), i, env)) {
@@ -1519,8 +2071,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The Add groups under the rows (ADD_GROUPS), each with its caption over a chip per offer
-     * (addOffers). A greyed-out graph's chip still takes a tap, which says why (addTap): the
-     * owner's, 2026-11-09, the Graphs tab explains the limit in full.
+     * (addOffers), and under the chips what a tap does where it does more than add: Daily
+     * summary's taking the Calendar's place. A greyed-out graph's chip still takes a tap, which
+     * says why (addTap): the owner's, 2026-11-09, the Graphs tab explains the limit in full.
      * @param {Array<Object>} offers What the groups offer.
      * @returns {string} HTML ('' when they offer nothing)
      */
@@ -1533,8 +2086,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 return kit.chip(o.label, { 'data-se': o.se, 'data-k': o.k, 'data-g': o.g },
                     { icon: o.se === 'switch' ? 'swap' : 'plus', dim: o.off });
             }).join('');
+            var cal = mine.some(function (o) { return o.cal; });
             return '<div class="se-add" role="group" aria-labelledby="seAdd-' + grp.id + '"><span class="ui-cap" id="seAdd-'
-                + grp.id + '">' + esc(cap) + '</span><div class="ui-chips">' + chips + '</div></div>';
+                + grp.id + '">' + esc(cap) + '</span><div class="ui-chips">' + chips + '</div>'
+                + (cal ? '<span class="ui-d">' + esc(DAILY_FOR_CAL) + '</span>' : '') + '</div>';
         }).join('');
         return groups ? '<div class="se-adds">' + groups + '</div>' : '';
     }
@@ -1573,10 +2128,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Add a screen's body, in two layers drawn once while it is open: its cards (addCards) and,
      * over them while a screen is picked, that screen's places (pickFrame), which renderPick fills
      * at each change; the cards hidden under it, so ‹ shows them again as they were. The roll of
-     * graphs is drawn with the first screen picked that has a forecast graph (drawRoll) and kept,
-     * hidden under a screen without one; a screen picked anew has its graph put in the roll's
-     * middle, where the roll has it marked already: the last pick's, which a new one starts on
-     * (ED.graph).
+     * graphs is drawn with the first screen picked that picks its forecast graph (drawRoll;
+     * screen-presets.js rolls) and kept, hidden under a screen without one or with a graph of its
+     * own; a screen picked anew has its graph put in the roll's middle, where the roll has it marked
+     * already: the last pick's, which a new one starts on (ED.graph).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Object} [userData] Page userData (the palette).
@@ -1584,17 +2139,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function renderAdd(S, env, userData) {
         if (!ED.drawn) {
+            ED.drawing = {};
             ED.overlay.querySelector('[data-se-body]').innerHTML = '<div data-sa-cards>' + addCards(S, env, userData)
                 + '</div><div data-sa-pick>' + pickFrame() + '</div>';
             ED.drawn = true;
             var reel = ED.overlay.querySelector('[data-sa-roll]');
-            if (reel.addEventListener) { reel.addEventListener('scroll', onRollScroll); }
+            if (reel.addEventListener) {
+                reel.addEventListener('scroll', function () { onRollScroll(reel); });
+                reel.addEventListener('scrollend', onRollRest);
+            }
         }
         var pick = ED.pick;
         ED.overlay.querySelector('[data-sa-cards]').style.display = pick ? 'none' : '';
         ED.overlay.querySelector('[data-sa-pick]').style.display = pick ? '' : 'none';
         if (!pick) { return; }
-        var fc = PRESETS.byId(pick.id).graph === 'fc';
+        var fc = PRESETS.rolls(PRESETS.byId(pick.id));
         if (fc && !ED.items) { ED.items = drawRoll(S, env, userData); }
         var rolls = fc && ED.items.length > 0;
         ED.overlay.querySelector('[data-sa-rollwrap]').style.display = rolls ? '' : 'none';
@@ -1607,62 +2166,81 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Add a screen's cards (the owner's, 2026-11-10: the layout first, then its graph; Blank still
-     * the first): Blank across the top, then two a row under each heading (screen-presets.js
-     * GROUPS), each card (addChoices) the picture of the screen it adds, with your graph, over its
-     * name; under them, what a screen brings.
+     * the first; 11 Dec: the combinations, docs/adr/0018): Blank across the top, then each heading
+     * (screen-presets.js GROUPS) over its cards in a row that scrolls sideways, each card
+     * (addChoices) the picture of the screen it adds, with your graph or its own, over its name;
+     * under them, what a screen brings. The first CARDS_NOW pictures of a row draw now, the others
+     * hold their ground (the first picture's: every screen picture shares its frame, screen-frame.js)
+     * until fillPictures draws them, so the sheet opens at once.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Object} [userData] Page userData (the palette).
      * @returns {string} HTML
      */
     function addCards(S, env, userData) {
-        var choices = addChoices(S, env, ED.into);
+        var choices = addChoices(S, env, ED.into), later = [], first = '';
         var groups = PRESETS.GROUPS.map(function (grp) {
-            var cards = choices.filter(function (c) { return c.kind.group === grp.id; }).map(function (c) {
-                return addCard(c, env, userData);
+            var cards = choices.filter(function (c) { return c.kind.group === grp.id; }).map(function (c, x) {
+                var tag = 'sa-' + c.id + '-' + (c.cal || '0') + '-';
+                var draw = function () { return screenPicture(c.W, c.n, env, userData, tag).svg; };
+                var pic = '';
+                if (x < CARDS_NOW || !first) {
+                    pic = draw();
+                    first = first || pic;
+                } else {
+                    later.push({ sel: '[data-sa-pic="' + tag + '"]', draw: draw });
+                    pic = SF.ground(first);
+                }
+                return addCard(c, tag, pic);
             }).join('');
             if (!cards) { return ''; }
-            return '<div class="sa-group"' + (grp.name ? ' role="group" aria-labelledby="saGrp-' + grp.id + '"><span class="ui-cap" '
-                + 'id="saGrp-' + grp.id + '">' + esc(grp.name) + '</span>' : '>') + '<div class="sa-grid">' + cards + '</div></div>';
+            return grp.name ? '<div class="sa-group" role="group" aria-labelledby="saGrp-' + grp.id + '"><span class="ui-cap" '
+                + 'id="saGrp-' + grp.id + '">' + esc(grp.name) + '</span><div class="sa-rail">' + cards + '</div></div>'
+                : '<div class="sa-group">' + cards + '</div>';
         }).join('');
+        fillPictures(later);
         return groups + '<div class="sa-fine">' + esc((ED.into >= 0 ? RELAYOUT_FINE + ' ' : '')
             + (env && env.graphStyles ? ADD_FINE : ADD_FINE_ONE_GRAPH)) + '</div>';
     }
 
     /**
-     * One of Add a screen's cards: the picture of the screen it adds (screenPicture) over its name
-     * (screen-presets.js cardName), Blank's beside its name and what it is; what a screen reader
-     * hears after its name (screen-presets.js cardSaid: Dense's calendar).
+     * One of Add a screen's cards: the picture of the screen it adds (screenPicture, or its ground
+     * until it is drawn) over its name (screen-presets.js cardName) and, for a card with a graph of
+     * its own, its template's name (screen-presets.js cardSub); Blank's beside its name and what it
+     * is; what a screen reader hears after its name (screen-presets.js cardSaid: Dense's calendar).
      * @param {Object} c An addChoice result.
-     * @param {?Object} env Platform env.
-     * @param {Object} [userData] Page userData (the palette).
+     * @param {string} tag Its picture's place (data-sa-pic), unique on the page.
+     * @param {string} pic Its picture: SVG markup.
      * @returns {string} HTML
      */
-    function addCard(c, env, userData) {
+    function addCard(c, tag, pic) {
         var kind = c.kind, blank = !kind.graph, said = PRESETS.cardSaid(kind, c.cal);
-        var sr = said ? '<span class="sr-only">, ' + esc(said) + '</span>' : '';
-        var pic = screenPicture(c.W, c.n, env, userData, 'sa-' + c.id + '-' + (c.cal || '0') + '-').svg;
+        var sr = said ? '<span class="sr-only">, ' + esc(said) + '</span>' : '', sub = blank ? BLANK_LINE : PRESETS.cardSub(kind);
         return '<button type="button" class="sa-card' + (blank ? ' sa-wide' : '') + '" data-se="pick" data-id="' + c.id
-            + '" data-cal="' + c.cal + '"><span class="sa-pic" aria-hidden="true">' + pic + '</span><span class="sa-txt">'
-            + '<span class="sa-n">' + esc(PRESETS.cardName(kind, c.cal)) + sr + '</span>'
-            + (blank ? '<span class="sa-d">' + esc(BLANK_LINE) + '</span>' : '') + '</span></button>';
+            + '" data-cal="' + c.cal + '"><span class="sa-pic" aria-hidden="true" data-sa-pic="' + tag + '">' + pic + '</span>'
+            + '<span class="sa-txt"><span class="sa-n">' + esc(PRESETS.cardName(kind, c.cal)) + sr + '</span>'
+            + (sub ? '<span class="sa-d">' + esc(sub) + '</span>' : '') + '</span></button>';
     }
 
     /**
-     * Draw the pictures left to draw (rollHtml's `later`: the roll's graphs away from the one
-     * picked), FILL_STEP at a time, each step a frame after the last, so the screen shows and takes
-     * taps at once. Their places stay while Add a screen is open (‹ hides them); a step for an
-     * overlay closed since, or gone on to a screen it added, does nothing.
+     * Draw the pictures left to draw (addCards' `later`: the cards after each row's first CARDS_NOW;
+     * rollHtml's: the roll's graphs away from the one picked), FILL_STEP at a time, each step a
+     * frame after the last, so the screen shows and takes taps at once. Their places stay while Add
+     * a screen is open (‹ hides them); a step for an overlay closed since, gone on to a screen it
+     * added, or drawn anew since (ED.drawing), does nothing.
      * @param {Array<{sel: string, draw: function(): string}>} later Each picture's place and what
      *     draws it, in the order to draw them.
      * @returns {void}
      */
     function fillPictures(later) {
-        var overlay = ED.overlay;
+        var overlay = ED.overlay, drawing = ED.drawing;
         /** One step: the next pictures into their places, then the next step. */
         function step() {
-            if (ED.overlay !== overlay || ED.mode !== 'add') { return; }
-            later.splice(0, FILL_STEP).forEach(function (x) { overlay.querySelector(x.sel).innerHTML = x.draw(); });
+            if (ED.overlay !== overlay || ED.mode !== 'add' || ED.drawing !== drawing) { return; }
+            later.splice(0, FILL_STEP).forEach(function (x) {
+                var el = overlay.querySelector(x.sel);
+                if (el) { el.innerHTML = x.draw(); }
+            });
             if (later.length) { setTimeout(step, FILL_GAP); }
         }
         if (later.length) { setTimeout(step, FILL_GAP); }
@@ -1708,22 +2286,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * A row of Add a screen's picked screen: its name over a segmented control (the page's .seg,
-     * one equal segment per option), the picked option on, all of them off where the row only
-     * shows the value (your graph's length), a line under it.
+     * one equal segment per option), the picked option on.
      * @param {string} label The row's name.
      * @param {string} act What a tap does (data-se): 'acal' | 'aspan'.
      * @param {Array<Array<string>>} options [label, value] pairs.
      * @param {string} value The option picked.
-     * @param {string} [note] A line under the control; its segments off with one.
      * @returns {string} HTML
      */
-    function segRow(label, act, options, value, note) {
+    function segRow(label, act, options, value) {
         return '<div class="sa-row"><div class="sa-lbl" id="sa-' + act + '">' + esc(label) + '</div>'
             + '<div class="seg full" role="group" aria-labelledby="sa-' + act + '">' + options.map(function (o) {
                 var on = o[1] === value;
                 return '<button type="button" data-se="' + act + '" data-v="' + esc(o[1]) + '"' + (on ? ' class="on"' : '')
-                    + ' aria-pressed="' + on + '"' + (note ? ' disabled' : '') + '>' + esc(o[0]) + '</button>';
-            }).join('') + '</div>' + (note ? '<div class="sa-gap">' + esc(note) + '</div>' : '') + '</div>';
+                    + ' aria-pressed="' + on + '">' + esc(o[0]) + '</button>';
+            }).join('') + '</div></div>';
     }
 
     /**
@@ -1819,12 +2395,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Fill the picked screen's places (pickFrame) for the pick as it is now: its picture big, which
-     * names the graph picked to a screen reader (the roll shows its name, once: rollHtml); the
-     * legend of what the screen draws and what the weather service leaves out (screen-legend.js);
-     * then Health's and Rain
-     * radar's Calendar, a forecast graph's Forecast length on a watch with one per screen (a
-     * template's to pick, yours shown as it is), why it cannot be added, if it cannot, Add screen,
-     * and under a template what it is.
+     * names the graph picked to a screen reader (the roll shows its name, once: rollHtml), or the
+     * card's own (screen-presets.js cardSub); the legend of what the screen draws and what the
+     * weather service leaves out (screen-legend.js); then Health's and Rain radar's Calendar, the
+     * Forecast length of a graph picked in the roll on a watch with one per screen (a template's its
+     * own lengths, yours every one: the screen's to pick; a card with a graph of its own has its
+     * length), why it cannot be added, if it cannot, Add screen, under it what the card changes for
+     * every screen, where it changes yours (SETS_FINE), and under a template what it is.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Object} [userData] Page userData (the palette).
@@ -1835,27 +2412,31 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var foot = ED.overlay.querySelector('[data-sa-foot]'), c = addPick(S, env);
         if (!c) { big.innerHTML = sel.innerHTML = foot.innerHTML = ''; return; }
         var kind = c.kind, N = GSP.asStored(S), shown = addShown(c, env, userData, 'sa-big-');
-        var items = kind.graph === 'fc' ? ED.items : [], item = items[rollIndex(items, ED.pick.v)];
+        var items = PRESETS.rolls(kind) ? ED.items : [], item = items[rollIndex(items, ED.pick.v)];
         var gap = LEGEND.gapNote(shown.legend, N.provider), cals = kind.layouts ? [] : PRESETS.calendars(kind, env);
+        var graph = item ? item.name : PRESETS.cardSub(kind);
         big.innerHTML = '<div class="sa-big" role="img" aria-label="' + esc(PRESETS.cardName(kind, c.cal)
-            + (item ? ', ' + item.name : '') + ': ' + shown.pic.label) + '">' + shown.pic.svg + '</div>';
+            + (graph ? ', ' + graph : '') + ': ' + shown.pic.label) + '">' + shown.pic.svg + '</div>';
         sel.innerHTML = '<div class="sa-legend">' + LEGEND.rowsHtml(shown.legend, shown.pic.bg) + '</div>'
             + (gap ? '<div class="sa-gap">' + esc(gap) + '</div>' : '');
         var h = cals.length ? segRow('Calendar', 'acal', cals, c.cal) : '';
         if (item && env && env.forecastSpan) {
-            var Sk = c.look ? null : GS.settingsFor(N, c.k);
-            h += c.look ? segRow('Forecast length', 'aspan', PRESETS.spanOptions(c.look, env, N), c.span)
-                : segRow('Forecast length', 'aspan', spanHours.spanOptions(Sk), String(Sk.forecastHours), YOUR_LENGTH);
+            h += segRow(LENGTH_CAP, 'aspan', c.look ? PRESETS.spanOptions(c.look, env, N)
+                : spanHours.spanOptions(GS.settingsFor(N, c.k), env), c.span);
         }
+        var sets = PRESETS.changesOf(kind, N).map(function (key) {
+            return SETS_FINE[key] ? '<div class="sa-fine">' + esc(SETS_FINE[key]) + '</div>' : '';
+        }).join('');
         foot.innerHTML = h + (c.why ? '<div class="sa-why" role="status">' + esc(c.why) + '</div>' : '')
             + '<button type="button" class="sa-add" data-se="addnow"' + (c.why ? ' disabled' : '') + '>'
-            + (ED.into >= 0 ? USE_LAYOUT : 'Add screen') + '</button>'
+            + (ED.into >= 0 ? USE_LAYOUT : 'Add screen') + '</button>' + sets
             + (c.look ? '<div class="sa-fine">' + esc(TEMPLATE_FINE) + '</div>' : '');
     }
 
     /**
      * Pick graph v in the roll (a tap, the arrow keys, or the roll come to rest on it): the picture
-     * and what follows it drawn for it, at its own length (a template's to change, yours as it is).
+     * and what follows it drawn for it, at the length it starts on (a template's own, 24 hours for
+     * yours: addChoice).
      * `roll` rolls it to the middle, the graphs it passes on the way left unpicked until it gets
      * there, or for ROLL_MS (ED.roll.timer).
      * @param {string} v A graph's value (THE GRAPHS).
@@ -1928,35 +2509,37 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Run fn at the next frame (a frame's time later where the WebView has no
-     * requestAnimationFrame).
-     * @param {function(): void} fn What to run.
-     * @returns {number} its handle
+     * The roll scrolled. Nothing is picked while it moves (ADR 0018): a graph marked mid-fling
+     * starts its picture's transition, which cut a fast fling short in Chrome, and drawing the screen
+     * of every graph the roll passed held the phone's main thread. Where the WebView tells when a
+     * scroll comes to rest (scrollend), onRollRest waits for that; elsewhere it runs SETTLE_MS after
+     * the roll's last scroll.
+     * @param {Element} reel The roll.
+     * @returns {void}
      */
-    function nextFrame(fn) {
-        return typeof window !== 'undefined' && window.requestAnimationFrame ? window.requestAnimationFrame(fn)
-            : setTimeout(fn, FILL_GAP);
+    function onRollScroll(reel) {
+        if ('onscrollend' in reel) { return; }
+        clearTimeout(ED.roll.settle);
+        ED.roll.settle = setTimeout(onRollRest, SETTLE_MS);
     }
 
     /**
-     * The roll scrolled: once a frame, the graph that has come to its middle is picked (choose),
-     * unless a tap's graph is rolling there (ED.roll.timer: until it arrives, or for ROLL_MS).
+     * The roll came to rest: the graph in its middle is picked (choose), unless a tap's graph is
+     * rolling there (ED.roll.timer: until it arrives, or for ROLL_MS).
      * @returns {void}
      */
-    function onRollScroll() {
-        if (ED.roll.raf) { return; }
-        ED.roll.raf = nextFrame(function () {
-            ED.roll.raf = 0;
-            var reel = ED.overlay && ED.mode === 'add' && ED.pick ? ED.overlay.querySelector('[data-sa-roll]') : null;
-            var v = reel && reel.getBoundingClientRect ? centredValue(reel) : '';
-            if (!v) { return; }
-            if (ED.roll.timer) {
-                if (v !== ED.pick.v) { return; }
-                clearTimeout(ED.roll.timer);
-                ED.roll.timer = null;
-            }
-            choose(v, false);
-        });
+    function onRollRest() {
+        clearTimeout(ED.roll.settle);
+        ED.roll.settle = null;
+        var reel = ED.overlay && ED.mode === 'add' && ED.pick ? ED.overlay.querySelector('[data-sa-roll]') : null;
+        var v = reel && reel.getBoundingClientRect ? centredValue(reel) : '';
+        if (!v) { return; }
+        if (ED.roll.timer) {
+            if (v !== ED.pick.v) { return; }
+            clearTimeout(ED.roll.timer);
+            ED.roll.timer = null;
+        }
+        choose(v, false);
     }
 
     /**
@@ -2082,6 +2665,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function closeEditor() {
         if (!ED.overlay) { return; }
         if (ED.overlay.parentNode) { ED.overlay.parentNode.removeChild(ED.overlay); }
+        document.body.classList.remove('se-open');
         // Add a screen closed without adding one changed nothing: the page stays as drawn.
         var changed = ED.mode !== 'add' || ED.into >= 0;
         ED.overlay = null;
@@ -2124,13 +2708,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @param {Array<Object>} list The screen.
      * @param {number} j The row.
      * @param {number} to Its new place.
-     * @returns {boolean} whether it moved
+     * @returns {number} the row's place after the move, -1 when it snapped back
      */
     function editorMove(list, j, to) {
         var next = M.move(list, j, to), why = M.problem(next);
-        if (why) { editorToast(why); return false; }
+        if (why) { editorToast(why); return -1; }
         commit(next);
-        return true;
+        return M.idxOf(next, list[j].k);
     }
 
     /**
@@ -2160,10 +2744,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var g = e.target && e.target.closest ? e.target.closest('[data-grip]') : null;
         if (!g || !ED.overlay || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) { return; }
         e.preventDefault();
-        var j = Number(g.getAttribute('data-grip')), to = e.key === 'ArrowUp' ? j - 1 : j + 1;
+        var dir = e.key === 'ArrowUp' ? -1 : 1, j = Number(g.getAttribute('data-grip')), to = j + dir;
         var list = M.screensOf(UI.ctx.S, UI.ctx.ENV)[ED.i] || [];
         if (to < 0 || to >= list.length) { return; }
-        var again = ED.overlay.querySelector('[data-grip="' + (editorMove(list, j, to) ? to : j) + '"]');
+        var at = editorMove(list, j, to);
+        var again = ED.overlay.querySelector('[data-grip="' + (at >= 0 ? at : j) + '"]');
         if (again) { again.focus(); }
     }
 
@@ -2185,7 +2770,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * A tap on an Add chip, taken only when it matches one the Add groups offer (addOffers): a
      * greyed-out one says why for five seconds and adds nothing; any other adds the row at its
-     * place (screens.js add), a graph's chip drawing that graph (withGraph); + New status bar
+     * place (screens.js add, as addOffers made it), a graph's chip drawing that graph (withGraph); + New status bar
      * makes an empty bar for the screen (newBarHere); a Switch graph chip puts its graph in the
      * forecast graph's place (switchedTo).
      * @param {Object} S Settings.
@@ -2202,28 +2787,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!hit) { return; }
         if (hit.off) { editorToast(GSP.limitDesc(hit.W, env, hit.g, hit.label), 5000); return; }
         if (se === 'newbar') { newBarHere(S, env, list); return; }
-        if (se === 'switch') { commit(switchedTo(list, hit.g)); return; }
-        commit(hit.g === undefined ? M.add(list, k) : withGraph(list, hit.g));
-    }
-
-    /**
-     * Edit on a template's graph row (the owner's, 2026-11-10: a template's graph joins your
-     * graphs once you edit it): the graph made one of yours (graph-styles-page.js
-     * adoptTemplate), then its dialog opened over the editor; with six graphs already the toast
-     * says to delete one first.
-     * @param {Object} S Settings.
-     * @param {?Object} env Platform env.
-     * @param {Array<Object>} list The screen being edited.
-     * @returns {void}
-     */
-    function adoptHere(S, env, list) {
-        var k = templateOf(S, env, list);
-        if (k < 0) { return; }
-        var j = GSP.adoptTemplate(S, k);
-        if (j < 0) { editorToast(NO_GRAPH_ROOM, 5000); return; }
-        renderEditor();
-        UI.ctx.render();
-        GSP.openGraph(S, j, false, { kicker: M.nameOf(S, ED.i), onClose: renderEditor });
+        commit(hit.g === undefined || se === 'switch' ? hit.next : withGraph(list, hit.g));
     }
 
     /**
@@ -2242,18 +2806,17 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The value Add a screen's roll has a forecast block's graph by (THE GRAPHS), with a
-     * template's length: what Change layout's roll starts on, so the screen keeps its graph unless
-     * another is picked.
-     * @param {Object} S Settings.
+     * The value Add a screen's roll has a forecast block's graph by (THE GRAPHS), with the screen's
+     * Forecast length (graph-styles-page.js blockLength): what Change layout's roll starts on, so
+     * the screen keeps its graph and its length unless another is picked.
+     * @param {Object} S Settings as stored.
      * @param {?Object} env Platform env.
      * @param {Object} fc The forecast block.
      * @returns {{v: string, span: string}}
      */
     function graphValueOf(S, env, fc) {
         var k = env && env.graphStyles ? blockStyle(fc, S) : 0;
-        if (GS.isTemplate(k)) { return { v: GS.lookOf(S, k), span: String(GS.settingsFor(S, k).forecastHours || '') }; }
-        return { v: String(k + 1), span: '' };
+        return { v: GS.isTemplate(k) ? GS.lookOf(S, k) : String(k + 1), span: GSP.blockLength(S, fc) };
     }
 
     /**
@@ -2295,7 +2858,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @param {string} id A kind's id.
      * @param {string} cal Its calendar.
      * @param {string} v Its forecast graph (THE GRAPHS).
-     * @param {string} span A template's length.
+     * @param {string} span Its Forecast length ('' for its graph's start: addChoice).
      * @returns {void}
      */
     function addNow(id, cal, v, span) {
@@ -2328,14 +2891,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (act === 'rename') { startRename(S); return; }
         if (act === 'renameok') { if (ED.nameEl) { endRename(ED.nameEl.value); } return; }
         // Add a screen's card: Blank goes in at once; another shows its screen big, on its card's
-        // calendar (Health's and Rain radar's from none), with the graph picked last while it is
-        // open, else your first (the roll's first: graph-styles.js exists); ‹ goes back to the
-        // cards where they were.
+        // calendar (Rain radar's from none, Health's from its card's), with the graph picked last
+        // while it is open, else your first (the roll's first: graph-styles.js exists), or its own
+        // graph (screen-presets.js CARD GRAPHS); ‹ goes back to the cards where they were.
         if (act === 'pick') {
             var kind = PRESETS.byId(t.getAttribute('data-id'));
             if (!kind) { return; }
             if (!kind.graph) { addNow(kind.id, '', '', ''); return; }
-            var g = kind.graph === 'fc' ? ED.graph || { v: '1', span: '' } : null;
+            var g = PRESETS.rolls(kind) ? ED.graph || { v: '1', span: '' } : null;
             var body = ED.overlay.querySelector('[data-se-body]');
             ED.pick = { id: kind.id, cal: t.getAttribute('data-cal') || '', v: g ? g.v : '', span: g ? g.span : '',
                 cardsAt: body.scrollTop || 0 };
@@ -2363,12 +2926,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (act === 'rm') { commit(M.remove(list, j)); return; }
         if (act === 'add' || act === 'newbar' || act === 'switch') { addTap(S, env, list, t); return; }
         if (act === 'radaron') { setRadarEnabled(S, true, env); renderEditor(); ctx.render(); return; }
-        if (act === 'adopt') { adoptHere(S, env, list); return; }
-        // The forecast graph's Edit: the graph's dialog over the editor, which repaints as it closes.
+        // The forecast graph's Edit: on the Pebble Time 2 its sheet over the editor (High and low,
+        // the grid lines and the night shading, docs/adr/0017, and Edit graph); elsewhere the one
+        // graph's dialog over the editor. The editor repaints as either closes.
         if (act === 'editgraph') {
             if (!list[j] || list[j].k !== 'fc') { return; }
-            GSP.openGraph(S, env && env.graphStyles ? blockStyle(list[j], S) : 0, false,
-                { kicker: M.nameOf(S, ED.i), onClose: renderEditor });
+            if (env && env.graphStyles) { openGraphSheet(S, list[j]); return; }
+            GSP.openGraph(S, 0, false, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, length: lengthNow(S, list[j]) });
+            return;
+        }
+        // Daily summary's Edit: its editor over the editor, which repaints as it closes.
+        if (act === 'editdaily') {
+            if (M.isDaily(list[j])) { openDaily(S, list[j]); }
             return;
         }
         // A status bar's Edit: the bar's dialog over the editor, which repaints as it closes.
@@ -2377,13 +2946,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             if (bar) { openBar(bar, false, M.nameOf(S, ED.i), renderEditor); }
             return;
         }
-        // A row's Rows or Size: its picker opens over the editor (the page's select sheet, a
-        // top-layer dialog), its pick lands through screenRowSizePicked.
-        if (act === 'size') {
-            var size = list[j] ? sizeOf(list[j]) : null;
+        // A row's Rows or Size, or the forecast graph's Forecast length: its picker opens over the
+        // editor (the page's select sheet, a top-layer dialog), its pick lands through
+        // screenRowSizePicked.
+        if (act === 'size' || act === 'len') {
+            var size = !list[j] ? null : act === 'len' ? lengthOpt(list[j], env) : sizeOf(list[j]);
             if (!size) { return; }
             ED.sizeRow = j;
-            S[SCREEN_SIZE] = list[j][size.key];
+            ED.sizeKey = size.key;
+            S[SCREEN_SIZE] = act === 'len' ? lengthNow(S, list[j]) : list[j][size.key];
             ctx.openSheet(SCREEN_SIZE, function () { renderEditor(); });
             return;
         }
@@ -2529,6 +3100,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ED.i = i;
         ED.into = -1;
         ED.sizeRow = -1;
+        ED.sizeKey = '';
         ED.toast.v = null;
         ED.nameEl = null;
         ED.pick = null;
@@ -2537,7 +3109,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ED.frame = null;
         ED.items = null;
         clearTimeout(ED.roll.timer);
-        ED.roll.timer = null;
+        clearTimeout(ED.roll.settle);
+        ED.roll.timer = ED.roll.settle = null;
         var overlay = document.createElement('div');
         overlay.id = 'screenEditor';
         overlay.setAttribute('role', 'dialog');
@@ -2546,6 +3119,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         overlay.innerHTML = '<div data-se-head></div><div class="se-body" data-se-body></div>'
             + '<div class="toast" role="status" data-se-toast></div>';
         document.body.appendChild(overlay);
+        document.body.classList.add('se-open');
         ED.overlay = overlay;
         overlay.addEventListener('click', onClick);
         overlay.addEventListener('pointerdown', onPointerDown);
@@ -2622,7 +3196,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             PConf.blocks.register('screensCard', screensCard);
             PConf.blocks.register('barsList', barsCard);
             PConf.blocks.register('barPicture', barDialogPicture);
+            PConf.blocks.register('dailyPicture', dailyDialogPicture);
+            PConf.blocks.register('screenGraphPicture', graphDialogPicture);
         }
+        if (PConf.hooks && PConf.hooks.onLoad) { PConf.hooks.onLoad(keepDailyBold); }
         if (PConf.hooks && PConf.hooks.onReady) {
             PConf.hooks.onReady(function (ctx) {
                 UI.ctx = ctx;
@@ -2677,6 +3254,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         PConf.actions.deleteBar = function (arg, S, env) { return deleteBar(S, String(arg || ''), env); };
         PConf.actions.undoDeleteBar = function (arg, S, env) { return takeUndo(BAR_UNDO, S, env); };
         PConf.actions.undoDeleteScreen = function (arg, S, env) { return takeUndo(UI.toast, S, env); };
+        // The forecast graph's sheet's Edit graph: the graph's dialog over it.
+        PConf.actions.screenGraphEditGraph = function (arg, S, env) {
+            editGraphHere(S, env);
+            return false;
+        };
         if (PConf.displayResolvers) { PConf.displayResolvers.register('radarSourceValue', radarSourceValue); }
         if (PConf.attentionResolvers) {
             // The Rain radar picker's key check (key-status.js keyAttention, on radarProvider):
@@ -2690,6 +3272,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (PConf.onChange) {
             PConf.onChange.register('radarSourcePicked', radarSourcePicked);
             PConf.onChange.register('screenRowSizePicked', sizePicked);
+            PConf.onChange.register('dailyPicked', dailyPicked);
+            PConf.onChange.register('screenGraphPicked', graphPicked);
             PConf.onChange.register('barRenamed', barRenamed);
         }
         // Your status bars by name (screens.js barName): their dialogs' titles and their slot pickers'.
@@ -2703,12 +3287,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (PConf.optionsResolvers) {
             PConf.optionsResolvers.register('apliteLayouts', function () { return APLITE_LAYOUTS.slice(); });
             PConf.optionsResolvers.register('screenRowSizeOptions', sizeOptions);
+            PConf.optionsResolvers.register('dailyDaysOptions', dailyDaysOptions);
         }
-        if (PConf.hintResolvers) { PConf.hintResolvers.register('batterySaverPauseHint', batterySaverPauseHint); }
+        if (PConf.hintResolvers) {
+            PConf.hintResolvers.register('batterySaverPauseHint', batterySaverPauseHint);
+            PConf.hintResolvers.register('dailyNoRoomHint', dailyNoRoomHint);
+            PConf.hintResolvers.register('screenGraphShared', graphShared);
+            PConf.hintResolvers.register('screenGraphEditHint', graphEditHint);
+        }
         if (PConf.whenResolvers) {
             PConf.whenResolvers.register('manyScreens', function (S, env) {
                 return hasScreens(env) && M.screensOf(S, env).length > 1;
             });
+            PConf.whenResolvers.register('dailyNoRoom', dailyNoRoom);
+            PConf.whenResolvers.register('screenGraphTempLine', graphTempLine);
         }
     }
 
@@ -2721,6 +3313,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         NO_ROOM_FOR_CLOCK: NO_ROOM_FOR_CLOCK,
         NO_GRAPH_ROOM: NO_GRAPH_ROOM,
         TEMPLATE_NOTE: TEMPLATE_NOTE,
+        LENGTH_CAP: LENGTH_CAP,
+        LENGTH_DESC: LENGTH_DESC,
+        lengthNow: lengthNow,
         REORDER_HINT: REORDER_HINT,
         ROWS_HINT: ROWS_HINT,
         hasScreens: hasScreens,
@@ -2751,6 +3346,17 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         barRenamed: barRenamed,
         barsCard: barsCard,
         barDialogPicture: barDialogPicture,
+        dailyDialogPicture: dailyDialogPicture,
+        dailyDaysOptions: dailyDaysOptions,
+        dailyPicked: dailyPicked,
+        keepDailyBold: keepDailyBold,
+        DAILY_SHEET: DAILY_SHEET,
+        DAILY_ED: DAILY_ED,
+        GRAPH_SHEET: GRAPH_SHEET,
+        GRAPH_ED: GRAPH_ED,
+        graphSheetSettings: graphSheetSettings,
+        graphPicked: graphPicked,
+        DAILY_FOR_CAL: DAILY_FOR_CAL,
         batterySaverPauseHint: batterySaverPauseHint
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

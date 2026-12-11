@@ -49,11 +49,14 @@ test('the governed keys: setup\'s look keys, the shading, the length, Visible va
   wizardForecast.KEYS.forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   ['dayNightShading', 'forecastHours', 'windLineShow', 'gustLineShow', 'uvLineShow'].forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   lineStyle.graphColorKeys().forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
-  // Setup's looks set every governed key but the length (its own picker), the lines' Visible
-  // values (each graph its own, the owner's, 2026-11-10) and the colours: a look leaves them.
+  // Setup's looks set every governed key but the length (its own picker), the grid lines (ADR
+  // 0013), the lines' Visible values (each graph its own, the owner's, 2026-11-10) and the
+  // colours: a look leaves them.
   const shows = ['windLineShow', 'gustLineShow', 'uvLineShow'];
   assert.deepEqual(GS.GOVERNED.filter((k) => !wizardForecast.KEYS.includes(k)),
-    ['forecastHours'].concat(shows, lineStyle.graphColorKeys()));
+    ['forecastHours', 'gridLines', 'gridValues'].concat(shows, lineStyle.graphColorKeys()));
+  // Grid lines and their values: each graph its own (ADR 0013).
+  ['forecastAxisNumbers', 'gridLines', 'gridValues'].forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   assert.ok(wizardForecast.KEYS.includes('dayNightShading'), 'the looks set the night shading');
   assert.equal(new Set(GS.GOVERNED).size, GS.GOVERNED.length, 'each once');
   GS.SHARED.forEach((k) => assert.equal(GS.GOVERNED.includes(k), false, k + ' is shared, not governed'));
@@ -200,6 +203,146 @@ test('stylesShown / stylesSent: the forecast graphs\' styles; nothing is sent wh
   assert.deepEqual(GS.stylesSent(layout(['2', '3'], {}), EMERY), [], 'styles that do not exist are the first');
   assert.deepEqual(GS.stylesSent(Object.assign(layout(['2']), two, { layoutPreset: 'compactCal' }), EMERY), [],
     'a preset layout has no styles');
+});
+
+test('recordsSent: stylesSent\'s, and every shown style while one of them draws grid lines', () => {
+  const two = { graphStyles: stylesItem({ forecastHours: '48', gridLines: true }, { forecastHours: '12' }) };
+  // Style 1 alone, no grid lines: nothing rides.
+  assert.deepEqual(GS.recordsSent(layout(['1', '1'], two), EMERY), []);
+  // Style 1 alone with grid lines: its record rides, the bake stays its own.
+  const lone = layout(['1', '1'], Object.assign({ gridLines: true }, two));
+  assert.deepEqual(GS.recordsSent(lone, EMERY), [0], 'a single style with grid lines');
+  assert.deepEqual(GS.stylesSent(lone, EMERY), [], 'the bake: the first style\'s own');
+  // Grid lines stored as anything but true: off.
+  assert.deepEqual(GS.recordsSent(layout(['1'], Object.assign({ gridLines: 'true' }, two)), EMERY), []);
+  // Another style's grid lines count only while a screen shows it.
+  assert.deepEqual(GS.recordsSent(layout(['3', '1', '3'], two), EMERY), [0, 2], 'as stylesSent');
+  assert.deepEqual(GS.recordsSent(layout(['2'], two), EMERY), [1]);
+  // Off emery: none.
+  assert.deepEqual(GS.recordsSent(lone, BASALT), []);
+  assert.deepEqual(GS.recordsSent(lone, UNKNOWN), []);
+});
+
+// ── THE LENGTH (docs/adr/0016): a screen's forecast graph draws the screen's Forecast length ──
+
+test('lengthOf: the screen\'s own Forecast length, else the one its style stores, else 24 hours', () => {
+  const S = layout(['1', '2'], { forecastHours: '48', graphStyles: stylesItem({ forecastHours: '120' }) });
+  const cycle = VC.resolveViewCycle(S, EMERY);
+  assert.deepEqual(cycle.map((v) => GS.lengthOf(S, v)), ['48', '120'], 'no length of their own: their styles\'');
+  const own = Object.assign({}, S, { viewLength0: '12', viewLength1: '24' });
+  assert.deepEqual(VC.resolveViewCycle(own, EMERY).map((v) => GS.lengthOf(own, v)), ['12', '24']);
+  assert.equal(GS.lengthOf({}, { graphStyle: 0 }), '24', 'nothing stored: 24 hours');
+  assert.equal(GS.lengthOf({ forecastHours: '96' }, {}), '24', 'an unknown stored length reads as 24 hours');
+  assert.equal(GS.screenLength(own, 0), '12');
+  assert.equal(GS.screenLength(S, 1), '120', 'from the keys: viewStyle\'s stored length');
+  assert.equal(GS.screenLength(Object.assign({}, S, { viewStyle1: '4' }), 1), '48', 'a style gone: the first\'s');
+  // graphSettings: the style's settings at the screen's length, the same object where they agree.
+  assert.equal(GS.graphSettings(S, cycle[0]), S);
+  assert.equal(GS.graphSettings(own, VC.resolveViewCycle(own, EMERY)[0]).forecastHours, '12');
+  assert.equal(GS.graphSettings(own, VC.resolveViewCycle(own, EMERY)[1]).forecastHours, '24');
+  assert.equal(GS.graphSettings(own, VC.resolveViewCycle(own, EMERY)[0]).secondaryLine, own.secondaryLine);
+});
+
+test('graphsShown: each style at each length once, in its own slot; one style at two lengths takes two', () => {
+  const stored = { forecastHours: '48', graphStyles: stylesItem({ forecastHours: '120' }, { forecastHours: '12' }) };
+  // Stored before the length was the screen's: each style at its own length, in its own slot.
+  const old = layout(['1', '2', '3'], stored);
+  assert.deepEqual(GS.graphsShown(old, EMERY), [
+    { style: 0, length: '48', views: [0], slot: 0 }, { style: 1, length: '120', views: [1], slot: 1 },
+    { style: 2, length: '12', views: [2], slot: 2 }]);
+  // One graph on three screens at two lengths: two graphs, the first length in the style's slot.
+  const one = layout(['2', '2', '2'], Object.assign({ viewLength0: '24', viewLength1: '120', viewLength2: '24' }, stored));
+  assert.deepEqual(GS.graphsShown(one, EMERY), [
+    { style: 1, length: '24', views: [0, 2], slot: 1 }, { style: 1, length: '120', views: [1], slot: 0 }]);
+  const wired = GS.wireCycle(one, EMERY, VC.resolveViewCycle(one, EMERY));
+  assert.deepEqual(wired.map((v) => VC.packExt(v) >> 9), [1, 0, 1], 'each view word names its graph\'s slot');
+  // The first style at three lengths: three slots.
+  const three = layout(['1', '1', '1'], Object.assign({ viewLength0: '12', viewLength1: '120', viewLength2: '48' }, stored));
+  assert.deepEqual(GS.graphsShown(three, EMERY).map((g) => [g.style, g.length, g.slot]),
+    [[0, '12', 0], [0, '120', 1], [0, '48', 2]]);
+  assert.deepEqual(GS.wireCycle(three, EMERY, VC.resolveViewCycle(three, EMERY)).map((v) => v.graphStyle || 0), [0, 1, 2]);
+  // Two styles, one at two lengths: the other keeps its slot, the second length takes a free one.
+  const mixed = layout(['1', '3', '1'], Object.assign({ viewLength0: '24', viewLength2: '72' }, stored));
+  assert.deepEqual(GS.graphsShown(mixed, EMERY).map((g) => [g.style, g.length, g.slot]),
+    [[0, '24', 0], [0, '72', 1], [2, '12', 2]]);
+  // Off emery: one look, whatever the lengths (24 hours there: forecast-span.js).
+  assert.deepEqual(GS.wireCycle(one, BASALT, VC.resolveViewCycle(one, BASALT)).map((v) => v.graphStyle || 0), [0, 0, 0]);
+});
+
+test('recordsSent: the first style at two lengths rides its record; one length at any length does not', () => {
+  const two = layout(['1', '1'], { forecastHours: '24', viewLength0: '24', viewLength1: '48' });
+  assert.deepEqual(GS.recordsSent(two, EMERY), [0], 'the hours byte is the record\'s');
+  assert.deepEqual(GS.stylesSent(two, EMERY), [], 'the bake stays the first style\'s own');
+  assert.equal(GS.graphsSent(two, EMERY).length, 2);
+  // One length, the screen's own, hourly and without grid lines: nothing rides, as before.
+  const one = layout(['1', '1'], { forecastHours: '24', viewLength0: '48', viewLength1: '48' });
+  assert.deepEqual(GS.recordsSent(one, EMERY), []);
+  // A days length on a screen rides, as a days style did (ADR 0014).
+  const days = layout(['1'], { forecastHours: '24', viewLength0: '120' });
+  assert.deepEqual(GS.recordsSent(days, EMERY), [0]);
+  assert.deepEqual(GS.daysShown(days, EMERY), [{ style: 0, days: 5 }]);
+  assert.deepEqual(GS.recordsSent(days, BASALT), [], 'off emery: none');
+});
+
+test('daysShown: each days graph the screens show, by the screens\' lengths', () => {
+  const S = layout(['2', '2', '1'], { forecastHours: '120', viewLength0: '72', viewLength1: '24',
+    graphStyles: stylesItem({ forecastHours: '24' }) });
+  assert.deepEqual(GS.daysShown(S, EMERY), [{ style: 0, days: 5 }, { style: 1, days: 3 }],
+    'the third screen draws the first style at its stored 5 days; the second style at 3 days on the first');
+  assert.deepEqual(GS.daysShown(Object.assign({}, S, { viewLength0: '24', viewLength2: '48' }), EMERY), []);
+});
+
+test('deleteStyle: a screen that drew the graph keeps the length it drew', () => {
+  const S = layout(['1', '2', '2'], { forecastHours: '24', viewLength2: '12',
+    graphStyles: stylesItem({ forecastHours: '120' }) });
+  assert.deepEqual(GS.deleteStyle(S, 1), [1, 2]);
+  assert.equal(S.viewLength1, '120', 'its style\'s stored length, now its own');
+  assert.equal(S.viewLength2, '12', 'its own');
+  assert.deepEqual(GS.graphsShown(S, EMERY).map((g) => [g.style, g.length]), [[0, '24'], [0, '120'], [0, '12']]);
+});
+
+test('a screen\'s graph display (ADR 0017): laid over its graph\'s, the graphs split by it, the records ride', () => {
+  const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+  const S = layout(['1', '1', '2'], { forecastHours: '24', forecastAxisNumbers: 'graph', dayNightShading: true,
+    graphStyles: stylesItem({ forecastHours: '24', forecastAxisNumbers: 'axis' }),
+    viewHighLow0: 'off', viewShading1: true, viewGridLines2: true });
+  const cycle = GS.drawnCycle(S, EMERY, VC.resolveViewCycle(S, EMERY));
+  assert.equal(GS.graphSettings(S, cycle[0]).forecastAxisNumbers, 'off', 'the screen\'s own');
+  assert.equal(GS.graphSettings(S, cycle[1]), S, 'its own alike its graph\'s: the settings themselves');
+  assert.equal(GS.graphSettings(S, cycle[2]).forecastAxisNumbers, 'axis', 'none of its own: its graph\'s');
+  assert.equal(GS.graphSettings(S, cycle[2]).gridLines, true, 'and its own beside it');
+  // The first style draws two graphs (the Default's own High and low), each in a slot.
+  assert.deepEqual(GS.graphsShown(S, EMERY).map((g) => [g.style, g.views, g.slot, g.display]), [
+    [0, [0], 0, { forecastAxisNumbers: 'off' }], [0, [1], 2, { dayNightShading: true }], [1, [2], 1, { gridLines: true }]]);
+  assert.deepEqual(GS.wireCycle(S, EMERY, VC.resolveViewCycle(S, EMERY)).map((v) => v.graphStyle || 0), [0, 2, 1]);
+  assert.deepEqual(GS.recordsSent(S, EMERY), [0, 1]);
+  // One screen alone: its own display rides its record while it is not the flat keys'.
+  const solo = (over) => layout(['1'], Object.assign({ forecastHours: '24', forecastAxisNumbers: 'graph' }, over));
+  assert.deepEqual(GS.recordsSent(solo({ viewHighLow0: 'axis' }), EMERY), [0]);
+  assert.deepEqual(GS.recordsSent(solo({ viewShading0: false }), EMERY), [0]);
+  assert.deepEqual(GS.recordsSent(solo({ viewGridValues0: 'right' }), EMERY), [], 'grid line values without the lines draw nothing');
+  assert.deepEqual(GS.recordsSent(solo({ viewHighLow0: 'graph', viewShading0: true }), EMERY), [], 'alike: nothing rides');
+  assert.deepEqual(GS.recordsSent(solo({}), EMERY), []);
+  // Off emery the watch draws the flat keys' on every screen: no display on the views.
+  const basalt = GS.drawnCycle(S, BASALT, VC.resolveViewCycle(S, BASALT));
+  assert.ok(basalt.every((v) => !('graphDisplay' in v)));
+  assert.equal(GS.graphSettings(S, basalt[0]), S);
+  assert.ok('graphDisplay' in cycle[0], 'emery keeps it');
+  assert.deepEqual(GD.ofView(VC.resolveViewCycle(S, BASALT)[0]), { forecastAxisNumbers: 'off' },
+    'the view itself still carries it, so the screen editor keeps it');
+});
+
+test('deleteStyle: a screen that drew the graph keeps the display it drew', () => {
+  const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+  const S = layout(['2', '2', '1'], { forecastHours: '24', forecastAxisNumbers: 'graph',
+    graphStyles: stylesItem({ forecastHours: '24', forecastAxisNumbers: 'off', dayNightShading: false, gridLines: true,
+      gridValues: 'both' }), viewHighLow1: 'axis' });
+  GS.deleteStyle(S, 1);
+  assert.deepEqual(GD.ofScreen(S, 0), { forecastAxisNumbers: 'off', gridLines: true, gridValues: 'both', dayNightShading: false },
+    'its graph\'s, now its own');
+  assert.deepEqual(GD.ofScreen(S, 1), { forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'both', dayNightShading: false },
+    'its own kept, its graph\'s for the rest');
+  assert.equal(GD.ofScreen(S, 2), null, 'a screen that drew another graph: as it was');
 });
 
 test('seriesOf: each line\'s effective metric, whether it is a stripe and whether it shows alerts only', () => {

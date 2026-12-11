@@ -23,6 +23,9 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/weather/domain/provider-readings.js'),
   path.join(ROOT, 'src/pkjs/weather/domain/source-plan.js'),
   path.join(ROOT, 'src/pkjs/layout/domain/view-cycle.js'),
+  // Daily summary's places (window.DailySummary): it reads VIEW_CYCLE while its body runs, so it
+  // follows view-cycle.js; the weather sources' page reads it when it counts the days.
+  path.join(ROOT, 'src/pkjs/layout/domain/daily-summary.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/status-line-catalog.js'),
   // The On demand contract (window.OnDemand). It reads window.VIEW_CYCLE (the radar and
   // health row modes) while its own body runs, and status-thresholds.js binds it while
@@ -102,14 +105,19 @@ var APP_FILES = [
   // preview-forecast.js and when-resolvers.js bind it while theirs run, so it precedes them —
   // test/page/settings/config-page-bundle.test.js pins the order.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/forecast-axis.js'),
-  // The long Forecast length's whole hours (window.ForecastSpanHours): that row's label,
-  // by forecast-hints.js' forecastSpanOptions resolver, and the span option the forecast
+  // The long Forecast length's whole hours (window.ForecastSpanHours): its label in the screen
+  // editor (screens-page.js) and on the Your graphs card, and the span option the forecast
   // preview's hour axis reads (preview-axis.js). It binds window.ForecastAxis while its own
   // body runs, so it follows forecast-axis.js, and forecast-hints.js and preview-axis.js bind
   // it while theirs run, so it precedes them — test/page/settings/config-page-bundle.test.js pins the order.
   path.join(ROOT, 'src/pkjs/weather/domain/forecast-span-hours.js'),
-  // Graph styles (window.GraphStyles, the model) reads VIEW_CYCLE, LineStyle, LineAlert, DrawFrom
-  // and ForecastAxis while its body runs; its page module (window.GraphStylesPage) reads it,
+  // A screen's graph display (window.GraphDisplay, docs/adr/0017): it binds VIEW_CYCLE, ForecastAxis
+  // and ForecastSpanHours while its own body runs, so it follows forecast-span-hours.js, and
+  // graph-styles.js binds it while its body runs, so it precedes that —
+  // test/page/settings/config-page-bundle.test.js pins the order.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/graph-display.js'),
+  // Graph styles (window.GraphStyles, the model) reads VIEW_CYCLE, LineStyle, LineAlert, DrawFrom,
+  // ForecastAxis and GraphDisplay while its body runs; its page module (window.GraphStylesPage) reads it,
   // window.Screens and window.ForecastSpanHours, and forecast-hints.js and screens-page.js bind
   // the page module while THEIRS run, so both sit here, ahead of all of those.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/graph-styles.js'),
@@ -162,6 +170,16 @@ var APP_FILES = [
   // The setup wizard's sample weather (window.ForecastSample, a leaf): the hours its forecast
   // previews draw (forecastPreview's `sample`). wizard.js reads it when that step renders.
   path.join(ROOT, 'src/pkjs/page/forecast-graphs/forecast-sample.js'),
+  // The grid lines' rules (window.TempGrid, the watch's temp_grid.h mirrored, a leaf): the
+  // forecast preview binds it while its body runs, so it precedes it.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/temp-grid.js'),
+  // A days graph's columns, bars, ticks and weekdays (window.DaysGraph, the watch's
+  // forecast_days.h mirrored, a leaf): the forecast preview binds it while its body runs, so it
+  // precedes it.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/days-graph.js'),
+  // Daily summary's look (window.DailySummaryLook, the watch's daily_summary.h mirrored): it binds
+  // DaysGraph while its body runs, and preview-watch.js binds it while its own does.
+  path.join(ROOT, 'src/pkjs/layout/domain/daily-summary-look.js'),
   path.join(ROOT, 'src/pkjs/page/forecast-graphs/preview-forecast.js'),
   path.join(ROOT, 'src/pkjs/page/weather/preview-radar.js'),
   path.join(ROOT, 'src/pkjs/page/telemetry/preview-diagnostics.js'),
@@ -364,7 +382,7 @@ var APP_FILES = [
   // and the card never shows — test/page/settings/config-page-bundle.test.js pins its
   // registration into the page.
   path.join(ROOT, 'src/pkjs/page/notices/feature-tips-panel.js'),
-  // The Weather tab kit (live graphs / 5-day / saved locations), nine
+  // The Weather tab kit (live graphs / 5-day / saved locations), ten
   // files. Order is load-bearing within the group for all but
   // vendor-suncalc.js (window.SunCalc is read lazily at render time, so it
   // only has to be somewhere in the bundle): each of the others publishes a
@@ -375,6 +393,8 @@ var APP_FILES = [
   // stylesheet string; and weather-tab.js reads five of them (Model, Data,
   // Charts, Css, Interact) while its own top-level body runs.
   path.join(ROOT, 'src/pkjs/page/theme/vendor-suncalc.js'),
+  // The day's condition rule, which weather-tab-model.js reads at load (window.DailyCondition).
+  path.join(ROOT, 'src/pkjs/weather/domain/daily-condition.js'),
   path.join(ROOT, 'src/pkjs/weather/domain/weather-tab-model.js'),
   path.join(ROOT, 'src/pkjs/weather/adapter/weather-tab-data.js'),
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-icons.js'),
