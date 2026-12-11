@@ -1643,6 +1643,7 @@ test('Daily summary: its editor over the screen editor, Days, Weather icons, Wee
   assert.ok(dlg && dlg.sheetOnly, 'a dialog');
   assert.equal(dlg.title, 'Daily summary');
   assert.equal(dlg.pinBlock, 'dailyPicture', 'the screen\'s picture pinned on top');
+  assert.equal(dlg.pinBare, true, 'the picture alone, no card around it, as in the graph\'s sheet');
   assert.deepEqual(dlg.items.map((it) => [it.type, it.label, it.uiOnly]),
     [['select', 'Days', true], ['toggle', 'Weather icons', true], ['toggle', 'Weekdays', true],
       ['toggle', 'Bold values', true]]);

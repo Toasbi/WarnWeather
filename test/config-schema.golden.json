@@ -605,6 +605,7 @@
             "id": "dailySummaryEdit",
             "title": "Daily summary",
             "pinBlock": "dailyPicture",
+            "pinBare": true,
             "items": [
               {
                 "type": "select",
@@ -700,6 +701,7 @@
             "id": "screenGraphEdit",
             "title": "Forecast graph",
             "pinBlock": "screenGraphPicture",
+            "pinBare": true,
             "items": [
               {
                 "type": "segmented",

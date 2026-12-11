@@ -140,6 +140,8 @@ var dailySection = {
     id: 'dailySummaryEdit',
     title: 'Daily summary',
     pinBlock: 'dailyPicture',
+    // The picture alone, no card around it, as in the forecast graph's sheet (the owner, 11 Dec).
+    pinBare: true,
     items: [{
         type: 'select',
         messageKey: 'dailyEditDays',
