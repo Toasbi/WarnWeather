@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 // Lockstep between the watch's grid lines and the settings page's mirror. Reads the lines
 // test/c/temp_grid_dump.c prints (src/c/appendix/temp_grid.h's results over a grid of plots,
-// bands and units, THE TWO LINES' widened range and fit, the numbers' places in both sizes and
-// their giving way, the runs a dotted and a dashed line draw, and THE SIZES) and recomputes each
-// with
+// bands and units: THE TWO LINES' widened range and fit, and THE TWO NUMBERS' in both sizes; the
+// numbers' places in both sizes and their giving way; the runs a dotted and a dashed line draw;
+// and THE SIZES) and recomputes each with
 // src/pkjs/forecast-graphs/domain/temp-grid.js: the constants, every line's text and the cases'
 // counts must agree, so a shrunken loop cannot pass either.
 // Run by scripts/test-c.sh; any disagreement fails the build.
@@ -20,7 +20,8 @@ const fail = (what) => {
 
 const CONST = ['STEP_C', 'STEP_F', 'DASHED_C', 'DASHED_F', 'MIN_GAP', 'ROW_TOP', 'ROW_BASE',
   'DOT_EVERY', 'DASH_ON', 'DASH_OFF', 'INK_H', 'INK_TOP', 'INK_H_SMALL', 'INK_TOP_SMALL', 'SMALL_DAYS',
-  'NUM_GAP', 'EVERY_MAX', 'EDGE', 'GIVE_SIDE', 'GIVE_OVER', 'MAX_LINES', 'F_MIN', 'F_MAX', 'T_LIMIT'];
+  'NUM_GAP', 'OUTLINE', 'EVERY_MAX', 'EDGE', 'GIVE_SIDE', 'GIVE_OVER', 'MAX_LINES', 'F_MIN', 'F_MAX',
+  'T_LIMIT'];
 const head = lines.shift().split(' ');
 if (head[0] !== 'CONST' || head.length !== CONST.length + 1) {
   console.log('temp grid lockstep: the dump has no CONST header');
@@ -57,16 +58,16 @@ function linesTail(s, top, base, low, high, celsius) {
 }
 
 /**
- * One plot through THE TWO LINES, as the dump writes it.
+ * One plot through THE TWO LINES, or with the numbers' ink THE TWO NUMBERS, as the dump writes it.
  * @param {number[]} a The inputs: celsius, base, mBottom, mTop, rLo, rHi, gLo, gHi, tMinF, tMaxF,
- *     low, high.
+ *     low, high, ink (0: no numbers).
  * @returns {string}
  */
 function widenLine(a) {
-  const [celsius, base, mb, mt, rLo, rHi, gLo, gHi, tMin, tMax, low, high] = a;
+  const [celsius, base, mb, mt, rLo, rHi, gLo, gHi, tMin, tMax, low, high, ink] = a;
   const c = Boolean(celsius);
   const w = grid.fit({ lo: rLo, hi: rHi }, { top: mt, bottom: mb }, base, 250,
-    { gLo: gLo, gHi: gHi, tMinF: tMin, tMaxF: tMax }, low, high, c);
+    { gLo: gLo, gHi: gHi, tMinF: tMin, tMaxF: tMax }, low, high, c, ink);
   const g = w.grid, f = w.fit;
   let out = 'W ' + a.join(' ') + ' = ' + [g.ok ? 1 : 0, g.ends, g.low, g.high, g.gLo, g.gHi, g.tMinF, g.tMaxF,
     f.off, f.d, f.span].join(' ');
@@ -90,6 +91,7 @@ function plotLine(a) {
 }
 
 const counts = { L: 0, X: 0, G: 0, W: 0, R: 0, S: 0 };
+const inks = {};   // the widened cases by the numbers' ink: 0 (none), Gothic 24's, Gothic 18's
 let end = null;
 lines.forEach((line, k) => {
   const words = line.split(' ');
@@ -100,6 +102,7 @@ lines.forEach((line, k) => {
     want = plotLine(nums);
   } else if (kind === 'W') {
     want = widenLine(nums);
+    inks[nums[12]] = (inks[nums[12]] || 0) + 1;
   } else if (kind === 'X') {
     want = ['X'].concat(nums).join(' ') + ' =' + grid.xs(nums[0], nums[1], nums[2], nums[3])
       .map((x) => ' ' + x).join('');
@@ -130,7 +133,10 @@ if (!end || end[0] !== counts.L || end[1] !== counts.X || end[2] !== counts.G ||
     || end[4] !== counts.R || end[5] !== counts.S) {
   fail('the dump ends ' + JSON.stringify(end) + ', read ' + JSON.stringify(counts));
 }
-if (counts.L < 10000 || counts.W < 5000) { fail('only ' + counts.L + ' plots and ' + counts.W + ' widened'); }
+if (counts.L < 10000 || counts.W < 15000) { fail('only ' + counts.L + ' plots and ' + counts.W + ' widened'); }
+['0', '14', '11'].forEach((ink) => {
+  if (inks[ink] * 3 !== counts.W) { fail(inks[ink] + ' of ' + counts.W + ' widened with ink ' + ink); }
+});
 if (counts.R < 1000 || counts.S < 32) { fail('only ' + counts.R + ' runs and ' + counts.S + ' sizes'); }
 if (bad) {
   console.log(bad + ' temp grid case(s) disagree');

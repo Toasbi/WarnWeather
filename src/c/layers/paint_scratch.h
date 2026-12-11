@@ -73,7 +73,8 @@ typedef struct {
 #if defined(PBL_PLATFORM_EMERY)
     ChartColorStop  style_bar_stops[PALETTE_MAX_STOPS];   // emery: a graph style's own palette
     int16_t         scale_trend[FORECAST_MAX_ENTRIES];    // emery: an undrawn scale trend's bytes
-    TempGridLine    grid_lines[TEMP_GRID_MAX_LINES];      // emery: the grid lines (temp_grid.h)
+    TempGridLine    grid_lines[TEMP_GRID_MAX_LINES];      // emery: the grid lines (temp_grid.h;
+                                                          // temp_grid_fit's scratch before them)
     TempGridInkBox  hilo_ink[2];                          // emery: the high's and low's ink On graph
 #endif
 } ForecastPaint;

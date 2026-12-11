@@ -207,16 +207,26 @@ test('On axis the label strip is cleared after the plot, before the frame and th
  * @param {number} lo The lowest temperature, the display unit.
  * @param {number} hi The highest.
  * @param {Object} over Settings over BASE.
+ * @param {number} [axisY] The plot's zero row, its rows from the top (100 by default).
  * @returns {string} SVG markup.
  */
-function drawRange(lo, hi, over) {
+function drawRange(lo, hi, over, axisY) {
   const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
   const sample = FS.sample(25);
   const t0 = Math.min.apply(null, sample.temps), t1 = Math.max.apply(null, sample.temps);
   const temps = sample.temps.map((t) => lo + (t - t0) / (t1 - t0) * (hi - lo));
   return FC.forecastPreview(Object.assign({}, BASE, { gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off' }, over),
-    EMERY, {}, { bare: true, axisY: 100, bleed: false, watch: WATCH,
+    EMERY, {}, { bare: true, axisY: axisY || 100, bleed: false, watch: WATCH,
       sample: Object.assign({}, sample, { temps: temps, feels: temps, dew: temps }) });
+}
+
+/**
+ * The values the grid lines' numbers print in a preview, in the order drawn.
+ * @param {string} svg SVG markup.
+ * @returns {string[]}
+ */
+function gridValues(svg) {
+  return gridNums(svg).map((g) => /<text[^>]*>(-?\d+)<\/text>/.exec(g)[1]);
 }
 
 /**
@@ -335,4 +345,30 @@ test('two lines at least: a narrow curve\'s scale widens to the lines past its l
   // A flat curve, 10.0 °C: 5, 10 and 15, the curve on 10.
   const flat = drawRange(10, 10, {});
   assert.equal(gridRows(flat).length, 3);
+});
+
+// The owner, 11 Dec, on Oslo's graph (°F, the high 31 and the low 22, High and low On axis, the
+// values Right): "only one grid value at 30 degree is showing.. but i think there should be the 25
+// degree one visible as well". While the lines print numbers, two print, the step kept
+// (temp-grid.js fit, THE TWO NUMBERS, the watch's temp_grid_fit).
+test('two numbers, not just two lines, while the lines print them', () => {
+  const oslo = { temperatureUnits: 'f', forecastAxisNumbers: 'axis', gridValues: 'right' };
+  assert.deepEqual(gridValues(drawRange(22, 31, oslo, 62)), ['20', '30'], 'Oslo, a plot of 62 rows');
+  assert.deepEqual(gridValues(drawRange(-5.6, -0.6, { forecastAxisNumbers: 'axis', gridValues: 'right' }, 62)),
+    ['0', '-5'], 'the same day in °C');
+  assert.deepEqual(gridValues(drawRange(10, 26, {}, 46)), ['0', '20'], 'every other line\'s number: the low to 0');
+  assert.deepEqual(gridValues(drawRange(23, 38, { temperatureUnits: 'f' }, 46)), ['40', '20'], 'both ends');
+  // The 20 line on its margin row: its number's ink and outline (9 rows from the line down) clear of
+  // the zero row's axis line.
+  const rows = gridRows(drawRange(22, 31, oslo, 62)).map((r) => r[0]);
+  assert.equal(rows[rows.length - 1], 62 - 9);
+  // Too short for two (33 rows): the scale the lines take without numbers, exactly.
+  const short = drawRange(22, 31, { temperatureUnits: 'f' }, 33);
+  assert.deepEqual(gridValues(short), []);
+  assert.deepEqual(gridRows(short), gridRows(drawRange(22, 31, { temperatureUnits: 'f', gridValues: 'off' }, 33)));
+  assert.deepEqual(curveRows(short), curveRows(drawRange(22, 31, { temperatureUnits: 'f', gridValues: 'off' }, 33)));
+  // The lines alone (Grid line values Off) keep THE TWO LINES: 20's row where the curve's own
+  // margin puts it, 2 rows lower than with the numbers.
+  const alone = gridRows(drawRange(22, 31, { temperatureUnits: 'f', gridValues: 'off' }, 62)).map((r) => r[0]);
+  assert.equal(alone[alone.length - 1], 62 - 7);
 });

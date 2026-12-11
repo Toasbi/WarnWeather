@@ -9,9 +9,11 @@
 //   L <celsius> <top> <base> <off> <d> <span> <g_lo> <g_hi> <t_min_f> <t_max_f> <low> <high>
 //     = <valid> [<lines>]
 //   W <celsius> <base> <m_bottom> <m_top> <r_lo> <r_hi> <g_lo> <g_hi> <t_min_f> <t_max_f> <low>
-//     <high> = <ok> <ends> <low> <high> <g_lo> <g_hi> <t_min_f> <t_max_f> <off> <d> <span>
-//     [<lines>]
-//                     temp_grid_fit (THE TWO LINES) on a plot 0 .. base, and the lines on its fit
+//     <high> <ink_h> = <ok> <ends> <low> <high> <g_lo> <g_hi> <t_min_f> <t_max_f> <off> <d>
+//     <span> [<lines>]
+//                     temp_grid_fit on a plot 0 .. base (THE TWO LINES, or with the numbers' ink
+//                     ink_h THE TWO NUMBERS: each case without numbers, then in Gothic 24 and
+//                     Gothic 18), and the lines on its fit
 //     where <lines> is <step> <dy>, then in each size (Gothic 24, then Gothic 18: THE SIZES)
 //     <every> <placed>, then each line as <t>:<y>:<-|.>:<ink|->:<ink|-> (- dashed, . dotted;
 //     its number's first ink row in each size, - none)
@@ -52,16 +54,18 @@ static void dump_lines(const TempGridScale *s, int top, int base, int low, int h
 }
 
 // One plot 0 .. base through temp_grid_fit: the fit range r_lo .. r_hi on the margins mb, mt,
-// the band g_lo .. g_hi = t_min .. t_max °F, the range low .. high; then the lines on its fit.
-static void dump_widen(int celsius, int base, int mb, int mt, int r_lo, int r_hi, int g_lo,
-                       int g_hi, int t_min, int t_max, int low, int high) {
+// the band g_lo .. g_hi = t_min .. t_max °F, the range low .. high, the numbers' ink ink_h (0:
+// none); then the lines on its fit.
+static void dump_fit(int celsius, int base, int mb, int mt, int r_lo, int r_hi, int g_lo,
+                     int g_hi, int t_min, int t_max, int low, int high, int ink_h) {
     TempGridFit g;
+    TempGridLine scratch[TEMP_GRID_MAX_LINES];
     const TempAxisFit f = temp_grid_fit((TempAxisRange){ r_lo, r_hi }, (TempMargin){ mt, mb },
                                         base, 250, g_lo, g_hi, t_min, t_max, low, high, celsius,
-                                        &g);
-    printf("W %d %d %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d %d", celsius,
-           base, mb, mt, r_lo, r_hi, g_lo, g_hi, t_min, t_max, low, high, g.ok, g.ends, g.low,
-           g.high, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f, f.off, f.d, f.span);
+                                        ink_h, ink_h ? scratch : NULL, &g);
+    printf("W %d %d %d %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d %d",
+           celsius, base, mb, mt, r_lo, r_hi, g_lo, g_hi, t_min, t_max, low, high, ink_h, g.ok,
+           g.ends, g.low, g.high, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f, f.off, f.d, f.span);
     ++s_w;
     TempGridScale s;
     if (g.ok && temp_grid_scale(base, f.off, f.d, f.span, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f,
@@ -69,6 +73,15 @@ static void dump_widen(int celsius, int base, int mb, int mt, int r_lo, int r_hi
         dump_lines(&s, 0, base, g.low, g.high, celsius);
     }
     printf("\n");
+}
+
+// The same plot without numbers, then with them in Gothic 24 and in Gothic 18 (THE SIZES).
+static void dump_widen(int celsius, int base, int mb, int mt, int r_lo, int r_hi, int g_lo,
+                       int g_hi, int t_min, int t_max, int low, int high) {
+    static const int inks[] = { 0, TEMP_GRID_INK_H, TEMP_GRID_INK_H_SMALL };
+    for (unsigned i = 0; i < sizeof(inks) / sizeof(inks[0]); ++i) {
+        dump_fit(celsius, base, mb, mt, r_lo, r_hi, g_lo, g_hi, t_min, t_max, low, high, inks[i]);
+    }
 }
 
 // One plot: the curve's fit from its margins (temp_axis_pad.h temp_axis_fit_range: the
@@ -88,13 +101,14 @@ static void dump_plot(int celsius, int top, int base, int mb, int mt, int r_lo, 
 }
 
 int main(void) {
-    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
            TEMP_GRID_STEP_C, TEMP_GRID_STEP_F, TEMP_GRID_DASHED_C, TEMP_GRID_DASHED_F,
            TEMP_GRID_MIN_GAP, TEMP_GRID_ROW_TOP, TEMP_GRID_ROW_BASE, TEMP_GRID_DOT_EVERY,
            TEMP_GRID_DASH_ON, TEMP_GRID_DASH_OFF, TEMP_GRID_INK_H, TEMP_GRID_INK_TOP,
            TEMP_GRID_INK_H_SMALL, TEMP_GRID_INK_TOP_SMALL, TEMP_GRID_SMALL_DAYS, TEMP_GRID_NUM_GAP,
-           TEMP_GRID_EVERY_MAX, TEMP_GRID_EDGE, TEMP_GRID_GIVE_SIDE, TEMP_GRID_GIVE_OVER,
-           TEMP_GRID_MAX_LINES, TEMP_GRID_F_MIN, TEMP_GRID_F_MAX, TEMP_GRID_T_LIMIT);
+           TEMP_GRID_OUTLINE, TEMP_GRID_EVERY_MAX, TEMP_GRID_EDGE, TEMP_GRID_GIVE_SIDE,
+           TEMP_GRID_GIVE_OVER, TEMP_GRID_MAX_LINES, TEMP_GRID_F_MIN, TEMP_GRID_F_MAX,
+           TEMP_GRID_T_LIMIT);
     static const int spans[] = { 0, 1, 3, 8, 15, 30, 55, 90 };
     for (int celsius = 0; celsius <= 1; ++celsius) {
         for (int top = 0; top <= 9; top += 9) {
@@ -209,6 +223,25 @@ int main(void) {
     }
     dump_widen(0, 100, 7, 7, 0, 250, 0, 250, -151, 40, -151, 40);
     dump_widen(1, 100, 7, 7, 0, 250, 0, 250, 40, 201, 4, 94);
+    // The owner's cases (THE TWO NUMBERS): Oslo, 11 Dec, a 24 h graph in °F whose high and low,
+    // 31 and 22, name the band, on a plot of 62 rows; the same day in °C (-1 .. -6); a 5-day
+    // graph's 37 .. 48 °F (3 .. 9 °C); each on that plot, a tall one, a short one and the short
+    // plots under Daily summary (20 rows and up), with the margins the inset gives and with the
+    // bottom edge anchored.
+    static const int owners[][3] = { { 0, 22, 31 }, { 1, 22, 31 }, { 0, 37, 48 }, { 1, 37, 48 } };
+    static const int heights[] = { 20, 24, 28, 33, 40, 48, 62, 81, 111, 140 };
+    for (unsigned k = 0; k < sizeof(owners) / sizeof(owners[0]); ++k) {
+        const int c = owners[k][0], t_min = owners[k][1], t_max = owners[k][2];
+        const int lo = c ? f_to_c(t_min) : t_min, hi = c ? f_to_c(t_max) : t_max;
+        for (unsigned h = 0; h < sizeof(heights) / sizeof(heights[0]); ++h) {
+            const int base = heights[h];
+            const int anchored = base * (base > 64 ? base : 64) / 512;
+            dump_widen(c, base, 7, 7, 0, 250, 0, 250, t_min, t_max, lo, hi);
+            if (anchored > 7) {
+                dump_widen(c, base, anchored, 7, 0, 250, 0, 250, t_min, t_max, lo, hi);
+            }
+        }
+    }
     printf("END %d %d %d %d %d %d\n", s_l, s_x, s_g, s_w, s_r, s_s);
     return 0;
 }

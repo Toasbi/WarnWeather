@@ -773,8 +773,11 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
     // emery: with grid lines on, the fit THE TWO LINES widen (temp_grid.h temp_grid_fit), on the
     // grid lines' band (THE SCALE): the air's bytes over every hour sent, read before they turn
     // into rows below, are TEMP_MIN and TEMP_MAX, or, with the high and low naming the scale,
-    // bytes 0 and 250 are. The fit and the lines' band and range stay in ds for grid_build. No
-    // grid lines over a days graph's empty frame (no series yet).
+    // bytes 0 and 250 are. While the lines print numbers, THE TWO NUMBERS: on margins with room
+    // for a number's ink and outline, two numbers where the plot has room for them, counted by
+    // the ink of the size they print in (THE SIZES), in the paint scratch's lines, which
+    // grid_build fills again after. The fit and the lines' band and range stay in ds for
+    // grid_build. No grid lines over a days graph's empty frame (no series yet).
     const TempMargin margins = temp_axis_margins(first->line.inset_y, plot_h, anchors);
     TempAxisFit fit;
     ds->grid.ok = 0;
@@ -786,7 +789,9 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
                             scale_nums ? 0 : air.lo,
                             scale_nums ? FORECAST_TREND_FULL_SCALE : air.hi,
                             forecast_temp_min(), forecast_temp_max(), s_label_vals[0],
-                            s_label_vals[1], config_get()->celsius, &ds->grid);
+                            s_label_vals[1], config_get()->celsius,
+                            grid_numbers_on() ? temp_grid_ink_h(temp_grid_small(ds->days)) : 0,
+                            g_paint_scratch.forecast.grid_lines, &ds->grid);
     } else {
         fit = temp_axis_fit_range(range, margins, plot_h, FORECAST_TREND_FULL_SCALE);
     }
