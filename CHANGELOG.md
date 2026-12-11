@@ -16,7 +16,7 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 **Changed**
 - Add a screen shows each layout as a picture, in a row for each graph*
 - Each screen sets its own Forecast length, High and low, and Day / night shading**
-- The short form of the weather condition reads more clearly, such as P.cldy for Partly cloudy
+- The short form of the weather condition reads more clearly, such as P.cldy in place of PCLDY
 
 **Fixed**
 - Minor fixes
