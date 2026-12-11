@@ -389,3 +389,11 @@ and the band gives the rows to the graph that fills the screen: 49 px with the i
 weekdays (55 before), 29 without the icons (35), 35 without the weekdays (38), 15 with neither (18),
 the icon beside its high over its low 43 and 29 (52 and 35). The numbers above are these. No message
 key, persist slot or inbox byte changes: the font follows the days the look carries already.
+
+## Pebble Classic (2026-12-11)
+
+Daily summary is the Pebble Time 2's alone, so the lean twin `src/c/windows/layout_aplite.c` takes
+none of it. Every line it adds to `src/c/windows/layout.c` stands behind `PBL_PLATFORM_EMERY` (its
+sixth band, `STK_DAILY`, and the joins), and the lines both share reduce to what they were on the
+other watches: `STK_BANDS` is 5, `IS_TOPLIKE` is the top band alone and the body's fill keeps no
+tail. Reviewed for 3.6.0; no port.
