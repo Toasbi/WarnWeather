@@ -946,6 +946,9 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   // the longest option, so graphStyleCount and the screens' lengths report: the second screen's
   // its own, the third its style's stored one (docs/adr/0016). The Default draws none.
   viewBody1: 'forecast', viewStyle1: '2', viewLength1: '120', viewBody2: 'forecast', viewStyle2: '3',
+  // Each flick's graph display (docs/adr/0017), a code of its own (3 digits whatever it is): the
+  // second screen's own grid lines on Both, the third its style's.
+  viewGridLines1: true, viewGridValues1: 'both',
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Longer'], styles: [null,
     { forecastHours: '24' }, { forecastHours: '120' }] }),
   // Daily summary (ADR 0015) on every screen, so each screen's field reports a code of its own,
@@ -992,17 +995,24 @@ const ZOD_TYPEOF = { 'z.string': 'string', 'z.number': 'number', 'z.boolean': 'b
 
 // The fields only a known aplite reports (telemetry-settings.js isAplite).
 const APLITE_ONLY_FIELDS = ['batteryLowOnly', 'layoutPreset', 'showQt'];
+// The fields an emery never reports and every other watch does: the one graph's Day / night shading,
+// each screen's on emery (graphDisplay0..2: docs/adr/0017).
+const NOT_EMERY_FIELDS = ['dayNightShading'];
 // The fields the ingest takes only from older apps, which this build never sends, each with the
 // type it keeps: the two Bold rows' modes the snapshot reported before the Bold values switch took
-// their place (3.5.0), and a graph style's stored length, forecastHours and graphStyle2Hours /
-// graphStyle3Hours, before each screen's (graphLength0..2: docs/adr/0016). The ingest keeps them,
-// optional like any other, so those apps' rows still carry them.
+// their place (3.5.0), a graph style's stored length, forecastHours and graphStyle2Hours /
+// graphStyle3Hours, before each screen's (graphLength0..2: docs/adr/0016), and the first graph's
+// High and low and grid lines, forecastAxisNumbers and grid, before each screen's display
+// (graphDisplay0..2: docs/adr/0017). The ingest keeps them, optional like any other, so those apps'
+// rows still carry them.
 const INGEST_ONLY = {
   threshConditionBoldMode: 'z.string().optional()',
   threshPhoneBatteryBoldMode: 'z.string().optional()',
   forecastHours: 'z.number().int().min(1).optional()',
   graphStyle2Hours: 'z.number().int().min(1).optional()',
-  graphStyle3Hours: 'z.number().int().min(1).optional()'
+  graphStyle3Hours: 'z.number().int().min(1).optional()',
+  forecastAxisNumbers: 'z.string().optional()',
+  grid: 'z.number().int().min(0).optional()'
 };
 const INGEST_ONLY_FIELDS = Object.keys(INGEST_ONLY);
 
@@ -1036,7 +1046,8 @@ test('settings snapshot and the Deno telemetry schema agree on keys and types (l
   // settingsTrimmed is set only on a header past the cap (fitHeader): the heaviest one fits whole,
   // so a header made to outgrow the cap gives it its value to check.
   assert.deepEqual(denoKeys.filter((key) => snaps[0][key] === undefined && key !== 'settingsTrimmed').sort(),
-    APLITE_ONLY_FIELDS, 'the heaviest fixture must give every other field a value, or its type goes unchecked');
+    APLITE_ONLY_FIELDS.concat(NOT_EMERY_FIELDS).sort(),
+    'the heaviest fixture must give every other field a value, or its type goes unchecked');
   snaps.push(fitHeader(Object.assign(buildSettingsSnapshot(HEAVIEST_CUSTOM, HEAVIEST_WATCH, HEAVIEST_NOW,
     HEAVIEST_WARNINGS), { weatherSources: 'x'.repeat(MAX_SETTINGS_BYTES) })));
   assert.equal(snaps[2].settingsTrimmed, true);
@@ -1172,51 +1183,68 @@ test('snapshot reports each screen\'s length option on emery only, as an int: 12
   });
 });
 
-// The left axis options: emery only, as chosen (forecast-axis.js readers: absent or
-// junk reads the default), the Draw from precedent; every other watch, and an unknown one,
-// reports nothing.
-test('snapshot reports the left axis options on emery only, as chosen', () => {
+// High/low includes feels-like & dew point: emery only, as chosen (forecast-axis.js scale: absent or
+// junk reads the default), the Draw from precedent; every other watch, and an unknown one, reports
+// nothing. The High and low it qualifies is each screen's (graphDisplay0..2, below).
+test('snapshot reports the high and low\'s scale on emery only, as chosen, and the first graph\'s High and low no more', () => {
   const set = { forecastAxisNumbers: 'graph', forecastAxisScale: true };
   const emery = buildSettingsSnapshot(set, { platform: 'emery' });
-  assert.strictEqual(emery.forecastAxisNumbers, 'graph');
   assert.strictEqual(emery.forecastAxisScale, true);
-  assert.strictEqual(buildSettingsSnapshot({ forecastAxisNumbers: 'off' }, { platform: 'emery' })
-    .forecastAxisNumbers, 'off');
-  const defaults = buildSettingsSnapshot({ forecastAxisNumbers: 'junk' }, { platform: 'emery' });
-  assert.strictEqual(defaults.forecastAxisNumbers, 'axis');
-  assert.strictEqual(defaults.forecastAxisScale, false);
-  assert.strictEqual(buildSettingsSnapshot({ forecastAxisNumbers: 'beside' }, { platform: 'emery' })
-    .forecastAxisNumbers, 'axis', 'a beta\'s beside reads On axis');
+  assert.strictEqual(buildSettingsSnapshot({}, { platform: 'emery' }).forecastAxisScale, false);
   // As chosen: a dormant scale (no feels-like / dew point line) still reports what is stored.
   assert.strictEqual(buildSettingsSnapshot({ forecastAxisScale: true }, { platform: 'emery' })
     .forecastAxisScale, true);
-  // The betas' Axis line / Number outline are retired: never reported, on any watch.
-  const betas = Object.assign({ forecastAxisLine: false, forecastAxisOutline: false }, set);
+  // The first graph's High and low and grid lines, which no longer say what a screen shows
+  // (docs/adr/0017), are never sent; nor the betas' Axis line / Number outline, on any watch.
+  const betas = Object.assign({ forecastAxisLine: false, forecastAxisOutline: false, gridLines: true }, set);
   [{ platform: 'emery' }, { platform: 'basalt' }, undefined].forEach((watchInfo) => {
     const snap = buildSettingsSnapshot(betas, watchInfo);
-    ['forecastAxisLine', 'forecastAxisOutline'].forEach((k) =>
+    ['forecastAxisLine', 'forecastAxisOutline', 'forecastAxisNumbers', 'grid'].forEach((k) =>
       assert.strictEqual(Object.prototype.hasOwnProperty.call(snap, k), false, k + ' on ' + JSON.stringify(watchInfo)));
   });
-  [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) => {
-    const snap = buildSettingsSnapshot(set, watchInfo);
-    ['forecastAxisNumbers', 'forecastAxisScale'].forEach((k) =>
-      assert.strictEqual(snap[k], undefined, k + ' on ' + JSON.stringify(watchInfo)));
-  });
+  [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) =>
+    assert.strictEqual(buildSettingsSnapshot(set, watchInfo).forecastAxisScale, undefined, JSON.stringify(watchInfo)));
 });
 
-// Grid lines: emery only, the first graph's, as chosen, in one number: 0 off, else 1 + the
-// values' choice (1 Auto, 2 Left, 3 Right, 4 Both, 5 Off).
-test('snapshot reports the grid lines on emery only, as chosen, in one number', () => {
-  const grid = (s) => buildSettingsSnapshot(s, { platform: 'emery' }).grid;
-  assert.strictEqual(grid({}), 0, 'off by default');
-  assert.strictEqual(grid({ gridLines: false, gridValues: 'both' }), 0, 'off: the values dormant');
-  assert.strictEqual(grid({ gridLines: 'true' }), 0, 'junk: off');
-  assert.strictEqual(grid({ gridLines: true }), 1, 'on, Auto');
-  assert.strictEqual(grid({ gridLines: true, gridValues: 'middle' }), 1, 'junk values: Auto');
-  [['left', 2], ['right', 3], ['both', 4], ['off', 5]].forEach(([v, code]) =>
-    assert.strictEqual(grid({ gridLines: true, gridValues: v }), code, v));
-  [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) =>
-    assert.strictEqual(buildSettingsSnapshot({ gridLines: true }, watchInfo).grid, undefined, JSON.stringify(watchInfo)));
+// Each screen's graph display (docs/adr/0017), what its forecast graph shows, as chosen, in one
+// number: High and low (1 On axis, 2 On graph, 3 Off) * 100 + the grid lines (0 off, else 1 + Grid
+// line values' choice: 1 Auto, 2 Left, 3 Right, 4 Both, 5 Off) * 10 + 1 with Day / night shading;
+// 0 for a screen without the forecast graph. Emery only, where Day / night shading is each screen's
+// too; every other watch reports its one graph's shading.
+test('snapshot reports each screen\'s graph display on emery, as chosen, in one number', () => {
+  /**
+   * The three fields a snapshot reports.
+   * @param {Object} s Settings.
+   * @param {Object} [watchInfo] The watch (a known emery when left out; undefined for an unknown one).
+   * @returns {Array}
+   */
+  function display(s, watchInfo) {
+    const snap = buildSettingsSnapshot(s, arguments.length > 1 ? watchInfo : { platform: 'emery' });
+    return [snap.graphDisplay0, snap.graphDisplay1, snap.graphDisplay2];
+  }
+  assert.deepEqual(display({}), [101, 0, 0], 'a new install\'s Default: absent High and low reads On axis, shading on');
+  assert.deepEqual(display({ forecastAxisNumbers: 'graph', dayNightShading: true }), [201, 0, 0]);
+  assert.deepEqual(display({ forecastAxisNumbers: 'off', dayNightShading: false }), [300, 0, 0]);
+  assert.deepEqual(display({ forecastAxisNumbers: 'junk' }), [101, 0, 0], 'junk reads On axis');
+  assert.deepEqual(display({ forecastAxisNumbers: 'graph', gridLines: false, gridValues: 'both' }), [201, 0, 0],
+    'grid lines off: their values dormant');
+  [['auto', 1], ['left', 2], ['right', 3], ['both', 4], ['off', 5], ['middle', 1]].forEach(([v, code]) =>
+    assert.deepEqual(display({ forecastAxisNumbers: 'graph', gridLines: true, gridValues: v }), [201 + code * 10, 0, 0], v));
+  // Two screens on one graph, each with a display of its own over it, or none (its graph's).
+  const S = { layoutPreset: 'custom', viewCount: '3', viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1',
+    viewTop1: 'none', viewBody1: 'forecast', viewStyle1: '1', viewTop2: 'cal', viewBody2: 'none',
+    forecastAxisNumbers: 'graph', gridLines: true, gridValues: 'left' };
+  assert.deepEqual(display(S), [221, 221, 0], 'the graph\'s, on both; 0 for the screen without the graph');
+  Object.assign(S, { viewHighLow1: 'axis', viewGridLines1: false, viewShading1: false });
+  assert.deepEqual(display(S), [221, 100, 0], 'the second\'s own');
+  // A days graph's stored On axis is drawn On graph, and reported as chosen.
+  assert.deepEqual(display(Object.assign({}, S, { viewLength1: '120' })), [221, 100, 0]);
+  // On emery the first graph's shading says nothing; elsewhere it is the one graph's.
+  assert.strictEqual(buildSettingsSnapshot({ dayNightShading: true }, { platform: 'emery' }).dayNightShading, undefined);
+  [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) => {
+    assert.deepEqual(display(S, watchInfo), [undefined, undefined, undefined], JSON.stringify(watchInfo));
+    assert.strictEqual(buildSettingsSnapshot({ dayNightShading: true }, watchInfo).dayNightShading, true, JSON.stringify(watchInfo));
+  });
 });
 
 test('snapshot reports largeGraphFont as a real boolean, on emery only', () => {
@@ -1602,7 +1630,10 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // code (10000 with it: 5 digits, as the fixture's three are) made it 4160 of 4608, headroom 448.
 // Each screen's Forecast length (docs/adr/0016: graphLength0..2, the fixture's flicks at 5 days,
 // its Default without the graph) in the place of forecastHours and the styles' two, which a
-// style's stored length no longer says, made it 4149 of 4608, headroom 459.
+// style's stored length no longer says, made it 4149 of 4608, headroom 459. Each screen's graph
+// display (docs/adr/0017: graphDisplay0..2, a code of 3 digits on each flick, 0 on the Default
+// without the graph) in the place of the first graph's forecastAxisNumbers and grid, and on emery
+// dayNightShading, made it 4145 of 4608, headroom 463.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1652,12 +1683,14 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   // fields an emery never reports, and an aplite reports far less than they add;
   // settingsTrimmed reports only on a header past the cap.
   assert.deepEqual(Object.keys(settings).filter((key) => settings[key] === undefined),
-    ['showQt', 'batteryLowOnly', 'layoutPreset', 'settingsTrimmed'],
+    ['dayNightShading', 'showQt', 'batteryLowOnly', 'layoutPreset', 'settingsTrimmed'],
     'a snapshot field the fixture never sets understates the ledger — set it on its longest option');
   assert.equal(settings.settingsTrimmed, undefined, 'the heaviest realistic header fits whole: nothing left out');
   assert.equal(MAX_SETTINGS_BYTES, cap, 'the phone fits its header under the cap the ingest keeps');
   assert.deepEqual([settings.graphLength0, settings.graphLength1, settings.graphLength2, settings.graphStyleCount],
     [0, 120, 120, 3], 'the screens\' lengths report, each on its longest option, 5 days, where a screen has the graph');
+  assert.deepEqual([settings.graphDisplay0, settings.graphDisplay1, settings.graphDisplay2], [0, 241, 231],
+    'and their displays, a code of 3 digits on each screen with the graph');
   assert.deepEqual([settings.pluginValueSlots, settings.pluginValueLooks, settings.pluginValueIcons,
     settings.pluginValueLabel],
   [HEAVIEST_PLUGIN_SLOTS.length, 'both,text,icon', ICON_NAMES.filter((name) => HEAVIEST_ICONS.includes(name)).join(','),
