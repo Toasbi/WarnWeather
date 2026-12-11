@@ -498,6 +498,43 @@ test('a screen\'s Forecast length rides its view as graphLength, never the wire 
     'a preset\'s screens have none: a stale stored one is cleared as the preset turns custom');
 });
 
+test('a screen\'s graph display rides its view as graphDisplay, never the wire (docs/adr/0017)', () => {
+  const forecastAxis = require('../../../src/pkjs/forecast-graphs/domain/forecast-axis.js');
+  const table = Object.fromEntries(vc.GRAPH_DISPLAY.map((d) => [d.key, d]));
+  assert.deepEqual(vc.GRAPH_DISPLAY.map((d) => d.key), [forecastAxis.KEYS.numbers, forecastAxis.KEYS.gridLines,
+    forecastAxis.KEYS.gridValues, 'dayNightShading'], 'the graph\'s own keys');
+  assert.deepEqual(vc.GRAPH_DISPLAY.map((d) => d.view), ['viewHighLow', 'viewGridLines', 'viewGridValues', 'viewShading']);
+  assert.deepEqual(table.forecastAxisNumbers.values, forecastAxis.NUMBERS, 'High and low\'s are forecast-axis.js\'s');
+  assert.deepEqual(table.gridValues.values, [forecastAxis.GRID_AUTO].concat(forecastAxis.GRID_PLACES));
+  assert.deepEqual(table.gridLines.values, [true, false]);
+  assert.deepEqual(table.dayNightShading.values, [true, false]);
+  const view = (over) => vc.buildCustomCycle(customState(over))[0];
+  assert.deepEqual(view({ viewHighLow0: 'off', viewGridLines0: true, viewGridValues0: 'both', viewShading0: false }).graphDisplay,
+    { forecastAxisNumbers: 'off', gridLines: true, gridValues: 'both', dayNightShading: false });
+  assert.deepEqual(view({ viewHighLow0: 'graph', viewTop0: 'forecast', viewBody0: 'health', healthMode: 'all' }).graphDisplay,
+    { forecastAxisNumbers: 'graph' }, 'the top area\'s forecast graph too, each value on its own');
+  assert.ok(!('graphDisplay' in view({})), 'none stored: none on the view');
+  assert.ok(!('graphDisplay' in view({ viewHighLow0: '', viewGridLines0: '', viewGridValues0: '', viewShading0: '' })));
+  assert.ok(!('graphDisplay' in view({ viewHighLow0: 'beside', viewGridLines0: 'true', viewShading0: 1 })),
+    'a value the setting does not take reads as none');
+  assert.ok(!('graphDisplay' in view({ viewHighLow0: 'off', viewBody0: 'none' })), 'no forecast graph, no display');
+  // The view word is the same with any display: the watch reads it off the slot's record.
+  assert.equal(vc.packWire(view({ viewHighLow0: 'off', viewShading0: false })), vc.packWire(view({})));
+  // A clone keeps its own copy, and specToKeys writes it back ('' for each value it has none of).
+  const own = view({ viewHighLow0: 'off', viewShading0: false });
+  const clone = vc.cloneSpec(own);
+  assert.deepEqual(clone.graphDisplay, own.graphDisplay);
+  clone.graphDisplay.forecastAxisNumbers = 'axis';
+  assert.equal(own.graphDisplay.forecastAxisNumbers, 'off', 'never the view\'s own object');
+  const keys = vc.specToKeys([own]);
+  assert.deepEqual([keys.viewHighLow0, keys.viewGridLines0, keys.viewGridValues0, keys.viewShading0], ['off', '', '', false]);
+  const preset = vc.specToKeys(vc.buildViewCycle('fullCal', 'all', 'graph', false));
+  assert.deepEqual([preset.viewHighLow0, preset.viewGridLines1, preset.viewShading2], ['', '', ''],
+    'a preset\'s screens have none: a stale stored one is cleared as the preset turns custom');
+  assert.deepEqual(vc.graphDisplayOf({ viewShading2: true }, 2), { dayNightShading: true });
+  assert.equal(vc.graphDisplayOf(null, 0), null);
+});
+
 test('specToKeys emits the three new keys per view at their defaults for presets', () => {
   const keys = vc.specToKeys(vc.buildViewCycle('fullCal', 'all', 'graph', false));
   for (let i = 0; i < 3; i++) {

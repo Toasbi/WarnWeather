@@ -301,6 +301,50 @@ test('deleteStyle: a screen that drew the graph keeps the length it drew', () =>
   assert.deepEqual(GS.graphsShown(S, EMERY).map((g) => [g.style, g.length]), [[0, '24'], [0, '120'], [0, '12']]);
 });
 
+test('a screen\'s graph display (ADR 0017): laid over its graph\'s, the graphs split by it, the records ride', () => {
+  const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+  const S = layout(['1', '1', '2'], { forecastHours: '24', forecastAxisNumbers: 'graph', dayNightShading: true,
+    graphStyles: stylesItem({ forecastHours: '24', forecastAxisNumbers: 'axis' }),
+    viewHighLow0: 'off', viewShading1: true, viewGridLines2: true });
+  const cycle = GS.drawnCycle(S, EMERY, VC.resolveViewCycle(S, EMERY));
+  assert.equal(GS.graphSettings(S, cycle[0]).forecastAxisNumbers, 'off', 'the screen\'s own');
+  assert.equal(GS.graphSettings(S, cycle[1]), S, 'its own alike its graph\'s: the settings themselves');
+  assert.equal(GS.graphSettings(S, cycle[2]).forecastAxisNumbers, 'axis', 'none of its own: its graph\'s');
+  assert.equal(GS.graphSettings(S, cycle[2]).gridLines, true, 'and its own beside it');
+  // The first style draws two graphs (the Default's own High and low), each in a slot.
+  assert.deepEqual(GS.graphsShown(S, EMERY).map((g) => [g.style, g.views, g.slot, g.display]), [
+    [0, [0], 0, { forecastAxisNumbers: 'off' }], [0, [1], 2, { dayNightShading: true }], [1, [2], 1, { gridLines: true }]]);
+  assert.deepEqual(GS.wireCycle(S, EMERY, VC.resolveViewCycle(S, EMERY)).map((v) => v.graphStyle || 0), [0, 2, 1]);
+  assert.deepEqual(GS.recordsSent(S, EMERY), [0, 1]);
+  // One screen alone: its own display rides its record while it is not the flat keys'.
+  const solo = (over) => layout(['1'], Object.assign({ forecastHours: '24', forecastAxisNumbers: 'graph' }, over));
+  assert.deepEqual(GS.recordsSent(solo({ viewHighLow0: 'axis' }), EMERY), [0]);
+  assert.deepEqual(GS.recordsSent(solo({ viewShading0: false }), EMERY), [0]);
+  assert.deepEqual(GS.recordsSent(solo({ viewGridValues0: 'right' }), EMERY), [], 'grid line values without the lines draw nothing');
+  assert.deepEqual(GS.recordsSent(solo({ viewHighLow0: 'graph', viewShading0: true }), EMERY), [], 'alike: nothing rides');
+  assert.deepEqual(GS.recordsSent(solo({}), EMERY), []);
+  // Off emery the watch draws the flat keys' on every screen: no display on the views.
+  const basalt = GS.drawnCycle(S, BASALT, VC.resolveViewCycle(S, BASALT));
+  assert.ok(basalt.every((v) => !('graphDisplay' in v)));
+  assert.equal(GS.graphSettings(S, basalt[0]), S);
+  assert.ok('graphDisplay' in cycle[0], 'emery keeps it');
+  assert.deepEqual(GD.ofView(VC.resolveViewCycle(S, BASALT)[0]), { forecastAxisNumbers: 'off' },
+    'the view itself still carries it, so the screen editor keeps it');
+});
+
+test('deleteStyle: a screen that drew the graph keeps the display it drew', () => {
+  const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+  const S = layout(['2', '2', '1'], { forecastHours: '24', forecastAxisNumbers: 'graph',
+    graphStyles: stylesItem({ forecastHours: '24', forecastAxisNumbers: 'off', dayNightShading: false, gridLines: true,
+      gridValues: 'both' }), viewHighLow1: 'axis' });
+  GS.deleteStyle(S, 1);
+  assert.deepEqual(GD.ofScreen(S, 0), { forecastAxisNumbers: 'off', gridLines: true, gridValues: 'both', dayNightShading: false },
+    'its graph\'s, now its own');
+  assert.deepEqual(GD.ofScreen(S, 1), { forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'both', dayNightShading: false },
+    'its own kept, its graph\'s for the rest');
+  assert.equal(GD.ofScreen(S, 2), null, 'a screen that drew another graph: as it was');
+});
+
 test('seriesOf: each line\'s effective metric, whether it is a stripe and whether it shows alerts only', () => {
   const S = { secondaryLine: 'precip_prob', secondaryLineStyle: 'stripeBottom', thirdLine: 'precip_prob',
     fourthLine: 'feels', fourthLineStyle: 'stripeTop', fifthLine: 'off' };

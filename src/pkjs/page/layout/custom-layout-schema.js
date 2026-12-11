@@ -43,6 +43,16 @@ function customViewItems(i) {
         // style stores, as a screen stored before the length was the screen's does
         // (graph-styles.js lengthOf), so no watch changes.
         {type: 'hidden', messageKey: 'viewLength' + i},
+        // The forecast graph's display (Pebble Time 2, docs/adr/0017; view-cycle.js GRAPH_DISPLAY):
+        // High and low ('axis' | 'graph' | 'off'), Grid lines (a boolean), Grid line values ('auto' |
+        // 'left' | 'right' | 'both' | 'off') and Day / night shading (a boolean), set in the screen
+        // editor's forecast graph sheet (screens-page.js). No default, as the length has none: absent
+        // or '', the screen draws the value its graph stores (graph-display.js over), so no watch
+        // changes.
+        {type: 'hidden', messageKey: 'viewHighLow' + i},
+        {type: 'hidden', messageKey: 'viewGridLines' + i},
+        {type: 'hidden', messageKey: 'viewGridValues' + i},
+        {type: 'hidden', messageKey: 'viewShading' + i},
         // Daily summary (Pebble Time 2; layout/domain/daily-summary.js): how many of the screen's
         // rows stand above it, the Watch bar aside ('0' to '5', 'none' without it), its days
         // ('3' | '5'), and its Weather icons, Weekdays and Bold values (booleans, set in its

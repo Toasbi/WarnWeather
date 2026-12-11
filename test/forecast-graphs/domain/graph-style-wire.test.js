@@ -314,6 +314,53 @@ test('stored before the length was the screen\'s: each style at the length it st
   assert.equal(renderSignature(pinned, EMERY), renderSignature(S, EMERY));
 });
 
+test('a screen\'s graph display (ADR 0017): its record carries it, the other screen its graph\'s', () => {
+  // The first style on two screens at one length: the Default with High and low Off, Grid lines on
+  // at the right and no shading, Flick 1 with none of its own.
+  const S = styled(['1', '1'], null, null, { viewHighLow0: 'off', viewGridLines0: true, viewGridValues0: 'right',
+    viewShading0: false });
+  const recs = wire.buildStyleTuples(S, EMERY);
+  const own = recs.CLAY_GRAPH_STYLE_1_UINT8, other = recs.CLAY_GRAPH_STYLE_2_UINT8;
+  assert.equal(own[GS.HOURS], 26, '24 h without the left axis: 26 hours');
+  assert.equal(own[GS.FLAGS], forecastAxis.BIT.NUMS_OFF, 'no shading, the high and low off');
+  assert.equal(own[GS.GRID], forecastAxis.GRID.ON | (1 << forecastAxis.GRID.PLACE_SHIFT), 'the grid lines, values at the right');
+  assert.equal(other[GS.HOURS], 24, 'its graph\'s High and low: On axis');
+  assert.equal(other[GS.FLAGS], wire.FLAG_NIGHT, 'its graph\'s shading');
+  assert.equal(other[GS.GRID], 0);
+  assert.deepEqual(own.slice(GS.MAP, GS.GRID), other.slice(GS.MAP, GS.GRID), 'the same lines and look');
+  assert.deepEqual(own.slice(GS.PALETTE), other.slice(GS.PALETTE));
+  assert.deepEqual(recs.CLAY_GRAPH_STYLE_3_UINT8, []);
+  const payload = buildClayPayload(S, EMERY, NOW);
+  assert.deepEqual([payload.CLAY_VIEW_0, payload.CLAY_VIEW_1].map((w) => (Math.floor(w / 65536) >> 9) & 3), [0, 1],
+    'each screen its own slot');
+  // The flat tuples keep the graph's stored values: an unknown watch draws those.
+  assert.equal(payload.CLAY_DAY_NIGHT_SHADING, true);
+  assert.equal(payload.CLAY_LARGE_GRAPH_FONT & forecastAxis.AXIS_MASK, 0);
+  assert.deepEqual(buildClayPayload(S, null, NOW).CLAY_DAY_NIGHT_SHADING, true);
+  // The hourly series is the longest graph's: the Default's 26 hours.
+  assert.equal(wire.hoursSent(S, EMERY), 26);
+  assert.equal(wire.weatherSettings(S, EMERY).forecastAxisNumbers, 'off');
+});
+
+test('a screen\'s graph display alike its graph\'s, or none of its own, changes nothing on the wire', () => {
+  const S = styled(['1', '2'], LONG);
+  const alike = Object.assign({}, S, { viewHighLow0: 'axis', viewShading0: true, viewGridLines1: false,
+    viewGridValues1: 'auto', viewShading1: false });
+  assert.deepEqual(buildClayPayload(alike, EMERY, NOW), buildClayPayload(S, EMERY, NOW));
+  const blank = Object.assign({}, S, { viewHighLow0: '', viewGridLines0: '', viewGridValues0: '', viewShading0: '' });
+  assert.deepEqual(buildClayPayload(blank, EMERY, NOW), buildClayPayload(S, EMERY, NOW));
+  const one = styled(['1', '1']);
+  const oneAlike = Object.assign({}, one, { viewHighLow1: 'axis', viewShading1: true });
+  assert.deepEqual(wire.buildStyleTuples(oneAlike, EMERY),
+    { CLAY_GRAPH_STYLE_1_UINT8: [], CLAY_GRAPH_STYLE_2_UINT8: [], CLAY_GRAPH_STYLE_3_UINT8: [] });
+  assert.equal(wire.weatherSettings(oneAlike, EMERY), oneAlike, 'the bake: the settings themselves');
+  // Off emery the flat keys alone, whatever a screen stores.
+  const basalt = { platform: 'basalt' };
+  const own = Object.assign({}, one, { viewHighLow0: 'off', viewShading0: false });
+  assert.deepEqual(buildClayPayload(own, basalt, NOW), buildClayPayload(one, basalt, NOW));
+  assert.equal(wire.hoursSent(own, basalt), 24);
+});
+
 test('a days graph\'s grid line values on Auto stand at the right, beside its high and low On graph', () => {
   // A stored On axis draws On graph on a days graph (ADR 0014), so Auto resolves as it does
   // beside the high and low On graph (ADR 0013): Right. The same graph at 24 h keeps its axis: Left.

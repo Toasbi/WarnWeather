@@ -74,10 +74,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var NAMES = M.NAMES;
     // The per-view keys a screen owns (custom-layout-schema.js customViewItems): a moved, deleted
     // or restored screen takes all of them along, its graph style (viewStyle), its Forecast length
-    // (viewLength), Daily summary's place, days, Weather icons, Weekdays and Bold values (viewDaily,
-    // viewDailyDays, viewDailyIcons, viewDailyWeekdays, viewDailyBold) and name too.
+    // (viewLength), its graph display (viewHighLow, viewGridLines, viewGridValues, viewShading:
+    // view-cycle.js GRAPH_DISPLAY), Daily summary's place, days, Weather icons, Weekdays and Bold
+    // values (viewDaily, viewDailyDays, viewDailyIcons, viewDailyWeekdays, viewDailyBold) and name too.
     var VIEW_STEMS = ['Top', 'Body', 'Upper', 'Lower', 'Order', 'TopSize', 'BodySize', 'Align', 'ClockOff', 'StripOff',
-        'Style', 'Length', 'Daily', 'DailyDays', 'DailyIcons', 'DailyWeekdays', 'DailyBold', 'Name'];
+        'Style', 'Length', 'HighLow', 'GridLines', 'GridValues', 'Shading', 'Daily', 'DailyDays', 'DailyIcons',
+        'DailyWeekdays', 'DailyBold', 'Name'];
     var TOO_TALL = 'Too tall for the watch. Remove a row or make a graph smaller.';
     var NOTHING_YET = 'Nothing on this screen yet, so the watch skips it.';
     var RADAR_OFF = 'The rain radar is off.';

@@ -379,6 +379,25 @@ test('the left axis module is bundled after line-style.js and before its readers
     'nothing assigns window.ForecastAxis in the generated page');
 });
 
+// graph-display.js (window.GraphDisplay, a screen's graph display: docs/adr/0017) binds
+// window.VIEW_CYCLE and window.ForecastAxis while its own body runs, and graph-styles.js binds
+// window.GraphDisplay while its own does: out of order, the page throws at boot on a real phone
+// while every Node test passes through require().
+test('the graph display module is bundled after view-cycle.js and forecast-axis.js, before graph-styles.js', () => {
+  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
+  const idx = (suffix) => {
+    const at = appFiles.findIndex((f) => f.endsWith('/' + suffix));
+    assert.notEqual(at, -1, suffix + ' is not in APP_FILES at all');
+    return at;
+  };
+  ['layout/domain/view-cycle.js', 'forecast-graphs/domain/forecast-axis.js'].forEach((dep) => {
+    assert.ok(idx(dep) < idx('forecast-graphs/domain/graph-display.js'), dep + ' must precede graph-display.js');
+  });
+  assert.ok(idx('forecast-graphs/domain/graph-display.js') < idx('forecast-graphs/domain/graph-styles.js'),
+    'graph-display.js must precede graph-styles.js');
+  assert.ok(assignedAt(page(), 'window.GraphDisplay') !== -1, 'nothing assigns window.GraphDisplay in the generated page');
+});
+
 // forecast-span-hours.js (window.ForecastSpanHours, the long time span's whole hours) binds
 // window.ForecastAxis while its own body runs, and forecast-hints.js binds
 // window.ForecastSpanHours while its own does: out of order, the page throws at boot on a real

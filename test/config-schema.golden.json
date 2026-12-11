@@ -329,6 +329,22 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewHighLow0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues0"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading0"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewDaily0",
                 "defaultValue": "none"
               },
@@ -407,6 +423,22 @@
               {
                 "type": "hidden",
                 "messageKey": "viewLength1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewHighLow1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading1"
               },
               {
                 "type": "hidden",
@@ -493,6 +525,22 @@
               {
                 "type": "hidden",
                 "messageKey": "viewLength2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewHighLow2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridLines2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewGridValues2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewShading2"
               },
               {
                 "type": "hidden",

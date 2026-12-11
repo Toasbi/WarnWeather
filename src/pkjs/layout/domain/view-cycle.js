@@ -81,6 +81,24 @@ var GRAPH_STYLE_SLOTS = 3;
 // record of the screen's slot (graph-styles.js wireCycle), so packExt sends nothing of it.
 var GRAPH_LENGTH_KEY = 'viewLength';
 var GRAPH_LENGTHS = ['12', '24', '48', '72', '120'];
+// A screen's graph display (Pebble Time 2, docs/adr/0017, the owner's, 2026-12-11): how the
+// screen's forecast graph shows its graph, the length's siblings. Each entry is a setting of the
+// graph (`key`: forecast-axis.js KEYS and the shading, which graph-styles.js GOVERNED still holds
+// as each graph's stored value), its per-view key (`view` + i: viewHighLow, viewGridLines,
+// viewGridValues, viewShading) and the values one stores (`values`: forecast-axis.js NUMBERS,
+// booleans, GRID_AUTO and GRID_PLACES; test/layout/domain/view-cycle.test.js pins them equal). The
+// screen editor's forecast graph sheet sets them (screens-page.js). buildCustomCycle puts what a
+// screen stores of them on its view as `graphDisplay` ({key: value}, the valid values alone, on a
+// view with a forecast graph); a value it does not store ('' or absent: stored before the display
+// was the screen's, or a preset's) reads its graph's (forecast-graphs/domain/graph-display.js
+// over), so no watch changes. Never on the wire: the watch reads them off the record of the
+// screen's slot (graph-styles.js graphsIn), as it does the length.
+var GRAPH_DISPLAY = [
+  { key: 'forecastAxisNumbers', view: 'viewHighLow', values: ['axis', 'graph', 'off'] },
+  { key: 'gridLines', view: 'viewGridLines', values: [true, false] },
+  { key: 'gridValues', view: 'viewGridValues', values: ['auto', 'left', 'right', 'both', 'off'] },
+  { key: 'dayNightShading', view: 'viewShading', values: [true, false] }
+];
 // Daily summary (Pebble Time 2, docs/adr/0015; src/c/appendix/daily_summary.h): a band of the
 // screen's stack, as the calendar is. A spec that shows it carries `daily`, the walk slot it stands
 // before plus 1 (layout.c view_spec_place_daily: STACK_ORDERS[order]'s four letters, then the body;
@@ -225,7 +243,7 @@ function spec(tier, top, body, statusUpper, statusLower) {
  *          clockOff:(boolean|undefined),stripOff:(boolean|undefined),order:(number|undefined),
  *          topKind:(number|undefined),topSize:(number|undefined),bodySize:(number|undefined),
  *          align:(number|undefined),graphStyle:(number|undefined),graphLength:(string|undefined),
- *          daily:(number|undefined),dailyLook:(number|undefined)}} s
+ *          graphDisplay:(Object|undefined),daily:(number|undefined),dailyLook:(number|undefined)}} s
  * @returns {!Object} an independent copy with the same canonical fields
  */
 function cloneSpec(s) {
@@ -239,6 +257,7 @@ function cloneSpec(s) {
   if (s.align) { out.align = s.align; }
   if (s.graphStyle) { out.graphStyle = s.graphStyle; }
   if (s.graphLength) { out.graphLength = s.graphLength; }
+  if (s.graphDisplay) { out.graphDisplay = Object.assign({}, s.graphDisplay); }
   if (s.daily) { out.daily = s.daily; }
   if (s.dailyLook) { out.dailyLook = s.dailyLook; }
   return out;
@@ -381,6 +400,25 @@ function extFields(s) {
  */
 function hasForecastGraph(s) {
   return Boolean(s) && (s.body === BODY_FC || (s.top === TOP_GRAPH && ((s.topKind || 0) & 1) === TOP_KIND_FORECAST));
+}
+
+/**
+ * What screen i stores of its graph display (GRAPH_DISPLAY: docs/adr/0017), off its per-view keys:
+ * each value it stores that its setting takes, by the graph's key; a value '' or absent, or one the
+ * setting does not take, it stores none of.
+ * @param {?Object} S settings state
+ * @param {number} i the screen, 0 to 2
+ * @returns {?Object} graph key -> value, null while it stores none
+ */
+function graphDisplayOf(S, i) {
+  var out = null;
+  GRAPH_DISPLAY.forEach(function (d) {
+    var v = S ? S[d.view + i] : undefined;
+    if (d.values.indexOf(v) === -1) { return; }
+    out = out || {};
+    out[d.key] = v;
+  });
+  return out;
 }
 
 /**
@@ -1240,6 +1278,10 @@ function buildCustomCycle(S, cap, env) {
     // stored, its graph style's (graph-styles.js lengthOf).
     var len = String(S[GRAPH_LENGTH_KEY + i]);
     if (GRAPH_LENGTHS.indexOf(len) !== -1 && hasForecastGraph(s)) { s.graphLength = len; }
+    // Its graph display (docs/adr/0017), on a view with a forecast graph alone; a value none
+    // stores, its graph's (graph-display.js over).
+    var shown = graphDisplayOf(S, i);
+    if (shown && hasForecastGraph(s)) { s.graphDisplay = shown; }
     // Daily summary (Pebble Time 2: env.graphStyles names emery alone, so an unknown watch gets
     // none) at its place among the view's bands, in the screen's days, Weather icons, Weekdays and
     // Bold values.
@@ -1292,8 +1334,12 @@ function specToKeys(cycle) {
     keys['viewBodySize' + i] = BODY_SIZE_NAME[s.bodySize || 0] || 'fill';
     keys['viewAlign' + i] = alignName[s.align || 0] || 'clock';
     keys['viewStyle' + i] = styleCode(s.graphStyle);
-    // The screen's Forecast length ('' for none of its own: a preset's screen draws its graph's).
+    // The screen's Forecast length ('' for none of its own: a preset's screen draws its graph's),
+    // and its graph display the same way, a value at a time (GRAPH_DISPLAY).
     keys[GRAPH_LENGTH_KEY + i] = s.graphLength || '';
+    GRAPH_DISPLAY.forEach(function (d) {
+      keys[d.view + i] = (s.graphDisplay && d.values.indexOf(s.graphDisplay[d.key]) !== -1) ? s.graphDisplay[d.key] : '';
+    });
     // Daily summary (Pebble Time 2): the rows above it, its days, Weather icons, Weekdays and Bold
     // values.
     keys[DAILY_KEYS.place + i] = s.daily ? String(dailyPlace(s) - 1) : 'none';
@@ -1456,6 +1502,7 @@ var VIEW_CYCLE = {
   GRAPH_STYLE_CODE: GRAPH_STYLE_CODE, GRAPH_STYLES: GRAPH_STYLES, GRAPH_TEMPLATES: GRAPH_TEMPLATES,
   GRAPH_STYLE_SLOTS: GRAPH_STYLE_SLOTS, styleCode: styleCode,
   GRAPH_LENGTH_KEY: GRAPH_LENGTH_KEY, GRAPH_LENGTHS: GRAPH_LENGTHS, hasForecastGraph: hasForecastGraph,
+  GRAPH_DISPLAY: GRAPH_DISPLAY, graphDisplayOf: graphDisplayOf,
   DAILY_WIRE: DAILY_WIRE, DAILY_JOIN_NONE: DAILY_JOIN_NONE, DAILY_JOIN_OVER: DAILY_JOIN_OVER,
   DAILY_JOIN_UNDER: DAILY_JOIN_UNDER, DAILY_LOOK_DAYS: DAILY_LOOK_DAYS, DAILY_LOOK_ICONS: DAILY_LOOK_ICONS,
   DAILY_LOOK_SMALL: DAILY_LOOK_SMALL, DAILY_LOOK_STACKED: DAILY_LOOK_STACKED,

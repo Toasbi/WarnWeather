@@ -4,9 +4,11 @@
 //
 // THE RECORDS (buildStyleTuples, CLAY_GRAPH_STYLE_1..3_UINT8, the watch's three slots). A
 // screen's graph is a style at the screen's Forecast length (graph-styles.js THE LENGTH, ADR
-// 0016), so the graphs the screens show are pairs. While a screen shows a style other than the
-// first, the first style at two lengths, or a graph that draws grid lines (ADR 0013) or the days
-// (ADR 0014) (graph-styles.js recordsRide: they ride the record alone), every graph the screens
+// 0016) with the screen's display (THE DISPLAY, ADR 0017: High and low, Grid lines, Grid line
+// values and Day / night shading), so the graphs the screens show are pairs at a display. While a
+// screen shows a style other than the first, the first style at two lengths or two displays, or a
+// graph that draws grid lines (ADR 0013), the days (ADR 0014) or a display other than the flat
+// keys' (graph-styles.js recordsRide: they ride the record alone), every graph the screens
 // show rides one packed tuple, its record, in the slot its screens' view words name
 // (graph-styles.js graphsIn: a style 1 to 3 in its own at its first length, any other pair in a
 // slot no shown graph needs): the look the other Clay tuples carry for the first style, built by
@@ -50,6 +52,7 @@
 // Without a union it is the settings themselves, at the longest length the screens draw the first
 // style at where that is not the one it stores (a screen's own length: graph-styles.js lengthOf).
 var graphStyles = require('./graph-styles.js');
+var graphDisplay = require('./graph-display.js');
 var graphWire = require('./graph-wire.js');
 var forecastSpan = require('../../weather/domain/forecast-span.js');
 var forecastAxis = require('./forecast-axis.js');
@@ -96,13 +99,13 @@ function recordUnion(settings, env, styles) {
 }
 
 /**
- * Whether a style draws Day / night shading: absent reads as on, the toggle's default (the
- * flat CLAY_DAY_NIGHT_SHADING tuple's rule, clay-payload.js).
- * @param {Object} Sk A style's settings.
+ * Whether a graph draws Day / night shading: absent reads as on, the toggle's default (the
+ * flat CLAY_DAY_NIGHT_SHADING tuple's rule, clay-payload.js; graph-display.js shading).
+ * @param {Object} Sk A graph's settings.
  * @returns {boolean}
  */
 function nightShading(Sk) {
-    return Object.prototype.hasOwnProperty.call(Sk, 'dayNightShading') ? Boolean(Sk.dayNightShading) : true;
+    return graphDisplay.shading(Sk);
 }
 
 /**
@@ -170,8 +173,10 @@ function weatherSettings(settings, watchInfo) {
 /**
  * The bake's settings without a union (THE BAKE): the first style's own, at the length the
  * screens draw it: the longest hourly one's, else the first days graph's (graph-styles.js
- * graphsShown). The settings themselves while that is the length they store, as for every
- * screen without a length of its own, and while no screen shows the forecast.
+ * graphsShown), with that graph's display (High and low decides 24 or 26 hours: forecast-span.js
+ * hours), which is the flat keys' while no record rides (graph-styles.js recordsRide). The
+ * settings themselves while that is the length they store, as for every screen without a length
+ * of its own, and while no screen shows the forecast.
  * @param {Object} settings Clay settings.
  * @param {Object} env config-ui computeEnv() result.
  * @returns {Object}
@@ -181,7 +186,8 @@ function soloLength(settings, env) {
     var graphs = graphStyles.graphsShown(settings, env);
     if (!graphs.length) { return settings; }
     var longest = longestHourly(settings, env);
-    return graphStyles.atLength(settings, longest ? graphStyles.storedLength(longest) : graphs[0].length);
+    var g = longest ? longest : graphStyles.pairSettings(settings, graphs[0]);
+    return graphDisplay.over(graphStyles.atLength(settings, graphStyles.storedLength(g)), graphDisplay.ofValues(g));
 }
 
 /**
@@ -197,19 +203,23 @@ function hoursSent(settings, watchInfo) {
 }
 
 /**
- * One graph's record (layout above): style k's, at a screen's Forecast length.
+ * One graph's record (layout above): style k's, at a screen's Forecast length, with a screen's
+ * display (graph-display.js over).
  * @param {Object} settings Clay settings.
  * @param {number} k The style index.
  * @param {{rows: Array<?Object>, maps: Object<string, number[]>}} u The union (unionOf).
  * @param {?Object} watchInfo Pebble.getActiveWatchInfo() result, or null.
  * @param {string} [len] The Forecast length (graph-styles.js LENGTHS); the one the style stores
  *   without.
+ * @param {?Object} [display] The screen's own display (graph-styles.js graphsIn's display); the
+ *   style's stored one without.
  * @returns {number[]} 27 bytes plus 3 per palette stop
  */
-function packRecord(settings, k, u, watchInfo, len) {
+function packRecord(settings, k, u, watchInfo, len, display) {
     var env = platforms.computeEnv(watchInfo);
     var Sk = graphStyles.settingsFor(settings, k);
     if (len) { Sk = graphStyles.atLength(Sk, len); }
+    Sk = graphDisplay.over(Sk, display);
     var scale = 0;
     if (forecastAxis.bakesScale(settings, env)) {
         u.rows.forEach(function (row, t) {
@@ -250,7 +260,7 @@ function buildStyleTuples(settings, watchInfo) {
     KEYS.forEach(function (key) { out[key] = []; });
     if (u) {
         graphs.forEach(function (g) {
-            if (g.slot >= 0) { out[KEYS[g.slot]] = packRecord(settings, g.style, u, watchInfo, g.length); }
+            if (g.slot >= 0) { out[KEYS[g.slot]] = packRecord(settings, g.style, u, watchInfo, g.length, g.display); }
         });
     }
     return out;

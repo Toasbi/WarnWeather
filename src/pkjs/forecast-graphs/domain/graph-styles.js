@@ -56,6 +56,15 @@
 // hours on one screen and at 5 days on another draws two graphs, each a record in a watch slot of
 // its own (graph-style-wire.js), which three screens always have room for.
 //
+// THE DISPLAY (docs/adr/0017, the owner's, 2026-12-11: "we move the graph ui settings out of the
+// graph tab"). High and low, Grid lines, Grid line values and Day / night shading are each screen's
+// too, as its length is: a screen's own values (view-cycle.js GRAPH_DISPLAY, on the view's spec as
+// graphDisplay) laid over its graph's (graph-display.js over), the four still GOVERNED as each
+// graph's stored value, which a screen without a value of its own draws. graphSettings lays them;
+// a graph the screens show is a style at a length with a display (graphsIn: two screens that draw
+// one style at one length alike draw one graph), and the records ride while a screen's display is
+// not the flat keys' (recordsRide), which only a record then carries.
+//
 // TEMPLATE GRAPHS (the owner's, 2026-11-10). A screen Add a screen adds from a template draws
 // the template's graph without making one of the six (Your graphs): its values sit after them,
 // at indices 6 to 8 (TEMPLATES, one per screen at most), in the same item ({"styles": [...9],
@@ -70,8 +79,9 @@
 // ONLY WHAT IS SHOWN COUNTS. The styles the screens' forecast graphs draw (stylesShown, off the
 // views the watch runs) are the ones sent. While no screen shows a style other than the first,
 // nothing changes on the wire: no records, today's bake (stylesSent is empty). The exceptions
-// are what only a record carries: Grid lines (ADR 0013), a days graph (ADR 0014) and a second
-// length of the first style (THE LENGTH): while a shown graph draws one, the records ride
+// are what only a record carries: Grid lines (ADR 0013), a days graph (ADR 0014), a second
+// length of the first style (THE LENGTH) and a screen's own display (THE DISPLAY): while a shown
+// graph draws one, the records ride
 // (recordsSent) for the first style alone too, and the bake stays the first style's own
 // (stylesSent stays empty), which a lone style's record maps one to one. The phone side of the
 // wire (the records, the bake's settings) is forecast-graphs/domain/graph-style-wire.js.
@@ -87,6 +97,7 @@
     var drawFrom = node ? require('./draw-from.js') : window.DrawFrom;
     var forecastAxis = node ? require('./forecast-axis.js') : window.ForecastAxis;
     var spanHours = node ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
+    var graphDisplay = node ? require('./graph-display.js') : window.GraphDisplay;
 
     // At most six styles to switch between; the screens show three of them at most.
     var MAX_STYLES = VC.GRAPH_STYLES;
@@ -107,7 +118,8 @@
     // The keys a style holds, named by the modules that own them: the four lines' metric and
     // style keys, the Main metric's fill, the rain bars, the Draw from keys, the shading, the
     // length (a screen's fallback alone: THE LENGTH), High and low, Grid lines and Grid line
-    // values (forecast-axis.js), the lines' Show: All | Alert and every graph colour.
+    // values (forecast-axis.js; with the shading, a screen's fallback alone: THE DISPLAY), the
+    // lines' Show: All | Alert and every graph colour.
     var GOVERNED = [];
     lineStyle.FORECAST_LINES.forEach(function (line) { GOVERNED.push(line.key, line.styleKey); });
     GOVERNED = GOVERNED.concat(['secondaryLineFill', 'barSource', 'rainBarColor', drawFrom.BAR_KEYS.rain],
@@ -405,8 +417,9 @@
 
     /**
      * Delete style k: its values and name go, and every screen that drew it draws the first
-     * style at the length it drew (screenLength, kept as the screen's own: THE LENGTH). The other
-     * styles keep their slots (a later new style takes the free one). Mutates S.
+     * style at the length it drew (screenLength, kept as the screen's own: THE LENGTH) and with the
+     * display it drew (kept as the screen's own: THE DISPLAY). The other styles keep their slots (a
+     * later new style takes the free one). Mutates S.
      * @param {Object} S Settings.
      * @param {number} k A style index, 1 to MAX_STYLES - 1.
      * @returns {number[]} the view slots that drew it (for an Undo)
@@ -417,6 +430,7 @@
         for (var i = 0; i < SCREENS; i++) {
             if (S['viewStyle' + i] === String(k + 1)) {
                 S[VC.GRAPH_LENGTH_KEY + i] = screenLength(S, i);
+                graphDisplay.write(S, i, graphDisplay.drawn(graphDisplay.over(settingsFor(S, k), graphDisplay.ofScreen(S, i))));
                 S['viewStyle' + i] = '1';
                 moved.push(i);
             }
@@ -475,15 +489,17 @@
     }
 
     /**
-     * The settings a view's forecast graph draws (THE LENGTH): its style's (settingsFor) at the
-     * view's length (lengthOf). For every packer, preview and picture of a screen's graph.
+     * The settings a view's forecast graph draws (THE LENGTH, THE DISPLAY): its style's
+     * (settingsFor) at the view's length (lengthOf), with the view's own display laid over
+     * (graph-display.js over). For every packer, preview and picture of a screen's graph.
      * @param {Object} S Settings.
      * @param {?Object} v A compiled view, as the watch draws it (drawnCycle: its graphStyle a
-     *   style that exists).
-     * @returns {Object} S, a style's settings, or a copy at the screen's length
+     *   style that exists, its display only where the watch has styles).
+     * @returns {Object} S, a style's settings, or a copy at the screen's length and display
      */
     function graphSettings(S, v) {
-        return atLength(settingsFor(S, (v && v.graphStyle) || 0), lengthOf(S, v));
+        return graphDisplay.over(atLength(settingsFor(S, (v && v.graphStyle) || 0), lengthOf(S, v)),
+            graphDisplay.ofView(v));
     }
     /**
      * @param {?Object} v A compiled view.
@@ -497,7 +513,9 @@
     /**
      * A view cycle with each view's graph style as the watch draws it, still by style index:
      * dropped on a watch without styles (only emery has them: env.graphStyles) and where the
-     * style does not exist. A view that changes is a copy; the rest are the cycle's own.
+     * style does not exist; a screen's own display (THE DISPLAY) dropped on a watch without
+     * styles too, which draws the flat keys' on every screen. A view that changes is a copy; the
+     * rest are the cycle's own.
      * @param {?Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Array<?Object>} cycle view-cycle.js resolveViewCycle (or screensCycle) result.
@@ -507,9 +525,12 @@
         var on = Boolean(env && env.graphStyles);
         var styles = parse(S).styles;
         return cycle.map(function (v) {
-            if (!v || !v.graphStyle || (on && styles[v.graphStyle])) { return v; }
+            var style = Boolean(v && v.graphStyle) && !(on && styles[v.graphStyle]);
+            var display = Boolean(v && v.graphDisplay) && !on;
+            if (!style && !display) { return v; }
             var c = VC.cloneSpec(v);
-            delete c.graphStyle;
+            if (style) { delete c.graphStyle; }
+            if (display) { delete c.graphDisplay; }
             return c;
         });
     }
@@ -550,24 +571,36 @@
     }
 
     /**
-     * The graphs a drawn cycle's forecast graphs draw (THE LENGTH): each pair of a style and a
-     * Forecast length once, with the views that draw it, ascending by style and, within a style,
-     * in the order of the first screen that draws each length. Each has its watch slot (see THE
-     * WATCH'S SLOTS above): a style below WATCH_SLOTS keeps its own for its first length, every
-     * other pair takes the free ones in order (so a style at one length takes the slot slotsFor
-     * gives it). Three screens draw three pairs at most, and each gets a slot.
+     * The graphs a drawn cycle's forecast graphs draw (THE LENGTH, THE DISPLAY): each pair of a
+     * style and a Forecast length once per display (graph-display.js sameLook), with the views that
+     * draw it and, where its first screen has a display of its own, that (display), ascending by
+     * style and, within a style, in the order of the first screen that draws each. Each has its
+     * watch slot (see THE WATCH'S SLOTS above): a style below WATCH_SLOTS keeps its own for its
+     * first graph, every other graph takes the free ones in order (so a style at one length takes
+     * the slot slotsFor gives it). Three screens draw three graphs at most, and each gets a slot.
      * @param {?Object} S Settings.
      * @param {Array<?Object>} drawn drawnCycle's result.
-     * @returns {Array<{style: number, length: string, views: number[], slot: number}>} slot -1
-     *   past the watch's slots (more pairs than three screens can show)
+     * @returns {Array<{style: number, length: string, views: number[], slot: number,
+     *   display: (Object|undefined)}>} slot -1 past the watch's slots (more graphs than three
+     *   screens can show)
      */
     function graphsIn(S, drawn) {
-        var out = [];
+        var out = [], looks = [];
         drawn.forEach(function (v, i) {
             if (!hasForecast(v)) { return; }
-            var k = v.graphStyle || 0, len = lengthOf(S, v), at = -1;
-            out.forEach(function (g, n) { if (g.style === k && g.length === len) { at = n; } });
-            if (at === -1) { out.push({ style: k, length: len, views: [i], slot: -1 }); } else { out[at].views.push(i); }
+            var k = v.graphStyle || 0, len = lengthOf(S, v), own = graphDisplay.ofView(v), at = -1;
+            var look = graphSettings(S || {}, v);
+            out.forEach(function (g, n) {
+                if (g.style === k && g.length === len && graphDisplay.sameLook(looks[n], look)) { at = n; }
+            });
+            if (at === -1) {
+                var g = { style: k, length: len, views: [i], slot: -1 };
+                if (own) { g.display = own; }
+                out.push(g);
+                looks.push(look);
+            } else {
+                out[at].views.push(i);
+            }
         });
         // Stable by style: a style's lengths keep the order of their first screens.
         out = out.map(function (g, n) { return { g: g, n: n }; }).sort(function (a, b) {
@@ -654,19 +687,21 @@
     }
 
     /**
-     * The settings a graph the screens show draws (graphsShown's pair): its style's at its length.
+     * The settings a graph the screens show draws (graphsShown's): its style's at its length, with
+     * its display laid over (THE DISPLAY).
      * @param {Object} S Settings.
-     * @param {{style: number, length: string}} g A graph.
+     * @param {{style: number, length: string, display: (Object|undefined)}} g A graph.
      * @returns {Object}
      */
     function pairSettings(S, g) {
-        return atLength(settingsFor(S, g.style), g.length);
+        return graphDisplay.over(atLength(settingsFor(S, g.style), g.length), g.display);
     }
 
     /**
      * Whether the graphs the screens show need their records (ONLY WHAT IS SHOWN COUNTS): a style
-     * other than the first, the first style at two lengths, or a graph that draws grid lines (ADR
-     * 0013) or the days (ADR 0014), which only a record carries.
+     * other than the first, the first style at two lengths or with two displays, or a graph that
+     * draws grid lines (ADR 0013), the days (ADR 0014) or another display than the flat keys' (THE
+     * DISPLAY: a screen's own), which only a record carries.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Array<{style: number, length: string}>} graphs graphsShown's.
@@ -676,7 +711,8 @@
         if (graphs.length > 1) { return true; }
         return graphs.some(function (g) {
             var Sk = pairSettings(S, g);
-            return g.style > 0 || forecastAxis.gridDrawn(Sk, env) || spanHours.storedDays(Sk, env) > 0;
+            return g.style > 0 || forecastAxis.gridDrawn(Sk, env) || spanHours.storedDays(Sk, env) > 0
+                || !graphDisplay.sameLook(Sk, S);
         });
     }
 
@@ -880,6 +916,7 @@
         atLength: atLength,
         graphSettings: graphSettings,
         pairSettings: pairSettings,
+        drawnCycle: drawnCycle,
         slotsFor: slotsFor,
         graphsIn: graphsIn,
         wireCycle: wireCycle,

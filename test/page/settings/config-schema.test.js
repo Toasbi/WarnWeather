@@ -131,10 +131,12 @@ const EXPECTED_KEYS = [
   'viewTopSize0','viewBodySize0','viewAlign0',
   'viewTopSize1','viewBodySize1','viewAlign1',
   'viewTopSize2','viewBodySize2','viewAlign2',
-  // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob, and each
-  // screen's Forecast length (docs/adr/0016).
+  // Graph styles (Pebble Time 2): each screen's style and the extra styles' blob, each screen's
+  // Forecast length (docs/adr/0016) and its graph display (docs/adr/0017).
   'viewStyle0','viewStyle1','viewStyle2','graphStyles',
   'viewLength0','viewLength1','viewLength2',
+  'viewHighLow0','viewHighLow1','viewHighLow2','viewGridLines0','viewGridLines1','viewGridLines2',
+  'viewGridValues0','viewGridValues1','viewGridValues2','viewShading0','viewShading1','viewShading2',
   // Daily summary's place, days, Weather icons and Weekdays on each screen (Pebble Time 2,
   // layout/domain/daily-summary.js).
   'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
