@@ -308,7 +308,10 @@ function upgradeBackfill() {
         forecastAxisNumbers: 'axis',
         // A new install's graph looks as far ahead as the feed reaches on emery (the long
         // span, setup's Clean look's too); an existing install keeps the 24 hours it had.
-        forecastHours: '24'
+        forecastHours: '24',
+        // A new install prints its values bold (Bold values on: the owner, 11 Dec, "its easier
+        // to read"); an existing install keeps the regular weight it had.
+        statusBoldAll: false
     };
     var toggles = statusCatalog.UNIT_TOGGLES;
     for (var i = 0; i < toggles.length; i++) {

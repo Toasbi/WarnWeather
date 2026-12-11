@@ -469,8 +469,10 @@ the condition's code alone, and it cuts the date.
 _Avoid_: abbreviation.
 
 **Bold values**:
-The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`,
-off by default; the owner, 5 Dec: all bold, or off). On, every value the status bars and the alerts
+The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`;
+the owner, 5 Dec: all bold, or off), on for a new install (the owner, 11 Dec: "its easier to
+read"), while an existing install keeps what it had: off unless it was turned on
+(`clay-settings.js` upgradeBackfill). On, every value the status bars and the alerts
 print shows in bold, and so do the forecast graph's high and low, On axis or On graph (the owner,
 6 Dec); the health graph's labels stay regular. Off, a value prints bold once it reaches its warn
 level (for a goal, once you get close), as by default before: in a slot while its Alert

@@ -37,7 +37,10 @@ const CHANGED_260 = ['radarMode', 'healthMode', 'thirdLine', 'forecastAxisNumber
 // Then that graph's length: a new install looks as far ahead as the feed reaches (emery's
 // long span; every other watch draws 24 hours whatever the key holds).
 const CHANGED_SPAN = ['forecastHours'];
-const CHANGED = CHANGED_222.concat(CHANGED_260, CHANGED_SPAN);
+// Then Bold values (11 Dec): a new install prints its values bold, an existing one keeps them
+// regular.
+const CHANGED_BOLD = ['statusBoldAll'];
+const CHANGED = CHANGED_222.concat(CHANGED_260, CHANGED_SPAN, CHANGED_BOLD);
 
 test('a fresh install seeds the 2.2.0 defaults: vibrate on, wind and gusts on Both without a unit', () => {
   installFakeStorage();
@@ -83,6 +86,7 @@ test('a fresh install starts on the Default screen alone, the rain alert on, and
   assert.deepEqual([read.radarMode, read.healthMode, read.thirdLine, read.forecastAxisNumbers],
     ['countdown', 'off', 'off', 'graph']);
   assert.equal(read.forecastHours, '48', 'the new install\'s long span (emery\'s; dormant elsewhere)');
+  assert.strictEqual(read.statusBoldAll, true, 'a new install prints its values bold');
   const env = { platform: 'basalt', radar: true, health: true, onDemand: true };
   assert.equal(VC.resolveViewCycle(read, env).length, 1, 'the Default screen alone');
   assert.deepEqual(M.screensOf(read, env), [[{ k: 'strip' }, { k: 'cal', rows: '2' }, { k: 'clock' }, { k: 'fcbar' },
@@ -103,6 +107,7 @@ test('an existing install that lacks the 2.6 keys keeps its three screens and it
   assert.deepEqual([read.radarMode, read.healthMode, read.thirdLine, read.forecastAxisNumbers],
     ['graph', 'all', 'uv', 'axis']);
   assert.equal(read.forecastHours, '24', 'the 24 hours it drew, not a new install\'s long span');
+  assert.strictEqual(read.statusBoldAll, false, 'the regular weight it drew, not a new install\'s bold');
   const env = { platform: 'basalt', radar: true, health: true, onDemand: true };
   assert.equal(VC.resolveViewCycle(read, env).length, 3, 'the Default, Health and Rain radar screens');
 });
@@ -113,7 +118,7 @@ test('an existing install that stores the changed keys keeps them either way', (
   const claySettings = require('../../../src/pkjs/settings/adapter/clay-settings');
   const stored = { vibe: true, windSlotDisplay: 'max', gustSlotDisplay: 'both', windSlotUnit: false,
     gustSlotUnit: true, radarMode: 'status', healthMode: 'slot', thirdLine: 'wind', forecastAxisNumbers: 'off',
-    forecastHours: '12' };
+    forecastHours: '12', statusBoldAll: true };
   store['clay-settings'] = JSON.stringify(stored);
   claySettings.seedDefaults(COLORS);
   const read = claySettings.read();
@@ -135,6 +140,9 @@ test('the backfilled legacy values are what a blob without the keys already rend
   assert.equal(wireUnits.dayMaxShown('wind', payload, {}).peak, null, 'Now alone');
   assert.equal(wireUnits.dayMaxShown('wind', payload, { windSlotDisplay: 'both' }).peak, 30,
     'where the new default would add the peak');
+  // An absent Bold values prints regular, as off does (boldAll, which the graph's high and low read too).
+  const statusThresholds = require('../../../src/pkjs/alerts/domain/status-thresholds.js');
+  assert.strictEqual(legacy.statusBoldAll, statusThresholds.boldAll({}));
 });
 
 test('seedDefaults only backfills: a stored On demand list keeps its ticks, whatever else the blob holds', () => {

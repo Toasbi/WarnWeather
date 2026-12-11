@@ -709,6 +709,8 @@ test('Daily summary\'s Bold values are each screen\'s own: the page\'s first vis
   assert.equal(page.window.document.getElementById('revert').hidden, true, 'no change to save');
   page = bootGeneratedPage(THREE_REGULAR, 'emery');
   assert.deepEqual(bolds(page.S), [false, false, false], 'the switch off');
+  page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  assert.deepEqual(bolds(page.S), [true, true, true], 'a new install\'s switch, on');
   // A watch without Daily summary stores none.
   page = bootGeneratedPage(Object.assign({ statusBoldAll: true }, THREE), 'basalt');
   assert.deepEqual(bolds(page.S), [undefined, undefined, undefined]);

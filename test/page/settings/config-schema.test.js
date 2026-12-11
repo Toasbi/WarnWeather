@@ -3190,7 +3190,8 @@ test('feedWhen takes a reading and a provider the readings table knows, or fails
 });
 
 // Bold is one setting (the owner, 5 Dec): Bold values, the last row of the Watchface tab's
-// Screens card, wherever the watch bolds values (the threshold gate), off by default. Every slot's
+// Screens card, wherever the watch bolds values (the threshold gate), on for a new install (the
+// owner, 11 Dec: "its easier to read"; an existing install keeps what it had). Every slot's
 // and alert's own Bold row is gone, and the Calendar week slot, whose dialog held its Bold alone,
 // has none (blocks.js NO_DIALOG). Heart rate's, which did too, holds its Icon row now, so its slot
 // has an Edit button only on a watch that draws a pick (blocks.js ICON_ONLY). Daily summary's own
@@ -3201,7 +3202,7 @@ test('Bold values is one switch, the last row of Watchface › Screens, and no s
   assert.deepEqual(screens.items.map((it) => it.block || it.messageKey), ['screensCard', 'statusBoldAll'],
     'the screens\' list, then the switch');
   assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold values',
-    defaultValue: false,
+    defaultValue: true,
     hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
     showWhen: { env: 'thresholds' } });
   assert.deepEqual(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader')

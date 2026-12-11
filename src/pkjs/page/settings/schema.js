@@ -1816,11 +1816,13 @@ module.exports = {
                 // on, as before (status-thresholds.js boldAll, which the phone packs into every
                 // kind's bold cell), and the forecast graph's high and low print in bold
                 // (forecast-axis.js numbersBold; the owner's, 2026-12-06). Only where the watch
-                // bolds values (aplite compiles that out).
+                // bolds values (aplite compiles that out). On for a new install (the owner, 11 Dec:
+                // "yes its easier to read, enable it"); an existing install keeps what it had
+                // (clay-settings.js upgradeBackfill).
                 type: 'toggle',
                 messageKey: 'statusBoldAll',
                 label: 'Bold values',
-                defaultValue: false,
+                defaultValue: true,
                 hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
                 showWhen: THRESHOLD_WHEN
             }]
