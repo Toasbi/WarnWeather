@@ -80,7 +80,9 @@ const walkTo = (dom, group) => dom.walkTo(group);
 test('the Layout picker shows what the Default screen reads as, and never writes it', () => {
   const { ctx, dom } = openSetup({ saved: { layoutPreset: 'weatherOnly', healthMode: 'slot' } });
   walkTo(dom, 'layoutPreset');
-  assert.deepEqual(dom.picker().options, ['fullCal', 'compactCal', 'noCal']);
+  // In the order of Add a screen's 24-hour cards (the owner's, 11 Dec: "no calendar options should
+  // come last... first compact").
+  assert.deepEqual(dom.picker().options, ['compactCal', 'fullCal', 'noCal']);
   assert.equal(dom.picker().selected, 'noCal', 'Weather only has no calendar either: No calendar is the nearest');
   assert.equal(ctx.S.layoutPreset, 'weatherOnly');
   assert.equal(ctx.S.healthMode, 'slot');
@@ -115,39 +117,39 @@ test('a black-and-white watch offers only dark and light', () => {
 });
 
 test('arrow keys move the selection and wrap; Home and End jump to the ends', () => {
-  const { ctx, dom } = openSetup({ saved: { layoutPreset: 'fullCal' } });
+  const { ctx, dom } = openSetup({ saved: { layoutPreset: 'compactCal' } });
   walkTo(dom, 'layoutPreset');
-  dom.key('layoutPreset', 'fullCal', 'ArrowRight');
-  assert.equal(defaultLayout(ctx), 'compactCal');
-  dom.key('layoutPreset', 'compactCal', 'ArrowDown');
+  dom.key('layoutPreset', 'compactCal', 'ArrowRight');
+  assert.equal(defaultLayout(ctx), 'fullCal');
+  dom.key('layoutPreset', 'fullCal', 'ArrowDown');
   assert.equal(defaultLayout(ctx), 'noCal');
   dom.key('layoutPreset', 'noCal', 'Right');   // an older WebView's name for the arrow
-  assert.equal(defaultLayout(ctx), 'fullCal', 'wraps past the last');
-  dom.key('layoutPreset', 'fullCal', 'ArrowLeft');
+  assert.equal(defaultLayout(ctx), 'compactCal', 'wraps past the last');
+  dom.key('layoutPreset', 'compactCal', 'ArrowLeft');
   assert.equal(defaultLayout(ctx), 'noCal', 'wraps past the first');
   dom.key('layoutPreset', 'noCal', 'Home');
-  assert.equal(defaultLayout(ctx), 'fullCal');
-  dom.key('layoutPreset', 'fullCal', 'End');
+  assert.equal(defaultLayout(ctx), 'compactCal');
+  dom.key('layoutPreset', 'compactCal', 'End');
   assert.equal(defaultLayout(ctx), 'noCal');
   dom.key('layoutPreset', 'noCal', 'a');
   assert.equal(defaultLayout(ctx), 'noCal', 'other keys do nothing');
 });
 
 test('a sideways swipe on the watch steps to the neighbour without wrapping; a vertical drag scrolls', () => {
-  const { ctx, dom } = openSetup({ saved: { layoutPreset: 'fullCal' } });
+  const { ctx, dom } = openSetup({ saved: { layoutPreset: 'compactCal' } });
   walkTo(dom, 'layoutPreset');
   dom.swipe('layoutPreset', -80, 6);
-  assert.equal(defaultLayout(ctx), 'compactCal', 'swiping left shows the next option');
+  assert.equal(defaultLayout(ctx), 'fullCal', 'swiping left shows the next option');
   dom.swipe('layoutPreset', -80, 6);
   assert.equal(defaultLayout(ctx), 'noCal');
   dom.swipe('layoutPreset', -80, 6);
   assert.equal(defaultLayout(ctx), 'noCal', 'no wrap past the last');
   dom.swipe('layoutPreset', 90, -4);
-  assert.equal(defaultLayout(ctx), 'compactCal', 'swiping right goes back');
+  assert.equal(defaultLayout(ctx), 'fullCal', 'swiping right goes back');
   dom.swipe('layoutPreset', -25, 0);
-  assert.equal(defaultLayout(ctx), 'compactCal', 'too short to count');
+  assert.equal(defaultLayout(ctx), 'fullCal', 'too short to count');
   dom.swipe('layoutPreset', -70, 120);
-  assert.equal(defaultLayout(ctx), 'compactCal', 'mostly vertical: a scroll');
+  assert.equal(defaultLayout(ctx), 'fullCal', 'mostly vertical: a scroll');
 });
 
 test('the progress bar has a segment per step and marks the current one; Back shows after the first', () => {
@@ -270,7 +272,7 @@ test('a pick updates the segments, the description and the watch in place', () =
     assert.deepEqual(dom.picker().selected, 'fullCal');
     const segs = dom.findAll('[data-wiz-opt]');
     assert.deepEqual(segs.map((x) => [x.getAttribute('aria-checked'), x.getAttribute('tabindex'), x.className]),
-      [['true', '0', 'wiz-opt on'], ['false', '-1', 'wiz-opt'], ['false', '-1', 'wiz-opt']]);
+      [['false', '-1', 'wiz-opt'], ['true', '0', 'wiz-opt on'], ['false', '-1', 'wiz-opt']], 'Full calendar, the second');
     assert.match(dom.find('[data-wiz-desc="layoutPreset"]').textContent, /three-row calendar/);
     assert.equal(watch.querySelector('.wiz-scr').getAttribute('class'), 'wiz-scr fade', 'the old picture fades out first');
     assert.equal(watch.innerHTML, compact, 'and stays until it has');
@@ -586,14 +588,15 @@ test('on emery a 3- or 5-day Default comes with Daily summary or a calendar: the
   const desc = () => dom.find('[data-wiz-desc="layoutPreset"]').textContent;
   const legend = () => /<div class="wiz-legend">([\s\S]*?)<\/div>/.exec(dom.body.innerHTML)[1];
   walkTo(dom, 'layoutPreset');
-  assert.deepEqual(dom.picker().options, ['fullCal', 'compactCal', 'noCal'], 'over 24 hours, the calendars as they were');
+  assert.deepEqual(dom.picker().options, ['compactCal', 'fullCal', 'noCal'], 'over 24 hours, the calendars, Compact first');
   assert.match(legend(), /graph shows the temperature, rain, and more, hour by hour\.<\/p>$/);
   dom.goto('forecast');
   dom.pick('forecastHours', '120');
   walkTo(dom, 'layoutPreset');
-  // "the 5 day with the daily summary or with a calendar": no layout without either.
-  assert.deepEqual([dom.picker().options, dom.picker().labels], [['daily', 'dailyTop', 'compactCal', 'fullCal'],
-    ['Daily summary', 'Summary on top', 'Compact', 'Full calendar']]);
+  // "the 5 day with the daily summary or with a calendar": no layout without either; in the order of
+  // Add a screen's 5-day cards ("first compact and then daily summary").
+  assert.deepEqual([dom.picker().options, dom.picker().labels], [['compactCal', 'daily', 'dailyTop', 'fullCal'],
+    ['Compact', 'Daily summary', 'Summary on top', 'Full calendar']]);
   assert.equal(dom.picker().selected, 'compactCal', 'the calendar the Default has');
   assert.equal(legend(), '<p>The <b>Forecast bar</b> shows the temperature, your location, and the next sunset or sunrise.</p>'
     + '<p>The <b>Forecast</b> graph shows the temperature, rain, and more over 5 days, in 3-hour steps.</p>'
@@ -622,7 +625,7 @@ test('on emery a 3- or 5-day Default comes with Daily summary or a calendar: the
   dom.pick('forecastHours', '24');
   assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[0], fcOn(PRESETS.listOf('fc', ''), '24'));
   dom.goto('layout');
-  assert.deepEqual([dom.picker().options, dom.picker().selected], [['fullCal', 'compactCal', 'noCal'], 'noCal']);
+  assert.deepEqual([dom.picker().options, dom.picker().selected], [['compactCal', 'fullCal', 'noCal'], 'noCal']);
   // No calendar takes Daily summary at a days length; a calendar stays through the lengths.
   dom.goto('forecast');
   dom.pick('forecastHours', '120');

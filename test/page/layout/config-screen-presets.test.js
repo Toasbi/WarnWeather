@@ -200,21 +200,24 @@ const CAL = { none: '', compact: '2', full: '3', dense: P.DENSE };
 // Days, the days graph's (ADR 0014), only where the watch draws one: emery.
 const TEMPLATE_IDS = ['classic', 'clean', 'stripes', 'simple', 'rain', 'sky', 'clouds', 'outdoor', 'sun', 'comfort', 'wind',
   'storm', 'pressure', 'meteogram', 'days'];
-const KIND_IDS = ['blank', 'forecast', 'dayTop', 'days3Under', 'days3UnderStripes', 'days3UnderStripesBottom', 'days3Top',
-  'days3UnderNoWeekdays', 'days3UnderNoBold', 'days3Cal', 'days5Over', 'days5OverStripes', 'days5OverStripesBottom',
-  'days5OverRain', 'days5Top', 'days5OverNoWeekdays', 'days5Cal', 'radarUnder', 'radarfc', 'radar', 'healthUnder', 'healthfc',
+const KIND_IDS = ['blank', 'forecast', 'dayTop', 'days3Under', 'days3UnderStripes', 'days3UnderStripesBottom',
+  'days3UnderNoWeekdays', 'days3UnderNoBold', 'days3Top', 'days3Cal', 'days5Over', 'days5OverStripes', 'days5OverStripesBottom',
+  'days5OverRain', 'days5OverNoWeekdays', 'days5Top', 'days5Cal', 'radarUnder', 'radarfc', 'radar', 'healthUnder', 'healthfc',
   'health'];
 // The kinds without a graph of their own (screen-presets.js CARD GRAPHS): every watch's with the
 // rain radar and health.
 const ROLL_IDS = ['blank', 'forecast', 'radarUnder', 'radarfc', 'radar', 'healthUnder', 'healthfc', 'health'];
-// The Pebble Time 2's cards, in Add a screen's order: kind:calendar.
-const EMERY_CARDS = ['blank:', 'forecast:', 'forecast:2', 'forecast:3', 'forecast:dense', 'dayTop:', 'days3Under:',
-  'days3UnderStripes:', 'days3UnderStripesBottom:', 'days3Top:', 'days3UnderNoWeekdays:', 'days3UnderNoBold:', 'days3Cal:2',
-  'days3Cal:3', 'days5Over:', 'days5OverStripes:', 'days5OverStripesBottom:', 'days5OverRain:', 'days5Top:',
-  'days5OverNoWeekdays:', 'days5Cal:2', 'days5Cal:3', 'radarUnder:', 'radarfc:', 'radar:', 'healthUnder:', 'healthfc:',
+// The Pebble Time 2's cards, in Add a screen's order: kind:calendar. In each group the compact
+// calendar first, then Daily summary beside the graph and above the clock, then the full calendar,
+// Dense and No calendar (the owner's, 11 Dec: "no calendar options should come last... first
+// compact and then daily summary in the columns layouts").
+const EMERY_CARDS = ['blank:', 'forecast:2', 'dayTop:', 'forecast:3', 'forecast:dense', 'forecast:', 'days3Cal:2',
+  'days3Under:', 'days3UnderStripes:', 'days3UnderStripesBottom:', 'days3UnderNoWeekdays:', 'days3UnderNoBold:', 'days3Top:',
+  'days3Cal:3', 'days5Cal:2', 'days5Over:', 'days5OverStripes:', 'days5OverStripesBottom:', 'days5OverRain:',
+  'days5OverNoWeekdays:', 'days5Top:', 'days5Cal:3', 'radarUnder:', 'radarfc:', 'radar:', 'healthUnder:', 'healthfc:',
   'health:'];
 // Every other watch's with screens.
-const ONE_GRAPH_CARDS = ['blank:', 'forecast:', 'forecast:2', 'forecast:3', 'forecast:dense', 'radarUnder:', 'radarfc:', 'radar:',
+const ONE_GRAPH_CARDS = ['blank:', 'forecast:2', 'forecast:3', 'forecast:dense', 'forecast:', 'radarUnder:', 'radarfc:', 'radar:',
   'healthUnder:', 'healthfc:', 'health:'];
 // A first graph that draws four series already, for the five-metric limit.
 const BUSY = { secondaryLine: 'precip_prob', secondaryLineStyle: 'line', thirdLine: 'wind', fourthLine: 'uv', fifthLine: 'gust' };
@@ -227,10 +230,10 @@ test('the kinds: Blank, then a group for each graph; each watch the ones it can 
   assert.deepEqual(P.GROUPS.map((g) => [g.name, P.KINDS.filter((k) => k.group === g.id).map((k) => k.id)]), [
     ['', ['blank']],
     ['24-hour forecast', ['forecast', 'dayTop']],
-    ['3-day forecast', ['days3Under', 'days3UnderStripes', 'days3UnderStripesBottom', 'days3Top', 'days3UnderNoWeekdays',
-      'days3UnderNoBold', 'days3Cal']],
-    ['5-day forecast', ['days5Over', 'days5OverStripes', 'days5OverStripesBottom', 'days5OverRain', 'days5Top',
-      'days5OverNoWeekdays', 'days5Cal']],
+    ['3-day forecast', ['days3Under', 'days3UnderStripes', 'days3UnderStripesBottom', 'days3UnderNoWeekdays',
+      'days3UnderNoBold', 'days3Top', 'days3Cal']],
+    ['5-day forecast', ['days5Over', 'days5OverStripes', 'days5OverStripesBottom', 'days5OverRain', 'days5OverNoWeekdays',
+      'days5Top', 'days5Cal']],
     ['Rain radar', ['radarUnder', 'radarfc', 'radar']],
     ['Health', ['healthUnder', 'healthfc', 'health']]]);
   assert.deepEqual(P.offered(EMERY).map((k) => k.id), KIND_IDS, 'the Pebble Time 2: every one');
@@ -250,8 +253,8 @@ test('the kinds: Blank, then a group for each graph; each watch the ones it can 
   // No calendar on Blank, nor on a screen of two graphs or with Daily summary: the upper graph and
   // Daily summary above the clock sit in its seat, the others take its room.
   assert.deepEqual(P.KINDS.filter((k) => !P.calendars(k).length).map((k) => k.id), ['blank', 'dayTop', 'days3Under',
-    'days3UnderStripes', 'days3UnderStripesBottom', 'days3Top', 'days3UnderNoWeekdays', 'days3UnderNoBold', 'days5Over',
-    'days5OverStripes', 'days5OverStripesBottom', 'days5OverRain', 'days5Top', 'days5OverNoWeekdays', 'radarUnder', 'radarfc',
+    'days3UnderStripes', 'days3UnderStripesBottom', 'days3UnderNoWeekdays', 'days3UnderNoBold', 'days3Top', 'days5Over',
+    'days5OverStripes', 'days5OverStripesBottom', 'days5OverRain', 'days5OverNoWeekdays', 'days5Top', 'radarUnder', 'radarfc',
     'healthUnder', 'healthfc']);
   assert.deepEqual(P.calendars(P.byId('days3Cal'), EMERY), [['Compact', '2'], ['Full', '3']], 'a days graph: two calendars');
   assert.deepEqual(P.calendars(P.byId('days5Cal'), EMERY), [['Compact', '2'], ['Full', '3']]);
@@ -263,29 +266,31 @@ test('the kinds: Blank, then a group for each graph; each watch the ones it can 
     'radar', 'health'], 'Dense turns it on for its bar: every kind that can have it');
   assert.equal(P.byId('nope'), null);
   assert.equal(P.byId('clean'), null, 'a template is a graph, not a screen');
-  // Add a screen's cards: Blank, the forecast screen on None, Compact, Full and Dense, the 3-day and
-  // 5-day screens with Daily summary in each place and on each calendar, the others once (Health's
-  // and Rain radar's calendar picked after them).
+  // Add a screen's cards: Blank, the forecast screen on Compact, Full, Dense and None, Daily summary
+  // above the clock after Compact; the 3-day and 5-day screens on the compact calendar, with Daily
+  // summary in each place, on the full calendar; the others once (Health's and Rain radar's calendar
+  // picked after them). The owner's, 11 Dec: "no calendar options should come last... first compact
+  // and then daily summary in the columns layouts".
   const ids = (env) => P.cards(env).map((c) => c.kind.id + ':' + c.cal);
   assert.deepEqual(ids(EMERY), EMERY_CARDS);
   ONE_GRAPH.forEach((env) => assert.deepEqual(ids(env), ONE_GRAPH_CARDS, env.platform));
-  assert.deepEqual(ids(Object.assign({}, BASALT, { radar: false })), ['blank:', 'forecast:', 'forecast:2', 'forecast:3',
+  assert.deepEqual(ids(Object.assign({}, BASALT, { radar: false })), ['blank:', 'forecast:2', 'forecast:3', 'forecast:',
     'healthUnder:', 'healthfc:', 'health:'], 'no radar: no Dense, no Rain radar group');
-  assert.deepEqual(P.cards(EMERY).map((c) => P.cardName(c.kind, c.cal)), ['Blank', 'No calendar', 'Compact calendar',
-    'Full calendar', 'Dense', 'Daily summary above the clock', 'Daily summary under the graph', 'Daily summary under the graph',
-    'Daily summary under the graph', 'Daily summary above the clock', 'Daily summary under the graph',
-    'Daily summary under the graph', 'Compact calendar', 'Full calendar', 'Daily summary over the graph',
-    'Daily summary over the graph', 'Daily summary over the graph', 'Daily summary over the graph',
-    'Daily summary above the clock', 'Daily summary over the graph', 'Compact calendar', 'Full calendar',
+  assert.deepEqual(ids(null), ONE_GRAPH_CARDS, 'an unknown watch: the same order');
+  assert.deepEqual(P.cards(EMERY).map((c) => P.cardName(c.kind, c.cal)), ['Blank', 'Compact calendar',
+    'Daily summary above the clock', 'Full calendar', 'Dense', 'No calendar', 'Compact calendar',
+    'Daily summary under the graph', 'Daily summary under the graph', 'Daily summary under the graph',
+    'Daily summary under the graph', 'Daily summary under the graph', 'Daily summary above the clock', 'Full calendar',
+    'Compact calendar', 'Daily summary over the graph', 'Daily summary over the graph', 'Daily summary over the graph',
+    'Daily summary over the graph', 'Daily summary over the graph', 'Daily summary above the clock', 'Full calendar',
     'Rain radar under the clock', 'Rain radar above the clock', 'Rain radar', 'Health graph under the clock',
     'Health graph above the clock', 'Health'], 'a layout by its calendar, sentence case');
   // Under a card with a graph of its own, its template's name, then what sets it apart from the card
   // of that template beside it: the same layout many times tells its cards apart.
-  assert.deepEqual(P.cards(EMERY).map((c) => P.cardSub(c.kind)), ['', '', '', '', '', 'Clean', 'Clean', 'Stripes',
-    'Stripes, bars from the bottom', 'Clean', 'Clean, no weekdays', 'Clean, no bold values', 'Clean', 'Clean', 'Clean',
-    'Stripes, no weekdays', 'Stripes, bars from the bottom', 'Stripes without clouds', 'Clean', 'Clean, no weekdays', 'Clean',
-    'Clean', '',
-    '', '', '', '', '']);
+  assert.deepEqual(P.cards(EMERY).map((c) => P.cardSub(c.kind)), ['', '', 'Clean', '', '', '', 'Clean', 'Clean', 'Stripes',
+    'Stripes, bars from the bottom', 'Clean, no weekdays', 'Clean, no bold values', 'Clean', 'Clean', 'Clean', 'Clean',
+    'Stripes, no weekdays', 'Stripes, bars from the bottom', 'Stripes without clouds', 'Clean, no weekdays', 'Clean', 'Clean',
+    '', '', '', '', '', '']);
   assert.equal(P.cardName(P.byId('health'), '3'), 'Health', 'the others by their own, whatever calendar');
   assert.equal(P.cardSaid(P.byId('forecast'), P.DENSE), 'compact calendar and radar bar', 'Dense\'s calendar said in full');
   assert.deepEqual(['', '2', '3'].map((cal) => P.cardSaid(P.byId('forecast'), cal)), ['', '', ''], 'the others\' names say it');
@@ -443,8 +448,8 @@ test('Add a screen\'s cards: Blank, the forecast screen on each calendar, the ra
   // A forecast graph newly put on a screen comes at 24 hours (docs/adr/0016), a length the
   // watches without one per screen draw anyway.
   assert.deepEqual(choices.map((c) => [c.id, c.cal, c.name, c.span]),
-    [['blank', '', '', ''], ['forecast', '', 'Forecast', '24'], ['forecast', '2', 'Forecast', '24'],
-      ['forecast', '3', 'Forecast', '24'], ['forecast', 'dense', 'Forecast', '24'],
+    [['blank', '', '', ''], ['forecast', '2', 'Forecast', '24'], ['forecast', '3', 'Forecast', '24'],
+      ['forecast', 'dense', 'Forecast', '24'], ['forecast', '', 'Forecast', '24'],
       ['radarUnder', '', 'Radar + forecast', '24'], ['radarfc', '', 'Radar + forecast', '24'], ['radar', '', 'Rain radar', ''],
       ['healthUnder', '', 'Health + forecast', '24'], ['healthfc', '', 'Health + forecast', '24'], ['health', '', 'Health', '']]);
   assert.ok(choices.every((c) => c.kind === P.byId(c.id)), 'each with its kind');
@@ -452,7 +457,7 @@ test('Add a screen\'s cards: Blank, the forecast screen on each calendar, the ra
   // Each card's picture settings hold the screen it adds, after the others, on its calendar.
   choices.forEach((c) => assert.deepEqual(M.screensOf(c.W, BASALT)[1], c.list, c.id + '\'s picture'));
   assert.deepEqual(choices[0].list, [b('strip'), b('clock')], 'Blank');
-  assert.deepEqual(choices.slice(1, 5).map((c) => P.calOf(c.list)), ['', '2', '3', '2']);
+  assert.deepEqual(choices.slice(1, 5).map((c) => P.calOf(c.list)), ['2', '3', '2', ''], 'Compact first, No calendar last');
   const card = (id, cal) => choices.find((c) => c.id === id && c.cal === cal);
   assert.equal(card('radar', '').W.radarEnabled, true, 'the Rain radar card draws the radar it turns on');
   assert.equal(card('radar', '').W.radarMode, 'graph', 'as its screen will draw it: a graph, its sky rows and all');
@@ -489,22 +494,22 @@ test('the cards with a graph of their own: their rows, their template at their l
     ['dayTop:', '24 h forecast', 'clean', '24', '24', 'white', 'bottom', true, 'both', 'off'],
     // 3 days: High and low on the graph. Stripes hangs its bars from the top, but on its card with
     // them from the bottom (the owner's, 11 Dec), Multicolor still: the rain chance is a stripe.
+    ['days3Cal:2', '3-day forecast', 'clean', '72', '72', 'white', 'bottom', true, 'both', 'graph'],
     ['days3Under:', '3-day forecast', 'clean', '72', '72', 'white', 'bottom', true, 'both', 'graph'],
     ['days3UnderStripes:', '3-day forecast', 'stripes', '72', '72', 'multicolor', 'top', true, 'both', 'graph'],
     ['days3UnderStripesBottom:', '3-day forecast', 'stripes', '72', '72', 'multicolor', 'bottom', true, 'both', 'graph'],
-    ['days3Top:', '3-day forecast', 'clean', '72', '72', 'white', 'bottom', true, 'both', 'graph'],
     ['days3UnderNoWeekdays:', '3-day forecast', 'clean', '72', '72', 'white', 'bottom', true, 'both', 'graph'],
     ['days3UnderNoBold:', '3-day forecast', 'clean', '72', '72', 'white', 'bottom', true, 'both', 'graph'],
-    ['days3Cal:2', '3-day forecast', 'clean', '72', '72', 'white', 'bottom', true, 'both', 'graph'],
+    ['days3Top:', '3-day forecast', 'clean', '72', '72', 'white', 'bottom', true, 'both', 'graph'],
     ['days3Cal:3', '3-day forecast', 'clean', '72', '72', 'white', 'bottom', true, 'both', 'graph'],
     // 5 days: High and low off.
+    ['days5Cal:2', '5-day forecast', 'clean', '120', '120', 'white', 'bottom', true, 'both', 'off'],
     ['days5Over:', '5-day forecast', 'clean', '120', '120', 'white', 'bottom', true, 'both', 'off'],
     ['days5OverStripes:', '5-day forecast', 'stripes', '120', '120', 'multicolor', 'top', true, 'both', 'off'],
     ['days5OverStripesBottom:', '5-day forecast', 'stripes', '120', '120', 'multicolor', 'bottom', true, 'both', 'off'],
     ['days5OverRain:', '5-day forecast', 'stripes', '120', '120', 'multicolor', 'top', true, 'both', 'off'],
-    ['days5Top:', '5-day forecast', 'clean', '120', '120', 'white', 'bottom', true, 'both', 'off'],
     ['days5OverNoWeekdays:', '5-day forecast', 'clean', '120', '120', 'white', 'bottom', true, 'both', 'off'],
-    ['days5Cal:2', '5-day forecast', 'clean', '120', '120', 'white', 'bottom', true, 'both', 'off'],
+    ['days5Top:', '5-day forecast', 'clean', '120', '120', 'white', 'bottom', true, 'both', 'off'],
     ['days5Cal:3', '5-day forecast', 'clean', '120', '120', 'white', 'bottom', true, 'both', 'off']]);
   // Each its own template graph (none of your six), its screen's forecast graph drawing it at its
   // length; the picture draws it.
@@ -538,11 +543,11 @@ test('the cards with a graph of their own: their rows, their template at their l
   const dailyOf = (c) => c.list.find((x) => x.k === 'daily');
   assert.deepEqual(own.filter((c) => dailyOf(c)).map((c) => [c.id, dailyOf(c).days, dailyOf(c).bold, dailyOf(c).icons, dailyOf(c).wd]), [
     ['dayTop', '5', false, true, true], ['days3Under', '3', true, true, true], ['days3UnderStripes', '3', true, true, true],
-    ['days3UnderStripesBottom', '3', true, true, true], ['days3Top', '3', true, true, true],
-    ['days3UnderNoWeekdays', '3', true, true, false], ['days3UnderNoBold', '3', false, true, true],
+    ['days3UnderStripesBottom', '3', true, true, true], ['days3UnderNoWeekdays', '3', true, true, false],
+    ['days3UnderNoBold', '3', false, true, true], ['days3Top', '3', true, true, true],
     ['days5Over', '5', false, true, true], ['days5OverStripes', '5', false, true, false],
     ['days5OverStripesBottom', '5', false, true, true], ['days5OverRain', '5', false, true, true],
-    ['days5Top', '5', false, true, true], ['days5OverNoWeekdays', '5', false, true, false]]);
+    ['days5OverNoWeekdays', '5', false, true, false], ['days5Top', '5', false, true, true]]);
   assert.equal(JSON.stringify(S), JSON.stringify(fresh(EMERY)), 'reading the cards changes nothing');
   // The display values go through one place (screen-presets.js writeDisplay, where the screen\'s
   // own will go): what it writes, and nothing else.
@@ -642,16 +647,17 @@ test('the Stripes cards with the rain bars from the bottom (the owner\'s, 11 Dec
   });
 });
 
-test('Daily summary with its Weekdays off, or its Bold values off (the owner\'s, 11 Dec): Clean, after the group\'s other Daily summary cards; no day named', () => {
+test('Daily summary with its Weekdays off, or its Bold values off (the owner\'s, 11 Dec): Clean, after the group\'s other ones beside the graph; no day named', () => {
   // "the daily summary should also show options where the weekdays are disabled and where the bold
   // values are disabled". The 3-day cards are bold, so the 3-day group has both; the 5-day cards
   // are not, so the 5-day group has the Weekdays off alone.
   const S = fresh(EMERY), E = SP.addChoices(S, EMERY), card = (id) => E.find((c) => c.id === id);
   const group = (id) => E.filter((c) => c.kind.group === id).map((c) => c.id + ':' + c.cal);
-  assert.deepEqual(group('days3'), ['days3Under:', 'days3UnderStripes:', 'days3UnderStripesBottom:', 'days3Top:',
-    'days3UnderNoWeekdays:', 'days3UnderNoBold:', 'days3Cal:2', 'days3Cal:3'], 'after the Daily summary cards, before the calendars');
-  assert.deepEqual(group('days5'), ['days5Over:', 'days5OverStripes:', 'days5OverStripesBottom:', 'days5OverRain:', 'days5Top:',
-    'days5OverNoWeekdays:', 'days5Cal:2', 'days5Cal:3']);
+  assert.deepEqual(group('days3'), ['days3Cal:2', 'days3Under:', 'days3UnderStripes:', 'days3UnderStripesBottom:',
+    'days3UnderNoWeekdays:', 'days3UnderNoBold:', 'days3Top:', 'days3Cal:3'],
+  'after the Daily summary cards beside the graph, before the one above the clock');
+  assert.deepEqual(group('days5'), ['days5Cal:2', 'days5Over:', 'days5OverStripes:', 'days5OverStripesBottom:', 'days5OverRain:',
+    'days5OverNoWeekdays:', 'days5Top:', 'days5Cal:3']);
   // Each the group's first card, Clean with Daily summary right beside its graph, but for the one
   // value it turns off.
   [['days3UnderNoWeekdays', 'days3Under', { wd: false }], ['days3UnderNoBold', 'days3Under', { bold: false }],
@@ -1295,25 +1301,28 @@ test('+ Add screen opens Add a screen: Blank first, then the forecast screen on 
   assert.ok(head.innerHTML.indexOf('id="seTitle">Add a screen</span></span></div></div>') !== -1, 'titled, no pencil');
   const body = bodyEl.innerHTML;
   // The owner's, 2026-11-10: the layout first, then its graph; Blank still the first; 11 Dec: a group
-  // for each graph, to show the combinations.
+  // for each graph, to show the combinations, and in each "no calendar options should come last...
+  // first compact and then daily summary in the columns layouts".
   assert.deepEqual(sheetCards(body), [['blank', '', 'Blank', '', 'The Watch bar and the clock. You add the rest.'],
-    ['forecast', '', 'No calendar', '', ''], ['forecast', '2', 'Compact calendar', '', ''],
+    ['forecast', '2', 'Compact calendar', '', ''], ['dayTop', '', 'Daily summary above the clock', '', 'Clean'],
     ['forecast', '3', 'Full calendar', '', ''], ['forecast', 'dense', 'Dense', 'compact calendar and radar bar', ''],
-    ['dayTop', '', 'Daily summary above the clock', '', 'Clean'],
+    ['forecast', '', 'No calendar', '', ''],
+    ['days3Cal', '2', 'Compact calendar', '', 'Clean'],
     ['days3Under', '', 'Daily summary under the graph', '', 'Clean'],
     ['days3UnderStripes', '', 'Daily summary under the graph', '', 'Stripes'],
     ['days3UnderStripesBottom', '', 'Daily summary under the graph', '', 'Stripes, bars from the bottom'],
-    ['days3Top', '', 'Daily summary above the clock', '', 'Clean'],
     ['days3UnderNoWeekdays', '', 'Daily summary under the graph', '', 'Clean, no weekdays'],
     ['days3UnderNoBold', '', 'Daily summary under the graph', '', 'Clean, no bold values'],
-    ['days3Cal', '2', 'Compact calendar', '', 'Clean'], ['days3Cal', '3', 'Full calendar', '', 'Clean'],
+    ['days3Top', '', 'Daily summary above the clock', '', 'Clean'],
+    ['days3Cal', '3', 'Full calendar', '', 'Clean'],
+    ['days5Cal', '2', 'Compact calendar', '', 'Clean'],
     ['days5Over', '', 'Daily summary over the graph', '', 'Clean'],
     ['days5OverStripes', '', 'Daily summary over the graph', '', 'Stripes, no weekdays'],
     ['days5OverStripesBottom', '', 'Daily summary over the graph', '', 'Stripes, bars from the bottom'],
     ['days5OverRain', '', 'Daily summary over the graph', '', 'Stripes without clouds'],
-    ['days5Top', '', 'Daily summary above the clock', '', 'Clean'],
     ['days5OverNoWeekdays', '', 'Daily summary over the graph', '', 'Clean, no weekdays'],
-    ['days5Cal', '2', 'Compact calendar', '', 'Clean'], ['days5Cal', '3', 'Full calendar', '', 'Clean'],
+    ['days5Top', '', 'Daily summary above the clock', '', 'Clean'],
+    ['days5Cal', '3', 'Full calendar', '', 'Clean'],
     ['radarUnder', '', 'Rain radar under the clock', '', ''], ['radarfc', '', 'Rain radar above the clock', '', ''],
     ['radar', '', 'Rain radar', '', ''], ['healthUnder', '', 'Health graph under the clock', '', ''],
     ['healthfc', '', 'Health graph above the clock', '', ''], ['health', '', 'Health', '', '']]);
@@ -1399,8 +1408,8 @@ test('Add a screen opens at once: Blank\'s picture and the first two of each row
   page.tapAction('addScreen');
   const ed = page.editor(), pics = sheetPictures(ed.querySelector('[data-se-body]').innerHTML);
   const now = pics.filter((m) => m[1].length > 3000).map((m) => m[0]);
-  assert.deepEqual(now, ['sa-blank-0-', 'sa-forecast-0-', 'sa-forecast-2-', 'sa-days3Under-0-', 'sa-days3UnderStripes-0-',
-    'sa-days5Over-0-', 'sa-days5OverStripes-0-', 'sa-radarUnder-0-', 'sa-radarfc-0-', 'sa-healthUnder-0-', 'sa-healthfc-0-']);
+  assert.deepEqual(now, ['sa-blank-0-', 'sa-forecast-2-', 'sa-dayTop-0-', 'sa-days3Cal-2-', 'sa-days3Under-0-',
+    'sa-days5Cal-2-', 'sa-days5Over-0-', 'sa-radarUnder-0-', 'sa-radarfc-0-', 'sa-healthUnder-0-', 'sa-healthfc-0-']);
   const later = pics.map((m) => m[0]).filter((tag) => now.indexOf(tag) === -1);
   const frame = (svg) => /^<svg[^>]*viewBox="([^"]*)"/.exec(svg)[1];
   assert.ok(pics.filter((m) => later.indexOf(m[0]) !== -1).every((m) => /^<svg[^>]*><rect[^>]*><\/rect><\/svg>$/.test(m[1])

@@ -10,22 +10,25 @@
 // the Daily summary layouts (dailyListOf). Each kind's `group` is the heading Add a screen lists it
 // under.
 //
-// THE GROUPS. 24-hour forecast: the forecast screen on each calendar (None, Compact and Full, the
-// owner's, 2026-11-10, then Dense), then Daily summary above the clock. 3-day forecast: Daily
-// summary under the graph (Clean, Stripes, then Stripes with its rain bars from the bottom: the
-// owner's, 11 Dec, "the stripe template should add another layout where the bars come from the
-// bottom"), above the clock, under the graph again with its Weekdays off and with its Bold values
-// off (Clean; the owner's, 11 Dec: "the daily summary should also show options where the weekdays
-// are disabled and where the bold values are disabled"), then the compact and the full calendar.
-// 5-day forecast: Daily summary over the graph (Clean, Stripes with its Weekdays off: the owner's,
-// 11 Dec, "this daily summary should be without weekdays enabled...just so we have more variety",
-// Stripes with its bars from the bottom, then Stripes without the clouds' stripe: the owner's, 11
-// Dec, "they're pretty dominant"), above the clock, over the graph again with its Weekdays off
-// (Clean; its Bold values are off on every 5-day card), then the two calendars. Rain radar and Health: the graph under the
-// clock, two rows over the forecast graph (24 hours, unless another length is picked), then above
-// it, three rows in the calendar's seat, then the graph alone. A Classic card would draw as the
-// Clean one beside it (CARD GRAPHS: Solid bars, and the high and low set by the card), so there is
-// none.
+// THE GROUPS, each in its row's order (cards; the owner's, 11 Dec: "no calendar options should
+// come last... first compact and then daily summary in the columns layouts"): the compact
+// calendar first, then Daily summary beside the graph and above the clock, then the full calendar,
+// Dense and No calendar. 24-hour forecast: the forecast screen on the compact calendar, Daily
+// summary above the clock, the forecast screen on the full calendar, Dense, and on none. 3-day
+// forecast: the compact calendar; Daily summary under the graph (Clean, Stripes, then Stripes with
+// its rain bars from the bottom: the owner's, 11 Dec, "the stripe template should add another
+// layout where the bars come from the bottom"), under it again with its Weekdays off and with its
+// Bold values off (Clean; the owner's, 11 Dec: "the daily summary should also show options where
+// the weekdays are disabled and where the bold values are disabled"), above the clock; the full
+// calendar. 5-day forecast: the compact calendar; Daily summary over the graph (Clean, Stripes
+// with its Weekdays off: the owner's, 11 Dec, "this daily summary should be without weekdays
+// enabled...just so we have more variety", Stripes with its bars from the bottom, Stripes without
+// the clouds' stripe: the owner's, 11 Dec, "they're pretty dominant", then Clean with its Weekdays
+// off; its Bold values are off on every 5-day card), above the clock; the full calendar. Rain
+// radar and Health: the graph under the clock, two rows over the forecast graph (24 hours, unless
+// another length is picked), then above it, three rows in the calendar's seat, then the graph
+// alone. A Classic card would draw as the Clean one beside it (CARD GRAPHS: Solid bars, and the
+// high and low set by the card), so there is none.
 //
 // A SCREEN'S ROWS (screenOf): the Watch bar, a calendar of none, two or three rows, the clock, the
 // graph's bar and the graph filling the rest (listOf; screens.js THE LIST); Blank the Watch bar and
@@ -111,7 +114,8 @@
     // What a screen of the forecast graph is called at a length (a card's screen; setup's second
     // forecast screen: wizard-screens.js forecastName).
     var SCREEN_NAMES = { '24': '24 h forecast', '72': '3-day forecast', '120': '5-day forecast' };
-    // In the order Add a screen lists them. `graph` is the graph the screen shows (screens.js
+    // In the order Add a screen lists them, but for a layout's cards, which go around the others of
+    // their group by their calendar (cards, CARD_RANK). `graph` is the graph the screen shows (screens.js
     // kinds; none on Blank); `upper` the one above the clock on a screen of two graphs, `under` the
     // one under the clock; `daily` Daily summary's place (dailyListOf) with its `days` and the values
     // the card turns off (`summary`); `needs` names the env facts (config-ui/lib/platform.js
@@ -134,14 +138,14 @@
         { id: 'days3UnderStripesBottom', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
             needs: OWN_GRAPH, group: 'days3', look: 'stripes', over: BARS_FROM_BOTTOM, note: 'bars from the bottom', len: '72',
             display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
-        { id: 'days3Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '3', needs: OWN_GRAPH,
-            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
         { id: 'days3UnderNoWeekdays', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
             summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days3', look: 'clean', note: 'no weekdays', len: '72',
             display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
         { id: 'days3UnderNoBold', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
             summary: NO_BOLD, needs: OWN_GRAPH, group: 'days3', look: 'clean', note: 'no bold values', len: '72',
             display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+        { id: 'days3Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '3', needs: OWN_GRAPH,
+            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
         { id: 'days3Cal', name: '3-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days3', layouts: true,
             cals: ['2', '3'], look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
         { id: 'days5Over', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
@@ -155,11 +159,11 @@
         { id: 'days5OverRain', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
             group: 'days5', look: 'stripes', over: NO_CLOUDS, sub: 'Stripes without clouds', len: '120', display: GRID,
             screen: SCREEN_NAMES['120'] },
-        { id: 'days5Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '5', needs: OWN_GRAPH,
-            group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
         { id: 'days5OverNoWeekdays', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
             summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days5', look: 'clean', note: 'no weekdays', len: '120',
             display: GRID, screen: SCREEN_NAMES['120'] },
+        { id: 'days5Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '5', needs: OWN_GRAPH,
+            group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
         { id: 'days5Cal', name: '5-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days5', layouts: true,
             cals: ['2', '3'], look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
         { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', under: 'radar', needs: ['radar'], group: 'radar',
@@ -186,12 +190,18 @@
     // Where Daily summary goes beside a days graph: under a 3-day one, over a 5-day one (the
     // owner's cards, 11 Dec), and setup's Daily summary layout with it.
     var NEAR = { '3': 'under', '5': 'over' };
-    // A screen's calendars, in the order Add a screen shows them: [name, rows] ('' for none, DENSE
-    // for the compact one with the radar bar under it): the forecast screen's cards, by their names
-    // (LAYOUT_NAME, Dense's said in full to a screen reader: cardSaid), Health's and Rain radar's
-    // Calendar choice, by the first.
+    // A screen's calendars: [name, rows] ('' for none, DENSE for the compact one with the radar bar
+    // under it): the forecast screen's cards, by their names (LAYOUT_NAME, Dense's said in full to a
+    // screen reader: cardSaid), placed in their group by CARD_RANK; Health's and Rain radar's
+    // Calendar choice, in this order, by the first.
     var DENSE = 'dense';
     var CALENDARS = [['None', ''], ['Compact', '2'], ['Full', '3'], ['Dense', DENSE]];
+    // Where a layout's card goes in its group, by its calendar (the owner's, 11 Dec: "no calendar
+    // options should come last... first compact and then daily summary in the columns layouts"):
+    // the compact calendar's before the group's other cards (OTHERS: Daily summary's, in KINDS'
+    // order), the full calendar's, Dense's and No calendar's after them.
+    var CARD_RANK = { '2': 0, '3': 2, dense: 3, '': 4 };
+    var OTHERS = 1;
     var LAYOUT_NAME = { '': 'No calendar', '2': 'Compact calendar', '3': 'Full calendar', dense: 'Dense' };
     // A screen with nothing but the Watch bar and the clock: Blank.
     var BLANK = [{ k: 'strip' }, { k: 'clock' }];
@@ -308,19 +318,25 @@
 
     /**
      * Add a screen's cards on this watch, in its order: each kind it can draw (offered), a kind
-     * with `layouts` once per calendar it can have (the forecast screen on None, Compact, Full and
-     * Dense in turn: the owner's, 2026-11-10, the layout first, its graph after it), the others once
-     * (Health's and Rain radar's calendar is picked after them, from None).
+     * with `layouts` once per calendar it can have (the owner's, 2026-11-10: the layout first, its
+     * graph after it), the others once (Health's and Rain radar's calendar is picked after them,
+     * from None); in each group the compact calendar's card first and the full calendar's, Dense's
+     * and No calendar's last (CARD_RANK), the others in KINDS' order between them. Sorted on the
+     * group, the rank and the place before, so an old WebView's unstable sort keeps the order too.
      * @param {?Object} env Platform env.
      * @returns {Array<{kind: Object, cal: string}>} cal: '' | '2' | '3' | DENSE
      */
     function cards(env) {
-        var out = [];
+        var out = [], groups = GROUPS.map(function (grp) { return grp.id; });
         offered(env).forEach(function (kind) {
             var cals = kind.layouts ? calendars(kind, env) : [['', '']];
-            cals.forEach(function (c) { out.push({ kind: kind, cal: c[1] }); });
+            cals.forEach(function (c) {
+                out.push({ kind: kind, cal: c[1], group: groups.indexOf(kind.group),
+                    rank: kind.layouts ? CARD_RANK[c[1]] : OTHERS, at: out.length });
+            });
         });
-        return out;
+        out.sort(function (a, b) { return a.group - b.group || a.rank - b.rank || a.at - b.at; });
+        return out.map(function (c) { return { kind: c.kind, cal: c.cal }; });
     }
 
     /**

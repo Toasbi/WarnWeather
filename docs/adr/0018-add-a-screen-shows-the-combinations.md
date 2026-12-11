@@ -29,18 +29,22 @@ screen).
   where the bold values are disabled" and "Also the stripe template should add another layout
   where the bars come from the bottom for the 3 and 5 day forecast". Then: "daily summary over the
   graph with stripes: this daily summary should be without weekdays enabled...just so we have more
-  variety".
+  variety", and on the order: "no calendar options should come last... first compact and then
+  daily summary in the columns layouts".
 
 ## Decision
 
-- **The groups** (`screen-presets.js` KINDS, GROUPS), Blank first:
-  - 24-hour forecast: No calendar, Compact, Full calendar and Dense; Daily summary above the clock.
-  - 3-day forecast: Daily summary under the graph (Clean, Stripes, Stripes with the rain bars
-    from the bottom), above the clock, under the graph again with its Weekdays off and with its
-    Bold values off, and the compact and full calendar.
-  - 5-day forecast: Daily summary over the graph, the Forecast bar at the bottom (Clean, Stripes
-    with its Weekdays off, Stripes with the rain bars from the bottom, Stripes without clouds),
-    above the clock, over the graph again with its Weekdays off (Clean), and the two calendars.
+- **The groups** (`screen-presets.js` KINDS, GROUPS), Blank first. In each row the compact
+  calendar comes first, then Daily summary (beside the graph, then above the clock), then the full
+  calendar, Dense and No calendar last (`screen-presets.js` CARD_RANK):
+  - 24-hour forecast: Compact calendar, Daily summary above the clock, Full calendar, Dense and No
+    calendar.
+  - 3-day forecast: the compact calendar; Daily summary under the graph (Clean, Stripes, Stripes
+    with the rain bars from the bottom), under it again with its Weekdays off and with its Bold
+    values off (Clean), above the clock; the full calendar.
+  - 5-day forecast: the compact calendar; Daily summary over the graph, the Forecast bar at the
+    bottom (Clean, Stripes with its Weekdays off, Stripes with the rain bars from the bottom,
+    Stripes without clouds, Clean with its Weekdays off), above the clock; the full calendar.
   - Rain radar and Health: the graph under the clock (2 rows over a forecast graph), above the
     clock (3 rows in the calendar's seat), and alone.
 - **The rows** scroll sideways with scroll snapping, out to the sheet's edges. A card is 42 % of
@@ -59,12 +63,12 @@ screen).
   place to change when they move to the screen.
 - **Daily summary** on a card: Weather icons and Weekdays on, Bold values on with 3 days and off
   with 5, as the owner's cards have them. A card with its Weekdays off (3 and 5 days) or its Bold
-  values off (3 days: the 5-day cards have them off already) draws the Clean graph and comes right
-  after the group's other Daily summary cards. The 5-day Stripes card has its Weekdays off too; the
-  5-day Clean card with them off stays, as its graph is another. No two cards add the same screen
-  with the same graph. Right over or under its days graph, Daily summary takes the weekdays off
-  the graph (ADR 0015), so a card with its Weekdays off names no day at all: the graph keeps only
-  its ticks.
+  values off (3 days: the 5-day cards have them off already) draws the Clean graph and comes after
+  the group's other Daily summary cards beside the graph. The 5-day Stripes card has its Weekdays
+  off too; the 5-day Clean card with them off stays, as its graph is another. No two cards add the
+  same screen with the same graph. Right over or under its days graph, Daily summary takes the
+  weekdays off the graph (ADR 0015), so a card with its Weekdays off names no day at all: the
+  graph keeps only its ticks.
 - **The rain radar hangs its bars from the top.** A new install's Bars from (Rain radar) is Top;
   an existing install keeps what it had, Bottom unless it picked Top (`clay-settings.js`
   `upgradeBackfill`, as with Bold values). The Rain radar cards draw the radar's bars from the
@@ -81,9 +85,10 @@ screen).
   the 24-hour, Rain radar and Health groups. aplite has no screens.
 - **Setup** offers 24 h, 3 days and 5 days. A look whose own length setup doesn't offer starts on
   24 hours (Clean). A length picked stays through the looks picked after it.
-  - At 3 or 5 days the Layout step offers Daily summary (under a 3-day graph, over a 5-day one),
-    Summary on top, Compact and Full calendar. No calendar becomes Daily summary at a days length,
-    and turns back at 24 hours.
+  - The Layout step offers its layouts in the order of Add a screen's cards: at 24 hours Compact,
+    Full calendar and No calendar; at 3 or 5 days Compact, Daily summary (under a 3-day graph,
+    over a 5-day one), Summary on top and Full calendar. No calendar becomes Daily summary at a
+    days length, and turns back at 24 hours.
   - The second forecast screen beside a 24-hour Default is the 5-day graph with Daily summary
     over it, the same graph at 5 days. Beside a 3-day or 5-day Default it is the 24-hour forecast
     on the Default's calendar.

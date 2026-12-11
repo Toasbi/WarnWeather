@@ -88,17 +88,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return !(cfg && cfg.onboardingDone);
     }
 
-    var LAYOUT_OPTS = [['Full calendar', 'fullCal'], ['Compact', 'compactCal'], ['No calendar', 'noCal']];
+    // The layouts, in the order of Add a screen's 24-hour cards (the owner's, 11 Dec: "no calendar
+    // options should come last... first compact"; screen-presets.js CARD_RANK).
+    var LAYOUT_OPTS = [['Compact', 'compactCal'], ['Full calendar', 'fullCal'], ['No calendar', 'noCal']];
     var LAYOUT_DESC = {
         fullCal: 'Shows a three-row calendar above the forecast, with today highlighted.',
         compactCal: 'Shows a two-row calendar, which leaves more room for the forecast.',
         noCal: 'Shows a big clock and the date above a full-size forecast.'
     };
     // The layouts of a 3- or 5-day graph (the owner's, 11 Dec: "the 5 day with the daily summary or
-    // with a calendar"; Pebble Time 2): Daily summary beside the graph (under a 3-day one, over a
-    // 5-day one: screen-presets.js NEAR) or above the clock, or a calendar, in the order of Add a
-    // screen's 3-day and 5-day cards.
-    var DAYS_LAYOUT_OPTS = [['Daily summary', 'daily'], ['Summary on top', 'dailyTop'], ['Compact', 'compactCal'],
+    // with a calendar"; Pebble Time 2): a calendar, or Daily summary beside the graph (under a 3-day
+    // one, over a 5-day one: screen-presets.js NEAR) or above the clock, in the order of Add a
+    // screen's 3-day and 5-day cards (the owner's, 11 Dec: "first compact and then daily summary").
+    var DAYS_LAYOUT_OPTS = [['Compact', 'compactCal'], ['Daily summary', 'daily'], ['Summary on top', 'dailyTop'],
         ['Full calendar', 'fullCal']];
     // schema.js' two theme selects: colour watches get four, black-and-white ones dark and light.
     var THEME_OPTS_COLOR = [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']];
