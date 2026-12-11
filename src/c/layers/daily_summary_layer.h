@@ -18,6 +18,16 @@ static inline GColor daily_summary_low_color(void) {
     return theme_pick(theme_is_light() ? GColorBlack : GColorLightGray, theme_fg());
 }
 
+// emery: the system font a look's weekday, high, '|' and low print in (daily_summary.h THE FONT):
+// Gothic 24 at 3 days, Gothic 18 at 5, the size daily_look_font_h lays its rows out for; bold with
+// the screen's Bold values (daily_summary_bold).
+static inline const char *daily_summary_font_key(DailyLook look, bool bold) {
+    if (daily_look_font_h(look) == DAILY_FONT_H_5DAYS) {
+        return bold ? FONT_KEY_GOTHIC_18_BOLD : FONT_KEY_GOTHIC_18;
+    }
+    return bold ? FONT_KEY_GOTHIC_24_BOLD : FONT_KEY_GOTHIC_24;
+}
+
 void daily_summary_layer_create(Layer *parent_layer);
 
 void daily_summary_layer_destroy(void);
