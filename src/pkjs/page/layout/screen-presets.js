@@ -128,7 +128,7 @@
     // computeEnv) the watch must have; `group` the heading it is listed under (GROUPS). `layouts`:
     // its cards are its layouts, one per calendar (cards; all of them, or its `cals`), named after it
     // (cardName); another kind's calendar is picked after its card, which shows none, or each of its
-    // `cardCals` (one card each, named after it too: Health's). `strip: false` leaves out the Watch
+    // `cardCals` (one card each, named after it too: Health's and Rain radar's). `strip: false` leaves out the Watch
     // bar (A SCREEN'S ROWS). A card with a `look` brings its own graph (CARD GRAPHS) at `len`, with
     // `over` and `display`, named `sub`, or after its template and its `note`, under its name
     // (cardSub); the others pick the graph next (rolls). `screen` is the name the screen takes
@@ -173,11 +173,15 @@
             group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
         { id: 'days5Cal', name: '5-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days5', layouts: true,
             cals: ['2', '3'], look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
-        { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', under: 'radar', needs: ['radar'], group: 'radar',
-            screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
+        // The Rain radar row as the Health one (the owner's, 11 Dec: "i want a compact calendar rain
+        // radar version similar to the health and calendar as well"): the radar alone on the compact
+        // calendar, then on none, then above the clock, then under it.
+        { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar', cardCals: ['2', ''],
+            sets: RADAR_FROM_TOP },
         { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', upper: 'radar', strip: false, needs: ['radar'], group: 'radar',
             screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
-        { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP },
+        { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', under: 'radar', needs: ['radar'], group: 'radar',
+            screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
         { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health', cardCals: ['2', ''] },
         { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', upper: 'health', strip: false, upperBar: true,
             needs: ['health'], group: 'health', screen: 'Health + forecast' },
@@ -329,7 +333,7 @@
 
     /**
      * The calendars a kind's cards show, a card each: a layout's every one it can have, a kind's
-     * `cardCals` in their order (Health's: the compact calendar, then none), the others' none
+     * `cardCals` in their order (Health's and Rain radar's: the compact calendar, then none), the others' none
      * (their calendar is picked after the card, from None).
      * @param {Object} kind A KINDS entry.
      * @param {?Object} env Platform env.
@@ -344,10 +348,10 @@
     /**
      * Add a screen's cards on this watch, in its order: each kind it can draw (offered), a kind
      * with `layouts` once per calendar it can have (the owner's, 2026-11-10: the layout first, its
-     * graph after it), Health's alone on each of its `cardCals`, the others once (Health's and Rain
-     * radar's calendar is picked after them); in each group the compact calendar's layout first and
+     * graph after it), Health's and Rain radar's alone on each of their `cardCals`, the others once
+     * (their calendar is picked after them too); in each group the compact calendar's layout first and
      * the full calendar's, Dense's and No calendar's last (CARD_RANK), the others in KINDS' order
-     * between them (Health's in the owner's). Sorted on the group, the rank and the place before, so
+     * between them (Health's and Rain radar's in the owner's). Sorted on the group, the rank and the place before, so
      * an old WebView's unstable sort keeps the order too.
      * @param {?Object} env Platform env.
      * @returns {Array<{kind: Object, cal: string}>} cal: '' | '2' | '3' | DENSE
@@ -365,8 +369,9 @@
     }
 
     /**
-     * A card's name: a layout's by its calendar ("Compact calendar", "Dense"), as is the health
-     * graph's alone (`cardCals`: "No calendar" under the Health heading), the others' their own.
+     * A card's name: a layout's by its calendar ("Compact calendar", "Dense"), as are the health
+     * graph's and the radar's alone (`cardCals`: "No calendar" under the Health heading), the others'
+     * their own.
      * @param {Object} kind A KINDS entry.
      * @param {string} cal Its calendar's rows: '' | '2' | '3' | DENSE.
      * @returns {string}

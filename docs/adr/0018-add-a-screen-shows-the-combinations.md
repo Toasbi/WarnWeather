@@ -55,8 +55,10 @@ screen).
   - 5-day forecast: the compact calendar; Daily summary over the graph, the Forecast bar at the
     bottom (Clean, Stripes with its Weekdays off, Stripes with the rain bars from the bottom,
     Stripes without clouds, Clean with its Weekdays off), above the clock; the full calendar.
-  - Rain radar: the graph under the clock (2 rows over a forecast graph), above the clock (3 rows
-    in the calendar's seat), and alone.
+  - Rain radar, as Health (the owner's: "i want a compact calendar rain radar version similar to
+    the health and calendar as well"): the radar alone on the compact calendar, then with no
+    calendar (its Calendar still picked after either card), then above the clock (3 rows in the
+    calendar's seat), then under the clock (2 rows over a forecast graph).
   - Health, in the owner's order: the health graph alone on the compact calendar, then with no
     calendar (its Calendar still picked after either card), then above the clock without the
     Watch bar, the Health bar between it and the clock (the owner's: "health graph above the clock
@@ -107,7 +109,8 @@ screen).
   weekdays", "Clean, no weekdays", "Clean, no bold values". Its screen is named after the length
   ("3-day forecast"), and a screen of two graphs after both ("Radar + forecast"). The health graph
   alone is named after its calendar, as the forecast's layouts are ("Compact calendar", "No
-  calendar" under the Health heading); its screen is called Health.
+  calendar" under the Health heading); its screen is called Health. So is the radar alone, under
+  the Rain radar heading; its screen is called Rain radar.
 - **Who gets them.** The card graphs need graph styles and a Forecast length: a known Pebble Time
   2. An unknown watch might draw no Daily summary, so it isn't offered them. The other watches get
   the 24-hour, Rain radar and Health groups. aplite has no screens.
