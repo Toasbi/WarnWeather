@@ -111,8 +111,8 @@ static inline int style_days(void) {
 }
 
 // emery: whether a days graph prints its weekdays under its ticks: not while Daily summary of as
-// many days is joined to it, over or under, showing its weekdays (daily_summary_ticks_only,
-// forecast_layer_set_weekdays; docs/adr/0015).
+// many days is joined to it, over or under, showing its weekdays or with its screen's Weekdays off
+// (daily_summary_ticks_only, forecast_layer_set_weekdays; docs/adr/0015).
 static bool s_weekdays = true;
 
 // emery: the lowest and highest temperature (°F) the curve's bytes span: the days series' own
@@ -1318,7 +1318,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 
     // hi/lo temp strip: chart-adjacent chrome, not a chart layer
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: a days graph's weekdays under its ticks (none beside a joined Daily summary's weekdays).
+    // emery: a days graph's weekdays under its ticks (none beside a joined Daily summary's weekdays,
+    // or one whose screen has its Weekdays off).
     if (ds->days && s_weekdays) {
         days_labels_draw(ctx, ds, outer.origin.x, chart_def_pitch(grid),
                          bounds.size.w - graph_left, axis_y);
@@ -1455,8 +1456,9 @@ int forecast_layer_days(void)
 }
 
 // emery: Daily summary joined to a days graph of as many days, over or under it, names its days
-// while it shows its weekdays: the graph drops its own and keeps its ticks (docs/adr/0015,
-// daily_summary_ticks_only). main_window sets it on every render.
+// while it shows its weekdays, and with its screen's Weekdays off no one names them: the graph
+// drops its own and keeps its ticks (docs/adr/0015, daily_summary_ticks_only). main_window sets it
+// on every render.
 void forecast_layer_set_weekdays(bool on)
 {
     if (on == s_weekdays) { return; }

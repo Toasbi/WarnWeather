@@ -460,13 +460,18 @@
 
     /**
      * Whether the days graph right over or right under the band drops its weekdays and keeps its
-     * ticks (daily_summary_ticks_only): a graph of the band's days while the band draws weekdays,
-     * so they never show twice.
-     * @param {number} look LOOK bits. @param {number} join A JOIN. @param {number} graphDays
+     * ticks (daily_summary_ticks_only): a graph of the band's days while the fitted look draws the
+     * band's weekdays, so they never show twice, and while the screen's look has its Weekdays off,
+     * so none show (the owner, 11 Dec: "When weekdays are disabled and it's sitting above/below the
+     * graph, then the weekdays of the graph should not be shown"). Where the fit dropped the band's
+     * weekdays, the screen's Weekdays on, the graph keeps its own, so the days stay named.
+     * @param {number} set The screen's look (wireLook, view-cycle.js dailyLookOf), before the fit.
+     * @param {number} look The fitted look (fit). @param {number} join A JOIN.
+     * @param {number} graphDays
      * @returns {boolean}
      */
-    function ticksOnly(look, join, graphDays) {
-        return join !== JOIN.NONE && graphDays === days(look) && !(look & LOOK.NO_WD);
+    function ticksOnly(set, look, join, graphDays) {
+        return join !== JOIN.NONE && graphDays === days(look) && (!(look & LOOK.NO_WD) || Boolean(set & LOOK.NO_WD));
     }
 
     /**

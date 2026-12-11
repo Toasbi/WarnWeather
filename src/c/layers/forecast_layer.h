@@ -25,9 +25,10 @@ void forecast_layer_set_style(uint8_t k);
 // one: its style's, as set.
 int forecast_layer_days(void);
 
-// emery: whether a days graph prints its weekdays under its ticks (true); false right under
-// Daily summary of as many days, which names them (docs/adr/0015): its zero row then stands on
-// its ticks alone. main_window sets it on every render.
+// emery: whether a days graph prints its weekdays under its ticks (true); false right over or
+// right under Daily summary of as many days while the summary names them or its screen's Weekdays
+// are off (docs/adr/0015, daily_summary_ticks_only): its zero row then stands on its ticks alone.
+// main_window sets it on every render.
 void forecast_layer_set_weekdays(bool on);
 
 // emery: the colour of the graph's line at midnight, which Daily summary's lines between its

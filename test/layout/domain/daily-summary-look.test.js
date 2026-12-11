@@ -196,13 +196,15 @@ test('Bold values: each screen\'s own, at 3 days and at 5', () => {
 
 test('beside a forecast graph: a days graph of its days right over or right under it keeps its ticks alone while the band has weekdays', () => {
   const J = L.JOIN;
-  assert.equal(L.ticksOnly(5 | ICONS, J.OVER, 5), true);
-  assert.equal(L.ticksOnly(5 | ICONS, J.UNDER, 5), true, 'under the graph too: the weekdays never show twice');
-  assert.equal(L.ticksOnly(3 | ICONS, J.UNDER, 3), true);
-  assert.equal(L.ticksOnly(3 | ICONS, J.OVER, 5), false, 'a graph of other days');
-  assert.equal(L.ticksOnly(5 | ICONS, J.NONE, 5), false);
-  assert.equal(L.ticksOnly(5 | ICONS | L.LOOK.NO_WD, J.OVER, 5), false, 'no weekdays: the graph keeps its own');
-  assert.equal(L.ticksOnly(5 | ICONS | L.LOOK.NO_WD | L.LOOK.STACKED, J.UNDER, 5), false);
+  assert.equal(L.ticksOnly(5 | ICONS, 5 | ICONS, J.OVER, 5), true);
+  assert.equal(L.ticksOnly(5 | ICONS, 5 | ICONS, J.UNDER, 5), true, 'under the graph too: the weekdays never show twice');
+  assert.equal(L.ticksOnly(3 | ICONS, 3 | ICONS, J.UNDER, 3), true);
+  assert.equal(L.ticksOnly(3 | ICONS, 3 | ICONS, J.OVER, 5), false, 'a graph of other days');
+  assert.equal(L.ticksOnly(5 | ICONS, 5 | ICONS, J.NONE, 5), false);
+  // The fit's own drop of the band's weekdays, the screen's Weekdays on: the graph keeps its own.
+  assert.equal(L.ticksOnly(5 | ICONS, 5 | ICONS | L.LOOK.NO_WD | L.LOOK.STACKED, J.OVER, 5), false,
+    'the fit dropped the band\'s weekdays: the graph names the days');
+  assert.equal(L.ticksOnly(5 | ICONS | L.LOOK.BOLD, 5 | ICONS | L.LOOK.NO_WD | L.LOOK.STACKED, J.UNDER, 5), false);
   // Room for under 20 of the graph's lines with the 17 px icons: the 15 px ones.
   assert.equal(L.plotLook(5 | ICONS, L.GRAPH_FOOT + 19, false), 5 | ICONS | L.LOOK.SMALL);
   assert.equal(L.plotLook(5 | ICONS, L.GRAPH_FOOT + 20, false), 5 | ICONS);
@@ -306,4 +308,40 @@ test('Bold values: 3 days beside each high over its low with every icon at 17 px
     dayW(44, 36, false, ICON_W.SLEET), dayW(40, 31, false, ICON_W.MOON_CLOUD)];
   assert.equal(L.fit(5 | ICONS, r5, 40), 5 | ICONS);
   assert.deepEqual(boxes(r5, 5 | ICONS, 40), [17, 17, 17, 17, 17]);
+});
+
+test('the screen\'s Weekdays off (the owner, 11 Dec): the days graph of its days right over or right under the band drops its weekdays too; where the fit drops the band\'s, the graph keeps its own', () => {
+  const J = L.JOIN, NO_WD = L.LOOK.NO_WD, S = L.LOOK.STACKED, B = L.LOOK.BOLD;
+  // None in the band, none in the graph, over it or under it, at 5 days and at 3, in whatever look
+  // the fit takes.
+  assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.OVER, 5), true);
+  assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.UNDER, 5), true);
+  assert.equal(L.ticksOnly(5 | ICONS | NO_WD | B, 5 | ICONS | NO_WD | S | L.LOOK.BESIDE, J.OVER, 5), true);
+  assert.equal(L.ticksOnly(5 | NO_WD, 5 | NO_WD | S, J.UNDER, 5), true);
+  assert.equal(L.ticksOnly(3 | ICONS | NO_WD, 3 | ICONS | NO_WD, J.UNDER, 3), true);
+  // Beside a graph of other days, or none it joins, the graph names its own days.
+  assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.OVER, 3), false);
+  assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.UNDER, 0), false);
+  assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.NONE, 5), false);
+  // Measured, in a 5-day graph's columns: 5 days bold °F with a cloud drop the band's weekdays
+  // (each high over its low in their row), and the graph keeps its own, so the days stay named;
+  // with the screen's Weekdays off the same days take each high over its low without the icons,
+  // and the graph shows its ticks alone.
+  const f5 = [dayW(45, 37, true, ICON_W.SUN), dayW(43, 30, true, ICON_W.SLEET), dayW(41, 33, true, ICON_W.SUN_CLOUD),
+    dayW(44, 36, true, ICON_W.MOON_CLOUD), dayW(40, 31, true, ICON_W.CLOUD)];
+  const cw = L.colW(5, 200, 5);
+  assert.equal(cw, 40);
+  const dropped = L.fit(5 | ICONS | B, f5, cw);
+  assert.equal(dropped, 5 | ICONS | NO_WD | S, 'the fit drops the band\'s weekdays');
+  assert.equal(L.ticksOnly(5 | ICONS | B, dropped, J.OVER, 5), false, 'the graph keeps its own');
+  assert.equal(L.ticksOnly(5 | ICONS | B, dropped, J.UNDER, 5), false);
+  const off = L.fit(5 | ICONS | B | NO_WD, f5, cw);
+  assert.equal(off, 5 | NO_WD | S);
+  assert.equal(L.ticksOnly(5 | ICONS | B | NO_WD, off, J.OVER, 5), true, 'Weekdays off: the ticks alone');
+  assert.equal(L.ticksOnly(5 | ICONS | B | NO_WD, off, J.UNDER, 5), true);
+  // The graph's ticks alone leave its lines the room its weekdays took: beside a graph 40 rows
+  // tall, the 17 px icons stay with the ticks, where the weekdays' foot would take the 15 px ones.
+  assert.equal(L.plotLook(5 | ICONS | NO_WD, 39, L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.OVER, 5)),
+    5 | ICONS | NO_WD);
+  assert.equal(L.plotLook(5 | ICONS | NO_WD, 39, false), 5 | ICONS | NO_WD | L.LOOK.SMALL);
 });

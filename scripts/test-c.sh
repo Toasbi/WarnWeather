@@ -293,6 +293,11 @@ build/host/forecast_days_test
 # today, the wire and its join to a forecast graph (daily_summary.h).
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/daily_summary_test.c -o build/host/daily_summary_test
 build/host/daily_summary_test
+# The colour its lows print in, by the theme (layers/daily_summary_layer.h), built as emery is: a
+# colour watch with the light polarity, over the theme's accessors (appendix/theme.c).
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY test/c/daily_summary_color_test.c \
+   src/c/appendix/theme.c -o build/host/daily_summary_color_test
+build/host/daily_summary_color_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/graph_style_test.c -o build/host/graph_style_test
 build/host/graph_style_test
 # Compiled twice like layout_test: status_highlight_extent's strip floor depends on the

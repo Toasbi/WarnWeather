@@ -4,14 +4,16 @@
 // heights, gap, bold and the look it starts at, the columns, each day's parts across and its icon's
 // box, the fit, its gap and each day's icon box in it, the days past,
 // the columns days stand in, each screen's place and look in the setting, when the graph beside it
-// keeps its ticks alone, its 15 px icons beside a short one, and the look a screen's setting is
-// counted at, with its numbers bold or not) and recomputes each with
-// src/pkjs/layout/domain/daily-summary-look.js: the
+// keeps its ticks alone (from the screen's look and the fitted one), its 15 px icons beside a short
+// one, and the look a screen's setting is counted at, with its numbers bold or not) and recomputes
+// each with src/pkjs/layout/domain/daily-summary-look.js: the
 // constants, every line's text and the cases' counts must agree, so a shrunken loop cannot pass
 // either. view-cycle.js dailySummaryH, which sizes the band for the fit check, is held to the same
 // heights, view-cycle.js dailyLookOf to the counted look, and no fit may draw the band taller than
 // the look it starts from, keep its Bold, take a gap that leaves a day past its column or costs a
-// day its icon's box, or draw 3 days bold with their icons on one line.
+// day its icon's box, draw 3 days bold with their icons on one line, or, beside a days graph of its
+// days, name the days twice or nowhere while the screen's Weekdays are on, or at all while they
+// are off.
 // Run by scripts/test-c.sh; any disagreement fails the build.
 'use strict';
 const fs = require('fs');
@@ -20,6 +22,9 @@ const vc = require('../src/pkjs/layout/domain/view-cycle.js');
 
 const lines = fs.readFileSync(process.argv[2] || 0, 'utf8').trim().split('\n');
 let bad = 0;
+// The fits that dropped the band's weekdays, the screen's Weekdays on: the graph beside names the
+// days then, so some must be among the cases.
+let dropped = 0;
 const fail = (what) => {
   if (bad < 15) { console.log('Daily summary lockstep: ' + what); }
   bad++;
@@ -92,6 +97,17 @@ function lineOf(kind, a) {
     if (look.days(k) === 3 && (k & L.BOLD) && (k & L.ICONS) && (fit & L.ICONS) && !(fit & L.STACKED)) {
       fail('fit ' + fit + ' of look ' + k + ': 3 days bold on one line');
     }
+    // Right over or right under a days graph of its days, the days are named once while the
+    // screen's Weekdays are on, by the band while the fit keeps its weekdays, else by the graph,
+    // and by neither while they are off (daily_summary_ticks_only; the owner, 11 Dec).
+    [J.OVER, J.UNDER].forEach((j) => {
+      const band = !(fit & L.NO_WD), graph = !look.ticksOnly(k, fit, j, look.days(k));
+      if ((k & L.NO_WD) ? band || graph : band === graph) {
+        fail('fit ' + fit + ' of look ' + k + ' beside its days graph: the weekdays '
+          + ((k & L.NO_WD) ? 'shown, Weekdays off' : band ? 'twice' : 'nowhere'));
+      }
+      if (!(k & L.NO_WD) && !band) { dropped++; }
+    });
     return out + ' ' + (look.fits(ws, k, colW) ? 1 : 0) + ' ' + look.withGap(k, ws, colW) + ' ' + fit
       + ws.map((w) => ' ' + look.dayIconPx(w, fit, colW)).join('');
   }
@@ -110,7 +126,7 @@ function lineOf(kind, a) {
   if (kind === 'T') { return out + ' ' + look.past(START, a[1], START - a[0]); }
   if (kind === 'K') { return out + ' ' + look.column(START, a[0], START - a[1]); }
   if (kind === 'W') { return out + ' ' + look.wirePlace(a[0], a[1]) + ' ' + look.wireLook(a[0], a[1]); }
-  if (kind === 'B') { return out + ' ' + (look.ticksOnly(a[0], a[1], a[2]) ? 1 : 0); }
+  if (kind === 'B') { return out + ' ' + (look.ticksOnly(a[0], a[1], a[2], a[3]) ? 1 : 0); }
   if (kind === 'P') { return out + ' ' + look.plotLook(a[0], a[1], Boolean(a[2])); }
   return null;
 }
@@ -139,10 +155,11 @@ if (!end || end.join(' ') !== read.join(' ')) {
   fail('the dump ends ' + JSON.stringify(end) + ', read ' + JSON.stringify(read));
 }
 if (counts.L !== 2048 || counts.X < 40000 || counts.F < 40000 || counts.W < 60000 || counts.P < 100000
-    || counts.S !== 48) {
+    || counts.S !== 48 || counts.B !== 2048 * 4 * 3 * 7) {
   fail('only ' + counts.L + ' looks, ' + counts.X + ' days across, ' + counts.F + ' fits, ' + counts.W
-    + ' words and ' + counts.P + ' graph heights');
+    + ' words, ' + counts.P + ' graph heights and ' + counts.B + ' graphs beside');
 }
+if (!dropped) { fail('no fit dropped the band\'s weekdays with the screen\'s on: the graph\'s own went unchecked'); }
 if (bad) {
   console.log(bad + ' Daily summary case(s) disagree');
   process.exit(1);

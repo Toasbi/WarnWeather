@@ -6,8 +6,10 @@
 // beside its high over its low, then without the icons, then each high over its low in the
 // weekday's row), 3 days bold beside each high over its low every day, and that it never draws the
 // band taller than the counted look, the band's gap around the '|' (never at the cost of an icon's
-// box), each day's parts across, the days before today, the setting's word, and how the band meets
-// a forecast graph.
+// box), each day's parts across, the days before today, the setting's word, how the band meets a
+// forecast graph, and which of the two names the days beside a days graph of as many: the band
+// while it draws its weekdays, the graph where the fit dropped them, neither with the screen's
+// Weekdays off.
 #include <stdio.h>
 #include <string.h>
 
@@ -536,7 +538,7 @@ static void test_never_taller(void) {
                                     w[i].icon_smallest = any(20);
                                 }
                                 const DailyLook fit = daily_summary_fit(counted, w, d, col_w);
-                                const bool ticks = daily_summary_ticks_only(fit, (uint8_t) join, g);
+                                const bool ticks = daily_summary_ticks_only(counted, fit, (uint8_t) join, g);
                                 const DailyLook drawn = daily_summary_plot_look(fit, any(120), ticks);
                                 CHECK(daily_summary_h(drawn) <= h, "look %d drawn at %d (%d px past %d)",
                                       counted, drawn, daily_summary_h(drawn), h);
@@ -659,19 +661,59 @@ static void test_join(void) {
     const uint8_t look = 5 | DAILY_LOOK_ICONS;
     // Right over or right under a days graph of its days, with its weekdays, the graph keeps its
     // ticks alone: the weekdays never show twice.
-    CHECK(daily_summary_ticks_only(look, DAILY_JOIN_OVER, 5), "over 5");
-    CHECK(daily_summary_ticks_only(look, DAILY_JOIN_UNDER, 5), "under 5");
-    CHECK(daily_summary_ticks_only(3 | DAILY_LOOK_ICONS, DAILY_JOIN_OVER, 3)
-          && daily_summary_ticks_only(3 | DAILY_LOOK_ICONS | DAILY_LOOK_SMALL, DAILY_JOIN_UNDER, 3),
+    CHECK(daily_summary_ticks_only(look, look, DAILY_JOIN_OVER, 5), "over 5");
+    CHECK(daily_summary_ticks_only(look, look, DAILY_JOIN_UNDER, 5), "under 5");
+    CHECK(daily_summary_ticks_only(3 | DAILY_LOOK_ICONS, 3 | DAILY_LOOK_ICONS, DAILY_JOIN_OVER, 3)
+          && daily_summary_ticks_only(3 | DAILY_LOOK_ICONS, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_SMALL,
+                                      DAILY_JOIN_UNDER, 3),
           "3 days over and under 3");
-    CHECK(!daily_summary_ticks_only(look, DAILY_JOIN_OVER, 3)
-          && !daily_summary_ticks_only(look, DAILY_JOIN_UNDER, 0)
-          && !daily_summary_ticks_only(look, DAILY_JOIN_NONE, 5), "a graph of other days or none");
-    // Without weekdays (Weekdays off, or dropped by the fit) the graph keeps its own.
-    CHECK(!daily_summary_ticks_only(look | DAILY_LOOK_NO_WD, DAILY_JOIN_OVER, 5)
-          && !daily_summary_ticks_only(look | DAILY_LOOK_NO_WD, DAILY_JOIN_UNDER, 5)
-          && !daily_summary_ticks_only(look | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, DAILY_JOIN_OVER, 5),
-          "no weekdays");
+    CHECK(!daily_summary_ticks_only(look, look, DAILY_JOIN_OVER, 3)
+          && !daily_summary_ticks_only(look, look, DAILY_JOIN_UNDER, 0)
+          && !daily_summary_ticks_only(look, look, DAILY_JOIN_NONE, 5), "a graph of other days or none");
+    // The screen's Weekdays off (the owner, 11 Dec: "When weekdays are disabled and it's sitting
+    // above/below the graph, then the weekdays of the graph should not be shown"): the band draws
+    // none, and the graph drops its own too, over it or under it, in whatever look the fit takes.
+    const DailyLook off = look | DAILY_LOOK_NO_WD;
+    CHECK(daily_summary_ticks_only(off, off, DAILY_JOIN_OVER, 5)
+          && daily_summary_ticks_only(off, off, DAILY_JOIN_UNDER, 5)
+          && daily_summary_ticks_only(off, off | DAILY_LOOK_STACKED, DAILY_JOIN_OVER, 5)
+          && daily_summary_ticks_only(off | DAILY_LOOK_BOLD, off | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE,
+                                      DAILY_JOIN_UNDER, 5)
+          && daily_summary_ticks_only(5 | DAILY_LOOK_NO_WD, 5 | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED,
+                                      DAILY_JOIN_UNDER, 5)
+          && daily_summary_ticks_only(3 | DAILY_LOOK_NO_WD, 3 | DAILY_LOOK_NO_WD, DAILY_JOIN_UNDER, 3),
+          "Weekdays off: none");
+    // Beside a graph of other days, or none it joins, the graph keeps its own: it names its days.
+    CHECK(!daily_summary_ticks_only(off, off, DAILY_JOIN_OVER, 3)
+          && !daily_summary_ticks_only(off, off, DAILY_JOIN_UNDER, 0)
+          && !daily_summary_ticks_only(off, off, DAILY_JOIN_NONE, 5), "Weekdays off beside other days or none");
+    // The fit's own drop of the band's weekdays, the screen's Weekdays on (every high over its low
+    // in the weekday's row, or the last look when none fits): the graph keeps its own, so the days
+    // stay named.
+    CHECK(!daily_summary_ticks_only(look, look | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, DAILY_JOIN_OVER, 5)
+          && !daily_summary_ticks_only(look | DAILY_LOOK_BOLD, look | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED,
+                                       DAILY_JOIN_UNDER, 5)
+          && !daily_summary_ticks_only(5, 5 | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, DAILY_JOIN_OVER, 5)
+          && !daily_summary_ticks_only(3 | DAILY_LOOK_ICONS, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD
+                                       | DAILY_LOOK_STACKED, DAILY_JOIN_UNDER, 3),
+          "the fit's drop");
+    // Measured: 5 days bold °F with a cloud (test_icons) over a 5-day graph drop the band's
+    // weekdays, and the graph keeps its own; with the screen's Weekdays off the same days take each
+    // high over its low without the icons, and the graph shows its ticks alone.
+    const DailyLook bold5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD;
+    const DailyWidths f5[5] = { day_w(45, 37, true, SUN), day_w(43, 30, true, SLEET),
+                                day_w(41, 33, true, SUN_CLOUD), day_w(44, 36, true, MOON_CLOUD),
+                                day_w(40, 31, true, CLOUD) };
+    const int col5 = daily_summary_col_w(5, 200, 5);
+    DailyLook fit = daily_summary_fit(bold5, f5, 5, col5);
+    CHECK(col5 == 40 && fit == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED)
+          && !daily_summary_ticks_only(bold5, fit, DAILY_JOIN_OVER, 5)
+          && !daily_summary_ticks_only(bold5, fit, DAILY_JOIN_UNDER, 5), "°F bold with a cloud: look %d", fit);
+    fit = daily_summary_fit(bold5 | DAILY_LOOK_NO_WD, f5, 5, col5);
+    CHECK(fit == (5 | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED)
+          && daily_summary_ticks_only(bold5 | DAILY_LOOK_NO_WD, fit, DAILY_JOIN_OVER, 5)
+          && daily_summary_ticks_only(bold5 | DAILY_LOOK_NO_WD, fit, DAILY_JOIN_UNDER, 5),
+          "...with Weekdays off: look %d", fit);
     // The graph's lines under 20 rows with 17 px icons: 15 px.
     CHECK(daily_summary_plot_look(look, 40, false) == look, "20 rows over the foot");
     CHECK(daily_summary_plot_look(look, 39, false) == (look | DAILY_LOOK_SMALL), "19 rows");
@@ -682,7 +724,54 @@ static void test_join(void) {
     const DailyLook tall5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE | GAP(1);
     CHECK(daily_summary_plot_look(tall5, 39, false) == (tall5 | DAILY_LOOK_SMALL)
           && daily_summary_h(tall5 | DAILY_LOOK_SMALL) == daily_summary_h(tall5), "beside");
-    CHECK(daily_summary_ticks_only(tall5, DAILY_JOIN_OVER, 5), "beside: its weekdays name the columns");
+    CHECK(daily_summary_ticks_only(bold5, tall5, DAILY_JOIN_OVER, 5), "beside: its weekdays name the columns");
+}
+
+static void test_weekdays_once(void) {
+    // Right over or right under a days graph of its days, whatever the days measure: with the
+    // screen's Weekdays on, the days are named once, by the band while the fit keeps its weekdays,
+    // else by the graph; with them off, by neither (the owner, 11 Dec).
+    int cases = 0, dropped = 0;
+    for (int d = 3; d <= 5; d += 2) {
+        for (int icons = 0; icons <= 1; ++icons) {
+            for (int wd = 0; wd <= 1; ++wd) {
+                for (int bold = 0; bold <= 1; ++bold) {
+                    const uint32_t wire = (uint32_t)(1 | (d == 3 ? DAILY_WIRE_3DAYS : 0))
+                                          | (icons ? 0 : DAILY_WIRE_ICONS_OFF)
+                                          | (wd ? 0 : DAILY_WIRE_WD_OFF) | (bold ? DAILY_WIRE_BOLD : 0);
+                    const DailyLook set = daily_wire_look(wire, 0);
+                    const int col_w = daily_summary_col_w(d, 200, d);
+                    for (int join = DAILY_JOIN_OVER; join <= DAILY_JOIN_UNDER; ++join) {
+                        for (int k = 0; k < 400; ++k) {
+                            DailyWidths w[DAILY_SUMMARY_DAYS_MAX];
+                            for (int i = 0; i < d; ++i) {
+                                w[i].wd = any(40);
+                                w[i].hi = any(30);
+                                w[i].bar = any(5);
+                                w[i].lo = any(30);
+                                w[i].icon = any(26);
+                                w[i].icon_small = any(23);
+                                w[i].icon_smallest = any(20);
+                            }
+                            const DailyLook fit = daily_summary_fit(set, w, d, col_w);
+                            const bool band = !(fit & DAILY_LOOK_NO_WD);
+                            const bool graph = !daily_summary_ticks_only(set, fit, (uint8_t) join, d);
+                            if (wd) {
+                                CHECK(band != graph, "look %d drawn as %d: weekdays %s", set, fit,
+                                      band ? "twice" : "nowhere");
+                                dropped += !band;
+                            } else {
+                                CHECK(!band && !graph, "look %d drawn as %d: Weekdays off, yet named", set, fit);
+                            }
+                            ++cases;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    CHECK(cases == 2 * 2 * 2 * 2 * 2 * 400, "every case: %d", cases);
+    CHECK(dropped > 0, "no fit dropped the band's weekdays: the graph's own went untested");
 }
 
 int main(void) {
@@ -699,6 +788,7 @@ int main(void) {
     test_past();
     test_wire();
     test_join();
+    test_weekdays_once();
     if (s_failures) {
         printf("daily_summary_test: %d failure(s)\n", s_failures);
         return 1;

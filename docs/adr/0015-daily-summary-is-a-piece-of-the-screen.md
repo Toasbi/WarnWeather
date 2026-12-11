@@ -30,6 +30,10 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   size of the icon if it does not fit?" (narrower drawings of the clouds wait on the owner's
   pick). And the owner OK'd the proposal "at 3 days with Bold values, always draw the tall look.
   Every day looks the same and nothing jumps."
+- The owner, 11 Dec: "Grey min temp needs darker color on the light themes", and, told that the
+  low was already the darkest grey (#555555, dark gray) and that the next darker is black: "black
+  it is then". And: "When weekdays are disabled and it's sitting above/below the graph, then the
+  weekdays of the graph should not be shown".
 - The layout engine (`src/c/windows/layout.c`, `STACK_ORDER`) always puts the body band last, so
   no piece can stand under the graph. Nothing tells one piece where another's columns are:
   `MainLayout` holds rectangles.
@@ -108,13 +112,17 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   on the screen.
 - Right over or right under a forecast graph (the body's, or a top graph's) it joins it, as the
   first version's over and under did: flush on the graph's top edge over it, under a 4 px gap
-  under it. Beside a days graph of as many days, the screen's Weekdays decide: on, the summary
-  draws them and the graph drops its own and keeps its ticks, over it or under it alike; off, the
-  summary draws none and the graph keeps its own (`daily_summary.h` `daily_summary_ticks_only`),
-  as it does where the fit drops the summary's weekdays (What it draws). The weekdays never show
-  twice, and never go missing. The lines between the days run the summary's height on into the
-  graph's midnight lines. Beside an hourly graph or another day count both keep their weekdays,
-  and the lines stay in the summary's rows.
+  under it. Beside a days graph of as many days, over it or under it alike, the graph drops its
+  weekdays and keeps its ticks while the summary draws its own, so the weekdays never show twice,
+  and while the screen's Weekdays are off, so none show (the owner, 11 Dec: "When weekdays are
+  disabled and it's sitting above/below the graph, then the weekdays of the graph should not be
+  shown"; until then the graph kept its own there). Where the fit drops the summary's weekdays
+  for room (What it draws), the screen's Weekdays on, the graph keeps its own, so the days stay
+  named. The fitted look's no-weekdays bit is the same either way, so the watch reads the
+  screen's look beside the fitted one (`daily_summary.h` `daily_summary_ticks_only`; on the
+  settings page `daily-summary-look.js` `ticksOnly`). The lines between the days run the
+  summary's height on into the graph's midnight lines. Beside an hourly graph or another day
+  count both keep their weekdays, and the lines stay in the summary's rows.
 - Anywhere else it stands alone: its lines stay in its rows, 1 px in from its top and bottom.
 - Beside it the screen's status bars take the size a 2-row calendar gives them (the owner, 7 Dec:
   Gothic 24 and 5 days on Clock, Forecast bar, Daily summary, Forecast graph). A screen with no
@@ -151,8 +159,9 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   the icon beside its high over its low, every day (below). Weather icons off: the weekday over
   the high|low. Weekdays off: the rest as it is, without the weekday's row.
   Gothic 24 (the owner, 7 Dec: "a step bigger would be good"); the weekday and the high in the
-  text color, the '|' and the low light gray (dark gray on a light theme), the lines between the
-  days in the graph style's midnight-line color.
+  text color, the '|' and the low light gray, and black on a light theme (the owner, 11 Dec,
+  Context: dark gray, the darkest grey, wasn't dark enough there; `daily_summary_layer.h`
+  `daily_summary_low_color`), the lines between the days in the graph style's midnight-line color.
 - Icons: 17 px; 15 px where 17 px would leave the screen's forecast graph's plot under 20 px
   (`daily_summary_plot_look`). Beside its numbers, a day that doesn't fit its column takes the same
   icon a box smaller, 15 px, then 13 (the owner, 7 Dec: "can you choose for now the next smaller

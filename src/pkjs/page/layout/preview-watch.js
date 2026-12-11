@@ -698,8 +698,9 @@
      * @param {{x: number, y: number, w: number, h: number}} box The band.
      * @param {string} tag The band's id suffix.
      * @param {boolean} [ticksOnly] A days graph right over or right under Daily summary of its
-     *     days with weekdays: its ticks without its weekdays, its zero row DAILY_GRAPH_TICKS over
-     *     its foot (forecast_layer.c).
+     *     days that keeps its ticks alone (dailyOf ticks: the summary draws its weekdays, or the
+     *     screen's Weekdays are off): its ticks without its weekdays, its zero row
+     *     DAILY_GRAPH_TICKS over its foot (forecast_layer.c).
      * @returns {string} SVG markup.
      */
     function graphBand(kind, S, env, userData, box, tag, ticksOnly) {
@@ -740,15 +741,17 @@
      * the sample's days it shows (forecast-sample.js days: from today, so none is past and day i
      * stands in column i) with their texts and what they measure in Gothic 24 (bold with the
      * screen's Bold values: daily-summary-look.js bold) and their icons at 17, 15 and 13 px, and
-     * the look they fit in (daily-summary-look.js fit, over the screen's width: its gap with it).
+     * the look they fit in (daily-summary-look.js fit, over the screen's width: its gap with it),
+     * and whether the days graph it joins keeps its ticks alone (daily-summary-look.js ticksOnly,
+     * from the screen's look and the fitted one, as main_window.c reads it).
      * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons,
      *     weekdays and Bold values).
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {Object} graphS The settings the view's forecast graph draws (its graph style's at the
      *     screen's Forecast length: graph-styles-page.js screenSettings, docs/adr/0016).
      * @param {Date} now Today.
-     * @returns {?{join: number, look: number, graphDays: number, bold: boolean, shown: !Array}}
-     *     null for a view without it
+     * @returns {?{join: number, look: number, graphDays: number, bold: boolean, ticks: boolean,
+     *     shown: !Array}} null for a view without it
      */
     function dailyOf(spec, S, env, graphS, now) {
         if (!spec.daily) { return null; }
@@ -765,7 +768,8 @@
                 icon: big ? big.w : 0, iconSmall: small ? small.w : 0, iconSmallest: smallest ? smallest.w : 0 } };
         });
         var look = DSL.fit(set, shown.map(function (d) { return d.w; }), DSL.colW(days, SCREEN[1].w, graphDays));
-        return { join: join, look: look, graphDays: graphDays, bold: bold, shown: shown };
+        return { join: join, look: look, graphDays: graphDays, bold: bold, ticks: DSL.ticksOnly(set, look, join, graphDays),
+            shown: shown };
     }
 
     /**
@@ -774,10 +778,11 @@
      * midnight line's colour; LightGray on a black-and-white theme, DarkGray on its light one),
      * right over or under a days graph of its columns (joined) the band's whole height, else 1 px
      * in from its content; then each day in its column (daily-summary-look.js colW, x and rows):
-     * the weekday and the high in the ink, the '|' and the low LightGray (DarkGray on a light
-     * theme; the ink on a black-and-white one), each line's cap on its row, and its weather icon,
-     * the watch's own drawing in the box the day takes (daily-summary-look.js x: a box smaller where
-     * it doesn't fit beside its numbers), centred on the look's icon row.
+     * the weekday and the high in the ink, the '|' and the low LightGray, black on a light theme
+     * (daily_summary_layer.h daily_summary_low_color; the owner, 11 Dec: "black it is then") and
+     * the ink on a black-and-white one, each line's cap on its row, and its weather icon, the
+     * watch's own drawing in the box the day takes (daily-summary-look.js x: a box smaller where it
+     * doesn't fit beside its numbers), centred on the look's icon row.
      * @param {!Object} dp Daily summary on the view (dailyOf).
      * @param {{x: number, y: number, w: number, h: number}} box Its band.
      * @param {{fg: string, color: boolean, light: boolean, dayLine: string}} cx Draw context.
@@ -793,7 +798,8 @@
             e += '<rect x="' + (box.x + c * cw) + '" y="' + (box.y + y0) + '" width="1" height="' + (y1 - y0 + 1)
                 + '" fill="' + (cx.color ? cx.dayLine : grey) + '"></rect>';
         }
-        var rows = DSL.rows(look), ip = DSL.iconPx(look), top = box.y + lead, low = cx.color ? grey : cx.fg;
+        var rows = DSL.rows(look), ip = DSL.iconPx(look), top = box.y + lead;
+        var low = cx.color && !cx.light ? '#AAAAAA' : cx.fg;
         /** @param {string} t @param {number} x @param {number} row @param {string} fill @returns {string} */
         function line(t, x, row, fill) {
             return WT.line(DSL.FONT_H, dp.bold, box.x + x, top + row - DSL.INK_TOP, fill, t);
@@ -834,7 +840,7 @@
         var fc = WL.stackLayout(laid, f, ink).bands.filter(function (b) {
             return (b.band === 'T' || b.band === 'G') && graphKind(spec, b.band) === 'forecast';
         })[0];
-        dp.look = DSL.plotLook(dp.look, fc ? fc.h : 0, DSL.ticksOnly(dp.look, dp.join, dp.graphDays));
+        dp.look = DSL.plotLook(dp.look, fc ? fc.h : 0, dp.ticks);
         laid.dailyLook = dp.look;
         return laid;
     }
@@ -938,7 +944,8 @@
         var graphS = graphStylesPage.screenSettings(S, env, spec);
         // Daily summary (Pebble Time 2): its fitted look sizes its band, as on the watch; its day
         // lines take the graph style's midnight line's colour. Right over or right under a days
-        // graph of its days, with its weekdays, the graph keeps its ticks alone.
+        // graph of its days the graph keeps its ticks alone while the band draws its weekdays or
+        // the screen's Weekdays are off (dailyOf ticks), and its own where the fit dropped them.
         var dp = f === 1 ? dailyOf(spec, S, env, graphS, now) : null, clock = clockInk(S, f, cx.bw);
         if (dp) {
             cx.light = theme === 'light' || theme === 'bw-light';
@@ -946,7 +953,7 @@
                 .night.dayLine, '#555555');
         }
         var laid = dp ? dailyLaid(dp, spec, f, clock) : spec;
-        var ticksOnly = Boolean(dp) && DSL.ticksOnly(dp.look, dp.join, dp.graphDays);
+        var ticksOnly = Boolean(dp) && dp.ticks;
         var lay = layoutView(laid, f, clock), e = '';
         // The rows' tier (layout.c status_tier_for): the squeezed font on a FULL view.
         var rowFull = lay.tier === VC.TIER_FULL;
