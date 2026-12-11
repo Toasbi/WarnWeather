@@ -165,6 +165,17 @@ README.md.
     known aplite's bundle. Only a known emery's bundle carries the graph styles' records
     (`CLAY_GRAPH_STYLE_1..3_UINT8`), bars 4 to 6's On demand cells
     (`CLAY_OD_EXTRA_UINT8`) and each screen's Daily summary (`CLAY_DAILY_SUMMARY`). Check `test/repo/inbox-size.test.js` either way.
+- On emery a graph (the Graphs tab, `graph-styles.js`) holds what its forecast graph draws: its
+  lines and their styles, the rain bars, the graph colors and the line alerts. Each screen holds
+  how it shows that graph, in the screen editor: the Forecast length on the graph's row, and High
+  and low, Grid lines, Grid line values and Day / night shading in the sheet the row's Edit opens
+  (docs/adr/0016, 0017). A new setting of how a screen shows its graph goes on that sheet, not into
+  the graph's dialog. Read and write a screen's four values through
+  `forecast-graphs/domain/graph-display.js` (`ofScreen`, `write`, `onBlock`, `over`), never its
+  `view*<i>` keys by hand: a screen without values of its own reads its graph's stored ones, so
+  settings stored before still draw as they did. The phone lays them over the graph's values in
+  the screen's record, so they cost no inbox bytes. Every other watch has one graph and keeps Day /
+  night shading in the graph's dialog.
 - Declare every new API host in the `usesPermissions` of `package.template.json`, in an
   `Internet` entry of its own service (each domain covers its subdomains).
   - SDK 4.44 builds manifest version 2 pbws. From Pebble app 2.0.0 the phone checks such an

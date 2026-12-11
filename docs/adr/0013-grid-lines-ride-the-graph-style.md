@@ -119,3 +119,12 @@ screens show the first style at two lengths. What this ADR says of a 5-day graph
 a screen draws the graph at: one style with grid lines prints their numbers in Gothic 24 on a
 screen at 24 hours and in Gothic 18 on a screen at 5 days, each from its own record. The graph's
 dialog previews the length of the screen it was opened from, and 24 hours from the Graphs tab.
+
+## Amendment, 2026-12-11: the display is the screen's (ADR 0017)
+
+Grid lines, Grid line values and High and low are each screen's now, set in the sheet the forecast
+graph row's Edit opens in the screen editor, and the graph's dialog has no Axis values card. A
+graph's stored `gridLines`, `gridValues` and High and low are what a screen without values of its
+own draws. A record is a graph at a screen's length with that screen's display, so one graph drawn
+with grid lines on one screen and without them on another is two records. Grid line values' Auto
+reads the screen's High and low.
