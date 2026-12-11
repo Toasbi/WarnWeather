@@ -29,9 +29,12 @@
 //
 // THE LENGTH (emery, the one watch with a Forecast length). Each look starts on a length of its
 // own (LOOKS span: Classic and Stripes 24 hours, Clean the long span, Rain 12 hours, Days 5 days), which the step's
-// Forecast length picker then changes (the owner's, 2026-11-07). The length is the screen's, not
-// the graph's (docs/adr/0016): wizard.js writes it onto the step's screen. "Your own" keeps the
-// length it was set up with. The length is no part of a look: any length reads as the look its graph is,
+// Forecast length picker then changes (the owner's, 2026-11-07). Setup offers 24 hours, 3 days and
+// 5 days alone (SETUP_SPANS; the owner's, 11 Dec: "only the 24h graph or the 5 day with the daily
+// summary or with a calendar", then "also add the 3 days"), so a look whose own length it doesn't
+// offer starts there on 24 hours (setupLooks: Clean). The length is the screen's, not the graph's
+// (docs/adr/0016): wizard.js writes it onto the step's screen. "Your own" keeps the length it was
+// set up with. The length is no part of a look: any length reads as the look its graph is,
 // but for a look with `short` values, which it draws on 12 and 24 hours only (overAt: Outdoor's
 // feels-like line, the owner's, 2026-11-09).
 //
@@ -115,9 +118,9 @@
         { id: 'classic', label: 'Classic', span: '24', like: 'ForecasWatch2', setup: true,
             over: lookValues({ forecastAxisNumbers: 'axis' }) },
         // The rain chance alone, Solid bars in every theme, the high and low on the graph (no cloud
-        // cover: the owner's, 2026-11-09, a user adds it): the graph of the Clean and Weathergraph
-        // screens (screen-presets.js), and the look a fresh install's setup starts on where its graph
-        // is none of them (FIRST_RUN).
+        // cover: the owner's, 2026-11-09, a user adds it): the graph most of Add a screen's 3-day and
+        // 5-day cards bring (screen-presets.js CARD GRAPHS), and the look a fresh install's setup
+        // starts on where its graph is none of them (FIRST_RUN), there on 24 hours (setupLooks).
         { id: 'clean', label: 'Clean', span: '48', setup: true, over: lookValues({ rainBarColor: 'white',
             forecastAxisNumbers: 'graph' }) },
         // The clouds and the rain chance as stripes along the top (the rain chance moves from its
@@ -197,6 +200,8 @@
     var GRID_LINES = forecastAxis.KEYS.gridLines;
     var OWN = { id: 'own', label: 'Your own' };
 
+    // The lengths setup's Forecast length offers (THE LENGTH): 24 hours, 3 days and 5 days.
+    var SETUP_SPANS = ['24', '72', '120'];
     // Forecast length (emery only): each screen's own, set in the screen editor (docs/adr/0016). Setup
     // says its lengths in the editor's words (screens-page.js LENGTH_DESC), the long span's shortened
     // to this.
@@ -530,7 +535,8 @@
 
     /**
      * Setup's picker's records (looks): "Your own" when there is one, and the looks marked
-     * `setup`. A graph that reads as another template is "Your own" there.
+     * `setup`, each starting on its own length where setup offers it, else on 24 hours (THE
+     * LENGTH: SETUP_SPANS). A graph that reads as another template is "Your own" there.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Object} defaults The defaults as the theme starts them.
@@ -541,7 +547,33 @@
         return looks(S, env, defaults, own).filter(function (r) {
             var look = lookOf(r.id);
             return !look || Boolean(look.setup);
+        }).map(function (r) {
+            if (!lookOf(r.id) || SETUP_SPANS.indexOf(String(r.span)) !== -1) { return r; }
+            return Object.assign({}, r, { span: String(spanHours.DAY_HOURS) });
         });
+    }
+
+    /**
+     * Setup's Forecast length's options (THE LENGTH: SETUP_SPANS), as the screen editor names them
+     * (forecast-span-hours.js spanOptions): 24 h, 3 days and 5 days, on a watch with a Forecast
+     * length (emery); 24 h alone elsewhere.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {Array<Array<string>>} [label, value] pairs
+     */
+    function setupSpanOptions(S, env) {
+        return spanHours.spanOptions(S, env).filter(function (o) { return SETUP_SPANS.indexOf(o[1]) !== -1; });
+    }
+
+    /**
+     * The length a graph draws, as the Forecast length pickers name it (forecast-span-hours.js
+     * spanLabel): for one setup's picker does not offer ("Your own" over 66 hours).
+     * @param {Object} S The graph's settings at its length.
+     * @param {?Object} env Platform env.
+     * @returns {string} "66 h", "3 days"
+     */
+    function lengthLabel(S, env) {
+        return spanHours.spanLabel(S, env);
     }
 
     /**
@@ -629,6 +661,7 @@
         KEYS: KEYS,
         LOOKS: LOOKS,
         FIRST_RUN: FIRST_RUN,
+        SETUP_SPANS: SETUP_SPANS,
         SPAN_DESC: SPAN_DESC,
         FRAME_H: FRAME_H,
         describe: describe,
@@ -645,6 +678,8 @@
         valuesAt: valuesAt,
         spanOf: spanOf,
         spanOptions: spanHours.spanOptions,
+        setupSpanOptions: setupSpanOptions,
+        lengthLabel: lengthLabel,
         lookSpanOptions: lookSpanOptions,
         current: current,
         followTheme: followTheme,
