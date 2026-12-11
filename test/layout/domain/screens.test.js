@@ -418,22 +418,22 @@ test('Daily summary compiles to viewDaily, the rows above it, its days, Weather 
 });
 
 test('Daily summary counts in the fit check, at the height its days, Weather icons and Weekdays give it', () => {
-  // First, over the clock and two bars, with a 3-row forecast graph: room for 47 px of it, 3 days
-  // (38), Weekdays off (35) or no icons (29), not 5 days with their icons and weekdays (49).
+  // First, over the clock and two bars, with a 3-row forecast graph: room for 38 px of it (3 days,
+  // Weekdays off or no icons), not 55.
   const list = [b('strip'), b('daily', { days: '5' }), b('clock'), b('fcbar'), b('radarbar'), b('fc', { size: '3' })];
   const need = (S, l) => {
     const W = Object.assign({ layoutPreset: 'custom', viewCount: '1' }, M.compileKeys(l || list, 0), S || {});
     return vc.stackSeats(vc.screensCycle(W, EMERY)[0], 1).need;
   };
-  assert.equal(need() - need({ viewDailyDays0: '3' }), 49 - 38, '5 days with icons: 49 px; 3 days: 38');
-  assert.equal(need() - need({ viewDailyIcons0: false }), 49 - 29, 'no icons: 29 px');
+  assert.equal(need() - need({ viewDailyDays0: '3' }), 55 - 38, '5 days with icons: 55 px; 3 days: 38');
+  assert.equal(need() - need({ viewDailyIcons0: false }), 55 - 35, 'no icons: 35 px');
   assert.equal(need({ dailySummaryIcons: false }), need({ viewDailyIcons0: false }), 'the first builds\' icons alike');
-  assert.equal(need() - need({ viewDailyWeekdays0: false }), 49 - 35, 'no weekdays: 35 px');
-  assert.equal(need() - need({ viewDailyDays0: '3', viewDailyWeekdays0: false }), 49 - 21, '3 days without: 21 px');
+  assert.equal(need() - need({ viewDailyWeekdays0: false }), 55 - 38, 'no weekdays: 38 px');
+  assert.equal(need() - need({ viewDailyDays0: '3', viewDailyWeekdays0: false }), 55 - 21, '3 days without: 21 px');
   assert.equal(M.fits(list, 0, 'emery'), false, '5 days with icons');
   assert.equal(M.fits(M.setOption(list, 1, 'days', '3'), 0, 'emery'), true, '3 days: 38 px');
-  assert.equal(M.fits(M.setOption(list, 1, 'wd', false), 0, 'emery'), true, 'Weekdays off: 35 px');
-  assert.equal(M.fits(M.setOption(list, 1, 'icons', false), 0, 'emery'), true, 'no icons: 29 px');
+  assert.equal(M.fits(M.setOption(list, 1, 'wd', false), 0, 'emery'), true, 'Weekdays off: 38 px');
+  assert.equal(M.fits(M.setOption(list, 1, 'icons', false), 0, 'emery'), true, 'no icons: 35 px');
   assert.equal(M.fits(list, 0, 'emery', { dailySummaryIcons: false }), true, 'the first builds\' icons, read from S');
   assert.equal(M.fits(list, 0, 'emery', { viewDailyIcons0: false }), true, 'the screen\'s own, read from S');
   assert.equal(M.fits(list, 0, 'emery', { viewDailyIcons1: false }), false, 'another screen\'s, not');
@@ -443,11 +443,10 @@ test('Daily summary counts in the fit check, at the height its days, Weather ico
   assert.equal(M.fits(M.setOption(four, 1, 'wd', false), 0, 'emery'), true, 'without: 21 px');
   // The clock, the Forecast bar, 5 days and the forecast graph: the bar at a 2-row calendar's
   // size beside it (docs/adr/0015), so 5 days fit. Bold values counts the room for the icon beside
-  // its high over its low (ADR 0015: 43 px at 5 days), which 5 days' 49 hold: 5 days bold fit there
-  // too.
+  // its high over its low (ADR 0015: 52 px), which 5 days' 55 hold: 5 days bold fit there too.
   const common = [b('strip'), b('clock'), b('fcbar'), D5, b('fc', { size: 'fill' })];
   assert.equal(M.fits(common, 0, 'emery'), true, 'the common screen');
-  assert.equal(need({ viewDailyBold0: true }, common), need({}, common), 'Bold values: 49 px still');
+  assert.equal(need({ viewDailyBold0: true }, common), need({}, common), 'Bold values: 55 px still');
   assert.equal(need({ statusBoldAll: true }, common), need({}, common), 'the switch where the screen has none');
   assert.equal(M.fits(M.setOption(common, 3, 'bold', true), 0, 'emery'), true, '5 days bold');
   assert.equal(M.fits(common, 0, 'emery', { statusBoldAll: true }), true);

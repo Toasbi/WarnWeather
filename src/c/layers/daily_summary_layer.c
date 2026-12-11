@@ -17,10 +17,9 @@
 // (status_icon_size.h status_icon_rows: an even height paints one row more).
 #define ICON_TARGET_H(px) ((px) - 1)
 // emery: a text's box: wider than its measure, so nothing wraps, and tall enough for its line
-// and its tails in a font `font_h` tall (daily_look_font_h). A text is measured in Gothic 24's
-// box, tall enough for either font.
+// and its tails.
 #define TEXT_SLACK_W 8
-#define TEXT_BOX_H(font_h) ((font_h) + 6)
+#define TEXT_BOX_H (DAILY_FONT_H + 6)
 
 static Layer *s_layer;
 static bool s_shown;
@@ -43,14 +42,14 @@ typedef struct {
     uint8_t col[DAILY_SUMMARY_DAYS_MAX];
 } DaysShown;
 
-// emery: the look's font (daily_summary_font_key): Gothic 24 at 3 days, Gothic 18 at 5, bold with
-// the screen's Bold values (daily_summary_bold).
-static GFont font_pick(DailyLook look, bool bold) {
-    return fonts_get_system_font(daily_summary_font_key(look, bold));
+// emery: Gothic 24, bold with the screen's Bold values (daily_summary_bold), at 3 days and at 5
+// (daily_summary_font_key).
+static GFont font_pick(bool bold) {
+    return fonts_get_system_font(daily_summary_font_key(bold));
 }
 
 static int16_t text_w(const char *text, GFont font) {
-    return graphics_text_layout_get_content_size(text, font, GRect(0, 0, 200, TEXT_BOX_H(DAILY_FONT_H)),
+    return graphics_text_layout_get_content_size(text, font, GRect(0, 0, 200, TEXT_BOX_H),
                                                  GTextOverflowModeFill, GTextAlignmentLeft).w;
 }
 
@@ -103,12 +102,10 @@ static void measure(const uint8_t *d, int i, GFont font, DayTexts *t, DailyWidth
     w->icon_smallest = status_row_icons_load(id, ICON_TARGET_H(DAILY_ICON_SMALLEST_PX)).w;
 }
 
-// emery: a text in `font`, `font_h` tall (daily_look_font_h), whose cap's first row is `ink_y`,
-// its left edge at `x`.
-static void draw_text(GContext *ctx, const char *text, GFont font, int font_h, int x, int ink_y,
-                      int w) {
+// emery: a text whose cap's first row is `ink_y`, its left edge at `x`.
+static void draw_text(GContext *ctx, const char *text, GFont font, int x, int ink_y, int w) {
     graphics_draw_text(ctx, text, font,
-                       GRect(x, ink_y - status_ink_top(font_h), w + TEXT_SLACK_W, TEXT_BOX_H(font_h)),
+                       GRect(x, ink_y - status_ink_top(DAILY_FONT_H), w + TEXT_SLACK_W, TEXT_BOX_H),
                        GTextOverflowModeFill, GTextAlignmentLeft, NULL);
 }
 
@@ -134,8 +131,7 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
         graphics_draw_line(ctx, GPoint(c * col_w, y0), GPoint(c * col_w, y1));
     }
     const DaysShown shown = days_shown(d, days, shared);
-    const GFont font = font_pick(look, s_bold);
-    const int fh = daily_look_font_h(look);
+    const GFont font = font_pick(s_bold);
     const DailyRows rows = daily_summary_rows(look);
     const int icon_px = daily_look_icon_px(look);
     // The weekday and the high in the text's colour, the '|' and the low in the low's.
@@ -148,14 +144,14 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
         measure(d, i, font, &t, &w);
         const DailyX x = daily_summary_x(&w, look, shown.col[k] * col_w, col_w);
         graphics_context_set_text_color(ctx, theme_fg());
-        if (rows.wd >= 0) { draw_text(ctx, t.wd, font, fh, x.wd, top + rows.wd, w.wd); }
-        draw_text(ctx, t.hi, font, fh, x.hi, top + rows.hi, w.hi);
+        if (rows.wd >= 0) { draw_text(ctx, t.wd, font, x.wd, top + rows.wd, w.wd); }
+        draw_text(ctx, t.hi, font, x.hi, top + rows.hi, w.hi);
         graphics_context_set_text_color(ctx, low);
         if (x.bar >= 0) {
-            draw_text(ctx, "|", font, fh, x.bar, top + rows.hi, w.bar);
-            draw_text(ctx, t.lo, font, fh, x.lo, top + rows.hi, w.lo);
+            draw_text(ctx, "|", font, x.bar, top + rows.hi, w.bar);
+            draw_text(ctx, t.lo, font, x.lo, top + rows.hi, w.lo);
         } else {
-            draw_text(ctx, t.lo, font, fh, x.lo, top + rows.lo, w.lo);
+            draw_text(ctx, t.lo, font, x.lo, top + rows.lo, w.lo);
         }
         if (rows.icon >= 0) {
             const uint8_t id = (uint8_t)(STATUS_ICON_COND_SUN + daily_summary_cond(d, i));
@@ -174,7 +170,7 @@ DailyLook daily_summary_layer_fit(DailyLook base, int graph_days, int w) {
     if (!d) { return daily_look_first(base); }
     const int days = daily_look_days(base);
     const DaysShown shown = days_shown(d, days, graph_days == days);
-    const GFont font = font_pick(base, daily_summary_bold(base));
+    const GFont font = font_pick(daily_summary_bold(base));
     DailyWidths widths[DAILY_SUMMARY_DAYS_MAX];
     for (int k = 0; k < shown.n; ++k) {
         DayTexts t;

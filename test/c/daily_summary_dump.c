@@ -7,11 +7,9 @@
 //
 // A header line `CONST` with the header's constants, then one line per case:
 //   L <look> = <days> <side> <icon_px> <wd_h> <num_h> <look_h> <h> <gap> <icon_gap> <gapped>
-//              <tall> <start> <bold> <wd> <icon> <hi> <lo> <font_h> <cap> <ink_top>
+//              <tall> <start> <bold> <wd> <icon> <hi> <lo>
 //                                    daily_look_*, daily_summary_h, daily_summary_bold,
-//                                    daily_summary_rows, and the look's font (THE FONT:
-//                                    daily_look_font_h), its cap (daily_look_cap) and the rows
-//                                    over its cap (status_ink_top)
+//                                    daily_summary_rows
 //   C <days> <w> <graph_days> = <col_w>                       daily_summary_col_w
 //   X <look> <col_x> <col_w> <wd> <hi> <bar> <lo> <icon> <icon_small> <icon_smallest> <hi_minus>
 //     <lo_minus>
@@ -68,26 +66,25 @@ static DailyWidths widths(void) {
 
 int main(void) {
     printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d"
-           " %d %d %d %d %d %d %d %d %d %d\n",
+           " %d %d %d %d %d %d %d %d %d %d %d\n",
            DAILY_LOOK_DAYS, DAILY_LOOK_ICONS, DAILY_LOOK_SET, DAILY_LOOK_SMALL, DAILY_LOOK_STACKED,
            DAILY_LOOK_NO_WD, DAILY_LOOK_BESIDE, DAILY_LOOK_BOLD, DAILY_LOOK_GAP, DAILY_LOOK_GAP_SHIFT,
            DAILY_GAP_MAX, DAILY_WIRE_BITS, DAILY_WIRE_PLACE, DAILY_WIRE_3DAYS, DAILY_WIRE_ICONS_OFF,
            DAILY_WIRE_WD_OFF, DAILY_WIRE_BOLD, DAILY_WIRE_MASK, DAILY_JOIN_NONE, DAILY_JOIN_OVER,
-           DAILY_JOIN_UNDER, DAILY_FONT_H, DAILY_FONT_H_5DAYS,
+           DAILY_JOIN_UNDER, DAILY_FONT_H,
            DAILY_PAD, DAILY_GAP, DAILY_ICON_GAP, DAILY_ICON_PX, DAILY_ICON_SMALL_PX,
            DAILY_ICON_SMALLEST_PX, DAILY_ICON_STEP, DAILY_FIT_PAD,
            DAILY_GRAPH_GAP, DAILY_GRAPH_FOOT, DAILY_GRAPH_TICKS, DAILY_PLOT_MIN, DAILY_SUMMARY_DAY_S,
-           DAILY_SUMMARY_NOON_S);
+           DAILY_SUMMARY_NOON_S, status_cap_h(DAILY_FONT_H), status_ink_top(DAILY_FONT_H));
     // Every look.
     for (int look = 0; look < LOOKS; ++look) {
         const DailyLook k = (DailyLook) look;
         const DailyRows r = daily_summary_rows(k);
-        printf("L %d = %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", look,
-               daily_look_days(k), daily_look_side(k) ? 1 : 0, daily_look_icon_px(k), daily_look_wd_h(k),
-               daily_look_num_h(k), daily_look_h(k), daily_summary_h(k), daily_look_gap(k),
-               daily_look_icon_gap(k), daily_look_gapped(k) ? 1 : 0, daily_look_tall(k),
-               daily_look_first(k), daily_summary_bold(k) ? 1 : 0, r.wd, r.icon, r.hi, r.lo,
-               daily_look_font_h(k), daily_look_cap(k), status_ink_top(daily_look_font_h(k)));
+        printf("L %d = %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", look, daily_look_days(k),
+               daily_look_side(k) ? 1 : 0, daily_look_icon_px(k), daily_look_wd_h(k), daily_look_num_h(k),
+               daily_look_h(k), daily_summary_h(k), daily_look_gap(k), daily_look_icon_gap(k),
+               daily_look_gapped(k) ? 1 : 0, daily_look_tall(k), daily_look_first(k),
+               daily_summary_bold(k) ? 1 : 0, r.wd, r.icon, r.hi, r.lo);
         ++s_l;
     }
     // Every days count, piece width up to past the screen's, and graph beside it.

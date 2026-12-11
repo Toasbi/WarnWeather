@@ -1061,33 +1061,33 @@ test('dailyJoin: right over or right under the forecast graph, the body\'s or a 
   assert.equal(vc.dailyJoin(null), vc.DAILY_JOIN_NONE);
 });
 
-test('dailySummaryH: the heights ADR 0015 names, in Gothic 18 at 5 days and Gothic 24 at 3', () => {
+test('dailySummaryH: the heights ADR 0015 names, in Gothic 24', () => {
   const icons = vc.DAILY_LOOK_ICONS, noWd = vc.DAILY_LOOK_NO_WD;
-  assert.equal(vc.dailySummaryH(5 | icons), 49, '5 days with icons');
-  assert.equal(vc.dailySummaryH(5), 29, 'icons off');
-  assert.equal(vc.dailySummaryH(5 | icons | noWd), 35, 'Weekdays off');
-  assert.equal(vc.dailySummaryH(5 | noWd), 15, 'the numbers alone');
+  assert.equal(vc.dailySummaryH(5 | icons), 55, '5 days with icons');
+  assert.equal(vc.dailySummaryH(5), 35, 'icons off');
+  assert.equal(vc.dailySummaryH(5 | icons | noWd), 38, 'Weekdays off');
+  assert.equal(vc.dailySummaryH(5 | noWd), 18, 'the numbers alone');
   // 3 days: the weekday over the icon and the numbers side by side.
   assert.equal(vc.dailySummaryH(3 | icons), 38, '3 days, the weekday over the icon beside the numbers');
-  assert.equal(vc.dailySummaryH(3), 35, 'icons off');
+  assert.equal(vc.dailySummaryH(3), 35, 'icons off: as 5 days');
   assert.equal(vc.dailySummaryH(3 | icons | noWd), 21, 'Weekdays off: the icon beside the numbers');
   assert.equal(vc.dailySummaryH(3 | noWd), 18);
-  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 63, 'every high over its low');
-  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_SMALL), 47, '15 px icons');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 72, 'every high over its low');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_SMALL), 53, '15 px icons');
   assert.equal(vc.dailyLook({}), 5 | icons, 'the default look: 5 days with icons and weekdays');
 });
 
 test('Daily summary in the fit check: a band at its height, flush over the graph, its gap under it, emery only', () => {
   const s = vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 1, 13);
   const seats = vc.stackSeats(s, 1).seats.map((seat) => seat.band + seat.pitch);
-  assert.deepEqual(seats.slice(0, 1), ['D50'], 'the default look, 49 px, slid onto the Watch bar\'s ink');
+  assert.deepEqual(seats.slice(0, 1), ['D56'], 'the default look, 55 px, slid onto the Watch bar\'s ink');
   s.dailyLook = 5;
-  assert.equal(vc.stackSeats(s, 1).seats[0].pitch, 30, 'icons off: 29 px');
+  assert.equal(vc.stackSeats(s, 1).seats[0].pitch, 36, 'icons off: 35 px');
   assert.equal(vc.stackSeats(s, 0).seats[0].band, 'C', 'the 144 px watches have none');
   assert.equal(vc.stackNeed(s, 1).need + 20, vc.stackNeed(Object.assign({}, s, { dailyLook: 13 }), 1).need);
   const over = vc.stackSeats(vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 3, 13), 1).seats;
   assert.deepEqual(over.slice(-2).map((x) => [x.band, x.gap]), [['D', 0], ['G', 0]], 'flush on the graph');
   const under = vc.stackSeats(vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 4, 13), 1).seats;
-  assert.deepEqual(under.slice(-2).map((x) => [x.band, x.pitch, x.gap]), [['G', 60, 0], ['D', 49 + 4, 0]],
+  assert.deepEqual(under.slice(-2).map((x) => [x.band, x.pitch, x.gap]), [['G', 60, 0], ['D', 55 + 4, 0]],
     'the graph at its floor, then its rows and the 4 between');
 });
