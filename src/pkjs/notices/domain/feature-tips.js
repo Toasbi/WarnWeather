@@ -99,7 +99,9 @@ var TIPS = [
         // The release after 3.5.0 (the version the package names): a feature release, so 3.6.0;
         // the release's commit confirms it.
         since: '3.6.0',
-        title: 'Each day\'s weather and grid lines',
+        // Worded as 3.6.0's changelog is, in the store's short style (the owner, 11 Dec: "adjust the
+        // wording of whats new in this version ... in the same wording").
+        title: '3 and 5 days, Daily summary, grid lines',
         // Daily summary (docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md), the days graph
         // (docs/adr/0014-the-days-graph-has-a-series-of-its-own.md) and the grid lines
         // (docs/adr/0013-grid-lines-ride-the-graph-style.md), the Pebble Time 2's alone, in one place
@@ -111,9 +113,9 @@ var TIPS = [
         // (custom-layout-schema.js graphSection) with the Grid lines switch. Grid lines had a tip of
         // its own, on the Graphs tab, until they went to the screens; 3.6.0 had not shipped it. Show
         // me opens the Watchface tab.
-        html: 'Your screens can show each day\'s weather, and their graphs 3 or 5 days and grid lines. On the ' +
-            'Watchface tab, tap a screen and tap Daily summary. On the forecast graph\'s row, tap the hours for ' +
-            '3 or 5 days, or tap Edit to turn on Grid lines.',
+        html: '3-day and 5-day graphs, Daily summary with each day\'s weather icon, high and low, and grid lines. ' +
+            'On the Watchface tab, Add screen has many more ready-made screens. Or tap a screen, then Daily ' +
+            'summary, the graph\'s hours for 3 or 5 days, or Edit for Grid lines.',
         open: { tab: 'watchface' },
         when: dailySummaryOffered
     },

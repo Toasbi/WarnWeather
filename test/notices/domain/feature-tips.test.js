@@ -432,8 +432,11 @@ test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place,
   assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const screens = require('../../../src/pkjs/layout/domain/screens.js');
-  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen and tap ' + screens.KINDS.daily.name + '.') !== -1,
+  // Worded as 3.6.0's changelog (the owner, 11 Dec): what is new first, then where. Add screen is the
+  // Screens card's row (screens-page.js), which opens Add a screen's ready-made screens.
+  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, Add screen has many more ready-made screens.') !== -1,
     tip.html);
+  assert.ok(tip.html.indexOf('Or tap a screen, then ' + screens.KINDS.daily.name + ', ') !== -1, tip.html);
   // The days graph is the screen's Forecast length since it is each screen's (docs/adr/0016): its
   // dropdown on the forecast graph's row shows the hours, and its picker offers 3 days and 5 days.
   const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
@@ -441,10 +444,9 @@ test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place,
   // Grid lines: the switch in the sheet the row's Edit opens (custom-layout-schema.js graphSection).
   const sheet = require('../../../src/pkjs/page/layout/custom-layout-schema.js').graphSection;
   const grid = sheet.items.find((it) => it.messageKey === 'screenGraphGridLines');
-  assert.ok(tip.html.indexOf('On the forecast graph\'s row, tap the hours for 3 or 5 days, or tap Edit to turn on '
-    + grid.label + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('the graph\'s hours for 3 or 5 days, or Edit for ' + grid.label + '.') !== -1, tip.html);
   assert.equal(/Graphs tab|Axis values/.test(tip.html), false, 'no more on the Graphs tab');
-  assert.equal(tip.title, 'Each day\'s weather and grid lines');
+  assert.equal(tip.title, '3 and 5 days, Daily summary, grid lines');
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
   assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
