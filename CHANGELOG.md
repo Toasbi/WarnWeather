@@ -9,13 +9,13 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 
 ```
 **Added**
-- The forecast graph can show 3 or 5 days**
-- Daily summary shows each day's weather, high, and low with a weather icon**
-- Grid lines for the temperature, with their values**
+- 3-day and 5-day forecast graphs**
+- Daily summary with each day's weather icon, high and low**
+- Grid lines with their values on the forecast graph**
 
 **Changed**
-- Add screen offers many more ready-made screens, each shown as a picture*
-- The graph settings are split up to make them easier to use: each screen now sets its graph's Forecast length, High and low, and Day / night shading**
+- Many more ready-made screens in Add screen*
+- Graph settings split up for easier use: each screen sets its own length, high and low, and day/night shading**
 - Updated short forms for the weather condition
 
 **Fixed**
