@@ -2813,7 +2813,7 @@ module.exports = {
                 // LINE_STYLES_WHEN states the watch side's WW_LINE_STYLE dependency. Top for a
                 // new install (the owner, 11 Dec: "The rain radar bars should be drawn top to
                 // bottom"); an existing install keeps what it had (clay-settings.js
-                // upgradeBackfill).
+                // upgradeBackfill), and a Rain radar card sets Top (screen-presets.js KINDS sets).
                 type: 'segmented',
                 messageKey: 'radarBarFrom',
                 label: 'Bars from',

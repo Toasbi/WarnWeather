@@ -108,13 +108,12 @@ test('the health graph\'s and the rain radar\'s rows, as each draws on this watc
   assert.deepEqual(said(legendOf('health', BASALT)), [['health', 'Steps: bars', 'Sleep: band along the bottom']],
     'no heart-rate sensor');
   // The radar draws its sky rows as a graph: the card's picture holds the modes the screens need
-  // with it added, so it draws them too. A new install's radar hangs its bars from the top (the
-  // owner, 11 Dec).
+  // with it added, so it draws them too. A Rain radar card hangs the radar's bars from the top (the
+  // owner, 11 Dec), an existing install's on the bottom too: adding it hangs them.
   assert.deepEqual(said(legendOf('radar', BASALT)), [['radar', 'Rain: bars from the top', 'Clouds: stripe', 'Sun: stripe',
     'Lightning: bolt']]);
-  assert.deepEqual(said(legendOf('radar', BASALT, fresh(BASALT, { radarSky: false }))), [['radar', 'Rain: bars from the top']]);
   assert.deepEqual(said(legendOf('radar', BASALT, fresh(BASALT, { radarSky: false, radarBarFrom: 'bottom' }))),
-    [['radar', 'Rain: bars']], 'an existing install\'s, standing on the bottom');
+    [['radar', 'Rain: bars from the top']]);
   assert.deepEqual(said(legendOf('radar', BASALT, fresh(BASALT, { radarProvider: 'dwd', radarSky: false }))),
     [['radar', 'Rain: bars from the top', 'Rain nearby: faint bars']], 'DWD\'s rain nearby');
   // Two graphs: the upper one first.

@@ -129,6 +129,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var ADD_FINE_ONE_GRAPH = 'A screen brings its rows. Your graph and your status bars stay as they are.';
     var BLANK_LINE = 'The Watch bar and the clock. You add the rest.';
     var TEMPLATE_FINE = 'A template’s graph becomes one of your graphs only when you edit it.';
+    // Under a picked card that sets something for every screen (screen-presets.js setsOf), while it
+    // changes yours: a Rain radar card's bars from the top (the radar is one graph for all screens).
+    var SETS_FINE = { radarBarFrom: 'The rain radar draws its bars from the top on all your screens.' };
     // Change layout (the owner's pick, 2026-11-10): its title, what its cards say first, and its
     // last button.
     var CHANGE_LAYOUT = 'Change layout';
@@ -574,8 +577,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * NEW_LENGTH). A card with a graph of its own (screen-presets.js CARD GRAPHS) brings its
      * template at its length, whatever graph and length are asked, with its own changes and its
      * display values (screen-presets.js cardGraph). `W` is the settings with it added, which its
-     * picture draws (the radar on where the screen shows it, as adding it turns it on; the modes
-     * the screens need with it: applyModes, so its picture draws the radar as the watch will).
+     * picture draws (the radar on where the screen shows it, as adding it turns it on; what the
+     * card sets for every screen, as adding it sets it: screen-presets.js setsOf, a Rain radar
+     * card's bars from the top; the modes the screens need with it: applyModes, so its picture
+     * draws the radar as the watch will).
      * @param {Object} N Settings as stored (graph-styles-page.js asStored).
      * @param {?Object} env Platform env.
      * @param {Array<Array<Object>>} lists The screens.
@@ -607,6 +612,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var W = Object.assign({}, base);
         if (graph) { W.graphStyles = GS.withTemplate(W, graph.k, look, graph.values); }
         if (PRESETS.showsRadar(kind, cal)) { W.radarEnabled = true; }
+        Object.assign(W, PRESETS.setsOf(kind));
         ensureCustom(W, env);
         putScreen(W, n, list);
         applyModes(W, env);
@@ -669,10 +675,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Add the screen a kind stands for after the others (addPreview): on its calendar, drawing
      * graph v where it has a forecast graph, a template's graph stored first (graph-styles.js
-     * TEMPLATE GRAPHS), the rain radar turned on where the screen shows it, the screen named after
-     * its graph or its kind (screenName, freeName). With `into` (Change layout, the owner's pick,
-     * 2026-11-10) it takes that screen's place instead, its name and place kept, and a template's
-     * graph only it drew goes (editScreens). Mutates S.
+     * TEMPLATE GRAPHS), the rain radar turned on where the screen shows it, what the card sets for
+     * every screen set once it is in (screen-presets.js setsOf: a Rain radar card's bars from the
+     * top), the screen named after its graph or its kind (screenName, freeName). With `into`
+     * (Change layout, the owner's pick, 2026-11-10) it takes that screen's place instead, its name
+     * and place kept, and a template's graph only it drew goes (editScreens). Mutates S.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {string} id A kind's id.
@@ -708,6 +715,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 S['viewAlign' + c.n] = 'clock';
                 return true;
             });
+            Object.assign(S, PRESETS.setsOf(kind));
             return c.n;
         }
         if (!insertScreen(S, c.n, M.copy(c.list), env)) {
@@ -715,6 +723,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             if (c.graph) { S.graphStyles = held; }
             return -1;
         }
+        Object.assign(S, PRESETS.setsOf(kind));
         S['viewName' + c.n] = c.name ? freeName(S, env, c.name, c.n) : '';
         return c.n;
     }
@@ -2177,7 +2186,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * weather service leaves out (screen-legend.js); then Health's and Rain radar's Calendar, the
      * Forecast length of a graph picked in the roll on a watch with one per screen (a template's its
      * own lengths, yours every one: the screen's to pick; a card with a graph of its own has its
-     * length), why it cannot be added, if it cannot, Add screen, and under a template what it is.
+     * length), why it cannot be added, if it cannot, Add screen, under it what the card changes for
+     * every screen, where it changes yours (SETS_FINE), and under a template what it is.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Object} [userData] Page userData (the palette).
@@ -2200,9 +2210,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             h += segRow(LENGTH_CAP, 'aspan', c.look ? PRESETS.spanOptions(c.look, env, N)
                 : spanHours.spanOptions(GS.settingsFor(N, c.k), env), c.span);
         }
+        var sets = PRESETS.changesOf(kind, N).map(function (key) {
+            return SETS_FINE[key] ? '<div class="sa-fine">' + esc(SETS_FINE[key]) + '</div>' : '';
+        }).join('');
         foot.innerHTML = h + (c.why ? '<div class="sa-why" role="status">' + esc(c.why) + '</div>' : '')
             + '<button type="button" class="sa-add" data-se="addnow"' + (c.why ? ' disabled' : '') + '>'
-            + (ED.into >= 0 ? USE_LAYOUT : 'Add screen') + '</button>'
+            + (ED.into >= 0 ? USE_LAYOUT : 'Add screen') + '</button>' + sets
             + (c.look ? '<div class="sa-fine">' + esc(TEMPLATE_FINE) + '</div>' : '');
     }
 

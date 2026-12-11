@@ -24,15 +24,21 @@ screen).
   editor, where nobody finds them by accident.
 - Grid lines, Grid line values and High and low are moving from the graph to the screen in
   parallel work.
+- The owner, 11 Dec, after seeing the cards: "The rain radar bars should be drawn top to
+  bottom..", "the daily summary should also show options where the weekdays are disabled and
+  where the bold values are disabled" and "Also the stripe template should add another layout
+  where the bars come from the bottom for the 3 and 5 day forecast".
 
 ## Decision
 
 - **The groups** (`screen-presets.js` KINDS, GROUPS), Blank first:
   - 24-hour forecast: No calendar, Compact, Full calendar and Dense; Daily summary above the clock.
-  - 3-day forecast: Daily summary under the graph (Clean, Stripes), above the clock, and the
-    compact and full calendar.
+  - 3-day forecast: Daily summary under the graph (Clean, Stripes, Stripes with the rain bars
+    from the bottom), above the clock, under the graph again with its Weekdays off and with its
+    Bold values off, and the compact and full calendar.
   - 5-day forecast: Daily summary over the graph, the Forecast bar at the bottom (Clean, Stripes,
-    Stripes without clouds), above the clock, and the two calendars.
+    Stripes with the rain bars from the bottom, Stripes without clouds), above the clock, over the
+    graph again with its Weekdays off, and the two calendars.
   - Rain radar and Health: the graph under the clock (2 rows over a forecast graph), above the
     clock (3 rows in the calendar's seat), and alone.
 - **The rows** scroll sideways with scroll snapping, out to the sheet's edges. A card is 42 % of
@@ -43,15 +49,29 @@ screen).
   - the rain bars Multicolor where the rain chance draws as a stripe, Solid elsewhere;
   - Grid lines on, Grid line values on both sides, and High and low On graph on a 3-day graph,
     Off on the others;
-  - Stripes without clouds: the rain chance alone as the top stripe.
+  - Stripes without clouds: the rain chance alone as the top stripe;
+  - Stripes with the rain bars from the bottom: the template's bars stand on the graph's bottom
+    instead of hanging from its top, Multicolor still, as the rain chance is a stripe.
 
   `writeDisplay` writes the three display values into the template graph's values. It is the one
   place to change when they move to the screen.
 - **Daily summary** on a card: Weather icons and Weekdays on, Bold values on with 3 days and off
-  with 5, as the owner's cards have them.
-- **Names.** A card with a graph of its own names its template under its name. Its screen is
-  named after the length ("3-day forecast"), and a screen of two graphs after both ("Radar +
-  forecast").
+  with 5, as the owner's cards have them. A card with its Weekdays off (3 and 5 days) or its Bold
+  values off (3 days: the 5-day cards have them off already) draws the Clean graph and comes right
+  after the group's other Daily summary cards. Right over or under its days graph, Daily summary
+  takes the weekdays off the graph (ADR 0015), so a card with its Weekdays off names no day at
+  all: the graph keeps only its ticks.
+- **The rain radar hangs its bars from the top.** A new install's Bars from (Rain radar) is Top;
+  an existing install keeps what it had, Bottom unless it picked Top (`clay-settings.js`
+  `upgradeBackfill`, as with Bold values). The Rain radar cards draw the radar's bars from the
+  top, and picking one sets Bars from to Top. The radar is one graph for every screen, so while
+  yours stand on the bottom, a line under Add screen (or Use this layout) says: "The rain radar
+  draws its bars from the top on all your screens." Setup's Rain radar screen sets nothing: it
+  draws the radar as the install has it, Top on a new one.
+- **Names.** A card with a graph of its own names its template under its name, and what sets it
+  apart from the card of that template beside it: "Stripes, bars from the bottom", "Clean, no
+  weekdays", "Clean, no bold values". Its screen is named after the length ("3-day forecast"), and
+  a screen of two graphs after both ("Radar + forecast").
 - **Who gets them.** The card graphs need graph styles and a Forecast length: a known Pebble Time
   2. An unknown watch might draw no Daily summary, so it isn't offered them. The other watches get
   the 24-hour, Rain radar and Health groups. aplite has no screens.
@@ -75,7 +95,9 @@ screen).
 
 ## Consequences
 
-- Add a screen shows 23 cards on the Pebble Time 2 and 11 on the other watches with screens.
+- Add a screen shows 28 cards on the Pebble Time 2 and 11 on the other watches with screens.
+- An existing install's Rain radar opens its More options in the settings, as its Bars from
+  (Bottom) now differs from the default.
 - Change layout to a card with a graph of its own brings the card's length, not the screen's
   (ADR 0016 keeps the screen's for the other cards).
 - When the display values move to the screen, `writeDisplay` writes them to the screen's forecast
