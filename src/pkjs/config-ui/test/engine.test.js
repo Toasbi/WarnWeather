@@ -3985,6 +3985,48 @@ test('boot(): ctx.openDialog: the render hook hears the root dialog, nested ones
   assert.deepEqual(focused, ['[data-action="newGraph"]']);
 });
 
+test('boot(): ctx.openDialog nested opens over the dialog on screen; the render hook hears every dialog open, the root first', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
+    { items: [{ type: 'toggle', messageKey: 'a', label: 'A', defaultValue: false }] },
+    { sheetOnly: true, sheetId: 'outer', title: 'Outer',
+      items: [{ type: 'toggle', messageKey: 'b', label: 'B', defaultValue: false }] },
+    { sheetOnly: true, sheetId: 'inner', title: 'Inner',
+      items: [{ type: 'toggle', messageKey: 'c', label: 'C', defaultValue: false }] }
+  ] }] };
+  const r = bootWithCapturedListeners(schema, {}, { dialog: true,
+    prelude: 'PConf.hooks.onRender(function (c) { (module.exports.seen = module.exports.seen || [])'
+      + '.push([c.dialog, c.dialogs.join(">")]); });' });
+  const last = () => r.page.seen[r.page.seen.length - 1];
+  const tap = (sel) => r.modalListeners.click({ target: { getAttribute: () => null, closest: (q) => (q === sel ? {} : null) } });
+  assert.deepEqual(last(), [null, ''], 'no dialog: none');
+  let closed = 0;
+  r.page.openDialog('outer', { onClose: () => { closed++; }, overlay: true });
+  assert.deepEqual(last(), ['outer', 'outer']);
+  r.setValue('b', true);
+  // From an action in the dialog: over it, its kicker the dialog's title.
+  r.page.openDialog('inner', { nested: true });
+  assert.deepEqual(last(), ['outer', 'outer>inner'], 'the root, then every dialog open');
+  assert.match(r.modal.innerHTML, /Inner/);
+  assert.ok(r.modal.innerHTML.indexOf('<span class="dlg-kick">Outer</span>') !== -1, 'opened from Outer');
+  assert.ok(r.modal.innerHTML.indexOf('data-dlg-back') !== -1, 'its ‹ steps back');
+  r.setValue('c', true);
+  tap('[data-dlg-back]');
+  assert.deepEqual(last(), ['outer', 'outer'], 'back on the dialog under it');
+  assert.equal(r.getValue('c'), true, '‹ keeps what it changed');
+  // × on a nested one puts back what both changed, and closes both.
+  r.page.openDialog('inner', { nested: true, kicker: 'Default' });
+  assert.ok(r.modal.innerHTML.indexOf('<span class="dlg-kick">Default</span>') !== -1, 'a kicker of its own');
+  tap('[data-dlg-close]');
+  assert.equal(r.modal.innerHTML, '');
+  assert.deepEqual([r.getValue('b'), r.getValue('c')], [false, false]);
+  assert.equal(closed, 1, 'the root\'s onClose runs');
+  assert.deepEqual(last(), [null, '']);
+  // With no dialog open it opens as from a tab.
+  r.page.openDialog('inner', { nested: true });
+  assert.deepEqual(last(), ['inner', 'inner']);
+  assert.equal(r.modal.innerHTML.indexOf('data-dlg-back'), -1, 'a root: no ‹');
+});
+
 test('boot(): a dialog whose subject goes closes itself, the focus on the Undo its Delete left', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
     { items: [{ type: 'toggle', messageKey: 'alive', label: 'Alive', defaultValue: true }] },
