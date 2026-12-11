@@ -92,6 +92,18 @@ test('a graph with Grid lines on draws its lines and numbers; with them off, or 
   });
 });
 
+// The owner, 11 Dec: "for the light themes we need to switch the grid lines to black color..
+// its barely visible when its grey" (forecast_layer.c grid_lines_draw: theme_furniture).
+test('the lines are black in a light theme and light gray in a dark one, as the watch draws them', () => {
+  const strokes = (theme) => [...draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off', theme },
+    EMERY, WATCH).matchAll(/<line class="grid-line"[^>]*stroke="(#[0-9A-F]{6})"/g)].map((m) => m[1]);
+  [['light', '#000000'], ['bw-light', '#000000'], ['dark', '#AAAAAA'], ['bw', '#AAAAAA']].forEach(([theme, want]) => {
+    const got = strokes(theme);
+    assert.ok(got.length >= 2, theme + ': premise, the lines draw');
+    got.forEach((s) => assert.equal(s, want, theme));
+  });
+});
+
 test('the lines are the watch\'s: light gray, dotted 1 px every 3 px from the plot\'s left + 1, dashed 3 on and 3 off from it', () => {
   const svg = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off' }, EMERY, WATCH);
   const dotted = [...svg.matchAll(/<line class="grid-line" x1="([\d.]+)"[^>]*stroke="#AAAAAA" stroke-width="1" stroke-dasharray="1 2"/g)];
