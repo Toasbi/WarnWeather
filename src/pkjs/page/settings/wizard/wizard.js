@@ -47,10 +47,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * where the watch ships the light polarity (themePolarity, compiled out on aplite); the forecast
      * step where it draws the line styles its looks are made of (lineStyles, false on aplite). The
      * forecast graph comes first, the screen the rest is chosen around (the owner's ask, 2026-11-15):
-     * the layout then makes the Default screen around it, and the Screens step adds flick screens to
-     * it, on the Pebble Time 2 a second forecast over the other length. The theme comes last; a pick
-     * lays the forecast's look on again where its conversion moved it (pickTheme). `summary` gives
-     * the last step's rows.
+     * the layout then makes the Default screen around it (on the Pebble Time 2 a 3- or 5-day graph
+     * with Daily summary or a calendar: the owner's, 11 Dec), and the Screens step adds flick screens
+     * to it, on the Pebble Time 2 a second forecast over the other length (beside 24 hours the 5-day
+     * graph with Daily summary over it). The theme comes last; a pick lays the forecast's look on
+     * again where its conversion moved it (pickTheme). `summary` gives the last step's rows.
      */
     var STEPS = [
         { id: 'welcome', title: 'Welcome to WarnWeather', body: stepWelcome, summary: welcomeRows },
@@ -93,6 +94,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         compactCal: 'Shows a two-row calendar, which leaves more room for the forecast.',
         noCal: 'Shows a big clock and the date above a full-size forecast.'
     };
+    // The layouts of a 3- or 5-day graph (the owner's, 11 Dec: "the 5 day with the daily summary or
+    // with a calendar"; Pebble Time 2): Daily summary beside the graph (under a 3-day one, over a
+    // 5-day one: screen-presets.js NEAR) or above the clock, or a calendar, in the order of Add a
+    // screen's 3-day and 5-day cards.
+    var DAYS_LAYOUT_OPTS = [['Daily summary', 'daily'], ['Summary on top', 'dailyTop'], ['Compact', 'compactCal'],
+        ['Full calendar', 'fullCal']];
     // schema.js' two theme selects: colour watches get four, black-and-white ones dark and light.
     var THEME_OPTS_COLOR = [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']];
     var THEME_OPTS_BW = [['Dark', 'dark'], ['Light', 'light']];
@@ -112,8 +119,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     var PICKERS = {
         layoutPreset: {
-            options: function () { return LAYOUT_OPTS; },
-            desc: function () { return LAYOUT_DESC; },
+            options: function () { return defaultDays() ? DAYS_LAYOUT_OPTS : LAYOUT_OPTS; },
+            desc: function () { return defaultDays() ? daysLayoutDesc(defaultDays()) : LAYOUT_DESC; },
             selected: currentLayout,
             write: pickLayout
         },
@@ -134,11 +141,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             graph: true
         },
         // emery only (the forecast step draws it where a screen shows the forecast graph:
-        // spanShown): the Forecast length of the step's screen (docs/adr/0016), the long span named
-        // by the hours it shows for the provider and the look, each said in the screen editor's
-        // words (screens-page.js LENGTH_DESC), the long span's shorter.
+        // spanShown): the Forecast length of the step's screen (docs/adr/0016), 24 hours, 3 days or
+        // 5 days (wizard-forecast.js setupSpanOptions: the owner's, 11 Dec), each said in the screen
+        // editor's words (screens-page.js LENGTH_DESC).
         forecastHours: {
-            options: function () { return FORECAST.spanOptions(lookSettings()); },
+            options: function () { return FORECAST.setupSpanOptions(lookSettings(), run.env); },
             desc: function () { return Object.assign({}, SP.LENGTH_DESC, FORECAST.SPAN_DESC); },
             selected: function () { return FORECAST.spanOf(lookSettings(), run.env); },
             write: writeLength,
@@ -327,40 +334,102 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * Write the Forecast length picked onto the forecast step's screen, its own from then on, as
-     * the screen editor stores it (screens.js setOption, docs/adr/0016). A second forecast screen
-     * this run added turns to the other length (followSecond).
+     * the screen editor stores it (screens.js setOption, docs/adr/0016); on the Default its layout
+     * follows (layoutAt: Daily summary beside a 3- or 5-day graph). A second forecast screen this
+     * run added turns to the other length (followSecond).
      * @param {string} v A length (graph-styles.js LENGTHS).
      * @returns {void}
      */
     function writeLength(v) {
         var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null;
-        if (list) { SP.writeScreen(run.ctx.S, at.i, M.setOption(list, M.idxOf(list, 'fc'), 'len', String(v)), run.env); }
+        if (list) {
+            var next = M.setOption(list, M.idxOf(list, 'fc'), 'len', String(v));
+            SP.writeScreen(run.ctx.S, at.i, at.i === 0 ? layoutAt(next, String(v)) : next, run.env);
+        }
         followSecond();
     }
     /**
-     * The second forecast screen (added in this run) as the forecast step's: the same graph
-     * (lookStyle), at the other length (secondLength), the screen named for it. The two draw one
-     * graph, so a look, a theme or a colour picked shows on both; a length picked for the Default
-     * turns the second to the other one.
+     * A screen with the forecast graph another one draws: its graph and its own Forecast length
+     * kept (the forecast block's style and len), the rows the new ones.
+     * @param {Array<Object>} next The new rows; changed in place.
+     * @param {?Array<Object>} list The screen as it is.
+     * @returns {Array<Object>} next
+     */
+    function keepGraph(next, list) {
+        var fc = list ? list[M.idxOf(list, 'fc')] : null, at = M.idxOf(next, 'fc');
+        if (fc && at >= 0) {
+            if (fc.style) { next[at].style = fc.style; }
+            if (fc.len) { next[at].len = fc.len; }
+        }
+        return next;
+    }
+    /**
+     * The Default screen at a length (the owner's, 11 Dec: a 3- or 5-day graph comes with Daily
+     * summary or a calendar): setup's No calendar takes Daily summary beside a 3- or 5-day graph
+     * (under a 3-day one, over a 5-day one: screen-presets.js NEAR), Daily summary follows the
+     * graph's days, and its layouts turn to No calendar on an hourly graph. A calendar, and a
+     * screen of the user's own, stay as they are; the graph and its length are kept (keepGraph).
+     * @param {Array<Object>} list The Default screen at its new length.
+     * @param {string} len That length (graph-styles.js LENGTHS).
+     * @returns {Array<Object>} the screen to write
+     */
+    function layoutAt(list, len) {
+        var days = SCREENS.daysOf(len), layout = SCREENS.layoutOf(list), next = null;
+        var daily = layout === 'daily' || layout === 'dailyTop';
+        if (!run.env.forecastSpan || !(daily || (layout === 'noCal' && PRESETS.graphOf(list) === 'fc'))) { return list; }
+        if (days) {
+            next = PRESETS.dailyListOf(layout === 'dailyTop' ? 'top' : PRESETS.NEAR[days], days);
+        } else if (daily) {
+            next = PRESETS.listOf('fc', '');
+        }
+        return next ? keepGraph(next, list) : list;
+    }
+    /**
+     * The days the Default screen's forecast graph draws, on a watch with a Forecast length
+     * (emery): 3 or 5 at a days length (wizard-screens.js daysOf), '' for an hourly graph or none.
+     * @returns {string} '3' | '5' | ''
+     */
+    function defaultDays() {
+        var list = screens()[0] || [], at = M.idxOf(list, 'fc');
+        return run.env.forecastSpan && at >= 0 ? SCREENS.daysOf(SP.lengthNow(run.ctx.S, list[at])) : '';
+    }
+    /**
+     * The second forecast screen as it goes in now (wizard-screens.js listOf): the forecast step's
+     * graph (lookStyle) at the other length (secondLength), beside an hourly Default the 5-day
+     * graph with Daily summary over it, beside a 3- or 5-day one 24 hours on the Default's
+     * calendar.
+     * @param {Array<Array<Object>>} list The watch's screens.
+     * @returns {Array<Object>} a new list
+     */
+    function secondScreen(list) {
+        var len = secondLength(), next = SCREENS.listOf(SCREENS.byId('forecast2'), PRESETS.calOf(list[0]), len);
+        var fc = next[M.idxOf(next, 'fc')];
+        fc.style = GS.codeOf(lookStyle());
+        fc.len = len;
+        return next;
+    }
+    /**
+     * The second forecast screen (added in this run) as the forecast step's (secondScreen): the
+     * same graph, at the other length, the screen named for it. The two draw one graph, so a look,
+     * a theme or a colour picked shows on both; a length picked for the Default turns the second to
+     * the other one, and a calendar picked for it moves the second's along.
      * @returns {void}
      */
     function followSecond() {
         var S = run.ctx.S, list = screens();
         var i = run.added.indexOf('forecast2') !== -1 ? SCREENS.slotOf(list, 'forecast2') : -1;
         if (i < 1) { return; }
-        var j = M.idxOf(list[i], 'fc'), len = secondLength(), k = lookStyle();
-        if (list[i][j].len !== len || GS.styleOf(list[i][j].style) !== k) {
-            var next = M.setOption(list[i], j, 'len', len);
-            next[j].style = GS.codeOf(k);
+        var next = secondScreen(list);
+        if (JSON.stringify(M.compileKeys(next, i)) !== JSON.stringify(M.compileKeys(list[i], i))) {
             SP.writeScreen(S, i, next, run.env);
         }
-        S['viewName' + i] = SCREENS.forecastName(len);
+        S['viewName' + i] = SCREENS.forecastName(secondLength());
     }
     /**
      * The second forecast screen's Forecast length: the other one than the forecast step's screen
-     * draws (wizard-screens.js otherSpan: the long span beside 12 or 24 hours, 24 hours beside the
-     * long span).
-     * @returns {string} '24' | '48'
+     * draws (wizard-screens.js otherSpan: 5 days beside an hourly graph, 24 hours beside 3 or 5
+     * days).
+     * @returns {string} '24' | '120'
      */
     function secondLength() { return SCREENS.otherSpan(lookLength()); }
     /**
@@ -399,10 +468,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * Pick a look: its graph, and on emery, when it is another look than the one the picker marks
-     * (currentLook), the length it starts on (its span) for the forecast step's screen (writeLength).
-     * The look marked keeps a length picked under it, the first record too where a graph changed
-     * under setup draws none. A second forecast screen this run added follows, over the other
-     * length (followSecond).
+     * (currentLook), the length it starts on (its span) for the forecast step's screen (writeLength)
+     * where the screen draws a length setup doesn't offer (a new install's long span), "Your own"
+     * the length it was set up with: a length picked here (24 hours, 3 or 5 days) stays. The look
+     * marked keeps a length picked under it, the first record too where a graph changed under setup
+     * draws none. A second forecast screen this run added follows, over the other length
+     * (followSecond).
      * @param {string} id The look.
      * @returns {void}
      */
@@ -410,7 +481,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var look = lookById(id), anew = currentLook().id !== look.id;
         run.lookId = look.id;
         writeGraph(look.values);
-        if (anew && spanShown()) { writeLength(look.span); }
+        var offered = Boolean(labelFor(optsFor('forecastHours'), lookLength()));
+        if (anew && spanShown() && (!FORECAST.lookOf(look.id) || !offered)) { writeLength(look.span); }
     }
     /**
      * Pick a theme: its conversion runs (the colours, and the bars' colour it starts on), "Your own"
@@ -430,12 +502,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * The forecast look as its picker names it (the summary, the preview's label), and on emery
-     * the length as its picker names it, where the step shows it (spanShown): "Classic, 24 h".
+     * the length as its picker names it, where the step shows it (spanShown): "Classic, 24 h"; a
+     * length it doesn't offer as the screen editor names it ("Your own, 66 h").
      * @returns {string}
      */
     function forecastLabel() {
         var look = currentLook().label;
-        return spanShown() ? look + ', ' + pickedLabel('forecastHours') : look;
+        if (!spanShown()) { return look; }
+        return look + ', ' + (labelFor(optsFor('forecastHours'), highlighted('forecastHours'))
+            || FORECAST.lengthLabel(lookSettings(), run.env));
     }
     /**
      * The forecast step's picture: the first screen holding the forecast graph (forecastScreen) as
@@ -455,9 +530,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         };
     }
     /**
-     * Redraw the forecast step's picture and its length row: the long span's label follows the
-     * look (the high and low on the graph widen its plot, so it names more hours), and the
-     * length picked is marked (a look picked anew starts on its own: pickLook).
+     * Redraw the forecast step's picture and its length row: the labels follow the look (the long
+     * span, which setup offers no more but a screen set up before may draw, names the hours its
+     * plot fits: the high and low on the graph widen it), and the length picked is marked (a look
+     * picked anew keeps a length setup offers: pickLook).
      * @returns {void}
      */
     function refreshForecast() {
@@ -601,10 +677,24 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     // --- the layout: the Default screen ---
     /**
+     * The Layout picker's descriptions of a 3- or 5-day graph's layouts (DAYS_LAYOUT_OPTS): Daily
+     * summary under a 3-day graph, over a 5-day one.
+     * @param {string} days The Default graph's days: '3' | '5'.
+     * @returns {Object<string, string>} layout -> description
+     */
+    function daysLayoutDesc(days) {
+        return {
+            daily: 'Shows each day’s weather and high and low ' + PRESETS.NEAR[days] + ' the graph, lined up with its days.',
+            dailyTop: 'Shows each day’s weather and high and low above the clock, in place of the calendar.',
+            compactCal: LAYOUT_DESC.compactCal,
+            fullCal: LAYOUT_DESC.fullCal
+        };
+    }
+    /**
      * The layout the Layout picker shows as picked: what the Default screen reads as (its
-     * calendar's rows, or none) on a watch with screens; on aplite the stored layout, or the
-     * nearest the picker offers.
-     * @returns {string} 'fullCal' | 'compactCal' | 'noCal'
+     * calendar's rows, none, or Daily summary's place) on a watch with screens; on aplite the
+     * stored layout, or the nearest the picker offers.
+     * @returns {string} 'fullCal' | 'compactCal' | 'noCal' | 'daily' | 'dailyTop'
      */
     function currentLayout() {
         if (SP.hasScreens(run.env)) { return SCREENS.layoutOf(screens()[0]); }
@@ -613,33 +703,40 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * Pick a layout. On a watch with screens it makes the Default screen alone (the flick screens
-     * are the Screens step's): the preset's own Default view, the one its three-screen cycle starts
-     * with, compiled back to the per-view keys of slot 0 (view-cycle.js specToKeys), as a screen
-     * edit (screens-page.js editScreens), its Forecast length kept (the forecast step's: a
+     * are the Screens step's): a calendar's or No calendar the preset's own Default view, the one
+     * its three-screen cycle starts with, compiled back to the per-view keys of slot 0
+     * (view-cycle.js specToKeys), as a screen edit (screens-page.js editScreens); Daily summary's
+     * (a 3- or 5-day graph's: DAYS_LAYOUT_OPTS) Add a screen's screen of it (screen-presets.js
+     * dailyListOf), its graph's days; either way its Forecast length kept (the forecast step's: a
      * preset's view has none). aplite keeps the preset.
-     * @param {string} layout 'fullCal' | 'compactCal' | 'noCal'.
+     * @param {string} layout 'fullCal' | 'compactCal' | 'noCal' | 'daily' | 'dailyTop'.
      * @returns {void}
      */
     function pickLayout(layout) {
         var S = run.ctx.S;
         if (!SP.hasScreens(run.env)) { run.ctx.setValue('layoutPreset', layout); return; }
-        var keys = VC.specToKeys([VC.buildViewCycle(layout, 'off', 'off', S.swapClockStatus !== false)[0]]);
-        SP.editScreens(S, run.env, function () {
-            Object.keys(keys).forEach(function (k) {
-                if (k !== 'viewCount' && k !== VC.GRAPH_LENGTH_KEY + '0') { S[k] = keys[k]; }
+        if (layout === 'daily' || layout === 'dailyTop') {
+            var days = defaultDays() || '5';
+            SP.writeScreen(S, 0, keepGraph(PRESETS.dailyListOf(layout === 'dailyTop' ? 'top' : PRESETS.NEAR[days], days),
+                screens()[0]), run.env);
+        } else {
+            var keys = VC.specToKeys([VC.buildViewCycle(layout, 'off', 'off', S.swapClockStatus !== false)[0]]);
+            SP.editScreens(S, run.env, function () {
+                Object.keys(keys).forEach(function (k) {
+                    if (k !== 'viewCount' && k !== VC.GRAPH_LENGTH_KEY + '0') { S[k] = keys[k]; }
+                });
+                return true;
             });
-            return true;
-        });
-        // The screens this run added show the Default's calendar too (the owner's ask, 2026-11-09).
+        }
+        // The screens this run added show the Default's calendar too (the owner's ask, 2026-11-09),
+        // the second forecast screen as followSecond lays it.
         var list = screens(), cal = PRESETS.calOf(list[0]);
         list.forEach(function (scr, i) {
             var t = i > 0 ? SCREENS.templateOf(scr) : null;
-            if (!t || run.added.indexOf(t.id) === -1 || PRESETS.calOf(scr) === cal) { return; }
-            var next = SCREENS.listOf(t, cal), fc = scr[M.idxOf(scr, 'fc')], nfc = fc ? next[M.idxOf(next, 'fc')] : null;
-            if (fc && fc.style) { nfc.style = fc.style; }
-            if (fc && fc.len) { nfc.len = fc.len; }
-            SP.writeScreen(S, i, next, run.env);
+            if (!t || t.id === 'forecast2' || run.added.indexOf(t.id) === -1 || PRESETS.calOf(scr) === cal) { return; }
+            SP.writeScreen(S, i, keepGraph(SCREENS.listOf(t, cal), scr), run.env);
         });
+        followSecond();
     }
 
     // --- the Screens step: the watch's own screens, drawn live ---
@@ -667,25 +764,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Put a screen setup offers in where it goes (screens-page.js insertScreen, as + Add screen
      * writes one), on the Default screen's calendar (the Layout step's: the owner's ask,
      * 2026-11-09), named after its template. The second forecast screen draws the forecast step's
-     * graph at the other length (secondLength: the length is the screen's, docs/adr/0016), named
-     * after it. Writes top-level keys only, so a shallow copy of the settings takes it as the live
-     * ones do.
+     * graph at the other length (secondScreen: the length is the screen's, docs/adr/0016; beside 24
+     * hours 5 days with Daily summary over it), named after it. Writes top-level keys only, so a
+     * shallow copy of the settings takes it as the live ones do.
      * @param {Object} S Settings (the live ones, or a copy to draw it).
      * @param {string} id A template.
      * @param {Array<Array<Object>>} list The watch's screens.
      * @returns {number} Its slot; -1 when it did not go in (and nothing changed).
      */
     function putTemplate(S, id, list) {
-        var t = SCREENS.byId(id), at = SCREENS.insertAt(list, id), screen = SCREENS.listOf(t, PRESETS.calOf(list[0]));
-        var name = t.name;
-        if (id === 'forecast2') {
-            var fc = screen[M.idxOf(screen, 'fc')];
-            fc.style = GS.codeOf(lookStyle());
-            fc.len = secondLength();
-            name = SCREENS.forecastName(fc.len);
-        }
+        var t = SCREENS.byId(id), at = SCREENS.insertAt(list, id), second = id === 'forecast2';
+        var screen = second ? secondScreen(list) : SCREENS.listOf(t, PRESETS.calOf(list[0]));
         if (!SP.insertScreen(S, at, screen, run.env)) { return -1; }
-        S['viewName' + at] = name;
+        S['viewName' + at] = second ? SCREENS.forecastName(secondLength()) : t.name;
         return at;
     }
     /**
@@ -877,11 +968,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return h + '<p class="wiz-note">Your country sets the ' + (radar ? 'weather and radar service' : 'weather service')
             + ' for your area, your units, the holidays, and the first day of the week.</p></div>';
     }
+    /**
+     * The Layout step: the Default screen with the layout picked, then the layouts (on a 3- or
+     * 5-day graph Daily summary's and the calendars: DAYS_LAYOUT_OPTS), then what its rows show.
+     * @returns {string} HTML.
+     */
     function stepLayout() {
+        var days = defaultDays();
         return stepHead('layout') + pickerHtml('layoutPreset')
             + '<div class="wiz-legend">'
             + '<p>The <b>Forecast bar</b> shows the temperature, your location, and the next sunset or sunrise.</p>'
-            + '<p>The <b>Forecast</b> graph shows the temperature, rain, and more, hour by hour.</p></div>';
+            + (days ? '<p>The <b>Forecast</b> graph shows the temperature, rain, and more over ' + days + ' days, in 3-hour steps.</p>'
+                + '<p>The <b>Daily summary</b> shows each day’s weather and its high and low.</p>'
+                : '<p>The <b>Forecast</b> graph shows the temperature, rain, and more, hour by hour.</p>') + '</div>';
     }
     /**
      * The Screens step: the screen shown big, the flick, then every screen small and the ones setup

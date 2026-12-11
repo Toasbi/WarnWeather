@@ -123,11 +123,15 @@ other watch, an unknown one included, turns such a row off.
 _Avoid_: calling bars 4 to 6 "custom bars" or "user bars"; they are your bars like the first three.
 
 **Screen preset**:
-A screen that Add screen offers after Blank (the Watch bar and the clock): Classic, Weathergraph,
-Clean, Stripes, Health + calendar and Health (`src/pkjs/page/layout/screen-presets.js`), each only where the
-watch can draw it. On emery a forecast preset brings a graph: one of yours that reads as its
-template, or else a new one made from the template. A screen preset is one screen, while a
-layout preset (`layoutPreset`) is a whole cycle.
+A screen that Add a screen offers as a card, also for Change layout: Blank (the Watch bar and the
+clock), then a group for each graph, each a row that scrolls sideways: the 24-hour, the 3-day and
+the 5-day forecast, Rain radar and Health (`src/pkjs/page/layout/screen-presets.js` KINDS, GROUPS;
+`docs/adr/0018-add-a-screen-shows-the-combinations.md`), each only where the watch can draw it.
+A forecast card picks its graph next: one of yours or a template. On emery a 3-day or 5-day card,
+and Daily summary above the clock, brings a **card graph**: a template graph at the card's length,
+with the card's rain bars, Grid lines, Grid line values and High and low. Setup adds its screens
+from the same rows. A screen preset is one screen, while a layout preset (`layoutPreset`) is a
+whole cycle.
 _Avoid_: calling it a layout preset, or a template (a template is where a graph starts).
 
 **Daily summary**:
