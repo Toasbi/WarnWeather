@@ -1,72 +1,148 @@
-// src/pkjs/page/layout/screen-presets.js — ES5. The screens Add a screen offers (the owner's five, 2026-11-09,
-// then many more; 2026-11-10: the layout first, then the graph): Blank, the Watch bar and the
-// clock with the rest yours to add (the owner's, 2026-11-10: still the first), then the forecast
-// screen on each calendar, then the screens of the other graphs: Health, Rain radar, and two
-// graphs on one screen, the health graph or the rain radar over the forecast. A screen's forecast
-// graph is picked after its layout (screens-page.js: your graphs, then the templates,
-// wizard-forecast.js LOOKS, the Graphs tab's), and Health's and Rain radar's calendar there too.
-// Setup's Screens step adds its screens from the same lists (page/settings/wizard/wizard-screens.js). Each
-// kind's `group` is the heading Add a screen lists it under.
+// src/pkjs/page/layout/screen-presets.js — ES5. The screens Add a screen offers, as cards in groups (the
+// owner's five, 2026-11-09, then many more; 2026-11-10: the layout first, then the graph; 11 Dec:
+// "the actual main goal is to show most available options and combinations, because the user
+// doesnt know all the combinations. important is the mix between different daily summary or the
+// different calender sizes and the different graph sizes", docs/adr/0018): Blank, the Watch bar
+// and the clock with the rest yours to add (the owner's, 2026-11-10: still the first), then a
+// group for each graph: the 24-hour forecast, the 3-day and the 5-day forecast, Rain radar and
+// Health, each group a row of cards that scrolls sideways (screens-page.js). Setup's Screens step
+// adds its screens from the same lists (page/settings/wizard/wizard-screens.js), and its Layout step
+// the Daily summary layouts (dailyListOf). Each kind's `group` is the heading Add a screen lists it
+// under.
 //
-// A SCREEN'S ROWS (listOf): the Watch bar, a calendar of none, two or three rows, the clock, the
-// graph's bar and the graph filling the rest (screens.js THE LIST); Blank the Watch bar and the
-// clock. Add a screen shows the forecast screen once per calendar (cards: None, Compact and Full,
-// the owner's, 2026-11-10, then Dense), each named after it (cardName), and the others once,
-// setup adds them on its Layout's. Dense (the owner's ask, 2026-11-10: more status bars at once)
-// is the compact calendar with the radar bar right under it and the graph's own bar under the
-// clock (the forecast bar under the Rain radar's), on a watch with the rain radar. A screen of two
-// graphs has its upper graph, three rows high, in the calendar's seat (screens.js: one row sits
-// there), so it has no calendar (calendars). Every kind fits with every calendar on every watch
-// that is offered it (test/page/layout/config-screen-presets.test.js).
+// THE GROUPS. 24-hour forecast: the forecast screen on each calendar (None, Compact and Full, the
+// owner's, 2026-11-10, then Dense), then Daily summary above the clock. 3-day forecast: Daily
+// summary under the graph (Clean, then Stripes), above the clock, then the compact and the full
+// calendar. 5-day forecast: Daily summary over the graph (Clean, Stripes, then Stripes without the
+// clouds' stripe: the owner's, 11 Dec, "they're pretty dominant"), above the clock, then the two
+// calendars. Rain radar and Health: the graph under the clock, two rows over the forecast graph
+// (24 hours, unless another length is picked), then above it, three rows in the calendar's seat,
+// then the graph alone. A Classic card would draw as the Clean one beside it (CARD GRAPHS: Solid
+// bars, and the high and low set by the card), so there is none.
+//
+// A SCREEN'S ROWS (screenOf): the Watch bar, a calendar of none, two or three rows, the clock, the
+// graph's bar and the graph filling the rest (listOf; screens.js THE LIST); Blank the Watch bar and
+// the clock; Daily summary above the clock (in the calendar's seat), over the graph (between the
+// clock and the graph, the Forecast bar at the bottom) or under it (dailyListOf); a second graph
+// under the clock and the Forecast bar, two rows over the forecast graph (UNDER_SIZE), or above the
+// clock, three rows in the calendar's seat (UPPER_SIZE; screens.js: one row sits there), so neither
+// has a calendar (calendars). Dense (the owner's ask, 2026-11-10: more status bars at once) is the
+// compact calendar with the radar bar right under it and the graph's own bar under the clock (the
+// forecast bar under the Rain radar's), on a watch with the rain radar. Every card fits on every
+// watch that is offered it (test/page/layout/config-screen-presets.test.js).
 //
 // WHAT A SCREEN BRINGS. Its rows, and on a watch with graph styles (Pebble Time 2) the graph its
-// forecast graph draws: one of yours, or a template's at the length picked, as a template graph
-// (the owner's, 2026-11-10: graph-styles.js TEMPLATE GRAPHS), which is none of your six graphs
-// until you edit it and goes with the screen (screens-page.js). The bars it shows are yours:
-// adding a screen changes no bar's slots (a bar shown for the first time takes its default slots,
-// as every screen edit does), and the Watch bar stays as it is. A watch with one graph keeps that
-// graph on every screen, so a screen there brings its rows alone.
+// forecast graph draws, as a template graph (graph-styles.js TEMPLATE GRAPHS: none of your six
+// until you edit it, and it goes with the screen): a card that picks its graph next (rolls) one of
+// yours or a template's at the length picked (screens-page.js: your graphs, then the templates,
+// wizard-forecast.js LOOKS, the Graphs tab's); a card of the 3-day and 5-day groups, and Daily
+// summary above the clock, its own (CARD GRAPHS). The bars it shows are yours: adding a screen
+// changes no bar's slots (a bar shown for the first time takes its default slots, as every screen
+// edit does), and the Watch bar stays as it is. A watch with one graph keeps that graph on every
+// screen, so a screen there brings its rows alone.
 //
-// WHAT A SCREEN SHOWS. A card shows its screen with your graph; the screen picked shows the graph
-// picked, with the legend of what its graphs draw (page/layout/screen-legend.js, read off the
-// picture's settings); a card's picture shows its calendar, which Dense names to a screen reader
-// too (cardSaid).
+// CARD GRAPHS (the owner's, 11 Dec). A card's own graph is its template (`look`: Clean or
+// Stripes) at its length (`len`: 24 hours, 3 or 5 days), with the kind's changes over it (`over`:
+// Stripes without clouds draws the rain chance alone as its stripe), its rain bars Multicolor where
+// the rain chance draws as a stripe and Solid elsewhere ("it should only be multi color when the
+// precipitation percentage is in a top or bottom stripe, so it doesnt clash with the color there.
+// otherwise solid is okay"), and its display values (`display`): Grid lines on, their values on
+// both sides, and High and low On graph on a 3-day graph, Off on the others (the owner's 3-day cards
+// under the graph and 5-day cards over it set them so; the group's other cards take its values). They
+// are written through one place, writeDisplay, into the template graph's values: the graph holds them
+// for now. Daily summary's Bold values is on with 3 days and off with 5 (the owner's 3-day and 5-day
+// cards), its Weather icons and Weekdays on.
+//
+// WHAT A SCREEN SHOWS. A card shows its screen with your graph, or its own (CARD GRAPHS), its name
+// over its template's (cardSub); the screen picked shows the graph picked, with the legend of what
+// its graphs draw (page/layout/screen-legend.js, read off the picture's settings); a card's picture
+// shows its calendar, which Dense names to a screen reader too (cardSaid).
 //
 // WHICH ONES A WATCH GETS. Only the ones it can draw (offered): Blank and the forecast screen on
-// every watch, Dense on one with the rain radar, Health and Health + forecast on a watch with
-// health, Rain radar and Radar + forecast on one with the rain radar; the templates on a watch with
-// graph styles (templates). aplite has no screens.
+// every watch, Dense and the Rain radar group on one with the rain radar, the Health group on one
+// with health, the cards with a graph of their own (the 3-day and 5-day groups, Daily summary above
+// the clock) on a known Pebble Time 2 alone (fail closed: an unknown watch may draw no Daily summary,
+// screens.js capable); the templates on a watch with graph styles (templates). aplite has no screens.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings-page
 // webview (scripts/build-config-page.js' APP_FILES, after screens.js and ahead of the modules that
 // bind window.ScreenPresets while their bodies run: screens-page.js and wizard-screens.js), which
-// has no require(). At load it reads the screens model (screens.js), ahead of it.
+// has no require(). At load it reads the screens model (screens.js), ahead of it; the graph modules
+// it reads for a card's graph (line-style.js, forecast-axis.js) and the looks (wizard-forecast.js)
+// load after it, so it reads them when asked.
 (function () {
     var node = typeof require !== 'undefined';
     // The rows' names (screens.js blockName).
     var M = node ? require('../../layout/domain/screens.js') : window.Screens;
+    // The env facts a card with a graph of its own needs (config-ui/lib/platform.js computeEnv):
+    // graph styles for its template graph and Daily summary, a Forecast length for its days.
+    var OWN_GRAPH = ['graphStyles', 'forecastSpan'];
+    // Its display values (CARD GRAPHS): Grid lines on, their values on both sides, High and low Off
+    // (GRID) or On graph (GRID_HIGH_LOW, on a 3-day graph).
+    var GRID = { gridLines: true, gridValues: 'both', highLow: 'off' };
+    var GRID_HIGH_LOW = { gridLines: true, gridValues: 'both', highLow: 'graph' };
+    // Stripes without the clouds' stripe (the owner's, 11 Dec): the rain chance alone along the top.
+    var NO_CLOUDS = { secondaryLine: 'precip_prob', secondaryLineStyle: 'stripeTop', thirdLine: 'off' };
+    // What a screen of the forecast graph is called at a length (a card's screen; setup's second
+    // forecast screen: wizard-screens.js forecastName).
+    var SCREEN_NAMES = { '24': '24 h forecast', '72': '3-day forecast', '120': '5-day forecast' };
     // In the order Add a screen lists them. `graph` is the graph the screen shows (screens.js
-    // kinds; none on Blank), `upper` the one over it on a screen of two graphs; `needs` names the
-    // env facts (config-ui/lib/platform.js computeEnv) the watch must have; `group` the heading it
-    // is listed under (GROUPS). `layouts`: its cards are its layouts, one per calendar (cards),
-    // named after it (cardName), so its calendar is picked on its card and the screen is named
-    // after its graph (screens-page.js); another kind's calendar is picked after its card.
+    // kinds; none on Blank); `upper` the one above the clock on a screen of two graphs, `under` the
+    // one under the clock; `daily` Daily summary's place (dailyListOf) with its `days`; `needs` names
+    // the env facts (config-ui/lib/platform.js computeEnv) the watch must have; `group` the heading
+    // it is listed under (GROUPS). `layouts`: its cards are its layouts, one per calendar (cards; all
+    // of them, or its `cals`), named after it (cardName); another kind's calendar is picked after its
+    // card. A card with a `look` brings its own graph (CARD GRAPHS) at `len`, with `over` and
+    // `display`, named `sub` or after its template under its name (cardSub); the others pick the
+    // graph next (rolls). `screen` is the name the screen takes (screens-page.js screenName).
     var KINDS = [
         { id: 'blank', name: 'Blank', graph: '', needs: [], group: 'start' },
-        { id: 'forecast', name: 'Forecast', graph: 'fc', needs: [], group: 'fc', layouts: true },
-        { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'more' },
-        { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'more' },
-        { id: 'healthfc', name: 'Health + forecast', graph: 'fc', upper: 'health', needs: ['health'], group: 'more' },
-        { id: 'radarfc', name: 'Radar + forecast', graph: 'fc', upper: 'radar', needs: ['radar'], group: 'more' }
+        { id: 'forecast', name: 'Forecast', graph: 'fc', needs: [], group: 'day', layouts: true },
+        { id: 'dayTop', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '5', needs: ['graphStyles'],
+            group: 'day', look: 'clean', len: '24', display: GRID, screen: SCREEN_NAMES['24'] },
+        { id: 'days3Under', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3', needs: OWN_GRAPH,
+            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+        { id: 'days3UnderStripes', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
+            needs: OWN_GRAPH, group: 'days3', look: 'stripes', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+        { id: 'days3Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '3', needs: OWN_GRAPH,
+            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+        { id: 'days3Cal', name: '3-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days3', layouts: true,
+            cals: ['2', '3'], look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+        { id: 'days5Over', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
+            group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+        { id: 'days5OverStripes', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
+            needs: OWN_GRAPH, group: 'days5', look: 'stripes', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+        { id: 'days5OverRain', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
+            group: 'days5', look: 'stripes', over: NO_CLOUDS, sub: 'Stripes without clouds', len: '120', display: GRID,
+            screen: SCREEN_NAMES['120'] },
+        { id: 'days5Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '5', needs: OWN_GRAPH,
+            group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+        { id: 'days5Cal', name: '5-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days5', layouts: true,
+            cals: ['2', '3'], look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+        { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', under: 'radar', needs: ['radar'], group: 'radar',
+            screen: 'Radar + forecast' },
+        { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', upper: 'radar', needs: ['radar'], group: 'radar',
+            screen: 'Radar + forecast' },
+        { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar' },
+        { id: 'healthUnder', name: 'Health graph under the clock', graph: 'fc', under: 'health', needs: ['health'],
+            group: 'health', screen: 'Health + forecast' },
+        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', upper: 'health', needs: ['health'],
+            group: 'health', screen: 'Health + forecast' },
+        { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health' }
     ];
-    // Add a screen's headings, in order, each over the cards of its group: Blank under none, the
-    // forecast screen's layouts, then the other graphs' screens.
-    var GROUPS = [{ id: 'start', name: '' }, { id: 'fc', name: 'With a forecast graph' }, { id: 'more', name: 'Other screens' }];
+    // Add a screen's headings, in order, each over the cards of its group: Blank under none, then
+    // the graphs' (THE GROUPS).
+    var GROUPS = [{ id: 'start', name: '' }, { id: 'day', name: '24-hour forecast' }, { id: 'days3', name: '3-day forecast' },
+        { id: 'days5', name: '5-day forecast' }, { id: 'radar', name: 'Rain radar' }, { id: 'health', name: 'Health' }];
     // Each graph's bar, the row over it.
     var BAR_OF = { fc: 'fcbar', health: 'healthbar', radar: 'radarbar' };
-    // An upper graph's rows, on a screen of two graphs: three, the forecast filling the rest under
-    // its bar on every watch (the fit test).
+    // A second graph's rows: three above the clock, two under it, the forecast filling the rest
+    // under it on every watch (the fit test).
     var UPPER_SIZE = '3';
+    var UNDER_SIZE = '2';
+    // Where Daily summary goes beside a days graph: under a 3-day one, over a 5-day one (the
+    // owner's cards, 11 Dec), and setup's Daily summary layout with it.
+    var NEAR = { '3': 'under', '5': 'over' };
     // A screen's calendars, in the order Add a screen shows them: [name, rows] ('' for none, DENSE
     // for the compact one with the radar bar under it): the forecast screen's cards, by their names
     // (LAYOUT_NAME, Dense's said in full to a screen reader: cardSaid), Health's and Rain radar's
@@ -76,16 +152,21 @@
     var LAYOUT_NAME = { '': 'No calendar', '2': 'Compact calendar', '3': 'Full calendar', dense: 'Dense' };
     // A screen with nothing but the Watch bar and the clock: Blank.
     var BLANK = [{ k: 'strip' }, { k: 'clock' }];
+    // The rain bars' colours (resolve-ink.js): Multicolor, and Solid.
+    var MULTICOLOR = 'multicolor';
+    var SOLID = 'white';
 
     /**
      * Whether a watch can draw a kind: it has every fact the kind needs. An unknown watch (no env)
-     * is capable, as the page reads one everywhere.
+     * is capable, as the page reads one everywhere, of all but a card with a graph of its own (a
+     * `look`), which only a known Pebble Time 2 draws.
      * @param {Object} kind A KINDS entry.
      * @param {?Object} env Platform env.
      * @returns {boolean}
      */
     function drawable(kind, env) {
-        return !env || kind.needs.every(function (fact) { return Boolean(env[fact]); });
+        if (!env) { return !kind.look; }
+        return kind.needs.every(function (fact) { return Boolean(env[fact]); });
     }
 
     /**
@@ -112,7 +193,8 @@
      * @param {string} graph The graph it shows: 'fc' | 'health' | 'radar'.
      * @param {string} cal Its calendar's rows: '' (none), '2' or '3', or DENSE; none under an upper
      *   graph.
-     * @param {string} [upper] The graph over it, on a screen of two graphs: 'health' | 'radar'.
+     * @param {string} [upper] The graph above the clock, on a screen of two graphs: 'health' |
+     *   'radar'.
      * @returns {Array<Object>} a new list
      */
     function listOf(graph, cal, upper) {
@@ -131,35 +213,58 @@
     }
 
     /**
-     * A kind's screen with a calendar (listOf): its upper graph, if it has one, in the
-     * calendar's seat; Blank's Watch bar and clock.
+     * A forecast screen with Daily summary (A SCREEN'S ROWS): above the clock ('top', in the
+     * calendar's seat), over the graph ('over': between the clock and the graph, the Forecast bar
+     * at the bottom) or under it ('under'), its Bold values on with 3 days and off with 5, its
+     * Weather icons and Weekdays on (CARD GRAPHS).
+     * @param {string} place 'top' | 'over' | 'under'.
+     * @param {string} days Its days: '3' | '5'.
+     * @returns {Array<Object>} a new list
+     */
+    function dailyListOf(place, days) {
+        var daily = { k: 'daily', days: days === '3' ? '3' : '5', icons: true, wd: true, bold: days === '3' };
+        var fc = { k: 'fc', size: 'fill' };
+        if (place === 'top') { return [{ k: 'strip' }, daily, { k: 'clock' }, { k: BAR_OF.fc }, fc]; }
+        if (place === 'over') { return [{ k: 'strip' }, { k: 'clock' }, daily, fc, { k: BAR_OF.fc }]; }
+        return [{ k: 'strip' }, { k: 'clock' }, { k: BAR_OF.fc }, fc, daily];
+    }
+
+    /**
+     * A kind's screen with a calendar (A SCREEN'S ROWS): Daily summary's where it has one, its
+     * second graph under or above the clock where it has one (no calendar then), else its graph
+     * on the calendar; Blank's Watch bar and clock.
      * @param {Object} kind A KINDS entry.
      * @param {string} cal Its calendar's rows: '' | '2' | '3' | DENSE.
      * @returns {Array<Object>} a new list
      */
     function screenOf(kind, cal) {
         if (!kind.graph) { return M.copy(BLANK); }
+        if (kind.daily) { return dailyListOf(kind.daily, kind.days); }
+        if (kind.under) {
+            return [{ k: 'strip' }, { k: 'clock' }, { k: BAR_OF.fc }, { k: kind.under, size: UNDER_SIZE }, { k: 'fc', size: 'fill' }];
+        }
         return listOf(kind.graph, kind.upper ? '' : cal, kind.upper);
     }
 
     /**
      * The calendars a kind can have: every one, Dense only on a watch with the rain radar (an
-     * unknown one too); none on Blank, nor on a screen of two graphs (its upper graph has the
-     * calendar's seat).
+     * unknown one too), a kind's `cals` alone where it names them; none on Blank, nor on a screen
+     * of two graphs (its second graph or Daily summary has the calendar's seat, or the room).
      * @param {Object} kind A KINDS entry.
      * @param {?Object} [env] Platform env.
      * @returns {Array<Array<string>>} [name, rows] pairs
      */
     function calendars(kind, env) {
-        if (!kind.graph || kind.upper) { return []; }
+        if (!kind.graph || kind.upper || kind.under || kind.daily) { return []; }
+        if (kind.cals) { return CALENDARS.filter(function (c) { return kind.cals.indexOf(c[1]) !== -1; }); }
         return !env || env.radar ? CALENDARS : CALENDARS.filter(function (c) { return c[1] !== DENSE; });
     }
 
     /**
-     * Add a screen's cards on this watch, in its order: each kind it can draw (offered), the
-     * forecast screen once per calendar it can have (None, Compact, Full and Dense in turn: the
-     * owner's, 2026-11-10, the layout first, its graph after it), the others once (Health's and
-     * Rain radar's calendar is picked after them, from None).
+     * Add a screen's cards on this watch, in its order: each kind it can draw (offered), a kind
+     * with `layouts` once per calendar it can have (the forecast screen on None, Compact, Full and
+     * Dense in turn: the owner's, 2026-11-10, the layout first, its graph after it), the others once
+     * (Health's and Rain radar's calendar is picked after them, from None).
      * @param {?Object} env Platform env.
      * @returns {Array<{kind: Object, cal: string}>} cal: '' | '2' | '3' | DENSE
      */
@@ -184,6 +289,18 @@
     }
 
     /**
+     * The line under a card's name: the graph it brings (CARD GRAPHS), by its `sub` or its
+     * template's name ("Clean"); '' for a card that picks its graph next, or none.
+     * @param {Object} kind A KINDS entry.
+     * @returns {string}
+     */
+    function cardSub(kind) {
+        if (kind.sub || !kind.look) { return kind.sub || ''; }
+        var look = looks().lookOf(kind.look);
+        return look ? look.label : '';
+    }
+
+    /**
      * What a screen reader hears after a card's name, which leaves it out: Dense's calendar, the
      * compact one with the radar bar; '' for every other card.
      * @param {Object} kind A KINDS entry.
@@ -198,11 +315,22 @@
      * Whether a kind's screen shows the rain radar, its graph or, Dense, its bar (adding it turns
      * the radar on).
      * @param {Object} kind A KINDS entry.
-     * @param {string} [cal] Its calendar: DENSE shows the radar bar.
+     * @param {string} [cal] Its calendar: DENSE shows the radar bar, on a kind that can have it.
      * @returns {boolean}
      */
     function showsRadar(kind, cal) {
-        return kind.graph === 'radar' || kind.upper === 'radar' || (calendars(kind).length > 0 && cal === DENSE);
+        return kind.graph === 'radar' || kind.upper === 'radar' || kind.under === 'radar'
+            || (cal === DENSE && calendars(kind).some(function (c) { return c[1] === DENSE; }));
+    }
+
+    /**
+     * Whether a kind's screen picks its forecast graph after its card (the roll: one of yours or a
+     * template), where it has one and brings none of its own (CARD GRAPHS).
+     * @param {Object} kind A KINDS entry.
+     * @returns {boolean}
+     */
+    function rolls(kind) {
+        return kind.graph === 'fc' && !kind.look;
     }
 
     /**
@@ -216,20 +344,40 @@
     }
 
     /**
+     * A screen's rows by kind and size: its calendar left out, or kept (its rows then).
+     * @param {Array<Object>} l A screen.
+     * @param {boolean} [cal] Keep the calendar.
+     * @returns {string}
+     */
+    function bare(l, cal) {
+        return l.filter(function (x) { return cal || x.k !== 'cal'; })
+            .map(function (x) { return x.k + ':' + (x.size || x.rows || ''); }).join('|');
+    }
+
+    /**
      * The graph a screen of these kinds shows, read off its rows (its calendar and its graph's
      * style aside): '' for a screen of the user's own.
      * @param {?Array<Object>} list A screen.
      * @returns {string} 'fc' | 'health' | 'radar' | ''
      */
     function graphOf(list) {
-        /** @param {Array<Object>} l @returns {string} each row's kind and size, the calendar left out */
-        function bare(l) {
-            return l.filter(function (x) { return x.k !== 'cal'; })
-                .map(function (x) { return x.k + ':' + (x.size || ''); }).join('|');
-        }
         var seen = bare(list || []);
         for (var graph in BAR_OF) {
             if (Object.prototype.hasOwnProperty.call(BAR_OF, graph) && bare(listOf(graph, '')) === seen) { return graph; }
+        }
+        return '';
+    }
+
+    /**
+     * Daily summary's place on a screen of dailyListOf, read off its rows (its days, its graph and
+     * Daily summary's look aside): '' for any other screen.
+     * @param {?Array<Object>} list A screen.
+     * @returns {string} 'top' | 'over' | 'under' | ''
+     */
+    function placeOf(list) {
+        var seen = bare(list || [], true), places = ['top', 'over', 'under'];
+        for (var i = 0; i < places.length; i += 1) {
+            if (bare(dailyListOf(places[i], '5'), true) === seen) { return places[i]; }
         }
         return '';
     }
@@ -241,6 +389,72 @@
      */
     function looks() {
         return node ? require('../settings/wizard/wizard-forecast.js') : window.WizardForecast;
+    }
+
+    /**
+     * The forecast lines' readings (forecast-graphs/domain/line-style.js), read when asked: it
+     * loads after this file in the page.
+     * @returns {Object}
+     */
+    function lineStyle() {
+        return node ? require('../../forecast-graphs/domain/line-style.js') : window.LineStyle;
+    }
+
+    /**
+     * The graph's axis settings (forecast-graphs/domain/forecast-axis.js), read when asked: it loads
+     * after this file in the page.
+     * @returns {Object}
+     */
+    function forecastAxis() {
+        return node ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
+    }
+
+    /**
+     * Whether a graph draws the rain chance as a stripe, along the top or the bottom: the line that
+     * draws it (line-style.js effectiveLineMetric) in a stripe's style.
+     * @param {Object} values A graph's settings.
+     * @returns {boolean}
+     */
+    function rainInStripe(values) {
+        var LS = lineStyle();
+        return LS.FORECAST_LINES.some(function (line) {
+            return LS.effectiveLineMetric(values, line.key) === 'precip_prob' && LS.isStripeStyle(values, line.styleKey);
+        });
+    }
+
+    /**
+     * A card's display values (CARD GRAPHS): Grid lines, Grid line values and High and low
+     * (forecast-axis.js KEYS), every card's through this one place. They go into its template
+     * graph's values for now, the graph's own; `fc` is the screen's forecast graph row, the
+     * screen's own place for them. Mutates values.
+     * @param {Object} values The template graph's values.
+     * @param {Object} fc The screen's forecast graph row (screens.js 'fc').
+     * @param {{gridLines: boolean, gridValues: string, highLow: string}} display The card's.
+     * @returns {void}
+     */
+    function writeDisplay(values, fc, display) {
+        var keys = forecastAxis().KEYS;
+        values[keys.gridLines] = display.gridLines;
+        values[keys.gridValues] = display.gridValues;
+        values[keys.numbers] = display.highLow;
+    }
+
+    /**
+     * The graph a card brings (CARD GRAPHS), from its template's values at its length
+     * (graph-styles-page.js templateGraph): the kind's changes over them (`over`), the rain bars
+     * Multicolor where the rain chance draws as a stripe and Solid elsewhere, and its display
+     * values (writeDisplay). A kind without a `look` leaves them as they are. Mutates values.
+     * @param {Object} kind A KINDS entry.
+     * @param {Object} values The template graph's values.
+     * @param {Object} fc The screen's forecast graph row.
+     * @returns {Object} values
+     */
+    function cardGraph(kind, values, fc) {
+        if (!kind.look) { return values; }
+        Object.assign(values, kind.over || {});
+        values.rainBarColor = rainInStripe(values) ? MULTICOLOR : SOLID;
+        writeDisplay(values, fc, kind.display);
+        return values;
     }
 
     /**
@@ -284,18 +498,26 @@
         CALENDARS: CALENDARS,
         DENSE: DENSE,
         BLANK: BLANK,
+        NEAR: NEAR,
+        SCREEN_NAMES: SCREEN_NAMES,
         drawable: drawable,
         offered: offered,
         byId: byId,
         listOf: listOf,
+        dailyListOf: dailyListOf,
         screenOf: screenOf,
         calendars: calendars,
         cards: cards,
         cardName: cardName,
+        cardSub: cardSub,
         cardSaid: cardSaid,
         showsRadar: showsRadar,
+        rolls: rolls,
         calOf: calOf,
         graphOf: graphOf,
+        placeOf: placeOf,
+        writeDisplay: writeDisplay,
+        cardGraph: cardGraph,
         templates: templates,
         template: template,
         spanOptions: spanOptions
