@@ -122,9 +122,10 @@ var DAILY_JOIN_NONE = 0, DAILY_JOIN_OVER = 1, DAILY_JOIN_UNDER = 2;
 var DAILY_LOOK_DAYS = 0x07, DAILY_LOOK_ICONS = 0x08, DAILY_LOOK_SMALL = 0x10;
 var DAILY_LOOK_STACKED = 0x20, DAILY_LOOK_NO_WD = 0x40, DAILY_LOOK_BESIDE = 0x80, DAILY_LOOK_BOLD = 0x100;
 var DAILY_LOOK_DEFAULT = 5 | DAILY_LOOK_ICONS;
-// Its rows (daily_summary.h): the pad over and under it, a Gothic 24 line's cap, the rows between
-// two parts, the icon at 17 or 15 px, and right under a forecast graph the rows between the two.
-var DAILY_PX = { pad: 2, cap: 14, gap: 3, icon: 17, iconSmall: 15, graphGap: 4 };
+// Its rows (daily_summary.h): the pad over and under it, the rows between two parts, the icon at 17
+// or 15 px, right under a forecast graph the rows between the two, and the fonts a line's cap is
+// measured in (daily_summary.h THE FONT, dailyCapH): Gothic 24 at 3 days, Gothic 18 at 5.
+var DAILY_PX = { pad: 2, gap: 3, icon: 17, iconSmall: 15, graphGap: 4, font: 24, font5: 18 };
 // Its settings (layout/domain/daily-summary.js reads them through these): for each screen, how many
 // of its rows stand above it, the Watch bar aside, viewDaily<i> ('none', '0' to '5'; 'clock',
 // 'over' and 'under', the places of the first dev builds, still read), its days, viewDailyDays<i>
@@ -186,14 +187,26 @@ function dailyLookOf(S, i) {
 }
 
 /**
+ * The rows a Daily summary line's cap takes in its look's font (daily_summary.h daily_look_cap;
+ * status_metrics.h status_cap_h): Gothic 24's 14 at 3 days, Gothic 18's 11 at 5.
+ * @param {number} look DAILY_LOOK_* bits
+ * @returns {number} px
+ */
+function dailyCapH(look) {
+  var fontH = (look & DAILY_LOOK_DAYS) === 3 ? DAILY_PX.font : DAILY_PX.font5;
+  return Math.floor(fontH / 2) + 2;
+}
+
+/**
  * The rows a Daily summary look draws (daily_summary.h daily_look_h): its pads, the weekday's
  * line, and the icon over the numbers, or beside them (3 days with the icons, or BESIDE).
  * @param {number} look DAILY_LOOK_* bits
  * @returns {number} px
  */
 function dailyRowsH(look) {
-  var wdH = (look & DAILY_LOOK_NO_WD) ? 0 : DAILY_PX.cap + DAILY_PX.gap;
-  var numH = (look & DAILY_LOOK_STACKED) ? 2 * DAILY_PX.cap + DAILY_PX.gap : DAILY_PX.cap;
+  var cap = dailyCapH(look);
+  var wdH = (look & DAILY_LOOK_NO_WD) ? 0 : cap + DAILY_PX.gap;
+  var numH = (look & DAILY_LOOK_STACKED) ? 2 * cap + DAILY_PX.gap : cap;
   var iconPx = !(look & DAILY_LOOK_ICONS) ? 0 : (look & DAILY_LOOK_SMALL) ? DAILY_PX.iconSmall : DAILY_PX.icon;
   var side = iconPx > 0 && ((look & DAILY_LOOK_DAYS) === 3 || Boolean(look & DAILY_LOOK_BESIDE));
   var under = side ? Math.max(iconPx, numH) : (iconPx ? iconPx + DAILY_PX.gap : 0) + numH;

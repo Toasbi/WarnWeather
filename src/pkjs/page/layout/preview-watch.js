@@ -739,8 +739,9 @@
      * daily_summary_layer.c): how it meets the forecast graph (view-cycle.js dailyJoin), the days
      * of the graph it joins (0 for an hourly graph or none: it stands alone, in its own columns),
      * the sample's days it shows (forecast-sample.js days: from today, so none is past and day i
-     * stands in column i) with their texts and what they measure in Gothic 24 (bold with the
-     * screen's Bold values: daily-summary-look.js bold), a negative number's minus apart (its
+     * stands in column i) with their texts and what they measure in the look's font
+     * (daily-summary-look.js fontH: Gothic 24 at 3 days, Gothic 18 at 5; bold with the screen's
+     * Bold values: daily-summary-look.js bold), a negative number's minus apart (its
      * digits stand over the other number's: daily_summary.h THE DIGITS), and their icons at 17, 15
      * and 13 px, and the look they fit in (daily-summary-look.js fit, over the screen's width: its
      * gap with it), and whether the days graph it joins keeps its ticks alone (daily-summary-look.js
@@ -758,14 +759,14 @@
         if (!spec.daily) { return null; }
         var set = VC.dailyLook(spec), days = DSL.days(set), join = VC.dailyJoin(spec);
         var graphDays = join !== DSL.JOIN.NONE ? spanHours.storedDays(graphS, env) : 0;
-        var bold = DSL.bold(set), minus = WT.width(DSL.FONT_H, bold, '-');
+        var bold = DSL.bold(set), fh = DSL.fontH(set), minus = WT.width(fh, bold, '-');
         var shown = forecastSample.days(days, S.temperatureUnits, now).daily.slice(0, days).map(function (d) {
             var key = PixelIcon.keyOfIcon(COND_SUN + d.cond);
             var big = PixelIcon.forBox(key, 'emery', DSL.ICON_PX), small = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALL_PX);
             var smallest = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALLEST_PX);
             var t = { wd: d.weekday, hi: String(d.high), lo: String(d.low) };
-            return { t: t, big: big, small: small, smallest: smallest, w: { wd: WT.width(DSL.FONT_H, bold, t.wd),
-                hi: WT.width(DSL.FONT_H, bold, t.hi), bar: WT.width(DSL.FONT_H, bold, '|'), lo: WT.width(DSL.FONT_H, bold, t.lo),
+            return { t: t, big: big, small: small, smallest: smallest, w: { wd: WT.width(fh, bold, t.wd),
+                hi: WT.width(fh, bold, t.hi), bar: WT.width(fh, bold, '|'), lo: WT.width(fh, bold, t.lo),
                 icon: big ? big.w : 0, iconSmall: small ? small.w : 0, iconSmallest: smallest ? smallest.w : 0,
                 hiMinus: t.hi.charAt(0) === '-' ? minus : 0, loMinus: t.lo.charAt(0) === '-' ? minus : 0 } };
         });
@@ -782,9 +783,10 @@
      * in from its content; then each day in its column (daily-summary-look.js colW, x and rows):
      * the weekday and the high in the ink, the '|' and the low LightGray, black on a light theme
      * (daily_summary_layer.h daily_summary_low_color; the owner, 11 Dec: "black it is then") and
-     * the ink on a black-and-white one, each line's cap on its row, and its weather icon, the
-     * watch's own drawing in the box the day takes (daily-summary-look.js x: a box smaller where it
-     * doesn't fit beside its numbers), centred on the look's icon row.
+     * the ink on a black-and-white one, each line in the look's font (daily-summary-look.js fontH)
+     * with its cap on its row, and its weather icon, the watch's own drawing in the box the day
+     * takes (daily-summary-look.js x: a box smaller where it doesn't fit beside its numbers),
+     * centred on the look's icon row.
      * @param {!Object} dp Daily summary on the view (dailyOf).
      * @param {{x: number, y: number, w: number, h: number}} box Its band.
      * @param {{fg: string, color: boolean, light: boolean, dayLine: string}} cx Draw context.
@@ -801,10 +803,11 @@
                 + '" fill="' + (cx.color ? cx.dayLine : grey) + '"></rect>';
         }
         var rows = DSL.rows(look), ip = DSL.iconPx(look), top = box.y + lead;
+        var fh = DSL.fontH(look), inkTop = DSL.inkTop(look);
         var low = cx.color && !cx.light ? '#AAAAAA' : cx.fg;
         /** @param {string} t @param {number} x @param {number} row @param {string} fill @returns {string} */
         function line(t, x, row, fill) {
-            return WT.line(DSL.FONT_H, dp.bold, box.x + x, top + row - DSL.INK_TOP, fill, t);
+            return WT.line(fh, dp.bold, box.x + x, top + row - inkTop, fill, t);
         }
         dp.shown.forEach(function (d, col) {
             var x = DSL.x(d.w, look, col * cw, cw);

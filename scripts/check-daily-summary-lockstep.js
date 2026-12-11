@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Lockstep between the watch's Daily summary rules and the settings page's mirror. Reads the lines
 // test/c/daily_summary_dump.c prints (src/c/appendix/daily_summary.h's results: every look's rows,
-// heights, gap, bold and the look it starts at, the columns, each day's parts across and its icon's
+// heights, gap, bold, the look it starts at and its font (THE FONT: Gothic 24 at 3 days, Gothic 18
+// at 5) with its cap and the rows over it, the columns, each day's parts across and its icon's
 // box, the fit, its gap and each day's icon box in it, the days past,
 // the columns days stand in, each screen's place and look in the setting, when the graph beside it
 // keeps its ticks alone (from the screen's look and the fitted one), its 15 px icons beside a short
@@ -39,12 +40,12 @@ const CONST = [['LOOK.DAYS', L.DAYS], ['LOOK.ICONS', L.ICONS], ['LOOK.SET', L.SE
   ['LOOK.GAP', L.GAP], ['GAP_SHIFT', look.GAP_SHIFT], ['GAP_MAX', look.GAP_MAX], ['WIRE.BITS', W.BITS],
   ['WIRE.PLACE', W.PLACE], ['WIRE.THREE_DAYS', W.THREE_DAYS], ['WIRE.ICONS_OFF', W.ICONS_OFF],
   ['WIRE.WD_OFF', W.WD_OFF], ['WIRE.BOLD', W.BOLD], ['WIRE.MASK', W.MASK], ['JOIN.NONE', J.NONE],
-  ['JOIN.OVER', J.OVER], ['JOIN.UNDER', J.UNDER], ['FONT_H', look.FONT_H], ['PAD', look.PAD], ['GAP', look.GAP], ['ICON_GAP', look.ICON_GAP],
+  ['JOIN.OVER', J.OVER], ['JOIN.UNDER', J.UNDER], ['FONT_H', look.FONT_H], ['FONT_H_5DAYS', look.FONT_H_5DAYS],
+  ['PAD', look.PAD], ['GAP', look.GAP], ['ICON_GAP', look.ICON_GAP],
   ['ICON_PX', look.ICON_PX], ['ICON_SMALL_PX', look.ICON_SMALL_PX], ['ICON_SMALLEST_PX', look.ICON_SMALLEST_PX],
   ['ICON_STEP', look.ICON_STEP], ['FIT_PAD', look.FIT_PAD],
   ['GRAPH_GAP', look.GRAPH_GAP], ['GRAPH_FOOT', look.GRAPH_FOOT], ['GRAPH_TICKS', look.GRAPH_TICKS],
-  ['PLOT_MIN', look.PLOT_MIN], ['DAY_S', look.DAY_S], ['NOON_S', look.NOON_S], ['CAP', look.CAP],
-  ['INK_TOP', look.INK_TOP]];
+  ['PLOT_MIN', look.PLOT_MIN], ['DAY_S', look.DAY_S], ['NOON_S', look.NOON_S]];
 const head = lines.shift().split(' ');
 if (head[0] !== 'CONST' || head.length !== CONST.length + 1) {
   console.log('Daily summary lockstep: the dump has no CONST header');
@@ -117,7 +118,8 @@ function lineOf(kind, a) {
     if (vc.dailySummaryH(k) !== look.height(k)) { fail('view-cycle.js dailySummaryH(' + k + ') is ' + vc.dailySummaryH(k)); }
     return out + ' ' + [look.days(k), look.side(k) ? 1 : 0, look.iconPx(k), look.wdH(k), look.numH(k),
       look.lookH(k), look.height(k), look.gap(k), look.iconGap(k), look.gapped(k) ? 1 : 0, look.tall(k),
-      look.first(k), look.bold(k) ? 1 : 0, r.wd, r.icon, r.hi, r.lo].join(' ');
+      look.first(k), look.bold(k) ? 1 : 0, r.wd, r.icon, r.hi, r.lo, look.fontH(k), look.cap(k),
+      look.inkTop(k)].join(' ');
   }
   if (kind === 'C') { return out + ' ' + look.colW(a[0], a[1], a[2]); }
   if (kind === 'X') {

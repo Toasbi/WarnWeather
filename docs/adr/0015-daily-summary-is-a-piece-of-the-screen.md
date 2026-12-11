@@ -133,19 +133,19 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   calendar or a 1-row one counts its rows over the clock as 2 (`layout.c` `status_tier_for`,
   `view-cycle.js` `rowTier`): its one bar under the clock takes the compact 20 px pitch in place
   of the 30 px row, and a pair of bars squeezes as beside a 2-row calendar. A screen without Daily
-  summary keeps its sizes. So Clock, Forecast bar, 5 days and a forecast graph fit, with 5 px
+  summary keeps its sizes. So Clock, Forecast bar, 5 days and a forecast graph fit, with 11 px
   to spare (60 px of room); Calendar (2 rows), Clock, Forecast bar and a forecast graph leave
   21 px, room for 3 days without their weekdays only, so Daily summary's chip takes the
   Calendar's place there (The settings).
 - The fit check counts the look the screen sets (`daily_summary.h` `daily_wire_look`,
-  `view-cycle.js` `dailyLookOf`): at 5 days 55 px with the icons and the weekdays, 35 without the
-  icons, 38 without the weekdays, 18 with neither; at 3 days 38, 35, 21 and 18. With Bold values
-  and the icons it counts room for the icon beside its high over its low too (`daily_summary_h`,
-  What it draws): 52 px with the weekdays, 35 without, so 3 days count 52 and 35, which they draw
-  every day, and 5 days stay at 55 and 38. The watch never draws taller than that. On the common
-  screen 5 days and 3 days fit bold; with a second bar 3 days fit regular (38 px) and not bold
-  (52), and beside the 2-row calendar's 21 px 3 days without their weekdays fit regular, or bold
-  without the icons.
+  `view-cycle.js` `dailyLookOf`): at 5 days 49 px with the icons and the weekdays, 29 without the
+  icons, 35 without the weekdays, 15 with neither; at 3 days 38, 35, 21 and 18. With Bold values and
+  the icons it counts room for the icon beside its high over its low too (`daily_summary_h`, What it
+  draws): at 3 days 52 px with the weekdays and 35 without, which they draw every day, so 3 days
+  count 52 and 35; at 5 days 43 and 29, so 5 days stay at 49 and 35. The watch never draws taller
+  than that. On the common screen 5 days and 3 days fit bold; with a second bar 3 days fit regular
+  (38 px) and not bold (52), and beside the 2-row calendar's 21 px 3 days without their weekdays fit
+  regular, or bold without the icons.
 
 ### Its columns
 
@@ -162,7 +162,8 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   icon's middle row, the two centered in the column as one (the owner, 7 Dec); with Bold values
   the icon beside its high over its low, every day (below). Weather icons off: the weekday over
   the high|low. Weekdays off: the rest as it is, without the weekday's row.
-  Gothic 24 (the owner, 7 Dec: "a step bigger would be good"); the weekday and the high in the
+  Gothic 24 at 3 days (the owner, 7 Dec: "a step bigger would be good"), Gothic 18 at 5, a notch
+  smaller (Amendment, 2026-12-11; `daily_summary.h` THE FONT); the weekday and the high in the
   text color, the '|' and the low light gray, and black on a light theme (the owner, 11 Dec,
   Context: dark gray, the darkest grey, wasn't dark enough there; `daily_summary_layer.h`
   `daily_summary_low_color`), the lines between the days in the graph style's midnight-line color.
@@ -180,44 +181,48 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   down the fallback order (below). Three °F days in a 3-day graph's columns, regular: 45|37 by the
   sun at 17 px, 43|30 by the cloud and 41|33 by the partly cloudy icon at 13; with every icon at 15
   px the cloud was 3 px short and the band dropped its icons.
-- Bold values, the screen's, prints the weekday, the high and the low in Gothic 24 Bold, at 3
-  days and at 5, in every look the fit takes (`daily_summary_bold`, read from the screen's look
-  before the fit: the fitted look keeps no Bold bit). The 3-day summaries print bold as they did
-  for a switch that was on; at 5 days the first version kept the numbers regular, which the owner
-  found harder to read (Context).
+- Bold values, the screen's, prints the weekday, the high and the low in the bold of the look's
+  font, Gothic 24 Bold at 3 days and Gothic 18 Bold at 5, in every look the fit takes
+  (`daily_summary_bold`, read from the screen's look before the fit: the fitted look keeps no Bold
+  bit). The 3-day summaries print bold as they did for a switch that was on; at 5 days the first
+  version kept the numbers regular, which the owner found harder to read (Context).
 - Measured in the watch's fonts (`watch-fonts.generated.js`, read out of the firmware): Gothic 24
   draws a digit 9 px across, '|' 3 px and '-' 6 px; Gothic 24 Bold a digit 10 px (8 of ink, 1 px
-  either side), '|' 4 px and '-' 6 px. The watch measures a number's minus apart from its digits
+  either side), '|' 4 px and '-' 6 px; Gothic 18 a digit 7 px, '|' 3 px and '-' 6 px; Gothic 18 Bold
+  a digit 8 px, '|' 4 px and '-' 7 px. The watch measures a number's minus apart from its digits
   (`daily_summary_layer.c` `measure`: `DailyWidths` `hi_minus` and `lo_minus`, 0 for none), and the
-  settings page's picture the same (`preview-watch.js` `dailyOf`). So 45|37 is 39 px regular and 44
-  bold, 12|6 30 and 34, a bold two-digit number 20. A day fits while it leaves its column 1 px: a
-  5-day column is 40 px (39 for the day), a 3-day one 66 (65), or 64 (63) in a 3-day graph's
-  columns. At 5 days 45|37 fits regular and not bold. At 3 days a day beside its icon needs the
-  icon, 4 px and its pair: 45|37 beside the cloud, 26 + 4 + 39 = 69 px at 17 px, 66 at 15 and 63
-  at 13. The icons' widths at 17, 15 and 13 px: sun 19, 16 and 15, moon 15, 15 and 11, partly cloudy
-  23, 23 and 17, partly cloudy at night 23, 17 and 16, cloud 26, 23 and 20, fog and haze 19, 17 and
-  15, drizzle 18, 18 and 15, rain 18, 16 and 14, sleet 20, 18 and 15, snow 19, 18 and 15, hail and
-  thunder 18, 16 and 14, wind 15, 13 and 11. `test/layout/domain/daily-summary-look.test.js` holds
-  the cases to the drawings: a new drawing changes them and this list together.
+  settings page's picture the same (`preview-watch.js` `dailyOf`). So at 3 days 45|37 is 39 px
+  regular and 44 bold, 12|6 30 and 34, a bold two-digit number 20; at 5 days 31 and 36, 24 and 28,
+  and 16. A day fits while it leaves its column 1 px: a 5-day column is 40 px (39 for the day), a
+  3-day one 66 (65), or 64 (63) in a 3-day graph's columns. At 5 days 45|37 fits regular and bold
+  (in Gothic 24 it fitted regular only). At 3 days a day beside its icon needs the icon, 4 px and
+  its pair: 45|37 beside the cloud, 26 + 4 + 39 = 69 px at 17 px, 66 at 15 and 63 at 13. The icons'
+  widths at 17, 15 and 13 px: sun 19, 16 and 15, moon 15, 15 and 11, partly cloudy 23, 23 and 17,
+  partly cloudy at night 23, 17 and 16, cloud 26, 23 and 20, fog and haze 19, 17 and 15, drizzle 18,
+  18 and 15, rain 18, 16 and 14, sleet 20, 18 and 15, snow 19, 18 and 15, hail and thunder 18, 16
+  and 14, wind 15, 13 and 11. `test/layout/domain/daily-summary-look.test.js` holds the cases to the
+  drawings: a new drawing changes them and this list together.
 - The icon beside its high over its low (`DAILY_LOOK_BESIDE` with `DAILY_LOOK_STACKED` at 5 days; at
   3 days the icon always stands beside the numbers): the weekday on top when on, under it the icon
   on the left and the high over the low on the right, the two centered in the column as one, each
-  number by its digits (below), the low in the low's color. The numbers take 31 rows (two caps of 14
-  and 3 between), the icon centered on them: 52 px with the weekdays, 35 without, at 3 days and
-  at 5. At 5 days a day needs its icon, the band's gap (below) and the wider number, a pixel more
-  where a minus hangs past the digits (below): bold two-digit numbers fit beside the 17 px icons up
-  to 19 px wide (the sun, fog, haze and snow with no gap; rain, drizzle, hail and thunder with 1 px;
-  the moon and wind with 2), beside every 15 px icon but the cloud and the partly cloudy one, 23 px
-  wide, and beside every 13 px icon but the cloud, 20 px (20 + 20 = 40 of 39). Each day takes the
-  largest box it fits with its digits aligned (Icons). At 3 days it stands 4 px from them, as beside
-  a high|low, and every icon fits at 17 px (26 + 4 + 20 = 50 px of 63; a bold -12, 26 px, 56; a bold
-  105, 30 px, 60), so a day's icon never steps down there. At 3 days with Bold values and the icons
-  it is the look, every day (the owner, 7 Dec, Context): never the one-line bold look, so the band
-  is 52 px tall every day (35 without the weekdays), the height its screen counts, and nothing
-  beside it moves when the numbers change. 3 days regular keep the one-line look, each day's icon in
-  its own box. It needs no smaller weekday (the owner's first ask, Context): with each high over its
-  low under the icon, 5 days were 72 px with the weekday in Gothic 24, 69 in Gothic 18 and 67 in
-  Gothic 14, of the common screen's 60.
+  number by its digits (below), the low in the low's color. The numbers take two caps and the 3 rows
+  between, 31 rows at 3 days (caps of 14) and 25 at 5 (caps of 11), the icon centered on them: 52 px
+  with the weekdays and 35 without at 3 days, 43 and 29 at 5. At 5 days a day needs its icon, the
+  band's gap (below) and the wider number's digits with the minus that hangs left of them (below);
+  in Gothic 18 only a pair past 39 px takes this look (bold -5|-12 is 42, 105|82 44; regular -12|-18
+  43): beside a bold -5 over -12 (a 16 px digit block, a 7 px minus) the moon and wind fit at 17 px,
+  the sun, rain, hail and thunder at 15, fog, haze, drizzle, sleet, snow and partly cloudy at night
+  at 13, and the cloud and the partly cloudy icon at none (20 + 23 = 43 and 17 + 23 = 40 of 39);
+  beside a bold 105 over 82 (24 px) the moon and wind at 17 and the rest at 13 but the cloud and
+  both partly cloudy icons. Each day takes the largest box it fits with its digits aligned (Icons).
+  At 3 days it stands 4 px from them, as beside a high|low, and every icon fits at 17 px (26 + 4 +
+  20 = 50 px of 63; a bold -12, 26 px, 56; a bold 105, 30 px, 60), so a day's icon never steps down
+  there. At 3 days with Bold values and the icons it is the look, every day (the owner, 7 Dec,
+  Context): never the one-line bold look, so the band is 52 px tall every day (35 without the
+  weekdays), the height its screen counts, and nothing beside it moves when the numbers change. 3
+  days regular keep the one-line look, each day's icon in its own box. It needs no smaller weekday
+  (the owner's first ask, Context): with each high over its low under the icon, 5 days were 72 px
+  with the weekday in Gothic 24, 69 in Gothic 18 and 67 in Gothic 14, of the common screen's 60.
 - The digits (the owner, 11 Dec, Context; `daily_summary.h` THE DIGITS): wherever a high stands over
   its low, at 3 days and at 5, regular and bold, °C and °F, each number stands by its digits, and a
   minus hangs to their left, outside them. 3 over -2 puts the 2 straight under the 3, and in 12 over
@@ -228,17 +233,22 @@ editor. Beside a days graph of as many days it takes the graph's columns.
     numbers were: wider than the wider number by a pixel only for a number over one with a digit
     fewer and a minus (12 over -1: the block 20 px bold, the -1's minus 1 px past it, 21 px), else
     as wide. A day whose digits don't align beside the icon in its box takes the next box down where
-    they do: at 5 days bold, the sun, fog, haze and snow (19 px wide at 17) beside a two-digit high
-    over a one-digit low below zero (12 over -1, 21 px) take their 15 px drawings; centered whole,
-    the two numbers took 20 px and those icons 17 px. Where no box aligns them, the day keeps the
-    box it took before and the number with the longest minus shifts right just as far as it must,
-    the other digits still on the block: a number a pixel off its digits' place, never a look
-    dropped for them. No high and low the wire carries (-128 to 127) comes to that beside any of the
-    watch's drawings; only widths the lockstep makes up do.
+    they do: at 5 days bold in Gothic 24, the sun, fog, haze and snow (19 px wide at 17) beside a
+    two-digit high over a one-digit low below zero (12 over -1, 21 px) took their 15 px drawings;
+    centered whole, the two numbers took 20 px and those icons 17 px. In Gothic 18 a bold 12|-1 (35
+    px) fits its line. Where no box aligns them, the day keeps the box it took before and the number
+    with the longest minus shifts right just as far as it must, the other digits still on the block:
+    a number a pixel off its digits' place, never a look dropped for them. Of the highs and lows the
+    wire carries (-128 to 127) only a day no weather has comes to that, a three-digit high over a
+    low below -9 at 5 days (100 over -10, 110 degrees apart: bold beside the sun, fog, haze,
+    drizzle, rain, sleet, snow, hail and thunder, regular beside the partly cloudy icon; in Gothic
+    24 none did); else only widths the lockstep makes up do.
   - Over the icon or without it (fallbacks 4 and 5, below), each number's digits stand centered in
     the column, its minus to their left. Where the minus would come within 1 px of the column's left
     edge, the number shifts right just enough, never past where it stood centered whole
-    (`daily_column_number_x`): only a bold number below -99 at 5 days, 2 px right of its place.
+    (`daily_column_number_x`): no number the wire carries comes to that (a bold -128 at 5 days, 31
+    px in Gothic 18 Bold, has its minus 1 px in; in Gothic 24 it shifted 2 px); only widths the
+    lockstep makes up do.
   - The looks the fit takes are the same as with each number centered whole, over every band the
     lockstep tries (43,920) and every day of -128 to 127 beside each drawing, so every height the
     screen counts is the same (`daily_summary_h`, `view-cycle.js` `dailySummaryH`), and nothing is
@@ -260,17 +270,17 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   2. The icon beside its high over its low.
   3. The icons off, the weekdays kept.
   4. Every day's high over its low in the weekday's row, the weekdays off, the icon kept: over it
-     at 5 days (55 px), beside it at 3 (35 px).
+     at 5 days (49 px), beside it at 3 (35 px).
   5. The icons off, each high over its low.
 
   The look in 2 keeps the weekdays, the icons and the bold numbers, so it stands before any look
   that drops the icons. With Bold values the screen counts room for it. A regular summary takes it
   only where it is no taller than the screen's look: at 5 days, where a high|low doesn't fit its
-  column (-10|-5 is 42 px) and every day's icon fits beside it, at 13 px where it must; never at 3
+  column (-12|-18 is 43 px) and every day's icon fits beside it, at 13 px where it must; never at 3
   days (52 px of 38). If none fits, the last of them no taller is drawn: a day may run past its
   column, never past the summary's height. The watch lays the band out at the height of the look
   the fit took (`main_window.c` fits before it lays out): 3 days bold with the icons take their
-  52 px (35) every day, and a 5-day band beside its high over its low leaves the rest of its 55 to
+  52 px (35) every day, and a 5-day band beside its high over its low leaves the rest of its 49 to
   a graph that fills it.
   `test/c/daily_summary_test.c` (`test_never_taller`) checks every look a screen sets against random
   widths, and `scripts/check-daily-summary-lockstep.js` holds the phone's looks and every fit to the
@@ -284,19 +294,19 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   and 66 px columns), where 18,449 had taken one before; so they are gone. A regular 3-day band
   that took the 15 px icons is 38 px again, the height its screen counts. `SMALL` stays for the
   short forecast graph (Icons).
-- So with two-digit numbers, 5 days bold take the icon beside them, each day's in the largest box it
-  fits: 17 px up to 19 px wide, sleet and partly cloudy at night at 15, partly cloudy at 13; a
-  cloudy day drops the band's weekdays (4: its 13 px drawing is 20 px wide). Under a two-digit high,
-  a one-digit low below zero (12 over -1: 21 px, its digits aligned) leaves the 17 px box to
-  drawings up to 18 px wide, and the sun, fog, haze and snow take 15 px too. 3 days bold always take
-  the icon beside its high over its low, every icon at 17 px. 3 days regular keep every two-digit
-  pair beside its icon, the widest a box smaller (45|37 beside the cloud at 13 px). Otherwise a band
-  falls back only for a number of three characters (-12, 105): at 3 days regular, a pair wider than
-  39 px (-5|-12 is 42, 105|82 48) beside an icon too wide even at 13 px drops the icons; at 5 days
-  the weekdays go where neither the pair under the icon (39 px) nor the wider number beside the 13
-  px drawing fits: bold, -12 (26 px) beside any icon but the moon and wind, and every three-digit
-  number; regular, a pair past 39 px with -12 (24 px) beside the cloud or a partly cloudy icon, or
-  with a three-digit number (27 px) beside any but the moon and wind.
+- So with two-digit numbers, 5 days keep each icon over its high|low at 17 px, regular and bold (in
+  Gothic 24, 5 days bold took the icon beside them, sleet and partly cloudy at night at 15, partly
+  cloudy at 13, and a cloudy day dropped the band's weekdays). 3 days bold always take the icon
+  beside its high over its low, every icon at 17 px. 3 days regular keep every two-digit pair beside
+  its icon, the widest a box smaller (45|37 beside the cloud at 13 px). Otherwise a band falls back
+  only for a number of three characters (-12, 105): at 3 days regular, a pair wider than 39 px
+  (-5|-12 is 42, 105|82 48) beside an icon too wide even at 13 px drops the icons; at 5 days a pair
+  past 39 px takes the icon beside its high over its low (above), and the weekdays go where the
+  wider number doesn't fit beside even the 13 px drawing: bold, a two-digit number below zero (23
+  px) beside the cloud or the partly cloudy icon, and a three-digit one (24 px) beside those and
+  partly cloudy at night; regular, a two-digit number below zero (20 px) or a three-digit one (21)
+  beside the cloud. A regular pair with one number of three characters fits its line (-5|-12 is 36
+  px, 105|82 38).
 - The gap (the owner, 7 Dec: "if there is space there should be a little gap between min and max and
   the divider"; "I think we need to set some things automatically"): each band draws 2 px of extra
   space either side of its '|', else 1, else 0, the most that lets every day of the band keep the
@@ -307,12 +317,12 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   stands between the icon and the numbers; at 3 days the icon stands its 4 px from them. A high over
   its low under its icon has no '|' and no gap. There is no setting for it. The settings page's
   picture draws the same gap (`daily-summary-look.js` `withGap`, held to the watch's by the
-  lockstep). Measured: 5 days regular, 5|2 and 12|6 take 2 px and 45|37 none; 5 days bold, 12|6 (34
-  px) 2 px, and beside the icon none by the 17 px sun, 1 px by rain at 17 px and by sleet at 15
-  (18 + 1 + 20 = 39), and beside 12 over -1 (21 px) 2 px by the sun at 15 and none by rain at 17 or
-  sleet at 15 (18 + 21 = 39); 3 days regular, 45|37 beside the sun 1 px and 5|2 2 px, and the three
-  days above (the cloud at 13 px) 1 px in a 66 px column and none in a 3-day graph's 64; 3 days bold
-  stack each high over its low beside the icon: no '|' and no gap.
+  lockstep). Measured: 5 days regular, 5|2, 12|6 and 45|37 (31 px) take 2 px and -5|-12 (36) 1; 5
+  days bold, 12|6 (28 px) and 12|-1 (35) 2 px and 45|37 (36) 1, and beside the icon, -5 over -12 (23
+  px) none by the sun at 15 (16 + 23 = 39) and 1 px by the 17 px moon (15 + 1 + 23 = 39); 3 days
+  regular, 45|37 beside the sun 1 px and 5|2 2 px, and the three days above (the cloud at 13 px) 1
+  px in a 66 px column and none in a 3-day graph's 64; 3 days bold stack each high over its low
+  beside the icon: no '|' and no gap.
 - Without the day's data nothing is drawn, and its rows stay reserved.
 - Days before today, by the watch's clock, drop out; the summary then shows fewer days until the
   phone sends again.
@@ -364,3 +374,18 @@ Whether the forecast graph beside Daily summary is a days graph of as many days 
 the screen draws the graph at (ADR 0016), not the length its graph style stores: both are set in
 the screen editor now. The watch reads it as before, off the record in the screen's slot, and the
 settings page's picture of the screen reads the same (`preview-watch.js`).
+
+## Amendment, 2026-12-11: 5 days print a notch smaller
+
+The owner, 11 Dec: "the daily summary for 5 days where each temp has two digits.. is just too
+cramped.. could we change the font size and make it a notch smaller?!". At 5 days Daily summary
+prints its weekdays, highs and lows in Gothic 18 (Gothic 18 Bold with Bold values), one Gothic size
+under 3 days' Gothic 24, at every temperature, so the font never changes with the weather
+(`daily_summary.h` THE FONT, `daily_look_font_h`; `daily-summary-look.js` `fontH`). The weekday goes
+with the numbers: one line height and one bold for the band. A two-digit high|low is 31 px, bold
+36, where it was 39 and 44, so every two-digit pair fits its line in a 5-day column under every icon
+at 17 px, 2 px either side of the '|' (bold 1). The cap is 11 rows, so every 5-day look is shorter,
+and the band gives the rows to the graph that fills the screen: 49 px with the icons and the
+weekdays (55 before), 29 without the icons (35), 35 without the weekdays (38), 15 with neither (18),
+the icon beside its high over its low 43 and 29 (52 and 35). The numbers above are these. No message
+key, persist slot or inbox byte changes: the font follows the days the look carries already.

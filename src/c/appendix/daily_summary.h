@@ -26,11 +26,20 @@
 // day's numbers don't fit its column even without the icons, the band's gap, and the 15 px icons
 // beside a forecast graph the 17 px ones would leave too short (daily_summary_plot_look). The
 // watch never draws the band taller than the screen's look. Bold values prints the weekday, the
-// high and the low in Gothic 24 Bold; it counts the band with room for the icon beside its high
-// over its low (daily_summary_h), which a bold pair needs where it doesn't fit its place (5 days:
-// 45|37 is 44 px, a column 40), and which 3 days bold always draw (daily_look_first), so their band
-// is as tall every day. The fitted look keeps no Bold: what the band draws is the look's own
-// height, and the bold travels beside it (daily_summary_bold).
+// high and the low in the look's font's bold (THE FONT); it counts the band with room for the icon
+// beside its high over its low (daily_summary_h), which a bold pair needs where it doesn't fit its
+// place (5 days: a bold 105|82 is 44 px, a column 40), and which 3 days bold always draw
+// (daily_look_first), so their band is as tall every day. The fitted look keeps no Bold: what the
+// band draws is the look's own height, and the bold travels beside it (daily_summary_bold).
+//
+// THE FONT. The weekday, the high, the '|' and the low print in one font, bold with the screen's
+// Bold values: Gothic 24 at 3 days, Gothic 18 at 5 (daily_look_font_h; the owner, 11 Dec: "the
+// daily summary for 5 days where each temp has two digits.. is just too cramped.. could we change
+// the font size and make it a notch smaller?!"), whatever the numbers, so the font never changes
+// with the weather. The fit never changes the days, so it never changes the font either. A line's
+// cap is the font's digit ink: 14 rows, 10 under its box's top, in Gothic 24, and 11 rows, 7 under
+// it, in Gothic 18 (status_metrics.h status_cap_h, status_ink_top; daily_look_cap); a digit 9 px
+// across (bold 10) and 7 (bold 8).
 //
 // THE ICONS. Each day's icon in a box of its own (daily_day_icon_px): the look's, 17 rows (15 with
 // SMALL); beside its numbers, where the day doesn't fit its column (or, a high over its low, not
@@ -59,16 +68,17 @@
 // numbers centred whole, so every height the screen counts stays. A high|low on one line is
 // centred whole, as it was.
 //
-// THE ROWS. A 2 px pad, then each line's Gothic 24 cap (14 rows) and the icon's row (17 px, or 15),
-// 3 px between them, and the 2 px pad again. The weekday on top, centred in its column. Under it,
-// at 5 days or without the icons, the icon over the high|low, each centred in the column; at 3
-// days with the icons, the icon and 4 px right of it the high|low on the icon's middle row, the
-// two centred in the column as one. 5 days are 55 px with the icons and 35 px without, 3 days 38
-// px and 35 px; Weekdays off takes the weekday's 17 rows off: 38, 18, 21 and 18 px. Every high over
-// its low (the fit's) adds a line: 5 days without weekdays and with the icons are 55 px again. The
-// icon beside its high over its low (at 3 days, or BESIDE at 5) centres the icon on the two lines:
-// 52 px with the weekdays, 35 without, at either count; with Bold values a screen counts its band
-// at least that tall (3 days: 52 and 35, of 38 and 21).
+// THE ROWS. A 2 px pad, then each line's cap (THE FONT: 11 rows at 5 days, 14 at 3) and the icon's
+// row (17 px, or 15), 3 px between them, and the 2 px pad again. The weekday on top, centred in its
+// column. Under it, at 5 days or without the icons, the icon over the high|low, each centred in the
+// column; at 3 days with the icons, the icon and 4 px right of it the high|low on the icon's middle
+// row, the two centred in the column as one. 5 days are 49 px with the icons and 29 px without, 3
+// days 38 px and 35 px; Weekdays off takes the weekday's line and its gap off (14 rows at 5 days,
+// 17 at 3): 35, 15, 21 and 18 px. Every high over its low (the fit's) adds a line: 5 days without
+// weekdays and with the icons are 49 px again. The icon beside its high over its low (at 3 days, or
+// BESIDE at 5) centres the icon on the two lines: 52 px with the weekdays and 35 without at 3 days,
+// 43 and 29 at 5; with Bold values a screen counts its band at least that tall (3 days: 52 and 35,
+// of 38 and 21; 5 days' own 49 and 35 are taller).
 //
 // WHERE IT STANDS. Right over a forecast graph (the body's, or a top graph's) it joins the graph
 // flush; right under one, DAILY_GRAPH_GAP rows under it, the band's own first rows (layout.h
@@ -127,7 +137,8 @@ typedef uint16_t DailyLook;
 #define DAILY_LOOK_GAP_SHIFT 9
 #define DAILY_GAP_MAX       2
 
-#define DAILY_FONT_H        24     // Gothic 24, bold with Bold values
+#define DAILY_FONT_H        24     // Gothic 24 at 3 days, bold with Bold values (THE FONT)
+#define DAILY_FONT_H_5DAYS  18     // Gothic 18 at 5 days, bold with Bold values
 #define DAILY_PAD           2
 #define DAILY_GAP           3      // between two rows
 #define DAILY_ICON_GAP      4      // side by side: between the icon and the numbers
@@ -137,7 +148,7 @@ typedef uint16_t DailyLook;
 // box to the next smaller: 17, 15, 13, emery's drawings (status_icon_size.h).
 #define DAILY_ICON_SMALLEST_PX 13
 #define DAILY_ICON_STEP     2
-// emery: a day fits while it leaves its column 1 px: 45|37 (39 px) fits a 5-day column of 40.
+// emery: a day fits while it leaves its column 1 px: a 39 px day fits a 5-day column of 40.
 #define DAILY_FIT_PAD       1
 // emery: right under a forecast graph, the rows between the two: the band's first rows.
 #define DAILY_GRAPH_GAP     4
@@ -238,14 +249,27 @@ static inline int daily_min(int a, int b) { return a < b ? a : b; }
 /** emery: v / 2 rounded half up, the way the canvas rounds Math.round(v / 2), for any sign. */
 static inline int daily_half(int v) { return v >= 0 ? (v + 1) / 2 : -((-v) / 2); }
 
+/**
+ * emery: the font a look's weekday, high, '|' and low print in (THE FONT), its content height:
+ * Gothic 24 at 3 days, Gothic 18 at 5; bold with the screen's Bold values (daily_summary_bold).
+ */
+static inline int daily_look_font_h(DailyLook look) {
+    return daily_look_days(look) == 3 ? DAILY_FONT_H : DAILY_FONT_H_5DAYS;
+}
+
+/** emery: the rows a look's line's cap takes (status_metrics.h status_cap_h): 14 at 3 days, 11 at 5. */
+static inline int daily_look_cap(DailyLook look) {
+    return status_cap_h(daily_look_font_h(look));
+}
+
 /** emery: the rows the weekday's line takes with the gap under it: 0 without weekdays. */
 static inline int daily_look_wd_h(DailyLook look) {
-    return (look & DAILY_LOOK_NO_WD) ? 0 : status_cap_h(DAILY_FONT_H) + DAILY_GAP;
+    return (look & DAILY_LOOK_NO_WD) ? 0 : daily_look_cap(look) + DAILY_GAP;
 }
 
 /** emery: the rows the numbers take: the high|low's cap, or the high over the low. */
 static inline int daily_look_num_h(DailyLook look) {
-    const int cap = status_cap_h(DAILY_FONT_H);
+    const int cap = daily_look_cap(look);
     return (look & DAILY_LOOK_STACKED) ? 2 * cap + DAILY_GAP : cap;
 }
 
@@ -308,7 +332,7 @@ static inline DailyRows daily_summary_rows(DailyLook look) {
         num = y + icon_px + DAILY_GAP;
     }
     r.hi = (int16_t) num;
-    if (look & DAILY_LOOK_STACKED) { r.lo = (int16_t)(num + status_cap_h(DAILY_FONT_H) + DAILY_GAP); }
+    if (look & DAILY_LOOK_STACKED) { r.lo = (int16_t)(num + daily_look_cap(look) + DAILY_GAP); }
     return r;
 }
 

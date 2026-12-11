@@ -83,9 +83,9 @@ test('the places are the compiled views\' own (view-cycle.js), with each screen\
   assert.equal(vc.resolveViewCycle(Object.assign({}, S, { dailySummaryIcons: true }), EMERY)[2].dailyLook, 3 | 8);
   assert.equal(vc.resolveViewCycle(Object.assign({}, S, { viewDailyIcons2: true, viewDailyWeekdays2: false }),
     EMERY)[2].dailyLook, 3 | 8 | vc.DAILY_LOOK_NO_WD, 'the screen\'s own icons and weekdays');
-  // The fit check sizes it from that look: 35 px at 3 days without icons, 55 at 5 with.
+  // The fit check sizes it from that look: 35 px at 3 days without icons, 49 at 5 with.
   const seats = vc.stackSeats(cycle[2], 1);
-  assert.equal(seats.need - vc.stackSeats(Object.assign({}, cycle[2], { dailyLook: 5 | 8 }), 1).need, 35 - 55);
+  assert.equal(seats.need - vc.stackSeats(Object.assign({}, cycle[2], { dailyLook: 5 | 8 }), 1).need, 35 - 49);
   // Off emery, no place compiles.
   assert.deepEqual(vc.resolveViewCycle(S, BASALT).map((v) => v.daily || 0), [0, 0, 0]);
   assert.deepEqual(vc.resolveViewCycle(S, null).map((v) => v.daily || 0), [0, 0, 0]);
@@ -164,19 +164,19 @@ test('the look the fit check counts: the screen\'s days, icons, weekdays and Bol
   const vc = require('../../../src/pkjs/layout/domain/view-cycle.js');
   const S = { viewDailyDays0: '5', viewDailyDays1: '3' };
   assert.equal(vc.dailyLookOf(S, 0), 5 | vc.DAILY_LOOK_ICONS);
-  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 49, '5 days in Gothic 18');
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 38, '3 days: the weekday over the icon and the high|low');
   // Bold values (each screen's, the Bold values switch's at first read) counts the room for the
-  // icon beside its high over its low: 5 days keep their 55 px (its 52 fit them), 3 days take 52.
+  // icon beside its high over its low: 5 days keep their 49 px (its 43 fit them), 3 days take 52.
   S[vc.BOLD_VALUES_KEY] = true;
   assert.equal(vc.dailyLookOf(S, 0), 5 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_BOLD);
   assert.equal(vc.dailyLookOf(S, 1), 3 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_BOLD);
-  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 49);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 52);
-  // Weekdays off: the weekday's 17 rows off.
+  // Weekdays off: the weekday's line off, 14 rows at 5 days, 17 at 3.
   S.viewDailyWeekdays0 = false;
   S.viewDailyWeekdays1 = false;
-  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 38);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 35);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 35);
   // A screen's own Bold values off: as regular.
   S.viewDailyBold1 = false;
