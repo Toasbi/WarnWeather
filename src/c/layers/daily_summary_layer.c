@@ -131,7 +131,7 @@ static void daily_summary_update_proc(Layer *layer, GContext *ctx) {
     const DailyRows rows = daily_summary_rows(look);
     const int icon_px = daily_look_icon_px(look);
     // The weekday and the high in the text's colour, the '|' and the low in the low's.
-    const GColor low = theme_pick(theme_is_light() ? GColorDarkGray : GColorLightGray, theme_fg());
+    const GColor low = daily_summary_low_color();
     const int top = lead;
     for (int k = 0; k < shown.n; ++k) {
         const int i = shown.day[k];

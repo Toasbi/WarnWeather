@@ -650,6 +650,57 @@ test('Daily summary right over or under a days graph of its days shares its colu
   assert.match(pw.screenSvg(alone.spec, 0, alone.S, alone.env, {}, 1, NOW, 't').label, /Clock, Daily summary, Forecast bar/);
 });
 
+test('Daily summary\'s low and its \'|\': light grey on the dark theme, black on the light one (the owner, 11 Dec), the ink on black and white; the weekday and the high in the ink, the day lines as they were', () => {
+  const s = dailyScreen('0');
+  const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
+  const box = { x: 0, y: 30, w: 200, h: 55 };
+  const cw = DSL.colW(5, 200, 0);
+  /**
+   * The fill of each day's weekday, high, '|' and low, as the band draws them in a draw context.
+   * @param {Object} cx
+   * @returns {Array<string[]>}
+   */
+  const fills = (cx) => {
+    const band = pw.dailyBand(dp, box, cx);
+    const fill = (str, x) => {
+      const m = new RegExp('<text x="' + x + '" y="\\d+" font-size="\\d+" fill="(#[0-9A-F]{6})"[^>]*>'
+        + str.replace(/[|]/g, '\\|') + '</text>').exec(band);
+      return m ? m[1] : null;
+    };
+    return dp.shown.map((d, col) => {
+      const x = DSL.x(d.w, dp.look, col * cw, cw);
+      return [fill(d.t.wd, x.wd), fill(d.t.hi, x.hi), fill('|', x.bar), fill(d.t.lo, x.lo)];
+    });
+  };
+  const days = (fg, low) => dp.shown.map(() => [fg, fg, low, low]);
+  assert.deepEqual(fills({ fg: '#FFFFFF', color: true, light: false, dayLine: '#555555' }), days('#FFFFFF', '#AAAAAA'),
+    'dark: light grey');
+  assert.deepEqual(fills({ fg: '#000000', color: true, light: true, dayLine: '#555555' }), days('#000000', '#000000'),
+    'light: black, where it was dark grey');
+  assert.deepEqual(fills({ fg: '#FFFFFF', color: false, light: false, dayLine: '#555555' }), days('#FFFFFF', '#FFFFFF'),
+    'black and white: the ink');
+  assert.deepEqual(fills({ fg: '#000000', color: false, light: true, dayLine: '#555555' }), days('#000000', '#000000'),
+    'black and white, light: the ink');
+  // The lines between the days keep theirs: the graph style's midnight line in colour, a grey on
+  // black and white (DarkGray on its light theme).
+  const lineFills = (cx) => (pw.dailyBand(dp, box, cx).match(/width="1" height="\d+" fill="(#[0-9A-F]{6})"/g) || [])
+    .map((r) => r.slice(-8, -1));
+  assert.deepEqual(lineFills({ fg: '#000000', color: true, light: true, dayLine: '#123456' }), ['#123456', '#123456', '#123456', '#123456']);
+  assert.deepEqual(lineFills({ fg: '#000000', color: false, light: true, dayLine: '#123456' }), ['#555555', '#555555', '#555555', '#555555']);
+  // On the page's picture of the screen, by the screen's theme, in the colours the watch's screen
+  // shows (preview-svg.js displayColors: its light grey shows as #ABABAB, its black as black).
+  const svgLib = require('../../../src/pkjs/page/settings/preview-svg.js');
+  const bars = (over) => {
+    const sc = dailyScreen('0', over);
+    return (pw.screenSvg(sc.spec, 0, sc.S, sc.env, {}, 1, NOW, 't').svg.match(/fill="(#[0-9A-F]{6})"[^>]*>\|<\/text>/g) || [])
+      .map((m) => m.slice(6, 13));
+  };
+  assert.deepEqual(bars({ theme: 'light' }), ['#000000', '#000000', '#000000', '#000000', '#000000']);
+  const grey = svgLib.displayColors('#AAAAAA');
+  assert.equal(grey, '#ABABAB');
+  assert.deepEqual(bars({ theme: 'dark' }), [grey, grey, grey, grey, grey]);
+});
+
 test('Daily summary draws on the Pebble Time 2 alone', () => {
   const S = settings({ layoutPreset: 'custom', viewCount: '1', viewTop0: 'none', viewBody0: 'forecast', viewDaily0: '0' });
   const c = cycle(S, 'basalt');

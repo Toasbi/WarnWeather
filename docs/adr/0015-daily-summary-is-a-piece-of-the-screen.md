@@ -30,6 +30,9 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   size of the icon if it does not fit?" (narrower drawings of the clouds wait on the owner's
   pick). And the owner OK'd the proposal "at 3 days with Bold values, always draw the tall look.
   Every day looks the same and nothing jumps."
+- The owner, 11 Dec: "Grey min temp needs darker color on the light themes", and, told that the
+  low was already the darkest grey (#555555, dark gray) and that the next darker is black: "black
+  it is then".
 - The layout engine (`src/c/windows/layout.c`, `STACK_ORDER`) always puts the body band last, so
   no piece can stand under the graph. Nothing tells one piece where another's columns are:
   `MainLayout` holds rectangles.
@@ -151,8 +154,9 @@ editor. Beside a days graph of as many days it takes the graph's columns.
   the icon beside its high over its low, every day (below). Weather icons off: the weekday over
   the high|low. Weekdays off: the rest as it is, without the weekday's row.
   Gothic 24 (the owner, 7 Dec: "a step bigger would be good"); the weekday and the high in the
-  text color, the '|' and the low light gray (dark gray on a light theme), the lines between the
-  days in the graph style's midnight-line color.
+  text color, the '|' and the low light gray, and black on a light theme (the owner, 11 Dec,
+  Context: dark gray, the darkest grey, wasn't dark enough there; `daily_summary_layer.h`
+  `daily_summary_low_color`), the lines between the days in the graph style's midnight-line color.
 - Icons: 17 px; 15 px where 17 px would leave the screen's forecast graph's plot under 20 px
   (`daily_summary_plot_look`). Beside its numbers, a day that doesn't fit its column takes the same
   icon a box smaller, 15 px, then 13 (the owner, 7 Dec: "can you choose for now the next smaller

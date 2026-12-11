@@ -8,6 +8,15 @@
 // Every other watch builds none of it (--gc-sections).
 #if defined(PBL_PLATFORM_EMERY)
 #include "c/appendix/daily_summary.h"   // emery: DailyLook
+#include "c/appendix/theme.h"           // emery: the low's colour, by the theme
+
+// emery: the colour a day's low and the '|' before it print in (docs/adr/0015; the weekday and the
+// high take the ink): light grey on the dark theme; black on the light one, as dark as the ink (the
+// owner, 11 Dec: "Grey min temp needs darker color on the light themes", then, the darkest grey
+// being dark grey, "black it is then"); the ink on a black-and-white theme.
+static inline GColor daily_summary_low_color(void) {
+    return theme_pick(theme_is_light() ? GColorBlack : GColorLightGray, theme_fg());
+}
 
 void daily_summary_layer_create(Layer *parent_layer);
 

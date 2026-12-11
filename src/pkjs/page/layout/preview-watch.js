@@ -774,10 +774,11 @@
      * midnight line's colour; LightGray on a black-and-white theme, DarkGray on its light one),
      * right over or under a days graph of its columns (joined) the band's whole height, else 1 px
      * in from its content; then each day in its column (daily-summary-look.js colW, x and rows):
-     * the weekday and the high in the ink, the '|' and the low LightGray (DarkGray on a light
-     * theme; the ink on a black-and-white one), each line's cap on its row, and its weather icon,
-     * the watch's own drawing in the box the day takes (daily-summary-look.js x: a box smaller where
-     * it doesn't fit beside its numbers), centred on the look's icon row.
+     * the weekday and the high in the ink, the '|' and the low LightGray, black on a light theme
+     * (daily_summary_layer.h daily_summary_low_color; the owner, 11 Dec: "black it is then") and
+     * the ink on a black-and-white one, each line's cap on its row, and its weather icon, the
+     * watch's own drawing in the box the day takes (daily-summary-look.js x: a box smaller where it
+     * doesn't fit beside its numbers), centred on the look's icon row.
      * @param {!Object} dp Daily summary on the view (dailyOf).
      * @param {{x: number, y: number, w: number, h: number}} box Its band.
      * @param {{fg: string, color: boolean, light: boolean, dayLine: string}} cx Draw context.
@@ -793,7 +794,8 @@
             e += '<rect x="' + (box.x + c * cw) + '" y="' + (box.y + y0) + '" width="1" height="' + (y1 - y0 + 1)
                 + '" fill="' + (cx.color ? cx.dayLine : grey) + '"></rect>';
         }
-        var rows = DSL.rows(look), ip = DSL.iconPx(look), top = box.y + lead, low = cx.color ? grey : cx.fg;
+        var rows = DSL.rows(look), ip = DSL.iconPx(look), top = box.y + lead;
+        var low = cx.color && !cx.light ? '#AAAAAA' : cx.fg;
         /** @param {string} t @param {number} x @param {number} row @param {string} fill @returns {string} */
         function line(t, x, row, fill) {
             return WT.line(DSL.FONT_H, dp.bold, box.x + x, top + row - DSL.INK_TOP, fill, t);
