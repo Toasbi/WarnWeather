@@ -463,10 +463,11 @@ function conditionNow(payload, nowSec) {
 
 /**
  * @param {number} slotIndex 0..2
+ * @param {string} code The item the slot shows (the weather condition's middle slot has more).
  * @returns {number} the slot's text byte cap (status-line-catalog.js textCapAt)
  */
-function textCap(slotIndex) {
-  return catalog.textCapAt(slotIndex);
+function textCap(slotIndex, code) {
+  return catalog.textCapAt(slotIndex, code);
 }
 
 /**
@@ -950,17 +951,18 @@ function packLine(line, payload, settings, env, alerts, bake) {
       // The cap goes DOWN into formatValue so a per-kind unit can decline to
       // append itself rather than be silently chopped off again by utf8Truncate
       // below (see withUnit). The truncation still guards the value itself.
-      var text = formatValue(code, payload, settings, key, textCap(s), dayMax, alert, env, bake);
+      var cap = textCap(s, code);
+      var text = formatValue(code, payload, settings, key, cap, dayMax, alert, env, bake);
       // An edge slot's city walks the watch's word ladder before the cap cuts it: the
       // first form that fits ('B. Soden', not 'Bad Sode'), whose words the watch can
       // still shorten from there. A name no form fits whole is cut as before ('New
       // York', never 'N. Y. Ci'). Not on a known aplite: it has no On demand, and its
       // bake stays byte for byte what it was.
-      if (code === 'city' && textCap(s) === catalog.CAPS.EDGE_TEXT_MAX
+      if (code === 'city' && cap === catalog.CAPS.EDGE_TEXT_MAX
           && env.platform !== 'aplite') {
-        text = cityLadder.fit(text, textCap(s));
+        text = cityLadder.fit(text, cap);
       }
-      var valueBytes = utf8Truncate(utf8Encode(text), textCap(s));
+      var valueBytes = utf8Truncate(utf8Encode(text), cap);
       // Wind-direction arrow: one trailing sentinel byte, appended AFTER the
       // truncation so it can never be split or push the slot past its cap, and
       // only when a byte is actually free. Bytes < 0x80 are valid UTF-8, so the
@@ -968,7 +970,7 @@ function packLine(line, payload, settings, env, alerts, bake) {
       // slot's already-paid-for text bytes -- zero wire cost. The watch strips
       // the byte before measuring or drawing the text.
       var dirByte = directionSentinel(code, payload, settings, env, text, dayMax);
-      if (dirByte && valueBytes.length < textCap(s)) { valueBytes.push(dirByte); }
+      if (dirByte && valueBytes.length < cap) { valueBytes.push(dirByte); }
       bytes.push(head.kind, head.icon, valueBytes.length);
       for (var b = 0; b < valueBytes.length; b++) { bytes.push(valueBytes[b]); }
       // An edge slot's weather condition at the middle's room: its name with the short form
@@ -976,7 +978,7 @@ function packLine(line, payload, settings, env, alerts, bake) {
       // form in an edge's 8 bytes.
       if (code === 'condition' && s !== 1 && env.platform !== 'aplite') {
         var wideBytes = utf8Truncate(utf8Encode(formatValue(code, payload, settings, key,
-          catalog.CAPS.EDGE_COND_TEXT_MAX, dayMax, alert, env, bake)), catalog.CAPS.EDGE_COND_TEXT_MAX);
+          catalog.CAPS.COND_TEXT_MAX, dayMax, alert, env, bake)), catalog.CAPS.COND_TEXT_MAX);
         if (wideBytes.join() !== valueBytes.join()) { wide[s] = wideBytes; }
       }
     }

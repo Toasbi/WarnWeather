@@ -510,10 +510,10 @@ static void iso_week_tests(void) {
 }
 
 // The weather condition slot: a SLOT_TEXT value may carry its short form after
-// STATUS_TEXT_ALT_SEP ("Partly cloudy" SEP "PCLDY"), which the line validates as plain
+// STATUS_TEXT_ALT_SEP ("Partly cloudy" SEP "P.cldy"), which the line validates as plain
 // text, and status_text_full_len() splits off.
 static void alt_tests(void) {
-    const char both[] = "Partly cloudy\x1fPCLDY";
+    const char both[] = "Partly cloudy\x1fP.cldy";
     expect("alt.split", (int)status_text_full_len(both, strlen(both)), 13);
     expect("alt.none", (int)status_text_full_len("Cloudy", 6), 6);
     expect("alt.empty", (int)status_text_full_len("", 0), 0);
@@ -525,7 +525,7 @@ static void alt_tests(void) {
     uint8_t b[64];
     size_t n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_TEXT, "--");
     n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, both);
-    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_WIND, "WNDY");
+    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_WIND, "Wndy");
     expect("alt.line-valid", status_line_validate(b, n), 1);
     StatusSlotView v[STATUS_SLOT_COUNT];
     expect("alt.line-slots", status_line_slots(b, n, v), STATUS_SLOT_COUNT);
@@ -538,16 +538,48 @@ static void alt_tests(void) {
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
     expect("alt.past-max-invalid", status_line_validate(b, n), 0);
 
-    // An edge slot's weather condition may take the middle's room (STATUS_TEXT_EDGE_COND_MAX)
-    // while the line holds it; any other edge text keeps the edge's 8 bytes.
-    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fPCLDY");
+    // The longest short form, 6 bytes (condition.js: P.cldy, M.cldy, Frz rn), which a slot's
+    // room for one holds whole (status_row.c checks status_row_slot.h STATUS_ROW_ALT_MAX).
+    expect("alt.max", STATUS_TEXT_ALT_MAX, (int)strlen("P.cldy"));
+    // A weather condition takes its own room in any slot (STATUS_TEXT_COND_MAX): its longest
+    // name with its short form, 20 bytes, a byte more than the middle's 19. An edge slot's
+    // takes it while the line holds it; any other text keeps the slot's own room.
+    expect("cond.max", STATUS_TEXT_COND_MAX, (int)strlen("Partly cloudy\x1fP.cldy"));
+    n = put_slot(b, 0, SLOT_EMPTY, 0, NULL);
+    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Mostly cloudy\x1fM.cldy");
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
-    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_TEXT, "Partly cloudy\x1fPCLDY");
+    expect("cond.mid-20-valid", status_line_validate(b, n), 1);
+    n = put_slot(b, 0, SLOT_EMPTY, 0, NULL);
+    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_TEXT, "Freezing rain\x1f" "Frz rn");
+    n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
+    expect("cond.mid-text-look-valid", status_line_validate(b, n), 1);
+    n = put_slot(b, 0, SLOT_EMPTY, 0, NULL);
+    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fP.cldyX");
+    n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
+    expect("cond.mid-past-cap-invalid", status_line_validate(b, n), 0);
+    n = put_slot(b, 0, SLOT_EMPTY, 0, NULL);
+    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_NONE, "Partly cloudy\x1fP.cldy");
+    n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
+    expect("cond.mid-city-19", status_line_validate(b, n), 0);
+    n = put_slot(b, 0, SLOT_EMPTY, 0, NULL);
+    n = put_slot(b, n, SLOT_PLUGIN_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fP.cldy");
+    n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
+    expect("cond.mid-plugin-19", status_line_validate(b, n), 0);
+    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fP.cldy");
+    n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
+    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_TEXT, "Thunderstorm\x1fStorm");
     expect("edge-cond.both-edges-valid", status_line_validate(b, n), 1);
     expect("edge-cond.slots", status_line_slots(b, n, v), STATUS_SLOT_COUNT);
-    expect("edge-cond.left-len", v[0].value_len, 19);
-    expect("edge-cond.right-full", (int)status_text_full_len(v[2].value, v[2].value_len), 13);
-    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_SUN, "Partly cloudy\x1fPCLDYX");
+    expect("edge-cond.left-len", v[0].value_len, 20);
+    expect("edge-cond.right-full", (int)status_text_full_len(v[2].value, v[2].value_len), 12);
+    // Two of the longest beside an empty middle are a byte past the line's 48: the phone widens
+    // the left one alone (status-line-catalog.js widenEdges).
+    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fP.cldy");
+    n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
+    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fP.cldy");
+    expect("edge-cond.two-longest", (int)n, STATUS_LINE_MAX_BYTES + 1);
+    expect("edge-cond.two-longest-invalid", status_line_validate(b, n), 0);
+    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_SUN, "Partly cloudy\x1fP.cldyX");
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
     expect("edge-cond.past-cap-invalid", status_line_validate(b, n), 0);
@@ -559,10 +591,10 @@ static void alt_tests(void) {
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
     n = put_slot(b, n, SLOT_EMPTY, 0, NULL);
     expect("edge-city-glyph.long-invalid", status_line_validate(b, n), 0);
-    // The line's own cap still holds: both edges at 19 beside a 12-byte middle pass its 48 bytes.
-    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fPCLDY");
+    // The line's own cap still holds: both edges at 20 beside a 12-byte middle pass its 48 bytes.
+    n = put_slot(b, 0, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fP.cldy");
     n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_NONE, "Mannheim-Ost");
-    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fPCLDY");
+    n = put_slot(b, n, SLOT_TEXT, STATUS_ICON_COND_SUN_CLOUD, "Partly cloudy\x1fP.cldy");
     expect("edge-cond.line-cap", (int)n > STATUS_LINE_MAX_BYTES, 1);
     expect("edge-cond.past-line-invalid", status_line_validate(b, n), 0);
 }

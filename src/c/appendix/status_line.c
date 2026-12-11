@@ -42,13 +42,12 @@ bool status_text_utf8_ok(const uint8_t *s, size_t len) {
     return true;
 }
 
-// A slot's text cap: the middle's, or an edge's, which a weather condition may exceed up to
-// STATUS_TEXT_EDGE_COND_MAX (the line's own cap still holds the whole). A Plugin value that
-// draws a weather glyph is no condition: its kind says whose slot it is.
+// A slot's text cap: a weather condition's in any slot, STATUS_TEXT_COND_MAX (the line's own
+// cap still holds the whole), else the middle's or an edge's. A Plugin value that draws a
+// weather glyph is no condition: its kind says whose slot it is.
 static size_t slot_text_cap(int slot_index, uint8_t kind, uint8_t icon) {
-    if (slot_index == 1) { return STATUS_TEXT_MID_MAX; }
-    return kind == SLOT_TEXT && status_icon_is_condition(icon) ? STATUS_TEXT_EDGE_COND_MAX
-                                                               : STATUS_TEXT_EDGE_MAX;
+    if (kind == SLOT_TEXT && status_icon_is_condition(icon)) { return STATUS_TEXT_COND_MAX; }
+    return slot_index == 1 ? STATUS_TEXT_MID_MAX : STATUS_TEXT_EDGE_MAX;
 }
 
 // Advance *off past the slot at slot_index; optionally fill out.

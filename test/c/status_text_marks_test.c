@@ -40,7 +40,7 @@ static void which_texts(void) {
     expect("a low alone", status_text_has_mark("12" LO), 1);
     const char *const plain[] = {
         "", "21", "21\xC2\xB0|18\xC2\xB0", "Frankfurt a. M.", "\xC2\xBB" "21/11", "--",
-        "12/30kph\x01", "12\x10", "83%\x1E|5d", "\x1E", "Partly cloudy\x1F" "PCLDY",
+        "12/30kph\x01", "12\x10", "83%\x1E|5d", "\x1E", "Partly cloudy\x1F" "P.cldy",
         "Tide \x1B\x1C\x1D", "\x7F", "\xE2\x96\xB2" "21",
     };
     for (size_t i = 0; i < sizeof(plain) / sizeof(plain[0]); i++) {
@@ -307,14 +307,14 @@ static void swap_forms(void) {
         bool own;
     } CASES[] = {
         { "a city: none", SLOT_TEXT, "Berlin", "", "", false },
-        { "a condition: its code, which gives way", SLOT_TEXT, "Partly cloudy", "PCLDY", "PCLDY", false },
+        { "a condition: its short form, which gives way", SLOT_TEXT, "Partly cloudy", "P.cldy", "P.cldy", false },
         { "the date: its shorter format, its own", SLOT_LIVE_DATE, "Sep 2026", "Sep", "Sep", true },
         { "the date with none shorter", SLOT_LIVE_DATE, "Sep", "", "", true },
         { "the pair: its high alone, its own", SLOT_TEXT, HI "21° | " LO "11°", "", HI "21°", true },
         { "tomorrow's, the longest", SLOT_TEXT, "»" HI "-12° | " LO "-20°", "", "»" HI "-12°", true },
         { "a high too long: none", SLOT_TEXT, "»" HI "-12345" LO "1", "", "", true },
         { "the high alone already: none", SLOT_TEXT, HI "21°", "", "", true },
-        { "a short form brought stays", SLOT_TEXT, HI "21|" LO "11", "PCLDY", "PCLDY", true },
+        { "a short form brought stays", SLOT_TEXT, HI "21|" LO "11", "P.cldy", "P.cldy", true },
         { "not a text slot: no high alone", SLOT_PLUGIN_TEXT, HI "21|" LO "11", "", "", true },
         { "a live reading: none", SLOT_LIVE_STEPS, "6.2k", "", "", false },
     };
@@ -497,13 +497,13 @@ static void in_a_row(void) {
            swap(138, left, left_alt, left_own, p), 0);
     expect("the left: the whole pair", p[0].text_w, pair);
     expect("the left: the middle cut beside it", p[1].text_w < 90, 1);
-    // A weather condition there gives way instead, its own text whole: its code, which has no
-    // `own` bit, makes room for the middle.
+    // A weather condition there gives way instead, its own text whole: its short form, which has
+    // no `own` bit, makes room for the middle.
     StatusSlotMeasure cond[3] = { { true, 10, (int16_t)width("Showers", 18), 0 }, { true, 0, 90, 0 },
                                   { false, 0, 0, 0 } };
     int16_t cond_alt[3] = { -1, -1, -1 };
     uint8_t cond_own = 0;
-    settle(0, SLOT_TEXT, "Showers", "SHWRS", cond_alt, &cond_own);
+    settle(0, SLOT_TEXT, "Showers", "Shwr", cond_alt, &cond_own);
     expect("a condition: no own bit", cond_own, 0);
     expect("a condition beside the cut middle gives way",
            swap(138, cond, cond_alt, cond_own, p), 1);
@@ -590,7 +590,7 @@ static void steps_in_a_row(void) {
     // makes the pair's room, and the pair keeps its text whole.
     int16_t cond_alt[3];
     uint8_t cond_own = pair_at(2, PAIR, cond_alt);
-    settle(0, SLOT_TEXT, "Partly cloudy", "PCLDY", cond_alt, &cond_own);
+    settle(0, SLOT_TEXT, "Partly cloudy", "P.cldy", cond_alt, &cond_own);
     StatusSlotMeasure cond[3] = { { true, 10, (int16_t)width("Partly cloudy", 18), 0 },
                                   { false, 0, 0, 0 }, { true, 10, pair, 0 } };
     expect("beside a condition: it gives way", status_row_swap_short_forms(156, cond, cond_alt,
