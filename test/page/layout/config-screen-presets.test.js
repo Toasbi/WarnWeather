@@ -1816,6 +1816,37 @@ test('while the editor covers the page, the page\'s own animations under it paus
   assert.deepEqual(rule[1].split(','), ['body.se-open>.topbar *', 'body.se-open>#scroll *', 'body.se-open>#tabs *']);
 });
 
+test('a touch on Add a screen\'s rows waits for no listener: the Weather tab\'s touch listeners are on only while it shows', () => {
+  // The owner, 11 Dec: "the scrolling inside the layout columns still is slow". On the document, a
+  // touchstart or touchmove listener that says passive: false (one that doesn't is passive there,
+  // Chrome 56 on) makes the WebView hand every touch on the page to the main thread and wait for it
+  // before a row scrolls. The Weather tab's pan and pull need theirs (they preventDefault the
+  // move); nothing else on the page does (ADR 0018).
+  const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  const cancels = (l) => Boolean(l.opts && typeof l.opts === 'object' && l.opts.passive === false);
+  const touch = () => page.docListeners().filter((l) => /^touch/.test(l.type));
+  const waitedFor = () => touch().filter((l) => /^touch(start|move)$/.test(l.type) && cancels(l));
+  assert.equal(page.S.startOnWeatherTab, false, 'premise: the page opens on the Watchface tab');
+  assert.deepEqual(waitedFor(), [], 'the Watchface tab: no touch listener on the document that may cancel');
+  page.tapAction('addScreen');
+  assert.ok(page.editor(), 'premise: Add a screen open');
+  assert.deepEqual(waitedFor(), [], 'nor while Add a screen is open over it');
+  assert.deepEqual(page.editor().types().filter((t) => /^touch/.test(t)), [], 'and none on the sheet itself');
+  assert.deepEqual(page.window.document.body.types().filter((t) => /^touch/.test(t)), [], 'nor on the body');
+  page.tapEditor({ se: 'close' });
+  // The Weather tab: its pan and pull listen on the document, the move one able to cancel.
+  page.clickTab('weather');
+  assert.deepEqual(touch().map((l) => l.type).sort().filter((t, i, a) => a.indexOf(t) === i),
+    ['touchcancel', 'touchend', 'touchmove', 'touchstart']);
+  assert.deepEqual(waitedFor().map((l) => [l.type, l.opts.capture]), [['touchmove', true]],
+    'one that may cancel: its touchmove');
+  page.clickTab('watchface');
+  assert.deepEqual(waitedFor(), [], 'gone again with the tab');
+  assert.equal(touch().filter((l) => l.type === 'touchcancel').length, 0, 'all four of them');
+  page.tapAction('addScreen');
+  assert.deepEqual(waitedFor(), [], 'Add a screen opened again');
+});
+
 test('Outdoor at the length picked; the graph picked stays for the next layout; Health picks its calendar; ‹ and Escape go back', () => {
   const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
   page.tapAction('addScreen');

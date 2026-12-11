@@ -38,10 +38,15 @@ screen).
   The graph roll picked each graph it passed, and the picture's transition that marks it stopped
   the fling at the next graph.
 - The owner, 11 Dec, after that: "the scrolling inside the layout columns still is slow.. when i
-  swipe and want to scroll quickly it always stops very fast". Chrome ends a fling in a scroll
-  container that snaps on a curve of its own, to the snap position it guesses from the fling's
-  first frames (`cc`'s SnapFlingController; on Android each frame goes 0.9 of the one before, so
-  the curve is 90 % done in about 350 ms). It often guessed the next card or the one after.
+  swipe and want to scroll quickly it always stops very fast". Two things held a row back:
+  - Chrome ends a fling in a scroll container that snaps on a curve of its own, to the snap
+    position it guesses from the fling's first frames (`cc`'s SnapFlingController; on Android each
+    frame goes 0.9 of the one before, so the curve is 90 % done in about 350 ms). It often guessed
+    the next card or the one after.
+  - The Weather tab's touchmove listener, which cancels the move for the tab's pan and pull,
+    listened on the document on every tab. A WebView hands every touch on a page with such a
+    listener to the main thread and waits for it before anything scrolls, so a row swiped while the
+    sheet's pictures drew waited for them.
 - The owner, 11 Dec, on the Health row: "the layout for health should show first: a compact
   calender layout, where instead of the forecast graph the health graph is shown.. then the no
   calender view with health, then health graph above the clock WITHOUT watch bar and the forecast
@@ -79,6 +84,11 @@ screen).
   - The rows don't snap: a fling carries on as far as the finger threw it, and a row rests where
     its fling ends, a card cut at the edge. Their scroll-padding still brings a card the keyboard
     focuses in 16 px from the edge.
+  - The Weather tab's touch listeners are on the document only while the tab is on screen
+    (`weather-tab-interact.js` `listen`, from the tab's render hook); its mouse, scroll, focus and
+    resize listeners stay, as they hold no scroll. On the other tabs no touch waits for the main
+    thread: the page's other touch listeners on the document are a passive touchstart and a
+    touchend, which Chrome doesn't wait for once a scroll has begun.
   - The roll keeps mandatory snapping: the graph under its caret is the one picked. Chrome cuts
     some of its flings short the same way (measured below).
   - The roll picks its graph once it comes to rest: at the WebView's `scrollend`, else 150 ms after
@@ -148,6 +158,8 @@ screen).
   fling ends as with mandatory snapping (measured below).
 - Lining a row up with its nearest card once its fling rests (in script): a pull back at the end
   of every fling.
+- The Weather tab's touch listeners on its own elements: a pull to refresh starts anywhere on the
+  page, its header too, and the page's body (`#scroll`) holds every tab.
 - No transition on the roll's graphs: once nothing is picked while it moves, a transition still
   running at rest doesn't slow the next fling (measured).
 
@@ -171,6 +183,13 @@ screen).
     let none reach the row's end and stopped 13 after 2 cards; proximity snapping stopped 10 of
     20 after 2 cards and let 7 reach the end. Without snapping all 30 reached the end. A slow
     fling (1.5 px/ms) went 2.3 to 3.7 cards, where snapping stopped it after 2 or 4.
+  - With a 200 ms task on the main thread as the finger goes down, the row's first scroll frame
+    came, in the median, 192 to 199 ms after the finger's first move while the Weather tab's touch
+    listeners were on the document, 1 to 3 ms without them, and 201 to 205 ms with a listener that
+    does nothing in their place. Swiped 100 ms after Add a screen opened, its pictures still
+    drawing, with the CPU 4 times slower: 27 ms with them, 8 ms without. With the main thread
+    idle, both took 5 to 8 ms. DevTools holds a touch it injects until the main thread is free, so
+    these touches came from the mouse, which it turns into touches.
   - The graph roll (16 graphs), 20 fast flings: its snapping took them 1.9 to 9.4 graphs, 3 of
     them under 2; without snapping they went 7.6 to 7.8, one 4.9.
   - A phone's Chrome flings on a curve of its own and ends a snap sooner (each frame 0.9 of the

@@ -1,7 +1,8 @@
 // src/pkjs/page/weather/weather-tab/weather-tab-interact.js — the Weather tab's pointer
 // mechanics: the drag-pans-the-day-window gesture (with day snapping and
 // rubber-banding), the tap-to-scrub handoff, and pull-to-refresh with its
-// indicator pill. Owns the document listeners; everything tab-stateful
+// indicator pill. Owns the document listeners, the touch ones only while the
+// tab is on screen (listen); everything tab-stateful
 // (the prepared view, the viewed day, the crosshair, the refetch) is
 // reached through the small api object weather-tab.js wires in — this
 // module keeps no weather state of its own. ES5, WebView.
@@ -875,8 +876,111 @@
         if (p && p.armed) { api.refresh(); }
     }
 
+    // --- the touch listeners: on the document only while the tab is on screen --
+
+    // The touchmove listener is non-passive, as the pan and the pull
+    // preventDefault their moves: while it is on the document, the WebView
+    // hands every touch on the page to the main thread and waits for it
+    // before anything scrolls, wherever the finger is. Add a screen's rows on
+    // the Watchface tab waited too (the owner, 11 Dec: "the scrolling inside
+    // the layout columns still is slow"; ADR 0018). So the four touch
+    // listeners go on the document as the tab comes on screen and come off
+    // as it leaves (listen, from weather-tab.js); the mouse, scroll, focus
+    // and resize listeners block no scroll and stay (wire).
+    //
+    // {passive:false}: modern webviews default document-level touchmove to
+    // passive, which would ignore the pan's preventDefault; ancient ones read
+    // the object as a truthy capture flag, which is also fine, and read it
+    // the same way again as the listener comes off.
+    var MOVE_OPTS = { passive: false, capture: true };
+    var listening = false;
+
     /**
-     * Wire the tab's state hooks and attach the document listeners (once).
+     * A finger down: a pan or a crosshair tap may start, and a pull.
+     * @param {Object} e The touchstart.
+     * @returns {void}
+     */
+    function onTouchStart(e) {
+        var t = e.touches && e.touches[0];
+        if (t && e.touches.length === 1) {
+            beginGesture(t.clientX, t.clientY, e.target);
+            beginPull(t.clientX, t.clientY);
+        }
+    }
+
+    /**
+     * A finger moving: the pan and the pull follow it.
+     * @param {Object} e The touchmove (preventDefault while one of them claims it).
+     * @returns {void}
+     */
+    function onTouchMove(e) {
+        var t = e.touches && e.touches[0];
+        if (t) {
+            moveGesture(t.clientX, t.clientY, e);
+            movePull(t.clientX, t.clientY, e);
+        }
+    }
+
+    /**
+     * A finger up: the last one ends the pan, the tap and the pull.
+     * @param {Object} e The touchend.
+     * @returns {void}
+     */
+    function onTouchEnd(e) {
+        // A second finger lifting must not end the primary gesture at
+        // its x — only the LAST finger ends the interaction.
+        if (e.touches && e.touches.length) { return; }
+        // Which is also the only lift the twins follow, so it is the
+        // one that stamps.
+        lastTouchAt = Date.now();
+        var t = e.changedTouches && e.changedTouches[0];
+        if (t) { endGesture(t.clientX); } else { cancelGesture(); }
+        endPull();
+    }
+
+    /**
+     * The touch taken away: the pan eases back, the pull ends without a refresh.
+     * @returns {void}
+     */
+    function onTouchCancel() {
+        lastTouchAt = Date.now();
+        cancelGesture();
+        pull = null;
+        hidePullPill();
+    }
+
+    /**
+     * Put the touch listeners on the document while the Weather tab is on
+     * screen, and take them off while it is not, so a touch anywhere else on
+     * the page scrolls without waiting for the main thread. Taken off, a pan
+     * or a pull under way is dropped: the tab it moved is gone.
+     * @param {boolean} on Whether the Weather tab is on screen.
+     * @returns {void}
+     */
+    function listen(on) {
+        var want = Boolean(on);
+        if (want === listening || typeof document === 'undefined') { return; }
+        if (want && document.addEventListener) {
+            document.addEventListener('touchstart', onTouchStart, true);
+            document.addEventListener('touchmove', onTouchMove, MOVE_OPTS);
+            document.addEventListener('touchend', onTouchEnd, true);
+            document.addEventListener('touchcancel', onTouchCancel, true);
+            listening = true;
+        } else if (!want && document.removeEventListener) {
+            document.removeEventListener('touchstart', onTouchStart, true);
+            document.removeEventListener('touchmove', onTouchMove, MOVE_OPTS);
+            document.removeEventListener('touchend', onTouchEnd, true);
+            document.removeEventListener('touchcancel', onTouchCancel, true);
+            listening = false;
+            gesture = null;
+            pull = null;
+            hidePullPill();
+        }
+    }
+
+    /**
+     * Wire the tab's state hooks and attach the document listeners that block
+     * no scroll (once). The touch listeners come with the tab (listen).
      * @param {{view: function(): ?Object, day: function(): number,
      *          commitDay: function(number): void,
      *          scrub: function(Element, number): void,
@@ -890,40 +994,6 @@
         api = hooks;
         if (wired || typeof document === 'undefined' || !document.addEventListener) { return; }
         wired = true;
-        document.addEventListener('touchstart', function (e) {
-            var t = e.touches && e.touches[0];
-            if (t && e.touches.length === 1) {
-                beginGesture(t.clientX, t.clientY, e.target);
-                beginPull(t.clientX, t.clientY);
-            }
-        }, true);
-        // {passive:false}: modern webviews default document-level touchmove
-        // to passive, which would ignore the pan's preventDefault; ancient
-        // ones read the object as a truthy capture flag, which is also fine.
-        document.addEventListener('touchmove', function (e) {
-            var t = e.touches && e.touches[0];
-            if (t) {
-                moveGesture(t.clientX, t.clientY, e);
-                movePull(t.clientX, t.clientY, e);
-            }
-        }, { passive: false, capture: true });
-        document.addEventListener('touchend', function (e) {
-            // A second finger lifting must not end the primary gesture at
-            // its x — only the LAST finger ends the interaction.
-            if (e.touches && e.touches.length) { return; }
-            // Which is also the only lift the twins follow, so it is the
-            // one that stamps.
-            lastTouchAt = Date.now();
-            var t = e.changedTouches && e.changedTouches[0];
-            if (t) { endGesture(t.clientX); } else { cancelGesture(); }
-            endPull();
-        }, true);
-        document.addEventListener('touchcancel', function () {
-            lastTouchAt = Date.now();
-            cancelGesture();
-            pull = null;
-            hidePullPill();
-        }, true);
         document.addEventListener('mousedown', function (e) {
             // Only the DOWN needs this guard, and only it may have it. It
             // is the twin that does the damage — it builds a whole phantom
@@ -988,7 +1058,8 @@
         CARRY_MAX_MS: CARRY_MAX_MS,
         REST_MIN_MS: REST_MIN_MS,
         REST_MAX_MS: REST_MAX_MS,
-        wire: wire
+        wire: wire,
+        listen: listen
     };
 
     if (typeof module !== 'undefined' && module.exports) {
