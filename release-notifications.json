@@ -226,5 +226,9 @@
   "3.5.0": {
     "title": "Countdowns, moon phase, and your apps",
     "body": "Status bars can show countdowns (Pebble Time 2), the moon's phase, and slots for your apps, except on Pebble Classic and Steel. Open the settings to see what's new."
+  },
+  "3.6.0": {
+    "title": "3 and 5 days, Daily summary, and grid lines",
+    "body": "Pebble Time 2 can show 3 or 5 days, each day's weather, and grid lines. Add a screen shows each layout as a picture. Open the settings to see what's new."
   }
 }
