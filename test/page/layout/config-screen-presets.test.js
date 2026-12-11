@@ -340,7 +340,7 @@ test('the Health row in the owner\'s order: on the compact calendar, on none, ab
       b('fc', { size: 'fill' })])],
     ['Health graph under the clock', 'Health + forecast', atLen([b('strip'), b('clock'), b('fcbar'), b('health', { size: '2' }),
       b('fc', { size: 'fill' })])]]);
-  assert.equal(P.screenOf(P.byId('radarfc'), '')[0].k, 'strip', 'the Rain radar above the clock keeps its Watch bar');
+  assert.equal(P.screenOf(P.byId('radarfc'), '')[0].k, 'radar', 'the Rain radar above the clock has no Watch bar either');
   // Added, the screen above the clock tells the watch it has no Watch bar.
   const S = fresh(BASALT);
   assert.equal(SP.addChosen(S, BASALT, 'healthfc'), 1);
@@ -377,7 +377,8 @@ test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its 
   // graph and clock").
   assert.deepEqual(P.screenOf(P.byId('healthfc'), CAL.full), [b('health', { size: '3' }), b('healthbar'), b('clock'), b('fcbar'),
     b('fc', { size: 'fill' })]);
-  assert.deepEqual(P.screenOf(P.byId('radarfc'), CAL.none), [b('strip'), b('radar', { size: '3' }), b('clock'), b('fcbar'),
+  // The Rain radar's without it too (the owner's, 11 Dec: "yes remove it there too").
+  assert.deepEqual(P.screenOf(P.byId('radarfc'), CAL.none), [b('radar', { size: '3' }), b('clock'), b('fcbar'),
     b('fc', { size: 'fill' })]);
   assert.deepEqual(P.screenOf(P.byId('forecast'), CAL.compact), P.listOf('fc', CAL.compact));
   // Blank: the Watch bar and the clock, whatever calendar is asked, a copy of its own.

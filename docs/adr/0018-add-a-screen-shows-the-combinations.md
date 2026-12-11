@@ -62,7 +62,7 @@ screen).
     Watch bar, the Health bar between it and the clock (the owner's: "health graph above the clock
     should also show the health bar between health graph and clock"), the forecast graph under the
     clock (3 rows in the calendar's seat), then under the clock. The Rain radar above the clock
-    keeps its Watch bar.
+    has no Watch bar either (the owner: "yes remove it there too").
 - **The rows** scroll sideways with scroll snapping, out to the sheet's edges. A card is 42 % of
   the width, so a bit of the third shows. Margins space the cards: old WebViews drop a flex gap.
   The first two pictures of each row draw as the sheet opens, the others a few a frame after.

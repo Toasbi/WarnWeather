@@ -175,7 +175,7 @@
             cals: ['2', '3'], look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
         { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', under: 'radar', needs: ['radar'], group: 'radar',
             screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
-        { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', upper: 'radar', needs: ['radar'], group: 'radar',
+        { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', upper: 'radar', strip: false, needs: ['radar'], group: 'radar',
             screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
         { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP },
         { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health', cardCals: ['2', ''] },
