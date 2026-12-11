@@ -130,3 +130,23 @@ graph's stored `gridLines`, `gridValues` and High and low are what a screen with
 own draws. A record is a graph at a screen's length with that screen's display, so one graph drawn
 with grid lines on one screen and without them on another is two records. Grid line values' Auto
 reads the screen's High and low.
+
+## Amendment, 2026-12-11: beside the axis, Right or Off
+
+The owner, on a screen whose high and low stood on the axis beside the lines' numbers at the left
+(11 Dec): "when the high low is shown on the axis, then the gridline values should only [offer]
+none or right, because it would clash with the values on the graph on the left side".
+
+- Beside High and low On axis, Grid line values is Right or Off (`forecast-axis.js`
+  `GRID_ON_AXIS`). The phone draws and packs a stored Left, Both or Auto there as Right
+  (`gridValues`); Off stays Off. Auto now reads Right with High and low On axis or On graph, and
+  Left with it Off. The watch draws the place the grid byte names and needs no change.
+- The screen's forecast graph sheet offers Right and Off alone while its High and low is On axis,
+  with Right selected for a Left, Both or Auto, and the row's hint says why: "With High and low set
+  to On axis, values show on the right." With On graph or Off it offers all four.
+- Picking On axis in the sheet stores Right in place of the Left, Both or Auto the screen reads,
+  its own or its graph's (`graph-display.js` `axisPicked`), and so does a setup look that sets On
+  axis (Classic). A later On graph or Off keeps Right. A side stored before that no pick touches
+  stays stored, and draws as Right while High and low is On axis.
+- A days graph draws a stored On axis On graph (ADR 0014), so all four stay there. No Add a screen
+  card sets On axis.

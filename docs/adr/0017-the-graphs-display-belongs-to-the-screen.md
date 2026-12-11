@@ -139,3 +139,10 @@ record it sends, so the watch doesn't change. This amends ADR 0013 and 0016.
 - A graph keeps stored display values that nothing shows: what a screen without its own draws.
 - The "New in this update" tips of 3.6.0: Grid lines joined Daily summary's tip, as both are set
   in the screen editor now (`feature-tips.js`).
+
+## Amendment, 2026-12-11: Grid line values beside On axis
+
+While a screen's High and low is On axis, the sheet's Grid line values offers Right and Off alone,
+and picking On axis stores Right in place of Left, Both or Auto (ADR 0013's amendment of the same
+day: "it would clash with the values on the graph on the left side"). `graphDisplay<i>` still
+reports Grid line values as chosen.
