@@ -82,7 +82,8 @@ static DaysShown days_shown(const uint8_t *d, int days, bool shared) {
     return s;
 }
 
-// emery: day i's texts and what they and its icon measure.
+// emery: day i's texts and what they and its icon measure, a negative number's minus apart
+// (daily_summary.h THE DIGITS: a high over its low stands by its digits).
 static void measure(const uint8_t *d, int i, GFont font, DayTexts *t, DailyWidths *w) {
     const time_t day = (time_t)(daily_summary_start(d) + (uint32_t) i * DAILY_SUMMARY_DAY_S);
     if (!forecast_days_weekday(t->wd, sizeof(t->wd), day)) { t->wd[0] = '\0'; }
@@ -92,6 +93,8 @@ static void measure(const uint8_t *d, int i, GFont font, DayTexts *t, DailyWidth
     w->hi = text_w(t->hi, font);
     w->bar = text_w("|", font);
     w->lo = text_w(t->lo, font);
+    w->hi_minus = (uint8_t)(t->hi[0] == '-' ? text_w("-", font) : 0);
+    w->lo_minus = (uint8_t)(t->lo[0] == '-' ? text_w("-", font) : 0);
     const uint8_t id = (uint8_t)(STATUS_ICON_COND_SUN + daily_summary_cond(d, i));
     w->icon = status_row_icons_load(id, ICON_TARGET_H(DAILY_ICON_PX)).w;
     w->icon_small = status_row_icons_load(id, ICON_TARGET_H(DAILY_ICON_SMALL_PX)).w;

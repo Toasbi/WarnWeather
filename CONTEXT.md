@@ -144,9 +144,11 @@ the watch stacks it as a band of its own (`STK_DAILY`) before that walk slot. Wh
 fit its column beside its icon, that day's icon alone takes the next smaller box (15 px, then 13);
 where it doesn't fit at 13 either, the watch picks a look that keeps more (the icon beside its high
 over its low) before one that drops the icons or the weekdays. At 3 days with Bold values it always
-draws the icon beside its high over its low, so its band is as tall every day. Each band draws the
-most gap it has room for either side of its '|' (2 px, else 1, else none), never at the cost of a
-day's icon box. Right over or under a forecast graph it joins it; beside a days graph of as many
+draws the icon beside its high over its low, so its band is as tall every day. A high over its low
+stands by its digits, one over the other, a minus hanging to their left (a day's icon takes a box
+smaller where that keeps them aligned beside it). Each band draws the most gap it has room for
+either side of its '|' (2 px, else 1, else none), never at the cost of a day's icon box or its
+digits' alignment. Right over or under a forecast graph it joins it; beside a days graph of as many
 days it takes the graph's columns, its day lines run on into the graph's, and the graph shows its
 ticks alone while the summary shows its weekdays or the screen's Weekdays are off; only where the
 watch drops the summary's weekdays for room does the graph keep its own. Beside it the screen's
