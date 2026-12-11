@@ -4,6 +4,10 @@
 // worked out from the screens. Plain CommonJS, exactly like schema.js itself — the schema
 // is evaluated at build time / in PKJS, never as a flat browser file.
 
+// The axis settings' keys and values (High and low, its scale, the grid lines): the forecast
+// graph's sheet's rows.
+var forecastAxis = require('../../forecast-graphs/domain/forecast-axis.js');
+
 // ── Custom layout: per-view keys (the screens' storage contract) ────────────
 // One hidden item per key per view slot (0 = Default, 1-2 = flicks), in a sheetOnly
 // section so the tab renderer skips them while hydrate/serialize keep them in the
@@ -179,8 +183,121 @@ var dailySection = {
     }]
 };
 
+// The forecast graph's sheet (Pebble Time 2, docs/adr/0017; screens-page.js openGraphSheet, the
+// owner's asks of 2026-12-11): a dialog over the screen editor, opened by the forecast graph row's
+// Edit, the screen's picture pinned on top (block 'screenGraphPicture'), then the screen's High and
+// low, Grid lines, Grid line values and Day / night shading. Page-only rows (uiOnly), which the
+// editor sets from what the screen's forecast graph shows as it opens: each change lands on the
+// screen's forecast block as its own (onChange 'screenGraphPicked', args.key the graph's key:
+// graph-display.js), and the rows' options and hints read the screen's graph (args.screen:
+// forecast-hints.js). Under More options High/low includes feels-like & dew point, which every
+// screen shares (graph-styles.js SHARED: it left the graph's dialog with High and low), saying so;
+// then Edit graph, which opens the graph's dialog over this one (its lines, rain bars and colors).
+// Larger graph fonts, the other row that left with them, sets every graph's labels, the rain
+// radar's and the health graph's too, so it went to the Watchface tab's Screens card (schema.js),
+// which shows whether a screen has a forecast graph or not. schema.js gates the sheet to the
+// watches with graph styles; every other watch keeps Day / night shading in the graph's dialog.
+var graphSection = {
+    sheetOnly: true,
+    sheetId: 'screenGraphEdit',
+    id: 'screenGraphEdit',
+    title: 'Forecast graph',
+    pinBlock: 'screenGraphPicture',
+    items: [{
+        // Where the high and low values go (On axis: beside the axis line on the left; On graph:
+        // the high one under its point, the low one over its own; Off: none; the last two draw no
+        // left axis at all, so the graph starts at the screen's left edge). A days graph (3 days or
+        // 5 days: ADR 0014) has no axis strip, so its options are On graph and Off
+        // (forecast-hints.js highLowOptions, by the screen's own length). A stored On axis stays
+        // stored there (dormant), shows as On graph, which the watch draws for it, and comes back at
+        // an hourly length. At 24 h, moving the numbers between On axis and the other two re-fetches:
+        // the hours sent follow (forecast-span.js hours()).
+        type: 'segmented',
+        messageKey: 'screenGraphHighLow',
+        uiOnly: true,
+        label: 'High and low',
+        defaultValue: forecastAxis.GRAPH,
+        optionsFrom: {resolver: 'highLowOptions', args: {screen: true}},
+        dormantValues: [forecastAxis.AXIS],
+        hintByValue: {
+            axis: 'Shows the temperature\'s high and low on an axis at the graph\'s left.',
+            graph: 'Shows the temperature\'s high and low on the graph, without an axis.',
+            off: 'Removes the left axis and the high and low values.'
+        },
+        onChange: 'screenGraphPicked',
+        onChangeArgs: {key: forecastAxis.KEYS.numbers}
+    }, {
+        // The temperature's lines (ADR 0013), its steps in the watch's temperature unit
+        // (forecast-hints.js gridLinesHint).
+        type: 'toggle',
+        messageKey: 'screenGraphGridLines',
+        uiOnly: true,
+        label: 'Grid lines',
+        defaultValue: false,
+        hint: 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.',
+        hintFrom: {resolver: 'gridLinesHint'},
+        onChange: 'screenGraphPicked',
+        onChangeArgs: {key: forecastAxis.KEYS.gridLines}
+    }, {
+        // Where the lines' numbers stand, muted while the lines are off. While the screen's is
+        // 'auto' the control shows the side it resolves to beside its High and low
+        // (forecast-hints.js gridValuesShown), and a tap on a side stores it.
+        type: 'segmented',
+        messageKey: 'screenGraphGridValues',
+        uiOnly: true,
+        label: 'Grid line values',
+        defaultValue: forecastAxis.GRID_AUTO,
+        options: [['Left', 'left'], ['Right', 'right'], ['Both', 'both'], ['Off', 'off']],
+        displayFrom: {resolver: 'gridValuesShown', args: {screen: true}},
+        hint: 'Where the lines\' values stand. Off draws the lines alone.',
+        hintFrom: {resolver: 'gridValuesHint', args: {screen: true}},
+        disabledWhen: {key: 'screenGraphGridLines', ne: true},
+        onChange: 'screenGraphPicked',
+        onChangeArgs: {key: forecastAxis.KEYS.gridValues}
+    }, {
+        // On a colour theme the hint also says where the colours are set: the graph's own dialog,
+        // which Edit graph below opens.
+        type: 'toggle',
+        messageKey: 'screenGraphShading',
+        uiOnly: true,
+        label: 'Day / night shading',
+        defaultValue: true,
+        hint: 'Hatches the hours between sunset and sunrise and draws a line at midnight.',
+        hintFrom: {resolver: 'colorNoteHint', args: {
+            colorNote: 'Set their colors under Edit graph › Graph colors › Night shading. '
+                + 'A color that matches the background hides it.'
+        }},
+        onChange: 'screenGraphPicked',
+        onChangeArgs: {key: 'dayNightShading'}
+    }, {
+        // Every screen's (SHARED): what the phone bakes into TEMP_MIN / TEMP_MAX, so a flip
+        // re-fetches (render-signature.js). Shown while the screen's High and low is drawn and its
+        // graph draws a feels-like or dew point line (screens-page.js screenGraphTempLine): without
+        // one the scale is the air temperature's own. A dormant scale (the numbers off, or no such
+        // line) is kept and sent as the default, so it never costs a resend.
+        type: 'toggle',
+        messageKey: forecastAxis.KEYS.scale,
+        label: 'High/low includes feels-like & dew point',
+        defaultValue: false,
+        hint: 'The high and low values come from all temperature lines on the graph, not '
+            + 'only the air temperature.',
+        hintTailFrom: {resolver: 'screenGraphShared'},
+        more: true,
+        showWhen: {all: [{env: 'platform', eq: 'emery'}, {key: 'screenGraphHighLow', ne: forecastAxis.OFF},
+            {when: 'screenGraphTempLine'}]}
+    }, {type: 'subheader', text: ''}, {
+        // The graph's own dialog (schema.js graphDialog) over this one, drawing the graph as this
+        // screen shows it (screens-page.js editGraphHere); a template's graph becomes one of yours.
+        type: 'button',
+        action: 'screenGraphEditGraph',
+        label: 'Edit graph',
+        hintFrom: {resolver: 'screenGraphEditHint'}
+    }]
+};
+
 module.exports = {
     customViewItems: customViewItems,
     storageSection: storageSection,
-    dailySection: dailySection
+    dailySection: dailySection,
+    graphSection: graphSection
 };

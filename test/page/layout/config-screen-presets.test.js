@@ -845,7 +845,8 @@ function cardsShown(ed) {
   return ed.querySelector('[data-sa-cards]').style.display !== 'none';
 }
 
-const TEMPLATE_FINE = '<div class="sa-fine">A template’s graph becomes one of your graphs only when you edit it.</div>';
+const TEMPLATE_FINE = '<div class="sa-fine">A template’s graph becomes one of your graphs only when you edit its lines, rain bars, '
+  + 'or colors.</div>';
 
 test('+ Add screen opens Add a screen: Blank first, then the forecast screen on each calendar, then the other screens', () => {
   const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
@@ -926,7 +927,8 @@ test('+ Add screen opens Add a screen: Blank first, then the forecast screen on 
   assert.equal(page.S.viewStyle1, 't1', 'its template\'s graph');
   assert.equal(GS.settingsFor(GSP.normalize(page.S), GS.MAX_STYLES).forecastHours, '24');
   assert.deepEqual(M.screensOf(page.S, EMERY)[1], [b('strip'), b('cal', { rows: '2' }), b('clock'), b('fcbar'),
-    b('fc', { size: 'fill', style: 't1', len: '24' })], 'the compact calendar, at the length picked');
+    b('fc', { size: 'fill', style: 't1', len: '24', forecastAxisNumbers: 'graph', gridLines: false, gridValues: 'auto',
+      dayNightShading: true })], 'the compact calendar, at the length picked, Clean\'s display the screen\'s own (docs/adr/0017)');
   assert.ok(head.innerHTML.indexOf('id="seTitle">Clean</span><button type="button" class="ui-pen" data-se="rename" '
     + 'aria-label="Rename Clean">') !== -1, 'its editor, by its name, the pencil after it');
   assert.ok(head.innerHTML.indexOf('<button type="button" class="dlg-done" data-se="close">Done</button>') !== -1, 'Done');
@@ -1114,7 +1116,8 @@ test('Outdoor at the length picked; the graph picked stays for the next layout; 
   assert.equal(page.editor(), null, 'Escape on the cards closes it');
 });
 
-test('a template screen in its editor: its graph by its template\'s name; its Edit makes it yours and opens it', () => {
+test('a template screen in its editor: its graph by its template\'s name; its Edit opens its sheet, whose Edit graph makes '
+  + 'it yours and opens it', () => {
   const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
   page.tapAction('addScreen');
   page.tapEditor({ se: 'pick', id: 'forecast', cal: '' });
@@ -1124,20 +1127,47 @@ test('a template screen in its editor: its graph by its template\'s name; its Ed
   const note = '<div class="se-sub se-off"><span>' + SP.TEMPLATE_NOTE + '</span></div>';
   assert.ok(body().indexOf('<span class="se-name">Outdoor</span>') !== -1, 'its graph by its template\'s name');
   assert.ok(body().indexOf(note) !== -1, 'what that means');
-  assert.match(body(), /<button type="button" class="thr-btn" data-se="adopt" data-j="\d+" aria-haspopup="dialog" aria-label="Edit Outdoor">/,
-    'the row\'s Edit makes it yours');
-  assert.equal(body().indexOf('data-se="editgraph"'), -1, 'not yet one of yours');
-  assert.equal(SP.TEMPLATE_NOTE, 'Not one of your graphs until you edit it.');
+  assert.equal(SP.TEMPLATE_NOTE, 'Not one of your graphs until you edit its lines, rain bars, or colors.');
+  assert.match(body(), /<button type="button" class="thr-btn" data-se="editgraph" data-j="(\d+)" aria-haspopup="dialog" aria-label="Edit Outdoor">/,
+    'its Edit, as on any forecast graph');
   assert.match(body(), /data-se="switch" data-k="fc" data-g="0"/, 'Switch graph offers your graph, though you have one');
-  // Its Edit: one of yours, named after its template, its dialog over the editor.
-  page.tapEditor({ se: 'adopt' });
+  const j = Number(/data-se="editgraph" data-j="(\d+)"/.exec(body())[1]);
+  // Its Edit: the screen's sheet, which sets the screen's display and leaves the template a template.
+  page.tapEditor({ se: 'editgraph', j: j });
+  assert.ok(page.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '">Forecast graph</span>') !== -1, 'its sheet');
+  assert.ok(page.modal.innerHTML.indexOf('Change the graph’s lines, rain bars, and colors. This makes it one of your graphs.') !== -1,
+    'Edit graph says what it does to a template');
+  page.clickModalToggle('screenGraphGridLines');
+  assert.equal(page.S.viewGridLines1, true, 'the screen\'s own');
+  assert.deepEqual([GS.count(page.S), page.S.viewStyle1], [1, 't1'], 'still a template');
+  // Its Edit graph: one of yours, named after its template, its dialog over the sheet.
+  page.tapAction('screenGraphEditGraph', undefined, 'modal');
   assert.equal(GS.count(page.S), 2);
   assert.equal(GS.name(page.S, 1), 'Outdoor');
   assert.equal(page.S.viewStyle1, '2', 'the screen draws it');
   assert.ok(page.modal.innerHTML.indexOf('id="esheet-ttl-graph">Outdoor</span>') !== -1, 'its dialog');
-  assert.ok(page.modal.innerHTML.indexOf('<span class="dlg-kick">Outdoor</span>') !== -1, 'opened from the screen');
+  assert.ok(page.modal.innerHTML.indexOf('<span class="dlg-kick">Forecast graph</span>') !== -1, 'opened from the sheet');
+  assert.equal(page.S.gridLines, true, 'drawn as the screen shows it');
+  assert.equal(page.S.viewGridLines1, true, 'the screen keeps its own');
   assert.ok(page.editor(), 'the editor under it');
+  page.backDialog();
+  page.doneDialog();
   assert.equal(body().indexOf(SP.TEMPLATE_NOTE), -1, 'one of yours now: no note');
+  assert.equal(GS.settingsFor(GSP.normalize(page.S), 1).gridLines, false, 'Outdoor stores its template\'s grid lines');
+  // With six graphs Edit graph can't make another, and says so.
+  const full = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  for (let n = 0; n < GS.MAX_STYLES - 1; n++) { full.S.graphStyles = GS.withStyle(full.S, n + 1, { thirdLine: 'uv' }); }
+  assert.equal(GS.freeSlot(full.S), -1, 'premise: six graphs');
+  full.tapAction('addScreen');
+  full.tapEditor({ se: 'pick', id: 'forecast', cal: '' });
+  full.tapEditor({ se: 'agraph', v: 'outdoor' });
+  full.tapEditor({ se: 'addnow' });
+  const fj = Number(/data-se="editgraph" data-j="(\d+)"/.exec(full.editor().querySelector('[data-se-body]').innerHTML)[1]);
+  full.tapEditor({ se: 'editgraph', j: fj });
+  assert.ok(full.modal.innerHTML.indexOf('You have 6 graphs already. Delete one on the Graphs tab to edit this one.') !== -1);
+  full.tapAction('screenGraphEditGraph', undefined, 'modal');
+  assert.ok(full.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '"') !== -1, 'no graph\'s dialog: the sheet stays');
+  assert.equal(GS.count(full.S), GS.MAX_STYLES);
   // A screen's Switch graph to your first graph lets its template graph go.
   const other = bootGeneratedPage({ provider: 'dwd' }, 'emery');
   other.tapAction('addScreen');

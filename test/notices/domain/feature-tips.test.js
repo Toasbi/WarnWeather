@@ -421,46 +421,30 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.since, '3.5.0');
 });
 
-test('the grid lines tip names the Graphs tab, Grid lines and Axis values, as the page shows them, on a Pebble Time 2', () => {
-  const tip = featureTips.TIPS.find((x) => x.id === 'gridLines');
-  const graphs = schema.tabs.find((tab) => tab.id === 'graphs');
-  const dialog = schema.tabs.reduce((found, tab) => found
-    || nodes((node) => node.sheetId === 'graph' && node.sheetOnly, tab)[0], null);
-  assert.ok(dialog, 'the graph\'s dialog');
-  const card = dialog.items.find((item) => item.type === 'subheader' && item.text === 'Axis values');
-  const toggle = dialog.items.find((item) => item.messageKey === 'gridLines');
-  assert.ok(card && toggle, 'the Axis values card and its Grid lines switch');
-  assert.ok(tip.html.indexOf('On the ' + graphs.label + ' tab, tap a graph and turn on ' + toggle.label + ' under '
-    + card.text + '.') !== -1, tip.html);
-  // The Forecast length is each screen's (docs/adr/0016): no row in the graph's dialog, and the
-  // days are the Daily summary tip's, the screen editor's.
-  assert.equal(dialog.items.find((item) => item.messageKey === 'forecastHours'), undefined);
-  assert.equal(/days|Forecast length/.test(tip.html + tip.title), false, tip.html);
-  assert.deepEqual(tip.open, { tab: 'graphs' }, 'Show me opens the Graphs tab');
-  ['aplite', 'basalt', 'diorite', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
-  assert.equal(tip.when({}), false, 'a watch the page cannot name');
-  assert.equal(tip.when(null), false);
-  assert.equal(tip.when({ platform: 'emery' }), true);
-  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 2, 'two sentences: ' + tip.html);
-  assert.equal(tip.since, '3.6.0');
-});
-
-test('the Daily summary tip names the Watchface tab, the editor\'s chip, and its editor\'s Edit and rows, on a Pebble Time 2', () => {
+test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place, named as the page shows them, on a '
+  + 'Pebble Time 2', () => {
+  // The three are the Pebble Time 2's, each a screen's in its editor on the Watchface tab: grid lines
+  // since the graph's display is each screen's (docs/adr/0017), so their tip of their own, on the
+  // Graphs tab, went into this one before 3.6.0 shipped.
+  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.6.0').map((x) => x.id), ['dailySummary']);
+  assert.equal(featureTips.allIds().indexOf('gridLines'), -1);
   const tip = featureTips.TIPS.find((x) => x.id === 'dailySummary');
   assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const screens = require('../../../src/pkjs/layout/domain/screens.js');
-  // Its editor's rows by their labels (custom-layout-schema.js dailySection), opened by its row's Edit.
-  const editor = require('../../../src/pkjs/page/layout/custom-layout-schema.js').dailySection;
-  const [days, icons, weekdays] = editor.items.map((it) => it.label);
-  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen and tap ' + screens.KINDS.daily.name
-    + ', then Edit on its row to set ' + days + ', ' + icons + ', and ' + weekdays + '.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen and tap ' + screens.KINDS.daily.name + '.') !== -1,
+    tip.html);
   // The days graph is the screen's Forecast length since it is each screen's (docs/adr/0016): its
   // dropdown on the forecast graph's row shows the hours, and its picker offers 3 days and 5 days.
   const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
   assert.deepEqual(spanHours.DAYS_OPTIONS.map((o) => o[0]), ['3 days', '5 days'], 'the "3 or 5 days" the tip names');
-  assert.ok(tip.html.indexOf('For 3 or 5 days, tap the hours on the forecast graph\'s row.') !== -1, tip.html);
-  assert.equal(tip.title, 'Daily summary and 3 or 5 days on graphs');
+  // Grid lines: the switch in the sheet the row's Edit opens (custom-layout-schema.js graphSection).
+  const sheet = require('../../../src/pkjs/page/layout/custom-layout-schema.js').graphSection;
+  const grid = sheet.items.find((it) => it.messageKey === 'screenGraphGridLines');
+  assert.ok(tip.html.indexOf('On the forecast graph\'s row, tap the hours for 3 or 5 days, or tap Edit to turn on '
+    + grid.label + '.') !== -1, tip.html);
+  assert.equal(/Graphs tab|Axis values/.test(tip.html), false, 'no more on the Graphs tab');
+  assert.equal(tip.title, 'Each day\'s weather and grid lines');
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
   assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');

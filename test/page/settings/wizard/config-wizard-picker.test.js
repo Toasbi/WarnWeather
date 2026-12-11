@@ -1155,6 +1155,59 @@ test('on emery the forecast step sets the graph the Default screen shows, also o
   assert.deepEqual(GS.parse(plain.ctx.S).styles[1], second, 'your second graph untouched');
 });
 
+test('on emery a look\'s High and low and shading go onto the forecast step\'s screen, as its length does (docs/adr/0017)', () => {
+  const GD = require('../../../../src/pkjs/forecast-graphs/domain/graph-display.js');
+  // The Default screen shows a display of its own (the high and low Off, grid lines) over its graph,
+  // which stores Classic's.
+  const base = openSetup({ platform: 'emery', saved: EMERY_CLASSIC });
+  const list = M.screensOf(base.ctx.S, base.ctx.ENV)[0];
+  GD.onBlock(list[M.idxOf(list, 'fc')], { forecastAxisNumbers: 'off', gridLines: true });
+  const saved = Object.assign({ layoutPreset: 'custom', customLayoutSeeded: true, viewCount: '1' }, EMERY_CLASSIC,
+    M.compileKeys(list, 0));
+  const { ctx, dom } = openSetup({ platform: 'emery', saved });
+  const label = () => dom.find('[data-wiz-graph]').getAttribute('aria-label');
+  walkTo(dom, 'forecastLook');
+  assert.equal(dom.picker().selected, 'own', 'what the screen shows is none of the looks');
+  dom.pick('forecastLook', 'clean');
+  assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'graph', gridLines: true, dayNightShading: true },
+    'Clean\'s High and low and shading the screen\'s own, its grid lines kept');
+  assert.deepEqual([ctx.S.forecastAxisNumbers, ctx.S.dayNightShading], ['graph', true], 'and the graph\'s, as before');
+  assert.equal(label(), 'Forecast preview: Clean, 66 h, on the Default screen');
+  dom.pick('forecastLook', 'classic');
+  assert.equal(GD.ofScreen(ctx.S, 0).forecastAxisNumbers, 'axis');
+  assert.equal(dom.picker().selected, 'classic');
+  assert.equal(label(), 'Forecast preview: Classic, 24 h, on the Default screen');
+  // "Your own" brings back what the screen showed, and what the graph stored.
+  dom.pick('forecastLook', 'own');
+  assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'off', gridLines: true }, 'the screen\'s own, no more');
+  assert.deepEqual([ctx.S.forecastAxisNumbers, ctx.S.dayNightShading], ['axis', true], 'the graph\'s own, not the screen\'s');
+  assert.equal(dom.picker().selected, 'own');
+  // A layout picked after keeps it, as it keeps the length.
+  dom.goto('layout');
+  dom.pick('layoutPreset', 'fullCal');
+  assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'off', gridLines: true });
+  // The second forecast screen setup adds shows the Default's display, at the other length.
+  const fresh = openSetup({ platform: 'emery', fresh: true });
+  walkToTitle(fresh.dom, 'Flick to switch screens');
+  addScreen(fresh.dom, 'forecast2');
+  fresh.dom.goto('forecast');
+  fresh.dom.pick('forecastLook', 'classic');
+  assert.deepEqual([GD.ofScreen(fresh.ctx.S, 0), GD.ofScreen(fresh.ctx.S, 1)].map((d) => d && d.forecastAxisNumbers),
+    ['axis', 'axis']);
+  assert.deepEqual([lengthOn(fresh.ctx, 0), lengthOn(fresh.ctx, 1)], ['24', '48']);
+  // A layout picked after puts the second on the Default's calendar, its display kept.
+  fresh.dom.goto('layout');
+  fresh.dom.pick('layoutPreset', 'fullCal');
+  assert.equal(M.screensOf(fresh.ctx.S, fresh.ctx.ENV)[1][1].rows, '3', 'premise: the second on the Full calendar');
+  assert.deepEqual([GD.ofScreen(fresh.ctx.S, 0), GD.ofScreen(fresh.ctx.S, 1)].map((d) => d && d.forecastAxisNumbers),
+    ['axis', 'axis']);
+  // Every other watch: no screen's own, the graph's alone.
+  const basalt = openSetup({ saved: { provider: 'dwd' } });
+  walkTo(basalt.dom, 'forecastLook');
+  basalt.dom.pick('forecastLook', 'clean');
+  assert.equal(GD.ofScreen(basalt.ctx.S, 0), null);
+});
+
 test('a graph changed under setup: the look the picker marks keeps the length picked under it', () => {
   const { ctx, dom } = openSetup({ platform: 'emery', saved: EMERY_CLASSIC });
   walkTo(dom, 'forecastLook');
