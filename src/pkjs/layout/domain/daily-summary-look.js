@@ -2,16 +2,19 @@
 // (Pebble Time 2, docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md): the settings page's
 // mirror of the watch's rules in src/c/appendix/daily_summary.h (its comment states them: THE
 // SETTING, THE LOOK, THE GAP, THE ROWS, WHERE IT STANDS, THE COLUMNS). Every function here is that
-// header's function of the same name (daily_summary_<name>, daily_look_<name>; daily_look_h is
-// lookH, daily_summary_with_gap withGap), in the same integer arithmetic, so the screen pictures
+// header's function of the same name (daily_summary_<name>, daily_look_<name>, daily_<name>;
+// daily_look_h is lookH, daily_summary_with_gap withGap), in the same integer arithmetic, so the
+// screen pictures
 // (page/layout/preview-watch.js) draw each day's weekday, icon, high and low on the pixels the watch
 // draws them on; scripts/check-daily-summary-lockstep.js holds the two together over
 // test/c/daily_summary_dump.c's results, and test/layout/domain/daily-summary-look.test.js pins the
 // mirror's own cases.
 //
 // A day's widths (DailyWidths) are what the watch measures: its texts in Gothic 24 (bold with the
-// screen's Bold values: bold), the '|' between the high and the low, and its icon's box at 17, 15
-// and 13 px (THE ICONS: a day whose icon doesn't fit beside its numbers takes it a box smaller).
+// screen's Bold values: bold), the '|' between the high and the low, its icon's box at 17, 15 and
+// 13 px (THE ICONS: a day whose icon doesn't fit beside its numbers takes it a box smaller), and
+// the minus before a negative high or low (hiMinus, loMinus: THE DIGITS, a number standing over
+// another by its digits; none where a day's widths name none).
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script> on
 // the settings page (window.DailySummaryLook), after days-graph.js, which it reads at load.
@@ -260,17 +263,88 @@
     }
 
     /**
+     * A number's minus, the first px of its width (DailyWidths hi_minus, lo_minus, THE DIGITS): 0
+     * for none, or where a day's widths name none.
+     * @param {number|undefined} m The minus's width.
+     * @returns {number}
+     */
+    function minusW(m) {
+        return m || 0;
+    }
+
+    /**
+     * The digit block of a day's high over its low (daily_block_w, THE DIGITS): the wider of the two
+     * numbers' digits, each number's width without its minus.
+     * @param {{hi: number, lo: number, hiMinus: (number|undefined), loMinus: (number|undefined)}} w
+     *     The day's widths.
+     * @returns {number}
+     */
+    function blockW(w) {
+        return Math.max(w.hi - minusW(w.hiMinus), w.lo - minusW(w.loMinus));
+    }
+
+    /**
+     * Where the digits of a number `nw` px wide, its minus the first `m` of them, stand on a digit
+     * block `block` px wide (daily_digits_at, THE DIGITS), px from the block's left: centred on it.
+     * @param {number} nw The number's width. @param {number} m Its minus's.
+     * @param {number} block The block's width.
+     * @returns {number}
+     */
+    function digitsAt(nw, m, block) {
+        return half(block - (nw - m));
+    }
+
+    /**
+     * How far a day's high's or low's minus hangs left of their digit block (daily_hang, THE
+     * DIGITS), the more of the two; 0 where neither does.
+     * @param {Object} w The day's widths.
+     * @returns {number}
+     */
+    function hang(w) {
+        var block = blockW(w), hm = minusW(w.hiMinus), lm = minusW(w.loMinus);
+        return Math.max(0, Math.max(hm - digitsAt(w.hi, hm, block), lm - digitsAt(w.lo, lm, block)));
+    }
+
+    /**
+     * The px a day needs across in a look with its icon in the box `px` rows and its digits aligned
+     * (daily_aligned_need_at, THE DIGITS): beside the icon, a high over its low takes its digit
+     * block and the minus hanging left of it; anywhere else what needAt counts.
+     * @param {Object} w The day's widths. @param {number} look LOOK bits.
+     * @param {number} px The icon's box.
+     * @returns {number}
+     */
+    function alignedNeedAt(w, look, px) {
+        if (!(look & LOOK.STACKED) || !side(look)) { return needAt(w, look, px); }
+        return iconWAt(w, px) + iconGap(look) + blockW(w) + hang(w);
+    }
+
+    /**
+     * Whether a day's digits align in a look with its icon in the box `px` rows, in a column `cw`
+     * px wide (daily_aligns_at, THE DIGITS): the day fits its column with them aligned.
+     * @param {Object} w The day's widths. @param {number} look LOOK bits.
+     * @param {number} px The icon's box. @param {number} cw The column's width.
+     * @returns {boolean}
+     */
+    function alignsAt(w, look, px, cw) {
+        return alignedNeedAt(w, look, px) <= cw - FIT_PAD;
+    }
+
+    /**
      * The box a day's icon takes in a look, in a column `cw` px wide (daily_day_icon_px, THE
-     * ICONS): over the numbers, the look's (17, 15 with SMALL); beside them the look's while the
-     * day fits its column, else the next smaller box it fits in, 15 then 13, that day alone; 13
-     * where none fits. 0 without icons.
+     * ICONS): over the numbers, the look's (17, 15 with SMALL); beside them the largest from the
+     * look's down, 15 then 13, that day alone, the day fits its column in with its digits aligned
+     * (THE DIGITS); where none does, the largest it fits in at all; 13 where none fits. 0 without
+     * icons.
      * @param {Object} w The day's widths. @param {number} look LOOK bits.
      * @param {number} cw The column's width.
      * @returns {number}
      */
     function dayIconPx(w, look, cw) {
-        var px = iconPx(look);
+        var top = iconPx(look), px = top;
         if (!side(look)) { return px; }
+        while (px > ICON_SMALLEST_PX && !alignsAt(w, look, px, cw)) { px -= ICON_STEP; }
+        if (alignsAt(w, look, px, cw)) { return px; }
+        px = top;
         while (px > ICON_SMALLEST_PX && needAt(w, look, px) > cw - FIT_PAD) { px -= ICON_STEP; }
         return px;
     }
@@ -302,9 +376,10 @@
 
     /**
      * A look with the band's gap (daily_summary_with_gap, THE GAP): the most of GAP_MAX px down to
-     * 1 that keeps every day in it with its icon in the box it takes without a gap, else none (a
-     * gap never costs a day its icon's box); a look that draws no gap keeps none. A gap in `look`
-     * is picked again.
+     * 1 that keeps every day in it with its icon in the box it takes without a gap, its digits
+     * aligned where they align without one (THE DIGITS), else none (a gap never costs a day its
+     * icon's box or its digits' alignment); a look that draws no gap keeps none. A gap in `look` is
+     * picked again.
      * @param {number} look LOOK bits.
      * @param {!Array<Object>} ws The days' widths. @param {number} cw The column's width.
      * @returns {number}
@@ -315,7 +390,9 @@
         for (var g = GAP_MAX; g > 0; g--) {
             var spaced = look | (g << GAP_SHIFT), keeps = true;
             for (var i = 0; i < ws.length && keeps; i++) {
-                keeps = needAt(ws[i], spaced, dayIconPx(ws[i], look, cw)) <= cw - FIT_PAD;
+                var px = dayIconPx(ws[i], look, cw);
+                keeps = alignsAt(ws[i], look, px, cw) ? alignsAt(ws[i], spaced, px, cw)
+                    : needAt(ws[i], spaced, px) <= cw - FIT_PAD;
             }
             if (keeps) { return spaced; }
         }
@@ -366,10 +443,28 @@
     }
 
     /**
+     * The left of a number `nw` px wide, its minus the first `m` of them, in a column
+     * [colX, colX + cw) with nothing beside it (daily_column_number_x, THE DIGITS): its digits
+     * centred in the column and its minus hanging left of them; where the minus would come within
+     * FIT_PAD of the column's left edge, the number shifted right just enough, never past where it
+     * stood centred whole.
+     * @param {number} nw The number's width. @param {number} m Its minus's.
+     * @param {number} colX The column's left. @param {number} cw Its width.
+     * @returns {number}
+     */
+    function columnNumberX(nw, m, colX, cw) {
+        var whole = colX + half(cw - nw), aligned = colX + half(cw - (nw - m)) - m;
+        return Math.max(aligned, Math.min(colX + FIT_PAD, whole));
+    }
+
+    /**
      * A day's parts across in its column [colX, colX + cw) (daily_summary_x): each line's left;
      * with the icon beside the numbers (3 days with the icons, BESIDE at 5) the icon and the
      * numbers centred as one, the weekday over them centred in the column; the band's gap either
-     * side of the '|'; and the box its icon takes (dayIconPx), as wide as its drawing there.
+     * side of the '|'; a high over its low by their digits (THE DIGITS: beside the icon on their
+     * digit block, the minus hanging past it where the column has the room, else a number shifted
+     * right where it must; in the column each by its own, columnNumberX); and the box its icon takes
+     * (dayIconPx), as wide as its drawing there.
      * @param {Object} w The day's widths. @param {number} look LOOK bits.
      * @param {number} colX The column's left. @param {number} cw Its width.
      * @returns {{wd: number, icon: number, iconPx: number, hi: number, bar: number, lo: number}}
@@ -377,10 +472,10 @@
      */
     function x(w, look, colX, cw) {
         var px = dayIconPx(w, look, cw), iw = iconWAt(w, px), stacked = Boolean(look & LOOK.STACKED);
-        var num = numbersW(w, look), g = gap(look), out = { iconPx: px }, tx = colX, tw = cw;
-        if (side(look)) {
+        var beside = side(look), num = numbersW(w, look), g = gap(look), out = { iconPx: px }, tx = colX, tw = cw;
+        if (beside) {
             var ig = iconGap(look);
-            tw = num;
+            tw = stacked ? Math.max(num, Math.min(blockW(w) + hang(w), cw - FIT_PAD - iw - ig)) : num;
             var left = colX + half(cw - iw - ig - tw);
             out.icon = left;
             tx = left + iw + ig;
@@ -388,10 +483,17 @@
             out.icon = colX + half(cw - iw);
         }
         out.wd = colX + half(cw - w.wd);
-        if (stacked) {
-            out.hi = tx + half(tw - w.hi);
+        if (stacked && beside) {
+            // The digit block at the right of the numbers' room, a minus hanging left of it into the
+            // rest, a number shifted right where the room is short of it.
+            var block = blockW(w), bx = tx + tw - block, hm = minusW(w.hiMinus), lm = minusW(w.loMinus);
+            out.hi = Math.max(tx, bx + digitsAt(w.hi, hm, block) - hm);
             out.bar = -1;
-            out.lo = tx + half(tw - w.lo);
+            out.lo = Math.max(tx, bx + digitsAt(w.lo, lm, block) - lm);
+        } else if (stacked) {
+            out.hi = columnNumberX(w.hi, minusW(w.hiMinus), colX, cw);
+            out.bar = -1;
+            out.lo = columnNumberX(w.lo, minusW(w.loMinus), colX, cw);
         } else {
             out.hi = tx + half(tw - num);
             out.bar = out.hi + w.hi + g;
@@ -497,8 +599,9 @@
         GAP_SHIFT: GAP_SHIFT, GAP_MAX: GAP_MAX,
         days: days, side: side, gap: gap, iconGap: iconGap, gapped: gapped, iconPx: iconPx, half: half, wdH: wdH,
         numH: numH, lookH: lookH, tall: tall, first: first, height: height, rows: rows, colW: colW,
-        iconWAt: iconWAt, numbersW: numbersW, needAt: needAt, dayIconPx: dayIconPx, need: need, fits: fits,
-        withGap: withGap, fit: fit, x: x, past: past, column: column,
+        iconWAt: iconWAt, numbersW: numbersW, needAt: needAt, blockW: blockW, digitsAt: digitsAt, hang: hang,
+        alignedNeedAt: alignedNeedAt, alignsAt: alignsAt, dayIconPx: dayIconPx, need: need, fits: fits,
+        withGap: withGap, fit: fit, columnNumberX: columnNumberX, x: x, past: past, column: column,
         wirePlace: wirePlace, wireLook: wireLook, bold: bold, ticksOnly: ticksOnly, plotLook: plotLook
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

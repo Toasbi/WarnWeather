@@ -625,6 +625,57 @@ test('Daily summary at 5 days bold: the icon beside its high over its low, the t
   assert.match(band, new RegExp('translate\\(' + x.icon + ' '), 'the icon at its place');
 });
 
+/**
+ * The texts a band's markup draws, each with its left.
+ * @param {string} svg Markup.
+ * @returns {Array<{x: number, s: string}>}
+ */
+function bandTexts(svg) {
+  return (svg.match(/<text x="-?\d+"[^>]*>[^<]*<\/text>/g) || []).map((t) => ({
+    x: Number(/x="(-?\d+)"/.exec(t)[1]), s: />([^<]*)</.exec(t)[1] }));
+}
+
+test('Daily summary\'s high over its low by their digits, a minus hanging to their left, where the watch draws them (the owner, 11 Dec)', (t) => {
+  const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
+  const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
+  const ICONS = DSL.LOOK.ICONS, STACKED = DSL.LOOK.STACKED;
+  // The page's own °C sample at 3 days bold, each icon beside its high over its low: 2 over -3,
+  // 6 over -1 and 6 over 1, each digit straight under the other, a minus 6 px to the left of its
+  // digits (before: each number centred whole, the 2 and the 6 3 px left of the 3 and the 1).
+  const s3 = dailyScreen('0', { viewDailyBold0: true, viewDailyDays0: '3' });
+  const dp3 = pw.dailyOf(s3.spec, s3.S, s3.env, s3.S, NOW);
+  assert.equal(dp3.look, 3 | ICONS | STACKED);
+  assert.deepEqual(dp3.shown.map((d) => [d.t.hi, d.t.lo, d.w.hiMinus, d.w.loMinus]),
+    [['2', '-3', 0, 6], ['6', '-1', 0, 6], ['6', '1', 0, 0]], 'the minus measured apart');
+  const texts3 = bandTexts(pw.dailyBand(dp3, { x: 0, y: 30, w: 200, h: 52 }, CX)), cw3 = DSL.colW(3, 200, 0);
+  dp3.shown.forEach((d, col) => {
+    const inCol = (str) => texts3.filter((x) => x.s === str && x.x >= col * cw3 && x.x < (col + 1) * cw3)[0];
+    const hi = inCol(d.t.hi), lo = inCol(d.t.lo);
+    assert.equal(lo.x + d.w.loMinus, hi.x + d.w.hiMinus, d.t.hi + ' over ' + d.t.lo + ': the digits one over the other');
+  });
+  // The owner's 5 days bold °C (test/c/daily_summary_test.c test_digits): the sun steps to its 15 px
+  // drawing beside 12 over -1 for the 1 to stand where a 1 stands under 12; 9 over -1 and 3 over -2
+  // straight.
+  const days = FS.days;
+  t.mock.method(FS, 'days', function (n, units, now) {
+    const out = days.call(FS, n, units, now);
+    out.daily = [[0, 12, -1], [4, 9, -1], [2, 11, 4], [9, 3, -2], [8, 7, 2]].map((d, i) => ({
+      weekday: out.daily[i].weekday, cond: d[0], high: d[1], low: d[2] }));
+    return out;
+  });
+  const s5 = dailyScreen('0', { viewDailyBold0: true });
+  const dp5 = pw.dailyOf(s5.spec, s5.S, s5.env, s5.S, NOW);
+  assert.equal(dp5.look, 5 | ICONS | STACKED | DSL.LOOK.BESIDE);
+  const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 52 }, CX), texts = bandTexts(band);
+  const at = (str, col) => texts.filter((x) => x.s === str && x.x >= col * 40 && x.x < (col + 1) * 40)[0].x;
+  assert.deepEqual([at('12', 0), at('-1', 0)], [19, 18], '12 over -1: the 1 from 24, 5 px into the 12');
+  assert.deepEqual([at('9', 1), at('-1', 1)], [70, 64]);
+  assert.deepEqual([at('11', 2), at('4', 2)], [99, 104], 'no minus: as before');
+  assert.deepEqual([at('3', 3), at('-2', 3)], [148, 142]);
+  assert.ok(band.indexOf('translate(2 ') !== -1 && band.indexOf('d="' + PixelIcon.path(dp5.shown[0].small) + '"') !== -1,
+    'the sun\'s 15 px drawing at 2');
+});
+
 test('Daily summary right over or under a days graph of its days shares its columns, its lines joined into the graph\'s', () => {
   const s = dailyScreen('2', { forecastHours: '120' });
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);

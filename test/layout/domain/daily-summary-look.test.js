@@ -233,12 +233,13 @@ const ICON_W = { CLOUD: [26, 23, 20], SUN_CLOUD: [23, 23, 17], MOON_CLOUD: [23, 
 /** @param {number} v @param {boolean} bold @returns {number} Gothic 24's digits 9 px, '-' 6; bold 10, 6. */
 const numW = (v, bold) => (v < 0 ? 6 : 0) + String(Math.abs(v)).length * (bold ? 10 : 9);
 /**
- * A day as the watch measures it: a 30 px weekday, its high and low, the '|' and its icon's boxes.
+ * A day as the watch measures it: a 30 px weekday, its high and low, the '|', its icon's boxes, and
+ * the 6 px minus before a negative high or low (THE DIGITS).
  * @param {number} hi @param {number} lo @param {boolean} bold @param {number[]} icon
  * @returns {Object}
  */
 const dayW = (hi, lo, bold, icon) => ({ wd: 30, hi: numW(hi, bold), bar: bold ? 4 : 3, lo: numW(lo, bold),
-  icon: icon[0], iconSmall: icon[1], iconSmallest: icon[2] });
+  icon: icon[0], iconSmall: icon[1], iconSmallest: icon[2], hiMinus: hi < 0 ? 6 : 0, loMinus: lo < 0 ? 6 : 0 });
 const boxes = (ws, look, cw) => ws.map((w) => L.dayIconPx(w, look, cw));
 
 test('the icons\' widths and the numbers\' are the watch\'s: each drawing in the 17, 15 and 13 px boxes, Gothic 24 and its bold', () => {
@@ -250,6 +251,14 @@ test('the icons\' widths and the numbers\' are the watch\'s: each drawing in the
   [5, 45, -1, -12, 105].forEach((v) => {
     assert.equal(numW(v, false), WT.width(L.FONT_H, false, String(v)), String(v));
     assert.equal(numW(v, true), WT.width(L.FONT_H, true, String(v)), String(v) + ' bold');
+  });
+  // The minus the watch measures apart (THE DIGITS): 6 px in both, a number's width its minus's and
+  // its digits'.
+  [false, true].forEach((bold) => {
+    assert.equal(WT.width(L.FONT_H, bold, '-'), 6);
+    [-1, -12, -105].forEach((v) => {
+      assert.equal(WT.width(L.FONT_H, bold, String(v)), 6 + WT.width(L.FONT_H, bold, String(-v)), String(v));
+    });
   });
   assert.equal(WT.width(L.FONT_H, false, '|'), 3);
   assert.equal(WT.width(L.FONT_H, true, '|'), 4);
@@ -302,7 +311,8 @@ test('Bold values: 3 days beside each high over its low with every icon at 17 px
   const c5 = [dayW(12, -1, true, ICON_W.SUN), dayW(9, -1, true, ICON_W.CLOUD), dayW(11, 4, true, ICON_W.SUN_CLOUD),
     dayW(3, -2, true, ICON_W.SLEET), dayW(7, 2, true, ICON_W.RAIN)];
   assert.equal(L.fit(5 | ICONS | B, c5, 40), tall5);
-  assert.deepEqual(boxes(c5, tall5, 40), [17, 15, 13, 17, 17], '°C: the cloud beside 9 over -1 at 15');
+  assert.deepEqual(boxes(c5, tall5, 40), [15, 15, 13, 17, 17],
+    '°C: the sun beside 12 over -1 at 15, its digits aligned (THE DIGITS), the cloud beside 9 over -1 at 15');
   // 5 days regular: the icons over the numbers keep 17 px.
   const r5 = [dayW(45, 37, false, ICON_W.CLOUD), dayW(43, 30, false, ICON_W.SUN_CLOUD), dayW(41, 33, false, ICON_W.SUN),
     dayW(44, 36, false, ICON_W.SLEET), dayW(40, 31, false, ICON_W.MOON_CLOUD)];
@@ -344,4 +354,92 @@ test('the screen\'s Weekdays off (the owner, 11 Dec): the days graph of its days
   assert.equal(L.plotLook(5 | ICONS | NO_WD, 39, L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.OVER, 5)),
     5 | ICONS | NO_WD);
   assert.equal(L.plotLook(5 | ICONS | NO_WD, 39, false), 5 | ICONS | NO_WD | L.LOOK.SMALL);
+});
+
+// THE DIGITS (the owner, 11 Dec: "the digits should be aligned above each other when there is a -
+// sign before.. currently it centres including the minus sign.. but that looks off"): the cases of
+// test/c/daily_summary_test.c test_digits on the mirror.
+test('a high over its low stands by its digits, a minus hanging to their left: the owner\'s 5 days bold °C', () => {
+  const tall5 = 5 | ICONS | L.LOOK.STACKED | L.LOOK.BESIDE;
+  const c5 = [dayW(12, -1, true, ICON_W.SUN), dayW(9, -1, true, ICON_W.CLOUD), dayW(11, 4, true, ICON_W.SUN_CLOUD),
+    dayW(3, -2, true, ICON_W.SLEET), dayW(7, 2, true, ICON_W.RAIN)];
+  assert.equal(L.fit(5 | ICONS | L.LOOK.BOLD, c5, 40), tall5);
+  const at = (i) => L.x(c5[i], tall5, 40 * i, 40);
+  // The sun at 15 px beside 12 over -1: the 12's digits from 19, the 1's 5 px on, where a 1 stands
+  // under 12, its minus 1 px left of the 12 (before: the -1 centred whole, its 1 3 px right).
+  assert.deepEqual(at(0), { iconPx: 15, icon: 2, wd: 5, hi: 19, bar: -1, lo: 18 });
+  assert.equal(at(0).lo + 6, at(0).hi + 5, 'the 1 where a 1 stands under 12');
+  // 9 over -1 and 3 over -2: each digit straight under the other, the minus to its left.
+  assert.deepEqual([at(1).iconPx, at(1).icon, at(1).hi, at(1).lo], [15, 41, 70, 64]);
+  assert.deepEqual([at(3).iconPx, at(3).icon, at(3).hi, at(3).lo], [17, 122, 148, 142]);
+  // Without a minus nothing moves.
+  assert.deepEqual([at(2).iconPx, at(2).icon, at(2).hi, at(2).lo], [13, 82, 99, 104]);
+  assert.deepEqual([at(4).icon, at(4).hi, at(4).lo], [166, 184, 184]);
+});
+
+test('in the column (the icon over them, or none) each number\'s digits centred, its minus to their left', () => {
+  const under5 = 5 | ICONS | L.LOOK.NO_WD | L.LOOK.STACKED;
+  [[12, -1, 10, 9], [-5, -12, 9, 4], [3, -2, 15, 9], [-12, -15, 4, 4], [9, 0, 15, 15], [105, 82, 5, 10]]
+    .forEach(([hi, lo, xHi, xLo]) => {
+      const x = L.x(dayW(hi, lo, true, ICON_W.CLOUD), under5, 0, 40);
+      assert.deepEqual([x.hi, x.lo], [xHi, xLo], hi + ' over ' + lo);
+    });
+  // A minus that would reach within 1 px of the column's left edge, its day line, shifts its number
+  // right just enough: a bold -128 in 40 px, its digits centred at 5, its minus at -1.
+  const cold = dayW(-128, -1, true, ICON_W.RAIN);
+  assert.deepEqual([L.x(cold, 5 | L.LOOK.NO_WD | L.LOOK.STACKED, 40, 40).hi, L.x(cold, 5 | L.LOOK.NO_WD | L.LOOK.STACKED, 40, 40).lo],
+    [41, 49]);
+  assert.equal(L.columnNumberX(36, 6, 40, 40), 41);
+  assert.equal(L.columnNumberX(16, 6, 40, 40), 49);
+  assert.equal(L.columnNumberX(20, 0, 40, 40), 50, 'no minus: centred whole, as before');
+});
+
+test('every case in every look a high stands over its low in: the digits centred on one another wherever the day fits', () => {
+  const looks = [[5 | ICONS | L.LOOK.STACKED | L.LOOK.BESIDE, 40], [3 | ICONS | L.LOOK.STACKED, 64],
+    [3 | ICONS | L.LOOK.STACKED, 66], [5 | ICONS | L.LOOK.NO_WD | L.LOOK.STACKED, 40], [5 | L.LOOK.NO_WD | L.LOOK.STACKED, 40],
+    [3 | L.LOOK.NO_WD | L.LOOK.STACKED, 66]];
+  let fitted = 0;
+  [[3, -2], [12, -1], [-5, -12], [-12, -15], [9, 0], [105, 82]].forEach(([hi, lo]) => {
+    [false, true].forEach((bold) => {
+      const w = dayW(hi, lo, bold, ICON_W.RAIN), nh = w.hi - w.hiMinus, nl = w.lo - w.loMinus;
+      looks.forEach(([look, cw]) => {
+        if (L.need(w, look, cw) > cw - L.FIT_PAD) { return; }
+        fitted++;
+        const x = L.x(w, look, cw, cw), what = hi + ' over ' + lo + (bold ? ' bold' : '') + ', look ' + look;
+        assert.ok(L.alignsAt(w, look, x.iconPx, cw), what + ': aligns');
+        // Twice each number's digits' centre: the same, or a px apart where a regular digit fewer
+        // leaves an odd px to split.
+        const off = (2 * (x.hi + w.hiMinus) + nh) - (2 * (x.lo + w.loMinus) + nl);
+        assert.ok(Math.abs(off) <= (nh === nl || bold ? 0 : 1), what + ': the digits\' centres ' + off + ' apart');
+        const clear = L.side(look) ? x.icon + L.iconWAt(w, x.iconPx) + L.iconGap(look) : cw + L.FIT_PAD;
+        assert.ok(x.hi >= clear && x.lo >= clear && x.hi + w.hi <= 2 * cw && x.lo + w.lo <= 2 * cw, what + ': in its room');
+      });
+    });
+  });
+  assert.equal(fitted, 68, 'all but a bold -12 and a 105 beside the icon at 5 days');
+});
+
+test('the digits never cost a look: where no box leaves the room, the number shifts right just enough; a high|low on one line as it was', () => {
+  const tall5 = 5 | ICONS | L.LOOK.STACKED | L.LOOK.BESIDE;
+  // Beside an icon 19 px wide in every box, 12 over -1 bold needs 39 px centred whole and 40 aligned.
+  const tight = dayW(12, -1, true, [19, 19, 19]);
+  assert.equal(L.blockW(tight), 20);
+  assert.equal(L.hang(tight), 1, 'the -1\'s minus 1 px past the 12');
+  assert.equal(L.alignedNeedAt(tight, tall5, 17), 40);
+  assert.equal(L.alignsAt(tight, tall5, 13, 40), false);
+  assert.equal(L.dayIconPx(tight, tall5, 40), 17, 'the box it fits in');
+  assert.deepEqual([L.x(tight, tall5, 0, 40).icon, L.x(tight, tall5, 0, 40).hi, L.x(tight, tall5, 0, 40).lo], [1, 20, 20],
+    'the -1 shifted 1 px, its minus at the 12\'s left');
+  assert.equal(L.fit(5 | ICONS | L.LOOK.BOLD, [tight, tight], 40), tall5, 'the look kept');
+  // 3 over -2: no hang past the block it shares (the -2's minus is its own): 16 px, as centred whole.
+  const m = dayW(3, -2, true, ICON_W.RAIN);
+  assert.deepEqual([L.blockW(m), L.hang(m), L.alignedNeedAt(m, tall5, 17)], [10, 6, 18 + 16]);
+  // A gap never costs the digits their alignment: beside the 17 px rain, 12 over -1 aligned takes
+  // the band's 39 px with no gap, where centred whole it had room for 1.
+  const rain = dayW(12, -1, true, ICON_W.RAIN);
+  assert.equal(L.fit(5 | ICONS | L.LOOK.BOLD, [rain], 40), tall5);
+  assert.equal(L.withGap(tall5, [dayW(12, 1, true, ICON_W.RAIN)], 40), tall5 | gap(1), 'without the minus, 1 px');
+  // One line: -3|-8 at 5 days regular, centred whole.
+  const one = dayW(-3, -8, false, ICON_W.RAIN);
+  assert.deepEqual(L.x(one, 5 | ICONS, 0, 40), { iconPx: 17, icon: 11, wd: 5, hi: 4, bar: 19, lo: 22 });
 });

@@ -740,10 +740,11 @@
      * of the graph it joins (0 for an hourly graph or none: it stands alone, in its own columns),
      * the sample's days it shows (forecast-sample.js days: from today, so none is past and day i
      * stands in column i) with their texts and what they measure in Gothic 24 (bold with the
-     * screen's Bold values: daily-summary-look.js bold) and their icons at 17, 15 and 13 px, and
-     * the look they fit in (daily-summary-look.js fit, over the screen's width: its gap with it),
-     * and whether the days graph it joins keeps its ticks alone (daily-summary-look.js ticksOnly,
-     * from the screen's look and the fitted one, as main_window.c reads it).
+     * screen's Bold values: daily-summary-look.js bold), a negative number's minus apart (its
+     * digits stand over the other number's: daily_summary.h THE DIGITS), and their icons at 17, 15
+     * and 13 px, and the look they fit in (daily-summary-look.js fit, over the screen's width: its
+     * gap with it), and whether the days graph it joins keeps its ticks alone (daily-summary-look.js
+     * ticksOnly, from the screen's look and the fitted one, as main_window.c reads it).
      * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons,
      *     weekdays and Bold values).
      * @param {Object} S Settings. @param {Object} env Platform env.
@@ -757,7 +758,7 @@
         if (!spec.daily) { return null; }
         var set = VC.dailyLook(spec), days = DSL.days(set), join = VC.dailyJoin(spec);
         var graphDays = join !== DSL.JOIN.NONE ? spanHours.storedDays(graphS, env) : 0;
-        var bold = DSL.bold(set);
+        var bold = DSL.bold(set), minus = WT.width(DSL.FONT_H, bold, '-');
         var shown = forecastSample.days(days, S.temperatureUnits, now).daily.slice(0, days).map(function (d) {
             var key = PixelIcon.keyOfIcon(COND_SUN + d.cond);
             var big = PixelIcon.forBox(key, 'emery', DSL.ICON_PX), small = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALL_PX);
@@ -765,7 +766,8 @@
             var t = { wd: d.weekday, hi: String(d.high), lo: String(d.low) };
             return { t: t, big: big, small: small, smallest: smallest, w: { wd: WT.width(DSL.FONT_H, bold, t.wd),
                 hi: WT.width(DSL.FONT_H, bold, t.hi), bar: WT.width(DSL.FONT_H, bold, '|'), lo: WT.width(DSL.FONT_H, bold, t.lo),
-                icon: big ? big.w : 0, iconSmall: small ? small.w : 0, iconSmallest: smallest ? smallest.w : 0 } };
+                icon: big ? big.w : 0, iconSmall: small ? small.w : 0, iconSmallest: smallest ? smallest.w : 0,
+                hiMinus: t.hi.charAt(0) === '-' ? minus : 0, loMinus: t.lo.charAt(0) === '-' ? minus : 0 } };
         });
         var look = DSL.fit(set, shown.map(function (d) { return d.w; }), DSL.colW(days, SCREEN[1].w, graphDays));
         return { join: join, look: look, graphDays: graphDays, bold: bold, ticks: DSL.ticksOnly(set, look, join, graphDays),

@@ -6,10 +6,11 @@
 // beside its high over its low, then without the icons, then each high over its low in the
 // weekday's row), 3 days bold beside each high over its low every day, and that it never draws the
 // band taller than the counted look, the band's gap around the '|' (never at the cost of an icon's
-// box), each day's parts across, the days before today, the setting's word, how the band meets a
-// forecast graph, and which of the two names the days beside a days graph of as many: the band
-// while it draws its weekdays, the graph where the fit dropped them, neither with the screen's
-// Weekdays off.
+// box), each day's parts across, a high over its low by their digits with a minus hanging left of
+// them (never out of the column or into the icon), the days before today, the setting's word, how
+// the band meets a forecast graph, and which of the two names the days beside a days graph of as
+// many: the band while it draws its weekdays, the graph where the fit dropped them, neither with
+// the screen's Weekdays off.
 #include <stdio.h>
 #include <string.h>
 
@@ -157,8 +158,8 @@ static void test_columns(void) {
 
 static void test_fit(void) {
     // Gothic 24's widths: digits 9 px, '|' 3, a minus 6; bold: digits 10, '|' 4, a minus 6.
-    const DailyWidths narrow = { 36, 18, 3, 9, 17, 15, 13 };   // 14|4
-    const DailyWidths wide = { 36, 24, 3, 24, 17, 15, 13 };    // -12|-18
+    const DailyWidths narrow = { 36, 18, 3, 9, 17, 15, 13, 0, 0 };   // 14|4
+    const DailyWidths wide = { 36, 24, 3, 24, 17, 15, 13, 6, 6 };    // -12|-18
     DailyWidths days[5] = { narrow, narrow, narrow, narrow, narrow };
     CHECK(daily_summary_need(&narrow, 5 | DAILY_LOOK_ICONS, 40) == 30, "the row");
     CHECK(daily_summary_need(&narrow, 3 | DAILY_LOOK_ICONS, 66) == 17 + 4 + 30,
@@ -168,7 +169,7 @@ static void test_fit(void) {
           "fits, 2 px either side of the '|'");
     // 45|37 in a 5-day column of 40 (docs/adr/0015): 39 px fits, 40 does not; one such day leaves
     // the whole band without a gap.
-    const DailyWidths warm = { 36, 18, 3, 18, 17, 15, 13 };
+    const DailyWidths warm = { 36, 18, 3, 18, 17, 15, 13, 0, 0 };
     DailyWidths hot = warm;
     hot.bar = 4;
     days[2] = warm;
@@ -186,7 +187,7 @@ static void test_fit(void) {
           "5 days: that day's 15 px icon, the others' 17");
     // Wider still (30 px numbers), each high over its low in the weekday's row: the same 55 px.
     const DailyLook no_wd = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED;
-    const DailyWidths wider = { 36, 30, 3, 30, 17, 15, 13 };
+    const DailyWidths wider = { 36, 30, 3, 30, 17, 15, 13, 0, 0 };
     days[2] = wider;
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS, days, 5, 40) == no_wd, "5 days: the weekdays go");
     CHECK(daily_summary_h(no_wd) == 55, "as tall");
@@ -196,7 +197,7 @@ static void test_fit(void) {
     // icons, the weekday over the high|low, 35 px of the 38, 2 px either side of the '|'.
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS, days, 3, 64) == (3 | GAP(2)),
           "3 days: the weekdays kept");
-    const DailyWidths edge = { 36, 20, 3, 20, 17, 15, 13 };    // 43: 64 past 63, 62 fits
+    const DailyWidths edge = { 36, 20, 3, 20, 17, 15, 13, 0, 0 };    // 43: 64 past 63, 62 fits
     days[2] = edge;
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS, days, 3, 64) == (3 | DAILY_LOOK_ICONS)
           && daily_day_icon_px(&days[2], 3 | DAILY_LOOK_ICONS, 64) == 15
@@ -204,14 +205,14 @@ static void test_fit(void) {
           "3 days: the 15 px icon gives that day room, the others keep theirs");
     // °F beside the partly cloudy icon (23 px at 17 and at 15): 23 + 4 + 39 = 66 past 65; its 13 px
     // drawing, 17 px: 60, 2 px either side of the '|'.
-    const DailyWidths pc = { 27, 18, 3, 18, 23, 23, 17 };   // 43|30
+    const DailyWidths pc = { 27, 18, 3, 18, 23, 23, 17, 0, 0 };   // 43|30
     DailyWidths three[3] = { pc, pc, pc };
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS, three, 3, 66) == (3 | DAILY_LOOK_ICONS | GAP(2))
           && daily_day_icon_px(&three[1], 3 | DAILY_LOOK_ICONS | GAP(2), 66) == 13,
           "°F beside a wide icon: its 13 px drawing");
     // Numbers too wide even alone (65 px past 63): each high over its low beside the icon, the
     // weekday dropped, 35 px.
-    const DailyWidths huge = { 36, 30, 5, 30, 17, 15, 13 };
+    const DailyWidths huge = { 36, 30, 5, 30, 17, 15, 13, 0, 0 };
     DailyWidths huge3[3] = { narrow, huge, narrow };
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS, huge3, 3, 64)
           == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "3 days stacked");
@@ -234,7 +235,7 @@ static void test_fit(void) {
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD, days, 5, 40)
           == (5 | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "Weekdays off, wider");
     // Weekdays off at 3 days (21 px) nothing taller: without the icon.
-    const DailyWidths wide3 = { 36, 24, 3, 24, 26, 23, 20 };
+    const DailyWidths wide3 = { 36, 24, 3, 24, 26, 23, 20, 0, 0 };
     DailyWidths under3[3] = { wide3, wide3, wide3 };
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD, under3, 3, 64)
           == (3 | DAILY_LOOK_NO_WD | GAP(2)), "3 days, Weekdays off");
@@ -243,7 +244,7 @@ static void test_fit(void) {
 static void test_gap(void) {
     // THE GAP: 2 px either side of the '|', else 1, else 0, the most every day of the band keeps
     // its look with: once per band.
-    const DailyWidths one = { 27, 18, 3, 15, 17, 15, 13 };    // 36: +2 is 38, +4 is 40
+    const DailyWidths one = { 27, 18, 3, 15, 17, 15, 13, 0, 0 };    // 36: +2 is 38, +4 is 40
     DailyWidths w[5] = { one, one, one, one, one };
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS, w, 5, 40) == (5 | DAILY_LOOK_ICONS | GAP(1)), "1 px");
     w[4].lo = 18;   // 39: no room
@@ -256,7 +257,7 @@ static void test_gap(void) {
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS, w, 5, 40) == (5 | DAILY_LOOK_ICONS | GAP(2)), "2 px");
     // A gap never costs a look: the 15 px icons beside the high|low without a gap (15 + 4 + 43 = 62
     // of 63), never the look without the icons and 2 px either side.
-    const DailyWidths edge = { 36, 20, 3, 20, 17, 15, 13 };
+    const DailyWidths edge = { 36, 20, 3, 20, 17, 15, 13, 0, 0 };
     DailyWidths e3[3] = { edge, edge, edge };
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS, e3, 3, 64) == (3 | DAILY_LOOK_ICONS)
           && daily_day_icon_px(&e3[0], 3 | DAILY_LOOK_ICONS, 64) == 15, "the look first");
@@ -274,7 +275,7 @@ static void test_gap(void) {
           == 17 + 2 + 20, "5 days beside");
     // A look with no '|' and nothing beside its numbers takes no gap: each high over its low under
     // its icon, or with no icon, and the icon beside them at 3 days.
-    const DailyWidths huge = { 36, 30, 5, 30, 17, 15, 13 };
+    const DailyWidths huge = { 36, 30, 5, 30, 17, 15, 13, 0, 0 };
     DailyWidths h5[5] = { huge, huge, huge, huge, huge };
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS, h5, 5, 40)
           == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "stacked: none");
@@ -301,7 +302,7 @@ static void test_bold(void) {
     CHECK(!daily_summary_bold(3 | DAILY_LOOK_ICONS) && !daily_summary_bold(5 | DAILY_LOOK_ICONS),
           "without Bold values");
     // The fitted look keeps no Bold: the band is laid out at what it draws.
-    const DailyWidths sun = { 30, 20, 4, 20, 19, 16, 15 };    // bold 45|37: 44 px
+    const DailyWidths sun = { 30, 20, 4, 20, 19, 16, 15, 0, 0 };    // bold 45|37: 44 px
     DailyWidths w[5] = { sun, sun, sun, sun, sun };
     const DailyLook tall5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE;
     // 5 days: 44 px past 39; the 19 px sun beside its high over its low, 19 + 20 = 39, no gap.
@@ -327,13 +328,13 @@ static void test_bold(void) {
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, w, 5, 40)
           == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "a cloud");
     // One digit fits beside the icon's high|low bold: 10 + 4 + 16 (5|-5) = 30, 2 px either side.
-    const DailyWidths cold = { 30, 10, 4, 16, 26, 23, 20 };
+    const DailyWidths cold = { 30, 10, 4, 16, 26, 23, 20, 0, 6 };   // 5|-5
     DailyWidths c[5] = { cold, cold, cold, cold, cold };
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, c, 5, 40) == (5 | DAILY_LOOK_ICONS | GAP(2)),
           "5 days bold, one digit");
     // 3 days bold: the icon beside its high over its low, every day: beside a bold 43|30 the 23 px
     // partly cloudy icon at 17 px, 23 + 4 + 20 = 47 of 65, 52 px of the 52 counted.
-    const DailyWidths pc = { 30, 20, 4, 20, 23, 23, 17 };
+    const DailyWidths pc = { 30, 20, 4, 20, 23, 23, 17, 0, 0 };
     DailyWidths p3[3] = { pc, pc, pc };
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, p3, 3, 66)
           == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED)
@@ -345,7 +346,7 @@ static void test_bold(void) {
           && daily_day_icon_px(&p3[0], 3 | DAILY_LOOK_ICONS, 66) == 13, "3 days regular");
     // Where the bold pair would fit beside the icon on one line (19 + 4 + 34, 12|6, is 57) 3 days
     // bold still take the icon beside each high over its low: every day as tall, 52 px.
-    const DailyWidths mild = { 30, 20, 4, 10, 19, 16, 15 };
+    const DailyWidths mild = { 30, 20, 4, 10, 19, 16, 15, 0, 0 };
     DailyWidths m3[3] = { mild, mild, mild };
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, m3, 3, 66)
           == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED)
@@ -380,10 +381,10 @@ static int16_t num_w(int v, bool bold) {
 }
 
 // A day as the watch measures it: a 30 px weekday, its high and low, the '|' between (3 px, bold
-// 4), and its icon's drawings in the three boxes.
+// 4), its icon's drawings in the three boxes, and the 6 px minus before a negative high or low.
 static DailyWidths day_w(int hi, int lo, bool bold, const uint8_t *icon) {
     const DailyWidths w = { 30, num_w(hi, bold), (int16_t)(bold ? 4 : 3), num_w(lo, bold),
-                            icon[0], icon[1], icon[2] };
+                            icon[0], icon[1], icon[2], (uint8_t)(hi < 0 ? 6 : 0), (uint8_t)(lo < 0 ? 6 : 0) };
     return w;
 }
 
@@ -396,6 +397,32 @@ static const char *boxes(const DailyWidths *w, int n, DailyLook look, int col_w)
                        daily_day_icon_px(&w[i], look, col_w));
     }
     return out;
+}
+
+// THE DIGITS, for day `w` in `look` in its column [col_x, col_x + col_w) while it fits it: a high
+// over its low stays in the column, clear of the icon beside it, and where its digits align (beside
+// the icon) both numbers' digits stand on one digit block, or (in the column) each centred, or its
+// number shifted right to the column's pad where its minus needs it.
+static void check_digits(const DailyWidths *w, DailyLook look, int col_x, int col_w) {
+    if (!(look & DAILY_LOOK_STACKED) || daily_summary_need(w, look, col_w) > col_w - DAILY_FIT_PAD) { return; }
+    const DailyX x = daily_summary_x(w, look, col_x, col_w);
+    const bool side = daily_look_side(look);
+    const int clear = side ? x.icon + daily_icon_w_at(w, x.icon_px) + daily_look_icon_gap(look)
+                      : col_x + DAILY_FIT_PAD;
+    CHECK(!side || x.icon >= col_x + DAILY_FIT_PAD, "look %d: the icon at %d, its column at %d", look, x.icon, col_x);
+    CHECK(x.hi >= clear && x.lo >= clear, "look %d: %d and %d, clear from %d", look, x.hi, x.lo, clear);
+    CHECK(x.hi + w->hi <= col_x + col_w && x.lo + w->lo <= col_x + col_w, "look %d: past the column's right",
+          look);
+    if (side && daily_aligns_at(w, look, x.icon_px, col_w)) {
+        const int block = daily_block_w(w);
+        CHECK(x.hi + w->hi_minus - daily_digits_at(w->hi, w->hi_minus, block)
+              == x.lo + w->lo_minus - daily_digits_at(w->lo, w->lo_minus, block), "look %d: off the block", look);
+    } else if (!side) {
+        const int hi = col_x + daily_half(col_w - (w->hi - w->hi_minus)) - w->hi_minus;
+        const int lo = col_x + daily_half(col_w - (w->lo - w->lo_minus)) - w->lo_minus;
+        CHECK((x.hi == hi || (x.hi == col_x + DAILY_FIT_PAD && hi < x.hi))
+              && (x.lo == lo || (x.lo == col_x + DAILY_FIT_PAD && lo < x.lo)), "look %d: off the digits", look);
+    }
 }
 
 static void test_icons(void) {
@@ -481,11 +508,13 @@ static void test_icons(void) {
           && !strcmp(boxes(f5, 5, 5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, 40), "17 17 17 17 17"),
           "5 days bold °F with a cloud: the weekdays go, the icons over the numbers at 17 px");
     // 5 days bold, °C: one wide day (12|-1, 40 px) takes the band to the icon beside its high over
-    // its low; the cloud beside 9|-1 (16 px) at 15 (23 + 16 = 39), the partly cloudy icon beside 11
-    // at 13; no gap (the sun's 39).
+    // its low; the sun beside 12 over -1 at 15 (THE DIGITS: the 1 under the 12 where a 1 would
+    // stand, its minus hanging 1 px past the 12: 16 + 21 = 37; at 17 px 40 of 39), the cloud beside
+    // 9 over -1 (16 px) at 15 (23 + 16 = 39), the partly cloudy icon beside 11 at 13; no gap (the
+    // cloud's 39).
     DailyWidths c5[5] = { day_w(12, -1, true, SUN), day_w(9, -1, true, CLOUD), day_w(11, 4, true, SUN_CLOUD),
                           day_w(3, -2, true, SLEET), day_w(7, 2, true, RAIN) };
-    CHECK(daily_summary_fit(bold5, c5, 5, 40) == tall5 && !strcmp(boxes(c5, 5, tall5, 40), "17 15 13 17 17"),
+    CHECK(daily_summary_fit(bold5, c5, 5, 40) == tall5 && !strcmp(boxes(c5, 5, tall5, 40), "15 15 13 17 17"),
           "5 days bold °C: %s", boxes(c5, 5, tall5, 40));
     // 5 days regular: the icon over the high|low, as wide as the column allows, keeps 17 px (the
     // cloud's 26 of 39).
@@ -496,6 +525,110 @@ static void test_icons(void) {
     // Beside a short graph the 15 px icons (daily_summary_plot_look) make the look's box 15: a day
     // steps from there, 15 then 13.
     CHECK(!strcmp(boxes(mixed, 3, look3 | DAILY_LOOK_SMALL, 64), "15 13 13"), "the plot's 15 px row");
+}
+
+// The cases of test_digits that fit their column: all but four beside the icon at 5 days, where a
+// bold -12 (26 px) or a 105 (27, bold 30) doesn't fit even beside the 13 px rain (14 px wide).
+#define FITTED 68
+
+static void test_digits(void) {
+    // THE DIGITS (the owner, 11 Dec: "the digits should be aligned above each other when there is
+    // a - sign before.. currently it centres including the minus sign.. but that looks off"):
+    // wherever a high stands over its low, each number stands by its digits, a minus hanging left
+    // of them. The owner's 5 days bold °C (test_icons), the icon beside each high over its low: the
+    // sun beside 12 over -1 at 15 px, the 12's digits from 19 and the 1's 5 px on, where a 1 would
+    // stand under 12, its minus 1 px left of the 12 (before: the -1 centred whole, its 1 from 28,
+    // 3 px right); 9 over -1 and 3 over -2 each digit straight under the other, the minus to the
+    // left (before: the 9 and the 3 3 px left of the 1 and the 2).
+    const DailyLook tall5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE;
+    const DailyWidths c5[5] = { day_w(12, -1, true, SUN), day_w(9, -1, true, CLOUD), day_w(11, 4, true, SUN_CLOUD),
+                                day_w(3, -2, true, SLEET), day_w(7, 2, true, RAIN) };
+    DailyX x = daily_summary_x(&c5[0], tall5, 0, 40);
+    CHECK(x.icon_px == 15 && x.icon == 2 && x.hi == 19 && x.lo == 18, "12 over -1: %d %d %d %d", x.icon_px, x.icon,
+          x.hi, x.lo);
+    x = daily_summary_x(&c5[1], tall5, 40, 40);
+    CHECK(x.icon_px == 15 && x.icon == 41 && x.hi == 70 && x.lo == 64, "9 over -1: %d %d %d", x.icon, x.hi, x.lo);
+    x = daily_summary_x(&c5[3], tall5, 120, 40);
+    CHECK(x.icon_px == 17 && x.icon == 122 && x.hi == 148 && x.lo == 142, "3 over -2: %d %d %d", x.icon, x.hi, x.lo);
+    // Without a minus nothing moves: 11 over 4 and 7 over 2 as before.
+    x = daily_summary_x(&c5[2], tall5, 80, 40);
+    CHECK(x.icon_px == 13 && x.icon == 82 && x.hi == 99 && x.lo == 104, "11 over 4: %d %d %d", x.icon, x.hi, x.lo);
+    x = daily_summary_x(&c5[4], tall5, 160, 40);
+    CHECK(x.icon == 166 && x.hi == 184 && x.lo == 184, "7 over 2: %d %d %d", x.icon, x.hi, x.lo);
+    // In the column, the icon over them (the fit's every high over its low in the weekday's row):
+    // the 1 of -1 under the 12 where a 1 would stand, the 5 of -5 under the 12 of -12, each centred
+    // by its digits; -12 over -15 and 9 over 0 straight; 105 over 82 as before.
+    const DailyLook under5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED;
+    const struct { int hi, lo, x_hi, x_lo; } UNDER[] = {
+        { 12, -1, 10, 9 }, { -5, -12, 9, 4 }, { 3, -2, 15, 9 }, { -12, -15, 4, 4 }, { 9, 0, 15, 15 }, { 105, 82, 5, 10 },
+    };
+    for (unsigned k = 0; k < sizeof(UNDER) / sizeof(UNDER[0]); ++k) {
+        const DailyWidths w = day_w(UNDER[k].hi, UNDER[k].lo, true, CLOUD);
+        x = daily_summary_x(&w, under5, 0, 40);
+        CHECK(x.hi == UNDER[k].x_hi && x.lo == UNDER[k].x_lo, "%d over %d under the icon: %d %d", UNDER[k].hi,
+              UNDER[k].lo, x.hi, x.lo);
+    }
+    // Every case, bold and regular, in each look a high stands over its low in: the icon beside them
+    // at 5 days (40 px) and at 3 (a 3-day graph's 64 px and its own 66), the icon over them, and none
+    // at 5 and at 3. Wherever the day fits its column, its digits align: they stand centred on one
+    // another (twice the centre the same, a px apart where a digit fewer leaves an odd px to split),
+    // the minus left of its digits, and the day in its column, clear of its icon. Beside the icon at
+    // 5 days a bold -12 and a 105 don't fit even at 13 px (the band takes another look).
+    static const int PAIRS[][2] = { { 3, -2 }, { 12, -1 }, { -5, -12 }, { -12, -15 }, { 9, 0 }, { 105, 82 } };
+    static const struct { DailyLook look; int col_w; } LOOKS[] = {
+        { 5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE, 40 },
+        { 3 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED, 64 }, { 3 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED, 66 },
+        { 5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, 40 },
+        { 5 | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, 40 }, { 3 | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, 66 },
+    };
+    int cases = 0, fitted = 0;
+    for (unsigned p = 0; p < sizeof(PAIRS) / sizeof(PAIRS[0]); ++p) {
+        for (int bold = 0; bold <= 1; ++bold) {
+            const DailyWidths w = day_w(PAIRS[p][0], PAIRS[p][1], bold, RAIN);
+            const int nh = w.hi - w.hi_minus, nl = w.lo - w.lo_minus;
+            for (unsigned l = 0; l < sizeof(LOOKS) / sizeof(LOOKS[0]); ++l) {
+                const DailyLook look = LOOKS[l].look;
+                const int col_w = LOOKS[l].col_w;
+                ++cases;
+                if (daily_summary_need(&w, look, col_w) > col_w - DAILY_FIT_PAD) { continue; }
+                ++fitted;
+                x = daily_summary_x(&w, look, col_w, col_w);
+                const int dh = x.hi + w.hi_minus, dl = x.lo + w.lo_minus;
+                const int off = (2 * dh + nh) - (2 * dl + nl);
+                CHECK(daily_aligns_at(&w, look, x.icon_px, col_w), "%d over %d, look %d: aligns", PAIRS[p][0],
+                      PAIRS[p][1], look);
+                CHECK(nh == nl ? off == 0 : off >= -1 && off <= 1, "%d over %d%s, look %d in %d: digits from %d and %d",
+                      PAIRS[p][0], PAIRS[p][1], bold ? " bold" : "", look, col_w, dh, dl);
+                CHECK(bold ? off == 0 : true, "%d over %d bold, look %d: the digits' centres %d apart", PAIRS[p][0],
+                      PAIRS[p][1], look, off);
+                check_digits(&w, look, col_w, col_w);
+            }
+        }
+    }
+    CHECK(cases == 6 * 2 * 6 && fitted == FITTED, "every case: %d, %d fitted", cases, fitted);
+    // 3 over -2: the 2 straight under the 3, the minus a whole minus left of it.
+    const DailyWidths m = day_w(3, -2, true, RAIN);
+    x = daily_summary_x(&m, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED, 0, 64);
+    CHECK(x.lo + 6 == x.hi && x.hi >= x.icon + 18 + DAILY_ICON_GAP + 6, "3 over -2: %d %d", x.hi, x.lo);
+    // A high|low on one line is centred whole, as it was: -3|-8 at 5 days regular.
+    const DailyWidths one = day_w(-3, -8, false, RAIN);
+    x = daily_summary_x(&one, 5 | DAILY_LOOK_ICONS, 0, 40);
+    CHECK(x.hi == daily_half(40 - (one.hi + one.bar + one.lo)) && x.bar == x.hi + one.hi && x.lo == x.bar + one.bar,
+          "one line: %d %d %d", x.hi, x.bar, x.lo);
+    // Where no box leaves the room, the day keeps the box it fits in and the number with the minus
+    // shifts right just enough: beside an icon 19 px wide in every box, 12 over -1 bold needs 39 px
+    // centred whole (fits) and 40 aligned (doesn't): the -1 shifts 1 px, its minus at the 12's left.
+    const uint8_t wide19[3] = { 19, 19, 19 };
+    const DailyWidths tight = day_w(12, -1, true, wide19);
+    CHECK(daily_day_icon_px(&tight, tall5, 40) == 17 && !daily_aligns_at(&tight, tall5, 17, 40)
+          && !daily_aligns_at(&tight, tall5, 13, 40), "no box aligns");
+    x = daily_summary_x(&tight, tall5, 0, 40);
+    CHECK(x.icon == 1 && x.hi == 20 && x.lo == 20, "shifted: %d %d %d", x.icon, x.hi, x.lo);
+    // In the column a minus that would reach within 1 px of its left edge, its day line, shifts its
+    // number right: a bold -128 (36 px) in 40 px has its digits centred at 5, its minus at -1.
+    const DailyWidths cold = day_w(-128, -1, true, RAIN);
+    x = daily_summary_x(&cold, 5 | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, 40, 40);
+    CHECK(x.hi == 41 && x.lo == 40 + 15 - 6, "-128 at the pad: %d %d", x.hi, x.lo);
 }
 
 static uint32_t s_seed = 2024;
@@ -510,8 +643,9 @@ static void test_never_taller(void) {
     // Whatever the days measure, beside whatever graph, the watch draws the band no taller than
     // the look the settings page counted (view-cycle.js dailyLookOf, held to daily_wire_look by
     // scripts/check-daily-summary-lockstep.js), with Bold values or without; the fitted look keeps
-    // no Bold, its gap leaves every day its column and its icon's box, and 3 days bold with the
-    // icons draw each icon beside its high over its low, as tall as counted, every time.
+    // no Bold, its gap leaves every day its column, its icon's box and its digits' alignment, 3 days
+    // bold with the icons draw each icon beside its high over its low, as tall as counted, every
+    // time, and no high over its low leaves its column or runs into its icon (THE DIGITS).
     int cases = 0;
     for (int d = 3; d <= 5; d += 2) {
         for (int icons = 0; icons <= 1; ++icons) {
@@ -536,6 +670,8 @@ static void test_never_taller(void) {
                                     w[i].icon = any(26);
                                     w[i].icon_small = any(23);
                                     w[i].icon_smallest = any(20);
+                                    w[i].hi_minus = (uint8_t)(any(1) ? daily_min(any(7), w[i].hi) : 0);
+                                    w[i].lo_minus = (uint8_t)(any(1) ? daily_min(any(7), w[i].lo) : 0);
                                 }
                                 const DailyLook fit = daily_summary_fit(counted, w, d, col_w);
                                 const bool ticks = daily_summary_ticks_only(counted, fit, (uint8_t) join, g);
@@ -546,9 +682,13 @@ static void test_never_taller(void) {
                                 CHECK(daily_look_gap(fit) == 0 || daily_summary_fits(w, d, fit, col_w),
                                       "look %d: a gap past the column", counted);
                                 for (int i = 0; i < d; ++i) {
-                                    CHECK(daily_day_icon_px(&w[i], fit, col_w)
-                                          == daily_day_icon_px(&w[i], (DailyLook)(fit & ~DAILY_LOOK_GAP), col_w),
+                                    const DailyLook bare = (DailyLook)(fit & ~DAILY_LOOK_GAP);
+                                    const int px = daily_day_icon_px(&w[i], bare, col_w);
+                                    CHECK(daily_day_icon_px(&w[i], fit, col_w) == px,
                                           "look %d: the gap costs day %d its icon's box", counted, i);
+                                    CHECK(daily_aligns_at(&w[i], fit, px, col_w) == daily_aligns_at(&w[i], bare, px, col_w),
+                                          "look %d: the gap costs day %d its digits' alignment", counted, i);
+                                    check_digits(&w[i], drawn, i * col_w, col_w);
                                 }
                                 if (d == 3 && bold && icons) {
                                     CHECK((fit & DAILY_LOOK_ICONS) && (fit & DAILY_LOOK_STACKED)
@@ -567,7 +707,7 @@ static void test_never_taller(void) {
 }
 
 static void test_x(void) {
-    const DailyWidths w = { 27, 14, 3, 9, 17, 15, 13 };
+    const DailyWidths w = { 27, 14, 3, 9, 17, 15, 13, 0, 0 };
     // 5 days, column 40..80: each line centred, Math.round(cx - w / 2).
     DailyX x = daily_summary_x(&w, 5 | DAILY_LOOK_ICONS, 40, 40);
     CHECK(x.wd == 47 && x.icon == 52 && x.hi == 47 && x.bar == 61 && x.lo == 64,
@@ -596,7 +736,7 @@ static void test_x(void) {
     // Each day's icon in the box it takes, as wide as its drawing there: in a 3-day graph's 64 px,
     // 45|37 (39 px) beside the partly cloudy icon's 13 px drawing (17 px), 64 - 17 - 4 - 39 = 4
     // left over, 2 on the left; over the numbers at 5 days, the look's own box.
-    const DailyWidths pc = { 27, 18, 3, 18, 23, 23, 17 };
+    const DailyWidths pc = { 27, 18, 3, 18, 23, 23, 17, 0, 0 };
     x = daily_summary_x(&pc, 3 | DAILY_LOOK_ICONS, 64, 64);
     CHECK(x.icon_px == 13 && x.icon == 66 && x.hi == 87, "3 days, 13 px: %d %d %d", x.icon_px, x.icon,
           x.hi);
@@ -783,6 +923,7 @@ int main(void) {
     test_gap();
     test_bold();
     test_icons();
+    test_digits();
     test_never_taller();
     test_x();
     test_past();
