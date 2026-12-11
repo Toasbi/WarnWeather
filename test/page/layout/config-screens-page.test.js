@@ -925,16 +925,17 @@ test('the editor on a Pebble Time 2: the forecast graph\'s Edit opens its sheet 
   // Each change is the screen's own at once, and drawn; the graph keeps its own.
   let before = pinned(page);
   page.tapSegment('screenGraphHighLow', 'axis', 'modal');
-  assert.deepEqual(displayKeys(page, 0), ['axis', '', '', ''], 'High and low its own, the rest its graph\'s');
+  assert.deepEqual(displayKeys(page, 0), ['axis', '', 'right', ''],
+    'High and low its own, Grid line values Right with it in place of its graph\'s Auto, the rest its graph\'s');
   assert.equal(sheetRow(page, 'screenGraphHighLow').hint, 'Shows the temperature\'s high and low on an axis at the graph\'s left.');
   assert.notEqual(pinned(page), before, 'and drawn');
   before = pinned(page);
   page.clickModalToggle('screenGraphGridLines');
-  assert.deepEqual(displayKeys(page, 0), ['axis', true, '', '']);
+  assert.deepEqual(displayKeys(page, 0), ['axis', true, 'right', '']);
   assert.notEqual(pinned(page), before);
-  page.tapSegment('screenGraphGridValues', 'both', 'modal');
+  page.tapSegment('screenGraphGridValues', 'off', 'modal');
   page.clickModalToggle('screenGraphShading');
-  assert.deepEqual(displayKeys(page, 0), ['axis', true, 'both', false]);
+  assert.deepEqual(displayKeys(page, 0), ['axis', true, 'off', false]);
   assert.deepEqual([page.S.forecastAxisNumbers, page.S.gridLines, page.S.gridValues, page.S.dayNightShading],
     ['graph', false, 'auto', true], 'the graph\'s own as stored');
   // × puts back what it changed: the screen as it was, its preset too.
@@ -950,7 +951,7 @@ test('the editor on a Pebble Time 2: the forecast graph\'s Edit opens its sheet 
   page.clickModalToggle('screenGraphGridLines');
   page.doneDialog();
   assert.equal(page.modal.innerHTML, '', 'Done closes it');
-  assert.deepEqual(displayKeys(page, 0), ['axis', true, '', '']);
+  assert.deepEqual(displayKeys(page, 0), ['axis', true, 'right', '']);
   assert.equal(editorRows(editorOf(page).body)[4], 'Forecast graph · 58 h · Fill');
   // Opened again, it reads the screen's own.
   page.tapEditor({ se: 'editgraph', j: 4 });
@@ -1016,9 +1017,10 @@ test('the forecast graph\'s sheet: Grid line values greyed out until Grid lines 
   values = sheetRow(page, 'screenGraphGridValues');
   assert.deepEqual([values.muted, values.hint], [false, 'Where the lines\' values stand. Off draws the lines alone.']);
   assert.equal(page.S.viewGridValues0, '', 'turning the lines on picks no side');
-  // High and low On axis: Auto follows to Left. A tap on the side Auto shows stores it.
-  page.tapSegment('screenGraphHighLow', 'axis', 'modal');
+  // High and low Off: Auto follows to Left. A tap on the side Auto shows stores it.
+  page.tapSegment('screenGraphHighLow', 'off', 'modal');
   assert.deepEqual(side(), ['left']);
+  assert.equal(page.S.viewGridValues0, '', 'Auto still');
   page.tapSegment('screenGraphGridValues', 'left', 'modal');
   assert.equal(page.S.viewGridValues0, 'left');
   page.tapSegment('screenGraphHighLow', 'graph', 'modal');
@@ -1029,6 +1031,89 @@ test('the forecast graph\'s sheet: Grid line values greyed out until Grid lines 
   f.tapAction('openScreen', 0);
   f.tapEditor({ se: 'editgraph', j: 4 });
   assert.equal(sheetRow(f, 'screenGraphGridLines').hint, 'Draws a dotted line every 10°, and a dashed one at 0° and every 40°.');
+});
+
+// The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
+// only [offer] none or right, because it would clash with the values on the graph on the left side".
+test('the forecast graph\'s sheet: beside High and low On axis Grid line values offers Right and Off alone, says why, '
+  + 'and picking On axis stores Right in place of Left, Both or Auto', () => {
+  const ON_AXIS_HINT = 'With High and low set to On axis, values show on the right.';
+  const page = bootGeneratedPage(THREE, 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'editgraph', j: 4 });
+  const values = () => sheetRow(page, 'screenGraphGridValues');
+  page.clickModalToggle('screenGraphGridLines');
+  page.tapSegment('screenGraphGridValues', 'left', 'modal');
+  assert.deepEqual(values().options, [['Left', 'left', true], ['Right', 'right', false], ['Both', 'both', false],
+    ['Off', 'off', false]], 'premise: On graph, all four, Left picked');
+  // On axis: Left gives way to Right, stored as the screen's own, the sheet's row with it.
+  page.tapSegment('screenGraphHighLow', 'axis', 'modal');
+  assert.deepEqual(displayKeys(page, 0), ['axis', true, 'right', '']);
+  assert.deepEqual(values().options, [['Right', 'right', true], ['Off', 'off', false]], 'Right and Off alone');
+  assert.equal(values().hint, ON_AXIS_HINT);
+  assert.equal(page.S.screenGraphGridValues, 'right', 'the row follows what is stored');
+  // Back On graph, Right stays, and all four are offered again; Both, then On axis: Right again.
+  page.tapSegment('screenGraphHighLow', 'graph', 'modal');
+  assert.deepEqual(displayKeys(page, 0), ['graph', true, 'right', '']);
+  assert.deepEqual(values().options.map((o) => o[1]), ['left', 'right', 'both', 'off']);
+  assert.deepEqual(values().options.filter((o) => o[2]).map((o) => o[1]), ['right']);
+  assert.equal(values().hint, 'Where the lines\' values stand. Off draws the lines alone.');
+  page.tapSegment('screenGraphGridValues', 'both', 'modal');
+  page.tapSegment('screenGraphHighLow', 'off', 'modal');
+  assert.deepEqual(displayKeys(page, 0), ['off', true, 'both', ''], 'High and low Off leaves Both where it is');
+  page.tapSegment('screenGraphHighLow', 'axis', 'modal');
+  assert.deepEqual(displayKeys(page, 0), ['axis', true, 'right', '']);
+  // Off stays Off beside the axis, and On axis picked again leaves it.
+  page.tapSegment('screenGraphGridValues', 'off', 'modal');
+  page.tapSegment('screenGraphHighLow', 'graph', 'modal');
+  page.tapSegment('screenGraphHighLow', 'axis', 'modal');
+  assert.deepEqual(displayKeys(page, 0), ['axis', true, 'off', '']);
+  assert.deepEqual(values().options, [['Right', 'right', false], ['Off', 'off', true]]);
+  // Grid lines off: the row greyed out, how to show the values, Right and Off still.
+  page.clickModalToggle('screenGraphGridLines');
+  assert.deepEqual([values().muted, values().hint], [true, 'To show values here, turn on Grid lines.']);
+  assert.deepEqual(values().options.map((o) => o[1]), ['right', 'off']);
+  page.doneDialog();
+
+  // Stored before, a screen's own Left beside its own On axis, and its graph's Both beside its
+  // graph's On axis: each shows as Right, Right and Off offered, and opening stores nothing.
+  const env = platform.computeEnv({ platform: 'emery' });
+  const custom = { provider: 'dwd', layoutPreset: 'custom', radarMode: 'off', healthMode: 'off', viewCount: '1',
+    viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '1', viewLength0: '24', viewGridLines0: true };
+  const opened = (saved) => {
+    const p = bootGeneratedPage(saved, 'emery');
+    p.tapAction('openScreen', 0);
+    p.tapEditor({ se: 'editgraph', j: M.idxOf(M.screensOf(p.S, env)[0], 'fc') });
+    return p;
+  };
+  [Object.assign({ viewHighLow0: 'axis', viewGridValues0: 'left' }, custom),
+    Object.assign({ forecastAxisNumbers: 'axis', gridValues: 'both' }, custom)].forEach((saved) => {
+    const p = opened(saved);
+    const row = sheetRow(p, 'screenGraphGridValues');
+    assert.deepEqual([row.options, row.hint], [[['Right', 'right', true], ['Off', 'off', false]], ON_AXIS_HINT],
+      JSON.stringify(saved));
+    assert.deepEqual(GD.ofScreen(p.S, 0), GD.ofScreen(saved, 0), 'opening the sheet stores nothing');
+    assert.equal(p.S.screenGraphGridValues, saved.viewGridValues0 || saved.gridValues,
+      'the row keeps the side stored, dormant beside the axis, as High and low keeps an On axis at 3 or 5 days');
+    p.doneDialog();
+  });
+  // The picture draws what the watch draws: the values on the right, as a screen storing Right.
+  const picture = (side) => {
+    const p = opened(Object.assign({ viewHighLow0: 'axis', viewGridValues0: side }, custom));
+    const svg = pinned(p);
+    p.doneDialog();
+    return svg;
+  };
+  assert.equal(picture('left'), picture('right'), 'Left drawn as Right');
+  assert.equal(picture('both'), picture('right'), 'Both drawn as Right');
+  assert.notEqual(picture('off'), picture('right'), 'premise: the picture shows where the values stand');
+  // A days graph draws a stored On axis On graph (ADR 0014): all four, Left kept at the left.
+  const days = opened(Object.assign({}, custom, { forecastAxisNumbers: 'axis', viewLength0: '120', viewGridValues0: 'left' }));
+  const row = sheetRow(days, 'screenGraphGridValues');
+  assert.deepEqual(row.options.map((o) => o[1]), ['left', 'right', 'both', 'off']);
+  assert.deepEqual(row.options.filter((o) => o[2]).map((o) => o[1]), ['left']);
+  assert.equal(row.hint, 'Where the lines\' values stand. Off draws the lines alone.');
+  days.doneDialog();
 });
 
 test('the forecast graph\'s sheet: each screen its own display, saved on the screen; the graph keeps its own (docs/adr/0017)', async () => {
@@ -1079,7 +1164,8 @@ test('the forecast graph\'s sheet: opened on each screen, its rows show what tha
   page.tapEditor({ se: 'close' });
   open(0);
   assert.deepEqual([picked('screenGraphHighLow'), sheetRow(page, 'screenGraphGridLines').on, picked('screenGraphGridValues'),
-    sheetRow(page, 'screenGraphShading').on], [['axis'], true, ['both'], true], 'the Default: Long\'s, nothing of Flick 1\'s');
+    sheetRow(page, 'screenGraphShading').on], [['axis'], true, ['right'], true],
+  'the Default: Long\'s, its Both shown as the Right it draws beside High and low On axis, nothing of Flick 1\'s');
   page.doneDialog();
   assert.deepEqual([GD.ofScreen(page.S, 0), GD.ofScreen(page.S, 1)],
     [null, { forecastAxisNumbers: 'off', dayNightShading: false }], 'opening a sheet stores nothing');

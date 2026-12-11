@@ -630,6 +630,20 @@ test('the cards with a graph of their own: their rows, their template at their l
   assert.deepEqual(P.cardGraph(P.byId('forecast'), kept, b('fc')), { rainBarColor: 'multicolor' });
 });
 
+test('no card stores High and low On axis with Grid line values on the left: there they stand Right or nowhere '
+  + '(the owner\'s, 11 Dec)', () => {
+  // "when the high low is shown on the axis, then the gridline values should only [offer] none or
+  // right, because it would clash with the values on the graph on the left side"
+  // (forecast-axis.js BESIDE THE AXIS).
+  const carded = P.KINDS.filter((k) => k.display);
+  assert.ok(carded.length > 0, 'premise: the cards with display values');
+  carded.forEach((k) => {
+    const d = k.display;
+    assert.ok(d.highLow !== AXIS.AXIS || AXIS.GRID_ON_AXIS.indexOf(d.gridValues) !== -1,
+      k.id + ': High and low ' + d.highLow + ' with Grid line values ' + d.gridValues);
+  });
+});
+
 test('adding a card with a graph of its own: its template graph stored with its values, named after its length', () => {
   const S = fresh(EMERY);
   assert.equal(SP.addChosen(S, EMERY, 'days5Over', ''), 1);

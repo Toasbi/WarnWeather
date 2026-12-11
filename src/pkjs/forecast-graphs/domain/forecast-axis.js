@@ -61,7 +61,16 @@
 //                                where the lines' numbers stand. 'auto' (the default, and
 //                                what junk reads as) stays stored until the user picks a
 //                                side, and resolves where High and low leaves room: 'right'
-//                                with it On graph, 'left' with it On axis or Off.
+//                                with it On axis or On graph, 'left' with it Off.
+// BESIDE THE AXIS (the owner's, 2026-12-11: "when the high low is shown on the axis, then the
+// gridline values should only [offer] none or right, because it would clash with the values on
+// the graph on the left side"). With High and low On axis the values stand Right or nowhere
+// (GRID_ON_AXIS): the graph draws a stored Left, Both or Auto as Right there (gridValues), so no
+// stored setting, a screen's own, its graph's, a look's or one stored before, ever puts them by the
+// axis strip's high and low. The screen's forecast graph sheet offers those two alone there
+// (forecast-hints.js gridValuesOptions), and a pick of On axis stores Right in their place
+// (graph-display.js axisPicked). A days graph draws a stored On axis On graph
+// (forecast-span-hours.js axisDrawn), which the readers apply first: its values keep their side.
 // A known emery alone draws them (isEmery): they ride the graph style record's grid byte
 // (graph-style-wire.js packRecord, gridByte), which only a known emery is sent. While the
 // lines are off the byte is 0, the values dormant, so a dormant flip resends nothing.
@@ -104,6 +113,9 @@
     // order of their wire codes (the grid byte's bits 1-2: 0 Left, 1 Right, 2 Both, 3 Off).
     var GRID_AUTO = 'auto';
     var GRID_PLACES = ['left', 'right', 'both', 'off'];
+    // The places beside High and low On axis (BESIDE THE AXIS), in GRID_PLACES' order: the first
+    // is where Left, Both and Auto go there.
+    var GRID_ON_AXIS = ['right', 'off'];
     // The grid byte (graph_style.h GS_GRID): bit 0 the lines on, bits 1-2 the values' place,
     // bits 3-5 the metric (0 the temperature, the only one this version draws), bits 6-7 0.
     var GRID = {
@@ -269,15 +281,19 @@
     }
 
     /**
-     * Grid line values as the graph draws them: the stored side, or, for 'auto' and anything
-     * else, where High and low leaves room ('right' with it On graph, else 'left').
+     * Grid line values as the graph draws them: beside High and low On axis Right, or Off where
+     * stored so (BESIDE THE AXIS: GRID_ON_AXIS); else the stored side, or, for 'auto' and anything
+     * else, where High and low leaves room ('right' with it On graph, 'left' with it Off). A days
+     * graph's reader passes its settings through forecast-span-hours.js axisDrawn first: a stored
+     * On axis draws On graph there, beside which every side is free.
      * @param {?Object} s Clay settings (a graph style's).
      * @returns {string} 'left', 'right', 'both' or 'off'
      */
     function gridValues(s) {
-        var v = gridChoice(s);
+        var v = gridChoice(s), nums = numbers(s);
+        if (nums === AXIS) { return GRID_ON_AXIS.indexOf(v) >= 0 ? v : GRID_ON_AXIS[0]; }
         if (v !== GRID_AUTO) { return v; }
-        return numbers(s) === GRAPH ? 'right' : 'left';
+        return nums === GRAPH ? 'right' : 'left';
     }
 
     /**
@@ -324,6 +340,7 @@
         KEYS: KEYS,
         GRID_AUTO: GRID_AUTO,
         GRID_PLACES: GRID_PLACES,
+        GRID_ON_AXIS: GRID_ON_AXIS,
         GRID: GRID,
         AXIS: AXIS,
         GRAPH: GRAPH,

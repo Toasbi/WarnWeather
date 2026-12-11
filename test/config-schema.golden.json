@@ -747,23 +747,16 @@
                 "uiOnly": true,
                 "label": "Grid line values",
                 "defaultValue": "auto",
-                "options": [
-                  [
-                    "Left",
-                    "left"
-                  ],
-                  [
-                    "Right",
-                    "right"
-                  ],
-                  [
-                    "Both",
-                    "both"
-                  ],
-                  [
-                    "Off",
-                    "off"
-                  ]
+                "optionsFrom": {
+                  "resolver": "gridValuesOptions",
+                  "args": {
+                    "screen": true
+                  }
+                },
+                "dormantValues": [
+                  "auto",
+                  "left",
+                  "both"
                 ],
                 "displayFrom": {
                   "resolver": "gridValuesShown",

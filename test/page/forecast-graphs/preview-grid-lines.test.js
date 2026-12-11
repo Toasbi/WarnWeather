@@ -92,6 +92,29 @@ test('a graph with Grid lines on draws its lines and numbers; with them off, or 
   });
 });
 
+// The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
+// only [offer] none or right, because it would clash with the values on the graph on the left side".
+test('beside High and low On axis the lines\' numbers stand on the right, whatever side is stored', () => {
+  [null, WATCH].forEach((watch) => {
+    const what = watch ? 'a screen picture' : 'the dialog\'s preview';
+    const nums = (numbers, side, over) => gridNums(draw(Object.assign({ gridLines: true, gridValues: side,
+      forecastAxisNumbers: numbers }, over), EMERY, watch));
+    const right = nums('axis', 'right');
+    assert.ok(right.length >= 1, what + ': premise, numbers drawn');
+    ['left', 'both', 'auto', 'sideways'].forEach((side) =>
+      assert.deepEqual(nums('axis', side), right, what + ': ' + side + ' drawn as Right'));
+    assert.deepEqual(nums('axis', 'off'), [], what + ': Off, none');
+    // On graph and Off they stand where they are stored.
+    ['graph', 'off'].forEach((numbers) => {
+      assert.notDeepEqual(nums(numbers, 'left'), nums(numbers, 'right'), what + ' ' + numbers + ': Left is the left');
+      assert.ok(nums(numbers, 'both').length > nums(numbers, 'right').length, what + ' ' + numbers + ': Both, both edges');
+    });
+  });
+  // A days graph draws a stored On axis On graph, its Left at the left.
+  const days = (side) => gridNums(drawDays('120', { forecastAxisNumbers: 'axis', gridValues: side }, false));
+  assert.notDeepEqual(days('left'), days('right'), '5 days: Left is the left');
+});
+
 // The owner, 11 Dec: "for the light themes we need to switch the grid lines to black color..
 // its barely visible when its grey" (forecast_layer.c grid_lines_draw: theme_furniture).
 test('the lines are black in a light theme and light gray in a dark one, as the watch draws them', () => {

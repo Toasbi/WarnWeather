@@ -142,8 +142,9 @@
      * The settings a graph draws its high and low by: a days graph (storedDays) has no axis strip,
      * so a stored On axis reads as On graph there (ADR 0014), as the phone packs it
      * (graph-style-wire.js packRecord) and the watch reads it (forecast_layer.c forecast_axis_opts);
-     * Grid line values' Auto follows (forecast-axis.js gridValues: Right beside the high and low On
-     * graph). Any other graph's settings as they are.
+     * Grid line values follow (forecast-axis.js gridValues: beside the high and low On graph Auto is
+     * Right, and a Left or Both stays, with no axis strip to clash with). Any other graph's settings
+     * as they are.
      * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
      * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
      * @returns {?Object} the settings, or a copy with the high and low On graph

@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
 const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 
 const ALL = { forecastAxisNumbers: 'off', gridLines: true, gridValues: 'both', dayNightShading: false };
 
@@ -70,4 +71,44 @@ test('drawn and sameLook: the values as the watch reads them, the grid\'s values
   assert.ok(!GD.sameLook({ gridLines: true, gridValues: 'left' }, { gridLines: true, gridValues: 'right' }));
   assert.ok(!GD.sameLook({}, { dayNightShading: false }));
   assert.ok(!GD.sameLook({}, { forecastAxisNumbers: 'graph' }));
+});
+
+// The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
+// only [offer] none or right, because it would clash with the values on the graph on the left side".
+test('axisPicked: a pick of High and low On axis stores Grid line values Right in place of Left, Both or Auto', () => {
+  const EMERY = platform.computeEnv({ platform: 'emery' });
+  const graph = (over) => Object.assign({ forecastHours: '24', forecastAxisNumbers: 'graph', gridLines: true }, over);
+  // The screen's own Left, Both or Auto, or its graph's, beside On axis: Right, as its own, the rest kept.
+  ['left', 'both', 'auto'].forEach((v) => {
+    assert.deepEqual(GD.axisPicked({ forecastAxisNumbers: 'axis', gridValues: v, dayNightShading: false }, graph(), EMERY),
+      { forecastAxisNumbers: 'axis', gridValues: 'right', dayNightShading: false }, 'its own ' + v);
+    assert.deepEqual(GD.axisPicked({ forecastAxisNumbers: 'axis' }, graph({ gridValues: v }), EMERY),
+      { forecastAxisNumbers: 'axis', gridValues: 'right' }, 'its graph\'s ' + v);
+  });
+  assert.deepEqual(GD.axisPicked({ forecastAxisNumbers: 'axis' }, graph(), EMERY),
+    { forecastAxisNumbers: 'axis', gridValues: 'right' }, 'nothing stored: Auto');
+  // The graph's On axis under a screen with none of its own High and low: Right too.
+  assert.deepEqual(GD.axisPicked({ dayNightShading: true }, graph({ forecastAxisNumbers: 'axis', gridValues: 'left' }), EMERY),
+    { dayNightShading: true, gridValues: 'right' });
+  // Right and Off stay as they are: the values themselves.
+  ['right', 'off'].forEach((v) => {
+    const own = { forecastAxisNumbers: 'axis', gridValues: v };
+    assert.equal(GD.axisPicked(own, graph(), EMERY), own, v);
+    const bare = { forecastAxisNumbers: 'axis' };
+    assert.equal(GD.axisPicked(bare, graph({ gridValues: v }), EMERY), bare, 'its graph\'s ' + v);
+  });
+  // On graph or Off: every side free, as it is.
+  ['graph', 'off'].forEach((numbers) => ['left', 'both', 'auto'].forEach((v) => {
+    const own = { forecastAxisNumbers: numbers, gridValues: v };
+    assert.equal(GD.axisPicked(own, graph({ forecastAxisNumbers: 'axis' }), EMERY), own, numbers + ' ' + v);
+  }));
+  // A days graph draws a stored On axis On graph (ADR 0014): its values as they are.
+  ['72', '120'].forEach((len) => {
+    const own = { forecastAxisNumbers: 'axis', gridValues: 'left' };
+    assert.equal(GD.axisPicked(own, graph({ forecastHours: len }), EMERY), own, len);
+  });
+  // The values handed in are never changed.
+  const own = { forecastAxisNumbers: 'axis', gridValues: 'both' };
+  GD.axisPicked(own, graph(), EMERY);
+  assert.deepEqual(own, { forecastAxisNumbers: 'axis', gridValues: 'both' });
 });
