@@ -147,10 +147,12 @@ over its low) before one that drops the icons or the weekdays. At 3 days with Bo
 draws the icon beside its high over its low, so its band is as tall every day. Each band draws the
 most gap it has room for either side of its '|' (2 px, else 1, else none), never at the cost of a
 day's icon box. Right over or under a forecast graph it joins it; beside a days graph of as many
-days it takes the graph's columns, its day lines run on into the graph's, and while it shows its
-weekdays the graph shows its ticks alone. Beside it the screen's status bars take the size a 2-row
-calendar gives them (`status_tier_for`). Its data is `DAILY_SUMMARY_UINT8` (weather category
-`daily`). Being built: `docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
+days it takes the graph's columns, its day lines run on into the graph's, and the graph shows its
+ticks alone while the summary shows its weekdays or the screen's Weekdays are off; only where the
+watch drops the summary's weekdays for room does the graph keep its own. Beside it the screen's
+status bars take the size a 2-row calendar gives them (`status_tier_for`). Its data is
+`DAILY_SUMMARY_UINT8` (weather category `daily`). Being built:
+`docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
 _Avoid_: daily forecast row, day strip, forecast summary.
 
 **Tier push**:

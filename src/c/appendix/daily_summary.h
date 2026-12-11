@@ -57,8 +57,10 @@
 // WHERE IT STANDS. Right over a forecast graph (the body's, or a top graph's) it joins the graph
 // flush; right under one, DAILY_GRAPH_GAP rows under it, the band's own first rows (layout.h
 // layout_daily_join). Anywhere else it stands alone, seated and spaced as a calendar is. Right over
-// or right under a days graph of as many days, with its weekdays, the graph drops its own and keeps
-// its ticks (daily_summary_ticks_only): the weekdays never show twice.
+// or right under a days graph of as many days the graph drops its weekdays and keeps its ticks
+// (daily_summary_ticks_only) while the band draws its own, so they never show twice, and while the
+// screen's Weekdays are off, so none show; where the fit dropped the band's weekdays, the graph
+// keeps its own, so the days stay named.
 //
 // THE COLUMNS. Beside a days graph of as many days the graph's (forecast_days.h: pitch * 8 px a
 // day from the screen's left edge); else floor(W / days) from the left edge.
@@ -548,13 +550,18 @@ static inline bool daily_summary_bold(DailyLook look) {
 
 /**
  * emery: whether the forecast graph right over or right under the band (`join`), beside it in its
- * days (`graph_days` the graph's), drops its weekdays and keeps its ticks: the band's weekdays
- * name its columns, and the weekdays never show twice. Without them (Weekdays off, or dropped by
- * the fit) the graph keeps its own.
+ * days (`graph_days` the graph's), drops its weekdays and keeps its ticks: while the fitted `look`
+ * draws the band's weekdays, which name its columns (the weekdays never show twice), and while the
+ * screen's own look `set` (daily_wire_look, before the fit) has its Weekdays off (the owner, 11 Dec:
+ * "When weekdays are disabled and it's sitting above/below the graph, then the weekdays of the graph
+ * should not be shown"). Where the fit dropped the band's weekdays, the screen's Weekdays on, the
+ * graph keeps its own: the days stay named. The fit keeps the screen's NO_WD, so only `set` tells
+ * the two apart.
  */
-static inline bool daily_summary_ticks_only(DailyLook look, uint8_t join, int graph_days) {
+static inline bool daily_summary_ticks_only(DailyLook set, DailyLook look, uint8_t join,
+                                            int graph_days) {
     return join != DAILY_JOIN_NONE && graph_days == daily_look_days(look)
-           && !(look & DAILY_LOOK_NO_WD);
+           && (!(look & DAILY_LOOK_NO_WD) || (set & DAILY_LOOK_NO_WD));
 }
 
 /**

@@ -200,16 +200,15 @@ static uint8_t next_view_index(uint8_t from) {
 #if defined(PBL_PLATFORM_EMERY)
 // emery: Daily summary's band (docs/adr/0015) as the layout L of `spec` seats it, bold with its
 // screen's Bold values (`bold`), meeting the view's forecast graph as `join` says, beside a graph
-// of `graph_days` days (0 for an hourly one or none it joins: it stands in its own columns). Right
-// over or right under a days graph of its days, with its weekdays, the graph keeps its ticks
-// alone under its zero row.
-static void daily_summary_seat(const ViewSpec *spec, const MainLayout *L, bool bold, uint8_t join,
-                               int graph_days, int w) {
+// of `graph_days` days (0 for an hourly one or none it joins: it stands in its own columns). While
+// it shows, the days graph right over or right under it keeps its ticks alone under its zero row
+// where `ticks` says so (daily_summary_ticks_only).
+static void daily_summary_seat(const ViewSpec *spec, const MainLayout *L, bool bold, bool ticks,
+                               uint8_t join, int graph_days, int w) {
     const bool shown = spec->daily != 0 && L->daily.size.h > 0;
     daily_summary_layer_place(GRect(0, L->daily.origin.y, w, L->daily.size.h), shown,
                               spec->daily_look, bold, join, graph_days);
-    forecast_layer_set_weekdays(
-        !(shown && daily_summary_ticks_only(spec->daily_look, join, graph_days)));
+    forecast_layer_set_weekdays(!(shown && ticks));
 }
 #endif
 
@@ -225,13 +224,18 @@ static void render_active_view(void) {
     // emery: the view's graph style first (the view word's ext bits 9-10; graph_style.h): Daily
     // summary right over or under a days graph takes its columns. Then the look the summary's days
     // fit in, which is its band's height in the layout (docs/adr/0015), its screen's Bold values
-    // read first: the fitted look keeps none.
+    // read first: the fitted look keeps none. Whether the days graph it joins keeps its ticks alone
+    // reads the screen's look and the fitted one: the screen's Weekdays off drop the graph's
+    // weekdays, the fit's own drop of the band's leaves them (daily_summary_ticks_only).
     forecast_layer_set_style(view_ext_graph_style(config_get()->view_ext[s_view_index]));
     const uint8_t daily_join = layout_daily_join(&spec);
     const int graph_days = daily_join != DAILY_JOIN_NONE ? forecast_layer_days() : 0;
     const bool daily_bold = daily_summary_bold(spec.daily_look);
+    bool daily_ticks = false;
     if (spec.daily) {
-        spec.daily_look = daily_summary_layer_fit(spec.daily_look, graph_days, bounds.size.w);
+        const DailyLook set = spec.daily_look;
+        spec.daily_look = daily_summary_layer_fit(set, graph_days, bounds.size.w);
+        daily_ticks = daily_summary_ticks_only(set, spec.daily_look, daily_join, graph_days);
     }
 #endif
     // The two font-derived numbers the pure layout cannot measure for itself. The clock ink is
@@ -266,8 +270,7 @@ static void render_active_view(void) {
     // takes the 15 px ones (daily_summary_plot_look), and the stack is laid out again with them.
     if (L.daily.size.h > 0 && daily_join != DAILY_JOIN_NONE) {
         const DailyLook look = daily_summary_plot_look(
-            spec.daily_look, layout_forecast_frame(&spec, &L).size.h,
-            daily_summary_ticks_only(spec.daily_look, daily_join, graph_days));
+            spec.daily_look, layout_forecast_frame(&spec, &L).size.h, daily_ticks);
         if (look != spec.daily_look) {
             spec.daily_look = look;
             L = layout_compute_spec(bounds, &spec, metrics);
@@ -309,7 +312,7 @@ static void render_active_view(void) {
     // emery: the forecast layer sits in a clip of its own (forecast_layer.c), framed with it,
     // and draws the view's graph style (set above); Daily summary takes its own band.
     forecast_layer_set_frame(layout_forecast_frame(&spec, &L));
-    daily_summary_seat(&spec, &L, daily_bold, daily_join, graph_days, bounds.size.w);
+    daily_summary_seat(&spec, &L, daily_bold, daily_ticks, daily_join, graph_days, bounds.size.w);
 #else
     layer_set_frame(forecast_layer_get_root(), layout_forecast_frame(&spec, &L));
 #endif

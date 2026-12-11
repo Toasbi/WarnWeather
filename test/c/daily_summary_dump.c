@@ -23,7 +23,7 @@
 //   T <start - today> <n> = <past>                            daily_summary_past
 //   K <i> <start - origin> = <column>                         daily_summary_column
 //   W <wire> <screen> = <place> <look>                        daily_wire_place, daily_wire_look
-//   B <look> <join> <graph_days> = <ticks_only>               daily_summary_ticks_only
+//   B <set> <look> <join> <graph_days> = <ticks_only>         daily_summary_ticks_only
 //   P <look> <graph_h> <ticks_only> = <look>                  daily_summary_plot_look
 //   S <screen> <days> <icons> <weekdays> <bold> = <look> <bold>
 //                                     daily_wire_look of a screen's setting as the phone sends
@@ -155,12 +155,19 @@ int main(void) {
             ++s_w;
         }
     }
+    // Every look beside every graph, the screen's look (`set`) the setting's bits of it, with its
+    // Weekdays on and off, at 5 days and at 3.
     for (int look = 0; look < LOOKS; ++look) {
-        for (int join = DAILY_JOIN_NONE; join <= DAILY_JOIN_UNDER; ++join) {
-            for (int g = 0; g <= 6; ++g) {
-                printf("B %d %d %d = %d\n", look, join, g,
-                       daily_summary_ticks_only((DailyLook) look, (uint8_t) join, g) ? 1 : 0);
-                ++s_b;
+        for (int s = 0; s < 4; ++s) {
+            const int set = (look & DAILY_LOOK_SET & ~(DAILY_LOOK_DAYS | DAILY_LOOK_NO_WD))
+                            | ((s & 1) ? DAILY_LOOK_NO_WD : 0) | ((s & 2) ? 3 : 5);
+            for (int join = DAILY_JOIN_NONE; join <= DAILY_JOIN_UNDER; ++join) {
+                for (int g = 0; g <= 6; ++g) {
+                    printf("B %d %d %d %d = %d\n", set, look, join, g,
+                           daily_summary_ticks_only((DailyLook) set, (DailyLook) look, (uint8_t) join, g)
+                           ? 1 : 0);
+                    ++s_b;
+                }
             }
         }
     }

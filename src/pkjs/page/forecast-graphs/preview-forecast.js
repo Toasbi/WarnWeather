@@ -487,8 +487,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      *   A days graph (Forecast length 3 days or 5 days on emery: forecast-span-hours.js
      *   storedDays) draws THE DAYS below: forecast-sample.js' days in 3-hour steps, whatever hourly
      *   `sample` the caller hands (a days sample, one with stepHours, is drawn as given), each named
-     *   from `now`'s day (the clock's without). `ticksOnly`: a days graph right under Daily
-     *   summary of its days, which names them (forecast_layer.c forecast_layer_set_weekdays): its
+     *   from `now`'s day (the clock's without). `ticksOnly`: a days graph right over or right
+     *   under Daily summary of its days while the summary names them or its screen's Weekdays are
+     *   off (forecast_layer.c forecast_layer_set_weekdays, daily-summary-look.js ticksOnly): its
      *   ticks without its weekdays.
      * @returns {string} SVG markup.
      */
