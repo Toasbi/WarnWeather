@@ -23,6 +23,7 @@ const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { TEST_APP_PRESET } = require('../../helpers/app-presets.js');
 const lookGolden = require('../../helpers/saved-presets-look-golden.js');
+const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 
 const engine = global.PConf.engine;
@@ -263,7 +264,8 @@ test('each of the app\'s presets keeps every value on the watch it was saved on,
     const raw = presets.fromText(e.text).preset;
     const read = look.fromText(schema, e.text, envOf(raw.watch));
     assert.equal(read.error, '', e.id);
-    assert.deepEqual(read.preset.values, raw.values, e.id + ': no value its watch can\'t take');
+    // A colour re-tuned since the text was made is test/settings/domain/app-presets.test.js's.
+    assert.deepEqual(read.preset.values, migrations.migrate(raw), e.id + ': no value its watch can\'t take');
   });
 });
 

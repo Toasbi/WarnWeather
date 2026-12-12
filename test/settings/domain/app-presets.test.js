@@ -1,6 +1,7 @@
 // test/settings/domain/app-presets.test.js
-// The app's presets (settings/domain/app-presets.js): the module's own list, read back whole and
-// within what the settings page's URL keeps for it; the list a page starts with when nothing is
+// The app's presets (settings/domain/app-presets.js): the module's own list, read back whole,
+// within what the settings page's URL keeps for it, and holding no colour re-tuned since its texts
+// were made (settings/domain/migrations/saved-presets.js); the list a page starts with when nothing is
 // stored; which of them a list lacks, by id; and what Restore puts back, where, and what it does
 // without room. The module's list is empty until the owner's texts arrive, so the tests stand in
 // their own (test/helpers/app-presets.js). The card that shows them: test/page/settings/saved-presets-page.test.js.
@@ -8,7 +9,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
+const { isDeepStrictEqual } = require('node:util');
+const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { TEST_APP_PRESET, standIn, urlCost } = require('../../helpers/app-presets.js');
+const { rainPreset } = require('../../helpers/precip-presets.js');
 
 /**
  * One of the app's presets for a test, as the module holds one.
@@ -38,6 +42,30 @@ test('the app\'s own presets read back whole, each under an id and a name of its
   assert.equal(new Set(all.map((p) => p.name)).size, all.length, 'one name each');
   assert.ok(all.length < presets.MAX_PRESETS, 'room for one of the user\'s own');
   assert.deepEqual(presets.cleanList(all), all, 'a list keeps them all, within ROOM');
+});
+
+/**
+ * The app's presets whose text holds a colour re-tuned after it was made (a built-in moved:
+ * settings/domain/migrations/saved-presets.js): Apply and Import would put another colour on the page
+ * than the text names.
+ * @param {Array<{id: string, text: string}>} entries The app's presets.
+ * @returns {string[]} Their ids.
+ */
+function retunedSince(entries) {
+  return entries.filter((e) => {
+    const preset = presets.fromText(e.text).preset;
+    return !isDeepStrictEqual(migrations.migrate(preset), preset.values);
+  }).map((e) => e.id);
+}
+
+test('no preset of the app\'s holds a colour re-tuned since its text was made', (t) => {
+  t.mock.method(console, 'log', () => {});
+  assert.deepEqual(retunedSince(appPresets.ENTRIES), [],
+    'apply it on this build, save it as a preset, and paste the text Copy gives in its place');
+  // The check finds one: a text made before 3.7.0 that holds Chance of rain's old dark colours. Made
+  // by 3.7.0, they are colours picked on purpose, and Apply keeps them.
+  assert.deepEqual(retunedSince([{ id: 'before', text: presets.toText(rainPreset('3.6.1', 'emery')) },
+    { id: 'since', text: presets.toText(rainPreset('3.7.0', 'emery')) }, TEST_APP_PRESET]), ['before']);
 });
 
 test('the entries are read once for each list of them, and every call hands out presets of its own', (t) => {
