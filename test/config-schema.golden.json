@@ -4167,7 +4167,7 @@
                 "type": "button",
                 "label": "Alerts",
                 "gotoTab": {
-                  "tab": "alerts"
+                  "section": "onDemandItems"
                 },
                 "navNote": "Alerts",
                 "hintFrom": {
@@ -4417,7 +4417,7 @@
                 "type": "button",
                 "label": "Alerts",
                 "gotoTab": {
-                  "tab": "alerts"
+                  "section": "onDemandItems"
                 },
                 "navNote": "Alerts",
                 "hintFrom": {
@@ -4630,7 +4630,7 @@
                 "type": "button",
                 "label": "Alerts",
                 "gotoTab": {
-                  "tab": "alerts"
+                  "section": "onDemandItems"
                 },
                 "navNote": "Alerts",
                 "hintFrom": {
@@ -4853,7 +4853,7 @@
                 "type": "button",
                 "label": "Alerts",
                 "gotoTab": {
-                  "tab": "alerts"
+                  "section": "onDemandItems"
                 },
                 "navNote": "Alerts",
                 "hintFrom": {
@@ -5124,7 +5124,7 @@
                 "type": "button",
                 "label": "Alerts",
                 "gotoTab": {
-                  "tab": "alerts"
+                  "section": "onDemandItems"
                 },
                 "navNote": "Alerts",
                 "hintFrom": {
@@ -5418,7 +5418,7 @@
                 "type": "button",
                 "label": "Alerts",
                 "gotoTab": {
-                  "tab": "alerts"
+                  "section": "onDemandItems"
                 },
                 "navNote": "Alerts",
                 "hintFrom": {
@@ -5712,7 +5712,7 @@
                 "type": "button",
                 "label": "Alerts",
                 "gotoTab": {
-                  "tab": "alerts"
+                  "section": "onDemandItems"
                 },
                 "navNote": "Alerts",
                 "hintFrom": {

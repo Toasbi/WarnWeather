@@ -875,10 +875,10 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
   off.openEditSheet('bar-top');
   // The status bars' slot pencils only: the Alerts tab's Weather alerts card badges the
   // placed alerts' colours of its own (alertLevelBadge), and the bar's Alerts row (a link
-  // to the Alerts tab) carries no badge.
+  // to the list of alerts) carries no badge.
   const statusCard = off.modal.innerHTML;
   assert.equal(statusCard.indexOf(cardTitle('Weather alerts')), -1, 'the Weather alerts card is not in the dialog');
-  assert.ok(statusCard.indexOf('data-goto-tab="alerts"') !== -1, 'the bar\'s Alerts row is');
+  assert.ok(statusCard.indexOf('data-goto-section="onDemandItems"') !== -1, 'the bar\'s Alerts row is');
   assert.ok(statusCard.indexOf('data-edit-sheet="threshAqi"') !== -1, 'the status card is in the slice');
   assert.equal(statusCard.indexOf('pen-dot'), -1,
     'no badge while every kind is disabled');

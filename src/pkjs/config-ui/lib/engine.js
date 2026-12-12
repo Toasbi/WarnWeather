@@ -66,8 +66,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   var eachItem = PConf.schemaWalk.eachItem;
   // A tab's sections with each dialog with an argument once per argument (schema-walk.js).
   var sectionsOf = PConf.schemaWalk.sectionsOf;
-  // The first section on any tab that passes a test, with its tab (schema-walk.js).
+  // The first section on any tab that passes a test, with its tab, and a tab's section by its id
+  // (schema-walk.js).
   var findSection = PConf.schemaWalk.findSection;
+  var findTabSection = PConf.schemaWalk.findTabSection;
 
   /**
    * One register/get pair backed by a private map — the shape every extension
@@ -260,8 +262,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     onDialogTop: function (fn) { dialogTopFns.push(fn); },
     // onTabDots: fn({S, env, tabOf}) returns {<tab id>: note} for the tabs a page module marks
     // beside the attention rows' (PConf.attentionResolvers): the same dot, its note in the tab's
-    // aria-label, never the Save button's confirm dialog. tabOf(sheetId) names the tab whose
-    // sections hold a dialog. Read at every render.
+    // aria-label, never the Save button's confirm dialog. tabOf(place) names the tab a place is on
+    // (html.js placeAttrs's shape: a dialog, a tab's section or a tab). Read at every render.
     onTabDots: function (fn) { tabDotFns.push(fn); },
     runLoad: function (ctx) { loadFns.forEach(function (fn) { fn(ctx); }); },
     runSubmit: function (ctx) { submitFns.forEach(function (fn) { fn(ctx); }); },
@@ -276,8 +278,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     runDialogTop: function (ctx) { return dialogTopFns.map(function (fn) { return fn(ctx) || ''; }).join(''); },
     /**
      * The tabs marked, the first note given for each.
-     * @param {{S: Object, env: Object, tabOf: function(string): ?string}} ctx The settings, the env and
-     *   the tab whose sections hold a dialog.
+     * @param {{S: Object, env: Object, tabOf: function(Object): ?string}} ctx The settings, the env and
+     *   the tab a place is on.
      * @returns {Object<string, string>} {<tab id>: note}.
      */
     runTabDots: function (ctx) {
@@ -1609,13 +1611,15 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The tab whose sections hold the dialog a sheet id names (findSheetSection's); null for none.
+   * The tab a place is on (html.js placeAttrs's shape): the tab whose sections hold a dialog
+   * (findSheetSection's), a tab section's tab, or the tab itself; null for a place no tab holds.
    * @param {Object} schema Config schema.
-   * @param {string} id The sheetId.
+   * @param {({sheet: string}|{section: string}|{tab: string})} place The place.
    * @returns {?string} The tab's id.
    */
-  function tabOfSheet(schema, id) {
-    var at = findSection(schema, isSheet(id));
+  function tabOfPlace(schema, place) {
+    if (place.tab) { return place.tab; }
+    var at = place.sheet ? findSection(schema, isSheet(place.sheet)) : findTabSection(schema, place.section);
     return at ? at.tab.id : null;
   }
 
@@ -2834,8 +2838,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function renderTabBar(schema, activeTab, cx) {
     var h = '', i, tab, att, note, aria, svg, dot;
     // The tabs a page module marks (PConf.hooks.onTabDots), beside the attention rows'.
-    var marks = cx ? PConf.hooks.runTabDots({ S: cx.S, env: cx.ENV, tabOf: function (sheetId) {
-      return tabOfSheet(schema, sheetId);
+    var marks = cx ? PConf.hooks.runTabDots({ S: cx.S, env: cx.ENV, tabOf: function (place) {
+      return tabOfPlace(schema, place);
     } }) : {};
     for (i = 0; i < schema.tabs.length; i++) {
       tab = schema.tabs[i];

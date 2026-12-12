@@ -1105,7 +1105,8 @@ PConf.hooks.onDialogTop(function (ctx) {
 });
 
 PConf.hooks.onTabDots(function (ctx) {
-  // ctx: {S, env, tabOf}, tabOf(sheetId) the tab whose sections hold a dialog. The tabs to
+  // ctx: {S, env, tabOf}, tabOf(place) the tab a place is on ({sheet}, {section} or {tab}, as
+  // html.js placeAttrs takes it: the tab whose sections hold a dialog, a card's tab). The tabs to
   // mark, each with its note: the attention dot and aria-label (an attention row's note
   // first), never the Save button's confirm dialog.
   return { setup: '1 warning' };

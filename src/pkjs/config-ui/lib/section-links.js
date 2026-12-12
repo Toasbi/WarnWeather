@@ -24,7 +24,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    *   show, or one on a tab or a pane it doesn't show, and for an id no tab's section has.
    */
   function sectionOf(schema, id, ctx) {
-    var at = walk.findSection(schema, function (sec) { return !sec.sheetOnly && sec.id === id; });
+    var at = walk.findTabSection(schema, id);
     if (!at || !showWhen.isVisible(at.tab, ctx) || !showWhen.isVisible(at.section, ctx)) { return null; }
     var pane = at.section.pane;
     if (pane && !at.tab.panes.some(function (p) { return p.id === pane && showWhen.isVisible(p, ctx); })) {

@@ -9,10 +9,11 @@
 // keeps its triangle), amber with a count while a warning is new, grey once every one is seen,
 // gone while nothing needs fixing. A tap opens the list below the header: whole cards, the new
 // ones first and then those seen, each with when it came, what's wrong, what it means on the
-// watch, and its fix: a button to its dialog or tab, or Allow now where the Pebble app can ask
-// for a permission while the page is open (CountdownPage.allowNow, as a countdown's dialog has it
-// ask). OK files a warning under Seen; Don't show again, which only a kind it is fair to live with
-// offers, hides it; the footer counts the hidden ones, and its Show brings them back.
+// watch, and its fix: a button to its dialog or to the card it is set in, or Allow now where the
+// Pebble app can ask for a permission while the page is open (CountdownPage.allowNow, as a
+// countdown's dialog has it ask). OK files a warning under Seen; Don't show again, which only a
+// kind it is fair to live with offers, hides it; the footer counts the hidden ones, and its Show
+// brings them back.
 //
 // OK, Don't show again and Show write warningsAck (warning-texts.js formatAck), a hidden setting
 // that rides the Save return to the phone (notices/adapter/warnings-store.js acknowledge), as the
@@ -132,7 +133,7 @@
             acts.push(button('Allow now', fresh ? 'pri' : '', 'data-warn-allow="' + esc(w.countdown) + '"'));
         } else if (t.fix) {
             acts.push(button(t.fix.label, fresh ? 'pri' : '', t.fix.sheet ? 'data-warn-sheet="' + esc(t.fix.sheet) + '"'
-                : 'data-warn-tab="' + esc(t.fix.tab) + '"'));
+                : 'data-warn-section="' + esc(t.fix.section) + '"'));
         }
         if (fresh) { acts.push(button('OK', '', ack + ' data-warn-do="s"')); }
         if (t.hide) { acts.push(button('Don’t show again', 'flat', ack + ' data-warn-do="h"')); }
@@ -217,7 +218,8 @@
      * The tabs that hold what the warnings are about (present: at), hidden ones aside, each with
      * its note for a screen reader.
      * @param {Array<WarningItem>} items itemsOf's.
-     * @param {function(string): ?string} tabOf The tab whose sections hold a dialog.
+     * @param {function(Object): ?string} tabOf The tab a place is on: a dialog's ({sheet}) or a
+     *   card's ({section}).
      * @returns {Object<string, string>} {<tab id>: '1 warning'}.
      */
     function tabDots(items, tabOf) {
@@ -225,7 +227,7 @@
         var out = {};
         items.forEach(function (it) {
             var at = it.hidden ? null : it.text.at;
-            var tab = at ? (at.sheet ? tabOf(at.sheet) : at.tab) : null;
+            var tab = at ? tabOf(at) : null;
             if (tab) { counts[tab] = (counts[tab] || 0) + 1; }
         });
         Object.keys(counts).forEach(function (tab) {
@@ -457,9 +459,9 @@
                 ready.openDialog(hit.getAttribute('data-warn-sheet'), { kicker: 'Warnings', focusBack: '#warnHint' });
                 return;
             }
-            if ((hit = t.closest('[data-warn-tab]'))) {
+            if ((hit = t.closest('[data-warn-section]'))) {
                 close(false);
-                ready.gotoTab(hit.getAttribute('data-warn-tab'));
+                ready.gotoSection(hit.getAttribute('data-warn-section'));
                 return;
             }
             if ((hit = t.closest('[data-warn-allow]')) && window.CountdownPage) {

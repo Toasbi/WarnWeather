@@ -104,5 +104,17 @@ function findSection(schema, pred) {
   }
   return null;
 }
-PConf.schemaWalk = { eachItem: eachItem, sectionsOf: sectionsOf, findSection: findSection, ARG: ARG };
+
+/**
+ * A tab's section by its id, with its tab: the section a section link names. A dialog's section is
+ * none, its sheetId naming it.
+ * @param {Object} schema The config schema with a .tabs array.
+ * @param {string} id The section's id.
+ * @returns {?{tab: Object, section: Object}} Where it is; null for an id no tab's section has.
+ */
+function findTabSection(schema, id) {
+  return findSection(schema, function (sec) { return !sec.sheetOnly && sec.id === id; });
+}
+PConf.schemaWalk = { eachItem: eachItem, sectionsOf: sectionsOf, findSection: findSection,
+  findTabSection: findTabSection, ARG: ARG };
 if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.schemaWalk; }

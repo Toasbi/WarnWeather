@@ -44,7 +44,7 @@ const SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
   ] }, { sheetOnly: true, sheetId: 'fixSheet', title: 'Fix', items: [
     { type: 'text', messageKey: 'key', label: 'Key', defaultValue: '' }
   ] }] },
-  { id: 'b', label: 'Beta', sections: [{ title: 'Other', showWhen: { key: 'hideB', eq: false }, items: [
+  { id: 'b', label: 'Beta', sections: [{ id: 'other', title: 'Other', showWhen: { key: 'hideB', eq: false }, items: [
     { type: 'select', messageKey: 'pickB', label: 'Pick B', defaultValue: 'ok', options: [['Ok', 'ok'], ['Bad', 'bad']],
       attentionFrom: { resolver: 'demoAttention' } }
   ] }, { sheetOnly: true, sheetId: 'bSheet', title: 'B', items: [
@@ -155,7 +155,9 @@ test('renderConfirmModal: the title in the sheet header, the sentence, the fix f
 
 test('a page module marks the tabs that hold what it is about: the same dot, its note, never the Save dialog', () => {
   E.hooks.onTabDots(function (ctx) {
-    return ctx.S.markB ? { b: '1 warning', a: ctx.tabOf('fixSheet') === 'a' ? '2 warnings' : '' } : {};
+    const tabs = [ctx.tabOf({ sheet: 'fixSheet' }), ctx.tabOf({ section: 'other' }), ctx.tabOf({ tab: 'b' }),
+      ctx.tabOf({ sheet: 'gone' }), ctx.tabOf({ section: 'fixSheet' })];
+    return ctx.S.markB ? { b: '1 warning', a: tabs.join() === 'a,b,b,,' ? '2 warnings' : '' } : {};
   });
   E.hooks.onTabDots(function (ctx) { return ctx.S.markB ? { b: 'later note' } : null; });
   const marked = cxFor({ pick: 'ok', pickB: 'ok', hideB: false, markB: true });
@@ -163,7 +165,8 @@ test('a page module marks the tabs that hold what it is about: the same dot, its
     + ' aria-label="Alpha (2 warnings)"><span class="tab-lbl">Alpha<span class="tab-dot solo" aria-hidden="true"></span>'
     + '</span></button><button class="tab" data-tab="b" type="button" aria-label="Beta (1 warning)"><span class="tab-lbl">'
     + 'Beta<span class="tab-dot solo" aria-hidden="true"></span></span></button>',
-  'tabOf names the tab whose sections hold a dialog; the first note given for a tab wins');
+  'tabOf names the tab a place is on: a dialog\'s, a card\'s or the tab itself, none for a place the page lacks (a '
+    + 'dialog is no card); the first note given for a tab wins');
   assert.match(E.renderTabBar(SCHEMA, 'a', cxFor({ pick: 'bad', pickB: 'ok', hideB: false, markB: true })),
     /aria-label="Alpha \(Needs a fix\)"/, 'an attention row\'s note first');
   assert.equal(E.findAttention(SCHEMA, marked), null, 'a mark is no attention: Save saves at once');
