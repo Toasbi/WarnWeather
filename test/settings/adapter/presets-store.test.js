@@ -37,7 +37,7 @@ test('the stored list is read as untrusted; nothing stored, or nothing readable,
   assert.equal(ps.forPage(), null);
   store[KEY] = JSON.stringify({ name: 'not a list' });
   assert.equal(ps.forPage(), null);
-  store[KEY] = JSON.stringify([RAIN, APP, 'junk', { name: 'Leaky', values: { owmApiKey: 'SECRET', location: '1,2', theme: 'light' } }]);
+  store[KEY] = JSON.stringify([RAIN, APP, 'junk', null, { name: 'Leaky', values: { owmApiKey: 'SECRET', location: '1,2', theme: 'light' } }]);
   assert.deepEqual(ps.forPage(), [RAIN, APP, { id: '', name: 'Leaky', watch: '', version: '', build: '', values: { theme: 'light' } }],
     'each with its id, a renamed one of the app\'s too');
   store[KEY] = '[]';

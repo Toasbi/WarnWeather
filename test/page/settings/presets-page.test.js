@@ -287,9 +287,11 @@ const SAVED = [
  */
 function page(t, opts) {
   opts = opts || {};
+  // The presets as the phone hands them over: cleaned (presets-store.js forPage).
+  const userData = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
+  if (Array.isArray(userData.presets)) { userData.presets = presets.cleanList(userData.presets); }
   const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
-    { env: Object.assign({}, PHONE, opts.env || {}), beforeBoot: standInPage(opts.apps || []),
-      userData: Object.assign({ appVersion: '3.6.0', presets: JSON.parse(JSON.stringify(SAVED)) }, opts.userData || {}) });
+    { env: Object.assign({}, PHONE, opts.env || {}), beforeBoot: standInPage(opts.apps || []), userData: userData });
   h.PP = h.window.PresetsPage;
   h.html = () => h.scroll.innerHTML;
   // The Undo toast's timer would hold the test 8 s.
@@ -587,9 +589,11 @@ test('the card stops adding at 10 presets', (t) => {
   assert.ok(h.html().indexOf('You have 10 presets, the most there can be. To save or add another, delete one first.') !== -1);
 });
 
-test('a hostile list handed over by the phone is cleaned before the page shows it', (t) => {
+test('a hostile name the phone hands over is escaped on the card', (t) => {
+  // The phone cleans the stored list as it reads it (test/settings/adapter/presets-store.test.js): a
+  // name is any text.
   const h = page(t, { userData: { presets: [{ name: '<img src=x onerror=alert(1)>', watch: 'emery',
-    values: { theme: 'light', owmApiKey: 'X' } }, 'junk', null] } });
+    values: { theme: 'light' } }] } });
   const html = h.html();
   assert.equal(html.indexOf('<img src=x'), -1, 'the name is escaped');
   assert.ok(html.indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1);

@@ -44,10 +44,11 @@
 // The list rides the hidden setting presets (private-settings.js PRESETS_KEY): '' while
 // untouched, the list as the page edited it after (copy on write, so Revert puts it back); the
 // phone takes it out of the settings on Save and stores it (settings/adapter/presets-store.js),
-// and hands it back as userData.presets. On the page the list is that setting's, or else
-// userData's, or with none stored (userData.presets null: a new install, or one that never saved
-// its list) the app's presets (settings/domain/app-presets.js startList), which are presets like
-// any other from then on, shown with no label of their own.
+// and hands it back as userData.presets, cleaned as it read it (presets-store.js forPage: the
+// stored list is untrusted), so the page takes it as it comes. On the page the list is that
+// setting's, or else userData's, or with none stored (userData.presets null: a new install, or one
+// that never saved its list) the app's presets (settings/domain/app-presets.js startList), which
+// are presets like any other from then on, shown with no label of their own.
 //
 // RESTORE, the link at the card's top (the section's labelAction), puts back each of the app's
 // presets the list lacks by id (app-presets.js restore): one renamed is still there. It shows
@@ -383,8 +384,8 @@
 
     /**
      * The presets the page shows: the list as edited (the presets setting), else the list the
-     * page opened on: userData's (the stored list, [] for an emptied one), or with none stored the
-     * app's presets (app-presets.js startList).
+     * page opened on: userData's (the stored list as the phone cleaned it, [] for an emptied one), or
+     * with none stored the app's presets (app-presets.js startList).
      * @param {Object} S Settings.
      * @returns {Array<Object>}
      */
@@ -393,7 +394,7 @@
         if (S && Array.isArray(S[PRESETS_KEY])) { return S[PRESETS_KEY]; }
         if (!UI.initial) {
             stored = (pageUserData() || {}).presets;
-            UI.initial = Array.isArray(stored) ? presets.cleanList(stored) : appPresets.startList();
+            UI.initial = Array.isArray(stored) ? stored : appPresets.startList();
         }
         return UI.initial;
     }

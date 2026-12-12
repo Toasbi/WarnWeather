@@ -103,6 +103,7 @@ test('the preview hands the page the build\'s profile, and PREVIEW_PRESETS=1 two
   assert.deepEqual(preview.previewPresets(), {}, 'no presets by default');
   process.env.PREVIEW_PRESETS = '1';
   const html = preview.run({ platform: 'emery', cfg: { onboardingDone: true } });
-  assert.ok(html.indexOf("presets:[{name:'Rain focus'") !== -1, 'the presets ride userData');
-  assert.ok(html.indexOf("{name:'Daylight'") !== -1);
+  assert.ok(html.indexOf("presets:[{id:'',name:'Rain focus'") !== -1, 'the presets ride userData, cleaned as the phone '
+    + 'hands them over');
+  assert.ok(html.indexOf("{id:'',name:'Daylight'") !== -1);
 });
