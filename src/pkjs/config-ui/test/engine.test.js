@@ -1330,6 +1330,8 @@ function bootWithCapturedListeners(schema, env, opts) {
   const scroll = {
     innerHTML: '',
     addEventListener: (type, fn) => { listeners[type] = fn; },
+    // A link to a section finds no card in it (section-links.test.js brings one into view).
+    querySelector: () => null,
     querySelectorAll: (sel) => ((opts && opts.scrollQueryAll) ? opts.scrollQueryAll(sel) : [])
   };
   const modal = {

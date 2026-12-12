@@ -1204,6 +1204,9 @@ file.
      (`PConf.backSteps`); the engine's dialogs and the app's overlays add their layers to it,
      and the engine adds the page itself below them: Back with nothing open goes back to the tab
      the page opened on, and there asks before leaving changes not saved
+   - `lib/section-links.js`: a link to a section of the page: where the section is, on which tab
+     and pane, while the watch shows it (`sectionOf`), and bringing its card into view
+     (`revealSection`) (`PConf.sectionLinks`); `engine.js`'s boot follows the links with it
    - `lib/engine.js`: render engine, registries, hooks, modal shell, event wiring
    - each file in `appFiles`: the app's blocks and hooks
    - `PConf.engine.boot();`, which runs last, after all registrations

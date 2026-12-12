@@ -86,5 +86,23 @@ function eachItem(schema, fn) {
     sectionsOf(t).forEach(function (sec) { sec.items.forEach(function (it) { fn(it, sec, t); }); });
   });
 }
-PConf.schemaWalk = { eachItem: eachItem, sectionsOf: sectionsOf, ARG: ARG };
+
+/**
+ * The first section on any tab that passes a test (sectionsOf: a dialog with an argument once per
+ * argument), with the tab it is on.
+ * @param {Object} schema The config schema with a .tabs array.
+ * @param {function(Object): boolean} pred The test.
+ * @returns {?{tab: Object, section: Object}} Where it is; null when no section passes.
+ */
+function findSection(schema, pred) {
+  var ti, si, secs;
+  for (ti = 0; ti < schema.tabs.length; ti++) {
+    secs = sectionsOf(schema.tabs[ti]);
+    for (si = 0; si < secs.length; si++) {
+      if (pred(secs[si])) { return { tab: schema.tabs[ti], section: secs[si] }; }
+    }
+  }
+  return null;
+}
+PConf.schemaWalk = { eachItem: eachItem, sectionsOf: sectionsOf, findSection: findSection, ARG: ARG };
 if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.schemaWalk; }
