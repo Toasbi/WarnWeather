@@ -179,6 +179,42 @@ test('Import keeps only the values their settings can take', () => {
   assert.equal(PP.fromText(schema, '', EMERY).error, 'empty');
 });
 
+test('Import and Apply refuse what a row\'s control doesn\'t take: a text too long, a range too narrow or out '
+  + 'of bounds', () => {
+  // Radar's no-rain text takes 24 characters (its field's maxlength); the heart-rate scale runs from 30 to
+  // 220 BPM with its ends at least 50 apart, as its slider does; the steps goal's slider starts at 0 and
+  // its scale grows to hold a goal past its end (its rangeFrom), the sleep goal's runs in half hours.
+  const bad = { radarNoRainText: 'x'.repeat(25), hrScale: '100-110', threshStepsWarn: '-250' };
+  const good = { radarNoRainText: 'x'.repeat(24), hrScale: '60-200', threshStepsWarn: '30000', threshSleepWarn: '7.5' };
+  const text = (values) => presets.toText({ name: 'Mine', watch: 'emery', version: '3.7.0', build: 'dev', values });
+  assert.deepEqual(PP.fromText(schema, text(Object.assign({ theme: 'light' }, bad)), EMERY).preset.values,
+    { theme: 'light' }, 'Import refuses them');
+  assert.deepEqual(PP.fromText(schema, text(good), EMERY).preset.values, good, 'and keeps what the controls take');
+  ['20-150', '40-250', '150-40', 'wide'].forEach((v) => {
+    assert.deepEqual(PP.fromText(schema, text({ hrScale: v }), EMERY).preset.values, {}, v + ' is refused');
+  });
+  const stored = engine.serialize(schema, stateOf(EMERY, { radarNoRainText: 'Dry', hrScale: '50-180' }), EMERY);
+  const plan = PP.applyPlan(schema, stored, { watch: 'emery', values: Object.assign({ theme: 'light' }, bad) }, EMERY);
+  assert.deepEqual(plan.skipped.sort(), ['hrScale', 'radarNoRainText', 'threshStepsWarn'], 'Apply leaves them');
+  assert.equal(plan.next.radarNoRainText, 'Dry');
+  assert.equal(plan.next.hrScale, '50-180');
+  assert.equal(plan.next.theme, 'light');
+});
+
+test('Import and Apply refuse a day the calendar doesn\'t have, as the date row reads it', () => {
+  // No date row is the look any more (each slot's Countdown date is the user's own): a page of one.
+  const dated = { tabs: [{ id: 'watchface', sections: [{ items: [
+    { type: 'date', messageKey: 'eventDay', label: 'Day', defaultValue: '2026-01-01' }] }] }] };
+  const text = (day) => presets.toText({ name: 'Day', watch: 'emery', values: { eventDay: day } });
+  assert.deepEqual(PP.fromText(dated, text('2026-02-28'), EMERY).preset.values, { eventDay: '2026-02-28' });
+  ['2026-02-30', '2026-13-01', '2026-2-28'].forEach((day) => {
+    assert.deepEqual(PP.fromText(dated, text(day), EMERY).preset.values, {}, day + ' is refused');
+  });
+  const plan = PP.applyPlan(dated, { eventDay: '2026-05-01' }, { watch: 'emery', values: { eventDay: '2026-02-30' } }, EMERY);
+  assert.deepEqual(plan.skipped, ['eventDay']);
+  assert.equal(plan.next.eventDay, '2026-05-01');
+});
+
 test('the page loads the presets\' files after the modules they read', () => {
   // APP_FILES holds absolute paths.
   const at = (f) => APP_FILES.findIndex((p) => p.endsWith('/' + f));

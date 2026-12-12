@@ -51,11 +51,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * @param {*} value YYYY-MM-DD candidate.
-   * @param {Date} [now] Local fallback date.
-   * @returns {{year:number, month:number, day:number}} Valid parts.
+   * @returns {?{year:number, month:number, day:number}} Its parts, or null for a value that
+   *   names no day of the calendar ('2026-02-30', '26-1-1').
    */
-  function parseDateParts(value, now) {
-    var fallback = now || new Date();
+  function readDateParts(value) {
     var parts = typeof value === 'string' ? value.split('-') : [];
     if (parts.length === 3 && /^\d{4}$/.test(parts[0])
         && /^\d{2}$/.test(parts[1]) && /^\d{2}$/.test(parts[2])) {
@@ -67,6 +66,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         return { year: year, month: month, day: day };
       }
     }
+    return null;
+  }
+
+  /**
+   * @param {*} value YYYY-MM-DD candidate.
+   * @param {Date} [now] Local fallback date.
+   * @returns {{year:number, month:number, day:number}} Valid parts: the value's
+   *   (readDateParts), else now's.
+   */
+  function parseDateParts(value, now) {
+    var read = readDateParts(value);
+    if (read) { return read; }
+    var fallback = now || new Date();
     return {
       year: fallback.getFullYear(),
       month: fallback.getMonth() + 1,
@@ -370,6 +382,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   PConf.datePicker = {
     MONTH_NAMES: MONTH_NAMES,
     formatDateValue: formatDateValue,
+    readDateParts: readDateParts,
     parseDateParts: parseDateParts,
     dateValueFromParts: dateValueFromParts,
     renderDateTrigger: renderDateTrigger,

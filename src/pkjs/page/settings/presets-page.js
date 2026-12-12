@@ -27,11 +27,13 @@
 //
 // A PRESET'S VALUES are the settings it holds that were off their default when it was saved
 // (snapshot), as the page holds them (colors '#RRGGBB'). Apply (applyPlan) goes through the
-// settings both its watch and this one have: one the preset holds takes its value where the value
-// fits the row (fits: its kind, its choices, its range), and one it doesn't hold goes back to this
-// watch's default, since the preset left it out for being at its default. A setting only one of
-// the two watches has keeps its value, and so does every setting outside the look. Import
-// (fromText) keeps of a text only the values that fit, as untrusted.
+// settings both its watch and this one have: one the preset holds takes its value where one of
+// its rows takes the value (fits: config-ui accepts-value.js, the rules each control reads a
+// stored value by; a hidden row, which no control reads, checks only that the value is of its
+// default's kind), and one it doesn't hold goes back to this watch's default, since the preset
+// left it out for being at its default. A setting only one of the two watches has keeps its
+// value, and so does every setting outside the look. Import (fromText) keeps of a text only the
+// values that fit, as untrusted.
 //
 // The list rides the hidden setting presets (private-settings.js PRESETS_KEY): '' while
 // untouched, the list as the page edited it after (copy on write, so Revert puts it back); the
@@ -63,6 +65,7 @@
     var showWhen = node ? require('../../config-ui/lib/show-when.js') : PConf.showWhen;
     var platform = node ? require('../../config-ui/lib/platform.js') : PConf.platform;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
+    var acceptsValue = node ? require('../../config-ui/lib/accepts-value.js').acceptsValue : PConf.acceptsValue;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var esc = html.esc;
 
@@ -86,8 +89,6 @@
     /** The watches' names, as a preset's row says where it was saved. */
     var WATCH_NAMES = { aplite: 'Pebble Classic', basalt: 'Pebble Time', chalk: 'Pebble Time Round',
         diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo' };
-    /** The longest text a text row keeps, where it names none. */
-    var TEXT_ROW_MAX = 64;
 
     var LEAD = 'A preset saves how the watch looks: its screens, graphs, status bars, and colors. '
         + 'It leaves out your location, data sources, and API keys.';
@@ -237,88 +238,14 @@
     }
 
     /**
-     * Whether two values are of one kind (a string, a number or a boolean), for a setting whose
-     * row says nothing more about its values; with no default, any of the three.
-     * @param {*} v The value. @param {*} d The default.
-     * @returns {boolean}
-     */
-    function sameKind(v, d) {
-        var kinds = ['string', 'number', 'boolean'];
-        if (kinds.indexOf(typeof v) === -1) { return false; }
-        return d === undefined || d === null || typeof v === typeof d;
-    }
-
-    /**
-     * Whether a range row takes a value: '' (its own default's "none"), a number, or "lo-hi",
-     * inside the row's bounds where it names them.
-     * @param {Object} item The row. @param {*} v The value.
-     * @returns {boolean}
-     */
-    function rangeFits(item, v) {
-        var s = typeof v === 'number' ? String(v) : v;
-        var m = typeof s === 'string' ? /^(-?\d+)(?:-(-?\d+))?$/.exec(s) : null;
-        var min = Number(item.min), max = Number(item.max);
-        var lo, hi;
-        if (s === '') { return true; }
-        if (!m) { return false; }
-        lo = parseInt(m[1], 10);
-        hi = m[2] === undefined ? lo : parseInt(m[2], 10);
-        if (hi < lo) { return false; }
-        if (!isNaN(min) && item.min !== undefined && lo < min) { return false; }
-        if (!isNaN(max) && item.max !== undefined && hi > max) { return false; }
-        return true;
-    }
-
-    /**
-     * Whether a row takes a value: its default always, else by its kind (a toggle a boolean, a
-     * color one of the watch's 64, an RGB "r,g,b", a range rangeFits, a date "YYYY-MM-DD", a
-     * text a short string), one of its choices for a row of choices (or a value it keeps
-     * without offering it: dormantValues), else a value of its default's kind (sameKind).
-     * @param {Object} item The row.
-     * @param {*} v The value.
-     * @param {Object} state The settings the value lands in (a row's choices may follow them).
-     * @param {Object} env The watch's env.
-     * @returns {boolean}
-     */
-    function fitsItem(item, v, state, env) {
-        var d = engine().storedDefault(item, env);
-        var options, rgb;
-        if (v === d) { return true; }
-        switch (item.type) {
-            case 'toggle':
-                return typeof v === 'boolean';
-            case 'color':
-                return typeof v === 'string' && /^#(00|55|AA|FF){3}$/.test(v);
-            case 'rgb':
-                rgb = typeof v === 'string' ? /^(\d{1,3}),(\d{1,3}),(\d{1,3})$/.exec(v) : null;
-                return Boolean(rgb) && [rgb[1], rgb[2], rgb[3]].every(function (c) { return parseInt(c, 10) <= 255; });
-            case 'range':
-                return rangeFits(item, v);
-            case 'date':
-                return typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
-            case 'text':
-                return typeof v === 'string' && v.length <= (Number(item.maxlength) || TEXT_ROW_MAX);
-            case 'hidden':
-                return sameKind(v, d);
-            default:
-                options = (item.options || item.optionsFrom) ? engine().resolveOptionsFrom(item, state, env) : null;
-                if (options && options.length) {
-                    return options.some(function (o) { return o[1] === v && !(o[2] && o[2].groupHeader); })
-                        || (item.dormantValues || []).indexOf(v) !== -1;
-                }
-                return sameKind(v, d);
-        }
-    }
-
-    /**
-     * Whether a setting takes a value: one of its rows does (fitsItem).
+     * Whether a setting takes a value: one of its rows does (config-ui accepts-value.js).
      * @param {Object} schema The schema. @param {string} k The setting. @param {*} v The value.
      * @param {Object} state The settings it lands in. @param {Object} env The watch's env.
      * @returns {boolean}
      */
     function fits(schema, k, v, state, env) {
         var rows = lookItems(schema)[k];
-        return Boolean(rows) && rows.some(function (row) { return fitsItem(row.item, v, state, env); });
+        return Boolean(rows) && rows.some(function (row) { return acceptsValue(row.item, v, state, env); });
     }
 
     /**

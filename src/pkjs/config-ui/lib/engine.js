@@ -4920,7 +4920,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // wizard's forecast looks.
     storedDefault: storedDefault, themedDefaults: moreBaseline,
     // Settings put back in place (the presets' Apply and its Undo, a graph style's settle).
-    restoreState: restoreState
+    restoreState: restoreState,
+    // What a choice row offers and a color row's swatches, as its control reads them: whether a
+    // row takes a value (accepts-value.js) reads them too.
+    optionHasValue: optionHasValue, palette: PALETTE
   };
 })();
 if (typeof module !== 'undefined' && module.exports) {

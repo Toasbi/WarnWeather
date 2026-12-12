@@ -39,10 +39,11 @@ WarnWeather's own settings page, which uses it, is described in `src/pkjs/page/R
    - [Action registry (PConf.actions)](#action-registry-pconfactions)
    - [Hook registry (PConf.hooks)](#hook-registry-pconfhooks)
 6. [Shared parts (PConf.ui)](#shared-parts-pconfui)
-7. [Build step (buildPage)](#build-step-buildpage)
-8. [Clay compatibility](#clay-compatibility)
-9. [Extraction to an npm package](#extraction-to-an-npm-package)
-10. [ES5 constraint](#es5-constraint)
+7. [Whether a row takes a value (PConf.acceptsValue)](#whether-a-row-takes-a-value-pconfacceptsvalue)
+8. [Build step (buildPage)](#build-step-buildpage)
+9. [Clay compatibility](#clay-compatibility)
+10. [Extraction to an npm package](#extraction-to-an-npm-package)
+11. [ES5 constraint](#es5-constraint)
 
 ## Installation
 
@@ -1141,6 +1142,18 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 `at` is always a tag's attributes as a map (what a tap does, `aria-*`), escaped by `attrs`.
 `true` gives a bare attribute, and `null`, `undefined` and `false` leave it out.
 
+## Whether a row takes a value (PConf.acceptsValue)
+
+`acceptsValue(item, value, S, env)` (`lib/accepts-value.js`) says whether a row takes a value
+that came from somewhere other than its control, such as a look an app saved or a text the user
+pasted, by the rules its control reads a stored value by: its default always; a toggle a
+boolean; a color one of its picker's swatches; a row of choices one of its options over the
+settings `S` the value lands in, or one of its `dormantValues`; a range what its slider reads
+as stored, inside the bounds the row resolves to (`rangeFrom`) and `minSpan` apart; an `rgb`
+"r,g,b"; a date a day the calendar has; a text no longer than `attributes.maxlength`. A hidden
+item, which no control reads, takes a value of its default's kind: only its type is checked.
+The engine must have loaded first (`PConf.engine`).
+
 ## Build step (buildPage)
 
 The page is a self-contained HTML string built once, before `pebble build`. The build step
@@ -1197,6 +1210,8 @@ file.
      three single-thumb channel tracks, and its in-place repaint (`PConf.rgbControl`)
    - `lib/checklist.js`: the `checklist` control's renderer, the grid of ticks and the list
      codes it reads (`PConf.checklist`); a tap stays with the engine
+   - `lib/accepts-value.js`: whether a row takes a value that came from elsewhere, by the
+     rules its control reads a stored value by (`PConf.acceptsValue`, above)
    - `lib/links.js`: the page's links to other sites, opened through the Pebble app's
      `Pebble.openUrl` where the page has it (`PConf.links`); `engine.js`'s boot wires it
    - `lib/back-steps.js`: one history entry for each layer the page has open, so the phone's Back
