@@ -156,6 +156,9 @@ function bootIndex(t, opts) {
     getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
     setItem: (k, v) => { store[k] = String(v); },
     removeItem: (k) => { delete store[k]; },
+    // Reset watchface clears it (clay-settings.js resetAll); emptied in place, so a
+    // sharedStore carries the cleared state on to the next life.
+    clear: () => { Object.keys(store).forEach((k) => { delete store[k]; }); },
   };
 
   const xhrs = [];

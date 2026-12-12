@@ -388,7 +388,7 @@ test('a second reset in one session must not destroy the keys the first one park
   // keys. Reopening settings in the same PKJS session hydrates the page from
   // read()=null — every key field is '' — so a second Reset save finds nothing
   // in the blob to park and used to localStorage.clear() the parking slot away,
-  // permanently, while the toggle's hint promises "Your API keys are kept."
+  // permanently, while the toggle's hint promises "Your API keys and saved presets are kept."
   const store = installFakeStorage();
   delete require.cache[require.resolve('../../../src/pkjs/settings/adapter/clay-settings')];
   const claySettings = require('../../../src/pkjs/settings/adapter/clay-settings');

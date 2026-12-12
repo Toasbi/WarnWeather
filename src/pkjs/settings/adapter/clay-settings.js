@@ -32,7 +32,10 @@ var LOG_HIDDEN_KEYS = privateSettings.HIDDEN_KEYS;
  * reopens), so there is nothing pre-migrated to double-apply.
  *
  * The exception is PRESERVED_SETTING_KEYS plus the scraped Weather Underground
- * key: see the note there for why credentials survive a reset.
+ * key: see the note there for why credentials survive a reset. The saved presets
+ * (storage-keys.js SETTINGS_PRESETS_KEY) survive it too, as the API keys do (the
+ * owner, 12 Dec 2026): they are the user's own looks, and a reset is about the
+ * watchface.
  *
  * @param {string[]} resetSafeMarkers Migration markers to set after the wipe
  *   (clay-migrations.js RESET_SAFE_MARKERS; passed in so this module never
@@ -49,6 +52,7 @@ function resetAll(resetSafeMarkers) {
     var keep = {};
     var kept = false;
     var wuKey = localStorage.getItem(KEYS.WU_API_KEY);
+    var savedPresets = localStorage.getItem(KEYS.SETTINGS_PRESETS_KEY);
     var i;
     var k;
     for (i = 0; i < PRESERVED_SETTING_KEYS.length; i++) {
@@ -70,10 +74,11 @@ function resetAll(resetSafeMarkers) {
     // Putting the kept credentials straight back would make that boot read as an
     // existing install and silently skip the first-time setup this reset
     // promises. They wait in their own entry instead, and seedDefaults folds them
-    // into the fresh blob on the next boot. The WU key never lived in the blob,
-    // so it just goes back.
+    // into the fresh blob on the next boot. The WU key and the saved presets never
+    // lived in the blob, so they just go back.
     if (kept) { localStorage.setItem(KEYS.PRESERVED_KEYS_KEY, JSON.stringify(keep)); }
     if (wuKey) { localStorage.setItem(KEYS.WU_API_KEY, wuKey); }
+    if (savedPresets) { localStorage.setItem(KEYS.SETTINGS_PRESETS_KEY, savedPresets); }
     // Migrations that would misread a blob the page saves before the next boot are
     // marked done; the ledger says which (each entry's markOnReset says why).
     for (i = 0; i < resetSafeMarkers.length; i++) {

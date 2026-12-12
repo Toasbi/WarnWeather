@@ -306,5 +306,6 @@ module.exports = {
     // settings/domain/presets.js cleanList; settings/adapter/presets-store.js): how the watch
     // looked when each was saved, never a private setting (private-settings.js). The page gets
     // them as userData.presets and hands them back with its Save; they never reach the watch.
+    // Reset watchface keeps them, as it keeps the API keys (clay-settings.js resetAll).
     SETTINGS_PRESETS_KEY: 'settingsPresets'
 };

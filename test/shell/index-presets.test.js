@@ -1,7 +1,8 @@
 // test/shell/index-presets.test.js
 // The saved presets on a real phone: index.js hands the stored list (or null, when none is: the
 // page then starts with the app's presets) and the build's profile to the settings page, and takes
-// the list out of the page's Save, storing it apart from the settings.
+// the list out of the page's Save, storing it apart from the settings, where Reset watchface
+// leaves it.
 // A dropped line would leave the Presets card empty, or a preset in the settings, the Clay
 // message or the "Closing clay" log, while every page test (which sets userData itself) stayed
 // green. Boots the REAL index.js (test/helpers/index-harness.js).
@@ -46,6 +47,18 @@ test('with no presets stored, none ride the page\'s URL; an emptied list rides a
   h.saveSettings({ theme: 'light', presets: [] });
   assert.deepEqual(JSON.parse(JSON.stringify(openSettings(h).INJECTED_USERDATA.presets)), [],
     'emptied: the app\'s presets don\'t come back by themselves');
+});
+
+test('Reset watchface keeps the saved presets, as it keeps the API keys: the next settings page gets them', (t) => {
+  const h = bootIndex(t, { store: { settingsPresets: JSON.stringify([RAIN]) } });
+  h.ready();
+  // The Save that resets may edit the list too: the list as it left it stays.
+  const day = Object.assign({}, RAIN, { name: 'Daylight', values: { theme: 'light' } });
+  h.saveSettings({ theme: 'light', reset: true, presets: [RAIN, day] });
+  assert.equal(h.store['clay-settings'], undefined, 'the reset wiped the settings');
+  assert.equal(typeof h.store.settingsPresets, 'string', 'and kept the presets');
+  assert.deepEqual(JSON.parse(h.store.settingsPresets), [RAIN, day]);
+  assert.deepEqual(JSON.parse(JSON.stringify(openSettings(h).INJECTED_USERDATA.presets)), [RAIN, day]);
 });
 
 test('a Save\'s presets are stored apart and never reach the settings, the watch or the log', (t) => {
