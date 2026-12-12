@@ -26,8 +26,10 @@ var platformLib = require('../../config-ui/lib/platform.js');
  * @property {string} title What is new, as the card's line names it.
  * @property {string} html How to switch it on. Markup written here, trusted like a
  *   notice's (notices.js).
- * @property {{sheet: (string|undefined), tab: (string|undefined)}} open What Show me
- *   opens: a dialog by its sheet id, or a tab by its id.
+ * @property {{sheet: (string|undefined), tab: (string|undefined), section: (string|undefined)}} open
+ *   What Show me opens: a dialog by its sheet id, or a tab by its id, and with a section's id one
+ *   of the tab's cards, which it brings into view (engine.js data-goto-section). Name the card
+ *   the feature sits in; where this watch doesn't show that card, Show me opens the tab.
  * @property {function(Object): boolean} [when] Whether this watch and phone can use the
  *   feature, from the page's env; absent for one every watch can.
  */
@@ -105,11 +107,11 @@ var TIPS = [
         // tab's Presets card (page/settings/presets-page.js), on every watch: Save as preset keeps the
         // user's look first, each preset's Apply puts a look on the page, and nothing reaches the
         // watch before Save. The owner's own presets start every list (settings/domain/app-presets.js).
-        // Show me opens the Watchface tab.
+        // Show me brings the Presets card into view, far below the tab's top, where the card is.
         html: 'I added some presets so you can easily try out my favorite settings without losing your ' +
             'own. On the Watchface tab, under Presets, tap Save as preset to keep your look, then tap Apply ' +
             'on one of mine. To go back, tap Apply on yours.',
-        open: { tab: 'watchface' }
+        open: { tab: 'watchface', section: 'presets' }
     },
     {
         id: 'dailySummary',
@@ -129,11 +131,11 @@ var TIPS = [
         // 3 days and 5 days, and its Edit, which opens the screen's forecast graph sheet
         // (custom-layout-schema.js graphSection) with the Grid lines switch. Grid lines had a tip of
         // its own, on the Graphs tab, until they went to the screens; 3.6.0 had not shipped it. Show
-        // me opens the Watchface tab.
+        // me brings the Screens card into view: the screens and Add screen.
         html: '3-day and 5-day graphs, Daily summary with each day\'s weather icon, high and low, and grid lines. ' +
             'On the Watchface tab, Add screen has many more ready-made screens. Or tap a screen, then Daily ' +
             'summary, the graph\'s hours for 3 or 5 days, or Edit for Grid lines.',
-        open: { tab: 'watchface' },
+        open: { tab: 'watchface', section: 'screens' },
         when: dailySummaryOffered
     },
     {
@@ -145,12 +147,12 @@ var TIPS = [
         // kept, whose dialog's Show in picks the slots it shows in, and Add a plugin countdown,
         // which lists the plugins they come from. The Calendar countdown starts on, also on an
         // update from 3.4.1 (alerts/domain/countdown-plugins.js startingIds: a list never set
-        // reads it), so the tip says it counts down already. Show me opens the Alerts tab, the
-        // card near its top.
+        // reads it), so the tip says it counts down already. Show me brings the Alerts tab's
+        // Countdowns card into view.
         html: 'Your next calendar event already counts down in the Watch bar. To add a countdown for a ' +
             'flight, train, match, tide, parcel, or timer, on the Alerts tab, tap Add a plugin countdown. ' +
             'To choose its slots, tap it under Countdowns and select them under Show in.',
-        open: { tab: 'alerts' },
+        open: { tab: 'alerts', section: 'countdowns' },
         when: countdownsOffered
     },
     {
@@ -172,11 +174,12 @@ var TIPS = [
         // pick changes every slot set to that item (the row's hint says so). The rows are where the watch draws
         // a pick (slotIconsOffered), which is where the slots are but on a watch the page cannot name:
         // the tip shows where both are (RELEASE.md: features share a tip where they reach the same
-        // watches). Show me opens the Status bars tab.
+        // watches). Show me brings the Status bars tab's Your status bars card into view: every bar,
+        // whose slots it opens.
         html: 'Status bars can show humidity, precipitation amount, moon phase, and day length. For dawn ' +
             'and dusk, set a slot to Sunrise/sunset and tap Edit, and to pick the icon of many slots, tap Edit ' +
             'too. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
-        open: { tab: 'watch' },
+        open: { tab: 'watch', section: 'yourBars' },
         when: function (env) { return skySlotsOffered(env) && slotIconsOffered(env); }
     },
     {
@@ -187,11 +190,11 @@ var TIPS = [
         // (status-line-catalog.js app), and the Plugin value slot as 3.5.0 has it for every other app,
         // for an install that saw 3.4.0's tip or none (that tip is retired: RETIRED_IDS): its dialog's
         // Add value (page/status-bars/plugin-value-page.js addPlugins), which also leads an app with
-        // a slot of its own to that slot. Both are offered where the Plugin value is. Show me opens
-        // the Status bars tab: any bar.
+        // a slot of its own to that slot. Both are offered where the Plugin value is. Show me brings
+        // the Status bars tab's Your status bars card into view: any bar.
         html: 'Status bars have slots of their own for your apps: Tide, Stock, Weather station, and Smart ' +
             'home. For any other app, set a slot to Plugin value, tap Edit, and then tap Add value.',
-        open: { tab: 'watch' },
+        open: { tab: 'watch', section: 'yourBars' },
         when: pluginValueOffered
     },
     {
@@ -251,7 +254,8 @@ var TIPS = [
         title: 'A black settings page',
         html: 'This page can match the Pebble app\'s Black theme. On the Setup tab, open Advanced ' +
             'and set Settings Theme to Black.',
-        open: { tab: 'setup' }
+        // Show me opens the Advanced card, folded at first, and brings it into view.
+        open: { tab: 'setup', section: 'advanced' }
     }
 ];
 
@@ -290,14 +294,14 @@ function pending(seen, env) {
  * Tips as the settings page gets them (userData.featureTips): plain data, the rule of who
  * can use one already applied.
  * @param {FeatureTip[]} tips Tips (pending).
- * @returns {?Array<{id: string, title: string, html: string, sheet: ?string, tab: ?string}>}
- *   null for none, so nothing rides the page's URL then.
+ * @returns {?Array<{id: string, title: string, html: string, sheet: ?string, tab: ?string,
+ *   section: ?string}>} null for none, so nothing rides the page's URL then.
  */
 function forPage(tips) {
     if (!tips || !tips.length) { return null; }
     return tips.map(function (tip) {
         return { id: tip.id, title: tip.title, html: tip.html,
-            sheet: tip.open.sheet || null, tab: tip.open.tab || null };
+            sheet: tip.open.sheet || null, tab: tip.open.tab || null, section: tip.open.section || null };
     });
 }
 

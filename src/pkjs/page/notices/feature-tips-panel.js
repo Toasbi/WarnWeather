@@ -3,7 +3,8 @@
 // The card of new features to try, first on the tab the page opens on: one entry per tip
 // the phone hands over (USERDATA.featureTips; notices/domain/feature-tips.js), each with
 // how to switch it on and a Show me button beside its title that opens the dialog or the
-// tab it is set in (the engine's [data-edit-sheet] and [data-goto-tab] paths). The card is
+// tab it is set in, there bringing the card it is set in into view (the engine's
+// [data-edit-sheet] and [data-goto-tab] paths, data-goto-section naming the card). The card is
 // an info note under its section's title (its style, shell.html .card.info). Got it flips the transient
 // featureTipsAck flag (the devStatsClear pattern): the card goes, and PKJS marks the tips
 // seen when the page is saved. The pure renderFeatureTipsHtml is exported for tests; the
@@ -16,14 +17,15 @@
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
 
     /**
-     * A tip's Show me button: it opens the tip's dialog, or brings its tab to the front.
-     * None for a tip that names neither.
-     * @param {{sheet: ?string, tab: ?string}} tip The tip.
+     * A tip's Show me button: it opens the tip's dialog, or brings its tab to the front, and
+     * the tab's card it names into view. None for a tip that names neither.
+     * @param {{sheet: ?string, tab: ?string, section: ?string}} tip The tip.
      * @returns {string} HTML, or ''.
      */
     function showMeHtml(tip) {
         var target = tip.sheet ? 'data-edit-sheet="' + esc(tip.sheet) + '"'
-            : tip.tab ? 'data-goto-tab="' + esc(tip.tab) + '"' : '';
+            : tip.tab ? 'data-goto-tab="' + esc(tip.tab) + '"'
+                + (tip.section ? ' data-goto-section="' + esc(tip.section) + '"' : '') : '';
         if (!target) { return ''; }
         return '<button type="button" class="txt-act-btn" ' + target + '>Show me</button>';
     }
@@ -31,8 +33,8 @@
     /**
      * Build the card from the tips. Titles are escaped; a tip's `html` is authored
      * phone-side (trusted markup, like a notice's).
-     * @param {?Array<{id: string, title: string, html: string, sheet: ?string, tab: ?string}>} tips
-     *   The tips to show.
+     * @param {?Array<{id: string, title: string, html: string, sheet: ?string, tab: ?string,
+     *   section: ?string}>} tips The tips to show.
      * @returns {string} The card's HTML, or '' for none.
      */
     function renderFeatureTipsHtml(tips) {
