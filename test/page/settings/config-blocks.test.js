@@ -245,7 +245,7 @@ test('forecastPreview: feels-like draws no area fill even with secondaryLineFill
   // assertion above is about feels and not about the fixture being fill-less.
   const precip = FC.forecastPreview(
     Object.assign({}, CURVE_BASE, { secondaryLine: 'precip_prob', secondaryLineFill: true }), { color: true });
-  assert.ok(/<path d="[^"]+" fill="#0055AA"><\/path>/.test(precip), 'precip still fills');
+  assert.ok(/<path d="[^"]+" fill="#0000AA"><\/path>/.test(precip), 'precip still fills');
 });
 
 test('forecastMetricFill hook clears the stored fill when feels-like is picked', () => {
@@ -957,15 +957,15 @@ test('the rain alert icon is the rain cloud in the theme\'s foreground, whatever
   });
 });
 
-test('precip secondary line draws the cobalt fill on color and a dither on B&W', () => {
+test('precip secondary line draws the Duke blue fill on color and a dither on B&W', () => {
   const base = { barSource: 'off', secondaryLine: 'precip_prob', secondaryLineFill: true, windScale: 'mid', dayNightShading: false };
   const color = FC.forecastPreview(base, { color: true });
-  assert.ok(/<path d="[^"]+" fill="#0055AA"><\/path>/.test(color),
-    'color: the cobalt precip fill, solid as the watch paints it (no alpha on its display)');
+  assert.ok(/<path d="[^"]+" fill="#0000AA"><\/path>/.test(color),
+    'color: the Duke blue precip fill, solid as the watch paints it (no alpha on its display)');
   assert.equal(color.indexOf('fill-opacity'), -1, 'never a translucent stand-in');
   const bw = FC.forecastPreview(base, { color: false });
   assert.ok(bw.indexOf('fill="url(#fillhatch)"') >= 0, 'B&W: precip fill uses the dither stipple pattern');
-  assert.equal(bw.indexOf('fill="#0055AA"'), -1, 'B&W: no solid cobalt fill');
+  assert.equal(bw.indexOf('fill="#0000AA"'), -1, 'B&W: no solid Duke blue fill');
 });
 
 test('area fill works for every main metric, in its palette fill color', () => {
@@ -994,7 +994,7 @@ test('precip line + fill take their light-theme variants', () => {
   const base = { barSource: 'off', windScale: 'mid', dayNightShading: false, secondaryLine: 'precip_prob', theme: 'light' };
   const line = FC.forecastPreview(base, { color: true });
   assert.ok(line.indexOf('stroke="#0000AA"') >= 0, 'precip light line = DukeBlue');
-  assert.equal(line.indexOf('stroke="#55AAFF"'), -1, 'not the dark-theme PictonBlue line');
+  assert.equal(line.indexOf('stroke="#00FFFF"'), -1, 'not the dark-theme Cyan line');
   const filled = FC.forecastPreview(Object.assign({}, base, { secondaryLineFill: true }), { color: true });
   assert.ok(filled.indexOf('fill="#55FFFF"') >= 0, 'precip light fill = ElectricBlue');
   assert.equal(filled.indexOf('fill="#AAFFFF"'), -1, 'not the pre-fix Celeste fill');
@@ -1812,12 +1812,12 @@ test('forecastPreview: a stripe draws hourly cells shaded like the watch, and no
   assert.ok(cells.length >= 10, 'one cell per hour column');
   // Tints: level 1 -> none (the background), level 2 -> blend 1, level 3 -> blend 2,
   // level 4 -> the solid line colour.
-  ['#000000', '#005555', '#5555AA', '#55AAFF'].forEach((c) => {
+  ['#000000', '#005555', '#00AAAA', '#00FFFF'].forEach((c) => {
     assert.ok(cells.some((r) => r.indexOf(c) >= 0), c + ' (a chart_stripe_blend tint) is used');
   });
   // The full-colour vertical lines over the tints (levels 1-3).
   const lines = stripeLines(svg);
-  assert.ok(lines.length > 0 && lines.every((r) => r.indexOf('#55AAFF') >= 0),
+  assert.ok(lines.length > 0 && lines.every((r) => r.indexOf('#00FFFF') >= 0),
     'the pattern lines are drawn in the full line colour');
   // Bottom stripes live BELOW the zero line: the plot's baseline lifts from the
   // axis row (94) by the band (1 stripe: 5 + 1 free row = 6) to 88, and every
@@ -1826,7 +1826,7 @@ test('forecastPreview: a stripe draws hourly cells shaded like the watch, and no
   assert.ok(svg.indexOf('y1="88" x2="197" y2="88"') >= 0, 'the zero line moved up to 88');
   assert.ok(/<line x1="20" y1="94" x2="20" y2="98"/.test(svg), 'the hour ticks still hang from 94');
   assert.equal(svg.indexOf('fill-opacity="0.25"'), -1, 'a stripe main line never fills');
-  assert.equal(svg.indexOf('stroke="#55AAFF"'), -1, 'and draws no stroke');
+  assert.equal(svg.indexOf('stroke="#00FFFF"'), -1, 'and draws no stroke');
 });
 
 test('forecastPreview: stripes stack per edge, top and bottom, and B&W dithers them', () => {

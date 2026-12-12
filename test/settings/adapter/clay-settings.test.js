@@ -43,7 +43,11 @@ const CHANGED_BOLD = ['statusBoldAll'];
 // Then the rain radar's Bars from (11 Dec): a new install hangs its bars from the top, an existing
 // one keeps them standing on the bottom.
 const CHANGED_RADAR = ['radarBarFrom'];
-const CHANGED = CHANGED_222.concat(CHANGED_260, CHANGED_SPAN, CHANGED_BOLD, CHANGED_RADAR);
+// Then Chance of rain's colours on the dark theme (12 Dec): a new install draws a Cyan line over a
+// Duke blue fill, Oxford blue at night; an existing one keeps the Picton blue, Cobalt blue and Duke
+// blue it drew.
+const CHANGED_PRECIP = ['gcPrecipLineDark', 'gcPrecipFillDark', 'gcPrecipNightDark'];
+const CHANGED = CHANGED_222.concat(CHANGED_260, CHANGED_SPAN, CHANGED_BOLD, CHANGED_RADAR, CHANGED_PRECIP);
 
 test('a fresh install seeds the 2.2.0 defaults: vibrate on, wind and gusts on Both without a unit', () => {
   installFakeStorage();
@@ -91,6 +95,8 @@ test('a fresh install starts on the Default screen alone, the rain alert on, and
   assert.equal(read.forecastHours, '48', 'the new install\'s long span (emery\'s; dormant elsewhere)');
   assert.strictEqual(read.statusBoldAll, true, 'a new install prints its values bold');
   assert.equal(read.radarBarFrom, 'top', 'a new install\'s rain radar hangs its bars from the top (the owner, 11 Dec)');
+  assert.deepEqual([read.gcPrecipLineDark, read.gcPrecipFillDark, read.gcPrecipNightDark], [0x00FFFF, 0x0000AA, 0x000055],
+    'a new install\'s Chance of rain on the dark theme: Cyan over Duke blue, Oxford blue at night (the owner, 12 Dec)');
   const env = { platform: 'basalt', radar: true, health: true, onDemand: true };
   assert.equal(VC.resolveViewCycle(read, env).length, 1, 'the Default screen alone');
   assert.deepEqual(M.screensOf(read, env), [[{ k: 'strip' }, { k: 'cal', rows: '2' }, { k: 'clock' }, { k: 'fcbar' },
@@ -113,6 +119,8 @@ test('an existing install that lacks the 2.6 keys keeps its three screens and it
   assert.equal(read.forecastHours, '24', 'the 24 hours it drew, not a new install\'s long span');
   assert.strictEqual(read.statusBoldAll, false, 'the regular weight it drew, not a new install\'s bold');
   assert.equal(read.radarBarFrom, 'bottom', 'its radar bars standing on the bottom, as it drew them');
+  assert.deepEqual([read.gcPrecipLineDark, read.gcPrecipFillDark, read.gcPrecipNightDark], [0x55AAFF, 0x0055AA, 0x0000AA],
+    'the Picton blue line over the Cobalt blue fill, Duke blue at night, that it drew');
   const env = { platform: 'basalt', radar: true, health: true, onDemand: true };
   assert.equal(VC.resolveViewCycle(read, env).length, 3, 'the Default, Health and Rain radar screens');
 });
@@ -123,7 +131,8 @@ test('an existing install that stores the changed keys keeps them either way', (
   const claySettings = require('../../../src/pkjs/settings/adapter/clay-settings');
   const stored = { vibe: true, windSlotDisplay: 'max', gustSlotDisplay: 'both', windSlotUnit: false,
     gustSlotUnit: true, radarMode: 'status', healthMode: 'slot', thirdLine: 'wind', forecastAxisNumbers: 'off',
-    forecastHours: '12', statusBoldAll: true, radarBarFrom: 'top' };
+    forecastHours: '12', statusBoldAll: true, radarBarFrom: 'top',
+    gcPrecipLineDark: '#00FFFF', gcPrecipFillDark: '#0055AA', gcPrecipNightDark: '#550055' };
   store['clay-settings'] = JSON.stringify(stored);
   claySettings.seedDefaults(COLORS);
   const read = claySettings.read();

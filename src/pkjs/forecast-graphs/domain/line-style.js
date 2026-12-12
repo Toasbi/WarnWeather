@@ -29,8 +29,12 @@
     // keeps its `color` in every colour-capable theme. gust is absent on purpose — its
     // colour depends on rainBarColor, so lineColorFor resolves it. Rationale for each
     // hue, and why feels goes Black on light: ADR-0003 §6.
+    // Moving a built-in in these three tables reaches new installs and resets alone: an
+    // existing install keeps the colour seedDefaults stored, and the old one goes into
+    // clay-settings.js upgradeBackfill for an install without the key. ADR-0003 §4 lists
+    // the moved ones.
     var LINE_COLORS = {
-        precip_prob: { color: COLORS.GColorPictonBlue, light: COLORS.GColorDukeBlue },
+        precip_prob: { color: COLORS.GColorCyan,       light: COLORS.GColorDukeBlue },
         cloud:       { color: COLORS.GColorBabyBlueEyes, light: COLORS.GColorLiberty },
         wind:        { color: COLORS.GColorYellow,     light: COLORS.GColorChromeYellow },
         uv:          { color: COLORS.GColorMagenta,    light: COLORS.GColorPurple },
@@ -43,7 +47,7 @@
     // since the dark shades read too heavy on white. B&W has no range: always LightGray.
     // (0x55FFFF is GColorElectricBlue — GColorCyan is 0x00FFFF.) ADR-0003 §6.
     var FILL_COLORS = {
-        precip_prob: { color: COLORS.GColorCobaltBlue, light: COLORS.GColorElectricBlue, bw: COLORS.GColorLightGray },
+        precip_prob: { color: COLORS.GColorDukeBlue,   light: COLORS.GColorElectricBlue, bw: COLORS.GColorLightGray },
         cloud:       { color: COLORS.GColorLiberty,    light: COLORS.GColorBabyBlueEyes, bw: COLORS.GColorLightGray },
         wind:        { color: COLORS.GColorArmyGreen,  light: COLORS.GColorYellow,       bw: COLORS.GColorLightGray },
         uv:          { color: COLORS.GColorPurple,     light: COLORS.GColorShockingPink, bw: COLORS.GColorLightGray },
@@ -106,7 +110,7 @@
     // lighten() — ADR-0003 §5. Kept as pure pairs: nightAreaColorsFor hands an entry
     // straight back, so an extra key here would ride out into a caller's pair.
     var NIGHT_AREA_COLORS = {
-        precip_prob: { base: COLORS.GColorDukeBlue,       hatch: COLORS.GColorBlue },
+        precip_prob: { base: COLORS.GColorOxfordBlue,     hatch: COLORS.GColorDukeBlue },
         cloud:       { base: COLORS.GColorOxfordBlue,     hatch: COLORS.GColorLiberty },
         wind:        { base: COLORS.GColorArmyGreen,      hatch: COLORS.GColorLimerick },
         uv:          { base: COLORS.GColorImperialPurple, hatch: COLORS.GColorPurple },

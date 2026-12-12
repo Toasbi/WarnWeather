@@ -157,6 +157,38 @@ Two rules the code carries comments about:
   that shortcut strands the install on the old colours until someone opens and saves the
   settings page.
 
+### The dark Chance of rain re-tune ships without one
+
+On 12 December 2026 the owner moved Chance of rain's dark built-ins, so the multicoloured rain
+bars read over its fill: the line from Picton blue (`0x55AAFF`) to Cyan (`0x00FFFF`), the fill
+from Cobalt blue (`0x0055AA`) to Duke blue (`0x0000AA`), and the night tint from Duke blue to
+Oxford blue (`0x000055`; its pair's hatch, which the watch no longer draws, from Blue to Duke
+blue). The light and B&W arms did not move.
+
+It follows the owner's rule for a changed default (Bold values, 11 December): a new install and a
+reset take the new colours, and an existing install keeps what it stores. `seedDefaults` stored
+the old colours in every install that has booted since the keys shipped, and they now read as
+picks, so the install draws what it drew. An install without the keys backfills the old ones
+(`clay-settings.js` `upgradeBackfill`).
+
+Accepted consequence: where the user moved the dark precip fill and left its night tint alone, the
+night carried the fill's colour (§4). The stale tint now reads as claimed, so that night draws
+Duke blue instead.
+
+Whether installs still on the old colours should switch is open (the owner's call). If they
+should, a migration of its own does it, as above:
+
+- a frozen table of the three superseded cells: `gcPrecipLineDark` `0x55AAFF`, `gcPrecipFillDark`
+  `0x0055AA` and `gcPrecipNightDark` `0x0000AA`;
+- a marker of its own, registered in `registry.js` after `migrateLightGraphColorRetune`, with
+  `markOn: 'ack'`, always asking for the Clay resend;
+- rewriting a cell only while it still holds its superseded value, in the flat keys and in each
+  style of `graphStyles` (the Pebble Time 2's graphs hold the colour keys too: `graph-styles.js`
+  `GOVERNED`).
+
+That also heals the consequence above: the tint goes back to its built-in, and the night carries
+the fill again. The backfill can stay, since the migration rewrites what it writes.
+
 ## 5. The night area pair
 
 For the dark polarity: hand-tuned `{base, hatch}` pairs, keyed by metric (`NIGHT_AREA_COLORS`).
@@ -228,7 +260,7 @@ wind yellow, pressure orange, gust the greys, cloud a grey-blue.
   and they do not sit at a uniform distance from their dark counterparts. Do not "restore
   symmetry" with a dark neighbour or re-derive one from a recipe. Note that `0x55FFFF` is
   `GColorElectricBlue`; the constant named `GColorCyan` is `0x00FFFF` and is precip's light night
-  base.
+  base and, since December 2026, its dark line (§4).
 
 ## 7. The wire
 

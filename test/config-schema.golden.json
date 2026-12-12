@@ -15220,7 +15220,7 @@
                 "messageKey": "gcPrecipLineDark",
                 "label": "Line",
                 "hint": null,
-                "defaultValue": 5614335,
+                "defaultValue": 65535,
                 "capabilities": [
                   "COLOR"
                 ],
@@ -15256,7 +15256,7 @@
                 "messageKey": "gcPrecipFillDark",
                 "label": "Area fill",
                 "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
-                "defaultValue": 21930,
+                "defaultValue": 170,
                 "capabilities": [
                   "COLOR"
                 ],
@@ -15292,7 +15292,7 @@
                 "messageKey": "gcPrecipNightDark",
                 "label": "Night fill tint",
                 "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
-                "defaultValue": 170,
+                "defaultValue": 85,
                 "capabilities": [
                   "COLOR"
                 ],

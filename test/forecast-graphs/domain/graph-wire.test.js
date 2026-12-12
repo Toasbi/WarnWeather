@@ -548,7 +548,9 @@ test('a B&W theme takes the B&W line arms; its night tail is discarded, not spec
 // Bytes [9], [10], [11], [13] carry their line's flag (persist.h LINE_STYLE_FROM_TOP,
 // 0x20). Every other byte is untouched, and with every key on Bottom (or absent, or
 // junk) the fourteen bytes are the ones the build before Draw from sent: pinned per
-// platform below, captured from that build.
+// platform below, captured from that build. The shipped look's colours are today's
+// built-ins: Chance of rain's Cyan line over a Duke blue fill on the dark theme, Oxford blue
+// at night (the owner, 12 Dec), where that build sent Picton blue, Cobalt blue and Duke blue.
 const DRAW_FROM_PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
 const DRAW_FROM_KEYS = ['precipLineFrom', 'cloudLineFrom', 'windLineFrom', 'uvLineFrom', 'rainBarFrom', 'radarBarFrom'];
 const STYLE_BYTE_OF = { secondaryLine: 9, thirdLine: 10, fourthLine: 11, fifthLine: 13 };
@@ -558,11 +560,11 @@ const PRE_DRAW_FROM = {
     settings: { secondaryLine: 'precip_prob', thirdLine: 'uv', fourthLine: 'off', fifthLine: 'off',
       secondaryLineFill: true, theme: 'dark', rainBarColor: 'multicolor' },
     bytes: {
-      aplite: [255, 234, 255, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2],
-      basalt: [219, 198, 243, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2],
-      diorite: [255, 234, 255, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2],
-      emery: [219, 198, 243, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2],
-      flint: [255, 234, 255, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2]
+      aplite: [255, 234, 255, 1, 213, 213, 193, 194, 255, 4, 1, 2, 255, 2],
+      basalt: [207, 194, 243, 1, 213, 213, 193, 194, 255, 4, 1, 2, 255, 2],
+      diorite: [255, 234, 255, 1, 213, 213, 193, 194, 255, 4, 1, 2, 255, 2],
+      emery: [207, 194, 243, 1, 213, 213, 193, 194, 255, 4, 1, 2, 255, 2],
+      flint: [255, 234, 255, 1, 213, 213, 193, 194, 255, 4, 1, 2, 255, 2]
     }
   },
   amounts: {
