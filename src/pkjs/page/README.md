@@ -12,7 +12,7 @@ same contexts as the phone app:
 
 | Folder | What it holds |
 | --- | --- |
-| `settings/` | the page's entry (`index.js`, which calls `createConfig`), the schema (`schema.js`), the custom blocks (`blocks.js`), the build-time hook (`onbuild.js`), the defaults policy, the setup wizard (`wizard/`), the saved presets (what a preset holds, `presets-look.js`, and its card, `presets-page.js`) and the shared SVG helpers |
+| `settings/` | the page's entry (`index.js`, which calls `createConfig`), the schema (`schema.js`), the custom blocks (`blocks.js`), the build-time hook (`onbuild.js`), the defaults policy, the setup wizard (`wizard/`), the saved presets (what a preset holds, `saved-presets-look.js`, and its card, `saved-presets-page.js`) and the shared SVG helpers |
 | `weather/` | the provider and radar rows, the key status and Test buttons (`keys/`), the request budgets (`budgets/`), the Weather tab (`weather-tab/`), the radar preview, the weather condition icons (`condition-icons.js`) and the watch's own status icon drawings for the pictures of the watch (`pixel-icon.js`) |
 | `forecast-graphs/` | the graph styles page, the line and metric rows, the forecast, axis, rain and stripe previews |
 | `status-bars/` | the status bar preview, the slot icons and the reset to defaults |

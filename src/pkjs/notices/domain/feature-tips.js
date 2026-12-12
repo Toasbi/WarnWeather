@@ -104,7 +104,7 @@ var TIPS = [
         title: 'Try my favorite settings with presets',
         // In the owner's own words (12 Dec: "the whats new should say something: i added some presets
         // so you can easily try out my favorite settings without losing your own"). The Watchface
-        // tab's Presets card (page/settings/presets-page.js), on every watch: Save as preset keeps the
+        // tab's Presets card (page/settings/saved-presets-page.js), on every watch: Save as preset keeps the
         // user's look first, each preset's Apply puts a look on the page, and nothing reaches the
         // watch before Save. The owner's own presets start every list (settings/domain/app-presets.js).
         // Show me brings the Presets card into view, far below the tab's top, where the card is.

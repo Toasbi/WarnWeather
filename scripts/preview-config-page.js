@@ -22,7 +22,7 @@ var pluginValueList = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugi
 var pluginReads = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-reads.js'));
 var pluginValues = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-values.js'));
 var statusLineCatalog = require(path.join(ROOT, 'src/pkjs/status-bars/domain/status-line-catalog.js'));
-var presetsDomain = require(path.join(ROOT, 'src/pkjs/settings/domain/presets.js'));
+var presetsDomain = require(path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'));
 // The bundle IS the build's bundle: same files, same order. It used to be a
 // second copy of the list, which is exactly how the preview came to load the
 // Weather tab's stylesheet before the module whose settle curve it bakes in.
@@ -86,7 +86,7 @@ function buildProfile() {
 }
 
 // PREVIEW_PRESETS=1: two saved presets on the Presets card (Watchface tab), as a phone that holds
-// them hands them over: cleaned (userData.presets; settings/adapter/presets-store.js forPage).
+// them hands them over: cleaned (userData.presets; settings/adapter/saved-presets-store.js forPage).
 // Without it the card shows what a new install sees: the app's presets (settings/domain/app-presets.js).
 function previewPresets() {
   if (process.env.PREVIEW_PRESETS !== '1') { return {}; }

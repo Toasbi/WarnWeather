@@ -1,10 +1,10 @@
-// test/page/settings/presets-look.test.js
-// What a saved preset holds and what it makes of the settings (page/settings/presets-look.js): which
+// test/page/settings/saved-presets-look.test.js
+// What a saved preset holds and what it makes of the settings (page/settings/saved-presets-look.js): which
 // settings a preset holds (lookKeys, the one place that says it, pinned per watch by
-// test/preset-look.golden.json), what a preset keeps of them (snapshot), what Apply makes of the
+// test/saved-presets-look.golden.json), what a preset keeps of them (snapshot), what Apply makes of the
 // page's settings (applyPlan) on this watch and on another, and what Import lets in from a text. The
-// card that does it on the real page is test/page/settings/presets-page.test.js's; the text and the
-// stored list test/settings/domain/presets.test.js's.
+// card that does it on the real page is test/page/settings/saved-presets-page.test.js's; the text and the
+// stored list test/settings/domain/saved-presets.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -12,8 +12,8 @@ require('../../../src/pkjs/lib/color.js');
 require('../../../src/pkjs/config-ui/lib/show-when.js');
 require('../../../src/pkjs/config-ui/lib/engine.js');
 require('../../../src/pkjs/page/settings/blocks.js');
-const look = require('../../../src/pkjs/page/settings/presets-look.js');
-const presets = require('../../../src/pkjs/settings/domain/presets.js');
+const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
+const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const privateSettings = require('../../../src/pkjs/settings/domain/private-settings.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -21,7 +21,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { TEST_APP_PRESET } = require('../../helpers/app-presets.js');
-const lookGolden = require('../../helpers/preset-look-golden.js');
+const lookGolden = require('../../helpers/saved-presets-look-golden.js');
 
 const engine = global.PConf.engine;
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
@@ -96,9 +96,9 @@ test('a preset holds just the looks: nothing of how the watch behaves, or of the
 });
 
 test('each watch\'s preset holds the settings the golden pins', () => {
-  // test/preset-look.golden.json: each setting a preset holds, with the watches it holds it on.
+  // test/saved-presets-look.golden.json: each setting a preset holds, with the watches it holds it on.
   assert.deepEqual(lookGolden.build(), lookGolden.read(), 'If the change is deliberate, rewrite the golden with '
-    + '`node test/helpers/preset-look-golden.js --write` and review its diff.');
+    + '`node test/helpers/saved-presets-look-golden.js --write` and review its diff.');
 });
 
 test('no watch\'s preset holds a private setting, a page-only row, or a setting the schema doesn\'t have', () => {

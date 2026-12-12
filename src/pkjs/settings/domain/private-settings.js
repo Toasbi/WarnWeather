@@ -2,7 +2,7 @@
 //
 // The settings that stay private: the one list the phone's settings logs hide
 // (settings/adapter/clay-settings.js redactForLog) and that a preset never holds or takes from a
-// text (page/settings/presets-look.js), so the two can't drift apart. It names the user's API
+// text (page/settings/saved-presets-look.js), so the two can't drift apart. It names the user's API
 // keys, where the user is, the user's own words and another app's data.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.PrivateSettings, after the
@@ -33,9 +33,9 @@
     var RETIRED_NEXT_EVENT_CALENDARS = 'nextEventCalendars';
 
     /**
-     * The settings page's saved presets as its Save hands them back (presets-page.js): their names
+     * The settings page's saved presets as its Save hands them back (saved-presets-page.js): their names
      * are the user's own words. The phone takes them out of the settings before it stores those
-     * (settings/adapter/presets-store.js), so the logs never meet them; hidden all the same.
+     * (settings/adapter/saved-presets-store.js), so the logs never meet them; hidden all the same.
      */
     var PRESETS_KEY = 'presets';
 

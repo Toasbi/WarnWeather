@@ -480,7 +480,7 @@ test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card sh
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
   assert.deepEqual(tip.open, { section: card.id }, 'Show me brings the Presets card into view');
-  // Presets show on every watch (presets-look.js EVERY_WATCH; the card has no showWhen).
+  // Presets show on every watch (saved-presets-look.js EVERY_WATCH; the card has no showWhen).
   assert.equal(tip.when, undefined, 'every watch');
 });
 

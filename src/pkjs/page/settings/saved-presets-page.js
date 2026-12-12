@@ -1,17 +1,17 @@
-// src/pkjs/page/settings/presets-page.js — config UI (phone webview) + Node-testable. ES5.
+// src/pkjs/page/settings/saved-presets-page.js — config UI (phone webview) + Node-testable. ES5.
 //
 // Presets (CONTEXT.md, Saved preset): the Watchface tab's Presets card, under the Screens card
 // while the watch stays pinned above it. Save as preset keeps how the watch looks under a name;
 // each preset's Apply puts that look back on the page, its Copy hands its text to the clipboard
-// (settings/domain/presets.js toText) and shows it in a box to select; Import preset adds one
+// (settings/domain/saved-presets.js toText) and shows it in a box to select; Import preset adds one
 // from a text. Nothing reaches the watch until Save, and Back discards it all, as any change.
 // What a preset holds, and what Save as preset, Apply and Import make of the settings, is
-// presets-look.js's; this is the card.
+// saved-presets-look.js's; this is the card.
 //
 // The list rides the hidden setting presets (private-settings.js PRESETS_KEY): '' while
 // untouched, the list as the page edited it after (copy on write, so Revert puts it back); the
-// phone takes it out of the settings on Save and stores it (settings/adapter/presets-store.js),
-// and hands it back as userData.presets, cleaned as it read it (presets-store.js forPage: the
+// phone takes it out of the settings on Save and stores it (settings/adapter/saved-presets-store.js),
+// and hands it back as userData.presets, cleaned as it read it (saved-presets-store.js forPage: the
 // stored list is untrusted), so the page takes it as it comes. On the page the list is that
 // setting's, or else userData's, or with none stored (userData.presets null: a new install, or one
 // that never saved its list) the app's presets (settings/domain/app-presets.js startList), which
@@ -31,10 +31,10 @@
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         : (typeof window !== 'undefined' && window.PConf) ? window.PConf
         : null;
-    var presets = node ? require('../../settings/domain/presets.js') : window.Presets;
+    var presets = node ? require('../../settings/domain/saved-presets.js') : window.SavedPresets;
     var appPresets = node ? require('../../settings/domain/app-presets.js') : window.AppPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
-    var look = node ? require('./presets-look.js') : window.PresetsLook;
+    var look = node ? require('./saved-presets-look.js') : window.SavedPresetsLook;
     var walk = node ? require('../../config-ui/lib/schema-walk.js') : PConf.schemaWalk;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
@@ -322,7 +322,7 @@
     }
 
     /**
-     * Apply a preset to the page's settings (presets-look.js applyPlan), with what the page keeps beside them
+     * Apply a preset to the page's settings (saved-presets-look.js applyPlan), with what the page keeps beside them
      * worked out on the settings to come: the page-only rows read off the settings (engine
      * hydrate's initFrom) and the modes the screens need (screens-page.js applyModes). The page's
      * settings are written once, last, so a throw on the way leaves them as they were. Then what
@@ -332,7 +332,7 @@
      * @param {Object} preset The preset.
      * @param {Object} env This watch's env.
      * @param {Object} schema The schema.
-     * @returns {{set: string[], skipped: string[]}} As presets-look.js applyPlan.
+     * @returns {{set: string[], skipped: string[]}} As saved-presets-look.js applyPlan.
      */
     function applyToPage(S, preset, env, schema) {
         var stored = PConf.hooks.runNormalize(S, env);
@@ -538,6 +538,6 @@
         module.exports = api;
     }
     if (typeof window !== 'undefined') {
-        window.PresetsPage = api;
+        window.SavedPresetsPage = api;
     }
 })();

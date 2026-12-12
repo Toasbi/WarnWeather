@@ -25,7 +25,7 @@ var SunCalc = require('suncalc');
 var claySettings = require('./settings/adapter/clay-settings.js');
 var clayMigrations = require('./settings/adapter/clay-migrations.js');
 var pageMessages = require('./settings/adapter/page-messages.js');
-var presetsStore = require('./settings/adapter/presets-store.js');
+var presetsStore = require('./settings/adapter/saved-presets-store.js');
 var fixtureWeather = require('./weather/adapter/fixture-weather.js');
 var holidayMask = require('./calendar/domain/holiday-mask.js');
 var nagerSource = require('./calendar/adapter/nager-source.js');
@@ -257,8 +257,8 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // Raw cached `list` response (≤1h old at last refresh); the page
         // renders the news pill from this instead of fetching the list itself.
         newsCache: newsCache.readBody() || '',
-        // The saved presets (presets-store.js), [] for a list the user emptied, or null when none
-        // is stored: the Watchface tab's Presets card (page/settings/presets-page.js) lists them,
+        // The saved presets (saved-presets-store.js), [] for a list the user emptied, or null when none
+        // is stored: the Watchface tab's Presets card (page/settings/saved-presets-page.js) lists them,
         // or the app's presets (settings/domain/app-presets.js) for null. They come back with the
         // Save.
         presets: presetsStore.forPage()
@@ -340,7 +340,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
     // the user did not retype — fill those from the parked copies (fill-only; a
     // typed key wins) or the session fetches on an empty key until the relaunch.
     // The page's saved presets ride its Save: takeFrom stores them apart, so they never join the
-    // settings or reach the watch (presets-store.js).
+    // settings or reach the watch (saved-presets-store.js).
     claySettings.save(presetsStore.takeFrom(claySettings.fillFromPreserved(settings.parseResponse(e.response))));
     app.settings = claySettings.read();  // This reads from localStorage in sensible format
     if (claySettings.shouldReset(app.settings)) {

@@ -226,11 +226,11 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     held['pluginGone:' + slotKey + ':' + v] = { since: now - DAY_MS, seen: false, hidden: false };
   }));
   store[KEYS.WARNINGS_KEY] = JSON.stringify(held);
-  // The saved presets at their heaviest (settings/domain/presets.js): MAX_PRESETS of them, the
+  // The saved presets at their heaviest (settings/domain/saved-presets.js): MAX_PRESETS of them, the
   // app's presets among them (app-presets.js: they count towards both), which cost the URL ROOM
   // between them (sizeOf), each id and name at its longest and each value in the characters that
   // cost the URL the most.
-  const presets = require('../../../src/pkjs/settings/domain/presets.js');
+  const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
   const saved = heaviestList(costly(1));
   assert.ok(presets.usedRoom(saved) > presets.ROOM - 9 * presets.MAX_PRESETS, 'the presets fill ROOM');
   assert.deepEqual(presets.cleanList(saved).map((p) => p.id), saved.map((p) => p.id), 'the phone keeps every one, ids and all');

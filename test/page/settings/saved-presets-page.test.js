@@ -1,13 +1,13 @@
-// test/page/settings/presets-page.test.js
-// The Presets card (page/settings/presets-page.js) on the real generated page, on every watch:
+// test/page/settings/saved-presets-page.test.js
+// The Presets card (page/settings/saved-presets-page.js) on the real generated page, on every watch:
 // Save as preset, Apply, Copy, Delete, Import and their Undo, the app's presets a list with nothing
 // stored starts with, Restore, and what Save then hands the phone. What a preset holds and what
-// Apply and Import make of the settings is test/page/settings/presets-look.test.js's; the text and
-// the stored list test/settings/domain/presets.test.js's, the app's presets and Restore's rules
+// Apply and Import make of the settings is test/page/settings/saved-presets-look.test.js's; the text and
+// the stored list test/settings/domain/saved-presets.test.js's, the app's presets and Restore's rules
 // test/settings/domain/app-presets.test.js's; the phone's side test/shell/index-presets.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const presets = require('../../../src/pkjs/settings/domain/presets.js');
+const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
@@ -21,9 +21,9 @@ const COUNTDOWN_DATES = catalog.everySlotKey().map(catalog.countdownKey);
 test('the page loads the presets\' files after the modules they read', () => {
   // APP_FILES holds absolute paths.
   const at = (f) => APP_FILES.findIndex((p) => p.endsWith('/' + f));
-  ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/presets.js',
+  ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
     'src/pkjs/settings/domain/app-presets.js', 'src/pkjs/config-ui/lib/platform.js',
-    'src/pkjs/page/settings/presets-look.js', 'src/pkjs/page/settings/presets-page.js']
+    'src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/page/settings/saved-presets-page.js']
     .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
   ['src/pkjs/status-bars/domain/status-line-catalog.js', 'src/pkjs/status-bars/domain/plugin-value-slots.js',
     'src/pkjs/weather/domain/weather-tab-model.js', 'src/pkjs/alerts/domain/countdown-plugins.js',
@@ -31,15 +31,17 @@ test('the page loads the presets\' files after the modules they read', () => {
     .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/settings/domain/private-settings.js'),
       f + ' before private-settings.js'));
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/status-bars/domain/plugin-values.js']
-    .forEach((f) => assert.ok(at(f) < at('src/pkjs/settings/domain/presets.js'), f + ' before presets.js'));
-  assert.ok(at('src/pkjs/settings/domain/presets.js') < at('src/pkjs/settings/domain/app-presets.js'));
-  ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/presets.js',
+    .forEach((f) => assert.ok(at(f) < at('src/pkjs/settings/domain/saved-presets.js'), f + ' before saved-presets.js'));
+  assert.ok(at('src/pkjs/settings/domain/saved-presets.js') < at('src/pkjs/settings/domain/app-presets.js'));
+  ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
     'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/status-bars/domain/status-line-catalog.js',
     'src/pkjs/alerts/domain/status-thresholds.js']
-    .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/presets-look.js'), f + ' before presets-look.js'));
-  ['src/pkjs/page/settings/presets-look.js', 'src/pkjs/settings/domain/app-presets.js',
+    .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/saved-presets-look.js'),
+      f + ' before saved-presets-look.js'));
+  ['src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/settings/domain/app-presets.js',
     'src/pkjs/page/layout/screens-page.js']
-    .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/presets-page.js'), f + ' before presets-page.js'));
+    .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/saved-presets-page.js'),
+      f + ' before saved-presets-page.js'));
 });
 
 // ── The card on the real page ─────────────────────────────────────────────
@@ -67,7 +69,7 @@ function page(t, opts) {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     MOCKED.add(t);
   }
-  // The presets as the phone hands them over: cleaned (presets-store.js forPage).
+  // The presets as the phone hands them over: cleaned (saved-presets-store.js forPage).
   const userData = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
   if (Array.isArray(userData.presets)) { userData.presets = presets.cleanList(userData.presets); }
   const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
@@ -362,7 +364,7 @@ test('Import adds a pasted preset, and says why it can\'t where it can\'t', asyn
 
 test('an error the card has no words for fails loudly, not as a box that says nothing', (t) => {
   const h = page(t);
-  h.window.PresetsLook.fromText = () => ({ preset: null, error: 'bogus' });
+  h.window.SavedPresetsLook.fromText = () => ({ preset: null, error: 'bogus' });
   h.tapAction('presetImport');
   type(h, 'text', 'WarnWeather preset, format 1\n{"format": 1, "values": {}}');
   assert.throws(() => h.tapAction('presetImportAdd'), /no words for the error bogus/);
@@ -378,7 +380,7 @@ test('the card stops adding at 10 presets', (t) => {
 });
 
 test('a hostile name the phone hands over is escaped on the card', (t) => {
-  // The phone cleans the stored list as it reads it (test/settings/adapter/presets-store.test.js): a
+  // The phone cleans the stored list as it reads it (test/settings/adapter/saved-presets-store.test.js): a
   // name is any text.
   const h = page(t, { userData: { presets: [{ name: '<img src=x onerror=alert(1)>', watch: 'emery',
     values: { theme: 'light' } }] } });

@@ -6,7 +6,7 @@
 // to its URL_RESERVE and the URL budget test keeps room for, and the heaviest list of saved
 // presets (heaviestList), which the phone's storage and the URL budget test hold.
 'use strict';
-const presets = require('../../src/pkjs/settings/domain/presets.js');
+const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
 
 /**
  * One of the app's presets as the module holds one: an id and the text Copy gives. An emery
@@ -54,7 +54,7 @@ function urlCost(entries) {
 }
 
 /**
- * The heaviest list of saved presets (presets.js): MAX_PRESETS of them, each with an id of its own
+ * The heaviest list of saved presets (saved-presets.js): MAX_PRESETS of them, each with an id of its own
  * and every field at its longest, its name and values written in one character, the values as
  * long as the preset's share of ROOM leaves room for (sizeOf).
  * @param {string} fill The character: 'x' makes the most characters (what storage holds), '\u20ac'

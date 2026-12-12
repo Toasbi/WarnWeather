@@ -1,5 +1,5 @@
-// test/settings/adapter/presets-store.test.js
-// The phone's copy of the saved presets (settings/adapter/presets-store.js): read as untrusted,
+// test/settings/adapter/saved-presets-store.test.js
+// The phone's copy of the saved presets (settings/adapter/saved-presets-store.js): read as untrusted,
 // handed to the page as stored (null when nothing is: the page then starts with the app's
 // presets; [] for a list the user emptied), and taken out of a Save's settings whenever the Save
 // carries them, stored only when the page edited the list, and never at the cost of the Save.
@@ -9,7 +9,7 @@ const { installFakeStorage } = require('../../helpers/clay-harness.js');
 const { heaviestList } = require('../../helpers/app-presets.js');
 
 /**
- * presets-store.js over a fresh fake localStorage (installed before the module loads).
+ * saved-presets-store.js over a fresh fake localStorage (installed before the module loads).
  * @param {Object} [held] What storage holds.
  * @param {Object} [opts] {failWrites: true}: every write throws, as a full storage does.
  * @returns {{store: Object, ps: Object, KEY: string}} The storage, the module and its key.
@@ -19,7 +19,7 @@ function load(held, opts) {
   if (opts && opts.failWrites) {
     global.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
   }
-  const ps = require('../../../src/pkjs/settings/adapter/presets-store.js');
+  const ps = require('../../../src/pkjs/settings/adapter/saved-presets-store.js');
   const KEY = require('../../../src/pkjs/settings/domain/storage-keys.js').SETTINGS_PRESETS_KEY;
   return { store, ps, KEY };
 }
@@ -77,9 +77,9 @@ test('a list storage can\'t take leaves the stored one, and the settings are sav
 
 test('the heaviest list the phone stores holds MAX_PRESETS presets in less than ROOM and their fields', () => {
   // The phone's storage holds the list as JSON: each character at most one of ROOM, which counts
-  // a character's URL cost (presets.js sizeOf), and each preset's fields at their longest.
+  // a character's URL cost (saved-presets.js sizeOf), and each preset's fields at their longest.
   const { store, ps, KEY } = load();
-  const presets = require('../../../src/pkjs/settings/domain/presets.js');
+  const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
   const list = heaviestList('x');
   assert.equal(presets.usedRoom(list), presets.ROOM, 'the presets fill ROOM');
   ps.takeFrom({ presets: list });

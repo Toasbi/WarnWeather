@@ -26,7 +26,7 @@ const os = require('os');
 
 const ROOT = path.join(__dirname, '..');
 const preview = require('./preview-config-page.js');
-const presets = require(path.join(ROOT, 'src/pkjs/settings/domain/presets.js'));
+const presets = require(path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'));
 const configUi = require(path.join(ROOT, 'src/pkjs/config-ui'));
 const schema = require(path.join(ROOT, 'src/pkjs/page/settings/schema.js'));
 const { bootGeneratedPage } = require(path.join(ROOT, 'test/helpers/page-harness.js'));
@@ -83,7 +83,7 @@ function plain(v) {
  *   misfit: string[], notHere: string[], blob: Object}>} The preset as the page reads it; the
  *   watch; the keys the text held that the page refused at import (a value this app can't take,
  *   or a key no preset holds); the preset's keys Apply set; those whose value doesn't fit this
- *   watch, kept as they were (presets-look.js applyPlan's `skipped`); those this watch doesn't
+ *   watch, kept as they were (saved-presets-look.js applyPlan's `skipped`); those this watch doesn't
  *   have; the settings blob Save hands the phone (the page's form).
  */
 async function load(text, opts) {
@@ -96,10 +96,10 @@ async function load(text, opts) {
   const page = bootGeneratedPage(Object.assign({}, opts.cfg || {}, { onboardingDone: true }), platform,
     { env: env, userData: opts.userData || {} });
   const ctx = page.ctx;
-  const read = page.window.PresetsLook.fromText(ctx.schema, text, ctx.ENV);
+  const read = page.window.SavedPresetsLook.fromText(ctx.schema, text, ctx.ENV);
   if (read.error) { throw new Error(errorText(read.error)); }
   const dropped = Object.keys(raw.preset.values).filter((k) => !(k in read.preset.values));
-  const plan = plain(page.window.PresetsPage.applyToPage(ctx.S, read.preset, ctx.ENV, ctx.schema));
+  const plan = plain(page.window.SavedPresetsPage.applyToPage(ctx.S, read.preset, ctx.ENV, ctx.schema));
   ctx.render();
   const blob = await page.save();
   const held = Object.keys(read.preset.values);
@@ -113,14 +113,14 @@ async function load(text, opts) {
  * @returns {string} What the settings page says for it.
  */
 function errorText(code) {
-  // The page's own words (presets-page.js ERRORS), read without booting a page.
-  const ERRORS = require(path.join(ROOT, 'src/pkjs/page/settings/presets-page.js')).ERRORS;
+  // The page's own words (saved-presets-page.js ERRORS), read without booting a page.
+  const ERRORS = require(path.join(ROOT, 'src/pkjs/page/settings/saved-presets-page.js')).ERRORS;
   return ERRORS[code] || code;
 }
 
 /**
  * The settings as the phone stores them from a page's Save (index.js webviewclosed:
- * parseResponse, the presets list taken out by presets-store.js).
+ * parseResponse, the presets list taken out by saved-presets-store.js).
  * @param {Object} blob The saved settings blob (the page's form).
  * @returns {Object} The stored settings (colors as ints).
  */

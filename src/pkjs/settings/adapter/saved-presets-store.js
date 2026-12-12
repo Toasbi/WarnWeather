@@ -1,11 +1,11 @@
-// src/pkjs/settings/adapter/presets-store.js
+// src/pkjs/settings/adapter/saved-presets-store.js
 //
-// The settings page's saved presets on the phone (settings/domain/presets.js; the page's card is
-// page/settings/presets-page.js), under storage-keys.js SETTINGS_PRESETS_KEY. They come to the
+// The settings page's saved presets on the phone (settings/domain/saved-presets.js; the page's card is
+// page/settings/saved-presets-page.js), under storage-keys.js SETTINGS_PRESETS_KEY. They come to the
 // page as userData.presets and come back with its Save, in the hidden setting presets
 // (private-settings.js PRESETS_KEY), which this takes out of the settings before they are
 // stored: the presets live here alone, never in the settings, so they never reach the watch, the
-// Clay message, the logs or telemetry. A stored list is read as untrusted (presets.js cleanList).
+// Clay message, the logs or telemetry. A stored list is read as untrusted (saved-presets.js cleanList).
 //
 // Nothing stored and an empty list are two things: with nothing stored (a new install, or one
 // whose page never saved its list) the page starts the list with the app's presets
@@ -15,12 +15,12 @@
 // localStorage is the ambient PKJS global; tests inject a fake before require.
 
 var KEYS = require('../domain/storage-keys.js');
-var presets = require('../domain/presets.js');
+var presets = require('../domain/saved-presets.js');
 var PRESETS_KEY = require('../domain/private-settings.js').PRESETS_KEY;
 
 /**
  * The stored presets, for the settings page's userData.
- * @returns {?Array<Object>} The list (presets.js cleanList; [] for an emptied one), or null when
+ * @returns {?Array<Object>} The list (saved-presets.js cleanList; [] for an emptied one), or null when
  *   none is stored, or what is stored isn't a list: the page then starts with the app's presets.
  */
 function forPage() {

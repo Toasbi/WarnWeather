@@ -56,7 +56,7 @@ var LINE_STYLES_WHEN = gates.LINE_STYLES_WHEN;
 var EMERY_WHEN = gates.EMERY_WHEN;
 var GRAPH_STYLES_WHEN = gates.GRAPH_STYLES_WHEN;
 var DAILY_SUMMARY_WHEN = gates.DAILY_SUMMARY_WHEN;
-// The hidden item the saved presets ride a Save in (page/settings/presets-page.js), named once.
+// The hidden item the saved presets ride a Save in (page/settings/saved-presets-page.js), named once.
 var PRESETS_KEY = require('../../settings/domain/private-settings.js').PRESETS_KEY;
 // Every watch without graph styles (all but the Pebble Time 2, and one the page cannot name): its one
 // graph's dialog keeps Day / night shading, which the Pebble Time 2 sets on each screen
@@ -1773,18 +1773,18 @@ module.exports = {
                 showWhen: {env: 'platform', eq: 'emery'}
             }]
         }, {
-            // Saved presets (page/settings/presets-page.js): how the watch looks under a name, each
+            // Saved presets (page/settings/saved-presets-page.js): how the watch looks under a name, each
             // with Apply, Copy, a pencil and a ×, then Save as preset and Import preset. Under the
             // Screens card, so the pinned watch above shows what an Apply did. The list rides
             // the hidden presets item on Save (copy on write: '' while untouched); the phone takes
-            // it out of the settings and stores it (settings/adapter/presets-store.js). A list
+            // it out of the settings and stores it (settings/adapter/saved-presets-store.js). A list
             // with nothing stored starts with the app's presets (settings/domain/app-presets.js).
             // On every build and every watch (the owner, 12 Dec: "lets enable the presets for all").
             id: 'presets',
             title: 'Presets',
             block: 'presetsCard',
             // Restore, at the card's top as the other cards' resets are: puts back the app's
-            // presets the list lacks (presets-page.js presetRestore), shown only while one is
+            // presets the list lacks (saved-presets-page.js presetRestore), shown only while one is
             // missing (its when resolver).
             labelAction: {action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
                 showWhen: {when: 'presetsToRestore'}},

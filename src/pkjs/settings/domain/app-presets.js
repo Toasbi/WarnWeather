@@ -3,16 +3,16 @@
 // The app's presets (CONTEXT.md, App's presets): the presets WarnWeather comes with, which its
 // owner made. A list of presets with nothing stored (a new install, or one that never saved its
 // list) starts with them (startList), and from then on they are presets like any other: Apply,
-// Copy, rename and delete, each counting towards presets.js MAX_PRESETS and ROOM. Each carries
-// its id in the list (presets.js), so one renamed still counts as there. The Presets card's
+// Copy, rename and delete, each counting towards saved-presets.js MAX_PRESETS and ROOM. Each carries
+// its id in the list (saved-presets.js), so one renamed still counts as there. The Presets card's
 // Restore puts back each one the list lacks (restore), and shows while one is missing (missing).
 // The page shows them with no heading or label of their own.
 //
 // ENTRIES holds them, in the order a list starts with them. Each is:
 //  - id: a name for it that never changes, even when the preset is renamed here later. A stored
 //    copy keeps its id, and Restore goes by it, so a new id would bring the preset back beside
-//    the stored copy. Lower case letters, digits and '-', at most presets.js ID_MAX characters.
-//  - text: the preset's text as the card's Copy gives it (presets.js toText), pasted as is: the
+//    the stored copy. Lower case letters, digits and '-', at most saved-presets.js ID_MAX characters.
+//  - text: the preset's text as the card's Copy gives it (saved-presets.js toText), pasted as is: the
 //    header line, then the JSON. In ES5 it is one string, a line of the text a line here:
 //      { id: 'rain-focus',
 //        text: 'WarnWeather preset, format 1, v3.6.1 release, watch emery\n'
@@ -21,7 +21,7 @@
 //          + ' ...\n'
 //          + '}\n' }
 // test/settings/domain/app-presets.test.js reads every entry back, and
-// test/page/settings/presets-look.test.js checks that the settings page keeps each of its values
+// test/page/settings/saved-presets-look.test.js checks that the settings page keeps each of its values
 // on the watch it was saved on.
 //
 // The settings page's script carries the texts, so its data: URL pays for them on every phone, a
@@ -33,7 +33,7 @@
 // read once for each list of them (all), and a new list is read anew.
 (function () {
     var node = typeof require !== 'undefined';
-    var presets = node ? require('./presets.js') : window.Presets;
+    var presets = node ? require('./saved-presets.js') : window.SavedPresets;
 
     // ═════════════════════════════════════════════════════════════════════════════════════════
     // THE APP'S PRESETS. Empty until the owner's texts arrive: add each as { id, text } (above).
@@ -46,7 +46,7 @@
     var api;
 
     // The presets all read, and the list of entries they were read from: the Watchface tab asks
-    // for them at every render (presets-page.js, Restore's gate).
+    // for them at every render (saved-presets-page.js, Restore's gate).
     var read = { entries: null, presets: [] };
 
     /**
@@ -59,10 +59,10 @@
     }
 
     /**
-     * The app's presets, in their order: each entry's text read as a text is (presets.js
+     * The app's presets, in their order: each entry's text read as a text is (saved-presets.js
      * fromText), with the entry's id. An entry that doesn't read as a preset is left out (the
      * module's test keeps every one readable). Read once for each list of entries.
-     * @returns {Array<Object>} New presets (presets.js cleanPreset), the caller's to change.
+     * @returns {Array<Object>} New presets (saved-presets.js cleanPreset), the caller's to change.
      */
     function all() {
         if (read.entries !== api.ENTRIES) {
@@ -79,7 +79,7 @@
 
     /**
      * The list a page starts with when nothing is stored: the app's presets, as a list keeps
-     * them (presets.js cleanList).
+     * them (saved-presets.js cleanList).
      * @returns {Array<Object>}
      */
     function startList() {
@@ -99,8 +99,8 @@
     /**
      * Restore: put back each of the app's presets a list lacks (missing), in the app's order,
      * each after the last of the app's presets before it that the list holds (at the top for the
-     * first), under a name no other preset has (presets.js freeName), while one more fits
-     * (presets.js roomFor: MAX_PRESETS and ROOM). A preset the list holds stays as it is.
+     * first), under a name no other preset has (saved-presets.js freeName), while one more fits
+     * (saved-presets.js roomFor: MAX_PRESETS and ROOM). A preset the list holds stays as it is.
      * @param {Array<Object>} list The presets.
      * @returns {{list: Array<Object>, restored: Array<Object>, left: Array<Object>}} The list
      *   after (a new array), the presets put back, and those that found no room (under the

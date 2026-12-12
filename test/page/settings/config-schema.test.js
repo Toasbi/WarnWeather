@@ -90,8 +90,8 @@ const EXPECTED_KEYS = [
   // shared window and no mode key selecting between one, so sleepNightMode /
   // sleepNightStartHour / sleepNightEndHour / backlightDimMode are gone.
   'fetchIntervalMin','gpsCacheMin','sleepNightEnabled','sleepStartHour','sleepEndHour','fetch','warningsAck','featureTipsAck','locationMode','location',
-  // The saved presets' list (page/settings/presets-page.js): it rides a Save to the phone, which
-  // stores it apart from the settings (settings/adapter/presets-store.js).
+  // The saved presets' list (page/settings/saved-presets-page.js): it rides a Save to the phone, which
+  // stores it apart from the settings (settings/adapter/saved-presets-store.js).
   'presets',
   'backlightDim','backlightDimStartHour','backlightDimEndHour','backlightDimColor',
   'temperatureUnits','aqiSource','aqiScale','windUnits','distanceUnits','feelsFormula','dayNightShading','healthMode','hrScale','secondaryLine','secondaryLineFill','secondaryLineStyle','windScale','pressureScale','thirdLine','thirdLineStyle','fourthLine','fourthLineStyle','fifthLine','fifthLineStyle','tempSlotDisplay',
@@ -662,7 +662,7 @@ test('the Theme & night card sits between the screens\' cards and Time, and open
   assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['screens', 'presets', 'layout', 'screenSwitching'],
     'the Screens card (Layout on aplite), Presets and Screen switching above it');
   // The Presets card, on every build, with its Restore at the top while the app has a preset to put
-  // back (presets-page.js presetRestore and its when resolver).
+  // back (saved-presets-page.js presetRestore and its when resolver).
   const presetsCard = cards.find((c) => c.id === 'presets');
   assert.equal(presetsCard.showWhen, undefined, 'no gate');
   assert.deepEqual(presetsCard.labelAction, { action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',

@@ -3,10 +3,10 @@
 // within what the settings page's URL keeps for it; the list a page starts with when nothing is
 // stored; which of them a list lacks, by id; and what Restore puts back, where, and what it does
 // without room. The module's list is empty until the owner's texts arrive, so the tests stand in
-// their own (test/helpers/app-presets.js). The card that shows them: test/page/settings/presets-page.test.js.
+// their own (test/helpers/app-presets.js). The card that shows them: test/page/settings/saved-presets-page.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const presets = require('../../../src/pkjs/settings/domain/presets.js');
+const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const { TEST_APP_PRESET, standIn, urlCost } = require('../../helpers/app-presets.js');
 

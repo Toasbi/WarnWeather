@@ -338,7 +338,7 @@ minifies only the files that changed. `npm ci`, which `mise build` runs, clears 
 ### Load a preset (Presets card)
 
 A preset's text is what the Presets card's Copy gives (settings page, Watchface tab): a header
-line, then JSON (`src/pkjs/settings/domain/presets.js`). Save someone's text to a file,
+line, then JSON (`src/pkjs/settings/domain/saved-presets.js`). Save someone's text to a file,
 and `mise load-preset` applies it the way the settings page's Apply does, through the page's own
 code, then saves it as its Save does. It prints what it applied, and what it left out: settings
 the watch doesn't have, values that don't fit it, and anything the page refused at import.

@@ -1,10 +1,10 @@
-// test/settings/domain/presets.test.js
-// A preset's shape and its text (settings/domain/presets.js): what every side keeps, what a text
+// test/settings/domain/saved-presets.test.js
+// A preset's shape and its text (settings/domain/saved-presets.js): what every side keeps, what a text
 // reads as, and what it never lets in, whatever a text or a stored list holds. Which settings a
-// preset holds and which values fit them is the page's (test/page/settings/presets-look.test.js).
+// preset holds and which values fit them is the page's (test/page/settings/saved-presets-look.test.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const presets = require('../../../src/pkjs/settings/domain/presets.js');
+const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const privateSettings = require('../../../src/pkjs/settings/domain/private-settings.js');
 const { inlineScriptLiteral } = require('../../../src/pkjs/config-ui/index.js');
 

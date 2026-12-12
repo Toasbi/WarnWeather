@@ -1,7 +1,7 @@
-// src/pkjs/page/settings/presets-look.js — config UI (phone webview) + Node-testable. ES5.
+// src/pkjs/page/settings/saved-presets-look.js — config UI (phone webview) + Node-testable. ES5.
 //
 // What a saved preset holds, and what it makes of the settings (CONTEXT.md, Saved preset): the
-// model the Watchface tab's Presets card (page/settings/presets-page.js) saves, applies and adds
+// model the Watchface tab's Presets card (page/settings/saved-presets-page.js) saves, applies and adds
 // presets through. It reads the page's schema and settings, and draws nothing.
 //
 // WHAT A PRESET HOLDS (lookKeys, the one place that says it): how the watch looks, and nothing
@@ -43,7 +43,7 @@
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         : (typeof window !== 'undefined' && window.PConf) ? window.PConf
         : null;
-    var presets = node ? require('../../settings/domain/presets.js') : window.Presets;
+    var presets = node ? require('../../settings/domain/saved-presets.js') : window.SavedPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
     var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
     var thresholds = node ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
@@ -205,7 +205,7 @@
 
     /**
      * The values a preset of these settings holds (the header): each setting of lookKeys that is
-     * off its default, as a preset keeps values (presets.js cleanValues).
+     * off its default, as a preset keeps values (saved-presets.js cleanValues).
      * @param {Object} schema The settings page's schema.
      * @param {Object} stored The settings as Save stores them (PConf.hooks.runNormalize).
      * @param {Object} env The watch's env.
@@ -226,7 +226,7 @@
      * @param {Object} schema The schema. @param {Object} stored The settings as Save stores them.
      * @param {Object} env The watch's env. @param {string} name Its name.
      * @param {?string} version The app's version (userData.appVersion).
-     * @returns {Object} The preset (presets.js cleanPreset).
+     * @returns {Object} The preset (saved-presets.js cleanPreset).
      */
     function makePreset(schema, stored, env, name, version) {
         return presets.cleanPreset({ name: name, watch: env.platform || '', version: version || '',
@@ -238,7 +238,7 @@
      * preset holds on its watch, each fitting its row there; it is untrusted.
      * @param {Object} schema The schema. @param {*} text The text.
      * @param {Object} env This watch's env.
-     * @returns {{preset: ?Object, error: string}} As presets.js fromText.
+     * @returns {{preset: ?Object, error: string}} As saved-presets.js fromText.
      */
     function fromText(schema, text, env) {
         var read = presets.fromText(text);
@@ -304,6 +304,6 @@
         module.exports = api;
     }
     if (typeof window !== 'undefined') {
-        window.PresetsLook = api;
+        window.SavedPresetsLook = api;
     }
 })();
