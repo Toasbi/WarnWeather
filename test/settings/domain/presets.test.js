@@ -10,6 +10,8 @@ const { inlineScriptLiteral } = require('../../../src/pkjs/config-ui/index.js');
 
 const RAIN = { name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev',
   values: { layoutPreset: 'custom', viewCount: '2', viewName1: 'Rain', radarColor: 'white', boldTime: true, n: 3 } };
+// RAIN as a text reads: the user's own (no id).
+const RAIN_READ = Object.assign({ id: '' }, RAIN);
 
 test('a preset travels as a header line people can read, then its JSON', () => {
   const text = presets.toText(RAIN);
@@ -17,18 +19,18 @@ test('a preset travels as a header line people can read, then its JSON', () => {
   assert.equal(lines[0], 'WarnWeather preset, format 1, v3.6.0 dev, watch emery');
   assert.deepEqual(JSON.parse(lines.slice(1).join('\n')), Object.assign({ format: 1 }, RAIN));
   assert.ok(lines.indexOf('  "viewName1": "Rain",') !== -1, 'one setting a line');
-  assert.deepEqual(presets.fromText(text), { preset: RAIN, error: '' });
+  assert.deepEqual(presets.fromText(text), { preset: RAIN_READ, error: '' });
   assert.equal(presets.toText({ name: 'A', watch: '', version: '', build: '', values: {} }).split('\n')[0],
     'WarnWeather preset, format 1', 'a header names only what the preset knows');
 });
 
 test('a text reads from its JSON alone, wherever it sits in what was pasted', () => {
   const json = presets.toText(RAIN).split('\n').slice(1).join('\n');
-  assert.deepEqual(presets.fromText(json).preset, RAIN, 'the JSON without its header');
-  assert.deepEqual(presets.fromText('Try this one:\n' + presets.toText(RAIN) + '\nThanks!').preset, RAIN,
+  assert.deepEqual(presets.fromText(json).preset, RAIN_READ, 'the JSON without its header');
+  assert.deepEqual(presets.fromText('Try this one:\n' + presets.toText(RAIN) + '\nThanks!').preset, RAIN_READ,
     'a message around it');
   const curled = json.replace(/"/g, (q, at) => (at % 2 ? '“' : '”'));
-  assert.deepEqual(presets.fromText(curled).preset, RAIN, 'quotes a keyboard curled');
+  assert.deepEqual(presets.fromText(curled).preset, RAIN_READ, 'quotes a keyboard curled');
 });
 
 test('a text that holds no preset says why: empty, unreadable, or newer', () => {
@@ -92,6 +94,31 @@ test('a list keeps MAX_PRESETS presets at most, within ROOM, each named', () => 
   assert.equal(presets.roomFor([], RAIN), '');
 });
 
+test('an id says which of the app\'s presets one is: kept when well formed, never from a text, one per list', () => {
+  const app = Object.assign({ id: 'rain-focus' }, RAIN);
+  assert.equal(presets.cleanPreset(app).id, 'rain-focus');
+  ['Rain', 'rain focus', '1st', '-a', 'a'.repeat(presets.ID_MAX + 1), 7, null, '<b>']
+    .forEach((id) => assert.equal(presets.cleanPreset(Object.assign({}, RAIN, { id: id })).id, '', String(id)));
+  assert.equal(presets.cleanPreset(Object.assign({}, RAIN, { id: 'a'.repeat(presets.ID_MAX) })).id, 'a'.repeat(presets.ID_MAX));
+  assert.equal(presets.cleanPreset(RAIN).id, '', 'the user\'s own');
+  const text = presets.toText(app);
+  assert.equal(text.indexOf('rain-focus'), -1, 'the text leaves the id out');
+  const json = JSON.stringify(Object.assign({ format: 1 }, app));
+  assert.equal(presets.fromText(json).preset.id, '', 'a text that gives one is read as the user\'s own');
+  assert.deepEqual(presets.cleanList([app, Object.assign({}, app, { name: 'Copy' }), Object.assign({}, app, { id: 'other' })])
+    .map((p) => [p.name, p.id]), [['Rain focus', 'rain-focus'], ['Copy', ''], ['Rain focus', 'other']],
+  'a later preset with an id the list holds is the user\'s own');
+});
+
+test('a free name is the name, or the name with the next number no other preset has', () => {
+  const list = [{ name: 'Rain' }, { name: 'Rain 2' }, { name: 'Sun' }];
+  assert.equal(presets.freeName(list, 'Snow'), 'Snow');
+  assert.equal(presets.freeName(list, 'Rain'), 'Rain 3');
+  assert.equal(presets.freeName(list, 'Rain', 0), 'Rain', 'the preset being renamed keeps its own name');
+  const long = 'x'.repeat(presets.NAME_MAX);
+  assert.equal(presets.freeName([{ name: long }], long), 'x'.repeat(presets.NAME_MAX - 2) + ' 2', 'within NAME_MAX');
+});
+
 test('a new preset is named after the next number no preset has', () => {
   assert.equal(presets.nextName([]), 'Preset 1');
   assert.equal(presets.nextName([{ name: 'Rain' }]), 'Preset 2');
@@ -110,8 +137,12 @@ test('sizeOf counts at least what a preset costs the page\'s URL, whatever it ho
   const texts = ['plain', '<'.repeat(30), '\\'.repeat(30), '"'.repeat(30), "'".repeat(30), "a'b\"c", '  ',
     '€'.repeat(30), '\u{1F4A1}'.repeat(15), 'a\tb\u007f\n', '50% ~!/=', '</script>', '{"a":"b"}'];
   texts.forEach((text) => {
-    const preset = { name: text, watch: 'emery', version: '333.333.333', build: 'abcdefghijkl',
-      values: { viewName1: text, graphStyles: text + text, boldTime: true, viewCount: 3 } };
+    // Every field beside the name and the values at its longest.
+    const preset = { id: 'a' + '-'.repeat(presets.ID_MAX - 1), name: text, watch: 'abcdefghijklmnop',
+      version: '333.333.333', build: 'abcdefghijkl', values: { viewName1: text, graphStyles: text + text, boldTime: true,
+        viewCount: 3 } };
+    assert.deepEqual(presets.cleanPreset(preset).id, preset.id);
+    assert.deepEqual(presets.cleanPreset(preset).watch, preset.watch);
     const paid = encodeURIComponent(inlineScriptLiteral(preset)).length;
     assert.ok(paid <= presets.sizeOf(preset), JSON.stringify(text) + ': ' + paid + ' > ' + presets.sizeOf(preset));
   });

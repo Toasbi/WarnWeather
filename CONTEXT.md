@@ -200,7 +200,7 @@ _Avoid_: a new message key per graph option.
 
 **Saved preset**:
 A named snapshot of how the watch looks, which the settings page saves, applies, copies as text
-and adds from text: the Watchface tab's Presets card, on a dev build only for now
+and adds from text: the Watchface tab's Presets card
 (`src/pkjs/page/settings/presets-page.js`; its shape and its text, a header line and JSON,
 `src/pkjs/settings/domain/presets.js`). It holds the settings of the Watchface, Status bars and
 Graphs tabs and of the bars' On demand items that are off their default (`presets-page.js`
@@ -213,6 +213,17 @@ both have. The phone keeps the presets apart from the settings (`settingsPresets
 logs or telemetry. `scripts/load-preset.js` loads a preset's text for a developer (DEV.md).
 _Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset); export, for its text
 (the card's Copy).
+
+**App's presets**:
+The Saved presets WarnWeather comes with, which its owner made
+(`src/pkjs/settings/domain/app-presets.js`: each one's text as the card's Copy gives it, and an id
+that never changes, even when it is renamed). A list with nothing stored (a new install, or one
+that never saved its list) starts with them; from then on they are Saved presets like any other:
+applied, copied, renamed and deleted as the user's own, counted towards the list's ten, and shown
+with no label of their own. Each keeps its id in the stored list, so one renamed is still there,
+and the Presets card's Restore puts back the ones a list lacks, while there is room for them.
+_Avoid_: ready-made (the owner, 12 Dec: "keep it real"); built-in or default presets (a built-in
+preset is a layout's, Preset (layout); a default is a setting's value).
 
 ## Channel
 

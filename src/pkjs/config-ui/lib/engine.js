@@ -1047,16 +1047,23 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The action of a label or a head (item.labelAction: {action, arg, label, text}), dispatching
-   * through the shared [data-action] path, e.g. the threshold group's reset-to-defaults: a dim,
-   * underlined line of text, its `text` ("Reset" without one), at the right of a card's head, a
-   * group's sub-header or a dialog's title line, after a row's label. Its `label` names it for a
-   * screen reader. '' when the item has none.
+   * The action of a label or a head (item.labelAction: {action, arg, label, text, showWhen}),
+   * dispatching through the shared [data-action] path, e.g. the threshold group's
+   * reset-to-defaults: a dim, underlined line of text, its `text` ("Reset" without one), at the
+   * right of a card's head, a group's sub-header or a dialog's title line, after a row's label.
+   * Its `label` names it for a screen reader. Its own `showWhen` (a predicate, as an item's)
+   * shows it only while that holds, its head or row staying (the Presets card's Restore, while
+   * there is one to put back); without the settings to ask (evalCtx), it doesn't show. '' when
+   * the item has none.
    * @param {Object} item Schema item.
+   * @param {Object} [evalCtx] The showWhen context: the settings and their env.
    * @returns {string} Button HTML, or ''.
    */
-  function labelActionHtml(item) {
+  function labelActionHtml(item, evalCtx) {
     if (!item.labelAction) { return ''; }
+    if (item.labelAction.showWhen && !(evalCtx && PConf.showWhen.evaluate(item.labelAction.showWhen, evalCtx))) {
+      return '';
+    }
     return '<button type="button" class="lbl-act" data-action="' + esc(item.labelAction.action)
       + '" data-action-arg="' + esc(item.labelAction.arg == null ? '' : item.labelAction.arg)
       + '" aria-label="' + esc(item.labelAction.label || 'Reset') + '">' + esc(item.labelAction.text || 'Reset')
@@ -1144,7 +1151,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // moved down here for the threshold sheets, where it describes the group
     // rather than the whole sheet. HTML, like every other intro/hint.
     return '<div class="subhdr grp"><span>' + esc(item.text || '') + '</span>'
-      + labelActionHtml(item) + toggle + '</div>'
+      + labelActionHtml(item, cx.evalCtx) + toggle + '</div>'
       + (item.intro ? '<div class="intro">' + item.intro + '</div>' : '');
   }
 
@@ -1510,7 +1517,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // The kicker: where the dialog opened from, or its kickerBy answer, which names what it is
     // part of (a value's screen: its slot's dialog and its plugin).
     return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
-        introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec), rename)
+        introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec, cx.evalCtx), rename)
       + '<div class="ssel-list esheet">' + pin + top
       + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
       + body + '</div>' + renderPickSheet(schema, cx);
@@ -1778,7 +1785,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + '>' + hint + '</div>' : '';
     // An optional action after the label (item.labelAction: labelActionHtml), dispatching
     // through the shared [data-action] path — e.g. a reset-to-defaults.
-    var labelAct = labelActionHtml(item);
+    var labelAct = labelActionHtml(item, view.evalCtx);
     // A row may legitimately carry no label — the threshold slider's title lives
     // on its group sub-header instead, and repeating it here read as a stutter.
     // Drop the whole box then (esc(undefined) used to print "undefined"), unless
@@ -2420,7 +2427,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return '<div class="cardHdr">'
       + '<span class="ttlwrap"><span class="ttl"' + titleByAttr(h) + '>' + esc(h.title || '') + '</span>'
       + (h.introId ? infoButtonHtml(h.introId, h.introOpen, h.title) : '') + '</span>'
-      + (h.labelAction ? labelActionHtml({ labelAction: h.labelAction }) : '')
+      + (h.labelAction ? labelActionHtml({ labelAction: h.labelAction }, cx.evalCtx) : '')
       + (h.note ? headerNoteHtml(h.note) : '') + (h.toggle || '') + '</div>';
   }
 
@@ -2464,7 +2471,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         // no openPick, so the same key rendered behind the dialog keeps its closed trigger.
         openPick: cx.openPick,
         openDate: cx.openDate,
-        selectQuery: cx.selectQuery
+        selectQuery: cx.selectQuery,
+        // What a row's labelAction asks its own showWhen (labelActionHtml).
+        evalCtx: cx.evalCtx
       };
       var r = renderItem(item, view, cx, nextVisibleJoins(items, i + 1, cx, hosted));
       if (r.kind === 'control') { controlCount++; }

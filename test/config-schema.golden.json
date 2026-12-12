@@ -154,9 +154,14 @@
             "id": "presets",
             "title": "Presets",
             "block": "presetsCard",
-            "showWhen": {
-              "env": "buildProfile",
-              "eq": "dev"
+            "showWhen": null,
+            "labelAction": {
+              "action": "presetRestore",
+              "text": "Restore",
+              "label": "Restore deleted presets",
+              "showWhen": {
+                "when": "presetsToRestore"
+              }
             },
             "items": [
               {

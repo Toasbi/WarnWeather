@@ -35,21 +35,33 @@
 // untouched, the list as the page edited it after (copy on write, so Revert puts it back); the
 // phone takes it out of the settings on Save and stores it (settings/adapter/presets-store.js),
 // and hands it back as userData.presets. On the page the list is that setting's, or else
-// userData's.
+// userData's, or with none stored (userData.presets null: a new install, or one that never saved
+// its list) the app's presets (settings/domain/app-presets.js startList), which are presets like
+// any other from then on, shown with no label of their own.
 //
-// Dev only for now: the card's section shows on a dev build (schema-gates.js PRESETS_WHEN).
+// RESTORE, the link at the card's top (the section's labelAction), puts back each of the app's
+// presets the list lacks by id (app-presets.js restore): one renamed is still there. It shows
+// while one is missing (the when resolver presetsToRestore). Where the list has no room for one
+// (MAX_PRESETS, or ROOM), it stays missing and the card says so, naming it: Restore puts back
+// the ones that fit, in the app's order. Like every change on the card, it reaches the phone
+// with Save, and Back discards it.
+//
+// The card shows on every build and every watch (schema-gates.js PRESETS_WHEN is null).
+/* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         : (typeof window !== 'undefined' && window.PConf) ? window.PConf
         : null;
     var presets = node ? require('../../settings/domain/presets.js') : window.Presets;
+    var appPresets = node ? require('../../settings/domain/app-presets.js') : window.AppPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
     var walk = node ? require('../../config-ui/lib/schema-walk.js') : PConf.schemaWalk;
     var showWhen = node ? require('../../config-ui/lib/show-when.js') : PConf.showWhen;
     var platform = node ? require('../../config-ui/lib/platform.js') : PConf.platform;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
-    var esc = node ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
+    var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
+    var esc = html.esc;
 
     var PRESETS_KEY = privateSettings.PRESETS_KEY;
     /** The tabs whose rows' settings a preset holds: Watchface, Status bars and Graphs. */
@@ -85,6 +97,15 @@
             + 'delete one first.',
         room: 'There\'s no room for this preset. To make room, delete a preset first.'
     };
+    /**
+     * What the card says when Restore found no room for some of the app's presets.
+     * @param {string[]} names Their names.
+     * @returns {string}
+     */
+    function restoreError(names) {
+        return 'There\'s no room to restore ' + html.andList(names) + '. To make room, delete a preset, and then tap '
+            + 'Restore.';
+    }
     var FULL_FOOT = 'You have ' + presets.MAX_PRESETS + ' presets, the most there can be. To save or add '
         + 'another, delete one first.';
     var COPY_NOTE = 'The preset is copied. To share it, paste it where you want it. If it didn\'t copy, '
@@ -94,10 +115,12 @@
     /**
      * What the card shows beside the list: mode '' (just the list), 'save' (a new preset's name
      * being typed), 'rename' (preset `at`'s), 'import' (a text being pasted); the preset whose text
-     * shows (copyAt, -1 for none); what's typed (name, text); the last error's code; the Undo of the
-     * last Apply or Delete (toast); the engine's ready context (ctx); userData's list, cleaned once.
+     * shows (copyAt, -1 for none); what's typed (name, text); the last error's code ('restore':
+     * the names of the app's presets Restore found no room for, in `left`); the Undo of the last
+     * Apply, Delete or Restore (toast); the engine's ready context (ctx); the list the page opened
+     * on, worked out once (initial).
      */
-    var UI = { ctx: null, mode: '', at: -1, copyAt: -1, name: '', text: '', error: '',
+    var UI = { ctx: null, mode: '', at: -1, copyAt: -1, name: '', text: '', error: '', left: [],
         toast: { v: null, t: null }, initial: null, listening: false };
 
     /**
@@ -415,32 +438,46 @@
     // ── The list ───────────────────────────────────────────────────────────
 
     /**
-     * The presets the page shows: the list as edited (the presets setting), else userData's.
+     * @param {*} v A value.
+     * @returns {boolean} Whether it is an array.
+     */
+    function isArray(v) {
+        return Object.prototype.toString.call(v) === '[object Array]';
+    }
+
+    /**
+     * @returns {?Object} The page's userData (INJECTED_USERDATA, a page global set before the
+     *   scripts run), read when needed: the when resolver below has no other way to it.
+     */
+    function pageUserData() {
+        return (typeof INJECTED_USERDATA !== 'undefined' && INJECTED_USERDATA) || null;
+    }
+
+    /**
+     * The presets the page shows: the list as edited (the presets setting), else the list the
+     * page opened on: userData's (the stored list, [] for an emptied one), or with none stored the
+     * app's presets (app-presets.js startList).
      * @param {Object} S Settings. @param {?Object} userData Page userData.
      * @returns {Array<Object>}
      */
     function listOf(S, userData) {
-        if (S && Object.prototype.toString.call(S[PRESETS_KEY]) === '[object Array]') { return S[PRESETS_KEY]; }
-        if (!UI.initial) { UI.initial = presets.cleanList(userData && userData.presets); }
+        var stored;
+        if (S && isArray(S[PRESETS_KEY])) { return S[PRESETS_KEY]; }
+        if (!UI.initial) {
+            stored = (userData || pageUserData() || {}).presets;
+            UI.initial = isArray(stored) ? presets.cleanList(stored) : appPresets.startList();
+        }
         return UI.initial;
     }
 
     /**
-     * A name no other preset has: the name, or with " 2", " 3" ... after it.
-     * @param {Array<Object>} list The presets. @param {string} name The name.
-     * @param {number} [skip] The preset being renamed, whose own name doesn't count.
-     * @returns {string}
+     * Whether the card's Restore has something to put back: one of the app's presets the list
+     * lacks (the when resolver presetsToRestore, the section's labelAction gate).
+     * @param {Object} S The settings (the showWhen context).
+     * @returns {boolean}
      */
-    function freeName(list, name, skip) {
-        var taken = function (n) {
-            return list.some(function (p, i) { return i !== skip && p.name === n; });
-        };
-        var n = 2, out = name;
-        while (taken(out)) {
-            out = name.slice(0, presets.NAME_MAX - String(n).length - 1) + ' ' + n;
-            n += 1;
-        }
-        return out;
+    function toRestore(S) {
+        return appPresets.missing(listOf(S, null)).length > 0;
     }
 
     /**
@@ -465,7 +502,8 @@
      * @returns {string} HTML, '' for none.
      */
     function errorHtml(code) {
-        return code && ERRORS[code] ? '<div class="pr-err" role="alert">' + esc(ERRORS[code]) + '</div>' : '';
+        var text = code === 'restore' ? restoreError(UI.left) : ERRORS[code];
+        return code && text ? '<div class="pr-err" role="alert">' + esc(text) + '</div>' : '';
     }
 
     /**
@@ -521,6 +559,8 @@
         ensureStyle();
         var list = listOf(S, userData);
         var h = '<div class="pr-lead">' + esc(LEAD) + '</div>';
+        // What Restore (the card's head) couldn't put back, under the lead and in line with it.
+        if (!UI.mode && UI.error) { h += '<div class="pr-note">' + errorHtml(UI.error) + '</div>'; }
         if (list.length) {
             h += '<div role="list" aria-label="Presets">' + list.map(rowHtml).join('') + '</div>';
         }
@@ -567,6 +607,8 @@
         + '.pr-btns{display:flex;margin-top:10px}'
         + '.pr-btns>*+*{margin-left:8px}'
         + '.pr-err{margin-top:8px;border-left:3px solid var(--link);padding:6px 10px;font-size:12.5px;line-height:1.45;color:var(--lbl)}'
+        + '.pr-note{padding:0 16px 12px}'
+        + '.pr-note .pr-err{margin-top:0}'
         + '.pr-row .txt-act-btn{padding:6px 14px;font-size:13px}';
     /** Inject the card's styles once (the webview). @returns {void} */
     function ensureStyle() {
@@ -593,11 +635,12 @@
         kit.flash(UI.toast, { text: text, undo: undo }, 8000, repaint);
     }
 
-    /** Close the name field and the import box, and forget their error. @returns {void} */
+    /** Close the name field and the import box, and forget the last error. @returns {void} */
     function closeForms() {
         UI.mode = '';
         UI.at = -1;
         UI.error = '';
+        UI.left = [];
     }
 
     /**
@@ -667,14 +710,15 @@
             var list = listOf(S, UI.ctx && UI.ctx.USERDATA), name = presets.cleanName(UI.name), preset, why, next;
             if (UI.mode === 'rename' && UI.at >= 0 && UI.at < list.length) {
                 next = list.slice();
-                next[UI.at] = Object.assign({}, list[UI.at], { name: freeName(list, name || list[UI.at].name, UI.at) });
+                next[UI.at] = Object.assign({}, list[UI.at],
+                    { name: presets.freeName(list, name || list[UI.at].name, UI.at) });
                 writeList(S, next);
                 closeForms();
                 return true;
             }
             if (UI.mode !== 'save' || !UI.ctx) { closeForms(); return true; }
             preset = makePreset(UI.ctx.schema, PConf.hooks.runNormalize(S, env), env,
-                freeName(list, name || presets.nextName(list)), UI.ctx.USERDATA && UI.ctx.USERDATA.appVersion);
+                presets.freeName(list, name || presets.nextName(list)), UI.ctx.USERDATA && UI.ctx.USERDATA.appVersion);
             why = presets.roomFor(list, preset);
             if (why) { UI.error = why; return true; }
             writeList(S, list.concat([preset]));
@@ -747,7 +791,7 @@
             read = fromText(UI.ctx.schema, UI.text, env);
             if (read.error) { UI.error = read.error; return true; }
             preset = read.preset;
-            preset.name = freeName(list, preset.name || presets.nextName(list));
+            preset.name = presets.freeName(list, preset.name || presets.nextName(list));
             why = presets.roomFor(list, preset);
             if (why) { UI.error = why; return true; }
             writeList(S, list.concat([preset]));
@@ -755,10 +799,30 @@
             UI.text = '';
             return true;
         },
+        /**
+         * Restore (the card's head): the app's presets the list lacks back in it, those that fit,
+         * with an Undo; the card names any that found no room.
+         */
+        presetRestore: function (arg, S) {
+            var list = listOf(S, UI.ctx && UI.ctx.USERDATA), before = S[PRESETS_KEY], r = appPresets.restore(list);
+            var names = function (ps) { return ps.map(function (p) { return p.name; }); };
+            closeForms();
+            UI.copyAt = -1;
+            if (r.restored.length) {
+                writeList(S, r.list);
+                toast(html.andList(names(r.restored)) + ' restored.', function () { S[PRESETS_KEY] = before; });
+            }
+            if (r.left.length) {
+                UI.error = 'restore';
+                UI.left = names(r.left);
+            }
+            return true;
+        },
         /** The toast's Undo. */
         presetUndo: function () {
             var v = UI.toast.v;
             kit.unflash(UI.toast);
+            if (!UI.mode) { UI.error = ''; }
             if (v && v.undo) { v.undo(); }
             return true;
         }
@@ -786,6 +850,9 @@
         }, true);
     }
 
+    if (PConf && PConf.whenResolvers) {
+        PConf.whenResolvers.register('presetsToRestore', toRestore);
+    }
     if (PConf && PConf.blocks && typeof PConf.blocks.register === 'function') {
         PConf.blocks.register('presetsCard', card);
         PConf.actions = PConf.actions || {};
@@ -822,6 +889,7 @@
         applyPlan: applyPlan,
         applyToPage: applyToPage,
         listOf: listOf,
+        toRestore: toRestore,
         lineOf: lineOf,
         card: card
     };

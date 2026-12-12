@@ -2,9 +2,11 @@
 // The Presets card (page/settings/presets-page.js): which settings a preset holds (lookKeys, the one
 // place that says it), what a preset keeps of them (snapshot), what Apply makes of the page's
 // settings (applyPlan) on this watch and on another, what Import lets in from a text, and the card
-// itself on the real generated page: Save as preset, Apply, Copy, Delete, Import and their Undo,
-// and what Save then hands the phone. The text and the stored list are
-// test/settings/domain/presets.test.js's; the phone's side test/shell/index-presets.test.js's.
+// itself on the real generated page, on every watch: Save as preset, Apply, Copy, Delete, Import
+// and their Undo, the app's presets a list with nothing stored starts with, Restore, and what Save
+// then hands the phone. The text and the stored list are test/settings/domain/presets.test.js's,
+// the app's presets and Restore's rules test/settings/domain/app-presets.test.js's; the phone's
+// side test/shell/index-presets.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -19,8 +21,10 @@ const gates = require('../../../src/pkjs/page/settings/schema-gates.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { TEST_APP_PRESET, standInPage } = require('../../helpers/app-presets.js');
 
 const engine = global.PConf.engine;
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
@@ -85,7 +89,7 @@ test('a preset keeps only the settings off their default, and none of the rest o
     owmApiKey: 'OWM_SECRET', location: '52.52,13.40', holidayCountry: 'DE', temperatureUnits: 'c' });
   assert.deepEqual(PP.snapshot(schema, S, EMERY), { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv' });
   const preset = PP.makePreset(schema, S, EMERY, 'Light', '3.6.0');
-  assert.deepEqual(preset, { name: 'Light', watch: 'emery', version: '3.6.0', build: 'dev',
+  assert.deepEqual(preset, { id: '', name: 'Light', watch: 'emery', version: '3.6.0', build: 'dev',
     values: { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv' } });
 });
 
@@ -162,7 +166,8 @@ test('the page loads the presets\' files after the modules they read', () => {
   // APP_FILES holds absolute paths.
   const at = (f) => APP_FILES.findIndex((p) => p.endsWith('/' + f));
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/presets.js',
-    'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/page/settings/presets-page.js']
+    'src/pkjs/settings/domain/app-presets.js', 'src/pkjs/config-ui/lib/platform.js',
+    'src/pkjs/page/settings/presets-page.js']
     .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
   ['src/pkjs/status-bars/domain/status-line-catalog.js', 'src/pkjs/status-bars/domain/plugin-value-slots.js',
     'src/pkjs/weather/domain/weather-tab-model.js', 'src/pkjs/alerts/domain/countdown-plugins.js',
@@ -170,7 +175,8 @@ test('the page loads the presets\' files after the modules they read', () => {
     .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/settings/domain/private-settings.js'),
       f + ' before private-settings.js'));
   assert.ok(at('src/pkjs/settings/domain/private-settings.js') < at('src/pkjs/settings/domain/presets.js'));
-  ['src/pkjs/settings/domain/presets.js', 'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/page/layout/screens-page.js']
+  assert.ok(at('src/pkjs/settings/domain/presets.js') < at('src/pkjs/settings/domain/app-presets.js'));
+  ['src/pkjs/settings/domain/app-presets.js', 'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/page/layout/screens-page.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/presets-page.js'), f + ' before presets-page.js'));
 });
 
@@ -183,14 +189,16 @@ const SAVED = [
 ];
 
 /**
- * The real page on emery, on a dev build, with the presets the phone handed over.
- * @param {Object} t The test. @param {Object} [opts] {cfg, userData, env}.
+ * The real page, on emery unless asked, on a dev build, with the presets the phone handed over.
+ * @param {Object} t The test. @param {Object} [opts] {cfg, userData, env, platform, apps: the
+ *   app's presets the page holds (none unless given)}.
  * @returns {Object} The harness, with `PP` (the page's PresetsPage) and `html()` (#scroll's markup).
  */
 function page(t, opts) {
   opts = opts || {};
-  const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, 'emery', { env: Object.assign({}, PHONE, opts.env || {}),
-    userData: Object.assign({ appVersion: '3.6.0', presets: JSON.parse(JSON.stringify(SAVED)) }, opts.userData || {}) });
+  const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
+    { env: Object.assign({}, PHONE, opts.env || {}), beforeBoot: standInPage(opts.apps || []),
+      userData: Object.assign({ appVersion: '3.6.0', presets: JSON.parse(JSON.stringify(SAVED)) }, opts.userData || {}) });
   h.PP = h.window.PresetsPage;
   h.html = () => h.scroll.innerHTML;
   // The Undo toast's timer would hold the test 8 s.
@@ -203,13 +211,118 @@ function type(h, field, value) {
   h.docDispatch('input', { target: { getAttribute: (n) => (n === 'data-preset-field' ? field : null), value: value } });
 }
 
-test('the card shows on a dev build only, on the Watchface tab', (t) => {
-  assert.deepEqual(gates.PRESETS_WHEN, { env: 'buildProfile', eq: 'dev' });
-  const dev = page(t);
-  assert.ok(dev.html().indexOf('Save as preset') !== -1, 'a dev build shows it');
-  const release = page(t, { env: { buildProfile: 'release' } });
-  assert.equal(release.html().indexOf('Save as preset'), -1, 'a release build doesn\'t');
-  assert.equal(page(t, { env: { buildProfile: '' } }).html().indexOf('Save as preset'), -1, 'nor an unknown one');
+/** The Restore link at the card's top, as the engine draws a card head's labelAction. */
+const RESTORE = '<button type="button" class="lbl-act" data-action="presetRestore" data-action-arg="" '
+  + 'aria-label="Restore deleted presets">Restore</button>';
+/** @param {Object} h The harness. @returns {string[]} The presets' names, as the card lists them. */
+const namesOn = (h) => Array.from(h.PP.listOf(h.S, null), (p) => p.name);
+
+test('the card shows on every build and every watch, and saves, applies and stores presets there', async (t) => {
+  assert.equal(gates.PRESETS_WHEN, null, 'no gate');
+  for (const build of ['release', 'dev', '']) {
+    assert.ok(page(t, { env: { buildProfile: build } }).html().indexOf('Save as preset') !== -1, 'build ' + build);
+  }
+  for (const watch of ['aplite', 'basalt', 'chalk', 'diorite', 'flint', 'emery']) {
+    const h = page(t, { platform: watch, env: { buildProfile: 'release' }, userData: { presets: null },
+      apps: [TEST_APP_PRESET] });
+    assert.ok(h.html().indexOf('<span class="ttl">Presets</span>') !== -1, watch + ': the card');
+    assert.ok(h.html().indexOf('>Rain test<') !== -1, watch + ': the app\'s preset');
+    h.tapAction('presetApply', 0);
+    assert.equal(h.S.timeFont, 'bitham', watch + ': Apply sets what the watch has');
+    h.tapAction('presetSave');
+    h.tapAction('presetNameOk');
+    const blob = await h.save();
+    assert.deepEqual(blob.presets.map((p) => [p.id, p.name, p.watch]),
+      [['test-rain', 'Rain test', 'emery'], ['', 'Preset 2', watch]], watch + ': Save hands the list over');
+    assert.equal(blob.presets[1].values.timeFont, 'bitham', watch + ': the new preset holds the look');
+    assert.equal(blob.timeFont, 'bitham', watch + ': and the page saves the look');
+  }
+});
+
+test('a list with nothing stored starts with the app\'s presets; a stored list, even an empty one, doesn\'t', async (t) => {
+  const fresh = page(t, { userData: { presets: null }, apps: [TEST_APP_PRESET] });
+  assert.deepEqual(namesOn(fresh), ['Rain test']);
+  assert.ok(fresh.html().indexOf('>Pebble Time 2 · 2 screens<') !== -1, 'shown as any preset');
+  assert.ok(fresh.html().indexOf('1 of 10 presets') !== -1, 'counted as any preset');
+  assert.equal('presets' in await fresh.save(), false, 'a Save that didn\'t touch the list stores none');
+  assert.deepEqual(namesOn(page(t, { userData: { presets: [] }, apps: [TEST_APP_PRESET] })), [], 'emptied');
+  assert.deepEqual(namesOn(page(t, { apps: [TEST_APP_PRESET] })), ['Rain focus', 'Daylight'], 'stored');
+});
+
+test('Restore shows only while one of the app\'s presets is missing', (t) => {
+  assert.equal(page(t, { userData: { presets: null }, apps: [TEST_APP_PRESET] }).html().indexOf(RESTORE), -1,
+    'the list starts with them all');
+  assert.equal(page(t, { apps: [] }).html().indexOf('data-action="presetRestore"'), -1, 'the app has none');
+  const h = page(t, { apps: [TEST_APP_PRESET] });
+  assert.ok(h.html().indexOf(RESTORE) !== -1, 'a stored list without it: at the card\'s top');
+  assert.ok(h.html().indexOf('<span class="ttl">Presets</span></span>' + RESTORE) !== -1, 'beside the title');
+});
+
+test('Restore puts back a deleted preset of the app\'s, at its place, with an Undo, until Save', async (t) => {
+  const h = page(t, { userData: { presets: null }, apps: [TEST_APP_PRESET] });
+  h.tapAction('presetSave');
+  h.tapAction('presetNameOk');
+  h.tapAction('presetDelete', 0);
+  assert.deepEqual(namesOn(h), ['Preset 2']);
+  assert.ok(h.html().indexOf(RESTORE) !== -1, 'Restore shows once it is gone');
+  h.tapAction('presetRestore');
+  assert.deepEqual(namesOn(h), ['Rain test', 'Preset 2'], 'back at the top');
+  assert.ok(h.html().indexOf('Rain test restored.') !== -1);
+  assert.equal(h.html().indexOf(RESTORE), -1, 'nothing left to restore');
+  h.tapAction('presetUndo');
+  assert.deepEqual(namesOn(h), ['Preset 2'], 'Undo takes it out again');
+  h.tapAction('presetRestore');
+  const blob = await h.save();
+  assert.deepEqual(blob.presets.map((p) => [p.id, p.name]), [['test-rain', 'Rain test'], ['', 'Preset 2']]);
+  assert.equal(blob.presets[0].values.viewName1, 'Rain', 'whole');
+});
+
+test('a renamed preset of the app\'s still counts: Restore adds nothing', async (t) => {
+  const h = page(t, { userData: { presets: null }, apps: [TEST_APP_PRESET] });
+  h.tapAction('presetRename', 0);
+  type(h, 'name', 'My rain');
+  h.tapAction('presetNameOk');
+  assert.deepEqual(namesOn(h), ['My rain']);
+  assert.equal(h.html().indexOf(RESTORE), -1, 'no Restore');
+  h.tapAction('presetRestore');
+  assert.deepEqual(namesOn(h), ['My rain'], 'Restore adds nothing');
+  const blob = await h.save();
+  assert.deepEqual(blob.presets.map((p) => [p.id, p.name]), [['test-rain', 'My rain']], 'its id goes with it');
+});
+
+test('Restore with no room for a preset says which, and how to make room', (t) => {
+  const ten = [];
+  for (let i = 0; i < presets.MAX_PRESETS; i += 1) { ten.push({ name: 'P' + i, watch: 'emery', values: {} }); }
+  const h = page(t, { userData: { presets: ten }, apps: [TEST_APP_PRESET] });
+  assert.ok(h.html().indexOf(RESTORE) !== -1, 'it shows: one is missing');
+  h.tapAction('presetRestore');
+  assert.equal(namesOn(h).length, presets.MAX_PRESETS, 'nothing added');
+  assert.ok(h.html().indexOf('There&#39;s no room to restore Rain test. To make room, delete a preset, and then tap '
+    + 'Restore.') !== -1 || h.html().indexOf('There\'s no room to restore Rain test. To make room, delete a preset, '
+    + 'and then tap Restore.') !== -1);
+  h.tapAction('presetDelete', 9);
+  assert.equal(h.html().indexOf('no room to restore'), -1, 'gone with the next tap');
+  h.tapAction('presetRestore');
+  assert.deepEqual(namesOn(h).slice(0, 2), ['Rain test', 'P0'], 'now it fits');
+  // Room for one of two: the first goes back, the card names the other, and Undo forgets both.
+  const calm = { id: 'test-calm', text: presets.toText({ name: 'Calm test', watch: 'basalt', values: { theme: 'light' } }) };
+  const two = page(t, { userData: { presets: ten.slice(1) }, apps: [TEST_APP_PRESET, calm] });
+  two.tapAction('presetRestore');
+  assert.deepEqual(namesOn(two).slice(0, 2), ['Rain test', 'P1']);
+  assert.ok(two.html().indexOf('Rain test restored.') !== -1);
+  assert.ok(/There(&#39;|')s no room to restore Calm test\./.test(two.html()));
+  two.tapAction('presetUndo');
+  assert.equal(namesOn(two).length, presets.MAX_PRESETS - 1);
+  assert.equal(two.html().indexOf('no room to restore'), -1, 'Undo takes the note too');
+});
+
+test('each of the app\'s presets keeps every value on the watch it was saved on, as Import reads it', () => {
+  appPresets.ENTRIES.concat([TEST_APP_PRESET]).forEach((e) => {
+    const raw = presets.fromText(e.text).preset;
+    const read = PP.fromText(schema, e.text, envOf(raw.watch));
+    assert.equal(read.error, '', e.id);
+    assert.deepEqual(read.preset.values, raw.values, e.id + ': no value its watch can\'t take');
+  });
 });
 
 test('the card lists each saved preset with where it was saved, its Apply and Copy, and how many there are', (t) => {

@@ -7,6 +7,11 @@
 // stored: the presets live here alone, never in the settings, so they never reach the watch, the
 // Clay message, the logs or telemetry. A stored list is read as untrusted (presets.js cleanList).
 //
+// Nothing stored and an empty list are two things: with nothing stored (a new install, or one
+// whose page never saved its list) the page starts the list with the app's presets
+// (settings/domain/app-presets.js); a list the user emptied stays empty, and the card's Restore
+// brings the app's presets back.
+//
 // localStorage is the ambient PKJS global; tests inject a fake before require.
 
 var KEYS = require('../domain/storage-keys.js');
@@ -15,32 +20,34 @@ var PRESETS_KEY = require('../domain/private-settings.js').PRESETS_KEY;
 
 /**
  * The stored presets.
- * @returns {Array<Object>} The list (presets.js cleanList), [] for none or an unreadable one.
+ * @returns {?Array<Object>} The list (presets.js cleanList; [] for an emptied one), or null when
+ *   none is stored, or what is stored isn't a list.
  */
 function read() {
     var raw = localStorage.getItem(KEYS.SETTINGS_PRESETS_KEY);
     var list = null;
-    if (!raw) { return []; }
+    if (!raw) { return null; }
     try {
         list = JSON.parse(raw);
     } catch (e) {
         list = null;
     }
-    return presets.cleanList(list);
+    return Object.prototype.toString.call(list) === '[object Array]' ? presets.cleanList(list) : null;
 }
 
 /**
  * The presets for the settings page's userData.
- * @returns {?Array<Object>} The list, or null for none (nothing rides the page's URL).
+ * @returns {?Array<Object>} The stored list, or null when none is stored: the page then starts
+ *   with the app's presets.
  */
 function forPage() {
-    var list = read();
-    return list.length ? list : null;
+    return read();
 }
 
 /**
  * Take the presets out of the settings the page saved, and store them when the page edited them
- * (the setting holds a list; it is absent, or '', when the list was not touched).
+ * (the setting holds a list, [] for an emptied one; it is absent, or '', when the list was not
+ * touched). A list that can't be stored leaves the stored one: the settings are saved anyway.
  * @param {?Object} blob The saved settings (settings.parseResponse), changed in place.
  * @returns {?Object} The same settings, without the presets.
  */
@@ -50,11 +57,11 @@ function takeFrom(blob) {
     list = blob[PRESETS_KEY];
     delete blob[PRESETS_KEY];
     if (Object.prototype.toString.call(list) !== '[object Array]') { return blob; }
-    list = presets.cleanList(list);
-    if (list.length) {
-        localStorage.setItem(KEYS.SETTINGS_PRESETS_KEY, JSON.stringify(list));
-    } else {
-        localStorage.removeItem(KEYS.SETTINGS_PRESETS_KEY);
+    try {
+        localStorage.setItem(KEYS.SETTINGS_PRESETS_KEY, JSON.stringify(presets.cleanList(list)));
+    } catch (e) {
+        // No preset, name or error text in the log (index.js logs the settings, never these).
+        console.log('[!] Keeping the presets failed');
     }
     return blob;
 }

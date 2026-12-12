@@ -227,7 +227,7 @@ function makeNode(tag) {
  * @param {Object} [cfg] stored settings to hydrate from (onboardingDone defaults to true)
  * @param {string} [platformName] Pebble platform for the injected env (default basalt)
  * @param {{userData: (Object|undefined), dialog: (boolean|undefined), history: (boolean|Object|undefined),
- *   env: (Object|undefined), header: (boolean|undefined)}} [opts]
+ *   env: (Object|undefined), header: (boolean|undefined), beforeBoot: (function(Object)|undefined)}} [opts]
  *   `userData`: what the phone injects (default {}); `env`: what the phone adds to the platform's
  *   env (index.js: `plugins` where the Pebble app reads plugins); `dialog`: give #modal a native <dialog>'s
  *   showModal()/close()/open, so the Save button's confirm dialog can open (without it
@@ -238,7 +238,9 @@ function makeNode(tag) {
  *   entries); `header`: give the page its header (shell.html .hdr) and the document's head, so the
  *   modules that put a button in the header put it in (support.js's mug, warnings-panel.js's
  *   icon, in the group news.js builds: the header's '.news-hdr-left'); without it the page has
- *   no header and they put in nothing.
+ *   no header and they put in nothing. `beforeBoot`: called with the page's global once its scripts
+ *   ran, before it boots, for a test that stands in data a module holds (the app's presets:
+ *   window.AppPresets.ENTRIES).
  * @returns {{S: Object, scroll: Object, modal: Object, tabs: Object, window: Object, phone: ?Object,
  *   clickTab: function, openEditSheet: function, clickModalToggle: function,
  *   clickToggle: function, tapSegment: function, typeText: function, openSelect: function, openModalSelect: function,
@@ -332,6 +334,7 @@ function bootGeneratedPage(cfg, platformName, opts) {
     els.modal.dispatch('click', { target: t });
   }
   sandbox.PConf.hooks.onReady(ctx => { ready = ctx; });   // the only handle on the live S
+  if (opts.beforeBoot) { opts.beforeBoot(sandbox); }
   sandbox.PConf.engine.boot();
   assert.ok(ready, 'onReady ran (boot completed against the fake DOM)');
   return {

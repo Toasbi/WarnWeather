@@ -1,0 +1,123 @@
+// test/settings/domain/app-presets.test.js
+// The app's presets (settings/domain/app-presets.js): the module's own list, read back whole and
+// within what the settings page's URL keeps for it; the list a page starts with when nothing is
+// stored; which of them a list lacks, by id; and what Restore puts back, where, and what it does
+// without room. The module's list is empty until the owner's texts arrive, so the tests stand in
+// their own (test/helpers/app-presets.js). The card that shows them: test/page/settings/presets-page.test.js.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const presets = require('../../../src/pkjs/settings/domain/presets.js');
+const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
+const { TEST_APP_PRESET, standIn, urlCost } = require('../../helpers/app-presets.js');
+
+/**
+ * One of the app's presets for a test, as the module holds one.
+ * @param {string} id Its id. @param {string} name Its name. @param {Object} [values] Its values.
+ * @returns {{id: string, text: string}}
+ */
+function entry(id, name, values) {
+  return { id: id, text: presets.toText({ name: name, watch: 'basalt', version: '3.6.1', build: 'release',
+    values: values || { theme: 'light' } }) };
+}
+
+const A = entry('a', 'Alpha');
+const B = entry('b', 'Bravo');
+const C = entry('c', 'Charlie');
+
+test('the app\'s own presets read back whole, each under an id and a name of its own, and fit a list', () => {
+  const ids = appPresets.ENTRIES.map((e) => e.id);
+  assert.equal(new Set(ids).size, ids.length, 'one id each');
+  appPresets.ENTRIES.forEach((e) => {
+    assert.equal(presets.cleanPreset({ id: e.id }).id, e.id, e.id + ': an id of the shape a list keeps');
+    const read = presets.fromText(e.text);
+    assert.equal(read.error, '', e.id + ' reads');
+    assert.equal(presets.toText(read.preset).trim(), e.text.trim(), e.id + ': the text Copy gives, whole');
+  });
+  const all = appPresets.all();
+  assert.equal(all.length, appPresets.ENTRIES.length, 'none is left out');
+  assert.equal(new Set(all.map((p) => p.name)).size, all.length, 'one name each');
+  assert.ok(all.length < presets.MAX_PRESETS, 'room for one of the user\'s own');
+  assert.deepEqual(presets.cleanList(all), all, 'a list keeps them all, within ROOM');
+});
+
+test('the app\'s own presets cost the settings page\'s URL no more than it keeps for them', () => {
+  assert.ok(urlCost(appPresets.ENTRIES) <= appPresets.URL_RESERVE,
+    urlCost(appPresets.ENTRIES) + ' URL characters of ' + appPresets.URL_RESERVE);
+  // The measure counts what a text costs the page: one as long as the reserve doesn't fit.
+  assert.ok(urlCost([entry('big', 'Big', { graphStyles: 'x'.repeat(appPresets.URL_RESERVE) })]) > appPresets.URL_RESERVE);
+});
+
+test('a list with nothing stored starts with the app\'s presets, each with its id', (t) => {
+  standIn(t, appPresets, [TEST_APP_PRESET, B]);
+  const list = appPresets.startList();
+  assert.deepEqual(list.map((p) => [p.id, p.name]), [['test-rain', 'Rain test'], ['b', 'Bravo']]);
+  assert.equal(list[0].watch, 'emery');
+  assert.equal(list[0].values.viewName1, 'Rain');
+  list[0].name = 'Changed';
+  assert.equal(appPresets.startList()[0].name, 'Rain test', 'each call hands out presets of its own');
+  standIn(t, appPresets, [A, { id: 'Not an id!', text: B.text }, { id: 'broken', text: 'no preset' }]);
+  assert.deepEqual(appPresets.startList().map((p) => p.id), ['a'], 'an entry that doesn\'t read is left out');
+});
+
+test('a preset of the app\'s is missing when no preset of the list has its id, whatever the names', (t) => {
+  standIn(t, appPresets, [A, B, C]);
+  const list = appPresets.startList();
+  assert.deepEqual(appPresets.missing(list), []);
+  list[1] = Object.assign({}, list[1], { name: 'My own name' });
+  assert.deepEqual(appPresets.missing(list), [], 'a renamed one is still there');
+  assert.deepEqual(appPresets.missing([list[0], { id: '', name: 'Bravo', values: {} }]).map((p) => p.id), ['b', 'c'],
+    'a preset of the user\'s own under its name isn\'t it');
+  assert.deepEqual(appPresets.missing([]).map((p) => p.id), ['a', 'b', 'c']);
+});
+
+test('Restore puts back what a list lacks, each after the app\'s presets before it, and leaves the rest', (t) => {
+  standIn(t, appPresets, [A, B, C]);
+  const [a, b, c] = appPresets.startList();
+  const own = { id: '', name: 'Mine', watch: 'emery', version: '', build: '', values: { theme: 'light' } };
+  const renamed = Object.assign({}, b, { name: 'B, renamed' });
+  let r = appPresets.restore([renamed, own]);
+  assert.deepEqual(r.list.map((p) => p.name), ['Alpha', 'B, renamed', 'Charlie', 'Mine']);
+  assert.deepEqual(r.restored.map((p) => p.id), ['a', 'c']);
+  assert.deepEqual(r.left, []);
+  assert.equal(r.list[1], renamed, 'one there stays as it is');
+  r = appPresets.restore([own]);
+  assert.deepEqual(r.list.map((p) => p.id), ['a', 'b', 'c', ''], 'all back at the top, in their order');
+  r = appPresets.restore([a, own, c]);
+  assert.deepEqual(r.list.map((p) => p.id), ['a', 'b', '', 'c'], 'after the one before it');
+  r = appPresets.restore([a, b, c]);
+  assert.deepEqual(r.restored, [], 'nothing to put back');
+  assert.deepEqual(r.list, [a, b, c]);
+  const list = [own];
+  appPresets.restore(list);
+  assert.deepEqual(list, [own], 'the list given stays as it was');
+});
+
+test('Restore gives a preset it puts back a name no other preset has', (t) => {
+  standIn(t, appPresets, [A]);
+  const r = appPresets.restore([{ id: '', name: 'Alpha', watch: '', version: '', build: '', values: {} }]);
+  assert.deepEqual(r.list.map((p) => [p.id, p.name]), [['a', 'Alpha 2'], ['', 'Alpha']]);
+});
+
+test('Restore puts back only what fits: up to MAX_PRESETS, within ROOM; the rest stays missing', (t) => {
+  standIn(t, appPresets, [A, B, C]);
+  const own = (n) => ({ id: '', name: 'Own ' + n, watch: '', version: '', build: '', values: {} });
+  const nine = [];
+  for (let i = 0; i < presets.MAX_PRESETS - 1; i += 1) { nine.push(own(i)); }
+  let r = appPresets.restore(nine);
+  assert.deepEqual(r.restored.map((p) => p.id), ['a'], 'one place left: the first');
+  assert.deepEqual(r.left.map((p) => p.name), ['Bravo', 'Charlie']);
+  assert.equal(r.list.length, presets.MAX_PRESETS);
+  r = appPresets.restore(r.list);
+  assert.deepEqual(r.restored, [], 'a full list takes none');
+  assert.deepEqual(r.left.map((p) => p.id), ['b', 'c']);
+  // No room left in ROOM for Bravo's big values (each value at most VALUE_MAX), but for Charlie's.
+  const heavy = { graphStyles: 'x'.repeat(presets.VALUE_MAX), viewName1: 'x'.repeat(presets.VALUE_MAX),
+    viewName2: 'x'.repeat(presets.VALUE_MAX) };
+  assert.ok(3 * presets.VALUE_MAX > presets.ROOM / 2);
+  standIn(t, appPresets, [A, entry('b', 'Bravo', heavy), C]);
+  const big = { id: '', name: 'Big', watch: '', version: '', build: '', values: heavy };
+  r = appPresets.restore([big]);
+  assert.deepEqual(r.restored.map((p) => p.id), ['a', 'c']);
+  assert.deepEqual(r.left.map((p) => p.id), ['b']);
+  assert.ok(presets.usedRoom(r.list) <= presets.ROOM);
+});
