@@ -212,10 +212,12 @@ user's own values (the goals, the heart-rate scale, a slot's countdown date, the
 (`src/pkjs/settings/domain/private-settings.js`: the API keys, the location, the user's own words,
 another app's data). Apply sets what it holds, puts the look it left out back to its default and
 leaves the rest of the page; a watch other than the one it was saved on takes only the settings
-both have. The phone keeps the presets apart from the settings (`settingsPresets`,
-`src/pkjs/settings/adapter/saved-presets-store.js`), so they never reach the watch, the Clay bundle, the
-logs or telemetry, and Reset watchface keeps them, as it keeps the API keys. `scripts/load-preset.js`
-loads a preset's text for a developer (DEV.md).
+both have. Apply and Import take its values as the app holds the look now: a colour whose built-in
+moved after it was saved is moved in it too, as in the stored settings
+(`src/pkjs/settings/domain/migrations/saved-presets.js`). The phone keeps the presets apart from
+the settings (`settingsPresets`, `src/pkjs/settings/adapter/saved-presets-store.js`), so they
+never reach the watch, the Clay bundle, the logs or telemetry, and Reset watchface keeps them, as
+it keeps the API keys. `scripts/load-preset.js` loads a preset's text for a developer (DEV.md).
 _Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset); export, for its text
 (the card's Copy).
 

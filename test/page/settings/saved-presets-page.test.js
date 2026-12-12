@@ -12,6 +12,7 @@ const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalo
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { TEST_APP_PRESET, standInPage } = require('../../helpers/app-presets.js');
+const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
 const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
@@ -23,8 +24,16 @@ test('the page loads the presets\' files after the modules they read', () => {
   const at = (f) => APP_FILES.findIndex((p) => p.endsWith('/' + f));
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
     'src/pkjs/settings/domain/app-presets.js', 'src/pkjs/config-ui/lib/platform.js',
+    'src/pkjs/settings/domain/migrations/precip-colors.js', 'src/pkjs/settings/domain/migrations/saved-presets.js',
     'src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/page/settings/saved-presets-page.js']
     .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
+  // The migrations a preset's values take, after what their bodies read (lib/color.js, PConf.color,
+  // is one of the library files ahead of every app file).
+  ['src/pkjs/forecast-graphs/domain/line-style.js', 'src/pkjs/forecast-graphs/domain/graph-styles.js']
+    .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/settings/domain/migrations/precip-colors.js'),
+      f + ' before migrations/precip-colors.js'));
+  assert.ok(at('src/pkjs/settings/domain/migrations/precip-colors.js')
+    < at('src/pkjs/settings/domain/migrations/saved-presets.js'), 'the bodies before the list that runs them');
   ['src/pkjs/status-bars/domain/status-line-catalog.js', 'src/pkjs/status-bars/domain/plugin-value-slots.js',
     'src/pkjs/weather/domain/weather-tab-model.js', 'src/pkjs/alerts/domain/countdown-plugins.js',
     'src/pkjs/alerts/domain/countdown-settings.js']
@@ -35,7 +44,7 @@ test('the page loads the presets\' files after the modules they read', () => {
   assert.ok(at('src/pkjs/settings/domain/saved-presets.js') < at('src/pkjs/settings/domain/app-presets.js'));
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
     'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/status-bars/domain/status-line-catalog.js',
-    'src/pkjs/alerts/domain/status-thresholds.js']
+    'src/pkjs/alerts/domain/status-thresholds.js', 'src/pkjs/settings/domain/migrations/saved-presets.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/saved-presets-look.js'),
       f + ' before saved-presets-look.js'));
   ['src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/settings/domain/app-presets.js',
@@ -388,4 +397,36 @@ test('a hostile name the phone hands over is escaped on the card', (t) => {
   assert.equal(html.indexOf('<img src=x'), -1, 'the name is escaped');
   assert.ok(html.indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1);
   assert.ok(html.indexOf('1 of 10 presets') !== -1);
+});
+
+// ── A colour re-tuned since the preset was saved ───────────────────────────────
+// A preset saved before 3.7.0 holds Chance of rain's old dark built-ins (test/helpers/precip-presets.js);
+// the stored settings moved off them at boot (settings/domain/migrations/precip-colors.js).
+
+test('Apply and Import of a preset saved before 3.7.0 put the new dark Chance of rain colours on the page, in every graph', async (t) => {
+  const expected = Object.assign({}, NEW_PRECIP, PICKED);
+  const old = rainPreset('3.6.1', 'emery');
+  const h = page(t, { userData: { presets: [old] } });
+  h.tapAction('presetApply', 0);
+  assert.deepEqual(darkPrecipOf(h.S), expected, 'Apply: the flat keys; the picked night stays');
+  assert.deepEqual(graphsOf(h.S), [expected, expected], 'Apply: graph 2 and the template graph');
+  h.tapAction('presetImport');
+  type(h, 'text', presets.toText(old));
+  h.tapAction('presetImportAdd');
+  const blob = await h.save();
+  assert.deepEqual(darkPrecipOf(blob), expected, 'Save hands the phone the new colours');
+  assert.deepEqual(graphsOf(blob), [expected, expected]);
+  assert.deepEqual(blob.presets.map((p) => p.name), ['Rain', 'Rain 2']);
+  assert.deepEqual(darkPrecipOf(blob.presets[1].values), expected, 'Import: the flat keys');
+  assert.deepEqual(graphsOf(blob.presets[1].values), [expected, expected], 'Import: graph 2 and the template graph');
+  assert.deepEqual(darkPrecipOf(blob.presets[0].values), Object.assign({}, OLD_PRECIP, PICKED),
+    'the stored preset stays as it was saved: Apply takes it anew each time');
+});
+
+test('the app\'s presets take the same re-tune as they are applied', (t) => {
+  const expected = Object.assign({}, NEW_PRECIP, PICKED);
+  const h = page(t, { userData: { presets: null }, apps: [{ id: 'old-rain', text: presets.toText(rainPreset('3.6.1', 'emery')) }] });
+  h.tapAction('presetApply', 0);
+  assert.deepEqual(darkPrecipOf(h.S), expected, 'the flat keys');
+  assert.deepEqual(graphsOf(h.S), [expected, expected], 'graph 2 and the template graph');
 });

@@ -37,13 +37,17 @@
 // default's kind), and one it doesn't hold goes back to this watch's default, since the preset
 // left it out for being at its default. A setting only one of the two watches has keeps its
 // value, and so does every setting outside the look. Import (fromText) keeps of a text only the
-// values that fit, as untrusted.
+// values that fit, as untrusted. Both read a preset's values as this app holds the look, before
+// they ask a row (settings/domain/migrations/saved-presets.js migrate): a migration that re-tuned
+// a stored look value after the preset was saved (a built-in colour moved) runs over a copy of
+// them, so a preset never brings back what the stored settings left behind.
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         : (typeof window !== 'undefined' && window.PConf) ? window.PConf
         : null;
     var presets = node ? require('../../settings/domain/saved-presets.js') : window.SavedPresets;
+    var migrations = node ? require('../../settings/domain/migrations/saved-presets.js') : window.SavedPresetMigrations;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
     var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
     var thresholds = node ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
@@ -242,15 +246,17 @@
      */
     function fromText(schema, text, env) {
         var read = presets.fromText(text);
-        var preset = read.preset, from, keys, state, values = {};
+        var preset = read.preset, from, keys, given, state, values = {};
         if (!preset) { return read; }
         from = sourceEnv(preset, env);
         keys = lookKeys(schema, from);
+        // Its values as this app holds the look: a colour re-tuned since it was saved is the new one.
+        given = migrations.migrate(preset);
         // The settings as the preset's watch would hold them: a row's choices may follow another
         // setting the preset sets.
-        state = engine().hydrate(schema, preset.values, from);
-        Object.keys(preset.values).forEach(function (k) {
-            var v = preset.values[k];
+        state = engine().hydrate(schema, given, from);
+        Object.keys(given).forEach(function (k) {
+            var v = given[k];
             if (keys.indexOf(k) !== -1 && fits(schema, k, v, state, from)) { values[k] = v; }
         });
         preset.values = values;
@@ -260,10 +266,12 @@
     /**
      * What Apply makes of the settings (the header): the settings both the preset's watch and this
      * one have each take the preset's value where it fits, or this watch's default where the
-     * preset holds none; every other setting stays.
+     * preset holds none; every other setting stays. The preset's values are taken as this app
+     * holds the look (settings/domain/migrations/saved-presets.js migrate): a colour re-tuned
+     * since the preset was saved is the new one.
      * @param {Object} schema The settings page's schema.
      * @param {Object} stored The settings as Save stores them.
-     * @param {{watch: string, values: Object}} preset The preset.
+     * @param {{watch: string, version: string, values: Object}} preset The preset.
      * @param {Object} env This watch's env.
      * @returns {{next: Object, set: string[], skipped: string[]}} The settings after (a copy), the
      *   settings Apply wrote, and the preset's values that didn't fit and were left as they were.
@@ -271,11 +279,12 @@
     function applyPlan(schema, stored, preset, env) {
         var theirs = lookKeys(schema, sourceEnv(preset, env));
         var keys = lookKeys(schema, env).filter(function (k) { return theirs.indexOf(k) !== -1; });
+        var given = migrations.migrate(preset);
         var next = Object.assign({}, stored), set = [], skipped = [];
         keys.forEach(function (k) {
             var d;
-            if (has(preset.values, k)) {
-                next[k] = preset.values[k];
+            if (has(given, k)) {
+                next[k] = given[k];
             } else {
                 d = defaultOf(schema, k, env);
                 if (d === undefined) { delete next[k]; } else { next[k] = d; }
@@ -284,7 +293,7 @@
         // A value's row is asked once every value is in place: a row's choices may follow another
         // setting the preset sets.
         keys.forEach(function (k) {
-            if (!has(preset.values, k)) { set.push(k); return; }
+            if (!has(given, k)) { set.push(k); return; }
             if (fits(schema, k, next[k], next, env)) { set.push(k); return; }
             skipped.push(k);
             if (has(stored, k)) { next[k] = stored[k]; } else { delete next[k]; }

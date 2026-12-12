@@ -2,9 +2,10 @@
 // What a saved preset holds and what it makes of the settings (page/settings/saved-presets-look.js): which
 // settings a preset holds (lookKeys, the one place that says it, pinned per watch by
 // test/saved-presets-look.golden.json), what a preset keeps of them (snapshot), what Apply makes of the
-// page's settings (applyPlan) on this watch and on another, and what Import lets in from a text. The
-// card that does it on the real page is test/page/settings/saved-presets-page.test.js's; the text and the
-// stored list test/settings/domain/saved-presets.test.js's.
+// page's settings (applyPlan) on this watch and on another, what Import lets in from a text, and a
+// colour re-tuned since a preset was saved, which both take anew. The card that does it on the real
+// page is test/page/settings/saved-presets-page.test.js's; the text and the stored list
+// test/settings/domain/saved-presets.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -22,6 +23,7 @@ const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { TEST_APP_PRESET } = require('../../helpers/app-presets.js');
 const lookGolden = require('../../helpers/saved-presets-look-golden.js');
+const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 
 const engine = global.PConf.engine;
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
@@ -262,5 +264,49 @@ test('each of the app\'s presets keeps every value on the watch it was saved on,
     const read = look.fromText(schema, e.text, envOf(raw.watch));
     assert.equal(read.error, '', e.id);
     assert.deepEqual(read.preset.values, raw.values, e.id + ': no value its watch can\'t take');
+  });
+});
+
+// ── A colour re-tuned since the preset was saved ───────────────────────────────
+// 3.7.0 moved Chance of rain's dark colours onto new built-ins, and every install's stored settings
+// with them (settings/domain/migrations/precip-colors.js). A preset saved before holds the old ones:
+// in each graph it holds (graphStyles, kept whole), or in a text written then. Apply and Import take
+// its values as this app holds the look (settings/domain/migrations/saved-presets.js).
+
+test('Apply of a preset saved before 3.7.0 sets the new dark Chance of rain colours, in every graph; a picked one stays', () => {
+  const expected = Object.assign({}, NEW_PRECIP, PICKED);
+  [EMERY, BASALT].forEach((env) => {
+    const preset = rainPreset('3.6.1', env.platform);
+    const kept = JSON.parse(JSON.stringify(preset));
+    const plan = look.applyPlan(schema, engine.serialize(schema, stateOf(env), env), preset, env);
+    assert.deepEqual(plan.skipped, [], env.platform + ': every value fits');
+    assert.deepEqual(darkPrecipOf(plan.next), expected, env.platform + ': the flat keys');
+    assert.deepEqual(preset, kept, env.platform + ': the preset stays as it was saved');
+    if (env === EMERY) {
+      assert.deepEqual(graphsOf(plan.next), [expected, expected], 'graph 2 and the template graph');
+      assert.deepEqual([plan.next.viewStyle1, plan.next.viewStyle2], ['2', 't1'], 'the screens show them');
+    }
+  });
+});
+
+test('Import of a text saved before 3.7.0 keeps the new dark Chance of rain colours, in every graph; a picked one stays', () => {
+  const expected = Object.assign({}, NEW_PRECIP, PICKED);
+  const read = look.fromText(schema, presets.toText(rainPreset('3.6.1', 'emery')), EMERY);
+  assert.equal(read.error, '');
+  assert.deepEqual(darkPrecipOf(read.preset.values), expected, 'the flat keys');
+  assert.deepEqual(graphsOf(read.preset.values), [expected, expected], 'graph 2 and the template graph');
+  assert.equal(read.preset.version, '3.6.1', 'it still names the app that saved it');
+  const basalt = look.fromText(schema, presets.toText(rainPreset('', 'basalt')), BASALT);
+  assert.deepEqual(darkPrecipOf(basalt.preset.values), expected, 'a text that names no version: from before');
+});
+
+test('a preset saved by 3.7.0 keeps an old built-in it holds, through Apply and Import: there it is a pick', () => {
+  const preset = rainPreset('3.7.0', 'emery');
+  const expected = Object.assign({}, OLD_PRECIP, PICKED);
+  const plan = look.applyPlan(schema, engine.serialize(schema, stateOf(EMERY), EMERY), preset, EMERY);
+  const read = look.fromText(schema, presets.toText(preset), EMERY);
+  [['Apply', plan.next], ['Import', read.preset.values]].forEach(([what, values]) => {
+    assert.deepEqual(darkPrecipOf(values), expected, what + ': the flat keys');
+    assert.deepEqual(graphsOf(values), [expected, expected], what + ': graph 2 and the template graph');
   });
 });

@@ -179,6 +179,12 @@ does:
   Clay resend, with its marker riding the ACK.
 - "Reset watchface" marks it done: the next blob is seeded with the new colours, so an old colour
   that the page saves before the next boot is a pick.
+- A saved preset takes it too. One saved before 3.7.0, or a text made then, can hold the old
+  colours (`graphStyles` keeps every graph's whole), and Apply or Import would bring them back.
+  The settings page runs the re-tune over a copy of such a preset's values as it applies or
+  imports one, the app's presets included (`migrations/saved-presets.js`, the registry entry's
+  `presets`). A preset saved by 3.7.0 or later holds what the page held after the boot re-tune,
+  so an old colour in it is a pick and stays: the preset's version does what the marker does.
 
 It moves the night cell together with the fill. With both on the old built-ins, the night drew
 the built-in pair. With the fill picked, the night carried the fill's colour (§4). Left on its old

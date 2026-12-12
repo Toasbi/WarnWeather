@@ -410,18 +410,26 @@ var APP_FILES = [
   // all five; the saved presets' shape (window.SavedPresets) binds PrivateSettings and
   // PluginValues while its body runs; the app's presets (window.AppPresets, what a list starts
   // with and Restore puts back) bind SavedPresets; the watches' facts (PConf.platform,
-  // platform.js: the env of the watch a preset was saved on); what a preset holds
-  // (window.SavedPresetsLook, saved-presets-look.js), which binds SavedPresets, PrivateSettings
-  // and PConf.platform while its body runs (with the status bars' catalog and the goals' kinds,
-  // window.StatusLineCatalog and StatusThresholds, from further up); and then the card, which
-  // binds SavedPresetsLook, SavedPresets, AppPresets and PrivateSettings while its body runs and
-  // reads window.ScreensPage when a preset is applied. Dropped, nothing throws: the block is
-  // unregistered and the card never shows — test/page/settings/saved-presets-page.test.js pins
-  // all six into the page, in this order.
+  // platform.js: the env of the watch a preset was saved on); the dark Chance of rain re-tune
+  // (window.PrecipColors, migrations/precip-colors.js), which binds LineStyle and GraphStyles,
+  // from further up, while its body runs; the migrations a preset's values take as it is applied
+  // or imported (window.SavedPresetMigrations, migrations/saved-presets.js), which binds
+  // PrecipColors, the body it runs, while its own body runs; what a preset holds
+  // (window.SavedPresetsLook, saved-presets-look.js), which binds SavedPresets,
+  // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
+  // bars' catalog and the goals' kinds, window.StatusLineCatalog and StatusThresholds, from
+  // further up); and then the card, which binds SavedPresetsLook, SavedPresets, AppPresets and
+  // PrivateSettings while its body runs and reads window.ScreensPage when a preset is applied.
+  // Without one of the card's own files nothing throws: the block is unregistered and the card
+  // never shows. Without a migration's, Apply and Import throw, or the page does as it loads.
+  // test/page/settings/saved-presets-page.test.js pins all eight into the page, in this order,
+  // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/app-presets.js'),
   path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),
+  path.join(ROOT, 'src/pkjs/settings/domain/migrations/precip-colors.js'),
+  path.join(ROOT, 'src/pkjs/settings/domain/migrations/saved-presets.js'),
   path.join(ROOT, 'src/pkjs/page/settings/saved-presets-look.js'),
   path.join(ROOT, 'src/pkjs/page/settings/saved-presets-page.js')
 ];
