@@ -3,6 +3,8 @@
 // tips an install is shown, and that every tip is one the page can show and open.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const featureTips = require('../../../src/pkjs/notices/domain/feature-tips.js');
 const { compareSemver } = require('../../../src/pkjs/notices/domain/release-notifications.js');
 const batteryDays = require('../../../src/pkjs/status-bars/domain/battery-days.js');
@@ -421,6 +423,29 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.since, '3.5.0');
 });
 
+test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card shows them, on every watch', () => {
+  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['presets']);
+  assert.equal(featureTips.allIds()[0], 'presets', 'on top: the newest');
+  const tip = featureTips.TIPS.find((x) => x.id === 'presets');
+  // The owner's words, 12 Dec.
+  assert.ok(tip.html.indexOf('I added some presets so you can easily try out my favorite settings without '
+    + 'losing your own.') === 0, tip.html);
+  // Where and what, as the page labels them: the Watchface tab, its Presets card, Save as preset and Apply.
+  const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
+  const card = watchface.sections.find((sec) => sec.id === 'presets');
+  assert.ok(card, 'the Watchface tab has the Presets card');
+  const page = fs.readFileSync(path.join(__dirname, '../../../src/pkjs/page/settings/presets-page.js'), 'utf8');
+  assert.ok(page.indexOf("kit.newRow('Save as preset'") !== -1 && page.indexOf("kit.chip('Apply'") !== -1,
+    'the card has Save as preset and Apply');
+  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, under ' + card.title + ', tap Save as preset to '
+    + 'keep your look, then tap Apply on one of mine.') !== -1, tip.html);
+  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
+  assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
+  assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
+  // Presets show on every watch (presets-page.js EVERY_WATCH, schema-gates.js PRESETS_WHEN null).
+  assert.equal(tip.when, undefined, 'every watch');
+});
+
 test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place, named as the page shows them, on a '
   + 'Pebble Time 2', () => {
   // The three are the Pebble Time 2's, each a screen's in its editor on the Watchface tab: grid lines
@@ -429,7 +454,7 @@ test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place,
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.6.0').map((x) => x.id), ['dailySummary']);
   assert.equal(featureTips.allIds().indexOf('gridLines'), -1);
   const tip = featureTips.TIPS.find((x) => x.id === 'dailySummary');
-  assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
+  assert.equal(featureTips.allIds()[1], 'dailySummary', 'right under 3.7.0\'s tip');
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const screens = require('../../../src/pkjs/layout/domain/screens.js');
   // Worded as 3.6.0's changelog (the owner, 11 Dec): what is new first, then where. Add screen is the

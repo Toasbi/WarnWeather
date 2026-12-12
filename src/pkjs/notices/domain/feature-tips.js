@@ -95,6 +95,23 @@ function dailySummaryOffered(env) {
 /** @type {FeatureTip[]} */
 var TIPS = [
     {
+        id: 'presets',
+        // Presets went to every build in the release after 3.6.1, a feature release (the owner, 12 Dec:
+        // "this should then be version 3.7.0").
+        since: '3.7.0',
+        title: 'Try my favorite settings with presets',
+        // In the owner's own words (12 Dec: "the whats new should say something: i added some presets
+        // so you can easily try out my favorite settings without losing your own"). The Watchface
+        // tab's Presets card (page/settings/presets-page.js), on every watch: Save as preset keeps the
+        // user's look first, each preset's Apply puts a look on the page, and nothing reaches the
+        // watch before Save. The owner's own presets start every list (settings/domain/app-presets.js).
+        // Show me opens the Watchface tab.
+        html: 'I added some presets so you can easily try out my favorite settings without losing your ' +
+            'own. On the Watchface tab, under Presets, tap Save as preset to keep your look, then tap Apply ' +
+            'on one of mine. To go back, tap Apply on yours.',
+        open: { tab: 'watchface' }
+    },
+    {
         id: 'dailySummary',
         // The release after 3.5.0 (the version the package names): a feature release, so 3.6.0;
         // the release's commit confirms it.
