@@ -30,8 +30,12 @@
 // values prints the weekday, the high and the low in Gothic 24 Bold; it counts the band with room
 // for the icon beside its high over its low (daily_summary_h), which a bold pair needs where it
 // doesn't fit its place (5 days: 45|37 is 44 px, a column 40), and which 3 days bold always draw
-// (daily_look_first), so their band is as tall every day. The fitted look keeps no Bold: what the
-// band draws is the look's own height, and the bold travels beside it (daily_summary_bold).
+// (daily_look_first), so their band is as tall every day. 5 days bold draw it too (the owner,
+// 12 Dec: "lock stack on with bold at 5 days too"), so with Bold values and the icons a screen's
+// Stack high and low has no say: every look the fit takes keeps each high over its low, and the
+// height counts none of the icon over it (daily_look_own). The fitted look
+// keeps no Bold: what the band draws is the look's own height, and the bold travels beside it
+// (daily_summary_bold).
 //
 // THE FONT. The weekday, the high, the '|' and the low print in Gothic 24, bold with the screen's
 // Bold values (daily_summary_layer.h daily_summary_font_key), at 3 days and at 5, whatever the
@@ -282,12 +286,26 @@ static inline DailyLook daily_look_tall(DailyLook look) {
 }
 
 /**
+ * emery: a screen's look as its height counts it (THE LOOK): with Bold values and the icons without
+ * its Stack high and low, which has no say there (each high is over its low beside the icon anyway,
+ * daily_look_first, and in every look the fit takes); else as it is.
+ */
+static inline DailyLook daily_look_own(DailyLook look) {
+    if ((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS)) {
+        return (DailyLook)(look & ~DAILY_LOOK_STACKED);
+    }
+    return look;
+}
+
+/**
  * emery: the band's height in a look: the rows it draws; with Bold values and the icons (a screen's
- * setting: a fitted look keeps no Bold) room for the icon beside its high over its low too, which a
- * bold pair needs where it doesn't fit beside or under the icon (THE LOOK). The height the band is
- * laid out at (layout.c) and the settings page counts (view-cycle.js dailySummaryH).
+ * setting: a fitted look keeps no Bold) room for the icon beside its high over its low too, which
+ * that setting always draws, and for the high|low under the icon its fallbacks may take (THE LOOK).
+ * The height the band is laid out at (layout.c) and the settings page counts (view-cycle.js
+ * dailySummaryH).
  */
 static inline int daily_summary_h(DailyLook look) {
+    look = daily_look_own(look);
     const int h = daily_look_h(look);
     if ((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS)) {
         return daily_max(h, daily_look_h(daily_look_tall(look)));
@@ -484,13 +502,12 @@ static inline DailyLook daily_summary_with_gap(DailyLook look, const DailyWidths
 
 /**
  * emery: the look a screen's setting draws while its days fit (THE LOOK): its own without the
- * Bold; at 3 days with Bold values and the icons the icon beside its high over its low, every day
- * (docs/adr/0015: as tall every day, nothing jumps), the 52 px (35 without the weekdays) the
- * setting counts.
+ * Bold; with Bold values and the icons the icon beside its high over its low, every day, at 3 days
+ * and at 5 (docs/adr/0015: as tall every day, nothing jumps; the owner, 12 Dec, for 5 days).
  */
 static inline DailyLook daily_look_first(DailyLook look) {
     const DailyLook base = (DailyLook)(look & ~DAILY_LOOK_BOLD);
-    if ((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS) && daily_look_days(look) == 3) {
+    if ((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS)) {
         return daily_look_tall(base);
     }
     return base;
@@ -508,12 +525,16 @@ static inline DailyLook daily_look_first(DailyLook look) {
  * dropped (the columns stay in the days' order); without the icons, each high over its low. When
  * none fits, the last of them no taller, without a gap. SMALL and a gap in `look` are the fit's
  * own: dropped first; its STACKED (Stack high and low) stays in every look it tries, so a screen
- * that stacks its numbers draws them stacked whatever the days measure; the fitted look keeps no
- * Bold (daily_summary_bold reads it first).
+ * that stacks its numbers draws them stacked whatever the days measure. With Bold values and the
+ * icons its STACKED has no say (daily_look_own) and the fit takes only the looks with each high
+ * over its low, in the same order. The fitted look keeps no Bold (daily_summary_bold reads it first).
  */
 static inline DailyLook daily_summary_fit(DailyLook look, const DailyWidths *w, int n, int col_w) {
     look &= (DailyLook) ~(DAILY_LOOK_SMALL | DAILY_LOOK_GAP);
     const int h = daily_summary_h(look);
+    // With Bold values and the icons every look keeps each high over its low (the owner, 12 Dec).
+    const bool stacks = (look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS);
+    look = daily_look_own(look);
     const DailyLook base = (DailyLook)(look & ~DAILY_LOOK_BOLD);
     const DailyLook bare = (DailyLook)(base & ~DAILY_LOOK_ICONS);
     const DailyLook tries[5] = {
@@ -525,10 +546,10 @@ static inline DailyLook daily_summary_fit(DailyLook look, const DailyWidths *w, 
     };
     DailyLook last = tries[0];
     for (int i = 0; i < 5; ++i) {
-        // The icon beside its high over its low needs the icons, and is the first look already at
-        // 3 days with Bold values.
+        // The icon beside its high over its low needs the icons, and is the first look already
+        // with Bold values.
         if ((i == 1 && (!(base & DAILY_LOOK_ICONS) || tries[1] == tries[0]))
-                || daily_summary_h(tries[i]) > h) {
+                || daily_summary_h(tries[i]) > h || (stacks && !(tries[i] & DAILY_LOOK_STACKED))) {
             continue;
         }
         if (daily_summary_fits(w, n, tries[i], col_w)) {

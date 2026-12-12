@@ -101,7 +101,7 @@ test('the fit: as set while every day fits, a day\'s icon a box smaller where it
   assert.equal(L.fit(look5 | L.LOOK.SMALL | gap(1), [day()], 40), look5 | gap(2));
 });
 
-test('Bold values: the fit keeps no Bold, the icon beside its high over its low comes before any look without the icons, and 3 days take it every day', () => {
+test('Bold values: the fit keeps no Bold, the icon beside its high over its low comes before any look without the icons, and 3 and 5 days take it every day', () => {
   const B = L.LOOK.BOLD, S = L.LOOK.STACKED, NO_WD = L.LOOK.NO_WD, tall5 = 5 | ICONS | S | L.LOOK.BESIDE;
   // Gothic 24 Bold: 10 px digits, a 4 px '|'. 45|37 is 44 px, past a 5-day column's 39.
   const sun = day({ wd: 30, hi: 20, bar: 4, lo: 20, icon: 19, iconSmall: 16, iconSmallest: 15 });
@@ -115,7 +115,9 @@ test('Bold values: the fit keeps no Bold, the icon beside its high over its low 
   assert.equal(L.fit(5 | ICONS | B, [rain, cloud, rain], 40), 5 | ICONS | NO_WD | S,
     'the cloud even at 13 px (20 + 20 = 40 of 39): each high over its low under its icon, the weekdays dropped');
   const one = day({ wd: 30, hi: 10, bar: 4, lo: 16, icon: 26, iconSmall: 23, iconSmallest: 20 });
-  assert.equal(L.fit(5 | ICONS | B, [one, one], 40), 5 | ICONS | gap(2), 'one digit: the icon over the bold 5|-5');
+  // One digit would fit under the icon on one line (5|-5, 30 px): beside it still, every day as tall
+  // (the owner, 12 Dec: "lock stack on with bold at 5 days too").
+  assert.equal(L.fit(5 | ICONS | B, [one, one], 40), tall5, 'one digit: still the icon beside each high over its low');
   // 3 days bold: the icon beside its high over its low, every day, 52 px of the 52 Bold values
   // counts: beside a bold 43|30 the partly cloudy icon at 17 (23 + 4 + 20 = 47), and beside 12|6
   // too, which would fit on one line (19 + 4 + 34 = 57). Regular, the 43|30 keeps the one line
@@ -127,7 +129,8 @@ test('Bold values: the fit keeps no Bold, the icon beside its high over its low 
   assert.equal(L.fit(3 | ICONS | B, [mild, mild, mild], 66), 3 | ICONS | S, 'every day as tall, nothing jumps');
   assert.equal(L.first(3 | ICONS | B), 3 | ICONS | S);
   assert.equal(L.first(3 | ICONS), 3 | ICONS);
-  assert.equal(L.first(5 | ICONS | B), 5 | ICONS, '5 days start on their own look');
+  assert.equal(L.first(5 | ICONS | B), tall5, '5 days bold too');
+  assert.equal(L.first(5 | ICONS), 5 | ICONS, '5 days regular start on their own look');
   assert.equal(L.fit(3 | ICONS, [pc, pc, pc], 66), 3 | ICONS);
   assert.equal(L.dayIconPx(pc, 3 | ICONS, 66), 13);
   assert.equal(L.fit(3 | ICONS | NO_WD | B, [pc], 66), 3 | ICONS | NO_WD | S, 'Weekdays off: 35 of 35');
@@ -203,10 +206,15 @@ test('Stack high and low: each high over its low under the icon at 5 days, besid
   // weekdays, 55 without the weekdays; 52 and 35 at 3 days, and without the icons.
   assert.deepEqual([5 | ICONS | S, 5 | ICONS | S | NO_WD, 5 | S, 5 | S | NO_WD].map(L.height), [72, 55, 52, 35]);
   assert.deepEqual([3 | ICONS | S, 3 | ICONS | S | NO_WD, 3 | S, 3 | S | NO_WD].map(L.height), [52, 35, 52, 35]);
-  assert.equal(L.height(5 | ICONS | S | L.LOOK.BOLD), 72, 'Bold values adds nothing');
+  // With Bold values and the icons it has no say: the icon beside each high over its low, in the 55 px
+  // Bold values counts (the owner, 12 Dec); without the icons it stacks them as without Bold.
+  assert.equal(L.height(5 | ICONS | S | L.LOOK.BOLD), 55, 'with Bold values and the icons, no say');
+  assert.equal(L.height(5 | S | L.LOOK.BOLD), 52, 'bold without the icons: its own');
   // 5 days: the weekday, the icon, the high, the low, each centred in the 40 px column.
   const warm = day({ hi: 18, bar: 3, lo: 18, icon: 17, iconSmall: 15, iconSmallest: 13 });   // 45|37
   const days = [warm, warm, warm, warm, warm];
+  assert.equal(L.fit(5 | ICONS | S | L.LOOK.BOLD, days, 40), 5 | ICONS | S | L.LOOK.BESIDE | gap(2),
+    'bold: beside the icon');
   assert.equal(L.fit(5 | ICONS | S, days, 40), 5 | ICONS | S);
   assert.deepEqual(L.rows(5 | ICONS | S), { wd: 2, icon: 19, hi: 39, lo: 56 });
   const x = L.x(warm, 5 | ICONS | S, 40, 40);

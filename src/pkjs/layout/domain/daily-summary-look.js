@@ -178,12 +178,25 @@
     }
 
     /**
+     * A screen's look as its height counts it (daily_look_own): with Bold values and the icons
+     * without its Stack high and low, which has no say there (each high is over its low beside the
+     * icon anyway, first, and in every look the fit takes); else as it is.
+     * @param {number} look LOOK bits.
+     * @returns {number}
+     */
+    function own(look) {
+        return (look & LOOK.BOLD) && (look & LOOK.ICONS) ? look & ~LOOK.STACKED & 0xFFFF : look;
+    }
+
+    /**
      * The band's height (daily_summary_h): the rows the look draws; with Bold values and the icons
-     * (a screen's setting) room for the icon beside its high over its low too.
+     * (a screen's setting) room for the icon beside its high over its low too, which that setting
+     * always draws, and for the high|low under the icon its fallbacks may take.
      * @param {number} look LOOK bits.
      * @returns {number}
      */
     function height(look) {
+        look = own(look);
         var h = lookH(look);
         if ((look & LOOK.BOLD) && (look & LOOK.ICONS)) { return Math.max(h, lookH(tall(look))); }
         return h;
@@ -401,15 +414,14 @@
 
     /**
      * The look a screen's setting draws while its days fit (daily_look_first): its own without the
-     * Bold; at 3 days with Bold values and the icons the icon beside its high over its low, every
-     * day (ADR 0015: as tall every day, nothing jumps), the 52 px (35 without the weekdays) the
-     * setting counts.
+     * Bold; with Bold values and the icons the icon beside its high over its low, every day, at 3
+     * days and at 5 (ADR 0015: as tall every day, nothing jumps; the owner, 12 Dec, for 5 days).
      * @param {number} look LOOK bits.
      * @returns {number}
      */
     function first(look) {
         var base = look & ~LOOK.BOLD & 0xFFFF;
-        if ((look & LOOK.BOLD) && (look & LOOK.ICONS) && days(look) === 3) { return tall(base); }
+        if ((look & LOOK.BOLD) && (look & LOOK.ICONS)) { return tall(base); }
         return base;
     }
 
@@ -421,20 +433,27 @@
      * of the icon beside its high over its low, the look without the icons, each high over its low
      * in the weekday's row (the weekdays dropped), and without the icons each high over its low.
      * When none fits, the last of them no taller, without a gap. Its STACKED (Stack high and low)
-     * stays in every look it tries; the fitted look keeps no BOLD.
+     * stays in every look it tries; with Bold values and the icons it has no say (own) and the fit
+     * takes only the looks with each high over its low, in the same order. The fitted look keeps no
+     * BOLD.
      * @param {number} look LOOK bits (its SMALL and gap dropped first).
      * @param {!Array<Object>} ws The days' widths. @param {number} cw The column's width.
      * @returns {number}
      */
     function fit(look, ws, cw) {
         look &= ~(LOOK.SMALL | LOOK.GAP) & 0xFFFF;
-        var h = height(look), base = look & ~LOOK.BOLD & 0xFFFF, bare = base & ~LOOK.ICONS & 0xFFFF, i;
+        var h = height(look);
+        // With Bold values and the icons every look keeps each high over its low (the owner, 12 Dec).
+        var stacks = Boolean(look & LOOK.BOLD) && Boolean(look & LOOK.ICONS);
+        look = own(look);
+        var base = look & ~LOOK.BOLD & 0xFFFF, bare = base & ~LOOK.ICONS & 0xFFFF, i;
         var tries = [first(look), tall(base), bare, base | LOOK.NO_WD | LOOK.STACKED, bare | LOOK.STACKED];
         var last = tries[0];
         for (i = 0; i < tries.length; i++) {
             // The icon beside its high over its low needs the icons, and is the first look already
-            // at 3 days with Bold values.
-            if ((i === 1 && (!(base & LOOK.ICONS) || tries[1] === tries[0])) || height(tries[i]) > h) {
+            // with Bold values.
+            if ((i === 1 && (!(base & LOOK.ICONS) || tries[1] === tries[0])) || height(tries[i]) > h
+                    || (stacks && !(tries[i] & LOOK.STACKED))) {
                 continue;
             }
             if (fits(ws, tries[i], cw)) { return withGap(tries[i], ws, cw); }
@@ -601,7 +620,7 @@
         GRAPH_TICKS: GRAPH_TICKS, PLOT_MIN: PLOT_MIN, DAY_S: DAY_S, NOON_S: NOON_S, CAP: CAP, INK_TOP: INK_TOP,
         GAP_SHIFT: GAP_SHIFT, GAP_MAX: GAP_MAX,
         days: days, side: side, gap: gap, iconGap: iconGap, gapped: gapped, iconPx: iconPx, half: half, wdH: wdH,
-        numH: numH, lookH: lookH, tall: tall, first: first, height: height, rows: rows, colW: colW,
+        numH: numH, lookH: lookH, tall: tall, own: own, first: first, height: height, rows: rows, colW: colW,
         iconWAt: iconWAt, numbersW: numbersW, needAt: needAt, blockW: blockW, digitsAt: digitsAt, hang: hang,
         alignedNeedAt: alignedNeedAt, alignsAt: alignsAt, dayIconPx: dayIconPx, need: need, fits: fits,
         withGap: withGap, fit: fit, columnNumberX: columnNumberX, x: x, past: past, column: column,

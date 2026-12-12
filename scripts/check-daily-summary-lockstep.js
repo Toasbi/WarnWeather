@@ -149,8 +149,10 @@ function lineOf(kind, a) {
       fail('fit ' + fit + ' of look ' + k + ': its gap costs a day its digits\' alignment');
     }
     ws.forEach((w, i) => checkDigits(w, fit, i * colW, colW));
-    if (look.days(k) === 3 && (k & L.BOLD) && (k & L.ICONS) && (fit & L.ICONS) && !(fit & L.STACKED)) {
-      fail('fit ' + fit + ' of look ' + k + ': 3 days bold on one line');
+    // Bold values with the icons: each high over its low in every look the fit takes, at 3 days and
+    // at 5, whatever Stack high and low says (the owner, 12 Dec).
+    if ((k & L.BOLD) && (k & L.ICONS) && !(fit & L.STACKED)) {
+      fail('fit ' + fit + ' of look ' + k + ': bold on one line');
     }
     // Stack high and low: every look the fit takes keeps each high over its low.
     if ((k & L.STACKED) && !(fit & L.STACKED)) { fail('fit ' + fit + ' of look ' + k + ': a stacked look on one line'); }

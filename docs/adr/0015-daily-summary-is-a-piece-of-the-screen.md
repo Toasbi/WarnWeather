@@ -142,7 +142,7 @@ over the screen editor. Beside a days graph of as many days it takes the graph's
   21 px, room for 3 days without their weekdays only, so Daily summary's chip takes the
   Calendar's place there (The settings). Those count the forecast graph at its full 3 rows, as
   the chip still does; what the user picks counts it at 2, which leaves 20 px more (Amendment,
-  2026-12-12).
+  2026-12-12: the forecast graph gets smaller to make room).
 - The fit check counts the look the screen sets (`daily_summary.h` `daily_wire_look`,
   `view-cycle.js` `dailyLookOf`): at 5 days 55 px with the icons and the weekdays, 35 without the
   icons, 38 without the weekdays, 18 with neither; at 3 days 38, 35, 21 and 18. With Bold values and
@@ -156,7 +156,7 @@ over the screen editor. Beside a days graph of as many days it takes the graph's
   bar 3 days fit regular (38 px) and not bold (52), and beside the 2-row calendar's 21 px 3 days
   without their weekdays fit regular, or bold without the icons. Those are the rooms with the
   forecast graph at its full 3 rows; for what the user picks it may be 2 rows, 20 px more
-  (Amendment, 2026-12-12).
+  (Amendment, 2026-12-12: the forecast graph gets smaller to make room).
 
 ### Its columns
 
@@ -427,7 +427,7 @@ pair stands under the icon, each number with the column's 40 px to itself, so no
 cramped: one line taller than the high|low, 72 px with the icons and the weekdays, which the common
 screen (60 px of room) has only without the weekdays (55) or the icons (52). There the switch is
 greyed out, "Too tall for the watch", until one of them is off or a row goes (until 2026-12-12: the
-forecast graph now gets smaller to make room, the amendment below). The icon beside the
+forecast graph now gets smaller to make room, the last amendment). The icon beside the
 pair, the look 5 days bold already fall back to (52 px), would fit with both, but it puts most
 icons a box smaller beside a two-digit pair in a 40 px column. At 3 days it is the look 3 days bold
 draw: the icon beside the pair, 52 px. Bold values print it in Gothic 24 Bold at the same heights.
@@ -440,15 +440,37 @@ holds the phone's reading of the bit, its looks, rows and fits to the watch's (i
 screen's days, icons, weekdays, Bold values and Stack high and low), and `scripts/check-fit-lockstep.js`
 lays every shape out with the 72 px band too.
 
+## Amendment, 2026-12-12: Bold values always stack, at 5 days too
+
+In the settings, Stack high and low read off at 3 days with Bold values and Weather icons, where
+every day already stands beside its icon with its high over its low; turning it on changed
+nothing. The owner: "the checkbox doesn't match watch on the screen". At 5 days bold, the watch
+did the same whenever a bold pair was too wide for its column (nearly always: 45|37 is 44 px of
+39), while the switch read off and "Too tall for the watch". The owner, 12 Dec: "lock stack on
+with bold at 5 days too".
+
+So with Bold values and Weather icons, every day's high is over its low beside the icon, at 3 days
+and at 5, whatever the days measure (`daily_look_first`): the one-digit weeks that printed 5|-5
+under the icon now stand as tall as the others, as 3 days have done since the start (nothing
+jumps). The screen's Stack high and low has no say there (`daily_look_own`): it counts no room
+for the icon over the pair (55 px with the weekdays, as before; a stored Stack with Bold values
+counted 72), and the fit takes only the looks with each high over its low, in the same order, so
+a week too wide beside its icons still drops the weekdays before the icons. The switch reads on
+and greyed out there, "Always on with Bold values and Weather icons.", and keeps the screen's own
+value for when Bold values or Weather icons go off. Without Bold values, or without the icons,
+Stack high and low works as above. No wire, persist or inbox change: the watch reads the same
+bits.
+
 ## Amendment, 2026-12-12: the forecast graph gets smaller to make room
 
 The owner, 12 Dec, of Stack high and low greyed out on the common screen: "When I stack it says too
 tall for the watch.. The forecast can't just get smaller?". It can, on the Pebble Time 2: the fit
 check counts a filling forecast graph (hourly or days, the top graph or the body) at 2 rows, 40 px,
 where it counted 3 (`view-cycle.js` `FIT_PX.fcFill`), so the screen leaves 20 px more for the
-rest. On the common screen that is 80 px, and 5 days stacked with their icons and weekdays (72 px)
-fit, the graph 48 px tall; with a second bar 67 px (5 days and 3 days bold fit, 5 days stacked
-don't), and beside the 2-row calendar 41 px (3 days with their weekdays, or 5 without them). A
+rest. On the common screen that is 80 px, and 5 days stacked under their icons with their weekdays
+(72 px, Bold values off: the amendment above) fit, the graph 48 px tall; with a second bar 67 px (5
+days fit, bold or not, and 3 days bold; 5 days stacked under the icons don't), and beside the 2-row
+calendar 41 px (3 days with their weekdays, or 5 without them). A
 graph sized in rows keeps 3 at least, its 2 rows still greyed out ("Too small for the high and low
 temperatures": at 2 rows the high shows alone, below), and the 144 px watches keep 3 rows for a
 filling one too: their high and low collide below that.
@@ -461,8 +483,9 @@ and in the settings page's pictures alike (`temp_axis_pad.h` SHORT GRAPHS; `prev
 
 - High and low On axis: the high alone where the low's ink would come closer than a clear row to
   the high's: without a stripe under the curve, below 52 px in Gothic 18 and 58 in Gothic 24
-  (Larger graph fonts). The high stays, the top of the scale. At 3 rows or more that happens only where the two touched: Gothic 24 over a
-  bottom stripe. A days graph puts them On graph, as before (ADR 0014).
+  (Larger graph fonts). The high stays, the top of the scale. At 3 rows or more that happens only
+  where the two touched: Gothic 24 over a bottom stripe. A days graph puts them On graph, as
+  before (ADR 0014).
 - The curve keeps 6 rows, or the whole plot where it has fewer: the room the high and low numbers
   ask for over and under it gives way evenly, so the curve never turns over.
 - High and low On graph: none where the plot is shorter than a number's cap.
