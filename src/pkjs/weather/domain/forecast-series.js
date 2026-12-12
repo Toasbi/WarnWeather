@@ -33,12 +33,39 @@ function permilleToByte(pm) {
 }
 
 /**
+ * The air's temperatures as exact as the provider gave them, laid over their whole-degree range:
+ * the coolest hour lands on its rounded value (TEMP_MIN), the warmest on its own (TEMP_MAX), and
+ * every hour between as far along as its exact value lies. The curve keeps the shape the forecast
+ * has between whole degrees (rounded, a narrow day's hours share a handful of rows: steps where the
+ * temperature glides), while the lowest and highest byte still name the labels' whole degrees,
+ * as the watch's grid lines and numbers read them (temp_grid.h). A flat series, or one with a
+ * value that is no number, keeps whole degrees.
+ * @param {number[]} exact °F, unrounded.
+ * @returns {number[]} °F: the lowest and the highest whole degrees, the rest between them.
+ */
+function overWholeRange(exact) {
+    var lo = Infinity, hi = -Infinity, i;
+    for (i = 0; i < exact.length; i += 1) {
+        if (typeof exact[i] !== 'number' || !isFinite(exact[i])) {
+            return exact.map(function (t) { return Math.round(t); });
+        }
+        if (exact[i] < lo) { lo = exact[i]; }
+        if (exact[i] > hi) { hi = exact[i]; }
+    }
+    var min = Math.round(lo), max = Math.round(hi);
+    return exact.map(function (t) {
+        // (t - lo) / (hi - lo) is exactly 0 and 1 at the ends: they land on whole degrees.
+        return hi > lo ? min + (max - min) * ((t - lo) / (hi - lo)) : Math.round(t);
+    });
+}
+
+/**
  * Scale a temperature series to 0..250 bytes across its own min..max — or, when a
  * band is supplied, across the union of that band and the series — and report the
  * band actually used (for the watch's hi/lo labels). Callers without a band get
  * today's behaviour unchanged; the band arm exists for the joint temp∪feels axis
  * (see applyForecastSeries).
- * @param {number[]} temps Whole-degree temperatures.
+ * @param {number[]} temps Temperatures, °F, their lowest and highest whole (overWholeRange).
  * @param {{min: number, max: number}} [band] Optional wider scaling band.
  * @returns {{bytes: number[], min: number, max: number}} Scaled bytes + used range.
  */
@@ -515,8 +542,8 @@ function applyForecastSeries(payload, settings, watchInfo) {
     // (emery), the shown styles' union (forecast-graphs/domain/graph-style-wire.js weatherSettings),
     // else the settings themselves.
     settings = graphStyleWire.weatherSettings(settings, watchInfo);
-    // THE one temp encode: getPayload ships whole-degree temps (TEMP_RAW_TREND,
-    // transient) and this is where they become wire bytes — with settings in
+    // THE one temp encode: getPayload ships the temps (TEMP_RAW_TREND, transient:
+    // exact, over whole-degree ends, overWholeRange) and this is where they become wire bytes — with settings in
     // hand. Joint temp∪feels∪dew axis: the curves only read as one graph if they
     // share one value space, so with a feels or dew line selected the temps
     // encode against the joint band (the lowest and highest value of the three,
@@ -713,6 +740,7 @@ module.exports = {
     needsPollen: needsPollen,
     permilleToByte: permilleToByte,
     tempTrendToBytes: tempTrendToBytes,
+    overWholeRange: overWholeRange,
     // The left axis's scale bake, for the tests.
     tempScaleRange: tempScaleRange,
     // Re-exported from line-style.js, which owns them now: theme/domain/preview-palette.js
