@@ -151,6 +151,23 @@
             ]
           },
           {
+            "id": "presets",
+            "title": "Presets",
+            "block": "presetsCard",
+            "showWhen": {
+              "env": "buildProfile",
+              "eq": "dev"
+            },
+            "items": [
+              {
+                "type": "hidden",
+                "messageKey": "presets",
+                "defaultValue": "",
+                "sticky": false
+              }
+            ]
+          },
+          {
             "id": "layout",
             "title": "Layout",
             "showWhen": {

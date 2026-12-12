@@ -90,6 +90,9 @@ const EXPECTED_KEYS = [
   // shared window and no mode key selecting between one, so sleepNightMode /
   // sleepNightStartHour / sleepNightEndHour / backlightDimMode are gone.
   'fetchIntervalMin','gpsCacheMin','sleepNightEnabled','sleepStartHour','sleepEndHour','fetch','warningsAck','featureTipsAck','locationMode','location',
+  // The saved presets' list (page/settings/presets-page.js): it rides a Save to the phone, which
+  // stores it apart from the settings (settings/adapter/presets-store.js).
+  'presets',
   'backlightDim','backlightDimStartHour','backlightDimEndHour','backlightDimColor',
   'temperatureUnits','aqiSource','aqiScale','windUnits','distanceUnits','feelsFormula','dayNightShading','healthMode','hrScale','secondaryLine','secondaryLineFill','secondaryLineStyle','windScale','pressureScale','thirdLine','thirdLineStyle','fourthLine','fourthLineStyle','fifthLine','fifthLineStyle','tempSlotDisplay',
   'windLineShow','gustLineShow','uvLineShow',
@@ -656,8 +659,8 @@ test('the Theme & night card sits between the screens\' cards and Time, and open
   assert.deepEqual(cards.slice(0, 1).map((c) => [c.block, c.beforePin]), [['featureTips', true]]);
   assert.deepEqual(wf.sections[0], { sheetOnly: true, sheetId: 'warningsAck',
     items: [{ type: 'hidden', messageKey: 'warningsAck', defaultValue: '' }] });
-  assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['screens', 'layout', 'screenSwitching'],
-    'the Screens card (Layout on aplite) and Screen switching above it');
+  assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['screens', 'presets', 'layout', 'screenSwitching'],
+    'the Screens card (Layout on aplite), a dev build\'s Presets and Screen switching above it');
   assert.equal(cards[nightIndex + 1].id, 'time', 'Time follows Theme & night');
   // The theme pickers moved here from General's top card; the location rows did not.
   assert.deepEqual(night.items.slice(0, 2).map((i) => i.messageKey), ['theme', 'theme']);

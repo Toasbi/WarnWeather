@@ -25,6 +25,7 @@ var SunCalc = require('suncalc');
 var claySettings = require('./settings/adapter/clay-settings.js');
 var clayMigrations = require('./settings/adapter/clay-migrations.js');
 var pageMessages = require('./settings/adapter/page-messages.js');
+var presetsStore = require('./settings/adapter/presets-store.js');
 var fixtureWeather = require('./weather/adapter/fixture-weather.js');
 var holidayMask = require('./calendar/domain/holiday-mask.js');
 var nagerSource = require('./calendar/adapter/nager-source.js');
@@ -250,7 +251,10 @@ Pebble.addEventListener('showConfiguration', function(e) {
         accountToken: newsAccountToken,
         // Raw cached `list` response (≤1h old at last refresh); the page
         // renders the news pill from this instead of fetching the list itself.
-        newsCache: newsCache.readBody() || ''
+        newsCache: newsCache.readBody() || '',
+        // The saved presets (presets-store.js), or null for none: the Watchface tab's Presets
+        // card (page/settings/presets-page.js) lists them. They come back with the Save.
+        presets: presetsStore.forPage()
     };
     // Logged, not just passed: false here silently OMITS the phone battery slot
     // item from all twelve slot dropdowns, and nothing on the page says why. This
@@ -285,7 +289,10 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // Android's Chromium WebView; the emulator has neither. The catalog's
         // needsPhoneBattery gate omits the phone-battery slot items wherever this is
         // false. Merged over the derived env by createConfig, so this stays a single key.
-        env: { phoneBattery: phoneBatteryEnv, plugins: pluginsEnv },
+        // The build's profile ('dev' or 'release', package.json) is a fact about the app: the
+        // Presets card shows on a dev build only (schema-gates.js PRESETS_WHEN), and a preset's
+        // text names the build that saved it.
+        env: { phoneBattery: phoneBatteryEnv, plugins: pluginsEnv, buildProfile: pkg.buildProfile || '' },
         userData: userData
     }));
     console.log('Showing clay: ' + JSON.stringify(claySettings.redactForLog(values)));
@@ -325,7 +332,9 @@ Pebble.addEventListener('webviewclosed', function(e) {
     // hydrates from an absent blob, so this response carries '' for every API key
     // the user did not retype — fill those from the parked copies (fill-only; a
     // typed key wins) or the session fetches on an empty key until the relaunch.
-    claySettings.save(claySettings.fillFromPreserved(settings.parseResponse(e.response)));
+    // The page's saved presets ride its Save: takeFrom stores them apart, so they never join the
+    // settings or reach the watch (presets-store.js).
+    claySettings.save(presetsStore.takeFrom(claySettings.fillFromPreserved(settings.parseResponse(e.response))));
     app.settings = claySettings.read();  // This reads from localStorage in sensible format
     if (claySettings.shouldReset(app.settings)) {
         // "Reset watchface" (gated behind its confirm toggle): wipe ALL phone-side
