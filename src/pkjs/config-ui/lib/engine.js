@@ -1486,7 +1486,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       var fn = PConf.blocks.get(sec.pinBlock);
       var ph = fn ? (fn(cx.S, cx.ENV, cx.USERDATA, { dialog: true, sheet: cx.openEdit, from: cx.editParent || null }) || '')
         : '';
-      if (ph) { pin = '<div class="' + pinClass(cx, 'dlg-pin') + '"><div class="pin-blk">' + ph + '</div></div>'; }
+      // sec.pinBare: the block is the picture alone, with no card around it (as tab.pinBare).
+      if (ph) {
+        pin = '<div class="' + pinClass(cx, 'dlg-pin') + '"><div class="pin-blk' + (sec.pinBare ? ' bare' : '') + '">' + ph
+          + '</div></div>';
+      }
     }
     // The title: the section's titleBy answer (a status bar's name), else its title.
     var title = sectionTitle(sec, cx) || 'Edit';

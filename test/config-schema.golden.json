@@ -382,6 +382,10 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDailyStack0"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName0",
                 "defaultValue": ""
               },
@@ -476,6 +480,10 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyBold1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyStack1"
               },
               {
                 "type": "hidden",
@@ -581,6 +589,10 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDailyStack2"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName2",
                 "defaultValue": ""
               },
@@ -605,6 +617,7 @@
             "id": "dailySummaryEdit",
             "title": "Daily summary",
             "pinBlock": "dailyPicture",
+            "pinBare": true,
             "items": [
               {
                 "type": "select",
@@ -688,6 +701,24 @@
                 "onChangeArgs": {
                   "key": "bold"
                 }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailyEditStack",
+                "uiOnly": true,
+                "label": "Stack high and low",
+                "defaultValue": false,
+                "hint": "Shows each day's high above its low instead of <b>21|14</b>.",
+                "disabledWhen": {
+                  "when": "dailyStackLocked"
+                },
+                "hintFrom": {
+                  "resolver": "dailyStackHint"
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "stack"
+                }
               }
             ]
           },
@@ -700,6 +731,7 @@
             "id": "screenGraphEdit",
             "title": "Forecast graph",
             "pinBlock": "screenGraphPicture",
+            "pinBare": true,
             "items": [
               {
                 "type": "segmented",

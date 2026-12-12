@@ -26,8 +26,6 @@ typedef GColor8 GColor;
 #define GColorWhite ((GColor){ .argb = 0xFF })
 typedef void *GFont;
 // The system fonts' keys, as the SDK's pebble_fonts.h defines them (daily_summary_layer.h).
-#define FONT_KEY_GOTHIC_18 "RESOURCE_ID_GOTHIC_18"
-#define FONT_KEY_GOTHIC_18_BOLD "RESOURCE_ID_GOTHIC_18_BOLD"
 #define FONT_KEY_GOTHIC_24 "RESOURCE_ID_GOTHIC_24"
 #define FONT_KEY_GOTHIC_24_BOLD "RESOURCE_ID_GOTHIC_24_BOLD"
 typedef struct GContext GContext;

@@ -176,6 +176,16 @@ test('a screen moved to the top gets the clock; one with no room for it stays, a
   const kept = JSON.stringify(T);
   assert.equal(SP.moveScreen(T, 1, 0, BASALT), 'Tall' + SP.NO_ROOM_FOR_CLOCK);
   assert.equal(JSON.stringify(T), kept, 'nothing moved');
+  // On the Pebble Time 2 the clock's room keeps the forecast graph its full 3 rows, as it always
+  // has: a 3-row calendar, two bars and a filling graph take the clock only with the graph 2 rows
+  // tall, a size the page never gives it by itself (docs/adr/0015, its 2026-12-12 amendment).
+  const cal3 = [b('strip'), b('cal', { rows: '3' }), b('fcbar'), b('radarbar'), b('fc', { size: 'fill' })];
+  assert.ok(M.fits(cal3, 1, 'emery') && M.fits(M.add(cal3, 'clock'), 0, 'emery')
+    && !M.fits(M.add(cal3, 'clock'), 0, 'emery', null, true), 'premise');
+  const E = withScreens(EMERY, [M.screensOf(fresh(EMERY), EMERY)[0], cal3], { viewName1: 'Tall' });
+  const keptE = JSON.stringify(E);
+  assert.equal(SP.moveScreen(E, 1, 0, EMERY), 'Tall' + SP.NO_ROOM_FOR_CLOCK);
+  assert.equal(JSON.stringify(E), keptE, 'nothing moved');
 });
 
 test('a move with nowhere to go changes nothing', () => {
@@ -183,6 +193,24 @@ test('a move with nowhere to go changes nothing', () => {
   const kept = JSON.stringify(S);
   [[1, 1], [0, 2], [-1, 0], [2, 0]].forEach(([from, to]) => assert.equal(SP.moveScreen(S, from, to, BASALT), ''));
   assert.equal(JSON.stringify(S), kept);
+});
+
+test('Daily summary\'s values move with their screen: its days, Weather icons, Weekdays, Bold values and Stack high '
+  + 'and low', () => {
+  const KEYS = ['viewDaily', 'viewDailyDays', 'viewDailyIcons', 'viewDailyWeekdays', 'viewDailyBold', 'viewDailyStack'];
+  const daily = (S, i) => KEYS.map((k) => S[k + i]);
+  const stacked = [b('strip'), b('clock'), b('daily', { days: '3', icons: true, wd: false, bold: true, stack: true }),
+    b('fc', { size: 'fill' })];
+  const S = withScreens(EMERY, [M.screensOf(fresh(EMERY), EMERY)[0], HEALTH, stacked]);
+  const own = daily(S, 2), passed = daily(S, 1);
+  assert.deepEqual(own.slice(1), ['3', true, false, true, true], 'premise: the third screen\'s own values');
+  assert.notEqual(passed[5], true, 'premise: the second screen\'s not stacked');
+  assert.equal(SP.moveScreen(S, 2, 1, EMERY), '');
+  assert.deepEqual(daily(S, 1), own, 'a place up, its values with it');
+  assert.deepEqual(daily(S, 2), passed, 'and the screen it passed a place down, with its own');
+  assert.equal(SP.moveScreen(S, 1, 2, EMERY), '');
+  assert.equal(SP.deleteScreen(S, 1, EMERY), true);
+  assert.deepEqual(daily(S, 1), own, 'the screen before it deleted: up a place');
 });
 
 test('a delete and an insert carry the names with their screens', () => {
@@ -407,8 +435,8 @@ test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its 
     b('fc', { size: 'fill' })]);
   // Daily summary above the clock (in the calendar's seat), over the graph (the Forecast bar at the
   // bottom: the owner's 5-day cards) or under it (the owner's 3-day cards); bold with 3 days, its
-  // icons and weekdays on.
-  const daily = (days) => b('daily', { days, icons: true, wd: true, bold: days === '3' });
+  // icons and weekdays on, its highs and lows side by side (Stack high and low off).
+  const daily = (days) => b('daily', { days, icons: true, wd: true, bold: days === '3', stack: false });
   assert.deepEqual(P.screenOf(P.byId('dayTop'), CAL.full), [b('strip'), daily('5'), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
   assert.deepEqual(P.screenOf(P.byId('days3Under'), ''), [b('strip'), b('clock'), b('fcbar'), b('fc', { size: 'fill' }), daily('3')]);
   assert.deepEqual(P.screenOf(P.byId('days3Top'), ''), [b('strip'), daily('3'), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
@@ -424,12 +452,13 @@ test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its 
   assert.equal(P.placeOf([b('strip'), b('daily', { days: '5' }), b('clock')]), '', 'a screen of your own');
   assert.equal(P.placeOf(null), '');
   // Every kind with every calendar it can have keeps the rules and fits on every watch that is
-  // offered it, as a flick screen and as the Default (Change layout on it).
+  // offered it, as a flick screen and as the Default (Change layout on it), its forecast graph at its
+  // full 3 rows: the page makes them by itself (docs/adr/0015, its 2026-12-12 amendment).
   [EMERY].concat(ONE_GRAPH).forEach((env) => P.offered(env).forEach((kind) => {
     (P.calendars(kind, env).length ? P.calendars(kind, env) : [['', '']]).forEach(([, cal]) => {
       const list = P.screenOf(kind, cal);
       assert.equal(M.problem(list), '', kind.id + cal + ' keeps the rules');
-      [0, 1].forEach((i) => assert.ok(M.fits(list, i, env.platform),
+      [0, 1].forEach((i) => assert.ok(M.fits(list, i, env.platform, null, true),
         kind.id + ' with ' + (cal || 'no') + ' calendar fits on ' + env.platform + ' as screen ' + i));
     });
   }));
@@ -438,7 +467,7 @@ test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its 
   ['top', 'over', 'under'].forEach((place) => ['3', '5'].forEach((days) => [true, false].forEach((bold) => {
     [true, false].forEach((wd) => {
       const list = P.dailyListOf(place, days, { bold, wd });
-      assert.ok(M.fits(list, 0, 'emery'), place + ' ' + days + (bold ? ' bold' : '') + (wd ? '' : ' no weekdays'));
+      assert.ok(M.fits(list, 0, 'emery', null, true), place + ' ' + days + (bold ? ' bold' : '') + (wd ? '' : ' no weekdays'));
     });
   })));
   // A screen read back: its calendar, and the graph it is a screen of (calendar and graph aside).
@@ -660,11 +689,12 @@ test('no card stores High and low On axis with Grid line values on the left: the
 test('adding a card with a graph of its own: its template graph stored with its values, named after its length', () => {
   const S = fresh(EMERY);
   assert.equal(SP.addChosen(S, EMERY, 'days5Over', ''), 1);
-  assert.deepEqual(M.screensOf(S, EMERY)[1], [b('strip'), b('clock'), b('daily', { days: '5', icons: true, wd: true, bold: false }),
+  assert.deepEqual(M.screensOf(S, EMERY)[1], [b('strip'), b('clock'),
+    b('daily', { days: '5', icons: true, wd: true, bold: false, stack: false }),
     b('fc', { size: 'fill', style: 't1', len: '120', ...SHOWN_5 }), b('fcbar')], 'Daily summary over the graph, the Forecast bar at the bottom');
   assert.equal(S.viewName1, '5-day forecast');
-  assert.deepEqual([S.viewDailyDays1, S.viewDailyIcons1, S.viewDailyWeekdays1, S.viewDailyBold1], ['5', true, true, false],
-    'Daily summary\'s own values for the screen');
+  assert.deepEqual([S.viewDailyDays1, S.viewDailyIcons1, S.viewDailyWeekdays1, S.viewDailyBold1, S.viewDailyStack1],
+    ['5', true, true, false, false], 'Daily summary\'s own values for the screen');
   const graph = GS.settingsFor(GSP.normalize(S), GS.MAX_STYLES);
   assert.deepEqual([graph.forecastHours, graph.rainBarColor], ['120', 'white']);
   assert.deepEqual(GD.ofScreen(S, 1), SHOWN_5, 'the display the screen\'s own (docs/adr/0017)');
@@ -765,10 +795,10 @@ test('Daily summary with its Weekdays off, or its Bold values off (the owner\'s,
     assert.deepEqual(c.graph.values, f.graph.values, id + ': the first card\'s Clean graph');
     assert.deepEqual(c.list, f.list.map((x) => (x.k === 'daily' ? Object.assign({}, x, off) : x)),
       id + ': the first card\'s screen, but for Daily summary\'s ' + Object.keys(off)[0]);
-    assert.equal(M.fits(c.list, 0, 'emery'), true, id + ' fits as the Default too');
+    assert.equal(M.fits(c.list, 0, 'emery', null, true), true, id + ' fits as the Default too');
   });
   assert.deepEqual(P.dailyListOf('under', '3', { wd: false }).find((x) => x.k === 'daily'),
-    b('daily', { days: '3', icons: true, wd: false, bold: true }), 'Daily summary\'s values over its days\'');
+    b('daily', { days: '3', icons: true, wd: false, bold: true, stack: false }), 'Daily summary\'s values over its days\'');
   // As the pictures draw them: with its Weekdays, the band names the days and the graph beside it
   // keeps its ticks alone; with them off, neither names them (the owner's, 11 Dec: "When weekdays are
   // disabled and it's sitting above/below the graph, then the weekdays of the graph should not be

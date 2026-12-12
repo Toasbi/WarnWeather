@@ -18,6 +18,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
 const days = require('../../../src/pkjs/forecast-graphs/domain/days-graph.js');
+const WT = require('../../../src/pkjs/page/layout/watch-text.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
 const BASALT = platform.computeEnv({ platform: 'basalt' });
@@ -143,6 +144,34 @@ test('the axis: a 7 px tick at each midnight, 5 px every 6 hours, and the whole 
   // The dialog's preview draws them the same, a frame unit a watch pixel, its axis 10 rows up.
   assert.deepEqual(weekdays(draw({})), weekdays(draw({}, { bare: true, bleed: false })));
   assert.deepEqual(ticks(draw({}), 84), t5);
+});
+
+test('with Bold values the weekdays print in Gothic 18 Bold, as the numbers do, each inside its day', () => {
+  const opts = { bare: true, axisY: 100, bleed: false, watch: WATCH };
+  /**
+   * The weekdays' font weights.
+   * @param {string} svg SVG markup.
+   * @returns {Array.<string>} Each label's font-weight.
+   */
+  const weights = (svg) => [.../<g class="days-labels"[^>]*>([\s\S]*?)<\/g>/.exec(svg)[1]
+    .matchAll(/font-weight="(\d+)"/g)].map((m) => m[1]);
+  assert.deepEqual(weights(draw({ statusBoldAll: false }, opts)), Array(5).fill('400'), 'Bold values off: the regular face');
+  [5, 3].forEach((n) => {
+    const over = { statusBoldAll: true, forecastHours: String(n * 24) };
+    assert.deepEqual(weights(draw(over, opts)), Array(n).fill('700'), n + ' days: the bold face');
+    // The dialog's preview prints them as the watch does.
+    assert.deepEqual(weights(draw(over)), Array(n).fill('700'), n + ' days, the dialog\'s preview');
+  });
+  // Every weekday the watch prints (strftime's %a: the app sets no locale, date_format.h) fits its
+  // day at 5 days in bold: a days graph has no axis strip, so its plot is the screen's 200 px.
+  const dayW = days.dayW(days.pitch(5, 200));
+  assert.equal(dayW, 40);
+  const names = [7, 8, 9, 10, 11, 12, 13].map((d) => FS.days(5, 'c', new Date(2026, 11, d, 12)).weekdays[0]);
+  assert.deepEqual(names, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']);
+  names.forEach((name) => assert.ok(WT.width(18, true, name) <= dayW, name + ' in Gothic 18 Bold fits a 40 px day'));
+  weekdays(draw({ statusBoldAll: true }, opts)).forEach(([name, x], d) => {
+    assert.ok(x >= d * dayW && x + WT.width(18, true, name) <= (d + 1) * dayW, name + ' inside its day');
+  });
 });
 
 test('outside a screen picture a days graph\'s frame is an hourly graph\'s height: its axis rises for the weekdays', () => {

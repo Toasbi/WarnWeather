@@ -280,7 +280,8 @@
      * A forecast screen with Daily summary (A SCREEN'S ROWS): above the clock ('top', in the
      * calendar's seat), over the graph ('over': between the clock and the graph, the Forecast bar
      * at the bottom) or under it ('under'), its Bold values on with 3 days and off with 5, its
-     * Weather icons and Weekdays on, but for the values a card turns off (CARD GRAPHS).
+     * Weather icons and Weekdays on and its Stack high and low off, but for the values a card
+     * turns off (CARD GRAPHS).
      * @param {string} place 'top' | 'over' | 'under'.
      * @param {string} days Its days: '3' | '5'.
      * @param {{wd: boolean, bold: boolean}} [own] Its Weekdays or Bold values, over its days' (a
@@ -288,8 +289,8 @@
      * @returns {Array<Object>} a new list
      */
     function dailyListOf(place, days, own) {
-        var daily = Object.assign({ k: 'daily', days: days === '3' ? '3' : '5', icons: true, wd: true, bold: days === '3' },
-            own || {});
+        var daily = Object.assign({ k: 'daily', days: days === '3' ? '3' : '5', icons: true, wd: true, bold: days === '3',
+            stack: false }, own || {});
         var fc = { k: 'fc', size: 'fill' };
         if (place === 'top') { return [{ k: 'strip' }, daily, { k: 'clock' }, { k: BAR_OF.fc }, fc]; }
         if (place === 'over') { return [{ k: 'strip' }, { k: 'clock' }, daily, fc, { k: BAR_OF.fc }]; }

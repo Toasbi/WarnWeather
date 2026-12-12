@@ -283,6 +283,20 @@ test('a pinned header lets go while a colour palette is open, on a tab and in a 
     .indexOf('<div class="pin dlg-pin loose"><div class="pin-blk">') !== -1, 'and in a dialog');
 });
 
+test('a dialog pinBare pins its block with no card around it, as a tab pinBare does', () => {
+  global.PConf.blocks.register('discBare', () => '<i>picture</i>');
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [] },
+    { sheetOnly: true, sheetId: 'bare', title: 'Bare', pinBlock: 'discBare', pinBare: true, items: [
+      { type: 'toggle', messageKey: 'b1', label: 'B1', defaultValue: false }] },
+    { sheetOnly: true, sheetId: 'carded', title: 'Carded', pinBlock: 'discBare', items: [
+      { type: 'toggle', messageKey: 'b2', label: 'B2', defaultValue: false }] }] }] };
+  const S = E.hydrate(schema, {});
+  assert.ok(E.renderEditModal(schema, cxFor(S, { openEdit: 'bare' }))
+    .indexOf('<div class="pin dlg-pin"><div class="pin-blk bare"><i>picture</i></div></div>') !== -1);
+  assert.ok(E.renderEditModal(schema, cxFor(S, { openEdit: 'carded' }))
+    .indexOf('<div class="pin dlg-pin"><div class="pin-blk"><i>picture</i></div></div>') !== -1, 'without it, its card');
+});
+
 test('a tab pinBlock pins without a switcher; one shown pane has none either', () => {
   global.PConf.blocks.register('discTabPin', () => '<b>tab preview</b>');
   const schema = { tabs: [{ id: 't', label: 'T', pinBlock: 'discTabPin', sections: [{ items: [{ type: 'toggle', messageKey: 'k', label: 'K' }] }] }] };

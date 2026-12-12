@@ -163,8 +163,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     // pictures in a row (Add a screen's roll, New graph's sheet) stand alike.
     var DAYS_LIFT = 10;
     // A days graph's weekdays (forecast_layer.c days_labels_draw): Gothic 18 whatever Larger graph
-    // fonts says, in chart.c's box under the axis row, its bottom on the strip's last row
-    // (BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H rows down).
+    // fonts says, bold with Bold values as the numbers (the owner's, 2026-12-12), in chart.c's box
+    // under the axis row, its bottom on the strip's last row (BOTTOM_VIEW_AXIS_H +
+    // BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H rows down).
     var DAYS_LABEL_CH = 18;
     var DAYS_LABEL_DY = 2;
     // The past colour a days graph draws the temperature before now in (forecast_layer.c:
@@ -605,6 +606,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // The Watchface tab's watch (opts.axisY) sets its own: the plot's height for the band
         // the graph takes on the watch's screen.
         var AXIS_Y = ((opts && opts.axisY) || 94) - (daysN && !(opts && opts.watch) ? DAYS_LIFT : 0);
+        // A picture of the Pebble Time 2's screen (opts.watch on emery) draws the watch's own
+        // stripe, a twelfth of the graph over its hour axis, 3 to 6 px (temp_axis_pad.h
+        // FORECAST_STRIPE_H), so a short graph's bands, and so its plot, are the watch's (SHORT
+        // GRAPHS).
+        if (opts && opts.watch && opts.watch.f) {
+            STRIPE_H = Math.min(6, Math.max(3, Math.floor(Math.round(AXIS_Y / opts.watch.u) / 12)))
+                * opts.watch.u;
+        }
         var stripeBand = bottomStripes
             ? bottomStripes * STRIPE_H + (bottomStripes - 1) * STRIPE_GAP + 1 : 0;
         // Top stripes get a band of their own ABOVE the plot (forecast_layer.c's top_band):
@@ -695,7 +704,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // units are emery's 200 px, so its columns are the watch's.
         var PX1 = watch || daysN ? FRAME_W : 197, PT = watch ? 0 : 4, PB = AXIS_Y - stripeBand;
         var PTL = PT + topBand;
-        var MT = topBand ? PTL : PT + 3;   // where a full-height metric value lands
+        // Where a full-height metric value lands: under a top stripe band its foot, in a picture
+        // of the Pebble Time 2's screen the plot's top row as on the watch (chart.c maps the full
+        // scale to it), so a short graph's curve keeps the watch's rows (SHORT GRAPHS); else 3
+        // units under the frame's top.
+        var MT = topBand || (watch && watch.f) ? PTL : PT + 3;
         var plotW = PX1 - PX0, plotH = PB - PTL;
         // A watch pixel in frame units: a screen picture's `u`, one unit in the other previews.
         var pxU = watch ? watch.u : 1;
@@ -743,6 +756,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var topMargin = curveInsetPrev, bottomMargin = curveInsetPrev;
         if (anchored.top && share > topMargin) { topMargin = share; }
         if (anchored.bottom && share > bottomMargin) { bottomMargin = share; }
+        // A short graph on the Pebble Time 2 (temp_axis_pad.h SHORT GRAPHS): where its plot, in
+        // watch rows between its stripe bands, is shorter than both margins and the curve's rows,
+        // the margins give up rows (shortMargins).
+        if (watch && watch.f) {
+            var mTop = Math.round(topMargin / watch.u), mBottom = Math.round(bottomMargin / watch.u);
+            var shortM = previewAxis.shortMargins(mTop, mBottom,
+                Math.round(PB / watch.u) - Math.round(PTL / watch.u));
+            if (shortM.top !== mTop || shortM.bottom !== mBottom) {
+                topMargin = shortM.top * watch.u;
+                bottomMargin = shortM.bottom * watch.u;
+            }
+        }
         var ytop = MT + topMargin, ybot = PB - bottomMargin;
         // The rows a temperature-axis value is held inside (temp_axis_pad.h temp_axis_rows):
         // the plot's content rows, from where a full-height metric value lands (MT: under a
@@ -882,11 +907,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * days-graph.js mark), in watch pixels in every preview: a big tick (7 px) on each new
          * day's first step and a small one (5 px) every 6 hours between, none on step 0, a pixel
          * wide from the axis row down in the furniture's colours (FUR); under them each whole
-         * day's weekday (days-graph.js whole), Gothic 18, centred in its day (days_labels_draw).
+         * day's weekday (days-graph.js whole), Gothic 18, in its bold face with Bold values
+         * (forecast-axis.js numbersBold: drawn in the watch's font in every preview), centred in
+         * its day (days_labels_draw).
          * @returns {string} SVG markup.
          */
         function drawDaysAxis() {
             var u = pxU, ticks = '', labels = '', prevDay = -1;
+            var bold = forecastAxis.numbersBold(state, env);
             var top = Math.round(AXIS_Y / u) + DAYS_LABEL_DY;
             for (var i = 0; i < n; i += 1) {
                 var at = startHour + i * stepH, day = Math.floor(at / 24);
@@ -899,7 +927,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var w = Math.round(plotW / u), dayW = daysGraph.dayW(daysSpan.pitch), x0 = Math.round(PX0 / u);
             var named = !(opts && opts.ticksOnly);
             for (var d = 0; named && daysGraph.whole(d, daysSpan.pitch, w) && sample.weekdays[d]; d += 1) {
-                labels += WT.inBox(DAYS_LABEL_CH, false, { x: x0 + d * dayW, y: top, w: dayW }, 'center', ink.fg,
+                labels += WT.inBox(DAYS_LABEL_CH, bold, { x: x0 + d * dayW, y: top, w: dayW }, 'center', ink.fg,
                     sample.weekdays[d]);
             }
             return ticks + (labels ? '<g class="days-labels" transform="scale(' + u + ')">' + labels + '</g>' : '');
@@ -1420,6 +1448,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 }
             });
             if (!hi) { return ''; }
+            // A short graph on the Pebble Time 2 whose plot has no rows for a number's ink shows
+            // none (numbersFit: temp_axis_pad.h SHORT GRAPHS).
+            if (watch && watch.f && !previewAxis.numbersFit(Math.round(PTL / watch.u), Math.round(PB / watch.u), labelCh)) {
+                return '';
+            }
             var area = numbersArea(PX0, PX1, PTL, PB, labelScale);
             // A screen picture's band (opts.watch) prints them as the watch does: the bare number
             // in its label font, its width the glyphs' advances.
@@ -1679,17 +1712,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             // As the watch draws them (forecast_layer.c draw_left_axis): the bare numbers in the
             // label font, right-aligned in the strip, the hi one's box 3 rows over the band (on
             // emery its ink on row 7 whatever the font), the lo one's 2 rows over the zero row,
-            // each moved in to its curve's extreme where there is room (temp_labels_align).
+            // each moved in to its curve's extreme where there is room (temp_labels_align). On
+            // emery the lo one is left out where its ink would touch the hi one's (loLabelShown:
+            // temp_axis_pad.h SHORT GRAPHS).
             var u = watch.u, hiTop = watch.f ? 7 - (labelCh / 2 - 2) : -3;
             var loTop = Math.round(PB / u) - labelCh - 2;
             var bases = stylesFrozen ? { hi: (hiTop + labelCh) * u, lo: (loTop + labelCh) * u }
                 : alignLabels((hiTop + labelCh) * u, (loTop + labelCh) * u, yT(tLabelMax), yT(tLabelMin),
                     topBand ? -Infinity : MT + curveInsetPrev, PB - curveInsetPrev, labelScale);
+            var hiBox = Math.round(bases.hi / u) - labelCh, loBox = Math.round(bases.lo / u) - labelCh;
             e += '<g transform="scale(' + u + ')">'
-                + WT.inBox(labelCh, labelBold, { x: watch.pad, y: Math.round(bases.hi / u) - labelCh, w: stripW },
-                    'right', ink.fg, String(tLabelMax))
-                + WT.inBox(labelCh, labelBold, { x: watch.pad, y: Math.round(bases.lo / u) - labelCh, w: stripW },
-                    'right', ink.fg, String(tLabelMin))
+                + WT.inBox(labelCh, labelBold, { x: watch.pad, y: hiBox, w: stripW }, 'right', ink.fg, String(tLabelMax))
+                + (!watch.f || previewAxis.loLabelShown(hiBox, loBox, labelCh)
+                    ? WT.inBox(labelCh, labelBold, { x: watch.pad, y: loBox, w: stripW }, 'right', ink.fg, String(tLabelMin))
+                    : '')
                 + '</g>';
         } else if (axisOn) {
             var labels = stylesFrozen ? { hi: PT + 11, lo: PB - 1 }

@@ -31,10 +31,10 @@ void view_spec_apply_ext(ViewSpec *s, uint16_t ext);
 // emery: Daily summary on a configured view (unpack + apply_ext, before view_spec_resolve) at
 // CLAY_DAILY_SUMMARY's place for its screen (daily_summary.h THE SETTING: 0 none, else 1 + how
 // many of the view's bands, in the order it stacks them, the body last, stand above it), in
-// `look` (daily_summary.h DailyLook: the setting's days, icons, weekdays and Bold values). Fixed
-// as the walk slot it stands before (ViewSpec.daily), so a data fold that drops a band keeps it
-// between the same neighbours. A view that shows it renders STACK_ORDER[order] literally
-// (ViewSpec.stacked). Place 0 clears it.
+// `look` (daily_summary.h DailyLook: the setting's days, icons, weekdays, Bold values and Stack
+// high and low). Fixed as the walk slot it stands before (ViewSpec.daily), so a data fold that
+// drops a band keeps it between the same neighbours. A view that shows it renders
+// STACK_ORDER[order] literally (ViewSpec.stacked). Place 0 clears it.
 void view_spec_place_daily(ViewSpec *s, uint8_t place, uint16_t look);
 
 // emery: how Daily summary meets a forecast graph beside it in the view's stack

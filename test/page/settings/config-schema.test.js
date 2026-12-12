@@ -141,7 +141,7 @@ const EXPECTED_KEYS = [
   // layout/domain/daily-summary.js).
   'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
   'viewDailyIcons0','viewDailyIcons1','viewDailyIcons2','viewDailyWeekdays0','viewDailyWeekdays1','viewDailyWeekdays2',
-  'viewDailyBold0','viewDailyBold1','viewDailyBold2',
+  'viewDailyBold0','viewDailyBold1','viewDailyBold2','viewDailyStack0','viewDailyStack1','viewDailyStack2',
   // The screens' names (3.0): page-only, never compiled or sent (screens.js nameOf).
   'viewName0','viewName1','viewName2',
   // The status bars' names (3.0): page-only too (screens.js barName).
@@ -1634,30 +1634,39 @@ test('forecastHours: no row of its own (docs/adr/0016); the length each graph st
 });
 
 // Daily summary's editor (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): a
-// dialog over the screen editor with the screen's Days, Weather icons, Weekdays and Bold values,
-// page-only rows the editor sets from the screen's row; no card of its own on the Watchface tab.
-test('Daily summary: its editor over the screen editor, Days, Weather icons, Weekdays and Bold values, page-only, emery only', () => {
+// dialog over the screen editor with the screen's Days, Weather icons, Weekdays, Bold values and
+// Stack high and low, page-only rows the editor sets from the screen's row; no card of its own on
+// the Watchface tab.
+test('Daily summary: its editor over the screen editor, Days, Weather icons, Weekdays, Bold values and Stack high and low, page-only, emery only', () => {
   const sections = schema.tabs.find((t) => t.id === 'watchface').sections;
   assert.equal(sections.findIndex((s) => s.id === 'dailySummary'), -1, 'no card on the Watchface tab');
   const dlg = sections.find((s) => s.sheetId === 'dailySummaryEdit');
   assert.ok(dlg && dlg.sheetOnly, 'a dialog');
   assert.equal(dlg.title, 'Daily summary');
   assert.equal(dlg.pinBlock, 'dailyPicture', 'the screen\'s picture pinned on top');
+  assert.equal(dlg.pinBare, true, 'the picture alone, no card around it, as in the graph\'s sheet');
   assert.deepEqual(dlg.items.map((it) => [it.type, it.label, it.uiOnly]),
     [['select', 'Days', true], ['toggle', 'Weather icons', true], ['toggle', 'Weekdays', true],
-      ['toggle', 'Bold values', true]]);
+      ['toggle', 'Bold values', true], ['toggle', 'Stack high and low', true]]);
   dlg.items.forEach((it) => assert.equal(it.onChange, 'dailyPicked', it.messageKey));
-  assert.deepEqual(dlg.items.map((it) => it.onChangeArgs.key), ['days', 'icons', 'wd', 'bold']);
-  dlg.items.slice(1).forEach((it) => {
+  assert.deepEqual(dlg.items.map((it) => it.onChangeArgs.key), ['days', 'icons', 'wd', 'bold', 'stack']);
+  // Stack high and low: off until the screen turns it on, its hint what the watch shows, in bold.
+  const stack = dlg.items[4];
+  assert.equal(stack.defaultValue, false);
+  assert.equal(stack.hint, 'Shows each day\'s high above its low instead of <b>21|14</b>.');
+  // Greyed out too where the watch stacks them anyway (3 days, Bold values and Weather icons), saying so.
+  assert.deepEqual(stack.hintFrom, { resolver: 'dailyStackHint' });
+  assert.deepEqual(stack.disabledWhen, { when: 'dailyStackLocked' });
+  dlg.items.slice(1, 4).forEach((it) => {
     assert.deepEqual(it.disabledWhen, { when: 'dailyNoRoom', args: { key: it.onChangeArgs.key } }, it.messageKey);
   });
   const visible = (p) => showWhen.isVisible(dlg, { env: platform.computeEnv(p ? { platform: p } : null) });
   assert.equal(visible('emery'), true, 'shown on emery');
   ['basalt', 'diorite', 'flint', 'chalk', 'aplite', null].forEach((p) => assert.equal(visible(p), false, String(p)));
-  // Each screen's Weather icons, Weekdays and Bold values are stored with no default: absent,
-  // Weekdays reads on, Weather icons the first builds' one for every screen, which stays a stored
-  // key, and Bold values the Bold values switch.
-  [0, 1, 2].forEach((i) => ['viewDailyIcons', 'viewDailyWeekdays', 'viewDailyBold'].forEach((stem) => {
+  // Each screen's Weather icons, Weekdays, Bold values and Stack high and low are stored with no
+  // default: absent, Weekdays reads on, Weather icons the first builds' one for every screen, which
+  // stays a stored key, Bold values the Bold values switch and Stack high and low off.
+  [0, 1, 2].forEach((i) => ['viewDailyIcons', 'viewDailyWeekdays', 'viewDailyBold', 'viewDailyStack'].forEach((stem) => {
     const it = byKey(stem + i);
     assert.equal(it.type, 'hidden', stem + i);
     assert.equal('defaultValue' in it, false, stem + i + ': no default');
@@ -1680,6 +1689,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   assert.equal(sections.filter((sec) => sec.sheetId === 'screenGraphEdit').length, 1);
   assert.equal(dlg.title, 'Forecast graph');
   assert.equal(dlg.pinBlock, 'screenGraphPicture', 'the screen\'s picture pinned on top');
+  assert.equal(dlg.pinBare, true, 'the picture alone, no card around it (the owner, 11 Dec: "remove the card")');
   assert.deepEqual(dlg.showWhen, { env: 'graphStyles' }, 'the Pebble Time 2 only, failing closed');
   assert.deepEqual(dlg.items.map((it) => [it.type, it.label || it.text, it.messageKey, Boolean(it.uiOnly), Boolean(it.more)]), [
     ['segmented', 'High and low', 'screenGraphHighLow', true, false],

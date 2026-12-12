@@ -3,8 +3,10 @@
 // test/c/fit_lockstep_dump.c prints — each custom shape laid out by src/c/windows/layout.c
 // in one data state — and checks src/pkjs/layout/domain/view-cycle.js agrees on every one:
 //   N <need>  stackNeed of the phone-resolved view (resolveForFit) equals the watch's height;
-//   F <0|1>   a fill band: the phone's verdict (need <= avail) equals whether the watch's fill
-//             band kept its floor;
+//   F <0|1> <0|1>  a fill band: the phone's verdict (need <= avail) equals whether the watch's
+//             fill band kept its floor (2 rows; the forecast graph 3 on the 144 px watches, 2 on
+//             emery), and its verdict with the forecast graph at its full 3 rows (stackNeed's
+//             fullGraph, the choices the page makes by itself) whether the fill kept those;
 //   C <need>  the watch reached the floor: the phone never budgets less than it placed.
 //   R ...     every band where the watch placed it equals page/layout/watch-layout.js stackLayout's band,
 //             which the settings page draws its pictures of the watch on (the clock's ink as
@@ -56,7 +58,15 @@ for (const line of lines) {
     const value = Number(f[8]);
     const n = vc.stackNeed(spec, family);
     got = 'stackNeed ' + n.need + ' of ' + n.avail;
-    if (kind === 'N') { ok = n.need === value; } else if (kind === 'F') { ok = (n.need <= n.avail) === (value === 1); } else { ok = n.need >= value; }
+    if (kind === 'N') {
+      ok = n.need === value;
+    } else if (kind === 'F') {
+      const full = vc.stackNeed(spec, family, true);
+      got += ', ' + full.need + ' with the full graph';
+      ok = (n.need <= n.avail) === (value === 1) && (full.need <= full.avail) === (f[9] === '1');
+    } else {
+      ok = n.need >= value;
+    }
   }
   if (!ok) {
     if (bad < 15) { console.log('MISMATCH ' + line + ' → ' + got + ' ' + JSON.stringify(spec)); }

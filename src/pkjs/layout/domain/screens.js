@@ -12,8 +12,8 @@
 // docs/adr/0016, and its graph display, the graph's own keys forecastAxisNumbers, gridLines,
 // gridValues and dayNightShading, each absent where the screen has none of its own: view-cycle.js
 // GRAPH_DISPLAY, docs/adr/0017), and on a Pebble Time 2 Daily summary
-// ('daily', days '3' | '5', and its Weather icons, Weekdays and Bold values, icons, wd and bold,
-// booleans: layout/domain/daily-summary.js). Its rules:
+// ('daily', days '3' | '5', and its Weather icons, Weekdays, Bold values and Stack high and low,
+// icons, wd, bold and stack, booleans: layout/domain/daily-summary.js). Its rules:
 //   - The Watch bar is always first. The Default screen keeps its Clock (the page offers no ✕
 //     there; the compiler and the watch keep it whatever the keys say).
 //   - At most two status bars, each kind once. Each graph kind once, at most two graphs.
@@ -21,8 +21,10 @@
 //     stand after it. Only one row sits in the top seat: the Calendar, or a graph that is not
 //     the bottom graph.
 //   - One fill per screen: a filling upper graph gives way to a filling bottom graph, and
-//     setting a graph to Fill turns a filling other into 3 rows. The forecast never takes 2
-//     rows (its high and low collide; the watch clamps it to 3).
+//     setting a graph to Fill turns a filling other into 3 rows. The forecast is never sized 2
+//     rows (its high and low collide; the watch clamps it to 3). On the Pebble Time 2 a filling
+//     one may still end up 2 rows tall, for what the user picks: it draws cleanly there
+//     (docs/adr/0015, its 2026-12-12 amendment).
 //   - Daily summary is a row of its own, as a status bar is: it moves anywhere under the Watch
 //     bar, between any two rows, over or under a graph too (docs/adr/0015). Right over or under
 //     the forecast graph the watch joins the two.
@@ -422,12 +424,12 @@
 
   /**
    * Set a row's option: a calendar's rows, a graph's size, the forecast graph's Forecast length,
-   * Daily summary's days, Weather icons, Weekdays or Bold values. Setting a graph to Fill turns a
-   * filling other into 3 rows.
+   * Daily summary's days, Weather icons, Weekdays, Bold values or Stack high and low. Setting a
+   * graph to Fill turns a filling other into 3 rows.
    * @param {Array<Object>} list A screen (not changed).
    * @param {number} j The row's index.
-   * @param {string} key 'rows' | 'size' | 'len' | 'days' | 'icons' | 'wd' | 'bold', or a key of the
-   *   forecast graph's display (view-cycle.js GRAPH_DISPLAY)
+   * @param {string} key 'rows' | 'size' | 'len' | 'days' | 'icons' | 'wd' | 'bold' | 'stack', or a
+   *   key of the forecast graph's display (view-cycle.js GRAPH_DISPLAY)
    * @param {(string|boolean)} value Its new value.
    * @returns {Array<Object>} the new screen
    */
@@ -467,8 +469,8 @@
    * view-cycle.js GRAPH_DISPLAY); Daily summary's
    * place viewDaily, how many rows
    * under the Watch bar stand above it ('none' without it), its days viewDailyDays, and its
-   * Weather icons, Weekdays and Bold values, viewDailyIcons, viewDailyWeekdays and viewDailyBold,
-   * where its block has them.
+   * Weather icons, Weekdays, Bold values and Stack high and low, viewDailyIcons, viewDailyWeekdays,
+   * viewDailyBold and viewDailyStack, where its block has them.
    * viewAlign is left as stored: the list has no Position.
    * @param {Array<Object>} list A screen.
    * @param {number} i View slot (0 = Default, 1-2 = flicks).
@@ -501,6 +503,7 @@
       if (typeof list[at].icons === 'boolean') { keys[VC.DAILY_KEYS.icons + i] = list[at].icons; }
       if (typeof list[at].wd === 'boolean') { keys[VC.DAILY_KEYS.weekdays + i] = list[at].wd; }
       if (typeof list[at].bold === 'boolean') { keys[VC.DAILY_KEYS.bold + i] = list[at].bold; }
+      if (typeof list[at].stack === 'boolean') { keys[VC.DAILY_KEYS.stack + i] = list[at].stack; }
     }
     list.forEach(function (b) {
       var K = KINDS[b.k];
@@ -534,7 +537,7 @@
    * view-cycle.js styleCode; none for the first style), its own Forecast length (graphLength,
    * none where the screen has none) and graph display (graphDisplay, by the graph's keys), Daily
    * summary in its slot (view-cycle.js dailySeq) with its
-   * days, Weather icons, Weekdays and Bold values.
+   * days, Weather icons, Weekdays, Bold values and Stack high and low.
    * @param {?Object} s A compiled view (null: a screen with nothing on it).
    * @param {boolean} stripOn Whether a null view's screen keeps its Watch bar.
    * @returns {Array<Object>} the screen
@@ -559,7 +562,7 @@
       var look = VC.dailyLook(s);
       bands.D = { k: 'daily', days: (look & VC.DAILY_LOOK_DAYS) === 3 ? '3' : '5',
                   icons: Boolean(look & VC.DAILY_LOOK_ICONS), wd: !(look & VC.DAILY_LOOK_NO_WD),
-                  bold: Boolean(look & VC.DAILY_LOOK_BOLD) };
+                  bold: Boolean(look & VC.DAILY_LOOK_BOLD), stack: Boolean(look & VC.DAILY_LOOK_STACKED) };
     }
     var out = s.stripOff ? [] : [{ k: 'strip' }];
     VC.dailySeq(order, s.daily || 0).split('').forEach(function (ch) {
@@ -614,16 +617,35 @@
   /**
    * Does a screen fit the watch it is edited for, in every data state (view-cycle.js
    * stackFits: the Radar bar kept without radar data, the radar graph folded)? On a Pebble Time
-   * 2, Daily summary at the height its days, Weather icons, Weekdays and Bold values give it.
+   * 2, Daily summary at the height its days, Weather icons, Weekdays, Bold values and Stack high
+   * and low give it, and a filling forecast graph down to 2 rows, or with `fullGraph` at its full
+   * 3, the room the choices the page makes by itself keep (docs/adr/0015, its 2026-12-12
+   * amendment).
    * @param {Array<Object>} list A screen.
    * @param {number} i Its view slot.
    * @param {string} family Platform name ('emery', another, or '' for both screen sizes).
-   * @param {?Object} [S] Settings: Daily summary's Weather icons, Weekdays and Bold values where
-   *   its block has none (stored for the screen, else the first builds' icons for every screen and
-   *   the Bold values switch; omitted: on, on and off).
+   * @param {?Object} [S] Settings: Daily summary's Weather icons, Weekdays, Bold values and Stack
+   *   high and low where its block has none (stored for the screen, else the first builds' icons
+   *   for every screen and the Bold values switch; omitted: on, on, off and off).
+   * @param {boolean} [fullGraph] A filling forecast graph keeps its full 3 rows.
    * @returns {boolean}
    */
-  function fits(list, i, family, S) {
+  function fits(list, i, family, S, fullGraph) {
+    return overBy(list, i, family, S, fullGraph) <= 0;
+  }
+
+  /**
+   * How many pixels a screen is too tall for the watch it is edited for, as fits counts them (its
+   * tallest miss: view-cycle.js stackFits' over), 0 where it fits: what Daily summary's editor and
+   * the Forecast length picker weigh a pick by (screens-page.js noTaller).
+   * @param {Array<Object>} list A screen.
+   * @param {number} i Its view slot.
+   * @param {string} family Platform name ('emery', another, or '' for both screen sizes).
+   * @param {?Object} [S] Settings, as fits reads them.
+   * @param {boolean} [fullGraph] A filling forecast graph keeps its full 3 rows.
+   * @returns {number}
+   */
+  function overBy(list, i, family, S, fullGraph) {
     // This one view as slot i of a custom layout, as the screens show it (every seat kind on;
     // the slots before it read defaults; a bar 4 to 6 the list holds as made).
     var W = compileKeys(list, i);
@@ -631,12 +653,12 @@
     W.layoutPreset = 'custom';
     VC.EXTRA_BARS.forEach(function (b) { W[b.prefix + 'Made'] = true; });
     if (S) {
-      [VC.DAILY_KEYS.icons + i, VC.DAILY_KEYS.weekdays + i, VC.DAILY_KEYS.bold + i, VC.DAILY_KEYS.oldIcons,
-        VC.BOLD_VALUES_KEY].forEach(function (key) {
+      [VC.DAILY_KEYS.icons + i, VC.DAILY_KEYS.weekdays + i, VC.DAILY_KEYS.bold + i, VC.DAILY_KEYS.stack + i,
+        VC.DAILY_KEYS.oldIcons, VC.BOLD_VALUES_KEY].forEach(function (key) {
         if (!(key in W)) { W[key] = S[key]; }
       });
     }
-    return VC.stackFits(VC.screensCycle(W, family === 'emery' ? FIT_EMERY : null)[i], family).fits;
+    return VC.stackFits(VC.screensCycle(W, family === 'emery' ? FIT_EMERY : null)[i], family, fullGraph).over;
   }
 
   /**
@@ -894,6 +916,7 @@
     screensOf: screensOf,
     placesWhere: placesWhere,
     fits: fits,
+    overBy: overBy,
     deriveModes: deriveModes,
     MAX_BARS: MAX_BARS,
     yourBars: yourBars,

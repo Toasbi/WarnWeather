@@ -283,7 +283,7 @@ static void platform_keys(void) {
     expect("graph_options.bare_bool.large_font", c.large_graph_font, 1);
     expect("graph_options.bare_bool.axis", c.forecast_axis, 0);
     // Daily summary (docs/adr/0015): 4 bits a screen, and each screen's Weather icons off,
-    // Weekdays off and Bold values on, as sent.
+    // Weekdays off, Bold values on and Stack high and low on, as sent.
     put_core(&d);
     put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x40A03);
     config_parse_wire(&d, &c);
@@ -292,11 +292,16 @@ static void platform_keys(void) {
     put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x2C0A03);
     config_parse_wire(&d, &c);
     expect("daily_summary.bold", c.daily_summary, 0x2C0A03);
+    // Stack high and low on screens 0 and 2 (bits 22 and 24).
+    put_core(&d);
+    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x16C0A03);
+    config_parse_wire(&d, &c);
+    expect("daily_summary.stacked", c.daily_summary, 0x16C0A03);
     // The first builds' bit 12 and the bits past the screens' are dropped.
     put_core(&d);
-    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x7FF005);
+    put_int(&d, MESSAGE_KEY_CLAY_DAILY_SUMMARY, 0x7FFFF005);
     config_parse_wire(&d, &c);
-    expect("daily_summary.only_its_bits", c.daily_summary, 0x3FE005);
+    expect("daily_summary.only_its_bits", c.daily_summary, 0x1FFE005);
     put_core(&d);
     config_parse_wire(&d, &c);
     expect("daily_summary.older_phone", c.daily_summary, 0);

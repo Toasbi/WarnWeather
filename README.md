@@ -31,7 +31,7 @@ Features marked * depend on your watch model.
 - 12, 24 or 66 hours ahead, or 3 or 5 days*, with day/night shading
 - Fully customizable lines and colors*
 - Grid lines for the temperature*
-- Daily summary: each day's weather and high and low, lined up with the graph*
+- Daily summary: each day's weather and high and low, side by side or stacked, lined up with the graph*
 - Weather from Open-Meteo (with the model you pick), Met.no, Bright Sky (DWD), OpenWeatherMap, Tomorrow.io, Weather Underground or Yandex Weather
 - Pollen across Europe
 

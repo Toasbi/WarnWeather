@@ -66,6 +66,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var LEGEND = (typeof require !== 'undefined') ? require('./screen-legend.js') : window.ScreenLegend;
     // A picture's ground (Add a screen's roll, for a picture drawn a moment later).
     var SF = (typeof require !== 'undefined') ? require('./screen-frame.js') : window.ScreenFrame;
+    // Daily summary's look as the watch lays it out (whether it stacks each high over its low).
+    var DSL = (typeof require !== 'undefined') ? require('../../layout/domain/daily-summary-look.js')
+        : window.DailySummaryLook;
     // The page's one escape helper (config-ui/lib/html.js, concatenated ahead of every app file).
     var html = (typeof require !== 'undefined') ? require('../../config-ui/lib/html.js') : PConf.html;
     // The page's history entries, one per layer open: the phone's Back closes the editor's top one.
@@ -81,11 +84,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // The per-view keys a screen owns (custom-layout-schema.js customViewItems): a moved, deleted
     // or restored screen takes all of them along, its graph style (viewStyle), its Forecast length
     // (viewLength), its graph display (viewHighLow, viewGridLines, viewGridValues, viewShading:
-    // view-cycle.js GRAPH_DISPLAY), Daily summary's place, days, Weather icons, Weekdays and Bold
-    // values (viewDaily, viewDailyDays, viewDailyIcons, viewDailyWeekdays, viewDailyBold) and name too.
+    // view-cycle.js GRAPH_DISPLAY), Daily summary's place, days, Weather icons, Weekdays, Bold
+    // values and Stack high and low (viewDaily, viewDailyDays, viewDailyIcons, viewDailyWeekdays,
+    // viewDailyBold, viewDailyStack) and name too.
     var VIEW_STEMS = ['Top', 'Body', 'Upper', 'Lower', 'Order', 'TopSize', 'BodySize', 'Align', 'ClockOff', 'StripOff',
         'Style', 'Length', 'HighLow', 'GridLines', 'GridValues', 'Shading', 'Daily', 'DailyDays', 'DailyIcons',
-        'DailyWeekdays', 'DailyBold', 'Name'];
+        'DailyWeekdays', 'DailyBold', 'DailyStack', 'Name'];
     var TOO_TALL = 'Too tall for the watch. Remove a row or make a graph smaller.';
     var NOTHING_YET = 'Nothing on this screen yet, so the watch skips it.';
     var RADAR_OFF = 'The rain radar is off.';
@@ -114,10 +118,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var SCREEN_SIZE = 'screenRowSize';
     // Daily summary's editor (custom-layout-schema.js dailySection: a dialog over the screen
     // editor, its screen's picture pinned on top) and its page-only rows: the days, Weather icons,
-    // Weekdays and Bold values of the screen in ED.i, which its Edit sets before it opens
-    // (openDaily).
+    // Weekdays, Bold values and Stack high and low of the screen in ED.i, which its Edit sets before
+    // it opens (openDaily).
     var DAILY_SHEET = 'dailySummaryEdit';
-    var DAILY_ED = { days: 'dailyEditDays', icons: 'dailyEditIcons', wd: 'dailyEditWeekdays', bold: 'dailyEditBold' };
+    var DAILY_ED = { days: 'dailyEditDays', icons: 'dailyEditIcons', wd: 'dailyEditWeekdays', bold: 'dailyEditBold',
+        stack: 'dailyEditStack' };
     // The forecast graph's sheet (custom-layout-schema.js graphSection, Pebble Time 2: a dialog over
     // the screen editor, its screen's picture pinned on top; docs/adr/0017) and its page-only rows
     // by the graph's keys (graph-display.js): High and low, Grid lines, Grid line values and Day /
@@ -136,6 +141,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var DAILY_FOR_CAL = 'Adding Daily summary removes the Calendar to make room.';
     var FC_TOO_SMALL = 'Too small for the high and low temperatures';
     var NO_ROOM = 'Too tall for the watch';
+    // Stack high and low where the watch stacks them anyway (dailyStackedAnyway).
+    var STACKED_ANYWAY = 'Always on with Bold values and Weather icons.';
     var FILL = 'All the room the other rows leave';
     var BARS_FULL = 'That’s the most status bars there can be: the Watch bar and ' + M.MAX_BARS
         + ' more. To make another, delete one you made.';
@@ -469,7 +476,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Move a screen to another place (the Screens card's drag and arrow keys): the screens in
      * between shift a place, keys and all, their names and graphs too. The top screen is the
      * Default, which always shows the clock (the watch keeps it): a screen moved there without
-     * one gets it, and one with no room for it stays where it was. The Default has no
+     * one gets it, and one with no room for it, its forecast graph at its full size
+     * (fitsFullGraph), stays where it was. The Default has no
      * viewClockOff, so the screen that leaves the top shows the clock it had. Mutates S.
      * @param {Object} S Settings.
      * @param {number} from The screen's place.
@@ -487,7 +495,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             var top = lists[order[0]], clock = M.idxOf(top, 'clock') < 0;
             if (clock) {
                 top = M.add(top, 'clock');
-                if (!fitsWatch(top, 0, env)) { why = M.nameOf(S, order[0]) + NO_ROOM_FOR_CLOCK; return false; }
+                if (!fitsFullGraph(top, 0, env)) { why = M.nameOf(S, order[0]) + NO_ROOM_FOR_CLOCK; return false; }
             }
             var keys = order.map(function (o) { return viewKeys(S, o); });
             keys.forEach(function (k, slot) {
@@ -800,7 +808,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Does a screen fit the watch it is edited for?
+     * Does a screen fit the watch it is edited for? What the user picks may leave a filling
+     * forecast graph 2 rows on the Pebble Time 2 (screens.js fits).
      * @param {Array<Object>} list The screen.
      * @param {number} i View slot.
      * @param {?Object} env Platform env.
@@ -808,6 +817,36 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function fitsWatch(list, i, env) {
         return M.fits(list, i, (env && env.platform) || '', UI.ctx ? UI.ctx.S : null);
+    }
+
+    /**
+     * Does a screen fit the watch with its filling forecast graph at its full 3 rows (screens.js
+     * fits' fullGraph)? The room the choices the page makes by itself keep, so they make the
+     * screens they always made: Daily summary's add chain (dailyAdded) and the clock a screen moved
+     * to the top takes (moveScreen). A graph gets smaller only for what the user picks (the owner,
+     * 12 Dec: "The forecast can't just get smaller?"; docs/adr/0015, its 2026-12-12 amendment).
+     * @param {Array<Object>} list The screen.
+     * @param {number} i View slot.
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function fitsFullGraph(list, i, env) {
+        return M.fits(list, i, (env && env.platform) || '', UI.ctx ? UI.ctx.S : null, true);
+    }
+
+    /**
+     * Does a change leave a screen no taller for the watch than it is, as fitsWatch counts it
+     * (screens.js overBy)? It fits after it, or misses by no more than before: on a screen too
+     * tall already, what makes it no taller is how to make room, so it is never refused.
+     * @param {Array<Object>} before The screen as it is.
+     * @param {Array<Object>} after The screen with the change.
+     * @param {number} i View slot.
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function noTaller(before, after, i, env) {
+        var family = (env && env.platform) || '', S = UI.ctx ? UI.ctx.S : null;
+        return M.overBy(after, i, family, S) <= Math.max(0, M.overBy(before, i, family, S));
     }
 
     // ── Your status bars (screens.js THE NAMES) ────────────────────────────
@@ -1440,11 +1479,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * The row's picker's options (options resolver 'screenRowSizeOptions'): the calendar's 2 or 3
      * rows, a graph's 2, 3 or 4 rows or Fill, or the forecast graph's Forecast lengths, each
      * saying what it shows (LENGTH_DESC). A size the watch has no room for is greyed out, and so
-     * are the forecast graph's 2 rows (its high and low would overlap: screens.js), each saying
-     * why. So is a length that would make a screen that fits too tall, which none does in practice:
-     * a length never changes a screen's height (a days graph's weekdays stand where an hourly
-     * graph's hours do). On a screen too tall already every length can be picked: none makes it
-     * taller (as Daily summary's editor never greys out what makes it no taller).
+     * are the forecast graph's 2 rows (no room for both its high and low: screens.js), each saying
+     * why. So is a length that would make the screen taller (noTaller, as Daily summary's editor
+     * weighs its picks), which none does in practice: a length never changes a screen's height (a
+     * days graph's weekdays stand where an hourly graph's hours do), so on a screen too tall
+     * already every length can be picked.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {Array} [label, value, meta]
@@ -1452,12 +1491,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function sizeOptions(S, env) {
         var r = sizeRow(S, env);
         if (!r) { return []; }
-        var now = pickedOf(S, r), len = r.opt.key === 'len', tall = len && !fitsWatch(r.list, ED.i, env);
+        var now = pickedOf(S, r), len = r.opt.key === 'len';
         return r.opt.values.map(function (v) {
-            var why = v === now || tall ? ''
+            var after = v === now ? null : M.setOption(r.list, r.j, r.opt.key, v);
+            var why = !after ? ''
                 : r.b.k === 'fc' && r.opt.key === 'size' && v === '2' ? FC_TOO_SMALL
                 : r.opt.key === 'days' ? (dailyRoom(S, env, 'days', v) ? '' : NO_ROOM)
-                : !fitsWatch(M.setOption(r.list, r.j, r.opt.key, v), ED.i, env) ? NO_ROOM : '';
+                : !(len ? noTaller(r.list, after, ED.i, env) : fitsWatch(after, ED.i, env)) ? NO_ROOM : '';
             return [len ? lengthLabel(S, r.b, v, env) : sizeLabel(v, r.b), v, why ? { desc: why, disabled: true }
                 : len ? { desc: LENGTH_DESC[v] } : v === 'fill' ? { desc: FILL } : {}];
         });
@@ -1498,13 +1538,16 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     //
     // Its Edit opens a dialog over the screen editor (custom-layout-schema.js dailySection): the
     // screen's picture pinned on top, live, then the screen's Days (5 or 3), Weather icons,
-    // Weekdays and Bold values, page-only rows that land on the screen's Daily summary row
-    // (screens.js setOption) as each changes, so the picture, the editor and Save see them at
-    // once. What the watch has no room for is greyed out, as in the Rows and Size picker: 5 days,
-    // Weather icons, Weekdays or Bold values turned on where they would make the screen too tall
-    // (Bold values counts the room for each high over its low beside the icon: at 3 days with the
-    // icons, 52 px of 38), each saying why. What makes Daily summary shorter never is: it is how
-    // to make room. Its × puts back what it changed (the dialog's own snapshot).
+    // Weekdays, Bold values and Stack high and low, page-only rows that land on the screen's Daily
+    // summary row (screens.js setOption) as each changes, so the picture, the editor and Save see
+    // them at once. What the watch has no room for is greyed out, as in the Rows and Size picker:
+    // 5 days, Weather icons, Weekdays, Bold values or Stack high and low turned on where they would
+    // make the screen too tall (Bold values counts the room for each high over its low beside the
+    // icon: at 3 days with the icons, 52 px of 38; Stack high and low prints each high over its
+    // low: at 5 days under the icon, 72 px of 55), each saying why, and so is a row turned off that
+    // would: Bold values off at 5 days with the icons and the screen's own Stack high and low (each
+    // pair goes from beside its icon to under it, 55 px to 72). What leaves the screen no taller
+    // never is: it is how to make room. Its × puts back what it changed (the dialog's own snapshot).
 
     /**
      * Open Daily summary's editor for the screen in ED.i: its page-only rows set from the row
@@ -1516,9 +1559,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function openDaily(S, b) {
         if (!UI.ctx || !UI.ctx.openDialog) { return; }
         S[DAILY_ED.days] = b.days === '3' ? '3' : '5';
-        S[DAILY_ED.icons] = b.icons !== false;
-        S[DAILY_ED.wd] = b.wd !== false;
-        S[DAILY_ED.bold] = b.bold === true;
+        S[DAILY_ED.icons] = dailyOn(b, 'icons');
+        S[DAILY_ED.wd] = dailyOn(b, 'wd');
+        S[DAILY_ED.bold] = dailyOn(b, 'bold');
+        S[DAILY_ED.stack] = dailyStackShown(b);
         UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, overlay: true });
     }
 
@@ -1534,20 +1578,32 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Whether the watch has room for the screen's Daily summary row's option: it changes
-     * nothing, makes Daily summary shorter (3 days, Weather icons, Weekdays or Bold values off: how
-     * to make room, so never refused), or leaves the screen fitting the watch.
+     * What a switch of Daily summary's editor reads off the screen's row (openDaily): Weather icons
+     * and Weekdays on unless stored off, Bold values and Stack high and low off unless stored on.
+     * @param {Object} b The screen's Daily summary block.
+     * @param {string} key 'icons' | 'wd' | 'bold' | 'stack'
+     * @returns {boolean}
+     */
+    function dailyOn(b, key) {
+        return key === 'icons' || key === 'wd' ? b[key] !== false : b[key] === true;
+    }
+
+    /**
+     * Whether the watch has room for the screen's Daily summary row's option: it leaves the screen
+     * no taller than it is (noTaller), counted as the fit check counts it, turned on or off. Bold
+     * values off makes it taller at 5 days with the icons and the screen's own Stack high and low
+     * (each high over its low goes from beside its icon to under it, 55 px to 72). What makes it
+     * shorter (3 days, a row turned off, nearly always) is how to make room, so it is never refused,
+     * even on a screen too tall already.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
-     * @param {string} key 'days' | 'icons' | 'wd' | 'bold'
+     * @param {string} key 'days' | 'icons' | 'wd' | 'bold' | 'stack'
      * @param {(string|boolean)} value Its new value.
      * @returns {boolean} false with no row
      */
     function dailyRoom(S, env, key, value) {
         var r = dailyRow(S, env);
-        if (!r) { return false; }
-        var shorter = key === 'days' ? value === '3' : value === false;
-        return r.b[key] === value || shorter || fitsWatch(M.setOption(r.list, r.j, key, value), ED.i, env);
+        return Boolean(r) && noTaller(r.list, M.setOption(r.list, r.j, key, value), ED.i, env);
     }
 
     /**
@@ -1565,8 +1621,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * A row turned on that the watch has no room for (when resolver 'dailyNoRoom', args.key 'icons',
-     * 'wd' or 'bold'): the toggle is greyed out while it is off.
+     * A switch the watch has no room to flip (when resolver 'dailyNoRoom', args.key 'icons', 'wd',
+     * 'bold' or 'stack'): turned on, or turned off, it would make the screen taller than the watch
+     * has room for (dailyRoom), so it is greyed out as it stands.
      * @param {Object} S Settings (the dialog's evaluation context).
      * @param {?Object} env Platform env.
      * @param {{key: string}} args The row's option.
@@ -1574,7 +1631,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function dailyNoRoom(S, env, args) {
         var r = dailyRow(S, env);
-        return Boolean(r) && r.b[args.key] === false && !dailyRoom(S, env, args.key, true);
+        return Boolean(r) && !dailyRoom(S, env, args.key, !dailyOn(r.b, args.key));
     }
 
     /**
@@ -1590,9 +1647,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * A change in Daily summary's editor (onChange 'dailyPicked', args.key 'days', 'icons', 'wd' or
-     * 'bold'): the screen's row takes it, unless the watch has no room for it (its row then reads
-     * the row's own value again).
+     * A change in Daily summary's editor (onChange 'dailyPicked', args.key 'days', 'icons', 'wd',
+     * 'bold' or 'stack'): the screen's row takes it, unless the watch has no room for it (its row
+     * then reads the row's own value again).
      * @param {Object} S Settings.
      * @param {*} oldValue The value before.
      * @param {(string|boolean)} value The value picked.
@@ -1605,8 +1662,63 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var r = dailyRow(S, env), opt = args && args.key;
         if (!r || !opt) { return; }
         var v = opt === 'days' ? (String(value) === '3' ? '3' : '5') : Boolean(value);
-        if (!dailyRoom(S, env, opt, v)) { S[key] = r.b[opt]; return; }
-        if (r.b[opt] !== v) { writeScreen(S, ED.i, M.setOption(r.list, r.j, opt, v), env); }
+        if (!dailyRoom(S, env, opt, v) || (opt === 'stack' && dailyStackedAnyway(r.b))) {
+            S[key] = opt === 'stack' ? dailyStackShown(r.b) : opt === 'days' ? r.b.days : dailyOn(r.b, opt);
+            return;
+        }
+        if (r.b[opt] === v) { return; }
+        var list = M.setOption(r.list, r.j, opt, v);
+        writeScreen(S, ED.i, list, env);
+        // Days, Weather icons and Bold values decide whether the watch stacks them anyway.
+        S[DAILY_ED.stack] = dailyStackShown(list[r.j]);
+    }
+
+    /**
+     * Whether the watch draws each high over its low whatever the screen's Stack high and low says
+     * (daily-summary-look.js first): with Bold values and Weather icons, the icon beside its high
+     * over its low, at 3 days and at 5.
+     * @param {Object} b The screen's Daily summary block.
+     * @returns {boolean}
+     */
+    function dailyStackedAnyway(b) {
+        var look = (b.days === '3' ? 3 : 5) | (b.icons !== false ? DSL.LOOK.ICONS : 0)
+            | (b.bold === true ? DSL.LOOK.BOLD : 0);
+        return Boolean(DSL.first(look) & DSL.LOOK.STACKED);
+    }
+
+    /**
+     * What Stack high and low reads in Daily summary's editor: what the watch draws, the screen's
+     * own, or on where the watch stacks them anyway (dailyStackedAnyway).
+     * @param {Object} b The screen's Daily summary block.
+     * @returns {boolean}
+     */
+    function dailyStackShown(b) {
+        return b.stack === true || dailyStackedAnyway(b);
+    }
+
+    /**
+     * Stack high and low greyed out (when resolver 'dailyStackLocked'): where the watch has no room
+     * for it (dailyNoRoom), or where it stacks them anyway, so the switch changes nothing.
+     * @param {Object} S Settings (the dialog's evaluation context).
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function dailyStackLocked(S, env) {
+        var r = dailyRow(S, env);
+        return Boolean(r) && (dailyStackedAnyway(r.b) || dailyNoRoom(S, env, { key: 'stack' }));
+    }
+
+    /**
+     * Why Stack high and low is greyed out (hint resolver 'dailyStackHint'): always on with Bold
+     * values and Weather icons, or too tall for the watch; else none, and the row's own hint.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {(string|undefined)}
+     */
+    function dailyStackHint(S, env) {
+        var r = dailyRow(S, env);
+        if (r && dailyStackedAnyway(r.b)) { return esc(STACKED_ANYWAY); }
+        return dailyNoRoomHint(S, env, { key: 'stack' });
     }
 
     /**
@@ -1990,25 +2102,51 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The screen with Daily summary added (screens.js add): with 5 days, or with 3 where only 3
-     * fit, and with the screen's Bold values off where only that fits (3 days bold count the room
-     * for each high over its low beside the icon); on a screen with the Calendar where none fits
-     * beside it, without the Calendar, at the days that fit there (the owner's pick, 2026-12-07:
-     * the chip shows anyway, and a tap removes the Calendar to make room).
+     * fit, with the screen's Bold values off where only that fits (3 days bold count the room for
+     * each high over its low beside the icon), and then with its Stack high and low off where only
+     * that fits (each high over its low: at 5 days 72 px, at 3 days 52); on a screen with the
+     * Calendar where none fits beside it, without the Calendar, at the days that fit there (the
+     * owner's pick, 2026-12-07: the chip shows anyway, and a tap removes the Calendar to make
+     * room). The screen's own Bold values and Stack high and low come with it (stored for the
+     * screen: screens.js fits). Each step keeps the screen's forecast graph at its full size
+     * (fitsFullGraph): a choice the page makes, not the user, never makes it smaller. Beside a
+     * forecast graph of 3 or 5 days it takes the graph's days and keeps them (the owner, 12 Dec:
+     * "when adding a daily summary to a screen, it should match the existing graph lengths").
+     * @param {Object} S Settings.
      * @param {Array<Object>} list The screen.
      * @param {number} i View slot.
      * @param {?Object} env Platform env.
      * @returns {?{next: Array<Object>, cal: boolean}} cal: the Calendar removed; null where it
      *   fits neither way
      */
-    function dailyAdded(list, i, env) {
+    function dailyAdded(S, list, i, env) {
         var at = M.idxOf(list, 'cal'), bases = at >= 0 ? [list, M.remove(list, at)] : [list];
+        var days = graphDays(S, list);
         for (var t = 0; t < bases.length; t++) {
             var next = M.add(bases[t], 'daily'), j = M.idxOf(next, 'daily');
-            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'days', '3'); }
-            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'bold', false); }
-            if (fitsWatch(next, i, env)) { return { next: next, cal: t > 0 }; }
+            if (days) {
+                next = M.setOption(next, j, 'days', days);
+            } else if (!fitsFullGraph(next, i, env)) {
+                next = M.setOption(next, j, 'days', '3');
+            }
+            if (!fitsFullGraph(next, i, env)) { next = M.setOption(next, j, 'bold', false); }
+            if (!fitsFullGraph(next, i, env)) { next = M.setOption(next, j, 'stack', false); }
+            if (fitsFullGraph(next, i, env)) { return { next: next, cal: t > 0 }; }
         }
         return null;
+    }
+
+    /**
+     * The days of a screen's forecast graph, as Daily summary's Days names them: '3' or '5' for a
+     * graph of 3 or 5 days (its shown length: lengthNow), else null (24 hours, or no forecast graph).
+     * @param {Object} S Settings.
+     * @param {Array<Object>} list The screen.
+     * @returns {?string}
+     */
+    function graphDays(S, list) {
+        var fc = list[M.idxOf(list, 'fc')];
+        var len = fc ? lengthNow(S, fc) : '';
+        return len === '72' ? '3' : len === '120' ? '5' : null;
     }
 
     /**
@@ -2053,7 +2191,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var out = [];
         M.addable(list, env, S).forEach(function (k) {
             if (k === 'daily') {
-                var d = dailyAdded(list, i, env);
+                var d = dailyAdded(S, list, i, env);
                 if (d) { out.push({ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false, next: d.next, cal: d.cal }); }
                 return;
             }
@@ -3292,6 +3430,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (PConf.hintResolvers) {
             PConf.hintResolvers.register('batterySaverPauseHint', batterySaverPauseHint);
             PConf.hintResolvers.register('dailyNoRoomHint', dailyNoRoomHint);
+            PConf.hintResolvers.register('dailyStackHint', dailyStackHint);
             PConf.hintResolvers.register('screenGraphShared', graphShared);
             PConf.hintResolvers.register('screenGraphEditHint', graphEditHint);
         }
@@ -3300,6 +3439,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 return hasScreens(env) && M.screensOf(S, env).length > 1;
             });
             PConf.whenResolvers.register('dailyNoRoom', dailyNoRoom);
+            PConf.whenResolvers.register('dailyStackLocked', dailyStackLocked);
             PConf.whenResolvers.register('screenGraphTempLine', graphTempLine);
         }
     }

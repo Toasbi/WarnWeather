@@ -952,10 +952,11 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   graphStyles: JSON.stringify({ names: ['', 'Long', 'Longer'], styles: [null,
     { forecastHours: '24' }, { forecastHours: '120' }] }),
   // Daily summary (ADR 0015) on every screen, so each screen's field reports a code of its own,
-  // each with Bold values, its longest (5 digits; 4 without).
+  // each with Stack high and low, its longest (6 digits; 5 with Bold values alone, 4 with neither).
   viewDaily0: '1', viewDailyDays0: '5', viewDailyIcons0: true, viewDailyWeekdays0: true, viewDailyBold0: true,
   viewDaily1: '0', viewDailyDays1: '3', viewDailyIcons1: false, viewDailyWeekdays1: true, viewDailyBold1: true,
-  viewDaily2: '2', viewDailyDays2: '5', viewDailyIcons2: true, viewDailyWeekdays2: false, viewDailyBold2: true
+  viewDaily2: '2', viewDailyDays2: '5', viewDailyIcons2: true, viewDailyWeekdays2: false, viewDailyBold2: true,
+  viewDailyStack0: true, viewDailyStack1: true, viewDailyStack2: true
 });
 // The settings page's warnings at their longest: as many as the page lists (warnings.js
 // MAX_SHOWN), every kind among them and a second of the first kinds, so the warnings field is a
@@ -1110,10 +1111,10 @@ test('custom layouts report customViewExt0-2 = packExt per view; presets report 
 });
 
 // Daily summary (ADR 0015): each screen's place as the watch draws it (1 + the bands above it),
-// days, Weather icons, Weekdays and Bold values in one number, while a screen shows it; nothing
-// while none does, and nothing on a watch without it.
-test('snapshot reports Daily summary per screen while a screen shows it: place, days, Weather icons, Weekdays and '
-  + 'Bold values', () => {
+// days, Weather icons, Weekdays, Bold values and Stack high and low in one number, while a screen
+// shows it; nothing while none does, and nothing on a watch without it.
+test('snapshot reports Daily summary per screen while a screen shows it: place, days, Weather icons, Weekdays, '
+  + 'Bold values and Stack high and low', () => {
   /**
    * The three fields a snapshot reports.
    * @param {Object} s Settings.
@@ -1143,6 +1144,13 @@ test('snapshot reports Daily summary per screen while a screen shows it: place, 
   assert.deepEqual(daily(S), [11501, 12310, 0], 'the switch on');
   S.viewDailyBold1 = false;
   assert.deepEqual(daily(S), [11501, 2310, 0], 'a screen\'s own off');
+  // Stack high and low: 100000 more, a screen's own alone (off until it is on).
+  S.viewDailyStack1 = true;
+  assert.deepEqual(daily(S), [11501, 102310, 0], 'the second screen stacked');
+  S.viewDailyStack0 = true;
+  assert.deepEqual(daily(S), [111501, 102310, 0], 'both stacked, the first bold too');
+  S.viewDailyStack0 = 'true';
+  assert.deepEqual(daily(S), [11501, 102310, 0], 'only a stored true stacks');
   // Only a known emery draws it.
   [{ platform: 'basalt' }, { platform: 'aplite' }, undefined].forEach((watchInfo) => {
     assert.deepEqual(daily(S, watchInfo), [undefined, undefined, undefined], JSON.stringify(watchInfo));
@@ -1633,7 +1641,8 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // style's stored length no longer says, made it 4149 of 4608, headroom 459. Each screen's graph
 // display (docs/adr/0017: graphDisplay0..2, a code of 3 digits on each flick, 0 on the Default
 // without the graph) in the place of the first graph's forecastAxisNumbers and grid, and on emery
-// dayNightShading, made it 4145 of 4608, headroom 463.
+// dayNightShading, made it 4145 of 4608, headroom 463. Each screen's Stack high and low in its code
+// (100000 with it: 6 digits, as the fixture's three are) made it 4148 of 4608, headroom 460.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the
@@ -1705,8 +1714,8 @@ test('the heaviest realistic telemetry batch header stays under MAX_SETTINGS_BYT
   assert.deepEqual([settings.countdownFlicks, settings.rainAlertFlick, settings.alertFlickDismiss],
     ['keep,icon', 'icon', false], 'and both After a flick, the rain alert\'s, and Double flick to dismiss off');
   assert.equal(settings.sunSlotShows, 'twilight', 'the Sunrise/sunset slot reports its Shows, the longest');
-  assert.deepEqual([settings.dailySummary0, settings.dailySummary1, settings.dailySummary2], [12511, 11301, 13510],
-    'Daily summary on every screen, each with a code of its own, each bold');
+  assert.deepEqual([settings.dailySummary0, settings.dailySummary1, settings.dailySummary2], [112511, 111301, 113510],
+    'Daily summary on every screen, each with a code of its own, each bold and stacked');
   assert.equal(settings.warnings.length, WARNINGS_MAX,
     'the page\'s warnings at their longest: as many as it lists, one character each');
 

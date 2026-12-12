@@ -178,8 +178,9 @@ test('the screen editor: + New status bar puts an empty bar on the screen and op
   // The new bar's row is a bar's row: its name and its Edit.
   assert.ok(ed.indexOf('<div class="se-mid"><span class="se-name">Commute</span><span class="se-ctl">'
     + '<button type="button" class="thr-btn" data-se="editbar"') !== -1, 'the editor shows the new name');
-  assert.deepEqual(editorAddChips(ed), ['Calendar', 'Daily summary'],
-    'two bars on the screen: no room for a third, nor for a second graph; Daily summary still fits');
+  assert.deepEqual(editorAddChips(ed), ['Rain radar', 'Health graph', 'Calendar', 'Daily summary'],
+    'two bars on the screen: no third; a second graph still fits, the forecast graph 2 rows tall (docs/adr/0015, '
+    + 'its 2026-12-12 amendment), and Daily summary');
   page.tapEditor({ se: 'newbar' });
   assert.notEqual(page.S.statusBar5Made, true, 'nor does a forged tap make one');
 });

@@ -45,17 +45,18 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
   // fields packed in its one setting (countdown-page.js syncMirrors fills them at every render, and
   // countdownField and countdownTimePicked pack a change back), and Add a plugin countdown's list
   // only names the countdown it adds (addPicked). Daily summary's editor's Days, Weather icons,
-  // Weekdays and Bold values write the screen's own keys (screens-page.js dailyPicked), and the forecast
-  // graph's sheet's High and low, Grid lines, Grid line values and Day / night shading the screen's
-  // graph display (screens-page.js graphPicked, docs/adr/0017).
+  // Weekdays, Bold values and Stack high and low write the screen's own keys (screens-page.js
+  // dailyPicked), and the forecast graph's sheet's High and low, Grid lines, Grid line values and Day
+  // / night shading the screen's graph display (screens-page.js graphPicked, docs/adr/0017).
   assert.deepEqual(uiOnly.sort(), ['@AppSlotLead', '@AppSlotLead', '@AppSlotLead', '@AppSlotUpdates',
     '@AppSlotUpdates', '@AppSlotUpdates', '@Check', '@CountTo', '@Every', '@Flick', '@From1', '@From2', '@From3', '@From4',
     '@Lead', '@PluginValueAddPlugin', '@PluginValueAddPlugin',
     '@PluginValueUpdates1', '@PluginValueUpdates2', '@PluginValueUpdates3',
     '@PluginValueUpdates4', '@Replace', '@Seconds', '@To1', '@To2', '@To3', '@To4', '@WhileOn', 'countdownAddKind',
-    'dailyEditBold', 'dailyEditDays', 'dailyEditIcons', 'dailyEditWeekdays', 'graphStyleName', 'graphStyleNewFrom',
-    'graphStylePick', 'nightHoursFrom', 'nightHoursSeparate', 'nightHoursTo', 'radarSource', 'screenGraphGridLines',
-    'screenGraphGridValues', 'screenGraphHighLow', 'screenGraphShading', 'screenRowSize', 'weatherOtherSourceFor']);
+    'dailyEditBold', 'dailyEditDays', 'dailyEditIcons', 'dailyEditStack', 'dailyEditWeekdays', 'graphStyleName',
+    'graphStyleNewFrom', 'graphStylePick', 'nightHoursFrom', 'nightHoursSeparate', 'nightHoursTo', 'radarSource',
+    'screenGraphGridLines', 'screenGraphGridValues', 'screenGraphHighLow', 'screenGraphShading', 'screenRowSize',
+    'weatherOtherSourceFor']);
   const S = E.hydrate(schema, {}, platformLib.computeEnv({ platform: 'emery' }));
   const blob = E.serialize(schema, S);
   uiOnly.forEach(k => assert.equal(Object.prototype.hasOwnProperty.call(blob, k), false, k));

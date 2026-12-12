@@ -5,6 +5,17 @@ release's `public.news` row body (the settings page's News popup) and, with plai
 headings, its appstore release notes. Write the next entry like these (RELEASE.md, Changelog
 style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.md`).
 
+## 3.6.1 (2026-12-12)
+
+```
+**Fixed**
+- Daily summary dropping its weekdays at 5 days**
+- Settings picture of Daily summary not matching the watch**
+- Minor fixes
+
+** Pebble Time 2 only
+```
+
 ## 3.6.0 (2026-12-11)
 
 ```

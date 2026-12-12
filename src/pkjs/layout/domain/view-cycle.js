@@ -102,40 +102,42 @@ var GRAPH_DISPLAY = [
 // Daily summary (Pebble Time 2, docs/adr/0015; src/c/appendix/daily_summary.h): a band of the
 // screen's stack, as the calendar is. A spec that shows it carries `daily`, the walk slot it stands
 // before plus 1 (layout.c view_spec_place_daily: STACK_ORDERS[order]'s four letters, then the body;
-// 6 is after the body), and `dailyLook`, the screen's days, Weather icons, Weekdays and Bold values
-// (placeDaily). CLAY_DAILY_SUMMARY (daily_summary.h THE SETTING) gives each screen 4 bits: its
-// place (0 none, else 1 + how many of its bands, in the order the watch stacks them, stand above
-// it: dailyPlace) and its 3 days; bit 13 + i is screen i's Weather icons off, bit 16 + i its
-// Weekdays off, bit 19 + i its Bold values on (bit 12, the first builds' Weather icons for every
-// screen, is never sent).
-var DAILY_WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS_OFF: 0x2000, WD_OFF: 0x10000, BOLD: 0x80000 };
+// 6 is after the body), and `dailyLook`, the screen's days, Weather icons, Weekdays, Bold values and
+// Stack high and low (placeDaily). CLAY_DAILY_SUMMARY (daily_summary.h THE SETTING) gives each
+// screen 4 bits: its place (0 none, else 1 + how many of its bands, in the order the watch stacks
+// them, stand above it: dailyPlace) and its 3 days; bit 13 + i is screen i's Weather icons off, bit
+// 16 + i its Weekdays off, bit 19 + i its Bold values on, bit 22 + i its Stack high and low on (bit
+// 12, the first builds' Weather icons for every screen, is never sent).
+var DAILY_WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS_OFF: 0x2000, WD_OFF: 0x10000, BOLD: 0x80000,
+                   STACKED: 0x400000 };
 // How the band meets a forecast graph beside it (daily_summary.h DailyJoin, dailyJoin): right over
 // it, right under it, or neither.
 var DAILY_JOIN_NONE = 0, DAILY_JOIN_OVER = 1, DAILY_JOIN_UNDER = 2;
 // Daily summary's look (daily_summary.h DAILY_LOOK_*): a screen's days (bits 0-2, 3 or 5), Weather
-// icons (bit 3), Weekdays (NO_WD, bit 6, set for off) and Bold values (BOLD, bit 8), and the watch's
-// own bits: those its fit sets from the texts' widths, every high over its low, no weekdays where
-// the numbers don't fit, the icon beside its high over its low at 5 days (BESIDE) and the band's
-// gap (bits 9-10), and the 15 px icons beside a forecast graph the 17 px ones would leave too short
-// (SMALL). The spec's dailyLook; the fit check budgets a spec without one at DAILY_LOOK_DEFAULT: 5
-// days with icons and weekdays.
+// icons (bit 3), Weekdays (NO_WD, bit 6, set for off), Bold values (BOLD, bit 8) and Stack high and
+// low (STACKED, bit 5: every high over its low), and the watch's own bits: those its fit sets from
+// the texts' widths, every high over its low, no weekdays where the numbers don't fit even without
+// the icons, the icon beside its high over its low at 5 days (BESIDE) and the band's gap (bits
+// 9-10), and the 15 px icons beside a forecast graph the 17 px ones would leave too short (SMALL).
+// The spec's dailyLook; the fit check budgets a spec without one at DAILY_LOOK_DEFAULT: 5 days with
+// icons and weekdays.
 var DAILY_LOOK_DAYS = 0x07, DAILY_LOOK_ICONS = 0x08, DAILY_LOOK_SMALL = 0x10;
 var DAILY_LOOK_STACKED = 0x20, DAILY_LOOK_NO_WD = 0x40, DAILY_LOOK_BESIDE = 0x80, DAILY_LOOK_BOLD = 0x100;
 var DAILY_LOOK_DEFAULT = 5 | DAILY_LOOK_ICONS;
-// Its rows (daily_summary.h): the pad over and under it, the rows between two parts, the icon at 17
-// or 15 px, right under a forecast graph the rows between the two, and the fonts a line's cap is
-// measured in (daily_summary.h THE FONT, dailyCapH): Gothic 24 at 3 days, Gothic 18 at 5.
-var DAILY_PX = { pad: 2, gap: 3, icon: 17, iconSmall: 15, graphGap: 4, font: 24, font5: 18 };
+// Its rows (daily_summary.h): the pad over and under it, a Gothic 24 line's cap, the rows between
+// two parts, the icon at 17 or 15 px, and right under a forecast graph the rows between the two.
+var DAILY_PX = { pad: 2, cap: 14, gap: 3, icon: 17, iconSmall: 15, graphGap: 4 };
 // Its settings (layout/domain/daily-summary.js reads them through these): for each screen, how many
 // of its rows stand above it, the Watch bar aside, viewDaily<i> ('none', '0' to '5'; 'clock',
 // 'over' and 'under', the places of the first dev builds, still read), its days, viewDailyDays<i>
 // ('3' | '5'), its Weather icons, viewDailyIcons<i>, and its Weekdays, viewDailyWeekdays<i>
-// (booleans, on unless stored false), and its Bold values, viewDailyBold<i> (a boolean). A screen
-// whose icons were never set takes the first builds' Weather icons for every screen,
-// dailySummaryIcons (dailyIconsOf); one whose Bold values was never set, the Bold values switch
-// (dailyBoldOf).
+// (booleans, on unless stored false), its Bold values, viewDailyBold<i> (a boolean), and its Stack
+// high and low, viewDailyStack<i> (a boolean, off unless stored true: dailyStackOf). A screen whose
+// icons were never set takes the first builds' Weather icons for every screen, dailySummaryIcons
+// (dailyIconsOf); one whose Bold values was never set, the Bold values switch (dailyBoldOf).
 var DAILY_KEYS = { place: 'viewDaily', days: 'viewDailyDays', icons: 'viewDailyIcons',
-                   weekdays: 'viewDailyWeekdays', bold: 'viewDailyBold', oldIcons: 'dailySummaryIcons' };
+                   weekdays: 'viewDailyWeekdays', bold: 'viewDailyBold', stack: 'viewDailyStack',
+                   oldIcons: 'dailySummaryIcons' };
 var DAILY_OLD_PLACES = ['clock', 'over', 'under'];
 
 // The Bold values switch (status-thresholds.js boldAll, forecast-axis.js numbersBold): what a
@@ -171,30 +173,34 @@ function dailyBoldOf(S, i) {
 }
 
 /**
- * A screen's Daily summary look in a settings state, the height the fit check counts and the
- * watch never draws taller (daily_summary.h daily_wire_look): its days (viewDailyDays<i>: 3 for a
- * stored 3, else 5), DAILY_LOOK_ICONS with its Weather icons (dailyIconsOf), DAILY_LOOK_NO_WD
- * with its Weekdays stored off, and DAILY_LOOK_BOLD with its Bold values (dailyBoldOf), which
- * counts the room the icon beside its high over its low needs (dailySummaryH).
+ * Whether a screen's Daily summary prints each day's high over its low, its Stack high and low:
+ * viewDailyStack<i>, on only when stored true, so every summary stored before it keeps its
+ * high|low on one line.
  * @param {?Object} S settings state
  * @param {number} i the screen, 0 to 2
- * @returns {number} DAILY_LOOK_DAYS | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_BOLD bits
+ * @returns {boolean}
  */
-function dailyLookOf(S, i) {
-  var days = parseInt(S ? S[DAILY_KEYS.days + i] : undefined, 10) === 3 ? 3 : 5;
-  var look = days | (dailyIconsOf(S, i) ? DAILY_LOOK_ICONS : 0) | (dailyBoldOf(S, i) ? DAILY_LOOK_BOLD : 0);
-  return S && S[DAILY_KEYS.weekdays + i] === false ? look | DAILY_LOOK_NO_WD : look;
+function dailyStackOf(S, i) {
+  return Boolean(S) && S[DAILY_KEYS.stack + i] === true;
 }
 
 /**
- * The rows a Daily summary line's cap takes in its look's font (daily_summary.h daily_look_cap;
- * status_metrics.h status_cap_h): Gothic 24's 14 at 3 days, Gothic 18's 11 at 5.
- * @param {number} look DAILY_LOOK_* bits
- * @returns {number} px
+ * A screen's Daily summary look in a settings state, the height the fit check counts and the
+ * watch never draws taller (daily_summary.h daily_wire_look): its days (viewDailyDays<i>: 3 for a
+ * stored 3, else 5), DAILY_LOOK_ICONS with its Weather icons (dailyIconsOf), DAILY_LOOK_NO_WD
+ * with its Weekdays stored off, DAILY_LOOK_BOLD with its Bold values (dailyBoldOf), which counts
+ * the room the icon beside its high over its low needs (dailySummaryH), and DAILY_LOOK_STACKED with
+ * its Stack high and low (dailyStackOf), each high over its low.
+ * @param {?Object} S settings state
+ * @param {number} i the screen, 0 to 2
+ * @returns {number} DAILY_LOOK_DAYS | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_BOLD |
+ *   DAILY_LOOK_STACKED bits
  */
-function dailyCapH(look) {
-  var fontH = (look & DAILY_LOOK_DAYS) === 3 ? DAILY_PX.font : DAILY_PX.font5;
-  return Math.floor(fontH / 2) + 2;
+function dailyLookOf(S, i) {
+  var days = parseInt(S ? S[DAILY_KEYS.days + i] : undefined, 10) === 3 ? 3 : 5;
+  var look = days | (dailyIconsOf(S, i) ? DAILY_LOOK_ICONS : 0) | (dailyBoldOf(S, i) ? DAILY_LOOK_BOLD : 0)
+    | (dailyStackOf(S, i) ? DAILY_LOOK_STACKED : 0);
+  return S && S[DAILY_KEYS.weekdays + i] === false ? look | DAILY_LOOK_NO_WD : look;
 }
 
 /**
@@ -204,9 +210,8 @@ function dailyCapH(look) {
  * @returns {number} px
  */
 function dailyRowsH(look) {
-  var cap = dailyCapH(look);
-  var wdH = (look & DAILY_LOOK_NO_WD) ? 0 : cap + DAILY_PX.gap;
-  var numH = (look & DAILY_LOOK_STACKED) ? 2 * cap + DAILY_PX.gap : cap;
+  var wdH = (look & DAILY_LOOK_NO_WD) ? 0 : DAILY_PX.cap + DAILY_PX.gap;
+  var numH = (look & DAILY_LOOK_STACKED) ? 2 * DAILY_PX.cap + DAILY_PX.gap : DAILY_PX.cap;
   var iconPx = !(look & DAILY_LOOK_ICONS) ? 0 : (look & DAILY_LOOK_SMALL) ? DAILY_PX.iconSmall : DAILY_PX.icon;
   var side = iconPx > 0 && ((look & DAILY_LOOK_DAYS) === 3 || Boolean(look & DAILY_LOOK_BESIDE));
   var under = side ? Math.max(iconPx, numH) : (iconPx ? iconPx + DAILY_PX.gap : 0) + numH;
@@ -216,18 +221,17 @@ function dailyRowsH(look) {
 /**
  * Daily summary's height in a look (daily_summary.h daily_summary_h): the rows it draws
  * (dailyRowsH); with Bold values and the icons (a screen's setting: a fitted look keeps no Bold)
- * room for the icon beside its high over its low too, which a bold pair takes where it doesn't
- * fit beside or under the icon.
+ * room for the icon beside its high over its low too, which that setting always draws, and for
+ * the high|low under the icon its fallbacks may take. Its Stack high and low has no say there
+ * (daily_look_own).
  * @param {number} look DAILY_LOOK_* bits
  * @returns {number} px
  */
 function dailySummaryH(look) {
-  var h = dailyRowsH(look);
-  if ((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS)) {
-    var tall = look | DAILY_LOOK_STACKED | ((look & DAILY_LOOK_DAYS) === 3 ? 0 : DAILY_LOOK_BESIDE);
-    return Math.max(h, dailyRowsH(tall));
-  }
-  return h;
+  if (!((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS))) { return dailyRowsH(look); }
+  var own = look & ~DAILY_LOOK_STACKED;
+  var tall = own | DAILY_LOOK_STACKED | ((own & DAILY_LOOK_DAYS) === 3 ? 0 : DAILY_LOOK_BESIDE);
+  return Math.max(dailyRowsH(own), dailyRowsH(tall));
 }
 
 /**
@@ -524,12 +528,18 @@ function hasFill(s) {
 // device renders them (the emery FULL-squeezed status band is 20 px on the watch; the C
 // host goldens use a 24 px stand-in). Kept in lockstep with the C engine by
 // scripts/check-fit-lockstep.js (run from scripts/test-c.sh). `avail*` = floor minus the
-// cursor start (with / without the top bar). A FILL band is counted at its 2-row floor.
+// cursor start (with / without the top bar). A FILL band is counted at its floor, 2 rows; the
+// forecast graph's `fcFill` rows: 3 on the 144 px watches (its high and low collide below that),
+// 2 on the Pebble Time 2, which draws it cleanly there (temp_axis_pad.h SHORT GRAPHS; the owner,
+// 12 Dec: "The forecast can't just get smaller?"), but for the choices the page makes by itself,
+// which keep its 3 (stackFits' fullGraph: docs/adr/0015, its 2026-12-12 amendment).
 var FIT_PX = {
   row: [15, 20], clock: [45, 60], statusLarge: [17, 21], statusFull: [20, 20], gap: [3, 1],
   reserve: [14, 14], noneRow: [22, 30], slide: [2, 1], stripInk: [2, 0],
-  cal2: [30, 40], cal3: [45, 60], availStrip: [155, 202], availNoStrip: [168, 222]
+  cal2: [30, 40], cal3: [45, 60], availStrip: [155, 202], availNoStrip: [168, 222], fcFill: [3, 2]
 };
+// The rows a filling forecast graph counts at where it keeps its full size (fullGraph).
+var FC_FULL_ROWS = 3;
 
 // The numbers of layout.c's row seats the fit and the placement share (rowSeat), kept in
 // lockstep with the C engine by scripts/check-fit-lockstep.js: the ink lifts of a lone and a
@@ -540,7 +550,8 @@ var SEAT_PX = { loneLift: [0, 0], denseLift: [-1, 1], nudge: 3 };
 
 /**
  * Rows a sized seat takes (layout.c band_rows): 2 / 3 / 4, 0 for FILL, else the seat's own
- * default; a forecast never takes fewer than 3 (its labels collide below that).
+ * default; a sized forecast never takes fewer than 3 (its high and low don't both fit below
+ * that; a filling one counts at FIT_PX.fcFill).
  * @param {number} code SIZE_* code
  * @param {number} dflt the seat's default rows (0 = fill)
  * @param {boolean} fc a forecast seat
@@ -631,10 +642,11 @@ function rowSeat(prev, next, prevUnder, f, tier) {
  * bands the compiled spec shows (STACK_ORDERS[order] + the body, Daily summary in its slot on
  * the Pebble Time 2), each on its SEAT (layout_compute_spec's row_seat rules), with the
  * clearance a band owes the next one. The status rows' tier follows the top area's row count,
- * like the watch (layout.c status_tier_for). A FILL band is counted at its floor: 2 rows, or 3
- * for the forecast (its labels collide below that). The walk stackNeed sums.
+ * like the watch (layout.c status_tier_for). A FILL band is counted at its floor: 2 rows, or the
+ * forecast graph's FIT_PX.fcFill (3 with `fullGraph`). The walk stackNeed sums.
  * @param {!Object} s view spec as the watch lays it out (resolveForFit for a data state)
  * @param {number} f family index (0 = 144 px, 1 = emery)
+ * @param {boolean} [fullGraph] a filling forecast graph counts at its full 3 rows on every watch
  * @returns {{seats: !Array<{band: string, pitch: number, gap: number, fill: boolean}>,
  *     lead: number, tier: number, need: number, avail: number}} each present band
  *     ('T' top, 'C' clock, 'A'/'B' status rows, 'G' body, 'D' Daily summary) with the rows it
@@ -642,9 +654,10 @@ function rowSeat(prev, next, prevUnder, f, tier) {
  *     bar starts below it; `tier` the rows' tier; `need` the whole stack, `avail` the screen's
  *     rows
  */
-function stackSeats(s, f) {
+function stackSeats(s, f, fullGraph) {
   var e = extFields(s);
   var row = FIT_PX.row[f], slide = FIT_PX.slide[f], bodyFill = false;
+  var fcFill = fullGraph ? FC_FULL_ROWS : FIT_PX.fcFill[f];
   var top = topShape(s, e);
   // Daily summary in its slot (only the Pebble Time 2, family 1, draws it), the rows beside it at
   // a 2-row calendar's tier.
@@ -668,7 +681,7 @@ function stackSeats(s, f) {
     var leads = j === 0 && !s.stripOff;
     if (b === 'T') {
       // A filling top at its floor; one leading under the bar loses the slide to it.
-      pitch = top.fill ? (top.fc ? 3 : 2) * row + (leads ? slide : 0) : top.rows * row;
+      pitch = top.fill ? (top.fc ? fcFill : 2) * row + (leads ? slide : 0) : top.rows * row;
       var freedNext = Boolean(isRow[next]) && list[j + 2] === 'C';
       g = (next === 'C' || freedNext) ? 0 : gap;
       // A forecast graph top ends where Daily summary right under it starts.
@@ -681,7 +694,7 @@ function stackSeats(s, f) {
       pitch = FIT_PX.clock[f] + (leads ? 1 : 0);
     } else if (b === 'G') {
       var br = sizeRows(e.bodySize, 0, s.body === BODY_FC);
-      pitch = br ? br * row : (s.body === BODY_FC ? 3 : 2) * row;
+      pitch = br ? br * row : (s.body === BODY_FC ? fcFill : 2) * row;
       bodyFill = !br;
       // Daily summary under a graph it does not join keeps the clearance a calendar would.
       if (next === 'D' && join !== DAILY_JOIN_UNDER) { g = gap; }
@@ -773,7 +786,8 @@ function isForecastBand(s, b) {
  * so its bands stay where they were.
  * @param {!Object} s view spec (mutated)
  * @param {number} place 0 to 6
- * @param {number} look DAILY_LOOK_* bits: the screen's days, icons, weekdays and Bold values
+ * @param {number} look DAILY_LOOK_* bits: the screen's days, icons, weekdays, Bold values and Stack
+ *   high and low
  * @returns {!Object} s
  */
 function placeDaily(s, place, look) {
@@ -859,10 +873,11 @@ function storedDailyPlace(S, i, s) {
  * screen has.
  * @param {!Object} s view spec as the watch lays it out (resolveForFit for a data state)
  * @param {number} f family index (0 = 144 px, 1 = emery)
+ * @param {boolean} [fullGraph] a filling forecast graph counts at its full 3 rows (stackSeats)
  * @returns {{need: number, avail: number}}
  */
-function stackNeed(s, f) {
-  var st = stackSeats(s, f);
+function stackNeed(s, f, fullGraph) {
+  var st = stackSeats(s, f, fullGraph);
   return { need: st.need, avail: st.avail };
 }
 
@@ -904,12 +919,17 @@ function resolveForFit(s, hasRadar, hasHealth) {
  * platform name ('emery' → the 200×228 screen, any other named platform → 144×168); an
  * unknown platform ('') must fit both. `over` is how many pixels the tallest miss needs.
  * The budget covers the watch's no-data fallbacks too (every data state, resolveForFit), so
- * a view that fits keeps fitting before the first radar frame or without health data.
+ * a view that fits keeps fitting before the first radar frame or without health data. On the
+ * Pebble Time 2 a filling forecast graph may shrink to 2 rows for what the user picks; with
+ * `fullGraph` it keeps its 3, the room every choice the page makes by itself keeps (Add a
+ * screen's cards, Daily summary's add chain, the clock a screen moved to the top takes), so those
+ * make the screens they always made.
  * @param {?Object} s compiled view spec (null = a disabled slot: fits)
  * @param {string} family platform name or ''
+ * @param {boolean} [fullGraph] a filling forecast graph counts at its full 3 rows (stackSeats)
  * @returns {{fits: boolean, over: number}}
  */
-function stackFits(s, family) {
+function stackFits(s, family, fullGraph) {
   // A disabled slot, or a preset-shaped view (legacy order, full chrome, a filling graph:
   // the presets' own seats, the graph takes what is left, nothing is ever cut), always fits.
   if (!s || !isStacked(s)) { return { fits: true, over: 0 }; }
@@ -921,7 +941,7 @@ function stackFits(s, family) {
   var over = 0, j, k, n;
   for (j = 0; j < fams.length; j++) {
     for (k = 0; k < states.length; k++) {
-      n = stackNeed(resolveForFit(s, states[k][0], states[k][1]), fams[j]);
+      n = stackNeed(resolveForFit(s, states[k][0], states[k][1]), fams[j], fullGraph);
       if (n.need - n.avail > over) { over = n.need - n.avail; }
     }
   }
@@ -1274,7 +1294,7 @@ function buildCustomCycle(S, cap, env) {
     if (S['viewStripOff' + i]) { s.stripOff = true; }
     if (code) { s.order = code; }
     // Sizes: a radar/graph top and a present body take '2'|'3'|'4'|'fill' rows. A
-    // forecast seat never takes 2 rows (its labels collide) — '2' compiles to 3 rows, the
+    // forecast seat is never sized 2 rows (its labels collide) — '2' compiles to 3 rows, the
     // watch's band_rows clamp, so the fit check and the watch agree. Read with defaults,
     // so a blob that predates the keys compiles to ext 0.
     var fcTop = (t.top === TOP_GRAPH && t.kind === TOP_KIND_FORECAST);
@@ -1296,8 +1316,8 @@ function buildCustomCycle(S, cap, env) {
     var shown = graphDisplayOf(S, i);
     if (shown && hasForecastGraph(s)) { s.graphDisplay = shown; }
     // Daily summary (Pebble Time 2: env.graphStyles names emery alone, so an unknown watch gets
-    // none) at its place among the view's bands, in the screen's days, Weather icons, Weekdays and
-    // Bold values.
+    // none) at its place among the view's bands, in the screen's days, Weather icons, Weekdays,
+    // Bold values and Stack high and low.
     if (env && env.graphStyles) { placeDaily(s, storedDailyPlace(S, i, s), dailyLookOf(S, i)); }
     // Alignment: only while no band fills (the watch zeroes it otherwise), and read
     // with its default so a blob that predates the key compiles to ext 0.
@@ -1353,14 +1373,15 @@ function specToKeys(cycle) {
     GRAPH_DISPLAY.forEach(function (d) {
       keys[d.view + i] = (s.graphDisplay && d.values.indexOf(s.graphDisplay[d.key]) !== -1) ? s.graphDisplay[d.key] : '';
     });
-    // Daily summary (Pebble Time 2): the rows above it, its days, Weather icons, Weekdays and Bold
-    // values.
+    // Daily summary (Pebble Time 2): the rows above it, its days, Weather icons, Weekdays, Bold
+    // values and Stack high and low.
     keys[DAILY_KEYS.place + i] = s.daily ? String(dailyPlace(s) - 1) : 'none';
     if (s.daily) {
       keys[DAILY_KEYS.days + i] = String(dailyLook(s) & DAILY_LOOK_DAYS);
       keys[DAILY_KEYS.icons + i] = Boolean(dailyLook(s) & DAILY_LOOK_ICONS);
       keys[DAILY_KEYS.weekdays + i] = !(dailyLook(s) & DAILY_LOOK_NO_WD);
       keys[DAILY_KEYS.bold + i] = Boolean(dailyLook(s) & DAILY_LOOK_BOLD);
+      keys[DAILY_KEYS.stack + i] = Boolean(dailyLook(s) & DAILY_LOOK_STACKED);
     }
   }
   return keys;
@@ -1523,7 +1544,7 @@ var VIEW_CYCLE = {
   DAILY_LOOK_DEFAULT: DAILY_LOOK_DEFAULT, DAILY_PX: DAILY_PX,
   dailySummaryH: dailySummaryH, dailyLook: dailyLook, DAILY_KEYS: DAILY_KEYS,
   DAILY_OLD_PLACES: DAILY_OLD_PLACES, BOLD_VALUES_KEY: BOLD_VALUES_KEY, dailyLookOf: dailyLookOf,
-  dailyIconsOf: dailyIconsOf, dailyBoldOf: dailyBoldOf,
+  dailyIconsOf: dailyIconsOf, dailyBoldOf: dailyBoldOf, dailyStackOf: dailyStackOf,
   dailySeq: dailySeq, walkOf: walkOf,
   bandsShown: bandsShown, placeDaily: placeDaily, dailyPlace: dailyPlace, dailyJoin: dailyJoin,
   storedDailyPlace: storedDailyPlace,
