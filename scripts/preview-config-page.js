@@ -65,7 +65,38 @@ function envFor(platform) {
   // Likewise whether the Pebble app can read plugins (the watch battery's days left);
   // PREVIEW_PLUGINS=0 shows the page of a Pebble app without them.
   env.plugins = process.env.PREVIEW_PLUGINS !== '0';
+  // And the build's profile, as index.js hands it over (package.json's buildProfile): the
+  // Presets card shows on a dev build only (schema-gates.js PRESETS_WHEN).
+  // PREVIEW_BUILD_PROFILE=release shows a release build's page.
+  env.buildProfile = process.env.PREVIEW_BUILD_PROFILE || buildProfile();
   return env;
+}
+
+/**
+ * The build profile of the package the page is built from (package.json, which
+ * prepare-package.sh writes from the template and a profile), 'release' without one.
+ * @returns {string}
+ */
+function buildProfile() {
+  try {
+    return require(path.join(ROOT, 'package.json')).buildProfile || 'release';
+  } catch (e) {
+    return 'release';
+  }
+}
+
+// PREVIEW_PRESETS=1: two saved presets on the Presets card (Watchface tab, dev builds), as a phone
+// that holds them hands them over (userData.presets; settings/adapter/presets-store.js).
+function previewPresets() {
+  if (process.env.PREVIEW_PRESETS !== '1') { return {}; }
+  var version = process.env.NEWS_PREVIEW_VERSION || '9.9.9';
+  return { presets: [
+    { name: 'Rain focus', watch: 'emery', version: version, build: 'dev', values: {
+      layoutPreset: 'custom', viewCount: '2', viewUpper0: 'weather', viewLower0: 'radar', viewBody1: 'radar',
+      viewName1: 'Rain', radarColor: 'white', statusTopLeft: 'uv' } },
+    { name: 'Daylight', watch: 'basalt', version: version, build: 'dev', values: {
+      layoutPreset: 'custom', theme: 'light', timeFont: 'bitham', colorTime: '#0000AA' } }
+  ] };
 }
 
 // PREVIEW_TIPS=1: the card of new features to try (Watchface tab), as an install from
@@ -151,6 +182,13 @@ function previewPlugins(env) {
   };
 }
 
+/**
+ * The preview page.
+ * @param {{platform: ?string, cfg: ?Object, userData: ?Object}} [opts] The watch (basalt by
+ *   default); the stored settings the page opens on, as the page holds them (colors '#RRGGBB'; a
+ *   fresh install's by default, which opens setup); more userData, over the preview's own.
+ * @returns {string} The page's HTML.
+ */
 function run(opts) {
   opts = opts || {};
   var env = envFor(opts.platform || 'basalt');
@@ -158,7 +196,7 @@ function run(opts) {
     appFiles: APP_FILES,
     schema: schema,
     env: env,
-    cfg: {},
+    cfg: opts.cfg || {},
     userData: Object.assign({
       palette: previewPalette.buildPreviewPalette(),
       // Weather-tab "Current" chip seed (Berlin). The graphs themselves fetch
@@ -188,7 +226,7 @@ function run(opts) {
         ],
         lastSeenId: 1
       })
-    }, previewFailureData(), previewTips(env), previewPlugins(env)),
+    }, previewFailureData(), previewTips(env), previewPlugins(env), previewPresets(), opts.userData || {}),
     returnTo: '#'
   });
 }

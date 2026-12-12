@@ -314,6 +314,9 @@ A few environment switches stand in for what the phone hands the page as it open
 - `PREVIEW_TIPS=1`: the "New in this update" card with every tip this watch and phone can use.
 - `PREVIEW_PLUGINS=0`: a Pebble app that can't read plugins.
 - `PREVIEW_PHONE_BATTERY=0`: a phone that can't tell its charge.
+- `PREVIEW_PRESETS=1`: two saved presets on the Watchface tab's Presets card.
+- `PREVIEW_BUILD_PROFILE=release` (or `dev`): the page of that build. It is `package.json`'s
+  `buildProfile` by default; the Presets card shows on a dev build only.
 
 ```bash
 PREVIEW_NOTICES=1 mise preview-config -- emery
@@ -334,6 +337,39 @@ PCONF_MINIFY=0 WW_SKIP_TESTS=1 mise install-emulator
 
 Each file's minified script is kept in `node_modules/.cache/pebble-config-ui/`, so a build
 minifies only the files that changed. `npm ci`, which `mise build` runs, clears it.
+
+### Load a preset (Presets card)
+
+A preset's text is what the Presets card's Copy gives (settings page, Watchface tab, dev builds):
+a header line, then JSON (`src/pkjs/settings/domain/presets.js`). Save someone's text to a file,
+and `mise load-preset` applies it the way the settings page's Apply does, through the page's own
+code, then saves it as its Save does. It prints what it applied, and what it left out: settings
+the watch doesn't have, values that don't fit it, and anything the page refused at import.
+
+The settings it makes, on a fresh install's settings for everything the preset leaves out, to
+`build/preset-settings.json` (as the phone stores them: colors as numbers), and the settings page
+opened on them, the preset on its Presets card, to `build/preset-preview.html` (open it in a
+desktop browser):
+```bash
+mise load-preset -- preset.txt
+```
+
+On another watch than the one the preset was saved on (it keeps only the settings that watch has):
+```bash
+mise load-preset -- preset.txt basalt
+```
+
+Into the running emulator, over the settings stored there, as the settings page's Save: the
+emulator's phone stores them and sends them to the watch. Install this build first and keep
+WarnWeather the watchface it shows; run it with the `TMPDIR` the emulator was started with
+(pebble-tool keeps its emulators in `$TMPDIR/pb-emulator.json`), and name the platform when more
+than one emulator runs:
+```bash
+mise install-emulator emery
+mise load-preset -- preset.txt --push
+```
+
+The text can also come from stdin: `pbpaste | node scripts/load-preset.js -`.
 
 ### Kill emulator
 

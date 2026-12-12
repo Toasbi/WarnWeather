@@ -43,6 +43,10 @@ description = "Render a browser-openable preview of the config UI to build/ (arg
 alias = "preview"
 run = "node scripts/preview-config-page.js"
 
+[tasks.load-preset]
+description = "Load a preset's text from the settings page's Presets card: the settings it makes and their settings page to build/, or with --push into the running emulator (args: <file|-> [platform] [--push])"
+run = "node scripts/load-preset.js"
+
 [tasks.clean]
 description = "Clean build artifacts"
 run = "pebble clean"

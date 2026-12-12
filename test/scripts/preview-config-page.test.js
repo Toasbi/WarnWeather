@@ -85,3 +85,25 @@ test('the preview\'s Plugin value dialog shows the value read last for a slot on
   assert.notEqual(page.barText(S, 19, 'statusTopLeft'), '--', 'and in the bars\' pictures');
   assert.deepEqual(preview.previewPlugins(preview.envFor('aplite')), {}, 'none on aplite');
 });
+
+test('the preview hands the page the build\'s profile, and PREVIEW_PRESETS=1 two saved presets', (t) => {
+  const keep = { profile: process.env.PREVIEW_BUILD_PROFILE, presets: process.env.PREVIEW_PRESETS };
+  t.after(() => {
+    ['PREVIEW_BUILD_PROFILE', 'PREVIEW_PRESETS'].forEach((k, i) => {
+      const v = i ? keep.presets : keep.profile;
+      if (v === undefined) { delete process.env[k]; } else { process.env[k] = v; }
+    });
+  });
+  delete process.env.PREVIEW_BUILD_PROFILE;
+  let pkgProfile = 'release';
+  try { pkgProfile = require('../../package.json').buildProfile || 'release'; } catch (e) { /* no package.json */ }
+  assert.equal(preview.envFor('emery').buildProfile, pkgProfile, 'package.json\'s profile by default');
+  process.env.PREVIEW_BUILD_PROFILE = 'dev';
+  assert.equal(preview.envFor('emery').buildProfile, 'dev');
+  delete process.env.PREVIEW_PRESETS;
+  assert.equal(preview.run({ platform: 'emery' }).indexOf("presets:[{name:'Rain focus'"), -1, 'no presets by default');
+  process.env.PREVIEW_PRESETS = '1';
+  const html = preview.run({ platform: 'emery', cfg: { onboardingDone: true } });
+  assert.ok(html.indexOf("presets:[{name:'Rain focus'") !== -1, 'the presets ride userData');
+  assert.ok(html.indexOf("{name:'Daylight'") !== -1);
+});

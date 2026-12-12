@@ -1,0 +1,337 @@
+// test/page/settings/presets-page.test.js
+// The Presets card (page/settings/presets-page.js): which settings a preset holds (lookKeys, the one
+// place that says it), what a preset keeps of them (snapshot), what Apply makes of the page's
+// settings (applyPlan) on this watch and on another, what Import lets in from a text, and the card
+// itself on the real generated page: Save as preset, Apply, Copy, Delete, Import and their Undo,
+// and what Save then hands the phone. The text and the stored list are
+// test/settings/domain/presets.test.js's; the phone's side test/shell/index-presets.test.js's.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+require('../../../src/pkjs/lib/color.js');
+require('../../../src/pkjs/config-ui/lib/show-when.js');
+require('../../../src/pkjs/config-ui/lib/engine.js');
+require('../../../src/pkjs/page/settings/blocks.js');
+const PP = require('../../../src/pkjs/page/settings/presets-page.js');
+const presets = require('../../../src/pkjs/settings/domain/presets.js');
+const privateSettings = require('../../../src/pkjs/settings/domain/private-settings.js');
+const gates = require('../../../src/pkjs/page/settings/schema-gates.js');
+const schema = require('../../../src/pkjs/page/settings/schema.js');
+const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const { APP_FILES } = require('../../../scripts/build-config-page.js');
+const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+
+const engine = global.PConf.engine;
+// What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
+const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
+const envOf = (watch) => Object.assign(platform.computeEnv({ platform: watch }), PHONE);
+const EMERY = envOf('emery');
+const BASALT = envOf('basalt');
+const APLITE = envOf('aplite');
+
+/** @param {Object} env A watch's env. @param {Object} [over] Stored settings. @returns {Object} The page's settings. */
+function stateOf(env, over) {
+  return engine.hydrate(schema, Object.assign({ onboardingDone: true }, over || {}), env);
+}
+
+/** @param {string} key A setting. @returns {?Object} Its schema item. */
+function itemOf(key) {
+  let found = null;
+  walk.eachItem(schema, (it) => { if (it.messageKey === key) { found = it; } });
+  return found;
+}
+
+test('a preset holds the look: the screens, graphs, status bars, Daily summary, theme, colors, fonts, and the radar\'s look', () => {
+  const keys = PP.lookKeys(schema, EMERY);
+  ['layoutPreset', 'viewCount', 'viewName1', 'viewBody1', 'viewDaily0', 'dailySummaryIcons', 'graphStyles',
+    'statusTopLeft', 'statusBar4Left', 'statusTopOnDemandLeftItems', 'theme', 'colorTime', 'timeFont',
+    'backlightDim', 'radarColor', 'radarNoRainText', 'radarMode']
+    .forEach((k) => assert.ok(keys.indexOf(k) !== -1, k + ' is the look'));
+  ['provider', 'temperatureUnits', 'fetchIntervalMin', 'location', 'owmApiKey', 'rainbowApiKey', 'holidayCountry',
+    'holidayRegion', 'vibe', 'radarEnabled', 'radarProvider', 'warningsAck', 'featureTipsAck', 'onboardingDone',
+    'configTheme', 'threshGustWarn', 'alertGustDisplay', 'batteryLowLevel', privateSettings.PRESETS_KEY]
+    .forEach((k) => assert.equal(keys.indexOf(k), -1, k + ' is not the look'));
+});
+
+test('no watch\'s preset holds a private setting, a page-only row, or a setting the schema doesn\'t have', () => {
+  [EMERY, BASALT, APLITE, envOf('diorite'), envOf('flint')].forEach((env) => {
+    PP.lookKeys(schema, env).forEach((k) => {
+      const it = itemOf(k);
+      assert.ok(it, k + ' is a setting');
+      assert.ok(!it.uiOnly, k + ' is no page-only row');
+      assert.equal(privateSettings.isHidden(k), false, k + ' is private');
+    });
+  });
+});
+
+test('each watch\'s presets hold the settings it has, and every watch the layout', () => {
+  const emery = PP.lookKeys(schema, EMERY);
+  const basalt = PP.lookKeys(schema, BASALT);
+  const aplite = PP.lookKeys(schema, APLITE);
+  ['backlightDim', 'statusBar4Left', 'hrScale'].forEach((k) => {
+    assert.ok(emery.indexOf(k) !== -1, 'emery has ' + k);
+    assert.equal(basalt.indexOf(k), -1, 'basalt doesn\'t have ' + k);
+  });
+  assert.ok(basalt.indexOf('dayNightShading') !== -1, 'basalt keeps Day / night shading in the graph\'s dialog');
+  assert.equal(emery.indexOf('dayNightShading'), -1, 'emery keeps it per screen');
+  assert.ok(aplite.length < basalt.length);
+  [emery, basalt, aplite].forEach((keys) => assert.ok(keys.indexOf('layoutPreset') !== -1));
+});
+
+test('a preset keeps only the settings off their default, and none of the rest of the page', () => {
+  assert.deepEqual(PP.snapshot(schema, stateOf(EMERY), EMERY), {}, 'a fresh install holds nothing to keep');
+  const S = stateOf(EMERY, { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv', provider: 'dwd',
+    owmApiKey: 'OWM_SECRET', location: '52.52,13.40', holidayCountry: 'DE', temperatureUnits: 'c' });
+  assert.deepEqual(PP.snapshot(schema, S, EMERY), { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv' });
+  const preset = PP.makePreset(schema, S, EMERY, 'Light', '3.6.0');
+  assert.deepEqual(preset, { name: 'Light', watch: 'emery', version: '3.6.0', build: 'dev',
+    values: { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv' } });
+});
+
+test('an exported preset never holds an API key, the location, the user\'s words or another app\'s data', () => {
+  // Every private setting the page has, at a value of its own; the look changed beside them.
+  const over = { timeFont: 'bitham' };
+  privateSettings.HIDDEN_KEYS.forEach((k) => { if (itemOf(k)) { over[k] = 'PRIVATE_' + k; } });
+  ['owmApiKey', 'yandexApiKey', 'tomorrowioApiKey', 'rainbowApiKey', 'location']
+    .forEach((k) => assert.ok(k in over, k + ' is a setting the page has'));
+  [EMERY, BASALT, APLITE].forEach((env) => {
+    const text = presets.toText(PP.makePreset(schema, stateOf(env, over), env, 'Mine', '3.6.0'));
+    assert.equal(text.indexOf('PRIVATE_'), -1, env.platform + ': no private value');
+    privateSettings.HIDDEN_KEYS.forEach((k) => assert.equal(text.indexOf('"' + k + '"'), -1, env.platform + ': ' + k));
+    assert.ok(text.indexOf('"timeFont": "bitham"') !== -1, env.platform + ': the look is in it');
+  });
+});
+
+test('Apply sets what the preset holds, puts the look it left out back to its default, and leaves the rest', () => {
+  const stored = engine.serialize(schema, stateOf(EMERY, { theme: 'light', colorTime: '#FF0000', provider: 'dwd',
+    owmApiKey: 'OWM_SECRET', location: '52.52,13.40', temperatureUnits: 'c', holidayCountry: 'DE' }), EMERY);
+  const plan = PP.applyPlan(schema, stored, { watch: 'emery', values: { timeFont: 'bitham', statusTopLeft: 'uv' } }, EMERY);
+  const fresh = engine.serialize(schema, stateOf(EMERY), EMERY);
+  assert.equal(plan.next.timeFont, 'bitham');
+  assert.equal(plan.next.statusTopLeft, 'uv');
+  assert.equal(plan.next.theme, fresh.theme, 'the theme it left out is back at its default');
+  assert.equal(plan.next.colorTime, fresh.colorTime, 'so is the time\'s color');
+  ['provider', 'owmApiKey', 'location', 'temperatureUnits', 'holidayCountry']
+    .forEach((k) => assert.equal(plan.next[k], stored[k], k + ' stays'));
+  assert.deepEqual(plan.skipped, []);
+  assert.notEqual(stored.theme, plan.next.theme, 'Apply worked on a copy');
+});
+
+test('a preset saved on emery and applied on basalt keeps only the settings basalt has, as basalt takes them', () => {
+  // The dim backlight is on by default: a preset holds it off.
+  const S = stateOf(EMERY, { theme: 'light', backlightDim: false, statusBar4Left: 'uv', statusTopLeft: 'hr', timeFont: 'leco' });
+  const preset = PP.makePreset(schema, S, EMERY, 'Emery', '3.6.0');
+  ['backlightDim', 'statusBar4Left', 'statusTopLeft'].forEach((k) => assert.ok(k in preset.values, k + ' saved'));
+  const text = presets.toText(preset);
+  const read = PP.fromText(schema, text, BASALT);
+  assert.equal(read.error, '');
+  assert.deepEqual(read.preset.values, preset.values, 'Import keeps what fits the watch it was saved on');
+  const stored = engine.serialize(schema, stateOf(BASALT, { statusTopLeft: 'uv' }), BASALT);
+  const plan = PP.applyPlan(schema, stored, read.preset, BASALT);
+  assert.equal(plan.next.theme, 'light');
+  assert.equal(plan.next.timeFont, 'leco');
+  assert.equal(plan.next.backlightDim, stored.backlightDim, 'basalt has no dim backlight: its setting stays');
+  assert.equal(plan.next.statusBar4Left, stored.statusBar4Left, 'nor a bar 4');
+  assert.notEqual(plan.next.statusBar4Left, 'uv');
+  assert.deepEqual(plan.skipped, ['statusTopLeft'], 'a heart rate slot basalt can\'t show');
+  assert.equal(plan.next.statusTopLeft, 'uv', 'that slot keeps what basalt had');
+  // And back: a basalt preset on emery leaves emery's own settings as they were.
+  const back = PP.applyPlan(schema, engine.serialize(schema, stateOf(EMERY, { backlightDim: false }), EMERY),
+    PP.makePreset(schema, stateOf(BASALT, { theme: 'light' }), BASALT, 'Basalt', '3.6.0'), EMERY);
+  assert.equal(back.next.theme, 'light');
+  assert.equal(back.next.backlightDim, false, 'a setting basalt doesn\'t have stays');
+});
+
+test('Import keeps only the values their settings can take', () => {
+  const text = presets.toText({ name: 'Mixed', watch: 'emery', version: '3.6.0', build: 'dev', values: {
+    theme: 'light', timeFont: 'comic-sans', radarColor: 'blue', colorTime: '#123456', colorToday: '#FF0000',
+    backlightDim: 'yes', statusTopLeft: 'uv', statusTopRight: 'notASlot', provider: 'dwd', vibe: true,
+    viewName1: 'Rain', viewCount: '2', madeUp: 'x', layoutPreset: 'custom' } });
+  const read = PP.fromText(schema, text, EMERY);
+  assert.equal(read.error, '');
+  assert.deepEqual(Object.keys(read.preset.values).sort(),
+    ['colorToday', 'layoutPreset', 'statusTopLeft', 'theme', 'viewCount', 'viewName1'].sort());
+  assert.equal(read.preset.name, 'Mixed');
+  assert.equal(PP.fromText(schema, 'not a preset', EMERY).error, 'unreadable');
+  assert.equal(PP.fromText(schema, '{"format": 9, "values": {}}', EMERY).error, 'newer');
+  assert.equal(PP.fromText(schema, '', EMERY).error, 'empty');
+});
+
+test('the page loads the presets\' files after the modules they read', () => {
+  // APP_FILES holds absolute paths.
+  const at = (f) => APP_FILES.findIndex((p) => p.endsWith('/' + f));
+  ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/presets.js',
+    'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/page/settings/presets-page.js']
+    .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
+  ['src/pkjs/status-bars/domain/status-line-catalog.js', 'src/pkjs/status-bars/domain/plugin-value-slots.js',
+    'src/pkjs/weather/domain/weather-tab-model.js', 'src/pkjs/alerts/domain/countdown-plugins.js',
+    'src/pkjs/alerts/domain/countdown-settings.js']
+    .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/settings/domain/private-settings.js'),
+      f + ' before private-settings.js'));
+  assert.ok(at('src/pkjs/settings/domain/private-settings.js') < at('src/pkjs/settings/domain/presets.js'));
+  ['src/pkjs/settings/domain/presets.js', 'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/page/layout/screens-page.js']
+    .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/presets-page.js'), f + ' before presets-page.js'));
+});
+
+// ── The card on the real page ─────────────────────────────────────────────
+
+const SAVED = [
+  { name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev', values: { layoutPreset: 'custom',
+    viewCount: '2', viewName1: 'Rain', viewBody1: 'radar', radarColor: 'white', statusTopLeft: 'uv' } },
+  { name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev', values: { theme: 'light', timeFont: 'bitham' } }
+];
+
+/**
+ * The real page on emery, on a dev build, with the presets the phone handed over.
+ * @param {Object} t The test. @param {Object} [opts] {cfg, userData, env}.
+ * @returns {Object} The harness, with `PP` (the page's PresetsPage) and `html()` (#scroll's markup).
+ */
+function page(t, opts) {
+  opts = opts || {};
+  const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, 'emery', { env: Object.assign({}, PHONE, opts.env || {}),
+    userData: Object.assign({ appVersion: '3.6.0', presets: JSON.parse(JSON.stringify(SAVED)) }, opts.userData || {}) });
+  h.PP = h.window.PresetsPage;
+  h.html = () => h.scroll.innerHTML;
+  // The Undo toast's timer would hold the test 8 s.
+  t.after(() => h.window.PConf.ui.unflash(h.PP.UI.toast));
+  return h;
+}
+
+/** @param {Object} h The harness. @param {string} field data-preset-field. @param {string} value What's typed. */
+function type(h, field, value) {
+  h.docDispatch('input', { target: { getAttribute: (n) => (n === 'data-preset-field' ? field : null), value: value } });
+}
+
+test('the card shows on a dev build only, on the Watchface tab', (t) => {
+  assert.deepEqual(gates.PRESETS_WHEN, { env: 'buildProfile', eq: 'dev' });
+  const dev = page(t);
+  assert.ok(dev.html().indexOf('Save as preset') !== -1, 'a dev build shows it');
+  const release = page(t, { env: { buildProfile: 'release' } });
+  assert.equal(release.html().indexOf('Save as preset'), -1, 'a release build doesn\'t');
+  assert.equal(page(t, { env: { buildProfile: '' } }).html().indexOf('Save as preset'), -1, 'nor an unknown one');
+});
+
+test('the card lists each saved preset with where it was saved, its Apply and Copy, and how many there are', (t) => {
+  const h = page(t);
+  const html = h.html();
+  assert.ok(html.indexOf('A preset saves how the watch looks: its screens, graphs, status bars, and colors. '
+    + 'It leaves out your location, data sources, and API keys.') !== -1);
+  assert.ok(html.indexOf('>Rain focus<') !== -1 && html.indexOf('>Pebble Time 2 · 2 screens<') !== -1);
+  assert.ok(html.indexOf('>Daylight<') !== -1 && html.indexOf('>Pebble Time<') !== -1,
+    'a preset of a built-in layout: the watch alone');
+  assert.ok(html.indexOf('aria-label="Apply Rain focus"') !== -1 && html.indexOf('aria-label="Copy Daylight"') !== -1);
+  assert.ok(html.indexOf('2 of 10 presets') !== -1);
+  assert.ok(html.indexOf('data-action="presetImport"') !== -1);
+  assert.equal(h.PP.lineOf({ watch: 'emery', values: { theme: 'light' } }), 'Pebble Time 2',
+    'a built-in layout\'s flicks follow other settings: no count');
+  assert.equal(h.PP.lineOf({ watch: 'aplite', values: { layoutPreset: 'custom' } }), 'Pebble Classic');
+  assert.equal(h.PP.lineOf({ watch: '', values: {} }), '');
+});
+
+test('Save as preset keeps the page\'s look under a name, and Save hands the list to the phone', async (t) => {
+  const h = page(t);
+  h.S.theme = 'light';
+  h.S.owmApiKey = 'OWM_SECRET';
+  h.tapAction('presetSave');
+  assert.ok(h.html().indexOf('placeholder="Preset 3"') !== -1, 'the name field, on the next free name');
+  type(h, 'name', '  Night\n owl ');
+  h.tapAction('presetNameOk');
+  const blob = await h.save();
+  assert.equal(blob.presets.length, 3);
+  assert.equal(blob.presets[2].name, 'Night owl');
+  assert.equal(blob.presets[2].watch, 'emery');
+  assert.equal(blob.presets[2].version, '3.6.0');
+  assert.equal(blob.presets[2].values.theme, 'light');
+  assert.equal(JSON.stringify(blob.presets).indexOf('OWM_SECRET'), -1, 'no API key in a preset');
+});
+
+test('a Save that didn\'t touch the list hands the phone none, so the stored list stays', async (t) => {
+  const h = page(t);
+  h.S.theme = 'light';
+  const blob = await h.save();
+  assert.equal('presets' in blob, false);
+});
+
+test('Apply puts a preset\'s look on the page until Save, with an Undo; nothing else changes', async (t) => {
+  const h = page(t, { cfg: { provider: 'dwd', location: '52.52,13.40', owmApiKey: 'OWM_SECRET', theme: 'light' } });
+  h.tapAction('presetApply', 0);
+  assert.equal(h.S.viewName1, 'Rain');
+  assert.equal(h.S.radarColor, 'white');
+  assert.equal(h.S.theme, 'dark', 'the theme the preset left out is back at its default');
+  assert.equal(h.S.provider, 'dwd');
+  assert.equal(h.S.location, '52.52,13.40');
+  assert.ok(h.html().indexOf('Applied Rain focus. To keep it, tap Save.') !== -1);
+  h.tapAction('presetUndo');
+  assert.equal(h.S.theme, 'light', 'Undo puts the page back');
+  assert.notEqual(h.S.viewName1, 'Rain');
+  h.tapAction('presetApply', 1);
+  const blob = await h.save();
+  assert.equal(blob.theme, 'light');
+  assert.equal(blob.timeFont, 'bitham');
+  assert.equal(blob.owmApiKey, 'OWM_SECRET', 'the key stays as it was');
+  assert.equal('presets' in blob, false, 'Apply doesn\'t change the list');
+});
+
+test('Copy hands the preset\'s text to the clipboard and shows it in a box to select', (t) => {
+  const h = page(t);
+  const copied = [];
+  h.window.PConf.copyText = (text) => { copied.push(text); };
+  h.tapAction('presetCopy', 1);
+  assert.deepEqual(copied, [presets.toText(SAVED[1])]);
+  const html = h.html();
+  assert.ok(html.indexOf('<textarea class="pr-box" readonly') !== -1);
+  assert.ok(html.indexOf('WarnWeather preset, format 1, v3.6.0 dev, watch basalt') !== -1);
+  assert.ok(html.indexOf('The preset is copied. To share it, paste it where you want it.') !== -1);
+  h.tapAction('presetCopyClose');
+  assert.equal(h.html().indexOf('readonly'), -1);
+});
+
+test('Delete takes a preset off the list, with an Undo', async (t) => {
+  const h = page(t);
+  h.tapAction('presetDelete', 0);
+  assert.equal(h.html().indexOf('>Rain focus<'), -1);
+  assert.ok(h.html().indexOf('Rain focus deleted.') !== -1);
+  h.tapAction('presetUndo');
+  assert.ok(h.html().indexOf('>Rain focus<') !== -1);
+  h.tapAction('presetDelete', 1);
+  const blob = await h.save();
+  assert.deepEqual(blob.presets.map((p) => p.name), ['Rain focus']);
+});
+
+test('Import adds a pasted preset, and says why it can\'t where it can\'t', async (t) => {
+  const h = page(t);
+  h.tapAction('presetImport');
+  assert.ok(h.html().indexOf('Paste the text of a preset that you copied, and then tap Add.') !== -1);
+  type(h, 'text', 'WarnWeather preset, format 1\n{"name": "Broken"');
+  h.tapAction('presetImportAdd');
+  assert.ok(h.html().indexOf('WarnWeather couldn&#39;t read this preset. Copy the whole text of the preset, including '
+    + 'its first line, and paste it again.') !== -1 || h.html().indexOf('WarnWeather couldn\'t read this preset.') !== -1);
+  type(h, 'text', '{"format": 2, "values": {}}');
+  h.tapAction('presetImportAdd');
+  assert.ok(/This preset is from a newer version of WarnWeather/.test(h.html()));
+  type(h, 'text', 'From a friend:\n' + presets.toText({ name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev',
+    values: { theme: 'light', owmApiKey: 'THEIR_KEY', location: '48.1,11.5', provider: 'owm' } }));
+  h.tapAction('presetImportAdd');
+  const blob = await h.save();
+  assert.deepEqual(blob.presets.map((p) => p.name), ['Rain focus', 'Daylight', 'Daylight 2'], 'a name no other has');
+  assert.deepEqual(blob.presets[2].values, { theme: 'light' }, 'only the look, nothing private');
+});
+
+test('the card stops adding at 10 presets', (t) => {
+  const ten = [];
+  for (let i = 0; i < presets.MAX_PRESETS; i += 1) { ten.push({ name: 'P' + i, watch: 'emery', values: {} }); }
+  const h = page(t, { userData: { presets: ten } });
+  assert.equal(h.html().indexOf('Save as preset'), -1);
+  assert.equal(h.html().indexOf('data-action="presetImport"'), -1);
+  assert.ok(h.html().indexOf('You have 10 presets, the most there can be. To save or add another, delete one first.') !== -1);
+});
+
+test('a hostile list handed over by the phone is cleaned before the page shows it', (t) => {
+  const h = page(t, { userData: { presets: [{ name: '<img src=x onerror=alert(1)>', watch: 'emery',
+    values: { theme: 'light', owmApiKey: 'X' } }, 'junk', null] } });
+  const html = h.html();
+  assert.equal(html.indexOf('<img src=x'), -1, 'the name is escaped');
+  assert.ok(html.indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1);
+  assert.ok(html.indexOf('1 of 10 presets') !== -1);
+});

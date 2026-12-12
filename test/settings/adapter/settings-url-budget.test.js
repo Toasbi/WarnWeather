@@ -225,6 +225,20 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     held['pluginGone:' + slotKey + ':' + v] = { since: now - DAY_MS, seen: false, hidden: false };
   }));
   store[KEYS.WARNINGS_KEY] = JSON.stringify(held);
+  // The saved presets at their heaviest (settings/domain/presets.js): MAX_PRESETS of them, which
+  // cost the URL ROOM between them (sizeOf), each name at its longest and each value in the
+  // characters that cost the URL the most.
+  const presets = require('../../../src/pkjs/settings/domain/presets.js');
+  const saved = [];
+  for (let i = 0; i < presets.MAX_PRESETS; i += 1) {
+    const preset = { name: costly(presets.NAME_MAX - 1) + i, watch: 'emery', version: '333.333.333', build: 'abcdefghijkl',
+      values: { graphStyles: '' } };
+    while (presets.sizeOf(preset) + 9 <= presets.ROOM / presets.MAX_PRESETS) { preset.values.graphStyles += costly(1); }
+    saved.push(preset);
+  }
+  assert.ok(presets.usedRoom(saved) > presets.ROOM - 9 * presets.MAX_PRESETS, 'the presets fill ROOM');
+  assert.equal(presets.cleanList(saved).length, presets.MAX_PRESETS, 'the phone keeps every one');
+  store[KEYS.SETTINGS_PRESETS_KEY] = JSON.stringify(saved);
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);
   store[KEYS.PLUGIN_VALUE_READS] = JSON.stringify(reads);
   store[KEYS.PLUGIN_INSTANCES] = JSON.stringify(instances);
@@ -296,6 +310,7 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     slotKeys[20]).values]))) !== -1, 'the slots\' values really rode along');
   assert.ok(decoded.indexOf(settings[slotCatalog.pluginValueKeys('countdownInpostor').values]) !== -1,
     'the countdowns\' values really rode along');
+  assert.equal(userDataOf(url).presets.length, presets.MAX_PRESETS, 'the presets really rode along');
   if (process.env.URL_BUDGET_PRINT) { console.log('settings URL: ' + url.length + ' of ' + (URL_CAP - HEADROOM)); }
   assert.ok(url.length <= URL_CAP - HEADROOM,
     'settings URL is ' + url.length + ' chars; Android WebView refuses more than ' + URL_CAP
