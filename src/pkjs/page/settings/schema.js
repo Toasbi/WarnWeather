@@ -1526,7 +1526,6 @@ function graphDialog() {
         // VALUE stays 'white' for wire compatibility (the watch resolves it to the
         // right polarity color itself — see rain-tier.js); only the label changes.
         options: [['Multicolor', 'multicolor'], ['Solid', 'white']],
-        more: true,
         showWhen: {all: [{key: 'barSource', eq: 'rain'}, COLOR_THEME_WHEN]}
     }, {
         // Bars from [Bottom | Top] (draw-from.js rainBarFrom): while the bars are
@@ -1538,7 +1537,6 @@ function graphDialog() {
         defaultValue: DRAW_FROM.BOTTOM,
         hintByValue: {top: BARS_TOP_HINT},
         options: [['Bottom', DRAW_FROM.BOTTOM], ['Top', DRAW_FROM.TOP]],
-        more: true,
         showWhen: {all: [{key: 'barSource', eq: 'rain'}, LINE_STYLES_WHEN]}
     }];
     // Other: the graph-wide rows that belong to no line and no bars: on every watch but the Pebble

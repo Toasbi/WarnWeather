@@ -347,9 +347,10 @@ test('More options stays folded for colours the light theme set and alert colour
   const r = bootGeneratedPage(twice, 'basalt');
   r.clickTab('watchface');
   assert.ok(r.scroll.innerHTML.indexOf('data-more="watchface:time/0#more" aria-expanded="false"') !== -1, 'Time');
+  // The graph dialog has no More options to fold since its rows all show (the owner, 12 Dec).
   r.clickTab('graphs');
   r.tapAction('openGraph', 1);
-  assert.ok(/data-more="dlg:graph\/\d+#more" aria-expanded="false"/.test(r.modal.innerHTML), 'the graph\'s Rain bars');
+  assert.ok(!/data-more="dlg:graph\//.test(r.modal.innerHTML), 'the graph dialog shows every row');
   r.doneDialog();
   r.clickTab('alerts');
   r.openEditSheet('alertGust');
@@ -358,4 +359,15 @@ test('More options stays folded for colours the light theme set and alert colour
   const own = bootGeneratedPage(Object.assign({}, twice, { colorTime: '#FF0000' }), 'basalt');
   own.clickTab('watchface');
   assert.ok(own.scroll.innerHTML.indexOf('data-more="watchface:time/0#more" aria-expanded="true"') !== -1);
+});
+
+test('the graph dialog folds no row behind More options: its display settings went to the screens, so '
+  + 'every row it keeps shows', () => {
+  // The owner, 12 Dec: "the graph settings can be all extended.. since a lot of settings moved out of
+  // there we can extend for example the rain bar colors again". Bar color and Bars from were the last.
+  const { graphDialog } = require('../../helpers/graph-dialog.js');
+  const folded = graphDialog(schema).items.filter((it) => it.more);
+  assert.deepEqual(folded.map((it) => it.messageKey || it.label || it.type), []);
+  const bars = graphDialog(schema).items.filter((it) => it.messageKey === 'rainBarColor' || it.messageKey === 'rainBarFrom');
+  assert.equal(bars.length, 2, 'Bar color and Bars from are in the dialog');
 });

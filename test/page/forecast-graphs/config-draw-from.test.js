@@ -237,15 +237,16 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
     assert.equal(it.label, 'Bars from');
     assert.deepEqual(it.options, [['Bottom', 'bottom'], ['Top', 'top']]);
     assert.equal(it.defaultValue, def, it.messageKey + '\'s default');
-    // A rarely changed row: it waits under its card's More options, a row of its own.
-    assert.equal(it.more, true, 'under the card\'s More options');
+    // The radar's waits under its card's More options; the graph dialog folds nothing (the owner,
+    // 12 Dec: "the graph settings can be all extended"), so the forecast's shows.
+    assert.equal(it.more, it === radar ? true : undefined, it.messageKey + ': More options');
     assert.equal(it.joinPrevious, undefined);
     assert.deepEqual(it.hintByValue, { top: BARS_HINT }, 'only Top has a hint');
   });
-  // Placement: right under Bar color (the Rain bars card's other More option); the
-  // radar card's only More option, after Radar color.
+  // Placement: right under Bar color, which shows too; the radar card's only More option, after
+  // Radar color.
   assert.equal(barItems[barItems.indexOf(rain) - 1].messageKey, 'rainBarColor');
-  assert.equal(barItems[barItems.indexOf(rain) - 1].more, true, 'Bar color is a More option too');
+  assert.equal(barItems[barItems.indexOf(rain) - 1].more, undefined, 'Bar color shows too');
   assert.deepEqual(radarItems.filter((i) => i.more).map((i) => i.messageKey), ['radarBarFrom']);
   assert.ok(radarItems.indexOf(radar) > radarItems.findIndex((i) => i.messageKey === 'radarColor'));
   const forecastHtml = body('forecast', { barSource: 'rain' }, BASALT);
@@ -253,10 +254,10 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
   const radarHtml = body('radar', { radarMode: 'graph' }, BASALT);
   assert.ok(radarHtml.indexOf('>Radar color<') !== -1
     && radarHtml.indexOf('>Radar color<') < radarHtml.indexOf('>Bars from<'), 'Bars from follows Radar color');
-  // Folded as the page opens on the default (the forecast's Bottom, the radar's Top); the other
-  // value opens the card's More options, so a chart's row is never out of sight while it draws
-  // otherwise than a new install's: a hanging forecast, an existing install's standing radar.
-  assert.equal(count(body('forecast', { barSource: 'rain' }, BASALT, true), '>Bars from<'), 0, 'folded');
+  // The forecast's shows as the page opens, either way. The radar's is folded as the page opens on
+  // its default (Top); Bottom opens the card's More options, so the row is never out of sight while
+  // the radar draws otherwise than a new install's: an existing install's standing radar.
+  assert.equal(count(body('forecast', { barSource: 'rain' }, BASALT, true), '>Bars from<'), 1, 'shown');
   assert.equal(count(body('forecast', { barSource: 'rain', rainBarFrom: 'top' }, BASALT, true), '>Bars from<'), 1);
   assert.equal(count(body('radar', { radarMode: 'graph' }, BASALT, true), '>Bars from<'), 0, 'folded');
   assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'top' }, BASALT, true), '>Bars from<'), 0,
