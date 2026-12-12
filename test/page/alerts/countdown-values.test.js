@@ -471,8 +471,9 @@ test('a countdown\'s value: its time as Time until is Time left, its screen says
 });
 
 test('a countdown\'s value has no Format and Decimals, on its screen nor ticked to add, though it has a reading',
-  () => {
+  (t) => {
     const now = Date.now();
+    t.mock.method(Date, 'now', () => now);
     const hour = 60 * 60 * 1000;
     const heard = { calendar: { source: 'calendar/event/starts_at,ends_at,all_day,name', at: now, validUntil: null,
       items: [{ id: 'a', to: now + hour, end: now + 2 * hour, left: null, since: now, readings: {
