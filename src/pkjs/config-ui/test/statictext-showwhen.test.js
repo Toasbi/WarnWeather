@@ -28,7 +28,7 @@ function renderScroll(schema, env) {
 
 const SCHEMA = {
   appName: 'X', versionLabel: 'v0',
-  tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+  tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
     { type: 'toggle', messageKey: 'flag', defaultValue: false },
     { type: 'staticText', text: 'BWONLY', showWhen: { not: { env: 'color' } } },
     { type: 'staticText', text: 'ALWAYS' }

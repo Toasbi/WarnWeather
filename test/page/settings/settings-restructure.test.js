@@ -335,8 +335,8 @@ test('Separate hours off and straight back on gives every feature its own hours 
 });
 
 test('More options stays folded for colours the light theme set and alert colours the page filled in', async () => {
-  // Pick Light (the theme conversion rewrites the time colour and the rain bars), save,
-  // save once more (the page writes the alerts' automatic colours back), reopen.
+  // Pick Light (the theme conversion rewrites the time colour, behind the Time card's More
+  // options), save, save once more (the page writes the alerts' automatic colours back), reopen.
   const p = bootGeneratedPage({ provider: 'dwd' }, 'basalt');
   p.clickTab('watchface');
   p.openSelect('theme');

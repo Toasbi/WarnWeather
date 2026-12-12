@@ -875,10 +875,10 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
   off.openEditSheet('bar-top');
   // The status bars' slot pencils only: the Alerts tab's Weather alerts card badges the
   // placed alerts' colours of its own (alertLevelBadge), and the bar's Alerts row (a link
-  // to the Alerts tab) carries no badge.
+  // to the list of alerts) carries no badge.
   const statusCard = off.modal.innerHTML;
   assert.equal(statusCard.indexOf(cardTitle('Weather alerts')), -1, 'the Weather alerts card is not in the dialog');
-  assert.ok(statusCard.indexOf('data-goto-tab="alerts"') !== -1, 'the bar\'s Alerts row is');
+  assert.ok(statusCard.indexOf('data-goto-section="onDemandItems"') !== -1, 'the bar\'s Alerts row is');
   assert.ok(statusCard.indexOf('data-edit-sheet="threshAqi"') !== -1, 'the status card is in the slice');
   assert.equal(statusCard.indexOf('pen-dot'), -1,
     'no badge while every kind is disabled');
@@ -1762,7 +1762,7 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
       + ' room, the alerts lower in the Alerts tab’s list are hidden first.' });
   assert.deepEqual(s.items[1], { type: 'staticText', style: 'info',
     text: 'The rain alert needs the rain radar. Turn it on in <button type="button" class="txt-link"'
-      + ' data-goto-tab="setup" data-goto-section="dataSources">Setup › Data sources</button>.',
+      + ' data-goto-section="dataSources">Setup › Data sources</button>.',
     showWhen: { key: 'radarEnabled', eq: false } });
   assert.equal(s.items[2].text, 'Rain isn’t on any status bar yet, so the rain icon won’t show. Tick a side below.');
   const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');

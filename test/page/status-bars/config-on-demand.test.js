@@ -193,13 +193,13 @@ function iconRun(side, codes) {
 const TOP_HINT = iconRun('left', ['bt', 'qt', 'snooze', 'rain']) + ' '
   + iconRun('right', ['battery', 'gust', 'uv', 'aqi', 'wind']);
 
-test('each bar\'s dialog ends on one Alerts nav row: the icons on each side, a tap brings the Alerts tab', () => {
+test('each bar\'s dialog ends on one Alerts nav row: the icons on each side, a tap brings the list of alerts', () => {
   const page = watchTab();
   const html = page.scroll.innerHTML;
   const dialog = barDialogHtml(page, 'Watch bar');
   const top = rowOf(dialog, '<div class="lbl">Alerts</div>');
-  assert.ok(top.startsWith('<div class="row nav" data-goto-tab="alerts" role="button" tabindex="0"'
-    + ' style="cursor:pointer"><div class="lft"><div class="lbl">Alerts</div>'), 'a nav row to the Alerts tab, labelled Alerts');
+  assert.ok(top.startsWith('<div class="row nav" data-goto-section="onDemandItems" role="button" tabindex="0"'
+    + ' style="cursor:pointer"><div class="lft"><div class="lbl">Alerts</div>'), 'a nav row to the list of alerts, labelled Alerts');
   assert.ok(top.indexOf('<div class="rgt"><span class="nav-note">Alerts</span><span class="chev nav" aria-hidden="true">&#8250;</span></div>')
     !== -1, 'it names where it goes, then the chevron');
   assert.equal(barHint(page, 'Watch bar'), TOP_HINT, 'Left + its icons, Right + its icons');
@@ -302,29 +302,30 @@ test('aplite: the status bars reset asks in aplite\'s words, then puts its Watch
 });
 
 /**
- * Tap a [data-goto-tab] link in a host (#scroll or #modal).
- * @param {Object} host the page-harness host
- * @param {string} tab the link's tab id
- */
-function followTabLink(host, tab) {
-  const t = { getAttribute: n => (n === 'data-goto-tab' ? tab : null),
-    closest: sel => (sel === '[data-goto-tab]' ? t : null) };
-  host.dispatch('click', { target: t });
-}
-/**
  * @param {Object} page the page-harness handle
  * @returns {string} the tab the bar marks active
  */
 const activeTab = (page) => (/<button class="tab on" data-tab="([^"]*)"/.exec(page.tabs.innerHTML) || [])[1];
 
-test('a tap on a bar dialog\'s Alerts row closes the dialog and brings the Alerts tab to the front', () => {
-  const page = watchTab();
-  assert.equal(activeTab(page), 'watch');
+test('a tap on a bar dialog\'s Alerts row closes the dialog and brings the list of alerts into view', () => {
+  // Where the Alerts tab's list of alerts starts: its System info card, under About alerts.
+  const LIST = [620, 300];
+  const page = bootGeneratedPage(Object.assign({ provider: 'dwd' }, THREE_SCREENS), 'basalt',
+    { layout: { at: { '[data-sec~="onDemandItems"]': LIST } } });
+  page.clickTab('watch');
   page.openEditSheet('bar-forecast');
-  followTabLink(page.modal, 'alerts');
-  assert.equal(activeTab(page), 'alerts');
+  const row = rowOf(page.modal.innerHTML, '<div class="lbl">Alerts</div>');
+  const attrs = {};
+  /^<div class="row nav" ([^>]*) role="button"/.exec(row)[1]
+    .replace(/(data-[\w-]+)="([^"]*)"/g, (m, name, value) => { attrs[name] = value; });
+  assert.deepEqual(attrs, { 'data-goto-section': 'onDemandItems' }, 'the row\'s place: the list of alerts');
+  page.tapLink(attrs, 'modal');
   assert.equal(page.modal.innerHTML, '', 'the dialog closed');
-  assert.ok(page.scroll.innerHTML.indexOf('<span class="ttl">About alerts</span>') !== -1, 'the tab shows');
+  assert.equal(activeTab(page), 'alerts');
+  assert.equal(page.scroll.scrollTop, LIST[0], 'the list at the top of the tab');
+  assert.deepEqual(page.focused(), { sec: 'onDemandItems', part: 'title', text: 'System info', tabindex: '-1' },
+    'focus on its first card\'s title');
+  assert.deepEqual(page.rings(), [{ sec: 'onDemandItems', cls: 'sec-hit' }], 'the card lights up once');
 });
 
 // --- the Shows on grids -------------------------------------------------------------
@@ -484,7 +485,7 @@ test('300 seeded tick sequences through the grids store what on-demand.js tickOn
 });
 
 const RADAR_OFF_BOX = 'The rain alert needs the rain radar. Turn it on in <button type="button" class="txt-link"'
-  + ' data-goto-tab="setup" data-goto-section="dataSources">Setup › Data sources</button>.';
+  + ' data-goto-section="dataSources">Setup › Data sources</button>.';
 
 test('Rain with the radar off: the grid goes inert and keeps its ticks, and a box in the Shows on card says why', () => {
   const page = alertsTab({ radarEnabled: false });
@@ -601,7 +602,7 @@ const ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it
   + ' rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars'
   + ' show it, on the left or the right.<p class="intro-more">The warn level works on the graph too. Set the Visible'
   + ' values of a wind, gust, or UV line to Alert (<button type="button" class="txt-link"'
-  + ' data-goto-tab="graphs" data-goto-pane="forecast" data-goto-section="graphStyle">Graphs › Forecast › a graph</button>),'
+  + ' data-goto-section="graphStyle">Graphs › Forecast › a graph</button>),'
   + ' and the line shows only in the'
   + ' hours that reach the warn level.</p>';
 
@@ -639,21 +640,18 @@ test('the Alerts tab sits between Status bars and Graphs: About alerts, then the
   });
 });
 
-// The intro's Graphs › Forecast › a graph link opens the Graphs tab on its Forecast pane, the
-// list of graphs whose metric dialogs hold Visible values, even when the tab showed another pane
-// last.
+// The intro's Graphs › Forecast › a graph link brings the list of graphs, whose metric dialogs hold
+// Visible values, into view: the Graphs tab on its Forecast pane, even when the tab showed another
+// pane last.
 test('the intro\'s graph link opens Graphs on its Forecast pane, whichever pane showed last', () => {
   const page = onTab('graphs');
   page.clickPane('graphs', 'radar');
   const paneOn = (pane) => page.scroll.innerHTML.indexOf('aria-selected="true" data-pane="graphs:' + pane + '"') !== -1;
   assert.ok(paneOn('radar'), 'the Rain radar pane shows');
   page.clickTab('alerts');
-  const link = '<button type="button" class="txt-link" data-goto-tab="graphs" data-goto-pane="forecast"'
-    + ' data-goto-section="graphStyle">';
+  const link = '<button type="button" class="txt-link" data-goto-section="graphStyle">';
   assert.ok(page.scroll.innerHTML.indexOf(link) !== -1, 'the link is in the About alerts intro');
-  const attrs = { 'data-goto-tab': 'graphs', 'data-goto-pane': 'forecast', 'data-goto-section': 'graphStyle' };
-  const t = { getAttribute: (n) => attrs[n] || null, closest: (sel) => (sel === '[data-goto-tab]' ? t : null) };
-  page.scroll.dispatch('click', { target: t });
+  page.tapLink({ 'data-goto-section': 'graphStyle' });
   assert.match(page.tabs.innerHTML, /<button class="tab on" data-tab="graphs"/, 'the Graphs tab is in front');
   assert.ok(paneOn('forecast'), 'on its Forecast pane');
   assert.ok(!paneOn('radar'), 'not the pane it showed last');
@@ -929,7 +927,7 @@ test('aplite: no Alerts tab, card, rows, links or sheets — the Watch bar keeps
   const html = tab + top;
   assert.equal(page.tabs.innerHTML.indexOf('data-tab="alerts"'), -1, 'no Alerts tab');
   assert.equal(html.indexOf('<div class="lbl">Alerts</div>'), -1, 'no Alerts rows');
-  assert.equal(html.indexOf('data-goto-tab'), -1, 'no link to a tab it lacks');
+  assert.equal(html.indexOf('data-goto-'), -1, 'no link to a tab or a card it lacks');
   assert.equal(html.indexOf('OnDemand'), -1, 'no side lists');
   // Nor anywhere else, behind every More options too.
   ['weather', 'watchface', 'graphs', 'setup'].forEach((tab) => {
@@ -938,7 +936,7 @@ test('aplite: no Alerts tab, card, rows, links or sheets — the Watch bar keeps
     const h = other.scroll.innerHTML;
     assert.equal(h.indexOf('About alerts'), -1, tab + ': no card');
     assert.equal(h.indexOf('resetOnDemand'), -1, tab + ': no card reset');
-    assert.equal(h.indexOf('data-goto-tab="alerts"'), -1, tab + ': no link to the Alerts tab');
+    assert.equal(h.indexOf('data-goto-section="onDemandItems"'), -1, tab + ': no link to the list of alerts');
   });
   assert.ok(onTab('setup', {}, 'aplite').scroll.innerHTML.indexOf('data-k="locationMode"') !== -1,
     'the Setup tab renders its Location card');
@@ -951,8 +949,8 @@ test('aplite: no Alerts tab, card, rows, links or sheets — the Watch bar keeps
     page.scroll.dispatch('click', { target: t });
     assert.equal(page.modal.innerHTML, '', id + ': nothing');
   });
-  // A link to the Alerts tab changes nothing there.
-  followTabLink(page.scroll, 'alerts');
+  // A link to the list of alerts changes nothing there.
+  page.tapLink({ 'data-goto-section': 'onDemandItems' });
   assert.equal(activeTab(page), 'watch', 'the tab stays put');
   const basaltPage = watchTab();
   const basalt = basaltPage.scroll.innerHTML + barDialogHtml(basaltPage, 'Watch bar');

@@ -57,8 +57,8 @@ const TITLE_RE = /(<span class="ttl" data-title-by=")([^"]*)(">)([^<]*)(<\/span>
  * `focuses` counts focus() calls; `document.querySelector('#save')` answers the Save
  * button's stub, so a test can see the Save dialog hand focus back to it.
  *
- * With a layout (bootGeneratedPage's opts.layout), #scroll and #tabs also answer what a link to a
- * section asks them (layoutQuery), and #scroll has a box and a scroll offset.
+ * With a layout (bootGeneratedPage's opts.layout), #scroll also answers what a link to a section
+ * asks it (layoutQuery), and has a box and a scroll offset.
  * @param {string} id element id
  * @param {Object} fields what a test typed into a name field, by its selector
  * @param {?Object} [layout] where the tab body's parts sit (layoutOf), or none
@@ -188,7 +188,7 @@ function makeEl(id, fields, layout) {
 /**
  * A test's layout (opts.layout: {at: {[selector]: [top, height]}}, the tab body's parts by the selector
  * the page asks for them, in px from the top of the scrolled content) as the fake DOM reads it: #scroll
- * sits 56 px down a 360 x 600 px screen, and every focus() the layout's stubs take is recorded.
+ * sits 56 px down a 360 x 600 px screen, and every focus() the layout's cards take is recorded.
  * @param {Object} given opts.layout.
  * @returns {{top: number, height: number, width: number, at: Object, focused: ?Object, rings: Object[]}}
  */
@@ -197,40 +197,18 @@ function layoutOf(given) {
 }
 
 /**
- * The end of the element whose opening tag starts at `start` in some markup: the index past its
- * closing tag, counting the divs nested in it (the parts a layout places are all divs).
- * @param {string} raw The markup.
- * @param {number} start Where its `<div` starts.
- * @returns {number} The index past its `</div>`.
- */
-function divEnd(raw, start) {
-  const re = /<div\b|<\/div>/g;
-  re.lastIndex = start;
-  let depth = 0, m;
-  while ((m = re.exec(raw))) {
-    depth += m[0] === '</div>' ? -1 : 1;
-    if (depth === 0) { return re.lastIndex; }
-  }
-  return raw.length;
-}
-
-/**
- * What a section link asks the page's hosts, as a layout places it (engine.js revealSection,
- * focusActiveTab): in #scroll, the tab's pinned header ('.pin', the box it sticks in as its
- * parentNode) and a section's card ('[data-sec~="<id>"]', its header button or its title), while the
- * markup holds them; in #tabs, the active tab's button ('.tab.on'). A box is its place less the
- * scroll offset; focus() records what took it (layout.focused), the card's classes the rings.
+ * What a section link asks the tab body (section-links.js revealSection), as a layout places it, while
+ * the markup holds it: the tab's pinned header ('.pin'), whose box holds every card a test places (a
+ * card past a pinThrough tab's .pin-scope is section-links.test.js's), and a section's card
+ * ('[data-sec~="<id>"]', its header button or its title). A box is its place less the scroll offset;
+ * focus() records what took it (layout.focused), the card's classes the rings.
  * @param {Object} layout layoutOf's.
- * @param {Object} host The host stub (#scroll or #tabs).
+ * @param {Object} host The host stub.
  * @param {string} raw Its markup.
  * @param {string} sel The selector asked for.
  * @returns {?Object} The stub, or null for one the layout doesn't answer.
  */
 function layoutQuery(layout, host, raw, sel) {
-  if (host.id === 'tabs') {
-    const on = sel === '.tab.on' ? /<button class="tab on" data-tab="([^"]*)"/.exec(raw) : null;
-    return on ? { tagName: 'BUTTON', focus() { layout.focused = { tab: unescHtml(on[1]) }; } } : null;
-  }
   if (host.id !== 'scroll') { return null; }
   const box = (key) => {
     const [top, height] = layout.at[key] || [0, 0];
@@ -238,12 +216,8 @@ function layoutQuery(layout, host, raw, sel) {
     return { top: y, bottom: y + height, height, left: 16, right: layout.width - 16, width: layout.width - 32 };
   };
   if (sel === '.pin') {
-    const pin = /<div class="pin(?: [^"]*)?">/.exec(raw);
-    if (!pin) { return null; }
-    const at = raw.indexOf('<div class="pin-scope">');
-    const scope = at !== -1 && at < pin.index ? [at, divEnd(raw, at)] : null;
-    return { getBoundingClientRect: () => box('.pin'),
-      parentNode: { contains: (node) => !scope || (node.at > scope[0] && node.at < scope[1]) } };
+    return /<div class="pin(?: [^"]*)?">/.test(raw)
+      ? { getBoundingClientRect: () => box('.pin'), parentNode: { contains: () => true } } : null;
   }
   const want = /^\[data-sec~="([^"]+)"\]$/.exec(sel);
   const re = /<div class="card[^"]*" data-sec="([^"]*)">/g;
@@ -276,7 +250,6 @@ function cardStub(layout, raw, m, sec, box) {
       focus() { layout.focused = { sec, part: name, text, tabindex: attr('tabindex') }; } };
   };
   const card = Object.assign(part('card', 'DIV', null), {
-    at: m.index,
     getBoundingClientRect: box,
     classList: { add(c) { layout.rings.push({ sec, cls: c }); }, remove() {}, contains() { return false; } },
     querySelector(sel) {
@@ -633,15 +606,16 @@ function bootGeneratedPage(cfg, platformName, opts) {
       };
       els.modal.dispatch('click', { target: t });
     },
-    // Tap a tab link ([data-goto-tab]) in a host, by its attributes (data-goto-tab, and
-    // data-goto-pane or data-goto-section where it names them): what a Show me or a link in copy is.
+    // Tap a link to a place in a host, by its attributes (config-ui/lib/html.js placeAttrs:
+    // data-goto-section, data-goto-tab or data-edit-sheet), as a Show me, a link in copy or a nav
+    // row is tapped: each selector that names one of them finds the link.
     tapLink(attrs, host) {
       const t = { getAttribute: (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null),
-        closest: (sel) => (sel === '[data-goto-tab]' ? t : null) };
+        closest: (sel) => (Object.keys(attrs).some((n) => sel === '[' + n + ']') ? t : null) };
       els[host || 'scroll'].dispatch('click', { target: t });
     },
-    // With a layout (opts.layout): what took focus last ({tab} for a tab's button, {sec, part, text,
-    // tabindex} for a card's header button, title or the card), and each card lit up ({sec, cls}).
+    // With a layout (opts.layout): what took focus last ({sec, part, text, tabindex} for a card's
+    // header button, title or the card), and each card lit up ({sec, cls}).
     focused() { return layout.focused; },
     rings() { return layout.rings; },
     // Tap a [data-action] button in a host (the Screens card's rows, + Add screen, a ✕,

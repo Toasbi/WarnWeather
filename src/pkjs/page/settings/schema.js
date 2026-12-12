@@ -65,7 +65,7 @@ var NO_GRAPH_STYLES_WHEN = {not: GRAPH_STYLES_WHEN};
 var gateAll = gates.gateAll;
 var alsoWhen = gates.alsoWhen;
 var bothWhen = gates.bothWhen;
-var tabLink = gates.tabLink;
+var sectionLink = gates.sectionLink;
 var linkRow = gates.linkRow;
 // A kind's level group (its Alert levels or Goals: the header, the slider, the warn look
 // and the colours), the group's two voices and the next-day mark options
@@ -701,7 +701,7 @@ function alertLevelsRow(keyStem) {
 // The link to Setup › Data sources: its Weather dialog takes a source for a reading a slot or the
 // graph's bars go without, and its Rain radar row turns the radar back on. It brings the Data
 // sources card into view.
-var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources', null, 'dataSources');
+var DATA_SOURCES_LINK = sectionLink('dataSources', 'Setup › Data sources');
 /**
  * @param {string} code The item's code, e.g. 'humidity'.
  * @param {string} intro What the slot shows (HTML).
@@ -2728,7 +2728,7 @@ module.exports = {
                 type: 'staticText',
                 style: 'info',
                 text: 'No screen shows the rain radar. Add it to a screen on the '
-                    + tabLink('watchface', 'Watchface tab', null, 'screens') + '.',
+                    + sectionLink('screens', 'Watchface tab') + '.',
                 showWhen: {all: [{key: 'radarEnabled', ne: false}, {key: 'radarMode', ne: 'graph'}]}
             }, {
                 // The rain radar's Off, kept apart from its source (2.6): off, the phone fetches
@@ -2847,7 +2847,7 @@ module.exports = {
                 type: 'staticText',
                 style: 'info',
                 text: 'The heart-rate line is part of the health graph. Add the Health graph to a screen on the '
-                    + tabLink('watchface', 'Watchface tab', null, 'screens') + '.',
+                    + sectionLink('screens', 'Watchface tab') + '.',
                 showWhen: {all: [{env: 'hr'}, {key: 'healthMode', ne: 'all'}]}
             }]
         }])

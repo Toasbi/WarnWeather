@@ -382,7 +382,7 @@
      * @param {Object} S Settings (the graph's own, in a graph style's dialog).
      * @param {Object} env Platform env (unused).
      * @param {{messageKey: string, link: string}} args The row's key, and the link to Setup ›
-     *   Data sources (schema-gates.js tabLink).
+     *   Data sources (schema-gates.js sectionLink).
      * @returns {string} HTML; '' otherwise
      */
     function amountBarsTail(S, env, args) {

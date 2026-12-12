@@ -253,7 +253,7 @@ Schema
        ├─ pinBare       boolean (the pinned block draws its own cards: no card around it)
        ├─ panes         [{id, label, showWhen?, pinBlock?}] (a segmented switcher; see Panes)
        └─ sections[]
-            ├─ id           string  (unique on the page; the card a section link brings into view)
+            ├─ id           string  (every section but a sheetOnly one; unique on the page; the card a section link brings into view)
             ├─ title        string
             ├─ intro        string  (HTML — the card's info text; behind its header's '?' in the '?' mode)
             ├─ block        string  (custom-block id — rendered below the items)
@@ -319,8 +319,9 @@ finds the dialog ready (a Plugin value slot's, while the page asks for the plugi
 row must be passed in its args. A summary is not repainted in place after a range nudge (it has no key to be
 found by); the dialog the nudge happens in re-renders the page when it closes.
 
-A `button` item is the same nav row. It dispatches `action`, or, with `gotoTab: '<tab id>'`,
-brings that tab to the front like a tab link. With `style: 'link'` it is a single line of
+A `button` item is the same nav row. It dispatches `action`, or, with `gotoTab` a place
+(`{section: '<section id>'}` or `{tab: '<tab id>'}`, written by `html.js` `placeAttrs`), leads there
+like a section link or a tab link. With `style: 'link'` it is a single line of
 link-coloured text instead (a reset). With `style: 'delete'` it is Delete
 ([`ui.deleteButton`](#shared-parts-pconfui)): drawn under its card, outside it, centred in the
 accent, the last thing under what it deletes (a status bar's *Delete status bar* under its
@@ -458,7 +459,7 @@ Section fields:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | The section's name, unique on the page. A tab's section marks its first card with it (`data-sec`; a `groupCard` card names each of its sections, apart by spaces), so a section link finds the card (see [Action registry](#action-registry-pconfactions)). It also keys the section's fold (`collapsible`), else its `title` does. |
+| `id` | string | The section's name, unique on the page. A tab's section marks its first card with it (`data-sec`; a `groupCard` card names each of its sections, apart by spaces), so a section link finds the card (see [Action registry](#action-registry-pconfactions)). It also keys the section's fold (`collapsible`) and its More options. A tab's section must have one: `renderBody` throws on a tab with a section without; a `sheetOnly` section needs none (its `sheetId` names it). |
 | `title` | string | Section heading |
 | `intro` | string | HTML rendered above items |
 | `style` | `'info'` \| `'error'` | The section's first card is a note card in that look (`.card.info`, `.card.error`); any other value is a plain card. |
@@ -513,7 +514,7 @@ Item fields:
 | `pickGrid` | boolean | `select` with `pictureFrom` only: the picker draws each option as a tile, its picture over its name, as many to a row as fit; each group's tiles (`groupHeader` options start a group) sit in a grid under its header, and a header's `desc` is the group's note under its tiles. The tile picked is framed in the accent; there is no check mark. |
 | `initFrom` | `{resolver, args?}` | `uiOnly` only: a display resolver `fn(S, env, args)` giving the value the page opens on (else `defaultValue`). |
 | `groupLabel` | string | On the first member of an `inline` group: renders the group as one labelled row, the members side by side joined by a dash (a From/To row). |
-| `gotoTab` | string | `button` only: the row brings that tab to the front. |
+| `gotoTab` | object | `button` only: the place the row leads to, `{section: '<section id>'}` (its card comes into view, as a section link brings it) or `{tab: '<tab id>'}`. |
 | `style` | `'link'` \| `'delete'` | `button` only: a line of link text instead of a nav row (`'link'`), or Delete under its card (`'delete'`, see the `button` type above). |
 | `navNote`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
 | `labelFrom` | `{ resolver, args }` | Any row: its label from a named hint resolver, read off the settings (see the `sheet` type above); none from it keeps `label`. |
@@ -1026,23 +1027,26 @@ button in the tab bar. A tab whose `showWhen` hides it is never opened this way 
 nothing), so link only to a tab that exists wherever the copy shows (gate the copy with the
 tab).
 
-A section link is a tab link that also names one of the tab's sections by its `id`:
-`data-goto-tab="<tab id>" data-goto-section="<section id>"`. The tab comes to the front, also
-when it is already there, on the section's pane, and a `collapsible` section opens. Its card
-scrolls up to the top of the tab body, just under the tab's pinned preview where that stays over
-the card (a `pinThrough` tab's, up to the end of its stretch), focus moves to the card's title (a
-collapsible card's header button), and the card's edge lights up once in the accent
-(`.card.sec-hit`; not where the phone asks for reduced motion). A section that does not show on
-this watch (its `showWhen`, or its pane's) leaves the link a plain tab link; one whose card has
-nothing to show stops on its pane. The ready hook's `gotoTab(tab, pane, section)` does the same
-for an overlay.
+A section link names one of a tab's sections by its `id` alone, unique on the page:
+`data-goto-section="<section id>"` (`html.js` `placeAttrs({section})` writes it). The section's tab
+comes to the front, also when it is already there, on the section's pane (from the pane's top when
+the tab showed another), and a `collapsible` section opens. Its card scrolls up to the top of the
+tab body, just under the tab's pinned preview where that stays over the card (a `pinThrough` tab's,
+up to the end of its stretch), focus moves to the card's title (a collapsible card's header button),
+and the card's edge lights up once in the accent (`.card.sec-hit`; not where the phone asks for
+reduced motion). A section that does not show on this watch (its `showWhen`, its pane's or its
+tab's) changes nothing, as a link to a hidden tab doesn't, so link only to a card that shows
+wherever the copy does; one whose card has nothing to show stops on its pane.
+`lib/section-links.js` finds the section (`sectionOf`) and brings its card into view
+(`revealSection`). The ready hook's `gotoTab(tab)` and `gotoSection(id)` do the same for a page
+module's own link (the warnings list's fixes).
 
-Keep both kinds of link out of copy that sits inside a tap target of its own. Which tap wins
+Keep tab and section links out of copy that sits inside a tap target of its own. Which tap wins
 depends on the target. A chevron `sheet` row, a select or date trigger and a card header are
 matched before the shared controls, so they take the tap and the link never fires. Inside a
-`button` row (`data-action`) the link wins instead (`controlClick` checks `[data-goto-tab]`
-before `[data-action]`, and an inline action link is the nearer `[data-action]`), so the row's
-own action never runs.
+`button` row (`data-action`) the link wins instead (`controlClick` checks `[data-goto-tab]` and
+`[data-goto-section]` before `[data-action]`, and an inline action link is the nearer
+`[data-action]`), so the row's own action never runs.
 
 ### Hook registry (PConf.hooks)
 
@@ -1101,7 +1105,8 @@ PConf.hooks.onDialogTop(function (ctx) {
 });
 
 PConf.hooks.onTabDots(function (ctx) {
-  // ctx: {S, env, tabOf}, tabOf(sheetId) the tab whose sections hold a dialog. The tabs to
+  // ctx: {S, env, tabOf}, tabOf(place) the tab a place is on ({sheet}, {section} or {tab}, as
+  // html.js placeAttrs takes it: the tab whose sections hold a dialog, a card's tab). The tabs to
   // mark, each with its note: the attention dot and aria-label (an attention row's note
   // first), never the Save button's confirm dialog.
   return { setup: '1 warning' };
@@ -1204,6 +1209,9 @@ file.
      (`PConf.backSteps`); the engine's dialogs and the app's overlays add their layers to it,
      and the engine adds the page itself below them: Back with nothing open goes back to the tab
      the page opened on, and there asks before leaving changes not saved
+   - `lib/section-links.js`: a link to a section of the page: where the section is, on which tab
+     and pane, while the watch shows it (`sectionOf`), and bringing its card into view
+     (`revealSection`) (`PConf.sectionLinks`); `engine.js`'s boot follows the links with it
    - `lib/engine.js`: render engine, registries, hooks, modal shell, event wiring
    - each file in `appFiles`: the app's blocks and hooks
    - `PConf.engine.boot();`, which runs last, after all registrations
@@ -1267,9 +1275,9 @@ var clay = new Clay(clayConfigArray, customFn, options);
 
 It would normalize a literal Clay config array (flat sections, `options:[{label,value}]`,
 `type:'input'/'radiogroup'/'heading'/'submit'`, `description`, hex color defaults) into this
-library's schema and return a `createConfig` instance. An existing Clay app could then swap the
-`require`, keep its `config.js`, and have it render. Tabs, `segmented` and blocks could be
-adopted later by migrating the schema.
+library's schema, giving each section the id it lacks, and return a `createConfig` instance. An
+existing Clay app could then swap the `require`, keep its `config.js`, and have it render. Tabs,
+`segmented` and blocks could be adopted later by migrating the schema.
 
 It would be an edge adapter over the core and can be added without touching the engine when a
 second project needs it. It is not built because WarnWeather writes the new schema directly for

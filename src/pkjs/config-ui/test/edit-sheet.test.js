@@ -11,7 +11,7 @@ const E = require('../lib/engine.js');
 // A select whose sheet resolver offers an edit sheet only for the 'wind' value,
 // plus the sheetOnly section holding that sheet's fields.
 const SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'Main', items: [
+  { id: 'main', title: 'Main', items: [
     { type: 'select', messageKey: 'slot', label: 'Left slot', defaultValue: 'wind',
       options: [['Wind', 'wind'], ['Time', 'time']],
       editSheetFrom: { resolver: 'slotSheet', args: { slotKey: 'slot' } } },
@@ -340,7 +340,7 @@ test('the row before a hosted toggle takes its divider from the row actually ren
 // generic over the control, so the switch sits where the select trigger sits above: the
 // badge leads it, the Edit button trails it.
 const TOGGLE_PEN_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'Main', items: [
+  { id: 'main', title: 'Main', items: [
     { type: 'toggle', messageKey: 'alertWind', label: 'Wind speed', defaultValue: false,
       editSheetFrom: { resolver: 'alertSheetTest', args: { keyStem: 'Wind' } },
       editBadgeFrom: { resolver: 'penBadge', args: { keyStem: 'Wind' } } }
@@ -503,7 +503,7 @@ test('a sheet renders a checklist in place: plain rows under its one header, a g
   global.PConf.optionsResolvers.register('sheetChecklist', () => [
     ['One', 'a', { keys: ['l1', 'r1'] }], ['Two', 'b', { keys: ['l2', 'r2'], disabled: true, desc: 'Not here' }]]);
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'Main', items: [{ type: 'sheet', sheetId: 'pick', label: 'Pick' }] },
+    { id: 'main', title: 'Main', items: [{ type: 'sheet', sheetId: 'pick', label: 'Pick' }] },
     { sheetOnly: true, sheetId: 'pick', title: 'Pick things', intro: '<b>Bar</b><br>Tick them.', items: [
       { type: 'checklist', label: 'Things', check: 'c', writeWith: 'pickTick',
         columns: [{ label: 'L' }, { label: 'R' }], optionsFrom: { resolver: 'sheetChecklist' } }
@@ -532,7 +532,7 @@ test('a block pinned above a dialog gets { dialog: true } and the dialog it is i
     return '<i>probe</i>';
   });
   const PINNED = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', pinBlock: 'pinProbe', sections: [
-    { title: 'Main', items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+    { id: 'main', title: 'Main', items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
     { sheetOnly: true, sheetId: 'probeSheet', title: 'Probe', pinBlock: 'pinProbe', items: [
       { type: 'toggle', messageKey: 'flag2', label: 'Flag 2', defaultValue: false }
     ] }
@@ -551,7 +551,7 @@ test('a block pinned above a dialog gets { dialog: true } and the dialog it is i
 test('a dialog titled by the settings, whose title renames: a pencil, then a field with OK in Done\'s place', () => {
   E.displayResolvers.register('probeName', function (S) { return S.probeName || 'Probe <bar>'; });
   const RENAME = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'Main', items: [{ type: 'hidden', messageKey: 'probeName', defaultValue: '' }] },
+    { id: 'main', title: 'Main', items: [{ type: 'hidden', messageKey: 'probeName', defaultValue: '' }] },
     { sheetOnly: true, sheetId: 'probeSheet', title: 'Probe', titleBy: { resolver: 'probeName' },
       rename: { key: 'probeName', label: 'Probe name', placeholder: 'Probe', maxlength: 24 }, items: [
         { type: 'toggle', messageKey: 'flag2', label: 'Flag 2', defaultValue: false }
@@ -584,7 +584,7 @@ test('a page module\'s word at the dialog\'s top: under the pinned block, above 
   });
   E.hooks.onDialogTop(function () { return null; });
   const TOP = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'Main', items: [{ type: 'toggle', messageKey: 'topProbe', label: 'Probe', defaultValue: false }] },
+    { id: 'main', title: 'Main', items: [{ type: 'toggle', messageKey: 'topProbe', label: 'Probe', defaultValue: false }] },
     { sheetOnly: true, sheetId: 'topSheet', title: 'Top', intro: 'Its intro.', pinBlock: 'topPin', items: [
       { type: 'toggle', messageKey: 'flag3', label: 'Flag 3', defaultValue: false }] },
     { sheetOnly: true, sheetId: 'otherSheet', title: 'Other', items: [
