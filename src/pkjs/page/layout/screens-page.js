@@ -2109,23 +2109,44 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * owner's pick, 2026-12-07: the chip shows anyway, and a tap removes the Calendar to make
      * room). The screen's own Bold values and Stack high and low come with it (stored for the
      * screen: screens.js fits). Each step keeps the screen's forecast graph at its full size
-     * (fitsFullGraph): a choice the page makes, not the user, never makes it smaller.
+     * (fitsFullGraph): a choice the page makes, not the user, never makes it smaller. Beside a
+     * forecast graph of 3 or 5 days it takes the graph's days and keeps them (the owner, 12 Dec:
+     * "when adding a daily summary to a screen, it should match the existing graph lengths").
+     * @param {Object} S Settings.
      * @param {Array<Object>} list The screen.
      * @param {number} i View slot.
      * @param {?Object} env Platform env.
      * @returns {?{next: Array<Object>, cal: boolean}} cal: the Calendar removed; null where it
      *   fits neither way
      */
-    function dailyAdded(list, i, env) {
+    function dailyAdded(S, list, i, env) {
         var at = M.idxOf(list, 'cal'), bases = at >= 0 ? [list, M.remove(list, at)] : [list];
+        var days = graphDays(S, list);
         for (var t = 0; t < bases.length; t++) {
             var next = M.add(bases[t], 'daily'), j = M.idxOf(next, 'daily');
-            if (!fitsFullGraph(next, i, env)) { next = M.setOption(next, j, 'days', '3'); }
+            if (days) {
+                next = M.setOption(next, j, 'days', days);
+            } else if (!fitsFullGraph(next, i, env)) {
+                next = M.setOption(next, j, 'days', '3');
+            }
             if (!fitsFullGraph(next, i, env)) { next = M.setOption(next, j, 'bold', false); }
             if (!fitsFullGraph(next, i, env)) { next = M.setOption(next, j, 'stack', false); }
             if (fitsFullGraph(next, i, env)) { return { next: next, cal: t > 0 }; }
         }
         return null;
+    }
+
+    /**
+     * The days of a screen's forecast graph, as Daily summary's Days names them: '3' or '5' for a
+     * graph of 3 or 5 days (its shown length: lengthNow), else null (24 hours, or no forecast graph).
+     * @param {Object} S Settings.
+     * @param {Array<Object>} list The screen.
+     * @returns {?string}
+     */
+    function graphDays(S, list) {
+        var fc = list[M.idxOf(list, 'fc')];
+        var len = fc ? lengthNow(S, fc) : '';
+        return len === '72' ? '3' : len === '120' ? '5' : null;
     }
 
     /**
@@ -2170,7 +2191,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var out = [];
         M.addable(list, env, S).forEach(function (k) {
             if (k === 'daily') {
-                var d = dailyAdded(list, i, env);
+                var d = dailyAdded(S, list, i, env);
                 if (d) { out.push({ se: 'add', k: k, label: M.blockName({ k: k }, S), off: false, next: d.next, cal: d.cal }); }
                 return;
             }

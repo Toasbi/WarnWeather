@@ -478,6 +478,26 @@ function dialogToggle(page, key) {
   return [Boolean(m[3]), Boolean(m[1]), m[2] || ''];
 }
 
+test('the editor on a Pebble Time 2: Daily summary\'s chip takes the days of the screen\'s 3-day or 5-day graph', () => {
+  // The owner, 12 Dec: "when adding a daily summary to a screen, it should match the existing graph
+  // lengths.. so if its 5 days, then the summary should be 5 days too and for 3 days the same".
+  [['72', '3'], ['120', '5']].forEach(([len, days]) => {
+    const page = bootGeneratedPage(THREE, 'emery');
+    page.tapAction('openScreen', 0);
+    page.tapEditor({ se: 'len', j: 4 });
+    page.pickOption('screenRowSize', len);
+    assert.equal(page.S.viewLength0, len, 'premise: the screen\'s graph at ' + days + ' days');
+    page.tapEditor({ se: 'add', k: 'daily' });
+    assert.equal(page.S.viewDailyDays0, days, len + ' hours: ' + days + ' days');
+    assert.equal(page.S.viewLength0, len, 'the graph keeps its length');
+  });
+  // Beside a 24-hour graph it starts at 5 days, as before.
+  const page = bootGeneratedPage(THREE_REGULAR, 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'add', k: 'daily' });
+  assert.equal(page.S.viewDailyDays0, '5');
+});
+
 test('the editor on a Pebble Time 2: Daily summary\'s chip takes the Calendar\'s place where it fits only without it, and says so', () => {
   assert.equal(SP.DAILY_FOR_CAL, 'Adding Daily summary removes the Calendar to make room.');
   const hint = '<span class="ui-d">' + SP.DAILY_FOR_CAL + '</span>';
