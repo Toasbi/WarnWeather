@@ -547,10 +547,10 @@ test('a B&W theme takes the B&W line arms; its night tail is discarded, not spec
 // --- Draw from: Top in bit 5 of each line's style byte (LINE_BIT) ---------------
 // Bytes [9], [10], [11], [13] carry their line's flag (persist.h LINE_STYLE_FROM_TOP,
 // 0x20). Every other byte is untouched, and with every key on Bottom (or absent, or
-// junk) the fourteen bytes are the ones the build before Draw from sent: pinned per
-// platform below, captured from that build. The shipped look's colours are today's
-// built-ins: Chance of rain's Cyan line over a Duke blue fill on the dark theme, Oxford blue
-// at night (the owner, 12 Dec), where that build sent Picton blue, Cobalt blue and Duke blue.
+// junk) the fourteen bytes are the ones pinned per platform below: what the build before
+// Draw from sent, but for the shipped look's colours, today's built-ins (Chance of rain's
+// Cyan line over a Duke blue fill on the dark theme, Oxford blue at night, where that build
+// sent Picton blue, Cobalt blue and Duke blue).
 const DRAW_FROM_PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
 const DRAW_FROM_KEYS = ['precipLineFrom', 'cloudLineFrom', 'windLineFrom', 'uvLineFrom', 'rainBarFrom', 'radarBarFrom'];
 const STYLE_BYTE_OF = { secondaryLine: 9, thirdLine: 10, fourthLine: 11, fifthLine: 13 };

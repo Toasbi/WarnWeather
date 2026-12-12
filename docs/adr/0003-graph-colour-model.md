@@ -290,10 +290,11 @@ layout.
 
 ### No B&W arm in the night tail
 
-Every one of these bytes reaches the render through `theme_pick(colour_arm, bw_arm)`, and the
-underlay only on a colour theme (`forecast_layer.c`'s night re-shade, gated on `!theme_is_bw()`).
-A B&W watch or a bw/bw-light theme discards all four and paints `theme_fg()` over a LightGray
-fill from its own constants. A "B&W-honest" set would be bytes no watch reads.
+Bytes `[4]` and `[5]` reach the render through `theme_pick(colour_arm, bw_arm)`, and `[6]` and
+`[7]` through `NIGHT_C` in `forecast_layer.c`'s night re-shade, which runs only on a colour theme
+(gated on `!theme_is_bw()`). A B&W watch or a bw/bw-light theme discards all four and paints
+`theme_fg()` over a LightGray fill from its own constants. A "B&W-honest" set would be bytes no
+watch reads.
 
 Accepted consequence: on a bw theme these bytes carry whatever the user picked for that
 polarity. That is expected: they describe colours this render mode ignores.

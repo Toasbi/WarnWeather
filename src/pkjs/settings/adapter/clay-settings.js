@@ -161,7 +161,7 @@ function restorePreserved(target) {
 
 /**
  * A copy of a settings blob fit for console.log: each key of LOG_HIDDEN_KEYS, the user's
- * API keys (PRESERVED_SETTING_KEYS, the one list of credential keys), each place the
+ * API keys (PRESERVED_SETTING_KEYS, private-settings.js CREDENTIAL_KEYS), each place the
  * user typed and each Plugin value's instance, becomes '<set>' or ''. PKJS logs end up in bug
  * reports and pasted issues, so they must not carry a key someone may have paid for, where
  * the user is, or another app's data. Logging only -- the copy must never be saved or sent, and the
