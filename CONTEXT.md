@@ -202,16 +202,19 @@ _Avoid_: a new message key per graph option.
 A named snapshot of how the watch looks, which the settings page saves, applies, copies as text
 and adds from text: the Watchface tab's Presets card
 (`src/pkjs/page/settings/presets-page.js`; its shape and its text, a header line and JSON,
-`src/pkjs/settings/domain/presets.js`). It holds the settings of the Watchface, Status bars and
-Graphs tabs and of the bars' On demand items that are off their default (`presets-page.js`
-lookKeys, the one place that says which), and never a private setting
+`src/pkjs/settings/domain/presets.js`). It holds how the watch looks and nothing else (the owner,
+12 Dec: "just the looks"): the settings of the Watchface, Status bars and Graphs tabs and of the
+bars' On demand items that are off their default, but for those that say how the watch behaves
+(screen switching, the battery saver, the dim backlight, the night theme's hours) or hold the
+user's own values (the goals, the heart-rate scale, a slot's countdown date, the week's first day,
+12h or 24h) (`presets-page.js` lookKeys, the one place that says which, pinned per watch by
+`test/preset-look.golden.json`). It never holds a private setting
 (`src/pkjs/settings/domain/private-settings.js`: the API keys, the location, the user's own words,
-another app's data) or a slot's countdown date, the day of the user's own event. Apply sets what it
-holds, puts the look it left out back to its default and leaves the rest of the page; a watch other
-than the one it was saved on takes only the settings both have. The phone keeps the presets apart
-from the settings (`settingsPresets`, `src/pkjs/settings/adapter/presets-store.js`), so they never
-reach the watch, the Clay bundle, the logs or telemetry. `scripts/load-preset.js` loads a preset's
-text for a developer (DEV.md).
+another app's data). Apply sets what it holds, puts the look it left out back to its default and
+leaves the rest of the page; a watch other than the one it was saved on takes only the settings
+both have. The phone keeps the presets apart from the settings (`settingsPresets`,
+`src/pkjs/settings/adapter/presets-store.js`), so they never reach the watch, the Clay bundle, the
+logs or telemetry. `scripts/load-preset.js` loads a preset's text for a developer (DEV.md).
 _Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset); export, for its text
 (the card's Copy).
 

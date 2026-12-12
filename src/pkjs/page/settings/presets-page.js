@@ -6,19 +6,25 @@
 // (settings/domain/presets.js toText) and shows it in a box to select; Import preset adds one
 // from a text. Nothing reaches the watch until Save, and Back discards it all, as any change.
 //
-// WHAT A PRESET HOLDS (lookKeys, the one place that says it): the settings of the rows on the
-// Watchface, Status bars and Graphs tabs, and of the dialog of each bar's On demand items
-// (Alerts, odLists), as each watch has them: the screens and their order, Daily summary, the
-// graphs, the status bars and their slots, the theme and colors, Bold values, the fonts, and the
-// radar's and the rain bars' looks. Left out:
+// WHAT A PRESET HOLDS (lookKeys, the one place that says it): how the watch looks, and nothing
+// else (the owner, 12 Dec: "just the looks"). That is the settings of the rows on the Watchface,
+// Status bars and Graphs tabs, and of the dialog of each bar's On demand items (Alerts,
+// odLists), as each watch has them: the screens and their order, Daily summary, the graphs, the
+// status bars and their slots, the theme and colors, Bold values, the fonts, and the radar's and
+// the rain bars' looks. Left out:
 //  - every private setting (settings/domain/private-settings.js HIDDEN_KEYS: the API keys, the
 //    location and saved places, a Plugin value slot's values, text, instance and label, the
 //    plugins' Updates, each countdown's text card, the presets themselves);
 //  - what isn't the look (NOT_LOOK): the warnings' and tips' answers, which ride a Save once;
-//    the holidays' Country and Region, which say where the user lives; Vibrate on bluetooth
-//    disconnect; the radar's source (radarEnabled, radarProvider), a data source; and each
-//    slot's Countdown date, which says when the user's own event is, as a countdown's text
-//    card does (the owner, 12 Dec): Import keeps none of a text's, and Apply leaves the user's;
+//    where the user lives and how they read the time (the holidays' Country and Region, the
+//    week's first day, the graphs' 12h or 24h); the radar's source (radarEnabled,
+//    radarProvider), a data source; how the watch behaves (Vibrate on bluetooth disconnect,
+//    Double flick to switch, Back to Default after, the battery saver and the dim backlight with
+//    their hours, and the night theme's hours: the night theme itself is the look); and the
+//    user's own values: each slot's Countdown date, which says when the user's own event is, as
+//    a countdown's text card does, the goals and whether a slot shows them (their look is the
+//    look), and the heart-rate scale, which fits the user's own heart rate. Import keeps none of
+//    a text's, and Apply leaves the user's;
 //  - every page-only row (uiOnly) and text.
 // The rest of the page (units, data sources, location, alerts that aren't a bar's) never changes
 // with a preset. A watch has a setting when the rows that show it can show on it
@@ -61,6 +67,7 @@
     var appPresets = node ? require('../../settings/domain/app-presets.js') : window.AppPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
     var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
+    var thresholds = node ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
     var walk = node ? require('../../config-ui/lib/schema-walk.js') : PConf.schemaWalk;
     var showWhen = node ? require('../../config-ui/lib/show-when.js') : PConf.showWhen;
     var platform = node ? require('../../config-ui/lib/platform.js') : PConf.platform;
@@ -74,13 +81,25 @@
     var LOOK_TABS = ['watchface', 'watch', 'graphs'];
     /** The dialogs elsewhere whose settings it holds: each bar's On demand items (Alerts). */
     var LOOK_SHEETS = ['odLists'];
-    /**
-     * Settings on those tabs that aren't the look (the header): answers that ride one Save, where
-     * the user lives, a buzz, the radar's data source, and each slot's countdown date (the day of
-     * the user's own event; status-line-catalog.js countdownKey).
-     */
-    var NOT_LOOK = ['warningsAck', 'featureTipsAck', 'holidayCountry', 'holidayRegion', 'vibe',
-        'radarEnabled', 'radarProvider'].concat(catalog.everySlotKey().map(catalog.countdownKey));
+    /** A goal's settings, after 'thresh' and its kind's key: whether a slot shows it, and its values. */
+    var GOAL_PARTS = ['On', 'Warn', 'Danger', 'Max'];
+    /** Settings on those tabs that aren't the look (the header). */
+    var NOT_LOOK = [
+        // Answers that ride one Save.
+        'warningsAck', 'featureTipsAck',
+        // Where the user lives, and how they read the time.
+        'holidayCountry', 'holidayRegion', 'weekStartDay', 'axisTimeFormat',
+        // A data source.
+        'radarEnabled', 'radarProvider',
+        // How the watch behaves: a buzz, screen switching, the battery saver and the dim backlight
+        // with their hours, and the night theme's hours.
+        'vibe', 'doubleFlick', 'viewResetMin', 'sleepNightEnabled', 'sleepStartHour', 'sleepEndHour',
+        'backlightDim', 'backlightDimStartHour', 'backlightDimEndHour', 'backlightDimColor',
+        'themeAutoMode', 'themeAutoStartHour', 'themeAutoEndHour',
+        // The user's own values: the heart-rate scale, the goals (goalKeys) and each slot's
+        // countdown date, the day of the user's own event (status-line-catalog.js countdownKey).
+        'hrScale'
+    ].concat(goalKeys(), catalog.everySlotKey().map(catalog.countdownKey));
     /**
      * Settings every watch has, whatever rows show them: the layout, which only aplite's Layout
      * card shows, but every watch's screens are built from (view-cycle.js resolveViewCycle).
@@ -91,7 +110,8 @@
         diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo' };
 
     var LEAD = 'A preset saves how the watch looks: its screens, graphs, status bars, and colors. '
-        + 'It leaves out your location, data sources, and API keys.';
+        + 'It leaves out how the watch behaves and your own settings, such as your location, API keys, '
+        + 'and goals.';
     var ERRORS = {
         empty: 'There\'s no text to add. Paste the text of a preset, and then tap Add.',
         unreadable: 'WarnWeather couldn\'t read this preset. Copy the whole text of the preset, '
@@ -127,6 +147,20 @@
      */
     var UI = { ctx: null, mode: '', at: -1, copyAt: -1, name: '', text: '', error: '',
         toast: { v: null, t: null }, initial: null, listening: false };
+
+    /**
+     * The goals' settings (status-thresholds.js KINDS, goal): whether a slot shows each kind's
+     * goals, and the goals, the user's own (the header). Their look, colors and icon are the look.
+     * @returns {string[]}
+     */
+    function goalKeys() {
+        var out = [];
+        thresholds.KINDS.forEach(function (kind) {
+            if (!kind.goal) { return; }
+            GOAL_PARTS.forEach(function (part) { out.push('thresh' + kind.key + part); });
+        });
+        return out;
+    }
 
     /**
      * @param {Object} o An object. @param {string} k A key.

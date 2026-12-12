@@ -15,7 +15,7 @@ const schema = require('../../src/pkjs/page/settings/schema.js');
 
 const TEXT = presets.toText({ name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev', values: {
   layoutPreset: 'custom', viewCount: '2', viewName1: 'Rain', viewBody1: 'radar', radarColor: 'white',
-  statusTopLeft: 'hr', backlightDim: false, colorTime: '#FF5500', owmApiKey: 'THEIR_KEY', madeUp: 'x' } });
+  statusTopLeft: 'hr', largeGraphFont: false, colorTime: '#FF5500', owmApiKey: 'THEIR_KEY', madeUp: 'x' } });
 
 test('the command line names the text, the watch and --push in any order', () => {
   assert.deepEqual(loader.parseArgs(['preset.txt']), { file: 'preset.txt', platform: null, push: false });
@@ -42,13 +42,13 @@ test('a text loads on its own watch as the page applies it, and the phone would 
 test('on another watch it keeps only what that watch has, and says what it left', async () => {
   const r = await loader.load(TEXT, { platform: 'basalt' });
   assert.equal(r.platform, 'basalt');
-  assert.deepEqual(r.notHere, ['backlightDim']);
+  assert.deepEqual(r.notHere, ['largeGraphFont']);
   assert.deepEqual(r.misfit, ['statusTopLeft'], 'basalt shows no heart rate');
   const fresh = await loader.load(presets.toText({ name: 'Nothing', watch: 'basalt', values: {} }), { platform: 'basalt' });
   assert.equal(r.blob.statusTopLeft, fresh.blob.statusTopLeft, 'that slot keeps basalt\'s own');
   assert.equal(r.blob.viewName1, 'Rain');
   const out = loader.report(r);
-  assert.match(out, /not on basalt: backlightDim/);
+  assert.match(out, /not on basalt: largeGraphFont/);
   assert.match(out, /didn't fit basalt, kept as they were: statusTopLeft/);
 });
 
