@@ -1464,7 +1464,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * The row's picker's options (options resolver 'screenRowSizeOptions'): the calendar's 2 or 3
      * rows, a graph's 2, 3 or 4 rows or Fill, or the forecast graph's Forecast lengths, each
      * saying what it shows (LENGTH_DESC). A size the watch has no room for is greyed out, and so
-     * are the forecast graph's 2 rows (its high and low would overlap: screens.js), each saying
+     * are the forecast graph's 2 rows (no room for both its high and low: screens.js), each saying
      * why. So is a length that would make a screen that fits too tall, which none does in practice:
      * a length never changes a screen's height (a days graph's weekdays stand where an hourly
      * graph's hours do). On a screen too tall already every length can be picked: none makes it

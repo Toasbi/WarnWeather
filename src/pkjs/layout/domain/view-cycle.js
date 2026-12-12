@@ -549,8 +549,8 @@ var SEAT_PX = { loneLift: [0, 0], denseLift: [-1, 1], nudge: 3 };
 
 /**
  * Rows a sized seat takes (layout.c band_rows): 2 / 3 / 4, 0 for FILL, else the seat's own
- * default; a sized forecast never takes fewer than 3 (its labels collide below that; a filling
- * one counts at FIT_PX.fcFill).
+ * default; a sized forecast never takes fewer than 3 (its high and low don't both fit below
+ * that; a filling one counts at FIT_PX.fcFill).
  * @param {number} code SIZE_* code
  * @param {number} dflt the seat's default rows (0 = fill)
  * @param {boolean} fc a forecast seat
