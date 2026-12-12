@@ -219,6 +219,17 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
                 GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1),
                 0, GCornerNone);
         }
+#if defined(WW_RAIN_BAR_GAPS)
+        // Temporary (WW_RAIN_VARIANT C and D, DEV.md): where the caller asks for gaps,
+        // colour-dark draws the halo's side columns alone, with no free-end row and no
+        // outline: a 1 px theme_bg() gap on each side of the bar.
+        if (dark && b->gaps) {
+            graphics_context_set_fill_color(r->ctx, theme_bg());
+            graphics_fill_rect(r->ctx,
+                GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h), w + 2, bar_h),
+                0, GCornerNone);
+        }
+#endif
 
         // One rect per tier segment, h0..h1 px out, clamped to the bar: a stop under
         // lo (the palette's Top flag is a negative stop 0) starts on the zero row.

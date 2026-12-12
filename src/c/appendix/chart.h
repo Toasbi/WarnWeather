@@ -153,6 +153,11 @@ typedef struct {
                                       // the step bars' top passes 32767 (step_scale_hi)
     uint16_t              count;      // clamped to def->num_slots
     uint8_t               num_stops;
+#if defined(WW_RAIN_BAR_GAPS)
+    bool                  gaps;       // temporary (WW_RAIN_VARIANT C and D, DEV.md): the
+                                      // colour-dark theme's bars get the halo's side
+                                      // columns, a 1 px theme_bg() gap on each side
+#endif
 } ChartBarsLayer;
 
 // CHART_ABSENT and the solid line's gap/run kernel live in chart_runs.h — an

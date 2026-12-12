@@ -63,7 +63,8 @@ test('the night hatch runs over the fill and the colour underlay covers it there
   var underBlock = proc.slice(proc.lastIndexOf('if (', under), proc.indexOf('chart_layer(', under));
   assert.match(underBlock, /if \(night_on && fill_on && !theme_is_bw\(\)\)/,
     'a colour theme alone re-shades: B&W keeps the full-height hatch in the fill');
-  assert.match(underBlock, /\.underlay_color\s*= NIGHT_C\(NIGHT_INK_AREA_BASE\)/, 'in the night base');
+  assert.match(underBlock, /\.underlay_color\s*= (RAIN_NIGHT_FILL\()?NIGHT_C\(NIGHT_INK_AREA_BASE\)/,
+    'in the night base');
   assert.doesNotMatch(underBlock, /hatch_color/, 'with no hatch of its own');
 });
 
