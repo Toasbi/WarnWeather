@@ -609,13 +609,6 @@ static void chart_render_area(const ChartRender *r, const ChartAreaLayer *a) {
         const int16_t x_hi = pts[count - 1].x;
         // Every column from the first vertex to the last, as tall as the contour makes it.
         chart_contour_columns(r, pts, count, x_lo, x_hi + 1, INT16_MAX, theme_bg(), theme_fg(), 2);
-#if defined(PBL_PLATFORM_EMERY)
-        // emery: the outline's closing vertex, as the GPath arm below exports it: this
-        // fill stops at the last vertex, so its outline drops straight to the zero row
-        // there. A contour hatch that reads count + 1 points (the forecast's night
-        // re-shade, whose bands reach past the last vertex on emery) ends where it does.
-        pts[count] = GPoint(x_hi, zero);
-#endif
         return;
     }
 #endif
