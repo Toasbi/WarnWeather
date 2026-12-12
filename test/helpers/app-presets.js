@@ -1,0 +1,55 @@
+// test/helpers/app-presets.js
+// The app's presets in tests (src/pkjs/settings/domain/app-presets.js). The module's own list is
+// empty until the owner's texts arrive, so a test stands in TEST_APP_PRESET (or its own) for it,
+// in Node (standIn) or on the generated page (the page harness' beforeBoot: standInPage). Also
+// what the app's presets cost the settings page's URL (urlCost), which the module's test holds
+// to its URL_RESERVE and the URL budget test keeps room for.
+'use strict';
+const presets = require('../../src/pkjs/settings/domain/presets.js');
+
+/**
+ * One of the app's presets as the module holds one: an id and the text Copy gives. An emery
+ * preset of two screens, the second the rain radar's, with a font every watch has.
+ */
+const TEST_APP_PRESET = Object.freeze({
+  id: 'test-rain',
+  text: presets.toText({ name: 'Rain test', watch: 'emery', version: '3.6.1', build: 'release', values: {
+    layoutPreset: 'custom', viewCount: '2', viewName1: 'Rain', viewBody1: 'radar', viewLower0: 'radar',
+    radarColor: 'white', radarMode: 'graph', statusTopLeft: 'uv', timeFont: 'bitham' } })
+});
+
+/**
+ * Stand entries in for the module's list until the test ends.
+ * @param {Object} t The test.
+ * @param {Object} appPresets The module (require'd, or the page's window.AppPresets).
+ * @param {Array<{id: string, text: string}>} entries The app's presets for the test.
+ * @returns {void}
+ */
+function standIn(t, appPresets, entries) {
+  const keep = appPresets.ENTRIES;
+  appPresets.ENTRIES = entries;
+  t.after(() => { appPresets.ENTRIES = keep; });
+}
+
+/**
+ * The page harness' beforeBoot that stands entries in for the page's own list.
+ * @param {Array<{id: string, text: string}>} entries The app's presets for the page.
+ * @returns {function(Object): void}
+ */
+function standInPage(entries) {
+  return (w) => { w.AppPresets.ENTRIES = entries; };
+}
+
+/**
+ * What the app's presets cost the settings page's data: URL at most: each text and id as a
+ * JavaScript string written with double quotes (more escapes than the minifier's pick of quotes
+ * makes), URI-encoded, and the object around them.
+ * @param {Array<{id: string, text: string}>} entries The app's presets.
+ * @returns {number} URL characters.
+ */
+function urlCost(entries) {
+  return entries.reduce((n, e) => n + encodeURIComponent(JSON.stringify(e.text)).length
+    + encodeURIComponent(JSON.stringify(e.id)).length + encodeURIComponent('{id:,text:},').length, 0);
+}
+
+module.exports = { TEST_APP_PRESET, standIn, standInPage, urlCost };

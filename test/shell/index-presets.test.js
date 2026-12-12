@@ -1,6 +1,7 @@
 // test/shell/index-presets.test.js
-// The saved presets on a real phone: index.js hands the stored list and the build's profile to the
-// settings page, and takes the list out of the page's Save, storing it apart from the settings.
+// The saved presets on a real phone: index.js hands the stored list (or null, when none is: the
+// page then starts with the app's presets) and the build's profile to the settings page, and takes
+// the list out of the page's Save, storing it apart from the settings.
 // A dropped line would leave the Presets card empty, or a preset in the settings, the Clay
 // message or the "Closing clay" log, while every page test (which sets userData itself) stayed
 // green. Boots the REAL index.js (test/helpers/index-harness.js).
@@ -9,7 +10,7 @@ const assert = require('node:assert/strict');
 const { bootIndex } = require('../helpers/index-harness.js');
 const { injectedOf } = require('../helpers/settings-url.js');
 
-const RAIN = { name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev',
+const RAIN = { id: '', name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev',
   values: { viewName1: 'Rain', radarColor: 'white' } };
 
 /**
@@ -38,10 +39,13 @@ test('the page gets the stored presets, cleaned, and the build\'s profile', (t) 
   assert.equal('presets' in page.INJECTED_CFG, false, 'the presets are no setting');
 });
 
-test('with no presets stored, none ride the page\'s URL', (t) => {
+test('with no presets stored, none ride the page\'s URL; an emptied list rides as one', (t) => {
   const h = bootIndex(t);
   h.ready();
-  assert.equal(openSettings(h).INJECTED_USERDATA.presets, null);
+  assert.equal(openSettings(h).INJECTED_USERDATA.presets, null, 'the page starts with the app\'s presets');
+  h.saveSettings({ theme: 'light', presets: [] });
+  assert.deepEqual(JSON.parse(JSON.stringify(openSettings(h).INJECTED_USERDATA.presets)), [],
+    'emptied: the app\'s presets don\'t come back by themselves');
 });
 
 test('a Save\'s presets are stored apart and never reach the settings, the watch or the log', (t) => {

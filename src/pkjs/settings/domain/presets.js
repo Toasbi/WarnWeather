@@ -4,11 +4,12 @@
 // page saves, applies, copies as text and adds from text (page/settings/presets-page.js says which
 // settings a preset holds). This is the shape every side keeps them in, and the text they travel as.
 //
-// A PRESET is {name, watch, version, build, values}: the name the user gave it, the watch it was
-// saved on ('emery'), the app's version and build profile that saved it ('3.6.0', 'dev'), and the
-// settings it holds, key -> value as the settings page holds them (colors as '#RRGGBB'). values
-// holds only the settings that were off their default: one left out goes back to its default
-// when the preset is applied.
+// A PRESET is {id, name, watch, version, build, values}: which of the app's presets it is
+// (app-presets.js: an id that never changes, even when the preset is renamed; '' for the user's
+// own), the name the user gave it, the watch it was saved on ('emery'), the app's version and
+// build profile that saved it ('3.6.0', 'dev'), and the settings it holds, key -> value as the
+// settings page holds them (colors as '#RRGGBB'). values holds only the settings that were off
+// their default: one left out goes back to its default when the preset is applied.
 //
 // THE TEXT is a header line, then the preset as JSON, one setting a line:
 //
@@ -16,11 +17,12 @@
 //   {"format": 1, "name": "Rain focus", "watch": "emery", ..., "values": {"theme": "light", ...}}
 //
 // The header is for people (and Claude) to read; reading takes the JSON. A text whose format is
-// newer than FORMAT is refused, so a later app can change the shape.
+// newer than FORMAT is refused, so a later app can change the shape. The text leaves out the id:
+// a preset read from a text is the user's own, and only the app's own list gives one an id.
 //
 // UNTRUSTED. A text comes from anywhere, and so, as far as this module knows, does a stored list:
-// cleanPreset keeps a name, a watch, a version, a build and values of the plain kinds settings
-// take, of keys shaped like settings keys, and never a private setting (private-settings.js:
+// cleanPreset keeps an id, a name, a watch, a version, a build and values of the plain kinds
+// settings take, of keys shaped like settings keys, and never a private setting (private-settings.js:
 // the API keys, the location, the user's own words, another app's data). Whether a key is one a
 // preset may hold, and whether its value is one that setting takes, is the page's to say (it
 // has the schema): presets-page.js lookKeys and fits.
@@ -44,8 +46,10 @@
     var NAME_MAX = 40;
     /** The URL characters the presets may cost between them (sizeOf). */
     var ROOM = 80000;
+    /** The longest id of the app's presets (app-presets.js). */
+    var ID_MAX = 24;
     /** What a preset costs the URL beside its name and values: its other fields, at their longest. */
-    var FIELDS_COST = 100;
+    var FIELDS_COST = 150;
     /** The longest text read, in characters: a text longer than any preset is no preset. */
     var TEXT_MAX = 100000;
     /** The longest value, in characters (the graphs' item, graphStyles, holds up to about 15,000). */
@@ -54,6 +58,7 @@
     var HEADER = 'WarnWeather preset';
 
     var KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
+    var ID_RE = new RegExp('^[a-z][a-z0-9-]{0,' + (ID_MAX - 1) + '}$');
     var WATCH_RE = /^[a-z][a-z0-9]{0,15}$/;
     var VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
     var BUILD_RE = /^[a-z]{1,12}$/;
@@ -111,13 +116,14 @@
     /**
      * A preset as every side keeps it (the module's header), from whatever it was given.
      * @param {*} p A preset, or anything.
-     * @returns {?{name: string, watch: string, version: string, build: string, values: Object}}
-     *   The preset ('' for a name, watch, version or build it didn't give well), or null for one
-     *   that isn't an object.
+     * @returns {?{id: string, name: string, watch: string, version: string, build: string,
+     *   values: Object}} The preset ('' for an id, name, watch, version or build it didn't give
+     *   well), or null for one that isn't an object.
      */
     function cleanPreset(p) {
         if (!isPlainObject(p)) { return null; }
         return {
+            id: typeof p.id === 'string' && ID_RE.test(p.id) ? p.id : '',
             name: cleanName(p.name),
             watch: typeof p.watch === 'string' && WATCH_RE.test(p.watch) ? p.watch : '',
             version: typeof p.version === 'string' && VERSION_RE.test(p.version) ? p.version : '',
@@ -162,6 +168,26 @@
     }
 
     /**
+     * A name no other preset of a list has: the name, or with " 2", " 3" ... after it (shortened
+     * to fit NAME_MAX).
+     * @param {Array<{name: string}>} list The presets.
+     * @param {string} name The name.
+     * @param {number} [skip] The place of the preset being renamed, whose own name doesn't count.
+     * @returns {string}
+     */
+    function freeName(list, name, skip) {
+        var taken = function (n) {
+            return list.some(function (p, i) { return i !== skip && p.name === n; });
+        };
+        var n = 2, out = name;
+        while (taken(out)) {
+            out = name.slice(0, NAME_MAX - String(n).length - 1) + ' ' + n;
+            n += 1;
+        }
+        return out;
+    }
+
+    /**
      * Whether one more preset can join a list, and if not, why.
      * @param {Array<{values: Object}>} list The presets.
      * @param {{values: Object}} preset The one to add.
@@ -177,7 +203,8 @@
     /**
      * A list of presets as every side keeps it, from whatever it was given: each one cleaned
      * (cleanPreset), one without a name named as a new one would be (nextName), at most
-     * MAX_PRESETS of them, and no more than fit ROOM, in their order.
+     * MAX_PRESETS of them, and no more than fit ROOM, in their order. An id the list already
+     * holds is the first one's: a later preset with it is the user's own.
      * @param {*} list A list, or anything.
      * @returns {Array<Object>} The presets ([] for none).
      */
@@ -188,6 +215,7 @@
             var preset = cleanPreset(p);
             if (!preset || roomFor(out, preset)) { return; }
             if (!preset.name) { preset.name = nextName(out); }
+            if (preset.id && out.some(function (q) { return q.id === preset.id; })) { preset.id = ''; }
             out.push(preset);
         });
         return out;
@@ -210,15 +238,16 @@
     }
 
     /**
-     * Read a preset from a text (toText's, or its JSON alone), as untrusted.
+     * Read a preset from a text (toText's, or its JSON alone), as untrusted: the user's own,
+     * whatever id the text gives it.
      * @param {*} text The text.
      * @returns {{preset: ?Object, error: string}} The preset (cleanPreset: its name '' when the
-     *   text gives none) and '', or null and why: 'empty' for no text, 'unreadable' for a text
-     *   that holds no preset this app can read, 'newer' for a preset of a newer format.
+     *   text gives none, its id ''), and '', or null and why: 'empty' for no text, 'unreadable'
+     *   for a text that holds no preset this app can read, 'newer' for a preset of a newer format.
      */
     function fromText(text) {
         var src = typeof text === 'string' ? text : '';
-        var from, to, body, format;
+        var from, to, body, format, preset;
         if (!/\S/.test(src)) { return { preset: null, error: 'empty' }; }
         if (src.length > TEXT_MAX) { return { preset: null, error: 'unreadable' }; }
         from = src.indexOf('{');
@@ -232,7 +261,9 @@
         }
         if (format > FORMAT) { return { preset: null, error: 'newer' }; }
         if (!isPlainObject(body.values) || !has(body, 'values')) { return { preset: null, error: 'unreadable' }; }
-        return { preset: cleanPreset(body), error: '' };
+        preset = cleanPreset(body);
+        preset.id = '';
+        return { preset: preset, error: '' };
     }
 
     /**
@@ -258,6 +289,7 @@
         MAX_PRESETS: MAX_PRESETS,
         NAME_MAX: NAME_MAX,
         ROOM: ROOM,
+        ID_MAX: ID_MAX,
         FIELDS_COST: FIELDS_COST,
         TEXT_MAX: TEXT_MAX,
         VALUE_MAX: VALUE_MAX,
@@ -269,6 +301,7 @@
         sizeOf: sizeOf,
         usedRoom: usedRoom,
         nextName: nextName,
+        freeName: freeName,
         roomFor: roomFor,
         toText: toText,
         fromText: fromText

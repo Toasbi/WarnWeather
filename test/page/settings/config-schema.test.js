@@ -660,7 +660,13 @@ test('the Theme & night card sits between the screens\' cards and Time, and open
   assert.deepEqual(wf.sections[0], { sheetOnly: true, sheetId: 'warningsAck',
     items: [{ type: 'hidden', messageKey: 'warningsAck', defaultValue: '' }] });
   assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['screens', 'presets', 'layout', 'screenSwitching'],
-    'the Screens card (Layout on aplite), a dev build\'s Presets and Screen switching above it');
+    'the Screens card (Layout on aplite), Presets and Screen switching above it');
+  // The Presets card, on every build, with its Restore at the top while the app has a preset to put
+  // back (presets-page.js presetRestore and its when resolver).
+  const presetsCard = cards.find((c) => c.id === 'presets');
+  assert.equal(presetsCard.showWhen, null);
+  assert.deepEqual(presetsCard.labelAction, { action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
+    showWhen: { when: 'presetsToRestore' } });
   assert.equal(cards[nightIndex + 1].id, 'time', 'Time follows Theme & night');
   // The theme pickers moved here from General's top card; the location rows did not.
   assert.deepEqual(night.items.slice(0, 2).map((i) => i.messageKey), ['theme', 'theme']);

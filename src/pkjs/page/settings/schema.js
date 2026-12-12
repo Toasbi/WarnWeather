@@ -1776,12 +1776,18 @@ module.exports = {
             // with Apply, Copy, a pencil and a ×, then Save as preset and Import preset. Under the
             // Screens card, so the pinned watch above shows what an Apply did. The list rides
             // the hidden presets item on Save (copy on write: '' while untouched); the phone takes
-            // it out of the settings and stores it (settings/adapter/presets-store.js). On a dev
-            // build only while it is tried out (schema-gates.js PRESETS_WHEN).
+            // it out of the settings and stores it (settings/adapter/presets-store.js). A list
+            // with nothing stored starts with the app's presets (settings/domain/app-presets.js).
+            // On every build and every watch (schema-gates.js PRESETS_WHEN is null).
             id: 'presets',
             title: 'Presets',
             block: 'presetsCard',
             showWhen: PRESETS_WHEN,
+            // Restore, at the card's top as the other cards' resets are: puts back the app's
+            // presets the list lacks (presets-page.js presetRestore), shown only while one is
+            // missing (its when resolver).
+            labelAction: {action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
+                showWhen: {when: 'presetsToRestore'}},
             items: [{
                 type: 'hidden',
                 messageKey: PRESETS_KEY,

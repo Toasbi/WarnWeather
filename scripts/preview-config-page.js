@@ -65,9 +65,8 @@ function envFor(platform) {
   // Likewise whether the Pebble app can read plugins (the watch battery's days left);
   // PREVIEW_PLUGINS=0 shows the page of a Pebble app without them.
   env.plugins = process.env.PREVIEW_PLUGINS !== '0';
-  // And the build's profile, as index.js hands it over (package.json's buildProfile): the
-  // Presets card shows on a dev build only (schema-gates.js PRESETS_WHEN).
-  // PREVIEW_BUILD_PROFILE=release shows a release build's page.
+  // And the build's profile, as index.js hands it over (package.json's buildProfile): a preset
+  // saved on the page names it. PREVIEW_BUILD_PROFILE=release shows a release build's page.
   env.buildProfile = process.env.PREVIEW_BUILD_PROFILE || buildProfile();
   return env;
 }
@@ -85,8 +84,9 @@ function buildProfile() {
   }
 }
 
-// PREVIEW_PRESETS=1: two saved presets on the Presets card (Watchface tab, dev builds), as a phone
-// that holds them hands them over (userData.presets; settings/adapter/presets-store.js).
+// PREVIEW_PRESETS=1: two saved presets on the Presets card (Watchface tab), as a phone that holds
+// them hands them over (userData.presets; settings/adapter/presets-store.js). Without it the card
+// shows what a new install sees: the app's presets (settings/domain/app-presets.js).
 function previewPresets() {
   if (process.env.PREVIEW_PRESETS !== '1') { return {}; }
   var version = process.env.NEWS_PREVIEW_VERSION || '9.9.9';
