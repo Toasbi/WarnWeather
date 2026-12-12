@@ -8,18 +8,8 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 ## 3.6.1 (2026-12-12)
 
 ```
-**Added**
-- Stack high and low in Daily summary**
-
-**Changed**
-- The forecast graph shrinks to make room on the screen**
-- With Bold values and icons, Daily summary stacks each high over its low**
-- Daily summary leaves out its icons before its weekdays when a day doesn't fit**
-- Larger highs and lows in the 5-day Daily summary**
-- A new Daily summary matches its screen's 3-day or 5-day graph**
-
 **Fixed**
-- Weekdays under the 3-day and 5-day graphs not bold with Bold values**
+- Daily summary dropping its weekdays at 5 days**
 - Settings picture of Daily summary not matching the watch**
 - Minor fixes
 
