@@ -1484,6 +1484,146 @@ static void test_byte_temp(void) {
 }
 #endif
 
+#if defined(PBL_PLATFORM_EMERY)
+// emery: SHORT GRAPHS (docs/adr/0015, its 2026-12-12 amendment). A forecast graph that fills its
+// screen shrinks to 2 rows, 40 px: 20 rows over its hour axis (axis_y), where a 3-row one has 40.
+#define EMERY_2_ROWS (40 - 20)
+#define EMERY_3_ROWS (60 - 20)
+
+// The margins of a plot under every stripe band its four metric lines can draw (top and bottom
+// stripes, top + bottom <= 4), in a graph `axis_y` rows over its hour axis: whether every one
+// keeps the margins temp_axis_margins gives it (`same`), and the curve's rows on the shortest.
+static int short_plots(int axis_y, bool *same) {
+    const int stripe_h = FORECAST_STRIPE_H(axis_y);
+    int least = 1000;
+    *same = true;
+    for (int top = 0; top <= 4; ++top) {
+        for (int bottom = 0; top + bottom <= 4; ++bottom) {
+            const int plot_h = axis_y - forecast_stripe_band(bottom, stripe_h, FORECAST_BOTTOM_BAND_GAP)
+                               - forecast_stripe_band(top, stripe_h, FORECAST_TOP_BAND_GAP);
+            for (int anchors = 0; anchors <= 3; ++anchors) {
+                const TempMargin m = temp_axis_margins(INSET, plot_h, anchors);
+                const TempMargin k = temp_axis_margins_short(m, plot_h);
+                if (k.top != m.top || k.bottom != m.bottom) { *same = false; }
+                const int d = plot_h - k.top - k.bottom;
+                assert(k.top >= 0 && k.bottom >= 0 && d >= 0);
+                // The curve keeps TEMP_AXIS_CURVE_MIN rows, or the whole plot.
+                assert(d >= (plot_h < TEMP_AXIS_CURVE_MIN ? plot_h : TEMP_AXIS_CURVE_MIN));
+                // Its fit never turns over: its lowest byte on the bottom margin's row, its highest
+                // on the top margin's, or above it.
+                const TempAxisRange r = { 20, 230 };
+                const TempAxisFit f = temp_axis_fit_range(r, k, plot_h, 250);
+                assert(f.d == d && f.off + r.lo * f.d / f.span == k.bottom);
+                assert(f.off + r.hi * f.d / f.span == plot_h - k.top);
+                if (d < least) { least = d; }
+            }
+        }
+    }
+    return least;
+}
+
+// A plot shorter than both margins and TEMP_AXIS_CURVE_MIN gives up margin rows; every plot of a
+// 3-row graph or taller keeps its margins.
+static void test_short_margins(void) {
+    // A 2-row graph without stripes keeps its 7 px margins: 6 rows of curve, TEMP_AXIS_CURVE_MIN.
+    TempMargin m = temp_axis_margins(INSET, EMERY_2_ROWS, 0);
+    assert(EMERY_2_ROWS - m.top - m.bottom == TEMP_AXIS_CURVE_MIN);
+    TempMargin k = temp_axis_margins_short(m, EMERY_2_ROWS);
+    assert(k.top == INSET && k.bottom == INSET);
+    // Under two top stripes (the stripes template's: a band of 9) its plot is 11 rows: the margins
+    // keep 5 of them, the odd row the bottom's, and the curve its 6.
+    const int two_top = forecast_stripe_band(2, FORECAST_STRIPE_H(EMERY_2_ROWS), FORECAST_TOP_BAND_GAP);
+    assert(two_top == 9);
+    k = temp_axis_margins_short(temp_axis_margins(INSET, EMERY_2_ROWS - two_top, 0), EMERY_2_ROWS - two_top);
+    assert(k.top == 2 && k.bottom == 3);
+    // Over four bottom stripes (a band of 16) it is 4 rows: no margin, the curve takes them all.
+    const int four = forecast_stripe_band(4, FORECAST_STRIPE_H(EMERY_2_ROWS), FORECAST_BOTTOM_BAND_GAP);
+    assert(four == 16);
+    k = temp_axis_margins_short(temp_axis_margins(INSET, EMERY_2_ROWS - four, 0), EMERY_2_ROWS - four);
+    assert(k.top == 0 && k.bottom == 0);
+    // Unequal margins share the rows left as they shared theirs (10 to 4: 4 and 2 of 6).
+    k = temp_axis_margins_short((TempMargin){ 10, 4 }, 12);
+    assert(k.top == 4 && k.bottom == 2);
+    // No margins: nothing to give up.
+    k = temp_axis_margins_short((TempMargin){ 0, 0 }, 3);
+    assert(k.top == 0 && k.bottom == 0);
+    // Every plot from 2 rows up never turns over; from 3 rows up it keeps its margins, the curve
+    // at least 9 rows (four stripes), and so does every taller graph to the screen's tallest.
+    bool same;
+    for (int axis_y = EMERY_2_ROWS; axis_y < EMERY_3_ROWS; ++axis_y) {
+        short_plots(axis_y, &same);
+    }
+    assert(short_plots(EMERY_2_ROWS, &same) == 3 && !same);
+    assert(short_plots(EMERY_3_ROWS, &same) == 9 && same);
+    for (int axis_y = EMERY_3_ROWS; axis_y <= EMERY_TALLEST; ++axis_y) {
+        short_plots(axis_y, &same);
+        assert(same);
+    }
+}
+
+// On axis: the lo label is drawn while a clear row stands between its ink and the hi label's.
+static void test_short_labels(void) {
+    // Gothic 18 (a cap of 11 rows, the hi label's ink on row 7): the two part from a plot of 32
+    // rows, a 52 px graph without stripes; at 2 rows the lo label is left out.
+    for (int zero = EMERY_2_ROWS; zero <= EMERY_TALLEST; ++zero) {
+        const int hi = hi_today(18, true), lo = lo_today(18, zero);
+        const bool shown = temp_labels_lo_shown(hi, lo, 18);
+        assert(shown == (zero >= 32));
+        if (shown) { assert(ink_top(lo, 18) - ink_bottom(hi, 18) - 1 >= TEMP_LABEL_AXIS_GAP); }
+    }
+    assert(ink_top(lo_today(18, 32), 18) - ink_bottom(hi_today(18, true), 18) - 1 == 1);
+    // Gothic 24 (14 rows, Larger graph fonts or the grid lines' numbers) from 38, a 58 px graph:
+    // a 3-row graph's labels keep their 3 clear rows.
+    for (int zero = EMERY_2_ROWS; zero <= EMERY_TALLEST; ++zero) {
+        assert(temp_labels_lo_shown(hi_today(24, true), lo_today(24, zero), 24) == (zero >= 38));
+    }
+    assert(ink_top(lo_today(24, EMERY_3_ROWS), 24) - ink_bottom(hi_today(24, true), 24) - 1 == 3);
+    // A bottom stripe lifts the lo label with the plot's floor: at 3 rows (a band of 4) its Gothic
+    // 24 ink would touch the hi label's, rows 7..20 and 20..33, so it is left out; in Gothic 18
+    // they keep 5 clear rows.
+    const int one = forecast_stripe_band(1, FORECAST_STRIPE_H(EMERY_3_ROWS), FORECAST_BOTTOM_BAND_GAP);
+    assert(one == 4);
+    assert(ink_top(lo_today(24, EMERY_3_ROWS - one), 24) == ink_bottom(hi_today(24, true), 24));
+    assert(!temp_labels_lo_shown(hi_today(24, true), lo_today(24, EMERY_3_ROWS - one), 24));
+    assert(temp_labels_lo_shown(hi_today(18, true), lo_today(18, EMERY_3_ROWS - one), 18));
+    // Moved in to the curve, they keep TEMP_LABEL_MIN_INK_GAP: always shown.
+    int hi = hi_today(24, true), lo = lo_today(24, EMERY_NOCAL);
+    temp_labels_align(&hi, &lo, 24, INSET, EMERY_NOCAL - 16);
+    assert(lo == 58 && temp_labels_lo_shown(hi, lo, 24));
+}
+
+// On graph: a number shows where its ink has the rows of the area, the plot's content rows less
+// the outline's.
+static void test_short_numbers_area(void) {
+    // The area of a plot from row `top` (under a top stripe band) to its zero row `zero`.
+#define AREA(top, zero) ((TempLabelArea){ 1, 198, (top) + 1, (zero) - 2 })
+    // 2 rows without stripes: 18 rows, Gothic 24's 14 and Gothic 18's 11 fit.
+    assert(temp_labels_area_fits(AREA(0, EMERY_2_ROWS), 24));
+    assert(temp_labels_area_fits(AREA(0, EMERY_2_ROWS), 18));
+    // Under one top stripe (a band of 5), 13 rows: Gothic 18 fits, Gothic 24 does not.
+    const int one = forecast_stripe_band(1, FORECAST_STRIPE_H(EMERY_2_ROWS), FORECAST_TOP_BAND_GAP);
+    assert(one == 5);
+    assert(temp_labels_area_fits(AREA(one, EMERY_2_ROWS), 18));
+    assert(!temp_labels_area_fits(AREA(one, EMERY_2_ROWS), 24));
+    // Under two (9), 9 rows: neither.
+    assert(!temp_labels_area_fits(AREA(9, EMERY_2_ROWS), 18));
+    // Exactly the cap's rows fit; one fewer does not.
+    assert(temp_labels_area_fits(AREA(0, 16), 24) && !temp_labels_area_fits(AREA(0, 15), 24));
+    // Every plot of a 3-row graph or taller has the rows, under any band of four stripes.
+    for (int axis_y = EMERY_3_ROWS; axis_y <= EMERY_TALLEST; ++axis_y) {
+        const int stripe_h = FORECAST_STRIPE_H(axis_y);
+        for (int top = 0; top <= 4; ++top) {
+            for (int bottom = 0; top + bottom <= 4; ++bottom) {
+                const int band = forecast_stripe_band(top, stripe_h, FORECAST_TOP_BAND_GAP);
+                const int zero = axis_y - forecast_stripe_band(bottom, stripe_h, FORECAST_BOTTOM_BAND_GAP);
+                assert(temp_labels_area_fits(AREA(band, zero), 24));
+            }
+        }
+    }
+#undef AREA
+}
+#endif
+
 int main(void) {
     test_constants();
     test_drawn_entries();
@@ -1513,6 +1653,9 @@ int main(void) {
     test_screen_edge();
 #if defined(PBL_PLATFORM_EMERY)
     test_byte_temp();
+    test_short_margins();
+    test_short_labels();
+    test_short_numbers_area();
     printf("temp_axis_pad_test (emery): all passed\n");
 #else
     printf("temp_axis_pad_test: all passed\n");

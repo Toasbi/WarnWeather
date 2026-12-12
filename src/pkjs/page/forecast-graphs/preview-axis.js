@@ -31,6 +31,12 @@
     // scaled to preview units like the label gap (CURVE_INSET_PREV units a WATCH_INSET_PX).
     var TEMP_LABEL_POINT_GAP = 2;
     var TEMP_LABEL_PART_GAP = 3;
+    // Short graphs (temp_axis_pad.h SHORT GRAPHS, the Pebble Time 2's, mirrored in watch rows;
+    // docs/adr/0015, its 2026-12-12 amendment): the rows a curve keeps between its margins where
+    // its plot has them, and the clear rows On axis between the hi label's ink and the lo one's,
+    // held equal to the header's by test/page/forecast-graphs/preview-short-graph.test.js.
+    var TEMP_AXIS_CURVE_MIN = 6;
+    var TEMP_LABEL_AXIS_GAP = 1;
     // The hour axis (forecast_grid.c forecast_grid_fill_axis_span, mirrored): what a slot
     // draws (src/c/appendix/forecast_span.h FORECAST_MARK_*), and an hour digit's width in
     // the 7.5-unit axis font, for the edge drop (forecast_span_label_fits).
@@ -315,6 +321,48 @@
     }
 
     /**
+     * A short graph's margins (temp_axis_pad.h temp_axis_margins_short, mirrored in watch rows):
+     * where a plot `plotRows` rows tall is shorter than both margins and TEMP_AXIS_CURVE_MIN rows
+     * of curve, the margins give up rows until the curve has them, or the whole plot, the rows
+     * left to them shared as they share theirs, the odd row the bottom's.
+     * @param {number} top The top margin, rows.
+     * @param {number} bottom The bottom margin, rows.
+     * @param {number} plotRows The plot's content rows, between its stripe bands.
+     * @returns {{top: number, bottom: number}} The margins, rows.
+     */
+    function shortMargins(top, bottom, plotRows) {
+        var sum = top + bottom, keep = plotRows - TEMP_AXIS_CURVE_MIN;
+        if (sum <= keep || sum <= 0) { return { top: top, bottom: bottom }; }
+        var both = keep > 0 ? keep : 0, t = Math.floor(both * top / sum);
+        return { top: t, bottom: both - t };
+    }
+
+    /**
+     * Whether a short graph draws its lo label On axis (temp_axis_pad.h temp_labels_lo_shown,
+     * mirrored in watch rows): while a clear row stands between its ink and the hi label's.
+     * @param {number} hiTop The hi label's box top, rows.
+     * @param {number} loTop The lo label's box top, rows.
+     * @param {number} size The label font's size: its box's rows (18 or 24).
+     * @returns {boolean}
+     */
+    function loLabelShown(hiTop, loTop, size) {
+        return loTop - hiTop - (Math.floor(size / 2) + 2) >= TEMP_LABEL_AXIS_GAP;
+    }
+
+    /**
+     * Whether a number On graph has the rows of its ink (temp_axis_pad.h temp_labels_area_fits,
+     * mirrored in watch rows): the plot's content rows from `topRow` (under a top stripe band) to
+     * its zero row `zeroRow`, less the outline's ring.
+     * @param {number} topRow The plot's first content row.
+     * @param {number} zeroRow Its zero row.
+     * @param {number} size The label font's size (18 or 24).
+     * @returns {boolean}
+     */
+    function numbersFit(topRow, zeroRow, size) {
+        return (zeroRow - 2) - (topRow + 1) + 1 >= Math.floor(size / 2) + 2;
+    }
+
+    /**
      * The temperature scale's range (temp_axis_pad.h THE SCALE, mirrored; owner, 2026-10-04:
      * "always fit all lines"): the lowest and highest value of the temperature and of every
      * feels-like or dew point line drawn, an hour with no reading (null) left out — the
@@ -346,6 +394,8 @@
         CURVE_INSET_PREV: CURVE_INSET_PREV,
         TEMP_LABEL_POINT_GAP: TEMP_LABEL_POINT_GAP,
         TEMP_LABEL_PART_GAP: TEMP_LABEL_PART_GAP,
+        TEMP_AXIS_CURVE_MIN: TEMP_AXIS_CURVE_MIN,
+        TEMP_LABEL_AXIS_GAP: TEMP_LABEL_AXIS_GAP,
         MARK_NONE: MARK_NONE,
         MARK_TICK: MARK_TICK,
         MARK_LABEL: MARK_LABEL,
@@ -361,6 +411,9 @@
         bothNumbers: bothNumbers,
         anchorShare: anchorShare,
         alignLabels: alignLabels,
+        shortMargins: shortMargins,
+        loLabelShown: loLabelShown,
+        numbersFit: numbersFit,
         tempAxisRange: tempAxisRange
     };
 

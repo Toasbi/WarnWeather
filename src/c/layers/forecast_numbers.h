@@ -131,7 +131,7 @@ static int number_line_reach(const Series *s, const ChartDef *grid, int n, int g
 // and from top, under the top stripe band, down to zero_y, the plot's baseline. font is the
 // numbers' (Bold values picks its face), hi and lo are the label texts, hs and ls their sizes
 // in it. Writes each drawn number's ink box to ink[] (the grid lines' numbers give way to
-// them, temp_grid.h) and returns how many: 1 or 2.
+// them, temp_grid.h) and returns how many: 1 or 2, or none on a plot too short for them.
 static int forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
                                      const ChartDef *grid, TempAxisExtremes e,
                                      const Series *hi_s, const Series *lo_s, int16_t zero_y,
@@ -143,6 +143,8 @@ static int forecast_numbers_on_graph(GContext *ctx, const ForecastDataset *ds,
     // graph) to the screen's right edge, shrunk by the outline: a number and its ring never
     // touch a band, the zero line, the hour labels or the screen's edges.
     const TempLabelArea a = { graph_left + o, screen_w - 1 - o, top + o, zero_y - 1 - o };
+    // A plot too short for a number's ink shows none (temp_axis_pad.h SHORT GRAPHS).
+    if (!temp_labels_area_fits(a, hs.h)) { return 0; }
     const int all = ds->num_entries;   // the line runs on past the hours the numbers name
     int x1;
     int x0 = number_point_x(hi_s, e.hi_i, graph_left, grid, &x1);

@@ -615,6 +615,11 @@ static void draw_left_axis(GContext *ctx, int h, int16_t baseline_y,
     graphics_draw_text(ctx, s_buffer_hi, font,
                        GRect(0, hi_y, strip_w, hi_size.h),
                        GTextOverflowModeFill, GTextAlignmentRight, NULL);
+#ifdef PBL_PLATFORM_EMERY
+    // emery: on a short graph the lo label gives way where its ink would touch the hi label's
+    // (temp_axis_pad.h SHORT GRAPHS).
+    if (!temp_labels_lo_shown(hi_y, lo_y, hi_size.h)) { return; }
+#endif
     graphics_draw_text(ctx, s_buffer_lo, font,
                        GRect(0, lo_y, strip_w, lo_size.h),
                        GTextOverflowModeFill, GTextAlignmentRight, NULL);
@@ -777,8 +782,11 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
     // for a number's ink and outline, two numbers where the plot has room for them, counted by
     // the ink of the size they print in (THE SIZES), in the paint scratch's lines, which
     // grid_build fills again after. The fit and the lines' band and range stay in ds for
-    // grid_build. No grid lines over a days graph's empty frame (no series yet).
-    const TempMargin margins = temp_axis_margins(first->line.inset_y, plot_h, anchors);
+    // grid_build. No grid lines over a days graph's empty frame (no series yet). A plot shorter
+    // than both margins and the curve's rows gives up margin rows (temp_axis_pad.h SHORT GRAPHS).
+    const TempMargin margins = temp_axis_margins_short(temp_axis_margins(first->line.inset_y,
+                                                                         plot_h, anchors),
+                                                       plot_h);
     TempAxisFit fit;
     ds->grid.ok = 0;
     if (grid_on() && first->present) {

@@ -168,6 +168,36 @@ static inline TempMargin temp_axis_margins(int inset, int plot_h, int anchors) {
         .bottom = (int16_t)temp_axis_margin(inset, anchors & TEMP_AXIS_ANCHOR_BOTTOM, plot_h) };
 }
 
+#if defined(PBL_PLATFORM_EMERY)
+// emery: SHORT GRAPHS (the owner, 12 Dec, on a stacked Daily summary the screen editor found too
+// tall: "The forecast can't just get smaller?"; docs/adr/0015, its 2026-12-12 amendment). A
+// forecast graph that fills its screen shrinks to 2 rows, 40 px (layout.c, view-cycle.js): 20
+// rows over its hour axis, whose curve keeps its 7 px margins and TEMP_AXIS_CURVE_MIN rows between
+// them. What has no room there gives way, and nothing else moves:
+//   - A stripe band takes its rows whatever the graph's height, so under one a plot can be
+//     shorter than both margins and the curve: the margins give up rows (temp_axis_margins_short)
+//     until the curve has TEMP_AXIS_CURVE_MIN rows, or the whole plot, so it never turns over.
+//   - On axis, the lo label is left out where its ink would touch the hi label's
+//     (temp_labels_lo_shown): the hi label keeps its place on row 7.
+//   - On graph, no number shows on a plot too short for its ink (temp_labels_area_fits).
+//   - The grid lines and their numbers show what fits (temp_grid.h THE TWO NUMBERS), the night
+//     shading keeps its stride (hatch.h), the hour labels and weekdays their rows.
+// No graph of 3 rows (60 px) or more meets the first or the third: its shortest plot, four
+// stripes, leaves the curve 9 rows and a number 21. The second only where the two labels touch.
+#define TEMP_AXIS_CURVE_MIN 6
+
+// emery: the margins m of a plot `plot_h` content rows tall, giving up rows where the plot is
+// shorter than both and TEMP_AXIS_CURVE_MIN (SHORT GRAPHS): the rows left to them shared as they
+// share theirs, equal ones alike, the odd row the bottom's; 0 both where the plot has no more.
+static inline TempMargin temp_axis_margins_short(TempMargin m, int plot_h) {
+    const int sum = m.top + m.bottom, keep = plot_h - TEMP_AXIS_CURVE_MIN;
+    if (sum <= keep || sum <= 0) { return m; }
+    const int both = keep > 0 ? keep : 0;
+    const int top = (int)((unsigned)(both * m.top) / (unsigned)sum);
+    return (TempMargin){ .top = (int16_t)top, .bottom = (int16_t)(both - top) };
+}
+#endif
+
 // The lowest and highest of values[0..n) (n >= 1): the one scan the labels take over the
 // curve's rows (and temp_axis_fit over the temperature's bytes alone).
 typedef struct { int lo, hi; } TempAxisRange;
@@ -318,6 +348,16 @@ static inline void temp_labels_align_to_curve(int *hi_y, int *lo_y, int h,
     temp_labels_align(hi_y, lo_y, h, zero_y - r.hi, zero_y - r.lo);
 }
 
+#if defined(PBL_PLATFORM_EMERY)
+// emery: whether the lo label is drawn, its box top lo_y under the hi label's hi_y (both h rows
+// tall, as aligned): while a clear row stands between their ink (SHORT GRAPHS). Else it is left
+// out, as the lo number On graph is where the two cannot part (temp_labels_part).
+#define TEMP_LABEL_AXIS_GAP 1
+static inline bool temp_labels_lo_shown(int hi_y, int lo_y, int h) {
+    return lo_y - hi_y - status_cap_h(h) >= TEMP_LABEL_AXIS_GAP;
+}
+#endif
+
 // THE NUMBERS ON THE GRAPH (owner, 2026-10-09; emery only: config.h GRAPH_OPT_*). The
 // left axis's options can take the hi/lo numbers off the label strip: "On graph" puts the hi
 // number under the point it names and the lo number over its point, "Off" draws none, and
@@ -371,6 +411,12 @@ typedef struct { int left, right, top, bottom; } TempLabelArea;
 // A number's box: its top-left. Its ink starts at column x, and its cap sits on the box's
 // bottom rows (status_metrics.h): rows y + h - cap .. y + h - 1 for a box h rows tall.
 typedef struct { int x, y; } TempLabelBox;
+
+// Whether a number h rows tall (its box) has the rows of its ink in the area: else none shows
+// (SHORT GRAPHS), where temp_label_clear_y would hold it over the area's top.
+static inline bool temp_labels_area_fits(TempLabelArea a, int h) {
+    return a.bottom - a.top + 1 >= status_cap_h(h);
+}
 
 // One column of a straight stretch of line widens [*top, *bot]: the stretch starts on row ya
 // and falls dy rows over dx columns (dx > 0); column dc of it lies between the two whole rows
