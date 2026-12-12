@@ -29,3 +29,6 @@ jobs:
 
       - name: Verify release notification manifest entry
         run: node scripts/check-release-notification.js
+
+      - name: Verify the app's presets the release promises
+        run: node scripts/check-app-presets.js
