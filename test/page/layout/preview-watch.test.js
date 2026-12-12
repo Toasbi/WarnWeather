@@ -786,9 +786,12 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
   // Beside a graph of other days, or standing alone, the graph names its own days.
   assert.equal(labels(dailyScreen('2', { forecastHours: '72', viewDailyWeekdays0: false })), true, 'a 3-day graph');
   assert.equal(labels(dailyScreen('1', { forecastHours: '120', viewDailyWeekdays0: false })), true, 'standing alone');
-  // The fit's own drop, the screen's Weekdays on: 5 days bold in °F with a cloud (test/c/daily_summary_test.c
-  // test_join) fit only with each high over its low in the weekdays' row, and the graph keeps its
-  // weekdays, so the days stay named. Daily summary's days from the sample's own, with these numbers.
+  // The screen's Weekdays on: 5 days bold in °F with a cloud (test/c/daily_summary_test.c test_join)
+  // leave out the band's icons and keep its weekdays (the owner, 12 Dec: the icons go before the
+  // weekdays), so the graph shows its ticks alone. With Weather icons off the band has no room for
+  // its weekdays over each high over its low: the same days fit only with each high over its low in
+  // the weekdays' row, the fit's own drop, and the graph keeps its weekdays, so the days stay named.
+  // Daily summary's days from the sample's own, with these numbers.
   const days = FS.days;
   t.mock.method(FS, 'days', function (n, units, now) {
     const out = days.call(FS, n, units, now);
@@ -796,9 +799,13 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
       weekday: out.daily[i].weekday, cond: d[0], high: d[1], low: d[2] }));
     return out;
   });
-  const drop = dailyScreen('2', { forecastHours: '120', viewDailyBold0: true });
+  const bare = dailyScreen('2', { forecastHours: '120', viewDailyBold0: true });
+  const dpBare = pw.dailyOf(bare.spec, bare.S, bare.env, bare.S, NOW);
+  assert.deepEqual([dpBare.look, dpBare.ticks], [5 | DSL.LOOK.STACKED, true], 'the icons go, the weekdays stay');
+  assert.equal(labels(bare), false, 'the band\'s weekdays name the days');
+  const drop = dailyScreen('2', { forecastHours: '120', viewDailyBold0: true, viewDailyIcons0: false });
   const dpDrop = pw.dailyOf(drop.spec, drop.S, drop.env, drop.S, NOW);
-  assert.equal(dpDrop.look, 5 | DSL.LOOK.ICONS | DSL.LOOK.NO_WD | DSL.LOOK.STACKED, 'the band\'s weekdays dropped');
+  assert.equal(dpDrop.look, 5 | DSL.LOOK.NO_WD | DSL.LOOK.STACKED, 'the band\'s weekdays dropped');
   assert.equal(dpDrop.ticks, false);
   assert.equal(labels(drop), true, 'the graph\'s weekdays name the days');
   // The same days with the screen's Weekdays off: none anywhere.
@@ -809,7 +816,7 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
 });
 
 test('Daily summary draws the days the watch last took (userData.dailySummary), so it fits the look the watch fits: '
-  + 'the owner\'s 5 days bold over a 5-day graph drop their weekdays, which the sample\'s keep', () => {
+  + 'the owner\'s 5 days bold over a 5-day graph leave out their icons, which the sample\'s keep', () => {
   const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
   const COND_SUN = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js').ICONS.COND_SUN;
   const labels = (s, ud) => /class="days-labels"/.test(pw.screenSvg(s.spec, 0, s.S, s.env, ud, 1, NOW, 't').svg);
@@ -827,15 +834,16 @@ test('Daily summary draws the days the watch last took (userData.dailySummary), 
   assert.deepEqual([dpSample.look & DSL.LOOK.SET, dpSample.ticks], [STACKED, true]);
   assert.equal(labels(s, {}), false);
   // The watch's days: a cloudy day's two-digit pair doesn't fit beside its icon even at 13 px (20 +
-  // 20 px of a 39 px column), so the watch drops the band's weekdays, and the graph names the days.
+  // 20 px of a 39 px column), so the watch leaves out the band's icons and keeps its weekdays (the
+  // owner, 12 Dec), each high over its low under its weekday; the graph shows its ticks alone.
   const owner = sent(today, false, [[4, 43, 30], [2, 45, 33], [8, 41, 35], [4, 39, 28], [0, 44, 31]]);
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, owner);
   assert.deepEqual(dp.shown.map((d) => [d.t.wd, d.t.hi, d.t.lo]), [['Mon', '43', '30'], ['Tue', '45', '33'],
     ['Wed', '41', '35'], ['Thu', '39', '28'], ['Fri', '44', '31']], 'from today, as the watch took them');
   assert.equal(dp.shown[0].big.w, PixelIcon.forBox(PixelIcon.keyOfIcon(COND_SUN + 4), 'emery', DSL.ICON_PX).w,
-    'each day\'s own icon');
-  assert.deepEqual([dp.look & DSL.LOOK.SET, dp.ticks], [STACKED | DSL.LOOK.NO_WD, false]);
-  assert.equal(labels(s, owner), true, 'the graph\'s weekdays name the days');
+    'each day measured with its own icon');
+  assert.deepEqual([dp.look & DSL.LOOK.SET, dp.ticks], [5 | DSL.LOOK.STACKED, true]);
+  assert.equal(labels(s, owner), false, 'the band\'s weekdays name the days');
   // In °C on the page the phone's °F days are drawn as it bakes them, the same days.
   const c = dailyScreen('2', { forecastHours: '120', temperatureUnits: 'c', viewDailyBold0: true });
   assert.deepEqual(pw.dailyOf(c.spec, c.S, c.env, c.S, NOW, owner).shown.map((d) => d.t.hi + '|' + d.t.lo),

@@ -64,7 +64,7 @@ test('the columns: the days graph\'s day beside one of as many days, else W / da
 
 const gap = (g) => g << L.GAP_SHIFT;
 
-test('the fit: as set while every day fits, a day\'s icon a box smaller where it must, then the icon beside its high over its low, without the icons, then high over low in the weekday\'s row, never taller', () => {
+test('the fit: as set while every day fits, a day\'s icon a box smaller where it must, then the icon beside its high over its low, without the icons, then high over low in the weekday\'s row last, never taller', () => {
   const look5 = 5 | ICONS, look3 = 3 | ICONS, S = L.LOOK.STACKED, NO_WD = L.LOOK.NO_WD;
   const tall5 = look5 | S | L.LOOK.BESIDE;
   assert.equal(L.fit(look5, [day(), day()], 40), look5 | gap(2), '7|13 is 23 px: 2 px either side of the \'|\'');
@@ -76,9 +76,16 @@ test('the fit: as set while every day fits, a day\'s icon a box smaller where it
   const cold = day({ hi: 24, bar: 3, lo: 24, icon: 17, iconSmall: 15, iconSmallest: 13 });
   assert.equal(L.fit(look5, [day(), cold], 40), tall5, '-12|-18: the icon beside its high over its low');
   assert.deepEqual([day(), cold].map((d) => L.dayIconPx(d, tall5, 40)), [17, 15], 'that day\'s 15 px icon beside 24 px');
-  assert.equal(L.fit(look5, [day({ hi: 30, bar: 4, lo: 30 })], 40), look5 | NO_WD | S,
-    'wider still: each high over its low in the weekday\'s row (without the icons the row is no narrower)');
+  // The icons go before the weekdays (the owner, 12 Dec): without them each high over its low
+  // under its weekday, 52 px, comes before each high over its low in the weekday's row.
+  assert.equal(L.fit(look5, [day({ hi: 30, bar: 4, lo: 30 })], 40), 5 | S,
+    'wider still: the icons go, the weekdays stay, each high over its low');
+  assert.equal(L.height(5 | S), 52, 'no taller than the 55 the screen counts');
+  assert.equal(L.fit(look5, [day({ hi: 40, bar: 4, lo: 40 })], 40), look5 | NO_WD | S,
+    'a number past its column even alone: none fits, the last look the weekdays dropped');
   assert.equal(L.height(look5 | NO_WD | S), L.height(look5), 'as tall');
+  assert.equal(L.fit(look5 | NO_WD, [day({ hi: 30, bar: 4, lo: 30 })], 40), 5 | NO_WD | S,
+    'Weekdays off: none to keep, each high over its low without the icons (with them 55 of 38)');
   // 3 days: icon 19 + 4 + the high|low 23 = 46 of 64 fits; the weekday stands on its own row.
   assert.equal(L.fit(look3, [day()], 64), look3 | gap(2));
   assert.equal(L.fit(look3, [day({ wd: 50 })], 64), look3 | gap(2), 'a wide weekday takes nothing from the row');
@@ -112,8 +119,9 @@ test('Bold values: the fit keeps no Bold, the icon beside its high over its low 
   assert.equal(L.fit(5 | ICONS | B, [rain, sleet, rain], 40), tall5 | gap(1), 'a 20 px icon: its own 15 px drawing');
   assert.deepEqual([rain, sleet, rain].map((d) => L.dayIconPx(d, tall5 | gap(1), 40)), [17, 15, 17], 'that day alone');
   const cloud = day({ wd: 30, hi: 20, bar: 4, lo: 20, icon: 26, iconSmall: 23, iconSmallest: 20 });
-  assert.equal(L.fit(5 | ICONS | B, [rain, cloud, rain], 40), 5 | ICONS | NO_WD | S,
-    'the cloud even at 13 px (20 + 20 = 40 of 39): each high over its low under its icon, the weekdays dropped');
+  assert.equal(L.fit(5 | ICONS | B, [rain, cloud, rain], 40), 5 | S,
+    'the cloud even at 13 px (20 + 20 = 40 of 39): the icons go, each high over its low under its weekday');
+  assert.equal(L.fit(5 | ICONS | B | NO_WD, [rain, cloud, rain], 40), 5 | NO_WD | S, 'Weekdays off: as without them');
   const one = day({ wd: 30, hi: 10, bar: 4, lo: 16, icon: 26, iconSmall: 23, iconSmallest: 20 });
   // One digit would fit under the icon on one line (5|-5, 30 px): beside it still, every day as tall
   // (the owner, 12 Dec: "lock stack on with bold at 5 days too").
@@ -334,7 +342,7 @@ test('a day whose icon doesn\'t fit beside its numbers takes it a box smaller, 1
   assert.equal(L.fit(look3, [dayW(105, 82, false, ICON_W.SUN), mixed[0], mixed[0]], 64), 3 | gap(2), '105|82: no icons');
 });
 
-test('Bold values: 3 days beside each high over its low with every icon at 17 px; 5 days step each icon down, a cloud with two digits still drops the weekdays', () => {
+test('Bold values: 3 days beside each high over its low with every icon at 17 px; 5 days step each icon down, a cloud with two digits takes the band\'s icons off', () => {
   const S = L.LOOK.STACKED, B = L.LOOK.BOLD, tall3 = 3 | ICONS | S, tall5 = 5 | ICONS | S | L.LOOK.BESIDE;
   const f3 = [dayW(45, 37, true, ICON_W.CLOUD), dayW(43, 30, true, ICON_W.SUN_CLOUD), dayW(41, 33, true, ICON_W.SUN)];
   assert.equal(L.fit(3 | ICONS | B, f3, 64), tall3);
@@ -347,7 +355,7 @@ test('Bold values: 3 days beside each high over its low with every icon at 17 px
   assert.equal(L.fit(5 | ICONS | B, f5, 40), tall5);
   assert.deepEqual(boxes(f5, tall5, 40), [17, 15, 13, 15, 17]);
   f5[4] = dayW(40, 31, true, ICON_W.CLOUD);
-  assert.equal(L.fit(5 | ICONS | B, f5, 40), 5 | ICONS | L.LOOK.NO_WD | S, 'the cloud: 20 + 20 = 40 of 39');
+  assert.equal(L.fit(5 | ICONS | B, f5, 40), 5 | S, 'the cloud: 20 + 20 = 40 of 39, the icons go, the weekdays stay');
   const c5 = [dayW(12, -1, true, ICON_W.SUN), dayW(9, -1, true, ICON_W.CLOUD), dayW(11, 4, true, ICON_W.SUN_CLOUD),
     dayW(3, -2, true, ICON_W.SLEET), dayW(7, 2, true, ICON_W.RAIN)];
   assert.equal(L.fit(5 | ICONS | B, c5, 40), tall5);
@@ -373,18 +381,24 @@ test('the screen\'s Weekdays off (the owner, 11 Dec): the days graph of its days
   assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.OVER, 3), false);
   assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.UNDER, 0), false);
   assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.NONE, 5), false);
-  // Measured, in a 5-day graph's columns: 5 days bold °F with a cloud drop the band's weekdays
-  // (each high over its low in their row), and the graph keeps its own, so the days stay named;
-  // with the screen's Weekdays off the same days take each high over its low without the icons,
-  // and the graph shows its ticks alone.
+  // Measured, in a 5-day graph's columns: 5 days bold °F with a cloud take the band's icons off and
+  // keep its weekdays (the owner, 12 Dec: the icons go before the weekdays), so the graph shows its
+  // ticks alone. With Weather icons off the band has no room for its weekdays over each high over
+  // its low: where a bold high|low doesn't fit on one line the fit drops the band's weekdays, and
+  // the graph keeps its own, so the days stay named. With the screen's Weekdays off the same days
+  // take each high over its low without the icons, and the graph shows its ticks alone.
   const f5 = [dayW(45, 37, true, ICON_W.SUN), dayW(43, 30, true, ICON_W.SLEET), dayW(41, 33, true, ICON_W.SUN_CLOUD),
     dayW(44, 36, true, ICON_W.MOON_CLOUD), dayW(40, 31, true, ICON_W.CLOUD)];
   const cw = L.colW(5, 200, 5);
   assert.equal(cw, 40);
-  const dropped = L.fit(5 | ICONS | B, f5, cw);
-  assert.equal(dropped, 5 | ICONS | NO_WD | S, 'the fit drops the band\'s weekdays');
-  assert.equal(L.ticksOnly(5 | ICONS | B, dropped, J.OVER, 5), false, 'the graph keeps its own');
-  assert.equal(L.ticksOnly(5 | ICONS | B, dropped, J.UNDER, 5), false);
+  const bare = L.fit(5 | ICONS | B, f5, cw);
+  assert.equal(bare, 5 | S, 'the icons go, the weekdays stay');
+  assert.equal(L.ticksOnly(5 | ICONS | B, bare, J.OVER, 5), true, 'the band names the days: the ticks alone');
+  assert.equal(L.ticksOnly(5 | ICONS | B, bare, J.UNDER, 5), true);
+  const dropped = L.fit(5 | B, f5, cw);
+  assert.equal(dropped, 5 | NO_WD | S, 'Weather icons off: 45|37 bold is 44 of 39, the fit drops the band\'s weekdays');
+  assert.equal(L.ticksOnly(5 | B, dropped, J.OVER, 5), false, 'the graph keeps its own');
+  assert.equal(L.ticksOnly(5 | B, dropped, J.UNDER, 5), false);
   const off = L.fit(5 | ICONS | B | NO_WD, f5, cw);
   assert.equal(off, 5 | NO_WD | S);
   assert.equal(L.ticksOnly(5 | ICONS | B | NO_WD, off, J.OVER, 5), true, 'Weekdays off: the ticks alone');

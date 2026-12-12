@@ -14,10 +14,11 @@
 // counted look, and no fit may draw the band taller than the look it starts from, keep its Bold,
 // take a gap that leaves a day past its column or costs a day its icon's box or its digits'
 // alignment, draw 3 days bold with their icons on one line, print a stacked look's highs and lows
-// on one line (Stack high and low), or, beside a days graph of its days, name the days twice or
-// nowhere while the screen's Weekdays are on, or at all while they are off; and no high over its
-// low of a day that fits its column may leave the column, run into the icon beside it, or, where
-// its digits align, stand off its digit block (THE DIGITS).
+// on one line (Stack high and low), drop the weekdays where a look without the icons that keeps
+// them fits (the icons go before the weekdays), or, beside a days graph of its days, name the days
+// twice or nowhere while the screen's Weekdays are on, or at all while they are off; and no high
+// over its low of a day that fits its column may leave the column, run into the icon beside it, or,
+// where its digits align, stand off its digit block (THE DIGITS).
 // Run by scripts/test-c.sh; any disagreement fails the build.
 'use strict';
 const fs = require('fs');
@@ -29,6 +30,9 @@ let bad = 0;
 // The fits that dropped the band's weekdays, the screen's Weekdays on: the graph beside names the
 // days then, so some must be among the cases.
 let dropped = 0;
+// The fits that kept the band's weekdays by leaving out its icons (the icons go before the
+// weekdays): some must be among the cases.
+let iconsFirst = 0;
 const fail = (what) => {
   if (bad < 15) { console.log('Daily summary lockstep: ' + what); }
   bad++;
@@ -156,6 +160,19 @@ function lineOf(kind, a) {
     }
     // Stack high and low: every look the fit takes keeps each high over its low.
     if ((k & L.STACKED) && !(fit & L.STACKED)) { fail('fit ' + fit + ' of look ' + k + ': a stacked look on one line'); }
+    // The icons go before the weekdays (the owner, 12 Dec): with the screen's Weekdays on, the fit
+    // drops them only where no look without the icons that keeps them, no taller (and with Bold
+    // values and the icons, each high over its low), fits.
+    if (!(k & L.NO_WD) && (fit & L.NO_WD)) {
+      const kk = k & ~(L.SMALL | L.GAP), stacks = Boolean(kk & L.BOLD) && Boolean(kk & L.ICONS);
+      const bare = look.own(kk) & ~(L.BOLD | L.ICONS);
+      [bare, bare | L.STACKED].forEach((c) => {
+        if (look.height(c) <= look.height(kk) && (!stacks || (c & L.STACKED)) && look.fits(ws, c, colW)) {
+          fail('fit ' + fit + ' of look ' + k + ' drops the weekdays where look ' + c + ' keeps them without the icons');
+        }
+      });
+    }
+    if (!(k & L.NO_WD) && (k & L.ICONS) && !(fit & (L.NO_WD | L.ICONS))) { iconsFirst++; }
     // Right over or right under a days graph of its days, the days are named once while the
     // screen's Weekdays are on, by the band while the fit keeps its weekdays, else by the graph,
     // and by neither while they are off (daily_summary_ticks_only; the owner, 11 Dec).
@@ -221,6 +238,7 @@ if (counts.L !== 2048 || counts.X < 40000 || counts.F < 40000 || counts.W < 6000
     + ' words, ' + counts.P + ' graph heights and ' + counts.B + ' graphs beside');
 }
 if (!dropped) { fail('no fit dropped the band\'s weekdays with the screen\'s on: the graph\'s own went unchecked'); }
+if (!iconsFirst) { fail('no fit left out the icons to keep the weekdays: the fit\'s order went unchecked'); }
 if (!digits.checked || !digits.aligned || !digits.shifted) {
   fail('the digits went unchecked: ' + JSON.stringify(digits));
 }

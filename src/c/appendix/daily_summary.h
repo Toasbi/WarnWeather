@@ -24,8 +24,9 @@
 // (daily_wire_look: the height the settings page counts), with the watch's own bits over them
 // (daily_summary_fit): every day's high over its low (STACKED: Stack high and low sets it, and
 // every look the fit takes keeps it then), the icon beside its high over its low at 5 days too, no
-// weekdays where a day's numbers don't fit its column even without the icons, the band's gap, and
-// the 15 px icons beside a forecast graph the 17 px ones would leave too short
+// icons where a day doesn't fit its column with them, and no weekdays only where it doesn't fit
+// without the icons either (the icons go before the weekdays: the owner, 12 Dec), the band's gap,
+// and the 15 px icons beside a forecast graph the 17 px ones would leave too short
 // (daily_summary_plot_look). The watch never draws the band taller than the screen's look. Bold
 // values prints the weekday, the high and the low in Gothic 24 Bold; it counts the band with room
 // for the icon beside its high over its low (daily_summary_h), which a bold pair needs where it
@@ -521,13 +522,17 @@ static inline DailyLook daily_look_first(DailyLook look) {
  * fits its column, a day's icon a box or two smaller where it must (THE ICONS, THE DIGITS); else
  * the first of these that fits and is no taller, in this order: the icon beside its high over its
  * low (the weekdays, the icons and the numbers' weight kept; with Bold values the setting counts
- * the room); without the icons; every day's high over its low in the weekday's row, the weekdays
- * dropped (the columns stay in the days' order); without the icons, each high over its low. When
- * none fits, the last of them no taller, without a gap. SMALL and a gap in `look` are the fit's
- * own: dropped first; its STACKED (Stack high and low) stays in every look it tries, so a screen
- * that stacks its numbers draws them stacked whatever the days measure. With Bold values and the
- * icons its STACKED has no say (daily_look_own) and the fit takes only the looks with each high
- * over its low, in the same order. The fitted look keeps no Bold (daily_summary_bold reads it first).
+ * the room); without the icons; without the icons, each high over its low; every day's high over
+ * its low in the weekday's row, the weekdays dropped (the columns stay in the days' order). So the
+ * icons go before the weekdays (the owner, 12 Dec: "leave out all icons before the weekdays"): the
+ * weekdays go only where the days don't fit without the icons either, or the band has no room for
+ * them over a day's high over its low (Weather icons off). With the screen's Weekdays off there
+ * are none to keep, and each high over its low keeps its icon before the icons go. When none fits,
+ * the last of them no taller, without a gap. SMALL and a gap in `look` are the fit's own: dropped
+ * first; its STACKED (Stack high and low) stays in every look it tries, so a screen that stacks its
+ * numbers draws them stacked whatever the days measure. With Bold values and the icons its STACKED
+ * has no say (daily_look_own) and the fit takes only the looks with each high over its low, in the
+ * same order. The fitted look keeps no Bold (daily_summary_bold reads it first).
  */
 static inline DailyLook daily_summary_fit(DailyLook look, const DailyWidths *w, int n, int col_w) {
     look &= (DailyLook) ~(DAILY_LOOK_SMALL | DAILY_LOOK_GAP);
@@ -537,12 +542,17 @@ static inline DailyLook daily_summary_fit(DailyLook look, const DailyWidths *w, 
     look = daily_look_own(look);
     const DailyLook base = (DailyLook)(look & ~DAILY_LOOK_BOLD);
     const DailyLook bare = (DailyLook)(base & ~DAILY_LOOK_ICONS);
+    // The icons go before the weekdays (the owner, 12 Dec): while the screen shows its weekdays,
+    // every look without the icons that keeps them comes before the one that drops them.
+    const bool wd = !(base & DAILY_LOOK_NO_WD);
+    const DailyLook bare_stacked = (DailyLook)(bare | DAILY_LOOK_STACKED);
+    const DailyLook no_wd = (DailyLook)(base | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED);
     const DailyLook tries[5] = {
         daily_look_first(look),
         daily_look_tall(base),
         bare,
-        (DailyLook)(base | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED),
-        (DailyLook)(bare | DAILY_LOOK_STACKED),
+        wd ? bare_stacked : no_wd,
+        wd ? no_wd : bare_stacked,
     };
     DailyLook last = tries[0];
     for (int i = 0; i < 5; ++i) {
