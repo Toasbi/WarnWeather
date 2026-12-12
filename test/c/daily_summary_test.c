@@ -338,14 +338,14 @@ static void test_bold(void) {
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, w, 5, 40) == (tall5 | GAP(1))
           && daily_day_icon_px(&w[2], tall5 | GAP(1), 40) == 15
           && daily_day_icon_px(&w[1], tall5 | GAP(1), 40) == 17, "sleet: its 15 px icon alone");
-    // The 26 px cloud (23 at 15, 20 at 13): no icon fits beside, 20 + 20 = 40 of 39; without the
-    // icons the bold pair (44 px) still doesn't: each high over its low under its icon, the
-    // weekdays dropped, 55 px.
+    // A 26 px icon (23 at 15, 20 at 13: the cloud's drawings until 12 Dec): no box fits beside,
+    // 20 + 20 = 40 of 39; without the icons the bold pair (44 px) still doesn't: each high over its
+    // low under its icon, the weekdays dropped, 55 px.
     w[2].icon = 26;
     w[2].icon_small = 23;
     w[2].icon_smallest = 20;
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, w, 5, 40)
-          == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "a cloud");
+          == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "a 26 px icon");
     // Where one digit would fit under the icon on one line (10 + 4 + 16, 5|-5, is 30) 5 days bold
     // still take the icon beside each high over its low: every day as tall, as at 3 days (the owner,
     // 12 Dec: "lock stack on with bold at 5 days too").
@@ -383,10 +383,11 @@ static void test_bold(void) {
           == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "3 days bold, Weekdays off");
 }
 
-// emery's drawings' widths in the 17, 15 and 13 px boxes (resources/pixel-icons.json, 7 Dec;
-// test/layout/domain/daily-summary-look.test.js holds them to the drawings).
-static const uint8_t CLOUD[3] = { 26, 23, 20 };
-static const uint8_t SUN_CLOUD[3] = { 23, 23, 17 };
+// emery's drawings' widths in the 17, 15 and 13 px boxes (resources/pixel-icons.json, 7 Dec, the
+// cloud's and the 15 px partly cloudy one's 12 Dec; test/layout/domain/daily-summary-look.test.js
+// holds them to the drawings).
+static const uint8_t CLOUD[3] = { 19, 18, 16 };
+static const uint8_t SUN_CLOUD[3] = { 23, 19, 17 };
 static const uint8_t MOON_CLOUD[3] = { 23, 17, 16 };
 static const uint8_t SUN[3] = { 19, 16, 15 };
 static const uint8_t SLEET[3] = { 20, 18, 15 };
@@ -455,17 +456,16 @@ static void test_icons(void) {
     CHECK(num_w(45, false) + 3 + num_w(37, false) == 39 && num_w(-12, true) == 26 && num_w(105, false) == 27,
           "the widths");
     // A row of the table each: 3 days, °F regular, 45|37 (39 px), in a 3-day graph's 64 px columns
-    // and in their own 66: the cloud's 26 and 23 px are past it (69, 66 of 63), its 13 px drawing
-    // fits (20 + 4 + 39 = 63); the partly cloudy icon 23, 23 and 17; at night 23 then 17 at 15;
-    // the sun (19 + 4 + 39 = 62) and the sleet (63) keep 17. Each band takes the most gap its days
-    // keep their boxes with.
+    // and in their own 66: the cloud (19 + 4 + 39 = 62), the sun (62) and the sleet (63) keep 17;
+    // the partly cloudy icon's 23 px is past it (66 of 63), its 15 px drawing fits (19 + 4 + 39 =
+    // 62); at night 23 then 17 at 15. Each band takes the most gap its days keep their boxes with.
     static const struct {
         const char *name;
         const uint8_t *icon;
         int px64, gap64, px66, gap66;
     } ROWS[] = {
-        { "cloud", CLOUD, 13, 0, 13, 1 },
-        { "partly cloudy", SUN_CLOUD, 13, 1, 13, 2 },
+        { "cloud", CLOUD, 17, 0, 17, 1 },
+        { "partly cloudy", SUN_CLOUD, 15, 0, 15, 1 },
         { "partly cloudy at night", MOON_CLOUD, 15, 1, 15, 2 },
         { "sun", SUN, 17, 0, 17, 1 },
         { "sleet", SLEET, 17, 0, 17, 1 },
@@ -481,22 +481,22 @@ static void test_icons(void) {
               "%s in 66 px: look %d, %d px", ROWS[r].name, fit, daily_day_icon_px(&w, fit, 66));
         CHECK(daily_look_h(fit) == daily_summary_h(look3), "%s: the band as tall", ROWS[r].name);
     }
-    // A mixed band: the sun at 17 px beside the cloud and the partly cloudy icon at 13, centred in
-    // the same 17 px row; beside the 3-day graph no gap (the cloud's 63 of 63), alone 1 px.
+    // A mixed band: the sun and the cloud at 17 px beside the partly cloudy icon at 15, centred in
+    // the same 17 px row; beside the 3-day graph no gap (each day's 62 of 63), alone 1 px.
     DailyWidths mixed[3] = { day_w(45, 37, false, SUN), day_w(43, 30, false, CLOUD), day_w(41, 33, false, SUN_CLOUD) };
-    CHECK(daily_summary_fit(look3, mixed, 3, 64) == look3 && !strcmp(boxes(mixed, 3, look3, 64), "17 13 13"),
+    CHECK(daily_summary_fit(look3, mixed, 3, 64) == look3 && !strcmp(boxes(mixed, 3, look3, 64), "17 17 15"),
           "mixed in 64 px: %s", boxes(mixed, 3, look3, 64));
     CHECK(daily_summary_fit(look3, mixed, 3, 66) == (look3 | GAP(1))
-          && !strcmp(boxes(mixed, 3, look3 | GAP(1), 66), "17 13 13"), "mixed in 66 px");
+          && !strcmp(boxes(mixed, 3, look3 | GAP(1), 66), "17 17 15"), "mixed in 66 px");
     // The gap never costs a box: 2 px would fit the sun only at 15 (16 + 4 + 43 = 63), so 1 px.
     const DailyWidths sun1[1] = { day_w(45, 37, false, SUN) };
     CHECK(daily_summary_fit(look3, sun1, 1, 66) == (look3 | GAP(1))
           && daily_need_at(&sun1[0], look3 | GAP(2), 15) <= 65, "the sun keeps 17 px");
-    // °C, 3 days regular: the cloud beside 6|-1 (27 px) and beside -2|-8 (33 px) at 17 px, 57 and 63
-    // of 63; beside -12|-18 (51 px) not even at 13 (75): the band drops its icons, keeps its
-    // weekdays (35 px of 38).
+    // °C, 3 days regular: the cloud beside 6|-1 (27 px) and beside -2|-8 (33 px) at 17 px, 50 and 56
+    // of 63, 2 px either side of the '|' (60); beside -12|-18 (51 px) not even at 13 (71): the band
+    // drops its icons, keeps its weekdays (35 px of 38).
     DailyWidths c3[3] = { day_w(6, -1, false, CLOUD), day_w(-2, -8, false, CLOUD), day_w(4, 0, false, SUN) };
-    CHECK(daily_summary_fit(look3, c3, 3, 64) == look3 && !strcmp(boxes(c3, 3, look3, 64), "17 17 17"),
+    CHECK(daily_summary_fit(look3, c3, 3, 64) == (look3 | GAP(2)) && !strcmp(boxes(c3, 3, look3, 64), "17 17 17"),
           "°C regular: %s", boxes(c3, 3, look3, 64));
     c3[1] = day_w(-12, -18, false, CLOUD);
     CHECK(daily_summary_fit(look3, c3, 3, 64) == (3 | GAP(2)), "°C regular, -12|-18: no icons");
@@ -505,7 +505,7 @@ static void test_icons(void) {
     DailyWidths hot[3] = { day_w(105, 82, false, SUN), mixed[0], mixed[0] };
     CHECK(daily_summary_fit(look3, hot, 3, 64) == (3 | GAP(2)), "105|82: no icons");
     // 3 days bold: the icon beside its high over its low every day, every icon at 17 px, °F
-    // (26 + 4 + 20 = 50 of 63) and °C alike: nothing steps down there.
+    // (23 + 4 + 20 = 47 of 63) and °C alike: nothing steps down there.
     const DailyLook bold3 = 3 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, tall3 = 3 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED;
     DailyWidths b3[3] = { day_w(45, 37, true, CLOUD), day_w(43, 30, true, SUN_CLOUD), day_w(41, 33, true, SUN) };
     CHECK(daily_summary_fit(bold3, b3, 3, 64) == tall3 && !strcmp(boxes(b3, 3, tall3, 64), "17 17 17"),
@@ -516,37 +516,44 @@ static void test_icons(void) {
     CHECK(daily_summary_fit(bold3 | DAILY_LOOK_NO_WD, bc, 3, 66) == (tall3 | DAILY_LOOK_NO_WD),
           "3 days bold, Weekdays off: 35 px");
     // 5 days bold, °F (two bold digits, 20 px): the icon beside its high over its low, each icon in
-    // the box it fits, 39 px: the sun 17 (19 + 20), the sleet 15 (18 + 20), the partly cloudy
-    // icons 13 and 15 (17 + 20); the cloud fits none (20 + 20 = 40): the band drops its weekdays
-    // and stacks each high over its low under its icon, 55 px.
+    // the box it fits, 39 px: the sun and the cloud 17 (19 + 20), the sleet 15 (18 + 20), the
+    // partly cloudy icons 15 (19 + 20, at night 17 + 20). A three-digit 104 (30 px) fits beside none
+    // (16 + 30 = 46 beside the cloud at 13): the band drops its weekdays and stacks each high over
+    // its low under its icon, 55 px.
     const DailyLook bold5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD;
     const DailyLook tall5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE;
     DailyWidths f5[5] = { day_w(45, 37, true, SUN), day_w(43, 30, true, SLEET), day_w(41, 33, true, SUN_CLOUD),
                           day_w(44, 36, true, MOON_CLOUD), day_w(40, 31, true, RAIN) };
-    CHECK(daily_summary_fit(bold5, f5, 5, 40) == tall5 && !strcmp(boxes(f5, 5, tall5, 40), "17 15 13 15 17"),
+    CHECK(daily_summary_fit(bold5, f5, 5, 40) == tall5 && !strcmp(boxes(f5, 5, tall5, 40), "17 15 15 15 17"),
           "5 days bold °F: %s", boxes(f5, 5, tall5, 40));
     f5[4] = day_w(40, 31, true, CLOUD);
+    CHECK(daily_summary_fit(bold5, f5, 5, 40) == tall5 && !strcmp(boxes(f5, 5, tall5, 40), "17 15 15 15 17"),
+          "5 days bold °F with a cloud: %s", boxes(f5, 5, tall5, 40));
+    f5[4] = day_w(104, 81, true, CLOUD);
     CHECK(daily_summary_fit(bold5, f5, 5, 40) == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED)
           && !strcmp(boxes(f5, 5, 5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED, 40), "17 17 17 17 17"),
-          "5 days bold °F with a cloud: the weekdays go, the icons over the numbers at 17 px");
+          "5 days bold °F with a 104: the weekdays go, the icons over the numbers at 17 px");
     // 5 days bold, °C: one wide day (12|-1, 40 px) takes the band to the icon beside its high over
     // its low; the sun beside 12 over -1 at 15 (THE DIGITS: the 1 under the 12 where a 1 would
     // stand, its minus hanging 1 px past the 12: 16 + 21 = 37; at 17 px 40 of 39), the cloud beside
-    // 9 over -1 (16 px) at 15 (23 + 16 = 39), the partly cloudy icon beside 11 at 13; no gap (the
-    // cloud's 39).
+    // 9 over -1 (16 px) at 17 (19 + 16 = 35), the partly cloudy icon beside 11 over 4 at 15; no gap
+    // (the partly cloudy icon's 19 + 20 = 39).
     DailyWidths c5[5] = { day_w(12, -1, true, SUN), day_w(9, -1, true, CLOUD), day_w(11, 4, true, SUN_CLOUD),
                           day_w(3, -2, true, SLEET), day_w(7, 2, true, RAIN) };
-    CHECK(daily_summary_fit(bold5, c5, 5, 40) == tall5 && !strcmp(boxes(c5, 5, tall5, 40), "15 15 13 17 17"),
+    CHECK(daily_summary_fit(bold5, c5, 5, 40) == tall5 && !strcmp(boxes(c5, 5, tall5, 40), "15 17 15 17 17"),
           "5 days bold °C: %s", boxes(c5, 5, tall5, 40));
     // 5 days regular: the icon over the high|low, as wide as the column allows, keeps 17 px (the
-    // cloud's 26 of 39).
+    // partly cloudy icons' 23 of 39).
     DailyWidths r5[5] = { day_w(45, 37, false, CLOUD), day_w(43, 30, false, SUN_CLOUD), day_w(41, 33, false, SUN),
                           day_w(44, 36, false, SLEET), day_w(40, 31, false, MOON_CLOUD) };
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS, r5, 5, 40) == (5 | DAILY_LOOK_ICONS)
           && !strcmp(boxes(r5, 5, 5 | DAILY_LOOK_ICONS, 40), "17 17 17 17 17"), "5 days regular: 17 px");
     // Beside a short graph the 15 px icons (daily_summary_plot_look) make the look's box 15: a day
-    // steps from there, 15 then 13.
-    CHECK(!strcmp(boxes(mixed, 3, look3 | DAILY_LOOK_SMALL, 64), "15 13 13"), "the plot's 15 px row");
+    // steps from there, the cloud beside -5|-12 (42 px) to 13 (18 + 4 + 42 = 64, 16 + 4 + 42 = 62
+    // of 63).
+    const DailyWidths cold3[3] = { mixed[0], mixed[1], day_w(-5, -12, false, CLOUD) };
+    CHECK(!strcmp(boxes(mixed, 3, look3 | DAILY_LOOK_SMALL, 64), "15 15 15")
+          && !strcmp(boxes(cold3, 3, look3 | DAILY_LOOK_SMALL, 64), "15 15 13"), "the plot's 15 px row");
 }
 
 // The cases of test_digits that fit their column: all but four beside the icon at 5 days, where a
@@ -569,12 +576,12 @@ static void test_digits(void) {
     CHECK(x.icon_px == 15 && x.icon == 2 && x.hi == 19 && x.lo == 18, "12 over -1: %d %d %d %d", x.icon_px, x.icon,
           x.hi, x.lo);
     x = daily_summary_x(&c5[1], tall5, 40, 40);
-    CHECK(x.icon_px == 15 && x.icon == 41 && x.hi == 70 && x.lo == 64, "9 over -1: %d %d %d", x.icon, x.hi, x.lo);
+    CHECK(x.icon_px == 17 && x.icon == 43 && x.hi == 68 && x.lo == 62, "9 over -1: %d %d %d", x.icon, x.hi, x.lo);
     x = daily_summary_x(&c5[3], tall5, 120, 40);
     CHECK(x.icon_px == 17 && x.icon == 122 && x.hi == 148 && x.lo == 142, "3 over -2: %d %d %d", x.icon, x.hi, x.lo);
     // Without a minus nothing moves: 11 over 4 and 7 over 2 as before.
     x = daily_summary_x(&c5[2], tall5, 80, 40);
-    CHECK(x.icon_px == 13 && x.icon == 82 && x.hi == 99 && x.lo == 104, "11 over 4: %d %d %d", x.icon, x.hi, x.lo);
+    CHECK(x.icon_px == 15 && x.icon == 81 && x.hi == 100 && x.lo == 105, "11 over 4: %d %d %d", x.icon, x.hi, x.lo);
     x = daily_summary_x(&c5[4], tall5, 160, 40);
     CHECK(x.icon == 166 && x.hi == 184 && x.lo == 184, "7 over 2: %d %d %d", x.icon, x.hi, x.lo);
     // In the column, the icon over them (the fit's every high over its low in the weekday's row):
@@ -924,18 +931,18 @@ static void test_join(void) {
           && !daily_summary_ticks_only(3 | DAILY_LOOK_ICONS, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD
                                        | DAILY_LOOK_STACKED, DAILY_JOIN_UNDER, 3),
           "the fit's drop");
-    // Measured: 5 days bold °F with a cloud (test_icons) over a 5-day graph drop the band's
+    // Measured: 5 days bold °F with a cloudy 104 (test_icons) over a 5-day graph drop the band's
     // weekdays, and the graph keeps its own; with the screen's Weekdays off the same days take each
     // high over its low without the icons, and the graph shows its ticks alone.
     const DailyLook bold5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD;
     const DailyWidths f5[5] = { day_w(45, 37, true, SUN), day_w(43, 30, true, SLEET),
                                 day_w(41, 33, true, SUN_CLOUD), day_w(44, 36, true, MOON_CLOUD),
-                                day_w(40, 31, true, CLOUD) };
+                                day_w(104, 81, true, CLOUD) };
     const int col5 = daily_summary_col_w(5, 200, 5);
     DailyLook fit = daily_summary_fit(bold5, f5, 5, col5);
     CHECK(col5 == 40 && fit == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED)
           && !daily_summary_ticks_only(bold5, fit, DAILY_JOIN_OVER, 5)
-          && !daily_summary_ticks_only(bold5, fit, DAILY_JOIN_UNDER, 5), "°F bold with a cloud: look %d", fit);
+          && !daily_summary_ticks_only(bold5, fit, DAILY_JOIN_UNDER, 5), "°F bold with a 104: look %d", fit);
     fit = daily_summary_fit(bold5 | DAILY_LOOK_NO_WD, f5, 5, col5);
     CHECK(fit == (5 | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED)
           && daily_summary_ticks_only(bold5 | DAILY_LOOK_NO_WD, fit, DAILY_JOIN_OVER, 5)

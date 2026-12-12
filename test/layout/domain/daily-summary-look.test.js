@@ -90,8 +90,8 @@ test('the fit: as set while every day fits, a day\'s icon a box smaller where it
     'past the 13 px icon too, the icons go, the weekdays stay: the icon beside its high over its low is taller than 38');
   assert.equal(L.fit(look3, [day({ hi: 30, bar: 5, lo: 30 })], 64), look3 | NO_WD | S,
     'numbers too wide even alone: the weekday goes, each high over its low beside the icon');
-  // °F beside the partly cloudy drawing, 23 px at 17 and at 15: 23 + 4 + 39 = 66 past 65; its 13 px
-  // drawing (17 px) fits, 2 px either side of the '|'.
+  // °F beside a drawing 23 px wide at 17 and at 15 (the partly cloudy one's until 12 Dec): 23 + 4 +
+  // 39 = 66 past 65; its 13 px drawing (17 px) fits, 2 px either side of the '|'.
   const pc = day({ wd: 27, hi: 18, bar: 3, lo: 18, icon: 23, iconSmall: 23, iconSmallest: 17 });
   assert.equal(L.fit(look3, [pc, pc, pc], 66), look3 | gap(2));
   assert.equal(L.dayIconPx(pc, look3 | gap(2), 66), 13);
@@ -113,7 +113,7 @@ test('Bold values: the fit keeps no Bold, the icon beside its high over its low 
   assert.deepEqual([rain, sleet, rain].map((d) => L.dayIconPx(d, tall5 | gap(1), 40)), [17, 15, 17], 'that day alone');
   const cloud = day({ wd: 30, hi: 20, bar: 4, lo: 20, icon: 26, iconSmall: 23, iconSmallest: 20 });
   assert.equal(L.fit(5 | ICONS | B, [rain, cloud, rain], 40), 5 | ICONS | NO_WD | S,
-    'the cloud even at 13 px (20 + 20 = 40 of 39): each high over its low under its icon, the weekdays dropped');
+    'a 26 px icon (the cloud\'s until 12 Dec) even at 13 px (20 + 20 = 40 of 39): each high over its low under its icon, the weekdays dropped');
   const one = day({ wd: 30, hi: 10, bar: 4, lo: 16, icon: 26, iconSmall: 23, iconSmallest: 20 });
   // One digit would fit under the icon on one line (5|-5, 30 px): beside it still, every day as tall
   // (the owner, 12 Dec: "lock stack on with bold at 5 days too").
@@ -170,8 +170,9 @@ test('a day across its column: each part centred, the high|low one block, beside
   // centred on the wider.
   assert.deepEqual(L.x(day(), 5 | ICONS | L.LOOK.STACKED | L.LOOK.BESIDE | gap(1), 0, 40),
     { iconPx: 17, icon: 4, wd: 8, hi: 27, bar: -1, lo: 24 });
-  // A day's icon in the box it takes, as wide as its drawing there: 45|37 beside the partly cloudy
-  // icon's 13 px drawing (17 px) in a 3-day graph's 64 px, 64 - 17 - 4 - 39 = 4 left over.
+  // A day's icon in the box it takes, as wide as its drawing there: 45|37 beside the 13 px drawing
+  // (17 px) of an icon 23 px wide at 17 and 15 (the partly cloudy one until 12 Dec) in a 3-day
+  // graph's 64 px, 64 - 17 - 4 - 39 = 4 left over.
   const pc = day({ hi: 18, bar: 3, lo: 18, icon: 23, iconSmall: 23, iconSmallest: 17 });
   assert.deepEqual(L.x(pc, 3 | ICONS, 64, 64), { iconPx: 13, icon: 66, wd: 84, hi: 87, bar: 105, lo: 108 });
   assert.equal(L.x(pc, 3, 0, 64).iconPx, 0, 'no icons');
@@ -267,8 +268,9 @@ test('the days shown: those whose noon is past today\'s midnight drop out, each 
 // test/c/daily_summary_test.c test_icons.
 const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
 const WT = require('../../../src/pkjs/page/layout/watch-text.js');
-// Each icon's drawing's width in the 17, 15 and 13 px boxes on 7 Dec (ADR 0015's table).
-const ICON_W = { CLOUD: [26, 23, 20], SUN_CLOUD: [23, 23, 17], MOON_CLOUD: [23, 17, 16], SUN: [19, 16, 15],
+// Each icon's drawing's width in the 17, 15 and 13 px boxes on 7 Dec, the cloud's and the 15 px
+// partly cloudy one's narrower drawings of 12 Dec (ADR 0015's table).
+const ICON_W = { CLOUD: [19, 18, 16], SUN_CLOUD: [23, 19, 17], MOON_CLOUD: [23, 17, 16], SUN: [19, 16, 15],
   SLEET: [20, 18, 15], RAIN: [18, 16, 14] };
 /** @param {number} v @param {boolean} bold @returns {number} Gothic 24's digits 9 px, '-' 6; bold 10, 6. */
 const numW = (v, bold) => (v < 0 ? 6 : 0) + String(Math.abs(v)).length * (bold ? 10 : 9);
@@ -307,7 +309,7 @@ test('the icons\' widths and the numbers\' are the watch\'s: each drawing in the
 test('a day whose icon doesn\'t fit beside its numbers takes it a box smaller, 15 then 13, that day alone; the band keeps its look and its height', () => {
   const look3 = 3 | ICONS;
   // 3 days °F regular (45|37, 39 px): in a 3-day graph's 64 px and in their own 66, a row of the table each.
-  [['CLOUD', 13, 0, 13, 1], ['SUN_CLOUD', 13, 1, 13, 2], ['MOON_CLOUD', 15, 1, 15, 2], ['SUN', 17, 0, 17, 1],
+  [['CLOUD', 17, 0, 17, 1], ['SUN_CLOUD', 15, 0, 15, 1], ['MOON_CLOUD', 15, 1, 15, 2], ['SUN', 17, 0, 17, 1],
     ['SLEET', 17, 0, 17, 1]].forEach(([name, px64, gap64, px66, gap66]) => {
     const w = dayW(45, 37, false, ICON_W[name]);
     assert.equal(L.fit(look3, [w, w, w], 64), look3 | gap(gap64), name + ' in 64 px');
@@ -315,44 +317,50 @@ test('a day whose icon doesn\'t fit beside its numbers takes it a box smaller, 1
     assert.equal(L.fit(look3, [w, w, w], 66), look3 | gap(gap66), name + ' in 66 px');
     assert.equal(L.dayIconPx(w, look3 | gap(gap66), 66), px66, name + ' in 66 px');
   });
-  // A mixed band: the sun at 17 beside the cloud and the partly cloudy icon at 13, the gap they all keep.
+  // A mixed band: the sun and the cloud at 17 beside the partly cloudy icon at 15, the gap they all keep.
   const mixed = [dayW(45, 37, false, ICON_W.SUN), dayW(43, 30, false, ICON_W.CLOUD), dayW(41, 33, false, ICON_W.SUN_CLOUD)];
   assert.equal(L.fit(look3, mixed, 64), look3);
-  assert.deepEqual(boxes(mixed, look3, 64), [17, 13, 13]);
+  assert.deepEqual(boxes(mixed, look3, 64), [17, 17, 15]);
   assert.equal(L.fit(look3, mixed, 66), look3 | gap(1));
-  assert.deepEqual(boxes(mixed, look3 | gap(1), 66), [17, 13, 13]);
+  assert.deepEqual(boxes(mixed, look3 | gap(1), 66), [17, 17, 15]);
   assert.equal(L.height(look3), 38, 'the band as tall');
-  assert.deepEqual(boxes(mixed, look3 | L.LOOK.SMALL, 64), [15, 13, 13], 'beside a short graph, from 15');
+  assert.deepEqual(boxes(mixed, look3 | L.LOOK.SMALL, 64), [15, 15, 15], 'beside a short graph, from 15');
+  assert.deepEqual(boxes([mixed[0], mixed[1], dayW(-5, -12, false, ICON_W.CLOUD)], look3 | L.LOOK.SMALL, 64), [15, 15, 13],
+    'a day steps from there: the cloud beside -5|-12 (42 px) at 13');
   // The gap never costs a box: 2 px would fit the sun only at 15, so 1.
   assert.equal(L.fit(look3, [mixed[0]], 66), look3 | gap(1));
   assert.ok(L.needAt(mixed[0], look3 | gap(2), 15) <= 65);
-  // °C regular: the cloud beside 6|-1 and -2|-8 at 17; beside -12|-18 not even at 13: no icons.
+  // °C regular: the cloud beside 6|-1 and -2|-8 at 17, 2 px either side of the '|'; beside -12|-18
+  // not even at 13: no icons.
   const c3 = [dayW(6, -1, false, ICON_W.CLOUD), dayW(-2, -8, false, ICON_W.CLOUD), dayW(4, 0, false, ICON_W.SUN)];
-  assert.deepEqual([L.fit(look3, c3, 64)].concat(boxes(c3, look3, 64)), [look3, 17, 17, 17]);
+  assert.deepEqual([L.fit(look3, c3, 64)].concat(boxes(c3, look3, 64)), [look3 | gap(2), 17, 17, 17]);
   c3[1] = dayW(-12, -18, false, ICON_W.CLOUD);
   assert.equal(L.fit(look3, c3, 64), 3 | gap(2));
   assert.equal(L.fit(look3, [dayW(105, 82, false, ICON_W.SUN), mixed[0], mixed[0]], 64), 3 | gap(2), '105|82: no icons');
 });
 
-test('Bold values: 3 days beside each high over its low with every icon at 17 px; 5 days step each icon down, a cloud with two digits still drops the weekdays', () => {
+test('Bold values: 3 days beside each high over its low with every icon at 17 px; 5 days step each icon down where it must, two digits beside every icon, three drop the weekdays', () => {
   const S = L.LOOK.STACKED, B = L.LOOK.BOLD, tall3 = 3 | ICONS | S, tall5 = 5 | ICONS | S | L.LOOK.BESIDE;
   const f3 = [dayW(45, 37, true, ICON_W.CLOUD), dayW(43, 30, true, ICON_W.SUN_CLOUD), dayW(41, 33, true, ICON_W.SUN)];
   assert.equal(L.fit(3 | ICONS | B, f3, 64), tall3);
-  assert.deepEqual(boxes(f3, tall3, 64), [17, 17, 17], '26 + 4 + 20 = 50 of 63');
+  assert.deepEqual(boxes(f3, tall3, 64), [17, 17, 17], '23 + 4 + 20 = 47 of 63');
   const c3 = [dayW(9, -1, true, ICON_W.CLOUD), dayW(-12, -18, true, ICON_W.SLEET), dayW(2, -3, true, ICON_W.SUN)];
   assert.equal(L.fit(3 | ICONS | B, c3, 66), tall3);
   assert.deepEqual(boxes(c3, tall3, 66), [17, 17, 17]);
   const f5 = [dayW(45, 37, true, ICON_W.SUN), dayW(43, 30, true, ICON_W.SLEET), dayW(41, 33, true, ICON_W.SUN_CLOUD),
     dayW(44, 36, true, ICON_W.MOON_CLOUD), dayW(40, 31, true, ICON_W.RAIN)];
   assert.equal(L.fit(5 | ICONS | B, f5, 40), tall5);
-  assert.deepEqual(boxes(f5, tall5, 40), [17, 15, 13, 15, 17]);
+  assert.deepEqual(boxes(f5, tall5, 40), [17, 15, 15, 15, 17]);
   f5[4] = dayW(40, 31, true, ICON_W.CLOUD);
-  assert.equal(L.fit(5 | ICONS | B, f5, 40), 5 | ICONS | L.LOOK.NO_WD | S, 'the cloud: 20 + 20 = 40 of 39');
+  assert.equal(L.fit(5 | ICONS | B, f5, 40), tall5, 'the cloud: 19 + 20 = 39 of 39');
+  assert.deepEqual(boxes(f5, tall5, 40), [17, 15, 15, 15, 17]);
+  f5[4] = dayW(104, 81, true, ICON_W.CLOUD);
+  assert.equal(L.fit(5 | ICONS | B, f5, 40), 5 | ICONS | L.LOOK.NO_WD | S, '104 beside the cloud: 16 + 30 = 46 of 39 at 13');
   const c5 = [dayW(12, -1, true, ICON_W.SUN), dayW(9, -1, true, ICON_W.CLOUD), dayW(11, 4, true, ICON_W.SUN_CLOUD),
     dayW(3, -2, true, ICON_W.SLEET), dayW(7, 2, true, ICON_W.RAIN)];
   assert.equal(L.fit(5 | ICONS | B, c5, 40), tall5);
-  assert.deepEqual(boxes(c5, tall5, 40), [15, 15, 13, 17, 17],
-    '°C: the sun beside 12 over -1 at 15, its digits aligned (THE DIGITS), the cloud beside 9 over -1 at 15');
+  assert.deepEqual(boxes(c5, tall5, 40), [15, 17, 15, 17, 17],
+    '°C: the sun beside 12 over -1 at 15, its digits aligned (THE DIGITS), the cloud beside 9 over -1 at 17');
   // 5 days regular: the icons over the numbers keep 17 px.
   const r5 = [dayW(45, 37, false, ICON_W.CLOUD), dayW(43, 30, false, ICON_W.SUN_CLOUD), dayW(41, 33, false, ICON_W.SUN),
     dayW(44, 36, false, ICON_W.SLEET), dayW(40, 31, false, ICON_W.MOON_CLOUD)];
@@ -373,12 +381,12 @@ test('the screen\'s Weekdays off (the owner, 11 Dec): the days graph of its days
   assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.OVER, 3), false);
   assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.UNDER, 0), false);
   assert.equal(L.ticksOnly(5 | ICONS | NO_WD, 5 | ICONS | NO_WD, J.NONE, 5), false);
-  // Measured, in a 5-day graph's columns: 5 days bold °F with a cloud drop the band's weekdays
+  // Measured, in a 5-day graph's columns: 5 days bold °F with a cloudy 104 drop the band's weekdays
   // (each high over its low in their row), and the graph keeps its own, so the days stay named;
   // with the screen's Weekdays off the same days take each high over its low without the icons,
   // and the graph shows its ticks alone.
   const f5 = [dayW(45, 37, true, ICON_W.SUN), dayW(43, 30, true, ICON_W.SLEET), dayW(41, 33, true, ICON_W.SUN_CLOUD),
-    dayW(44, 36, true, ICON_W.MOON_CLOUD), dayW(40, 31, true, ICON_W.CLOUD)];
+    dayW(44, 36, true, ICON_W.MOON_CLOUD), dayW(104, 81, true, ICON_W.CLOUD)];
   const cw = L.colW(5, 200, 5);
   assert.equal(cw, 40);
   const dropped = L.fit(5 | ICONS | B, f5, cw);
@@ -410,10 +418,10 @@ test('a high over its low stands by its digits, a minus hanging to their left: t
   assert.deepEqual(at(0), { iconPx: 15, icon: 2, wd: 5, hi: 19, bar: -1, lo: 18 });
   assert.equal(at(0).lo + 6, at(0).hi + 5, 'the 1 where a 1 stands under 12');
   // 9 over -1 and 3 over -2: each digit straight under the other, the minus to its left.
-  assert.deepEqual([at(1).iconPx, at(1).icon, at(1).hi, at(1).lo], [15, 41, 70, 64]);
+  assert.deepEqual([at(1).iconPx, at(1).icon, at(1).hi, at(1).lo], [17, 43, 68, 62]);
   assert.deepEqual([at(3).iconPx, at(3).icon, at(3).hi, at(3).lo], [17, 122, 148, 142]);
   // Without a minus nothing moves.
-  assert.deepEqual([at(2).iconPx, at(2).icon, at(2).hi, at(2).lo], [13, 82, 99, 104]);
+  assert.deepEqual([at(2).iconPx, at(2).icon, at(2).hi, at(2).lo], [15, 81, 100, 105]);
   assert.deepEqual([at(4).icon, at(4).hi, at(4).lo], [166, 184, 184]);
 });
 
