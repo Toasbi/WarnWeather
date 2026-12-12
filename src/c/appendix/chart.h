@@ -153,11 +153,10 @@ typedef struct {
                                       // the step bars' top passes 32767 (step_scale_hi)
     uint16_t              count;      // clamped to def->num_slots
     uint8_t               num_stops;
-    bool                  gaps;       // colour-dark, which draws no halo: the halo around
-                                      // tiered bars (num_stops > 1) all the same, without
-                                      // the silhouette: a 1 px theme_bg() gap on each side
-                                      // and past the free end (the forecast's bars over its
-                                      // fill)
+    bool                  gaps;       // colour-dark only: draw the theme_bg() halo around
+                                      // tiered bars (num_stops > 1) too, without the
+                                      // silhouette: a 1 px gap on each side and past the
+                                      // free end (the forecast's bars over its fill)
 } ChartBarsLayer;
 
 // CHART_ABSENT and the solid line's gap/run kernel live in chart_runs.h — an
@@ -231,7 +230,8 @@ typedef struct {
                                          // zero row to the contour's y, with the hatch over
                                          // it when spacing is not 0
     uint16_t         contour_count;
-    uint16_t         spacing;            // hatch stride (contour bands: 0, no hatch)
+    uint16_t         spacing;            // hatch stride; 0: no hatch (a contour band's
+                                         // underlay alone)
 #if defined(WW_LINE_STYLE)
     int16_t          extend_top;         // full-height bands only: rows ABOVE the content
                                          // that the hatch covers too

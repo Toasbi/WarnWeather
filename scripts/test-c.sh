@@ -532,8 +532,8 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/daily_summary
    -o build/host/daily_summary_persist_test
 build/host/daily_summary_persist_test
 # The graph style on screen and its record (emery, appendix/graph_style_view.c): every load reads
-# the record stored now, the same style's too, so a view laid out in the settings message that
-# replaced its record reads the new days; a change only when the style or its record changed.
+# the record stored now, the same style's too (graph_style_view.h says why); a change only when
+# the style or its record changed.
 cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/graph_style_view_test.c \
    src/c/appendix/graph_style_view.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
    -o build/host/graph_style_view_test

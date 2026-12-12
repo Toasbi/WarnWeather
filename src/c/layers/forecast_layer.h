@@ -17,8 +17,8 @@ void forecast_layer_set_frame(GRect frame);
 
 // emery: the graph style the view on screen draws (layout.h view_ext_graph_style, 0..2;
 // graph_style.h): its record's look and hours, or the first style's look over every hour sent
-// while it has none. main_window sets it on every render, which reads the record again, the
-// same style's too (graph_style_view.h); a change repaints.
+// while it has none. main_window sets it on every render (graph_style_view.h: why the record is
+// read again); a change repaints.
 void forecast_layer_set_style(uint8_t k);
 
 // emery: the days the graph on screen draws as a days graph (forecast_days.h), 0 for an hourly

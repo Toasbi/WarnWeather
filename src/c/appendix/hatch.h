@@ -82,11 +82,13 @@ static inline int16_t hatch_first_y(int16_t x, int16_t y_start, int16_t stride) 
 // the backing-aware wrapper most callers want. Draws the same 1-px diagonal hatch
 // (pixels at (x + y) % stride == 0), unconditionally.
 //
-// Exposed for chart.c's B&W area-fill dither (chart_render_area): that dither IS
-// a stride-2 hatch pass, and hatch_fill_rect()'s per-dot backing square would
-// paint over half the checkerboard it's building rather than clean it up — the
-// backing is for a sparse overlay dot, not a dense 50% fill pattern. Everything
-// else should call hatch_fill_rect() instead.
+// Exposed for chart.c's columns under a contour (chart_contour_columns). The B&W
+// area-fill dither (chart_render_area) IS a stride-2 hatch pass, and
+// hatch_fill_rect()'s per-dot backing square would paint over half the checkerboard
+// it's building rather than clean it up — the backing is for a sparse overlay dot,
+// not a dense 50% fill pattern. The night re-shade's hatch (chart_render_hatch) draws
+// over the underlay it fills first. Everything else should call hatch_fill_rect()
+// instead.
 void hatch_fill_rect_raw(GContext *ctx, GRect rect, GColor color, int stride);
 
 // Fill a rect with a 1-px diagonal hatch using graphics_draw_pixel.

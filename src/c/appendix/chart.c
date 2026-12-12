@@ -198,7 +198,7 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
     // differs (multicolor/solid palette in the color themes, theme_bg() fill in the B&W
     // ones). Color-dark opts out of both — no halo, no silhouette: the exact pre-theme
     // look the user tuned before theming existed — but for the gaps a caller asks for
-    // (ChartBarsLayer gaps). On B&W builds theme_is_bw() is constant-true, so the
+    // (chart.h ChartBarsLayer gaps). On B&W builds theme_is_bw() is constant-true, so the
     // dark-only arms compile out.
     const bool dark = !theme_is_bw() && !theme_is_light();
 
@@ -213,11 +213,8 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
         // painted before the segment fills so the colored segments keep their full
         // width/height on top. Not expanded past the anchored end — the x-axis baseline
         // sits there standing (painting over it would notch the axis), and hanging it
-        // would reach above the plot's top. Colour-dark draws the ring only around tiered
-        // bars where the caller asks for gaps, and never the silhouette inside it: a 1 px
-        // theme_bg() gap on each side of the bar and past its free end (the owner,
-        // 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black", and "the
-        // black around the multi color bars should be also at the top").
+        // would reach above the plot's top. Colour-dark draws it only for the gaps
+        // (chart.h ChartBarsLayer gaps).
         if (!dark || (b->gaps && b->num_stops > 1)) {
             graphics_context_set_fill_color(r->ctx, theme_bg());
             graphics_fill_rect(r->ctx,
@@ -507,6 +504,27 @@ static int16_t chart_contour_y_for_x(const GPoint *pts, int count, int16_t x) {
 }
 #endif
 
+#if defined(PBL_COLOR)
+// The columns between the zero row and a contour, x from x0 up to x1 (excluded), each at most
+// max_h rows: filled in `base`, then hatched in `ink` at `stride` (0: the base alone;
+// hatch_fill returns at once). The bare emitter leaves the fill colour alone, so it is set
+// once. Colour builds only: the night re-shade's underlay and the B&W themes' area dither.
+static void chart_contour_columns(const ChartRender *r, const GPoint *pts, int count, int16_t x0,
+                                  int16_t x1, int max_h, GColor base, GColor ink, int stride) {
+    const int zero = CHART_ZERO(r);
+    const int dir  = CHART_DIR(r);
+    graphics_context_set_fill_color(r->ctx, base);
+    for (int16_t x = x0; x < x1; ++x) {
+        int h = chart_flip_h(zero, dir, chart_contour_y_for_x(pts, count, x));
+        if (h > max_h) h = max_h;   // never past the plot's far edge
+        if (h <= 0) continue;       // a zero stretch: nothing
+        const GRect col = GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h);
+        graphics_fill_rect(r->ctx, col, 0, GCornerNone);
+        hatch_fill_rect_raw(r->ctx, col, ink, stride);
+    }
+}
+#endif
+
 static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl) {
     if (!hl->bands || hl->num_bands == 0) {
         return;
@@ -526,21 +544,9 @@ static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl) 
             // The re-shade of the filled area, one column at a time: the underlay over
             // the rows between the zero row and the contour (standing: contour..axis;
             // hanging: plot top..contour), then the hatch over it when the layer has a
-            // spacing (0: the underlay alone; hatch_fill returns at once). The bare
-            // emitter leaves the fill colour alone, so it is set once. Colour builds
-            // only: B&W has no underlay.
-            const int zero = CHART_ZERO(r);
-            const int dir  = CHART_DIR(r);
-            graphics_context_set_fill_color(ctx, hl->underlay_color);
-            for (int16_t x = x0; x < x1; ++x) {
-                int h = chart_flip_h(zero, dir,
-                                     chart_contour_y_for_x(hl->contour, hl->contour_count, x));
-                if (h > c.size.h) h = c.size.h;   // never past the plot's far edge
-                if (h <= 0) continue;             // a zero stretch: nothing
-                const GRect col = GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h);
-                graphics_fill_rect(ctx, col, 0, GCornerNone);
-                hatch_fill_rect_raw(ctx, col, hl->hatch_color, hl->spacing);
-            }
+            // spacing. Colour builds only: B&W has no underlay.
+            chart_contour_columns(r, hl->contour, hl->contour_count, x0, x1, c.size.h,
+                                  hl->underlay_color, hl->hatch_color, hl->spacing);
             continue;
         }
 #endif
@@ -601,16 +607,8 @@ static void chart_render_area(const ChartRender *r, const ChartAreaLayer *a) {
     if (theme_is_bw()) {
         const int16_t x_lo = pts[0].x;
         const int16_t x_hi = pts[count - 1].x;
-        graphics_context_set_fill_color(r->ctx, theme_bg());
-        for (int16_t x = x_lo; x <= x_hi; ++x) {
-            // The column between the zero row and the contour, h rows of it.
-            const int h = chart_flip_h(zero, dir, chart_contour_y_for_x(pts, count, x));
-            if (h > 0) {
-                const GRect col = GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h);
-                graphics_fill_rect(r->ctx, col, 0, GCornerNone);
-                hatch_fill_rect_raw(r->ctx, col, theme_fg(), 2);
-            }
-        }
+        // Every column from the first vertex to the last, as tall as the contour makes it.
+        chart_contour_columns(r, pts, count, x_lo, x_hi + 1, INT16_MAX, theme_bg(), theme_fg(), 2);
 #if defined(PBL_PLATFORM_EMERY)
         // emery: the outline's closing vertex, as the GPath arm below exports it: this
         // fill stops at the last vertex, so its outline drops straight to the zero row

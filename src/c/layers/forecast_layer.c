@@ -53,7 +53,7 @@
 // keeps its polarity swap (bw-dark LightGray; bw-light DarkGray — a LightGray
 // line reads too faint against a white bw-light background). A colour theme
 // re-shades the filled area with its underlay, over the full-height hatch, and
-// draws the area's hatch over it only where the underlay is the fill's own colour.
+// draws the area's hatch over it by docs/adr/0003-graph-colour-model.md §7 (night_under).
 #define FORECAST_TREND_FULL_SCALE 250  // uint8 wire range (PKJS sends 0..250)
 
 // Named indices into the NIGHT_COLORS blob the phone resolved (canonical layout
@@ -66,7 +66,7 @@ enum night_ink {
     NIGHT_INK_HATCH = 0,      // full-height night hatch
     NIGHT_INK_DAY_LINE,       // the line at midnight
     NIGHT_INK_AREA_BASE,      // filled area's night underlay
-    NIGHT_INK_AREA_HATCH      // filled area's night hatch: over a base equal to the fill
+    NIGHT_INK_AREA_HATCH      // filled area's night hatch (night_under)
 };
 
 // B&W builds never read the blob — theme_pick() is the macro `(bw_arm)` there
@@ -82,14 +82,10 @@ static uint8_t s_night_ink[NIGHT_COLOR_BYTES];
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the graph style the view on screen draws (forecast_layer_set_style; graph_style.h)
-// and its record (graph_style_view.h), re-read on every refresh and every render of a view,
-// never per paint. s_style.len is 0 while the style has no valid record: the forecast then
-// draws the look the other tuples carry over every hour sent, as before graph styles.
+// and its record (graph_style_view.h: when it is read, and why). s_style.len is 0 while the
+// style has no valid record: the forecast then draws the look the other tuples carry over every
+// hour sent, as before graph styles.
 static GraphStyleView s_style;
-
-static void style_reload(void) {
-    graph_style_view_load(&s_style, s_style.k);
-}
 
 // emery: whether the graph on screen draws grid lines (temp_grid.h): its style's record turns
 // them on for the temperature, the one metric this watch draws them for. No record, none.
@@ -385,7 +381,7 @@ static void load_dataset(ForecastDataset *ds) {
     if (rec) {
         style_apply(ds, rec);
         // A days graph draws the days series, never the hourly one (ADR 0014).
-        const int days = forecast_days_count(rec[GS_HOURS]);
+        const int days = style_days();
         if (days) {
             load_days(ds, rec, days);
             return;
@@ -1197,16 +1193,12 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     }
     // night_under re-shades the filled area over that hatch, so it needs the AREA layer's
     // exported contour and only runs when the fill is present. A colour theme lays the night
-    // underlay over the night hours, which covers the hatch there: where it differs from the
-    // fill, the filled area shows the night by its colour alone, and the hatch runs on above it
-    // (the owner, 2026-12-12: "the hatch fill already has a different color and indicates the
-    // night"). Where it is the fill's own colour (the dark built-ins for wind, gust and
-    // pressure, the light ones for cloud, uv, gust and pressure, a fill picked with its night
-    // left to follow it), nothing but a hatch can show the night, so the area's hatch draws
-    // over the underlay. Both polarities re-shade (line-style.js carries a light arm of
-    // NIGHT_AREA_COLORS tuned on hardware). A black-and-white theme has no underlay and keeps
-    // night_over's hatch in the fill, its night texture there, so B&W hardware compiles this
-    // out (theme_is_bw() is true there).
+    // underlay over the night hours, which covers the hatch there, and the area's hatch over it
+    // by docs/adr/0003-graph-colour-model.md §7; the hatch runs on above the fill. Both
+    // polarities re-shade (line-style.js carries a light arm of NIGHT_AREA_COLORS tuned on
+    // hardware). A black-and-white theme has no underlay and keeps night_over's hatch in the
+    // fill, its night texture there, so B&W hardware compiles this out (theme_is_bw() is true
+    // there).
     if (night_on && fill_on && !theme_is_bw()) {
         const bool area_hatch =
             NIGHT_C(NIGHT_INK_AREA_BASE).argb == second->line.fill_color.argb;
@@ -1470,9 +1462,8 @@ void forecast_layer_create(Layer *parent_layer, GRect frame)
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: every render of a view reads its graph style's record again, the style already on screen
-// too: a settings message that replaces that record lays the view out (main_window_apply_top_view)
-// before forecast_layer_refresh, and the layout reads the days it draws (forecast_layer_days).
-// What changed re-measures the label strip it claims (its left axis's options) and repaints.
+// too (graph_style_view_load says why). What changed re-measures the label strip it claims (its
+// left axis's options) and repaints.
 void forecast_layer_set_style(uint8_t k)
 {
     if (!graph_style_view_load(&s_style, k)) { return; }
@@ -1517,7 +1508,7 @@ void forecast_layer_refresh()
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the style on screen's record, re-read with everything else (a Clay message may
     // have replaced or deleted it).
-    style_reload();
+    graph_style_view_load(&s_style, s_style.k);
 #endif
     text_labels_refresh();
     layer_mark_dirty(s_forecast_layer);

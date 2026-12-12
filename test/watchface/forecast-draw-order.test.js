@@ -8,19 +8,7 @@
 
 var test = require('node:test');
 var assert = require('node:assert/strict');
-var fs = require('node:fs');
-var path = require('node:path');
-
-var ROOT = path.join(__dirname, '..', '..');
-
-/**
- * A file of the repository as text.
- * @param {string} relative Its path from the repository's root.
- * @returns {string} Its text.
- */
-function read(relative) {
-  return fs.readFileSync(path.join(ROOT, relative), 'utf8');
-}
+var readC = require('../helpers/c-source.js').readC;
 
 /**
  * The body of a C function: from its signature to the closing brace in column 0.
@@ -49,7 +37,7 @@ function at(text, re, what) {
   return m.index;
 }
 
-var proc = functionBody(read('src/c/layers/forecast_layer.c'),
+var proc = functionBody(readC('src/c/layers/forecast_layer.c'),
   'static void forecast_update_proc(Layer *layer, GContext *ctx)');
 
 /**
@@ -63,7 +51,8 @@ function nightUnder() {
 }
 
 test('the night hatch runs over the fill and the colour underlay covers it there', function () {
-  // The owner, 2026-12-12: no night hatch inside the filled area, only its darker underlay.
+  // Inside the filled area the night shows by the underlay's colour (the area's own hatch over
+  // it: the next test).
   var over = at(proc, /CHART_LAYER_HATCH, \.hatch = \{[^}]*\.contour\s*= NULL/, 'the full-height hatch');
   var under = nightUnder();
   var dayLine = at(proc, /day_lines_draw\(&cr, ds\)/, 'the day line');
@@ -76,9 +65,7 @@ test('the night hatch runs over the fill and the colour underlay covers it there
 });
 
 test('over a night base that is the fill\'s own colour, the area\'s hatch draws over the underlay', function () {
-  // The owner, 2026-12-12, dropping the hatch: "the hatch fill already has a different color and
-  // indicates the night". Where the night base is the fill's colour nothing else shows the night,
-  // so the area's hatch stays there, in its own colour; elsewhere the underlay alone.
+  // docs/adr/0003-graph-colour-model.md §7: elsewhere the underlay alone.
   var block = nightUnder().block;
   assert.match(block, /const bool area_hatch =\s*NIGHT_C\(NIGHT_INK_AREA_BASE\)\.argb == second->line\.fill_color\.argb;/,
     'the night base against the colour the fill is drawn in');
@@ -88,29 +75,27 @@ test('over a night base that is the fill\'s own colour, the area\'s hatch draws 
 });
 
 test('the area re-shade under a contour is the underlay, with the hatch over it when it has a stride', function () {
-  var hatch = functionBody(read('src/c/appendix/chart.c'),
-    'static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl)');
+  var chart = readC('src/c/appendix/chart.c');
+  var hatch = functionBody(chart, 'static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl)');
   var start = at(hatch, /if \(hl->contour != NULL\) \{/, 'the contour arm');
   var arm = hatch.slice(start, hatch.indexOf('#endif', start));
-  var fill = at(arm, /graphics_fill_rect\(ctx, col,/, 'each column filled with the underlay');
-  var dots = at(arm, /hatch_fill_rect_raw\(ctx, col, hl->hatch_color, hl->spacing\);/,
-    'the hatch over the same column, in the layer\'s colour and stride (0: none)');
+  assert.match(arm, /chart_contour_columns\(r, hl->contour, hl->contour_count, x0, x1, c\.size\.h,\s*hl->underlay_color, hl->hatch_color, hl->spacing\);/,
+    'the columns under the contour, in the underlay, the hatch in the layer\'s colour and stride (0: none)');
+  var columns = functionBody(chart, 'static void chart_contour_columns(');
+  var fill = at(columns, /graphics_fill_rect\(r->ctx, col,/, 'each column filled in the base');
+  var dots = at(columns, /hatch_fill_rect_raw\(r->ctx, col, ink, stride\);/, 'the hatch over the same column');
   assert.ok(fill < dots, 'the underlay first, the hatch over it');
   // The bare emitter: it returns at once for a stride of 0 and never sets the fill colour,
-  // which the arm sets once for every column.
-  var emitter = functionBody(read('src/c/appendix/hatch.c'), 'static void hatch_fill(');
+  // which the columns set once for every column.
+  var emitter = functionBody(readC('src/c/appendix/hatch.c'), 'static void hatch_fill(');
   assert.match(emitter, /if \(stride <= 0 \|\| rect\.size\.w <= 0 \|\| rect\.size\.h <= 0\)\s*\{\s*return;/,
     'a stride of 0 draws nothing');
 });
 
 test('a dark wind fill at night shows the hatch inside the fill, and Chance of rain doesn\'t', function () {
-  // The watch's rule over the bytes the phone sends it: the area's hatch draws where the night
-  // base [6] is the fill's colour [1], in the hatch colour [7] (graph-wire.js buildLineStyleBytes,
-  // which the watch stores as NIGHT_COLORS and the fill colour).
-  var block = nightUnder().block;
-  assert.match(block, /area_hatch =\s*NIGHT_C\(NIGHT_INK_AREA_BASE\)\.argb == second->line\.fill_color\.argb/,
-    'the rule: the night base [6] against the fill [1]');
-  assert.match(block, /\.hatch_color\s*= NIGHT_C\(NIGHT_INK_AREA_HATCH\)/, 'in the hatch colour [7]');
+  // The rule above (the second test) over the bytes the phone sends: the night base [6] against
+  // the fill [1], the hatch in [7] (graph-wire.js buildLineStyleBytes, which the watch stores as
+  // NIGHT_COLORS and the fill colour).
   var graphWire = require('../../src/pkjs/forecast-graphs/domain/graph-wire.js');
   /**
    * What the watch draws inside the fill at night, for one Main metric on the dark theme.
@@ -158,7 +143,7 @@ test('over a fill, the dark colour theme\'s multicoloured rain bars cut a 1 px g
   var barsAt = at(proc, /CHART_LAYER_BARS/, 'the rain bars');
   var barsLayer = proc.slice(barsAt, proc.indexOf('chart_layer(', barsAt));
   assert.match(barsLayer, /\.gaps = PBL_IF_COLOR_ELSE\(fill_on, false\)/, 'the gaps, over a fill');
-  var bars = functionBody(read('src/c/appendix/chart.c'),
+  var bars = functionBody(readC('src/c/appendix/chart.c'),
     'static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b)');
   assert.match(bars, /const bool dark = !theme_is_bw\(\) && !theme_is_light\(\);/, 'colour-dark');
   var halo = at(bars, /if \(!dark \|\| \(b->gaps && b->num_stops > 1\)\) \{/,
