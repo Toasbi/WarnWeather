@@ -1578,18 +1578,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The section an id names (its id, else its title, as a card header marks it), on any tab;
-   * null when none does.
-   * @param {Object} schema Config schema.
-   * @param {string} id The section's id.
-   * @returns {?Object} The section.
-   */
-  function findSectionById(schema, id) {
-    var at = findSection(schema, function (sec) { return (sec.id || sec.title) === id; });
-    return at ? at.section : null;
-  }
-
-  /**
    * The test for the sheetOnly section a sheet id names. A dialog with an argument's id names the
    * section bound to that argument (schema-walk.js boundSections).
    * @param {string} id The sheetId.
@@ -2637,7 +2625,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx)) { return []; }
     var hosted = hostedToggleKeys(sec, cx);
     // A dialog's cards (untitled) are no link's target.
-    var mark = !untitled && sec.id ? secMark([sec.id]) : '';
+    var mark = untitled ? '' : secMark([sec.id]);
     var groups = [{ head: null, items: [] }], i, it;
     for (i = 0; i < sec.items.length; i++) {
       it = sec.items[i];
@@ -2686,8 +2674,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       introOpen = Boolean(introId && infoOpen[introId]);
       intro = head.intro && (!introId || introOpen) ? '<div class="intro">' + head.intro + '</div>' : '';
       var isCollapsible = gi === 0 && Boolean(sec.collapsible) && !untitled;
-      var collId = sec.id || sec.title;
-      var isOpen = isCollapsible ? !(cx.collapsed || {})[collId] : true;
+      var isOpen = isCollapsible ? !(cx.collapsed || {})[sec.id] : true;
       // The section's note (noteFrom) rides its own card's header; its info text shows at the
       // top of the card while its '?' is on.
       var note = !g.head && !untitled && !isCollapsible ? sectionNote(sec, cx) : null;
@@ -2696,7 +2683,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         note.open = Boolean(note.info && infoOpen[note.id]);
         if (note.open) { intro += '<div class="intro">' + note.info + '</div>'; }
       }
-      var hdr = cardHeaderHtml({ title: head.title, secId: collId, collapsible: isCollapsible, open: isOpen,
+      var hdr = cardHeaderHtml({ title: head.title, secId: sec.id, collapsible: isCollapsible, open: isOpen,
         introId: introId, introOpen: introOpen, labelAction: head.labelAction, note: note,
         toggle: head.toggle, titleFrom: sec.titleFrom, titleBy: Boolean(sec.titleBy && !g.head && !untitled) }, cx);
       var body = intro + mainR.html + blockHtml;
@@ -2737,10 +2724,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * spaces, as a card of several sections, a groupCard, holds them), which a link to one of them
    * finds by [data-sec~="<id>"] (section-links.js revealSection).
    * @param {string[]} ids The ids.
-   * @returns {string} The attribute, or '' for none.
+   * @returns {string} The attribute.
    */
   function secMark(ids) {
-    return ids.length ? ' data-sec="' + esc(ids.join(' ')) + '"' : '';
+    return ' data-sec="' + esc(ids.join(' ')) + '"';
   }
 
   /**
@@ -2763,15 +2750,15 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * Render one section as its card(s) (buildCards).
+   * Render one of a tab's sections as its card(s) (buildCards).
    * @param {Object} sec The schema section.
    * @param {Object} cx Render context.
-   * @param {string} [secKey] The key its cards and their More options are remembered
-   *   under; 'sec:' + its id or title when omitted.
+   * @param {Object} tab Its tab: its cards and their More options are remembered under the tab's
+   *   id and the section's.
    * @returns {string} Card HTML, or '' when every card is empty.
    */
-  function renderSection(sec, cx, secKey) {
-    return buildCards(sec, cx, secKey || ('sec:' + (sec.id || sec.title || ''))).map(function (c) { return c.html; }).join('');
+  function renderSection(sec, cx, tab) {
+    return buildCards(sec, cx, tab.id + ':' + sec.id).map(function (c) { return c.html; }).join('');
   }
 
   // Render a run of consecutive sections that share a groupCard id as ONE card: each
@@ -2786,7 +2773,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       sec = sections[i];
       built = buildSectionBody(sec, cx);
       if (built.isEmpty) { continue; }
-      if (sec.id) { ids.push(sec.id); }
+      ids.push(sec.id);
       if (sec.title) { inner += '<div class="subhdr">' + esc(sec.title) + '</div>'; }
       inner += built.body;
     }
@@ -2799,14 +2786,14 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * first click expands.
    *
    * @param {Object} schema Config schema.
-   * @returns {Object} Map of sectionId/title -> true for collapsible sections.
+   * @returns {Object} Map of section id -> true for collapsible sections.
    */
   function initialCollapsed(schema) {
     var map = {}, ti, si, sec, tabs = schema.tabs || [];
     for (ti = 0; ti < tabs.length; ti++) {
       for (si = 0; si < tabs[ti].sections.length; si++) {
         sec = tabs[ti].sections[si];
-        if (sec.collapsible) { map[sec.id || sec.title] = true; }
+        if (sec.collapsible) { map[sec.id] = true; }
       }
     }
     return map;
@@ -2876,6 +2863,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       var t = schema.tabs[ti];
       if (cx && !PConf.showWhen.isVisible(t, cx.evalCtx)) { continue; }
       if (t.id !== activeTab) { continue; }
+      // A tab's section has an id, unique on the page: its cards are kept and found by it (its
+      // fold, its More options, a link to it: section-links.js), so one without is a mistake in
+      // the schema, not a card to draw.
+      t.sections.forEach(function (sec) {
+        if (!sec.sheetOnly && !sec.id) { throw new Error('A section of the ' + t.id + ' tab has no id'); }
+      });
       // The tab's panes (tab.panes: a segmented switcher at the top, e.g. Forecast · Rain
       // radar · Health) and its pinned preview (tab.pinBlock, or the active pane's
       // pinBlock): the switcher scrolls away, the preview stays in view while the cards
@@ -2902,7 +2895,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         if (sec.sheetOnly) { continue; }
         if (sec.pane && pane && sec.pane !== pane.id) { continue; }
         if (sec.beforePin) {
-          lead += renderSection(sec, cx, t.id + ':' + (sec.id || si));
+          lead += renderSection(sec, cx, t);
           continue;
         }
         // Consecutive sections sharing a groupCard id render into one card (titles become
@@ -2915,7 +2908,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           }
           body += renderSectionGroup(group, cx);
         } else {
-          body += renderSection(sec, cx, t.id + ':' + (sec.id || si));
+          body += renderSection(sec, cx, t);
         }
       }
       if (scoped) { body += '</div>'; }
@@ -4127,10 +4120,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     function retitleCards() {
       var host = document.getElementById('scroll');
       var els = (host && host.querySelectorAll) ? host.querySelectorAll('.ttl[data-title-by]') : [];
-      var cx = { S: S, ENV: ENV }, i, sec, title;
+      var cx = { S: S, ENV: ENV }, i, at, title;
       for (i = 0; i < els.length; i++) {
-        sec = findSectionById(SCHEMA, els[i].getAttribute('data-title-by'));
-        title = sec ? sectionTitle(sec, cx) : null;
+        at = findTabSection(SCHEMA, els[i].getAttribute('data-title-by'));
+        title = at ? sectionTitle(at.section, cx) : null;
         if (title !== null && els[i].textContent !== title) { els[i].textContent = title; }
       }
     }

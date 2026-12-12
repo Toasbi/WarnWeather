@@ -12,7 +12,7 @@ require('../../lib/color.js');
 require('../lib/show-when.js');
 const E = require('../lib/engine.js');
 
-const FIXTURE = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+const FIXTURE = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
   { type: 'select', messageKey: 'mode', defaultValue: 'a', options: [['A','a'],['B','b']] },
   { type: 'toggle', messageKey: 'flag', defaultValue: false, showWhen: { key: 'mode', eq: 'b' } },
   { type: 'color',  messageKey: 'tint', defaultValue: 0xFF0055 },
@@ -32,7 +32,7 @@ test('hydrate: defaultFrom resolves via the named defaults-resolver (env-aware);
   global.PConf.defaultsResolvers.register('fakeSlot', function (env, args) {
     return (env && env.hr) ? args.hi : args.lo;
   });
-  const SCH = { tabs: [{ sections: [{ items: [
+  const SCH = { tabs: [{ sections: [{ id: 'sec', items: [
     { type: 'select', messageKey: 'slot', defaultFrom: { resolver: 'fakeSlot', args: { hi: 'H', lo: 'L' } },
       options: [['H', 'H'], ['L', 'L']] }
   ] }] }] };
@@ -68,7 +68,7 @@ test('serialize: a sticky:false defaultFrom key is omitted while it equals its e
   global.PConf.defaultsResolvers.register('fakeTint', function (env) {
     return (env && env.color === false) ? 0xFFFFFF : 0xFF0055;
   });
-  const SCH = { tabs: [{ sections: [{ items: [
+  const SCH = { tabs: [{ sections: [{ id: 'sec', items: [
     { type: 'segmented', messageKey: 'look', options: [['None', 'none'], ['Outline', 'outline'], ['Fill', 'fill']],
       defaultFrom: { resolver: 'fakeLook' }, sticky: false },
     { type: 'color', messageKey: 'tint', defaultFrom: { resolver: 'fakeTint' }, sticky: false },
@@ -218,9 +218,9 @@ test('renderRow: stacked for text/radio/open-color, wrap when multi-line hinted,
 
 test('renderTabBar/renderBody: env-hidden tab produces no button and no body', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [
-    { id: 'general', label: 'General', sections: [{ items: [{ type: 'toggle', messageKey: 'a', label: 'A' }] }] },
+    { id: 'general', label: 'General', sections: [{ id: 'sec', items: [{ type: 'toggle', messageKey: 'a', label: 'A' }] }] },
     { id: 'health', label: 'Health', showWhen: { env: 'health' },
-      sections: [{ items: [{ type: 'toggle', messageKey: 'h', label: 'H' }] }] }
+      sections: [{ id: 'sec2', items: [{ type: 'toggle', messageKey: 'h', label: 'H' }] }] }
   ] };
   const mkCx = (health) => ({ S: E.hydrate(SCH, {}), ENV: { health }, USERDATA: {}, openColor: null, collapsed: {},
     evalCtx: Object.assign({}, E.hydrate(SCH, {}), { env: { health } }) });
@@ -246,7 +246,7 @@ test('renderBody: only active tab, showWhen hides items, version footer present'
 });
 
 test('renderBody: consecutive inline-grouped items share one row with no internal divider', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'from', label: 'From', defaultValue: '22', options: [['22:00','22'],['07:00','7']], inline: 'sleep' },
     { type: 'select', messageKey: 'to',   label: 'To',   defaultValue: '7',  options: [['22:00','22'],['07:00','7']], inline: 'sleep' }
   ] } ] } ] };
@@ -261,7 +261,7 @@ test('renderBody: consecutive inline-grouped items share one row with no interna
 });
 
 test('renderBody: inline group with all members hidden renders no row and suppresses the empty card', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'Gone', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 'gone', title: 'Gone', items: [
     { type: 'select', messageKey: 'from', label: 'From', defaultValue: '22', options: [['a','22']], inline: 'sleep', showWhen: { key: 'never', eq: 'yes' } },
     { type: 'select', messageKey: 'to',   label: 'To',   defaultValue: '7',  options: [['a','7']],  inline: 'sleep', showWhen: { key: 'never', eq: 'yes' } }
   ] } ] } ] };
@@ -272,7 +272,7 @@ test('renderBody: inline group with all members hidden renders no row and suppre
 });
 
 test('renderBody: joinPrevious strips the divider of the preceding visible row when the group shows', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'toggle', messageKey: 'en', label: 'Enable', defaultValue: true },
     { type: 'select', messageKey: 'from', label: 'From', defaultValue: 'a', options: [['A','a']], inline: 'g', joinPrevious: true, showWhen: { key: 'en', eq: true } },
     { type: 'select', messageKey: 'to',   label: 'To',   defaultValue: 'b', options: [['B','b']], inline: 'g', showWhen: { key: 'en', eq: true } },
@@ -286,7 +286,7 @@ test('renderBody: joinPrevious strips the divider of the preceding visible row w
 });
 
 test('renderBody: joinPrevious does NOT strip the divider when the joining group is hidden', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'toggle', messageKey: 'en', label: 'Enable', defaultValue: false },
     { type: 'select', messageKey: 'from', label: 'From', defaultValue: 'a', options: [['A','a']], inline: 'g', joinPrevious: true, showWhen: { key: 'en', eq: true } },
     { type: 'toggle', messageKey: 'tail', label: 'Tail', defaultValue: false }
@@ -299,7 +299,7 @@ test('renderBody: joinPrevious does NOT strip the divider when the joining group
 });
 
 test('renderBody: a chain of consecutive joinPrevious rows collapses every divider between them', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'toggle', messageKey: 'a', label: 'A', defaultValue: true },
     { type: 'toggle', messageKey: 'b', label: 'B', defaultValue: true, joinPrevious: true },
     { type: 'toggle', messageKey: 'c', label: 'C', defaultValue: true, joinPrevious: true },
@@ -316,7 +316,7 @@ test('renderBody: a chain of consecutive joinPrevious rows collapses every divid
 });
 
 test("renderBody: a loose joinPrevious drops the divider via nbl, not the tight nb", () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'text',   messageKey: 'key', label: 'Key', defaultValue: '' },
     { type: 'toggle', messageKey: 'opt', label: 'Opt', defaultValue: true, joinPrevious: 'loose' }
   ] } ] } ] };
@@ -329,7 +329,7 @@ test("renderBody: a loose joinPrevious drops the divider via nbl, not the tight 
 });
 
 test("renderBody: a loose joinPrevious staticText groups without the .join pull-up", () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'toggle', messageKey: 'a', label: 'A', defaultValue: true },
     { type: 'staticText', joinPrevious: 'loose', text: 'note' }
   ] } ] } ] };
@@ -341,7 +341,7 @@ test("renderBody: a loose joinPrevious staticText groups without the .join pull-
 });
 
 test('renderBody: joinPrevious look-ahead skips hidden items (mutually-exclusive showWhen chain)', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'w', options: [['P','p'],['W','w']] },
     { type: 'toggle', messageKey: 'pOpt', label: 'P opt', defaultValue: true, joinPrevious: true, showWhen: { key: 'mode', eq: 'p' } },
     { type: 'toggle', messageKey: 'wOpt', label: 'W opt', defaultValue: true, joinPrevious: true, showWhen: { key: 'mode', eq: 'w' } },
@@ -375,7 +375,7 @@ const SUBHDR_ITEMS = [
 
 test('renderBody: a subheader item makes the row above it divider-less, loosely', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [
-    { groupCard: 'g', title: 'S', items: SUBHDR_ITEMS } ] } ] };
+    { id: 's', groupCard: 'g', title: 'S', items: SUBHDR_ITEMS } ] } ] };
   const render = (over) => {
     const S = Object.assign(E.hydrate(SCH, {}), over || {});
     return E.renderBody(SCH, 't', { S: S, ENV: { color: true }, USERDATA: {}, openColor: null,
@@ -407,7 +407,7 @@ test('renderBody: a subheader item makes the row above it divider-less, loosely'
 // gated off survives only because its header hosts the master switch.
 test('renderBody: in a standalone section each subheader opens a card of its own', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [
-    { title: 'S', items: SUBHDR_ITEMS } ] } ] };
+    { id: 's', title: 'S', items: SUBHDR_ITEMS } ] } ] };
   const render = (over) => {
     const S = Object.assign(E.hydrate(SCH, {}), over || {});
     return E.renderBody(SCH, 't', { S: S, ENV: { color: true }, USERDATA: {}, openColor: null,
@@ -429,7 +429,7 @@ test('renderBody: in a standalone section each subheader opens a card of its own
 
 test('renderBody: a subheader\'s style info makes its card a note in the info look', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [
-    { title: 'S', items: [
+    { id: 's', title: 'S', items: [
       { type: 'toggle', messageKey: 'lead', label: 'Lead', defaultValue: false },
       { type: 'subheader', text: 'Heads up', style: 'info' },
       { type: 'staticText', text: 'Read this.' },
@@ -468,13 +468,13 @@ test('renderBody: a section\'s style, or its styleFrom\'s answer, makes its firs
     return answer;
   });
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [
-    { style: 'info', items: [ { type: 'staticText', text: 'Tip.' } ] },
-    { styleFrom: { resolver: 'testNoteLook', args: { a: 1 } }, items: [
+    { id: 'sec', style: 'info', items: [ { type: 'staticText', text: 'Tip.' } ] },
+    { id: 'sec2', styleFrom: { resolver: 'testNoteLook', args: { a: 1 } }, items: [
       { type: 'staticText', text: 'Notice.' },
       { type: 'subheader', text: 'Under it' },
       { type: 'staticText', text: 'Plain.' }
     ] },
-    { style: 'loud', items: [ { type: 'staticText', text: 'Odd.' } ] }
+    { id: 'sec3', style: 'loud', items: [ { type: 'staticText', text: 'Odd.' } ] }
   ] } ] };
   const S = E.hydrate(SCH, {});
   const render = (look) => {
@@ -482,25 +482,25 @@ test('renderBody: a section\'s style, or its styleFrom\'s answer, makes its firs
     return E.renderBody(SCH, 't', { S: S, ENV: {}, USERDATA: {}, collapsed: {}, evalCtx: Object.assign({}, S, { env: {} }) });
   };
   let html = render('error');
-  assert.match(html, /<div class="card nohdr info"><div><div class="static[^"]*">Tip\./, 'a static style');
-  assert.match(html, /<div class="card nohdr error"><div><div class="static[^"]*">Notice\./, 'the resolver\'s answer');
+  assert.match(html, /<div class="card nohdr info"[^>]*><div><div class="static[^"]*">Tip\./, 'a static style');
+  assert.match(html, /<div class="card nohdr error"[^>]*><div><div class="static[^"]*">Notice\./, 'the resolver\'s answer');
   assert.deepEqual(asked, { args: { a: 1 }, count: 3 }, 'asked fn(S, env, args), as every display resolver is');
   assert.ok(html.indexOf('<div class="card"><div class="cardHdr"><span class="ttlwrap"><span class="ttl">Under it</span>') !== -1,
     'the section\'s look is its first card\'s only');
   assert.equal((html.match(/class="card[^"]*(info|error)/g) || []).length, 2, 'a style the page has no look for is a plain card');
   html = render('info');
-  assert.match(html, /<div class="card nohdr info"><div><div class="static[^"]*">Notice\./);
+  assert.match(html, /<div class="card nohdr info"[^>]*><div><div class="static[^"]*">Notice\./);
   html = render(null);
-  assert.match(html, /<div class="card nohdr"><div><div class="static[^"]*">Notice\./, 'none: a plain card');
+  assert.match(html, /<div class="card nohdr"[^>]*><div><div class="static[^"]*">Notice\./, 'none: a plain card');
 });
 
 test('renderBody: groupCard merges consecutive sections into one card with in-card sub-headers', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [
-    { groupCard: 'g', intro: 'Lead-in text.', items: [] },
-    { groupCard: 'g', title: 'First Bar', items: [ { type: 'toggle', messageKey: 'a', label: 'A', defaultValue: true } ] },
-    { groupCard: 'g', title: 'Gated Bar', items: [ { type: 'toggle', messageKey: 'b', label: 'B', defaultValue: true, showWhen: { key: 'never', eq: 'yes' } } ] },
-    { groupCard: 'g', title: 'Last Bar', items: [ { type: 'toggle', messageKey: 'c', label: 'C', defaultValue: true } ] },
-    { title: 'Standalone', items: [ { type: 'toggle', messageKey: 'd', label: 'D', defaultValue: true } ] }
+    { id: 'g', groupCard: 'g', intro: 'Lead-in text.', items: [] },
+    { id: 'firstBar', groupCard: 'g', title: 'First Bar', items: [ { type: 'toggle', messageKey: 'a', label: 'A', defaultValue: true } ] },
+    { id: 'gatedBar', groupCard: 'g', title: 'Gated Bar', items: [ { type: 'toggle', messageKey: 'b', label: 'B', defaultValue: true, showWhen: { key: 'never', eq: 'yes' } } ] },
+    { id: 'lastBar', groupCard: 'g', title: 'Last Bar', items: [ { type: 'toggle', messageKey: 'c', label: 'C', defaultValue: true } ] },
+    { id: 'standalone', title: 'Standalone', items: [ { type: 'toggle', messageKey: 'd', label: 'D', defaultValue: true } ] }
   ] } ] };
   const cx = { S: E.hydrate(SCH, {}), ENV: { color: true }, USERDATA: {}, openColor: null, collapsed: {},
     evalCtx: Object.assign({}, E.hydrate(SCH, {}), { env: { color: true } }) };
@@ -522,13 +522,9 @@ test('renderBody: groupCard merges consecutive sections into one card with in-ca
 test('initialCollapsed: collapsible sections seeded collapsed, non-collapsible absent', () => {
   const SCH = { tabs: [ { id: 't', sections: [
     { id: 'a', collapsible: true, items: [] },
-    { id: 'b', items: [] },
-    { title: 'C', collapsible: true, items: [] }
+    { id: 'b', items: [] }
   ] } ] };
-  const m = E.initialCollapsed(SCH);
-  assert.equal(m.a, true, 'collapsible by id seeded');
-  assert.equal(m.C, true, 'collapsible by title seeded');
-  assert.ok(!('b' in m), 'non-collapsible section not seeded');
+  assert.deepEqual(E.initialCollapsed(SCH), { a: true }, 'by its id, a non-collapsible section not at all');
 });
 
 test('renderBody: a collapsible section seeded by initialCollapsed renders collapsed', () => {
@@ -545,7 +541,7 @@ test('renderBody: a collapsible section seeded by initialCollapsed renders colla
 });
 
 test('renderBody: a joinPrevious staticText carries the join class so it hugs the control above', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'toggle', messageKey: 'a', label: 'A', defaultValue: true },
     { type: 'staticText', joinPrevious: true, text: 'note' }
   ] } ] } ] };
@@ -557,7 +553,7 @@ test('renderBody: a joinPrevious staticText carries the join class so it hugs th
 });
 
 test('renderBody: a standalone (non-joined) staticText has no join class', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'staticText', text: 'standalone' }
   ] } ] } ] };
   const cx = { S: {}, ENV: { color: true }, USERDATA: {}, openColor: null, collapsed: {}, evalCtx: { env: { color: true } } };
@@ -567,7 +563,7 @@ test('renderBody: a standalone (non-joined) staticText has no join class', () =>
 });
 
 test('renderBody: a hinted staticText carries the hinted class (hint style) but not join (no pull-up)', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'staticText', hinted: true, text: 'note' }
   ] } ] } ] };
   const cx = { S: {}, ENV: { color: true }, USERDATA: {}, openColor: null, collapsed: {}, evalCtx: { env: { color: true } } };
@@ -579,7 +575,7 @@ test('renderBody: a hinted staticText carries the hinted class (hint style) but 
 // style: 'info' boxes a note in the page's info amber (tinted, left-ruled), for a pointer
 // the reader should not skim past as body copy.
 test('renderBody: a staticText with style info renders boxed, with its own class', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'staticText', style: 'info', text: 'Set <b>elsewhere</b>.' },
     { type: 'staticText', text: 'plain' }
   ] } ] } ] };
@@ -671,7 +667,7 @@ test('renderSelectModal: duplicate messageKey resolves the VISIBLE block (theme 
   // Two items share messageKey 'theme': a 4-option color block and a 2-option B/W block,
   // mutually exclusive by showWhen (mirrors schema.js). The open picker must mirror whichever
   // block's trigger is visible for the platform — not just the last match in schema order.
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 'sec', items: [
     { type: 'select', messageKey: 'theme', label: 'Theme', defaultValue: 'dark',
       options: [['Dark','dark'],['Light','light'],['B&W','bw'],['B&W Inverted','bw-light']],
       showWhen: { env: 'color' } },
@@ -738,7 +734,7 @@ test('optionsFrom.resolver derives options via the registry (multi-key + env) an
   // renderBody exercise: S.other='a' makes the resolver exclude 'a' from the derived
   // list, so the stored value 'a' is no longer offered and the existing display-snap
   // (resolveRowItem) must still fire, snapping it to the item's defaultValue.
-  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [ item ] } ] } ] };
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [ item ] } ] } ] };
   const cx = { S: { other: 'a', k: 'a' }, ENV: { health: true }, USERDATA: {}, openColor: null, collapsed: {},
     evalCtx: { other: 'a', k: 'a', env: { health: true } } };
   const html = E.renderBody(schema, 't', cx);
@@ -756,7 +752,7 @@ test('a segmented row renders its optionsFrom list: labels follow the settings, 
   });
   const item = { type: 'segmented', messageKey: 'span', label: 'Hours ahead', defaultValue: '24',
     optionsFrom: { resolver: 'testSegmented' } };
-  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [item] }] }] };
+  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [item] }] }] };
   const render = (S) => {
     const cx = { S: S, ENV: {}, USERDATA: {}, openColor: null, collapsed: {}, evalCtx: Object.assign({ env: {} }, S) };
     return { html: E.renderBody(schema, 't', cx), S: cx.S };
@@ -778,7 +774,7 @@ test('a segmented row renders its optionsFrom list: labels follow the settings, 
 });
 
 test('renderSelectModal materializes an optionsFrom select into pickable option rows (and has no search box)', () => {
-  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'iv', defaultValue: '15', options: [['15 minutes','15']] },
     { type: 'select', messageKey: 'gpsCacheMin', label: 'GPS cache', defaultValue: '30', optionsFrom: { interval: 'iv', ladder: [30, 60, 1440] } }
   ] } ] } ] };
@@ -793,7 +789,7 @@ test('renderSelectModal materializes an optionsFrom select into pickable option 
 });
 
 test('renderBody snaps an optionsFrom value no longer in the derived options to the first option', () => {
-  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'iv', defaultValue: '15', options: [['60 minutes','60']] },
     { type: 'select', messageKey: 'gpsCacheMin', defaultValue: '30', optionsFrom: { interval: 'iv', ladder: [30, 60, 120, 360, 720, 1440] } }
   ] } ] } ] };
@@ -807,7 +803,7 @@ test('renderBody snaps an optionsFrom value no longer in the derived options to 
 });
 
 test('renderBody leaves an optionsFrom value untouched when it is still a valid option', () => {
-  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'iv', defaultValue: '15', options: [['60 minutes','60']] },
     { type: 'select', messageKey: 'gpsCacheMin', defaultValue: '30', optionsFrom: { interval: 'iv', ladder: [30, 60, 120, 360, 720, 1440] } }
   ] } ] } ] };
@@ -820,7 +816,7 @@ test('renderBody leaves an optionsFrom value untouched when it is still a valid 
 
 test('renderBody applies optionsFrom to a searchSelect and snaps an invalid value to the first option', () => {
   const map = { DE: [['Whole country', 'all'], ['Bavaria', 'DE-BY']] };
-  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
     { type: 'searchSelect', messageKey: 'country', defaultValue: 'DE', options: [['Germany', 'DE'], ['France', 'FR']] },
     { type: 'searchSelect', messageKey: 'region', defaultValue: 'all', optionsFrom: { byKey: 'country', map: map } }
   ] }] }] };
@@ -835,7 +831,7 @@ test('renderBody applies optionsFrom to a searchSelect and snaps an invalid valu
 
 test('renderBody: empty section card is suppressed', () => {
   const EMPTY = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [
-    { title: 'Gone', items: [ { type: 'toggle', messageKey: 'x', defaultValue: false, showWhen: { key: 'never', eq: 'yes' } } ] }
+    { id: 'gone', title: 'Gone', items: [ { type: 'toggle', messageKey: 'x', defaultValue: false, showWhen: { key: 'never', eq: 'yes' } } ] }
   ] } ] };
   const cx = { S: {}, ENV: { color: true }, USERDATA: {}, openColor: null, collapsed: {}, evalCtx: { env: { color: true } } };
   const html = E.renderBody(EMPTY, 't', cx);
@@ -844,7 +840,7 @@ test('renderBody: empty section card is suppressed', () => {
 
 test('renderBody: button and sheet rows share ONE chevron, coloured by class not a literal', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [
+    { id: 's', title: 'S', items: [
       { type: 'button', action: 'doIt', label: 'Do it', hint: 'Runs it.' },
       { type: 'sheet', sheetId: 'more', label: 'More' }
     ] },
@@ -883,7 +879,7 @@ test('item.icon: a registered glyph leads the label on select, toggle and chevro
     { value: true });
   assert.ok(toggle.indexOf(ICON_SPAN + 'UV index</div>') >= 0, 'toggle row carries it too');
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [
+    { id: 's', title: 'S', items: [
       { type: 'button', action: 'doIt', label: 'Do it', icon: 'testDrop' },
       { type: 'sheet', sheetId: 'more', label: 'More', icon: 'testDrop' }
     ] },
@@ -946,7 +942,7 @@ test('renderSelectModal: pictureFrom draws a picture at the start of each option
   E.pictureResolvers.register('testSelectPics', (S, env, args, userData) =>
     (args.value === 'none' ? '' : '<svg data-pic="' + args.value + '" data-key="' + args.messageKey + '" data-ud="'
       + (userData.tag || '') + '" data-arg="' + (args.extra || '') + '"></svg>'));
-  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'g', label: 'Graph', sheetLead: 'Start from a template & get a copy.', defaultValue: 'a',
       options: [['A', 'a', { desc: 'First' }], ['B', 'b'], ['None', 'none']],
       pictureFrom: { resolver: 'testSelectPics', args: { extra: 'x' } } },
@@ -974,7 +970,7 @@ test('renderSelectModal: pictureFrom draws a picture at the start of each option
 
 test('renderSelectModal: a glyph picture is small and unframed, and an option without one keeps its room', () => {
   E.pictureResolvers.register('testGlyphs', (S, env, args) => (args.value === 'none' ? '' : '<svg data-g="' + args.value + '"></svg>'));
-  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'i', label: 'Icon', defaultValue: 'none',
       options: [['None', 'none'], ['Group', '__hdr', { disabled: true, groupHeader: true }], ['On', 'on', { groupChild: true }]],
       pictureFrom: { resolver: 'testGlyphs', glyph: true } }
@@ -1013,7 +1009,7 @@ test('renderSelectOptions: pickGrid draws tiles, each group\'s in a grid under i
 
 test('a select of glyph pictures shows the one picked on its trigger; a grid\'s list carries its class', () => {
   E.pictureResolvers.register('testTriggerGlyphs', (S, env, args) => '<svg data-t="' + args.value + '"></svg>');
-  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const schema = { appName: 'X', versionLabel: '', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'i', label: 'Icon', defaultValue: 'on', pickGrid: true,
       options: [['On', 'on'], ['Off', 'off']], pictureFrom: { resolver: 'testTriggerGlyphs', glyph: true } },
     { type: 'select', messageKey: 'g', label: 'Graph', defaultValue: 'a', options: [['A', 'a']],
@@ -1180,7 +1176,7 @@ test('renderControl searchSelect: an open trigger reports expanded but renders n
 
 test('renderSelectModal: open searchSelect exposes header + search + controlled listbox, no overlay wrapper', () => {
   const item = { type: 'searchSelect', messageKey: 'c', label: 'Country', options: [['United States','US'],['Germany','DE']] };
-  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [item] }] }] };
+  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [item] }] }] };
   const cx = { S: { c: 'DE' }, ENV: {}, USERDATA: {}, openColor: null, openSelect: 'c', selectQuery: '', collapsed: {}, evalCtx: { c: 'DE', env: {} } };
   const html = E.renderSelectModal(schema, cx);
   assert.equal(html.indexOf('ssel-overlay'), -1, 'no full-screen overlay wrapper — the host <dialog> is the sheet');
@@ -1201,7 +1197,7 @@ test('renderSelectModal: no sheet child leaves the dialog\'s own box showing thr
   // every top-level child of the sheet resolves to no outer margin in shell.html.
   const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
   const item = { type: 'searchSelect', messageKey: 'c', label: 'Country', options: [['Germany','DE']] };
-  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [item] }] }] };
+  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [item] }] }] };
   const cx = { S: { c: 'DE' }, ENV: {}, USERDATA: {}, openColor: null, openSelect: 'c', selectQuery: 'ger', collapsed: {}, evalCtx: { c: 'DE', env: {} } };
   const html = E.renderSelectModal(schema, cx);
   // Top-level elements only: walk the tags, tracking depth (void <input> has no close tag).
@@ -1232,7 +1228,7 @@ test('renderSelectModal: no sheet child leaves the dialog\'s own box showing thr
 
 test('renderSelectModal: the open list reflects the query', () => {
   const item = { type: 'searchSelect', messageKey: 'c', label: 'C', options: [['United States','US'],['Germany','DE']] };
-  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [item] }] }] };
+  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [item] }] }] };
   const cx = { S: { c: 'US' }, ENV: {}, USERDATA: {}, openColor: null, openSelect: 'c', selectQuery: 'ger', collapsed: {}, evalCtx: { c: 'US', env: {} } };
   const html = E.renderSelectModal(schema, cx);
   assert.ok(html.indexOf('data-select-pick="DE"') >= 0, 'matching option present');
@@ -1241,7 +1237,7 @@ test('renderSelectModal: the open list reflects the query', () => {
 
 test('renderSelectModal: nothing open -> empty string', () => {
   const item = { type: 'searchSelect', messageKey: 'c', label: 'C', options: [['A','a']] };
-  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [item] }] }] };
+  const schema = { appName: 'X', versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [item] }] }] };
   const cx = { S: { c: 'a' }, ENV: {}, USERDATA: {}, openColor: null, openSelect: null, selectQuery: '', collapsed: {}, evalCtx: { c: 'a', env: {} } };
   assert.equal(E.renderSelectModal(schema, cx), '');
 });
@@ -1282,7 +1278,7 @@ test('renderRow: a status-slot select gets the compact .slot class; a plain sele
 });
 
 test('renderBody: an open searchSelect renders only the trigger; the popup is the modal\'s job, not renderBody\'s', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [ { id: 't', label: 'T', sections: [ { id: 's', title: 'S', items: [
     { type: 'searchSelect', messageKey: 'c', label: 'Country', defaultValue: 'US', options: [['United States','US'],['Germany','DE']] }
   ] } ] } ] };
   const cx = { S: E.hydrate(SCH, {}), ENV: { color: true }, USERDATA: {}, openColor: null, openSelect: 'c', selectQuery: '', collapsed: {},
@@ -1441,7 +1437,7 @@ function tapConfirm(result, which) {
 }
 
 test('boot(): Save stays quiet until a setting changes; Revert asks, then undoes every change', () => {
-  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] },
     { type: 'segmented', messageKey: 'size', label: 'Size', defaultValue: 's', options: [['S', 's'], ['L', 'l']] }
   ] }] }] };
@@ -1471,7 +1467,7 @@ test('boot(): Save stays quiet until a setting changes; Revert asks, then undoes
 });
 
 test('boot(): Revert runs the page\'s onRevert hooks once the settings are back, before the repaint', () => {
-  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] }
   ] }] }] };
   const r = bootWithCapturedListeners(schema, {}, { dialog: true, prelude:
@@ -1491,7 +1487,7 @@ test('boot(): Revert runs the page\'s onRevert hooks once the settings are back,
 });
 
 test('boot(): a change no render follows (a value painted in place) lights Save and Revert at the next event', async () => {
-  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] }
   ] }] }] };
   const r = bootWithCapturedListeners(schema, {}, { dialog: true });
@@ -1517,7 +1513,7 @@ test('boot(): a change no render follows (a value painted in place) lights Save 
 });
 
 test('boot(): a value the page stamps itself (item.stamp) never lights Save, and Revert keeps it', () => {
-  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'hidden', messageKey: 'seenAt', defaultValue: 0, stamp: true },
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] }
   ] }] }] };
@@ -1586,7 +1582,7 @@ test('date control renders a whole-row calendar trigger with a real date', () =>
 });
 
 test('date modal renders selected day, month, and year wheels', () => {
-  const schema = { tabs: [{ id: 't', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', sections: [{ id: 'sec', items: [
     { type: 'date', messageKey: 'trip', label: 'Target date' }
   ] }]}]};
   const cx = {
@@ -1602,7 +1598,7 @@ test('date modal renders selected day, month, and year wheels', () => {
 
 test('boot(): date trigger opens the shared sheet and a tapped wheel value persists', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [
-    { id: 't', label: 'T', sections: [{ items: [
+    { id: 't', label: 'T', sections: [{ id: 'sec', items: [
       { type: 'date', messageKey: 'trip', label: 'Target date',
         defaultValue: '2026-12-24' }
     ] }] }
@@ -1632,7 +1628,7 @@ test('boot(): date trigger opens the shared sheet and a tapped wheel value persi
 
 test('boot(): date swipe-dismiss arms only from the header or a wheel already at its top', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [
-    { id: 't', label: 'T', sections: [{ items: [
+    { id: 't', label: 'T', sections: [{ id: 'sec', items: [
       { type: 'date', messageKey: 'trip', label: 'Target date',
         defaultValue: '2026-12-24' }
     ] }] }
@@ -1680,7 +1676,7 @@ test('boot(): date swipe-dismiss arms only from the header or a wheel already at
 });
 
 const DATE_MODAL_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
-  { id: 't', label: 'T', sections: [{ items: [
+  { id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'date', messageKey: 'trip', label: 'Target date',
       defaultValue: '2026-12-24' }
   ] }] }
@@ -1844,7 +1840,7 @@ test('boot(): closing a date sheet restores focus to its date trigger', () => {
 // A date in a full-screen dialog (a status bar's Countdown date): its wheels rise from the
 // bottom over the dialog, as a bar's slot list does (renderPickSheet); the dialog stays.
 const DATE_IN_DIALOG_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'S', items: [{ type: 'sheet', sheetId: 'bar', label: 'Bar' }] },
+  { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'bar', label: 'Bar' }] },
   { sheetOnly: true, sheetId: 'bar', title: 'Bar', items: [
     { type: 'date', messageKey: 'trip', label: 'Countdown date', defaultValue: '2026-12-24' }
   ] }
@@ -1890,7 +1886,7 @@ test('boot(): Escape closes a dialog\'s date wheels alone, keeping the day a whe
 
 const THEME_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
-  tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+  tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'theme', label: 'Theme', defaultValue: 'dark', onChange: 'themeConvert',
       options: [['Dark', 'dark'], ['Light', 'light']] }
   ] }] }]
@@ -1931,7 +1927,7 @@ test('boot(): a select hands focus back to the trigger that opened it, in the pi
 });
 
 test('renderSelectModal: the sheet takes item.sheetTitle over the row label', () => {
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
     { type: 'select', messageKey: 'mid', label: 'Middle slot', sheetTitle: 'Forecast bar · Middle slot',
       defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] },
     { type: 'select', messageKey: 'plain', label: 'Plain', defaultValue: 'a', options: [['A', 'a']] }
@@ -1964,7 +1960,7 @@ test('boot(): a tab switch closing an openSheet() sheet runs its onClose; no lat
   // once, and an unrelated sheet closing later never does.
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [
     { id: 'a', label: 'A', sections: THEME_SCHEMA.tabs[0].sections },
-    { id: 'b', label: 'B', sections: [{ title: 'S', items: [
+    { id: 'b', label: 'B', sections: [{ id: 's', title: 'S', items: [
       { type: 'select', messageKey: 'mode', label: 'Mode', defaultValue: 'x', options: [['X', 'x'], ['Y', 'y']] }
     ] }] }
   ] };
@@ -1987,7 +1983,7 @@ test('boot(): a tab switch closing an openSheet() sheet runs its onClose; no lat
 const COLOR_SURFACE_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
   tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [
+    { id: 's', title: 'S', items: [
       { type: 'color', messageKey: 'tint', label: 'Tint', defaultValue: 0xFF0000,
         onChange: 'tintPicked' },
       { type: 'select', messageKey: 'mode', label: 'Mode', defaultValue: 'a',
@@ -2079,7 +2075,7 @@ test('boot(): a pick and Escape in a select sheet close it and leave a body pale
 test('boot(): a tab switch closes a palette left open in the tab body', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [
     { id: 'a', label: 'A', sections: COLOR_SURFACE_SCHEMA.tabs[0].sections },
-    { id: 'b', label: 'B', sections: [{ title: 'S', items: [{ type: 'toggle', messageKey: 'tb', label: 'On B', defaultValue: false }] }] }
+    { id: 'b', label: 'B', sections: [{ id: 's', title: 'S', items: [{ type: 'toggle', messageKey: 'tb', label: 'On B', defaultValue: false }] }] }
   ] };
   const r = bootWithCapturedListeners(SCH, {});
   clickMatching(r.listeners.click, '[data-color]', { 'data-color': 'tint' });
@@ -2097,7 +2093,7 @@ test('boot(): a tab switch closes a palette left open in the tab body', () => {
 const TOGGLE_PEN_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
   tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [
+    { id: 's', title: 'S', items: [
       { type: 'toggle', messageKey: 'alertUv', label: 'UV index', defaultValue: false,
         editSheetFrom: { resolver: 'togglePenSheet' },
         editBadgeFrom: { resolver: 'togglePenBadge' } }
@@ -2134,7 +2130,7 @@ test('boot(): on a toggle row the switch flips in place and the Edit button open
 const SHEET_SELECT_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
   tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'sheet', sheetId: 'fmt', label: 'Format' }] },
+    { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'fmt', label: 'Format' }] },
     { sheetOnly: true, sheetId: 'fmt', title: 'Format', items: [
       { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false },
       { type: 'color', messageKey: 'tone', label: 'Tone', defaultValue: 0x00FF00 },
@@ -2216,7 +2212,7 @@ test('boot(): a gated current value hands focus to the first pickable option', (
   // button, which cannot take focus. The query stand-in answers from the rendered list's
   // markup and, like a browser, lets a disabled match swallow focus() without moving it.
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'sheet', sheetId: 'g', label: 'Look' }] },
+    { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'g', label: 'Look' }] },
     { sheetOnly: true, sheetId: 'g', title: 'Look', items: [
       { type: 'toggle', messageKey: 'on', label: 'On', defaultValue: false },
       { type: 'select', messageKey: 'look', label: 'Look', defaultValue: 'bold',
@@ -2458,7 +2454,7 @@ test('boot(): a pick in the next list stores it, and focus lands on the row it m
 // of its values): with its lead and its search box, which filters the list as it is typed in. Its
 // options keep their pick (meta.keep) before handing on, so the next list is made from it.
 const SEARCH_IN_DIALOG = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
+  { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
   { sheetOnly: true, sheetId: 'd', title: 'D', items: [
     { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
   { sheetOnly: true, sheetId: 'pickers', items: [
@@ -2536,7 +2532,7 @@ test('boot(): an option that keeps its pick stores it before the next list is ma
 // and opens that dialog over the one open; picked again in that dialog (its Plugin row), it only
 // closes the list there.
 const OPENS_DIALOG = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
+  { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
   { sheetOnly: true, sheetId: 'd', title: 'D', items: [
     { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
   { sheetOnly: true, sheetId: 'vals', title: 'Values', items: [
@@ -2571,7 +2567,7 @@ test('boot(): an option that names a dialog stores its pick and opens that dialo
 // to what was under them, and × still puts back every setting as it was before the first opened.
 // Where the dialog it names isn't open, the option opens its dialog over the one open.
 const REPLACES = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'S', items: [{ type: 'sheet', sheetId: 'bar', label: 'Bar' }] },
+  { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'bar', label: 'Bar' }] },
   { sheetOnly: true, sheetId: 'bar', title: 'Bar', items: [
     { type: 'toggle', messageKey: 'barFlag', label: 'Bar flag', defaultValue: false }] },
   { sheetOnly: true, sheetId: 'pv', title: 'Plugin value', items: [
@@ -2643,7 +2639,7 @@ test('boot(): after a pick that replaced a dialog, × puts the pick back; withou
 // option that names a dialog stores its pick and opens that dialog in the list's place, as its
 // root: a plugin countdown added, then its dialog. Its × puts back what was before the pick.
 const TAB_LIST_OPENS = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'S', items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+  { id: 's', title: 'S', items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
   { sheetOnly: true, sheetId: 'adds', title: 'Adds', items: [
     { type: 'searchSelect', messageKey: 'kinds', label: 'Kind', defaultValue: '',
       options: [['Timer', 'timer', { sheet: 'kind:timer' }], ['Tide', 'tide', { sheet: 'kind:tide' }]] }] },
@@ -2676,7 +2672,7 @@ test('boot(): from a tab\'s list, an option that names a dialog opens it; its ×
 // written once for several things has words of its own for each (a countdown's, by its plugin).
 test('renderEditModal(): a dialog\'s introBy answers its intro, bound to its argument', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'sheet', sheetId: 'kind:tide', label: 'Tide' }] },
+    { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'kind:tide', label: 'Tide' }] },
     { sheetOnly: true, sheetId: 'kind', sheetArgs: ['timer', 'tide'], title: 'Kind', intro: 'Static.',
       introBy: { resolver: 'kindIntro', args: { kind: '@' } },
       items: [{ type: 'toggle', messageKey: '@Bold', label: 'Bold', defaultValue: false }] }] }] };
@@ -2692,7 +2688,7 @@ test('renderEditModal(): a dialog\'s introBy answers its intro, bound to its arg
 // the dialog closes keeping its changes (Done, ‹, Escape), never on ×, which discards them.
 test('boot(): a dialog\'s onDone runs as Done, ‹ or Escape close it, with its argument; never on ×', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'sheet', sheetId: 'outer', label: 'Outer' }] },
+    { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'outer', label: 'Outer' }] },
     { sheetOnly: true, sheetId: 'outer', title: 'Outer', items: [{ type: 'sheet', sheetId: 'inner:a', label: 'A' },
       { type: 'sheet', sheetId: 'inner:b', label: 'B' }] },
     { sheetOnly: true, sheetId: 'inner', sheetArgs: ['a', 'b'], title: 'Inner', onDone: 'applyIt', onDoneArg: '@',
@@ -2750,7 +2746,7 @@ test('boot(): the render hook hears which list is open in the dialog', () => {
 // the button it was may be gone (a list row's ×), so the first selector that matches stands in.
 test('boot(): an action that names its focus re-renders, then focuses the first match in the dialog', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
+    { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'd', label: 'D' }] },
     { sheetOnly: true, sheetId: 'd', title: 'D', items: [
       { type: 'button', action: 'dropIt', label: 'Drop' },
       { type: 'staticText', textFrom: { resolver: 'droppedNote' } }] }] }] };
@@ -2770,7 +2766,7 @@ test('boot(): an action that names its focus re-renders, then focuses the first 
 // its ‹ does, onto the dialog under it, or out to the page from the first.
 test('boot(): an action that answers back steps back out of the dialog it ran in', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'sheet', sheetId: 'outer', label: 'Outer' }] },
+    { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'outer', label: 'Outer' }] },
     { sheetOnly: true, sheetId: 'outer', title: 'Outer', items: [
       { type: 'sheet', sheetId: 'inner', label: 'Inner' },
       { type: 'button', action: 'dropIt', label: 'Drop here' }] },
@@ -2795,7 +2791,7 @@ test('boot(): an action that answers back steps back out of the dialog it ran in
 // back to the button. Inside an open dialog, or without a <dialog>, it runs at once.
 test('boot(): an action that asks first runs only from the confirm dialog\'s action button', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'button', action: 'wipe', label: 'Wipe' },
+    { id: 's', title: 'S', items: [{ type: 'button', action: 'wipe', label: 'Wipe' },
       { type: 'sheet', sheetId: 'd', label: 'D' }] },
     { sheetOnly: true, sheetId: 'd', title: 'D', items: [
       { type: 'button', action: 'wipe', label: 'Wipe here' }] }] }] };
@@ -2834,7 +2830,7 @@ test('boot(): an action that asks first runs only from the confirm dialog\'s act
 // resetStatusSlots.ask: aplite has no alerts and no Bold).
 test('boot(): an action\'s ask may be a function of the page\'s env', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'button', action: 'wipe', label: 'Wipe' }] }] }] };
+    { id: 's', title: 'S', items: [{ type: 'button', action: 'wipe', label: 'Wipe' }] }] }] };
   const prelude = 'PConf.actions.wipe = function (arg, S) { S.wiped = true; return true; };'
     + ' PConf.actions.wipe.ask = function (env) { return { title: "Wipe it?",'
     + ' body: "On " + env.platform + ".", actionLabel: "Wipe", confirmLabel: "Cancel" }; };';
@@ -2911,7 +2907,7 @@ test('boot(): a disabled option in a dialog\'s list is inert', () => {
 const LIVE_ROW_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
   tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [{ type: 'sheet', sheetId: 'uv', label: 'UV index' }] },
+    { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'uv', label: 'UV index' }] },
     { sheetOnly: true, sheetId: 'uv', title: 'UV index', items: [
       { type: 'toggle', messageKey: 'alert', label: 'Alert', defaultValue: true },
       { type: 'segmented', messageKey: 'pick', label: 'Value selection', defaultValue: 'both',
@@ -2998,7 +2994,7 @@ test('boot(): only the dialog\'s copy of a key opens its list; the card behind s
   // rows only (renderEditModal's cx.openPick), so the card behind the dialog keeps its
   // closed trigger.
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [
+    { id: 's', title: 'S', items: [
       { type: 'select', messageKey: 'sep', label: 'Separator', defaultValue: 'slash',
         options: [['12/10', 'slash'], ['Custom', 'custom']] },
       { type: 'sheet', sheetId: 'fmt', label: 'Format' }
@@ -3065,7 +3061,7 @@ test('boot(): a color swatch goes through setValue, so it fires the item\'s onCh
 });
 
 test('serialize: a sticky:false key with a plain default is omitted while it holds it', () => {
-  const SCH = { tabs: [{ sections: [{ items: [
+  const SCH = { tabs: [{ sections: [{ id: 'sec', items: [
     { type: 'select', messageKey: 'icon', options: [['None', 'none'], ['Plug', 'plug']], defaultValue: 'none',
       sticky: false },
     { type: 'select', messageKey: 'kept', options: [['None', 'none'], ['Plug', 'plug']], defaultValue: 'none' }
@@ -3080,7 +3076,7 @@ test('serialize: a sticky:false key with a plain default is omitted while it hol
 test('boot(): a hook gets its item\'s key and onChangeArgs, {} for an item without', () => {
   const ARGS_SCHEMA = {
     appName: 'X', versionLabel: 'v0',
-    tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+    tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
       { type: 'select', messageKey: 'own', label: 'Own', defaultValue: 'a', onChange: 'argsSpy',
         onChangeArgs: { slotKey: 'statusTopLeft' }, options: [['A', 'a'], ['B', 'b']] },
       { type: 'select', messageKey: 'bare', label: 'Bare', defaultValue: 'a', onChange: 'argsSpy',
@@ -3127,7 +3123,7 @@ test('boot(): picking a modal option fires the item\'s registered onChange hook 
 // `input` has already overwritten S[key] by commit time.
 const TEXT_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
-  tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+  tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
     { type: 'text', messageKey: 'limit', label: 'Limit', defaultValue: '10', onChange: 'clampLimit' },
     { type: 'text', messageKey: 'note', label: 'Note', defaultValue: '' }
   ] }] }]
@@ -3193,7 +3189,7 @@ test('boot(): committing a text item with no onChange hook keeps the typed value
 // rendered trigger's label span + aria-label, never the markup around it.
 const RELABEL_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
-  tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+  tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
     { type: 'text', messageKey: 'suffix', label: 'Suffix', defaultValue: '' },
     { type: 'text', messageKey: 'hooked', label: 'Hooked', defaultValue: '', onChange: 'acceptAll' },
     { type: 'select', messageKey: 'pick', label: 'Pick', defaultValue: 'a',
@@ -3298,7 +3294,7 @@ test('selectTriggerLabel: the stored value\'s label from the CURRENT options; nu
 });
 
 test('findShownItem: the visible item of a shared messageKey wins; any match is the fallback', () => {
-  const schema = { tabs: [{ id: 't', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', sections: [{ id: 'sec', items: [
     { type: 'select', messageKey: 'theme', label: 'Color', options: [['Dark', 'dark']], showWhen: { env: 'color' } },
     { type: 'select', messageKey: 'theme', label: 'BW', options: [['Dark', 'dark']], showWhen: { not: { env: 'color' } } }
   ] }] }] };
@@ -3308,7 +3304,7 @@ test('findShownItem: the visible item of a shared messageKey wins; any match is 
 });
 
 test('boot(): modal live-search on an optionsFrom searchSelect resolves options without throwing (regression: raw item threw)', () => {
-  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
     { type: 'searchSelect', messageKey: 'country', label: 'Country', defaultValue: 'DE', options: [['Germany','DE']] },
     { type: 'searchSelect', messageKey: 'region', label: 'Region', defaultValue: 'all',
       optionsFrom: { byKey: 'country', map: { DE: [['Whole country','all'],['Bavaria','DE-BY']] } } }
@@ -3362,8 +3358,8 @@ test('hydrate: configTheme defaults to auto when absent from the saved blob', ()
 // which tab is on screen, so it never rebuilds a tab the user is typing in.
 test('hooks: the onReady ctx reports the tab on screen, and follows a tab switch', () => {
   const schema = { tabs: [
-    { id: 'general', label: 'General', sections: [{ items: [{ type: 'toggle', messageKey: 'a', label: 'A' }] }] },
-    { id: 'weather', label: 'Weather', sections: [{ items: [{ type: 'toggle', messageKey: 'b', label: 'B' }] }] }
+    { id: 'general', label: 'General', sections: [{ id: 'sec', items: [{ type: 'toggle', messageKey: 'a', label: 'A' }] }] },
+    { id: 'weather', label: 'Weather', sections: [{ id: 'sec2', items: [{ type: 'toggle', messageKey: 'b', label: 'B' }] }] }
   ] };
   const h = bootWithCapturedListeners(schema, {});
   assert.equal(typeof h.activeTab, 'function', 'the ctx carries activeTab()');
@@ -3382,7 +3378,7 @@ test('hooks: onReady runs registered fns with ctx (render/save exposed)', () => 
 });
 
 test('serialize: hidden item is included in the blob', () => {
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'hidden', messageKey: 'onboardingDone', defaultValue: false }
   ] }] }] };
   const out = E.serialize(schema, E.hydrate(schema, {}));
@@ -3390,7 +3386,7 @@ test('serialize: hidden item is included in the blob', () => {
 });
 
 test('renderBody: button renders data-action row; hidden renders nothing', () => {
-  const schema = { versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { versionLabel: '', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'button', label: 'Run setup again', action: 'startWizard' },
     { type: 'hidden', messageKey: 'onboardingDone', defaultValue: false }
   ] }] }] };
@@ -3415,7 +3411,7 @@ const SEG_ITEM = {
 };
 
 const SEG_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T',
-  sections: [{ title: 'S', items: [SEG_ITEM] }] }] };
+  sections: [{ id: 's', title: 'S', items: [SEG_ITEM] }] }] };
 
 function segBody(S) {
   return E.renderBody(SEG_SCHEMA, 't', {
@@ -3559,7 +3555,7 @@ test('titleFrom: a collapsed section header paints the resolved value; open/plai
   assert.match(html, /class="ttl">Provider</);
 
   // A non-collapsible section ignores titleFrom entirely.
-  const PLAIN = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{
+  const PLAIN = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'provider', 
     title: 'Provider', titleFrom: { resolver: 'pickLabel' },
     items: [{ type: 'toggle', messageKey: 'x', defaultValue: false }]
   }] }] };
@@ -3670,7 +3666,7 @@ test('initialTab: a tab may claim the opening slot, order alone does not', () =>
  */
 function gridSchema(rowMeta, grid) {
   return { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'S', items: [
+    { id: 's', title: 'S', items: [
       Object.assign({ type: 'checklist', label: 'Shows on', check: 'x', writeWith: 'gridSpy',
         columns: [{ label: 'L' }, { label: 'R' }],
         options: [['Row 1', 'r1', Object.assign({ keys: ['k1', 'k2'] }, rowMeta || {})],
@@ -3790,7 +3786,7 @@ test('boot(): a tick hands the tap to its grid\'s writer, asking for the state t
 const tabLink = (tab) => '<button type="button" class="txt-link" data-goto-tab="' + tab + '">' + tab + '</button>';
 const TAB_LINK_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
   { id: 'a', label: 'A', sections: [
-    { title: 'Sa', items: [
+    { id: 'sa', title: 'Sa', items: [
       { type: 'toggle', messageKey: 'ta', label: 'On A', defaultValue: false },
       { type: 'staticText', text: 'Go to ' + tabLink('b') + ' or ' + tabLink('h') + '.' },
       { type: 'sheet', label: 'Open', sheetId: 'sh' }
@@ -3799,9 +3795,9 @@ const TAB_LINK_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
       { type: 'staticText', style: 'info', text: 'Set in ' + tabLink('b') + ' or ' + tabLink('h') + '.' }
     ] }
   ] },
-  { id: 'b', label: 'B', sections: [{ title: 'Sb', items: [{ type: 'toggle', messageKey: 'tb', label: 'On B', defaultValue: false }] }] },
+  { id: 'b', label: 'B', sections: [{ id: 'sb', title: 'Sb', items: [{ type: 'toggle', messageKey: 'tb', label: 'On B', defaultValue: false }] }] },
   { id: 'h', label: 'H', showWhen: { env: 'nope' },
-    sections: [{ title: 'Sh', items: [{ type: 'toggle', messageKey: 'th', label: 'On H', defaultValue: false }] }] }
+    sections: [{ id: 'sh', title: 'Sh', items: [{ type: 'toggle', messageKey: 'th', label: 'On H', defaultValue: false }] }] }
 ] };
 const goTo = (listener, tab) => clickMatching(listener, '[data-goto-tab]', { 'data-goto-tab': tab });
 const tapTab = (r, tab) => r.tabsListeners.click({ target: { closest: () => ({ getAttribute: () => tab }) } });
@@ -3962,7 +3958,7 @@ test('boot(): a link to a section the watch hides, or to none, changes nothing, 
 
 test('readout: label, icon and live hint, no control, no Edit, nothing serialized', () => {
   global.PConf.hintResolvers.register('readoutHint', (S) => 'Now ' + S.level);
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'toggle', messageKey: 'level', defaultValue: false },
     { type: 'readout', label: 'Quiet time', hintFrom: { resolver: 'readoutHint' } }
   ] }] }] };
@@ -4020,10 +4016,10 @@ test('boot(): an onRender hook runs first in every render, told the tab and the 
     { id: 'g', label: 'G', panes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], sections: [
       { id: 'onA', pane: 'a', items: [{ type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'x',
         options: [['X', 'x'], ['Y', 'y']] }] },
-      { pane: 'b', items: [{ type: 'segmented', messageKey: 'size', label: 'Size', defaultValue: 's',
+      { id: 'sec', pane: 'b', items: [{ type: 'segmented', messageKey: 'size', label: 'Size', defaultValue: 's',
         options: [['S', 's'], ['L', 'l']] }] }
     ] },
-    { id: 'h', label: 'H', sections: [{ items: [{ type: 'segmented', messageKey: 'other', label: 'Other',
+    { id: 'h', label: 'H', sections: [{ id: 'sec2', items: [{ type: 'segmented', messageKey: 'other', label: 'Other',
       defaultValue: 'n', options: [['N', 'n'], ['M', 'm']] }] }] }
   ] };
   // The hook moves a value for pane b and back elsewhere, as a page module would.
@@ -4048,7 +4044,7 @@ test('boot(): an onRender hook runs first in every render, told the tab and the 
 
 test('boot(): ctx.openDialog: the render hook hears the root dialog, nested ones too; its close options outlive a nested dialog', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { items: [{ type: 'select', messageKey: 'pick', label: 'Pick', defaultValue: 'x', options: [['X', 'x'], ['Y', 'y']] }] },
+    { id: 'sec', items: [{ type: 'select', messageKey: 'pick', label: 'Pick', defaultValue: 'x', options: [['X', 'x'], ['Y', 'y']] }] },
     { sheetOnly: true, sheetId: 'outer', title: 'Outer', items: [{ type: 'sheet', sheetId: 'inner', label: 'Inner' }] },
     { sheetOnly: true, sheetId: 'inner', title: 'Inner',
       items: [{ type: 'toggle', messageKey: 'b', label: 'B', defaultValue: false }] }
@@ -4092,7 +4088,7 @@ test('boot(): ctx.openDialog: the render hook hears the root dialog, nested ones
 
 test('boot(): ctx.openDialog nested opens over the dialog on screen; the render hook hears every dialog open, the root first', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { items: [{ type: 'toggle', messageKey: 'a', label: 'A', defaultValue: false }] },
+    { id: 'sec', items: [{ type: 'toggle', messageKey: 'a', label: 'A', defaultValue: false }] },
     { sheetOnly: true, sheetId: 'outer', title: 'Outer',
       items: [{ type: 'toggle', messageKey: 'b', label: 'B', defaultValue: false }] },
     { sheetOnly: true, sheetId: 'inner', title: 'Inner',
@@ -4134,7 +4130,7 @@ test('boot(): ctx.openDialog nested opens over the dialog on screen; the render 
 
 test('boot(): a dialog whose subject goes closes itself, the focus on the Undo its Delete left', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { items: [{ type: 'toggle', messageKey: 'alive', label: 'Alive', defaultValue: true }] },
+    { id: 'sec', items: [{ type: 'toggle', messageKey: 'alive', label: 'Alive', defaultValue: true }] },
     { sheetOnly: true, sheetId: 'thing', title: 'Thing', showWhen: { when: 'alive' },
       items: [{ type: 'toggle', messageKey: 'b', label: 'B', defaultValue: false }] }
   ] }] };
@@ -4178,7 +4174,7 @@ test('boot(): a dialog whose subject goes closes itself, the focus on the Undo i
 });
 
 test('boot(): Save and Revert compare the normalized settings, and Save stores them', async () => {
-  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] },
     { type: 'segmented', messageKey: 'size', label: 'Size', defaultValue: 's', options: [['S', 's'], ['L', 'l']] }
   ] }] }] };
@@ -4207,7 +4203,7 @@ test('boot(): Save and Revert compare the normalized settings, and Save stores t
 });
 
 test('boot(): Revert drops a value held for the screen with the rest', () => {
-  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] },
     { type: 'segmented', messageKey: 'size', label: 'Size', defaultValue: 's', options: [['S', 's'], ['L', 'l']] }
   ] }] }] };
@@ -4228,7 +4224,7 @@ test('boot(): Revert drops a value held for the screen with the rest', () => {
 
 test('repaintPin: the open dialog\'s pinned block drawn again in place, over the settings as they are', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
+    { id: 'sec', items: [{ type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false }] },
     { sheetOnly: true, sheetId: 'pinned', title: 'Pinned', pinBlock: 'showWord', items: [
       { type: 'text', messageKey: 'word', label: 'Word', defaultValue: 'one' }] },
     { sheetOnly: true, sheetId: 'bare', title: 'Bare', items: [

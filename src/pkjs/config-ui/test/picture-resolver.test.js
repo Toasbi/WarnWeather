@@ -18,7 +18,7 @@ require('../lib/show-when.js');
 const E = require('../lib/engine.js');
 
 const SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'Body', items: [
+  { id: 'body', title: 'Body', items: [
     { type: 'radio', messageKey: 'look', label: 'Look', defaultValue: 'b',
       hintByValue: { a: 'HINT A', b: 'HINT B' },
       optionsFrom: { resolver: 'looks' },

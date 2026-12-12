@@ -35,7 +35,7 @@ E.attentionResolvers.register('demoAttention', (S, env, args) => (S[args.message
   : null));
 
 const SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
-  { id: 'a', label: 'Alpha', sections: [{ title: 'Card', items: [
+  { id: 'a', label: 'Alpha', sections: [{ id: 'card', title: 'Card', items: [
     { type: 'select', messageKey: 'pick', label: 'Pick', defaultValue: 'ok', options: [['Ok', 'ok'], ['Bad', 'bad']],
       attentionFrom: { resolver: 'demoAttention', args: { sheet: 'fixSheet' } } },
     { type: 'staticText', style: 'info', joinPrevious: true, text: 'STATIC',
@@ -95,7 +95,7 @@ test('textFrom: one render asks a note\'s resolver once, wherever the note shows
   let asked = 0;
   E.hintResolvers.register('countedNote', () => { asked += 1; return 'Counted'; });
   const note = () => ({ type: 'staticText', joinPrevious: true, textFrom: { resolver: 'countedNote' } });
-  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 'a', label: 'A', sections: [{ title: 'Card', items: [
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 'a', label: 'A', sections: [{ id: 'card', title: 'Card', items: [
     { type: 'toggle', messageKey: 'one', label: 'One', defaultValue: false }, note(),
     { type: 'toggle', messageKey: 'two', label: 'Two', defaultValue: false }, note()] }] }] };
   const html = E.renderBody(schema, 'a', Object.assign(cxFor({}), { texts: {} }));

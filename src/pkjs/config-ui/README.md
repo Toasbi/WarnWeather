@@ -253,7 +253,7 @@ Schema
        ├─ pinBare       boolean (the pinned block draws its own cards: no card around it)
        ├─ panes         [{id, label, showWhen?, pinBlock?}] (a segmented switcher; see Panes)
        └─ sections[]
-            ├─ id           string  (unique on the page; the card a section link brings into view)
+            ├─ id           string  (every section but a sheetOnly one; unique on the page; the card a section link brings into view)
             ├─ title        string
             ├─ intro        string  (HTML — the card's info text; behind its header's '?' in the '?' mode)
             ├─ block        string  (custom-block id — rendered below the items)
@@ -459,7 +459,7 @@ Section fields:
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | The section's name, unique on the page. A tab's section marks its first card with it (`data-sec`; a `groupCard` card names each of its sections, apart by spaces), so a section link finds the card (see [Action registry](#action-registry-pconfactions)). It also keys the section's fold (`collapsible`), else its `title` does. |
+| `id` | string | The section's name, unique on the page. A tab's section marks its first card with it (`data-sec`; a `groupCard` card names each of its sections, apart by spaces), so a section link finds the card (see [Action registry](#action-registry-pconfactions)). It also keys the section's fold (`collapsible`) and its More options. A tab's section must have one: `renderBody` throws on a tab with a section without; a `sheetOnly` section needs none (its `sheetId` names it). |
 | `title` | string | Section heading |
 | `intro` | string | HTML rendered above items |
 | `style` | `'info'` \| `'error'` | The section's first card is a note card in that look (`.card.info`, `.card.error`); any other value is a plain card. |
@@ -1275,9 +1275,9 @@ var clay = new Clay(clayConfigArray, customFn, options);
 
 It would normalize a literal Clay config array (flat sections, `options:[{label,value}]`,
 `type:'input'/'radiogroup'/'heading'/'submit'`, `description`, hex color defaults) into this
-library's schema and return a `createConfig` instance. An existing Clay app could then swap the
-`require`, keep its `config.js`, and have it render. Tabs, `segmented` and blocks could be
-adopted later by migrating the schema.
+library's schema, giving each section the id it lacks, and return a `createConfig` instance. An
+existing Clay app could then swap the `require`, keep its `config.js`, and have it render. Tabs,
+`segmented` and blocks could be adopted later by migrating the schema.
 
 It would be an edge adapter over the core and can be added without touching the engine when a
 second project needs it. It is not built because WarnWeather writes the new schema directly for

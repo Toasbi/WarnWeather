@@ -1,6 +1,7 @@
 // src/pkjs/config-ui/test/section-links.test.js — a link to a section: which card it finds (a
-// tab's section marks its first card with its id, data-sec, and a groupCard card names each
-// section it shows), where the section is while the watch shows it (lib/section-links.js
+// tab's section marks its first card with its id, data-sec, a groupCard card names each section
+// it shows, and the engine draws no tab with a section without an id), where the section is while
+// the watch shows it (lib/section-links.js
 // sectionOf), and how its card comes into view (revealSection, on a stub of the tab body, the way
 // select-peek.test.js drives fitSelectPeek). The engine's boot following a link (the tab, the
 // pane, the fold) is engine.test.js's; a link tapped on the real page, config-section-links.test.js's.
@@ -35,7 +36,6 @@ const SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T',
   { id: 'late', title: 'Late', items: [{ type: 'subheader', text: 'Rows' }, toggle('d')] },
   { id: 'folds', title: 'Folds', collapsible: true, items: [toggle('e')] },
   { id: 'gone', title: 'Gone', showWhen: { env: 'nope' }, items: [toggle('f')] },
-  { title: 'No id', items: [toggle('g')] },
   { id: 'one', groupCard: 'g', items: [toggle('h')] },
   { id: 'empty', groupCard: 'g', items: [{ type: 'hidden', messageKey: 'i', defaultValue: '' }] },
   { id: 'two', groupCard: 'g', title: 'Two', items: [toggle('j')] },
@@ -55,13 +55,23 @@ test('a tab\'s section marks its first card with its id, and only that card', ()
   ], 'the group card names the sections it shows, not the one with nothing to show');
   assert.ok(body.indexOf('<div class="card"><div class="cardHdr"><span class="ttlwrap"><span class="ttl">Part two</span>') !== -1,
     'a subheader\'s card carries none');
-  assert.ok(body.indexOf('<div class="card"><div class="cardHdr"><span class="ttlwrap"><span class="ttl">No id</span>') !== -1,
-    'nor does a section without an id');
   assert.equal(body.indexOf('data-sec="gone"'), -1, 'a section the watch hides draws no card to find');
   // A folded card is marked as an open one is: its header is what a link opens.
   const shut = E.renderBody(SCHEMA, 't', cxFor(E.hydrate(SCHEMA, {}), { collapsed: { folds: true } }));
   assert.ok(shut.indexOf('<div class="card" data-sec="folds"><button class="cardHdr coll" data-coll="folds" aria-expanded="false">')
     !== -1, shut);
+});
+
+test('a tab\'s section without an id is a mistake in the schema: the engine draws no tab that has one', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [
+    { id: 't', label: 'T', sections: [{ id: 'plain', title: 'Plain', items: [toggle('a')] },
+      { title: 'No id', items: [toggle('b')] }] },
+    { id: 'u', label: 'U', sections: [{ id: 'fine', title: 'Fine', items: [toggle('c')] },
+      { sheetOnly: true, sheetId: 'dlg', title: 'Dialog', items: [toggle('d')] }] }
+  ] };
+  const cx = cxFor(E.hydrate(schema, {}));
+  assert.throws(() => E.renderBody(schema, 't', cx), /^Error: A section of the t tab has no id$/);
+  assert.ok(E.renderBody(schema, 'u', cx).indexOf('data-sec="fine"') !== -1, 'another tab draws, its dialog without one');
 });
 
 test('a dialog\'s cards are no link\'s target', () => {
