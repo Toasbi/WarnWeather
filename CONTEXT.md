@@ -198,6 +198,22 @@ option leaves its default. The scale option is the only one that also touches th
 message: on a known emery, `TEMP_MIN`/`TEMP_MAX` carry the scale's ends instead of the air's.
 _Avoid_: a new message key per graph option.
 
+**Saved preset**:
+A named snapshot of how the watch looks, which the settings page saves, applies, copies as text
+and adds from text: the Watchface tab's Presets card, on a dev build only for now
+(`src/pkjs/page/settings/presets-page.js`; its shape and its text, a header line and JSON,
+`src/pkjs/settings/domain/presets.js`). It holds the settings of the Watchface, Status bars and
+Graphs tabs and of the bars' On demand items that are off their default (`presets-page.js`
+lookKeys, the one place that says which), and never a private setting
+(`src/pkjs/settings/domain/private-settings.js`: the API keys, the location, the user's own words,
+another app's data). Apply sets what it holds, puts the look it left out back to its default and
+leaves the rest of the page; a watch other than the one it was saved on takes only the settings
+both have. The phone keeps the presets apart from the settings (`settingsPresets`,
+`src/pkjs/settings/adapter/presets-store.js`), so they never reach the watch, the Clay bundle, the
+logs or telemetry. `scripts/load-preset.js` loads a preset's text for a developer (DEV.md).
+_Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset); export, for its text
+(the card's Copy).
+
 ## Channel
 
 **Half-duplex channel**:
