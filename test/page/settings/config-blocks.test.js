@@ -1132,9 +1132,13 @@ test('forecastPreview: the night tint re-shades the filled area in both polariti
   // pick; it now re-shades off NIGHT_AREA_LIGHT_BASE like dark does.
   const dark = FC.forecastPreview(GC_BASE, { color: true });
   assert.ok(dark.indexOf('<clipPath id="nightclip">') >= 0, 'the night band becomes a clip');
-  assert.ok(/<path d="([^"]+)" fill="#555500" clip-path="url\(#nightclip\)"><\/path><path d="\1" fill="url\(#nha\)" clip-path="url\(#nightclip\)"><\/path>/.test(dark),
-    "the area is re-drawn in wind's built-in night base, solid, its hatch over it, clipped to the night hours");
-  assert.ok(/<pattern id="nha"[^>]*>[\s\S]*?stroke="#AAAA00"/.test(dark), "the hatch in wind's own night hatch colour (Limerick)");
+  assert.ok(/<path d="[^"]+" fill="#555500" clip-path="url\(#nightclip\)"><\/path>/.test(dark),
+    "the area is re-drawn in wind's built-in night base, solid, clipped to the night hours");
+  // The watch's underlay covers the night hatch inside the fill and draws none of its own
+  // (the owner, 2026-12-12: the darker fill already shows the night).
+  assert.equal(dark.indexOf('id="nha"'), -1, 'no hatch pattern for the night area');
+  assert.equal(dark.indexOf('url(#nha)'), -1, 'and no hatch over the night base');
+  assert.equal(dark.indexOf('#AAAA00'), -1, "wind's night hatch colour (Limerick) is drawn nowhere");
   assert.ok(/fill="#555500"><\/path>/.test(dark), 'the day fill is still there underneath');
   const darkTuned = FC.forecastPreview(Object.assign({}, GC_BASE, { gcWindNightDark: '#0000AA' }), { color: true });
   assert.ok(/fill="#0000AA" clip-path="url\(#nightclip\)"/.test(darkTuned), 'a tuned tint paints verbatim');
@@ -1320,6 +1324,38 @@ test('forecastPreview: bw rain bars draw above (after) the dithered metric-area 
   assert.ok(fillIdx >= 0, 'the dithered metric-area fill is present');
   assert.ok(barIdx >= 0, 'an outlined rain bar is present');
   assert.ok(fillIdx < barIdx, 'the dithered area fill is drawn before the bars, so bars paint over it (watch z-order: AREA then BARS)');
+});
+
+// forecast_layer.c line_behind: the Main metric drawn as a line (Line or Bold) without its area
+// fill draws before the rain bars, so the bars read over it (the owner, 2026-12-12: "the
+// precipitation metric, if its not the area fill, always behind the rain bars"). Over its fill,
+// or drawn as marks (which sit in the bars' own columns), it draws over the bars, and the third
+// metric's marks ride over the bars in every case.
+test('forecastPreview: the Main metric\'s line without its fill draws behind the rain bars', () => {
+  const base = { barSource: 'rain', rainBarColor: 'multicolor', windScale: 'mid', dayNightShading: false,
+    secondaryLine: 'wind', thirdLine: 'uv', secondaryLineFill: false, gcWindLineDark: '#5500AA' };
+  const order = (over) => {
+    const svg = FC.forecastPreview(Object.assign({}, base, over), { color: true });
+    const at = (re) => { const m = re.exec(svg); return m ? m.index : -1; };
+    const o = {
+      bar: at(/<rect [^>]*width="9" height="[^"]*" fill="#AAAAAA">/),
+      line: at(/<path d="M[^"]*" fill="none" stroke="#5500AA"/),
+      marks: at(/<rect [^>]*width="9" height="4" fill="#5500AA">/),
+      third: at(/<rect [^>]*width="9" height="4" fill="#FF00FF">/)
+    };
+    assert.ok(o.bar >= 0 && o.third >= 0, 'the rain bars and the third metric\'s dots draw');
+    return o;
+  };
+  const line = order({});
+  assert.ok(line.line >= 0 && line.line < line.bar, 'a Line draws before the bars');
+  assert.ok(line.bar < line.third, 'the third metric\'s dots after them');
+  const bold = order({ secondaryLineStyle: 'bold' });
+  assert.ok(bold.line >= 0 && bold.line < bold.bar, 'so does a Bold line');
+  const filled = order({ secondaryLineFill: true });
+  assert.ok(filled.bar < filled.line, 'over its fill, the line draws after the bars');
+  const dots = order({ secondaryLineStyle: 'dots' });
+  assert.ok(dots.bar < dots.marks, 'drawn as dots, the Main metric draws after the bars');
+  assert.ok(dots.marks < dots.third, 'and before the third metric, as a line does');
 });
 
 test('radarPreview: radarColor=Solid in the light theme uses DarkGray, not black', () => {

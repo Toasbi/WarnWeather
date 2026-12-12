@@ -46,11 +46,13 @@
 // (line-style.js resolveNightColors) and reaches the watch as the NIGHT_COLORS
 // blob (layout in persist.h), read into s_night_ink below. Left on Auto the
 // phone sends exactly what this file used to hardcode, so the render is
-// unchanged. The B&W arms still live here, in the theme_pick() calls at the two
-// call sites: B&W has no range, so the night-area path draws the theme fg over
-// the LightGray fill (has_underlay gated to colour), and the day line keeps
-// its polarity swap (bw-dark LightGray; bw-light DarkGray — a LightGray line
-// reads too faint against a white bw-light background).
+// unchanged. The B&W arms still live here, in the theme_pick() calls at the
+// call sites: B&W has no range, so the full-height hatch draws the theme fg over
+// the LightGray fill too (the area's re-shade is colour only), and the day line
+// keeps its polarity swap (bw-dark LightGray; bw-light DarkGray — a LightGray
+// line reads too faint against a white bw-light background). The area's hatch
+// colour is no longer drawn: a colour theme re-shades the filled area with its
+// underlay alone, over the full-height hatch.
 #define FORECAST_TREND_FULL_SCALE 250  // uint8 wire range (PKJS sends 0..250)
 
 // Named indices into the NIGHT_COLORS blob the phone resolved (canonical layout
@@ -63,11 +65,11 @@ enum night_ink {
     NIGHT_INK_HATCH = 0,      // full-height night hatch
     NIGHT_INK_DAY_LINE,       // the line at midnight
     NIGHT_INK_AREA_BASE,      // filled area's night underlay
-    NIGHT_INK_AREA_HATCH      // filled area's night hatch
+    NIGHT_INK_AREA_HATCH      // filled area's night hatch: sent, no longer drawn
 };
 
 // B&W builds never read the blob — theme_pick() is the macro `(bw_arm)` there
-// (theme.h) and has_underlay is false — so both the load and the store compile
+// (theme.h) and the area's re-shade is colour only — so both the load and the store compile
 // out entirely and NIGHT_C() expands to a constant that is never evaluated. That
 // is what keeps this feature free on aplite.
 #if defined(PBL_COLOR)
@@ -1179,27 +1181,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .fill_color = second->line.fill_color } };
         chart_layer(fr, l);
     }
-    // night_under re-shades the filled area, so it needs the AREA layer's
-    // exported contour and only runs when the fill is present. Both polarities
-    // re-shade: light used to skip this entirely, because the built-in pairs
-    // were tuned for dark grounds and re-shading a light fill with them muddied
-    // it. line-style.js now carries a light arm of NIGHT_AREA_COLORS tuned on
-    // hardware, so the reason for the skip is gone and light paints like dark.
-    // bw themes were never skipped (their fg hatch dots below the contour are
-    // B&W's night texture; the underlay is color-only anyway).
-    if (night_on && fill_on) {
-        *l = (ChartLayer){ CHART_LAYER_HATCH, .from_top = second_top, .hatch = {
-            .bands = under_bands, .num_bands = num_night_bands,
-            .hatch_color    = theme_pick(NIGHT_C(NIGHT_INK_AREA_HATCH), theme_fg()),
-            .spacing        = night_hatch_spacing,
-            .underlay_color = NIGHT_C(NIGHT_INK_AREA_BASE),
-            .has_underlay   = !theme_is_bw(),
-            .contour        = area_pts,
-            .contour_count  = FROM_NOW_N(ds->num_entries) + FORECAST_NIGHT_PAST_LAST } };
-        chart_layer(fr, l);
-    }
-    // night_over is the full-height day/night hatch, then the day line over it, behind the
-    // bars and lines — independent of line/bars.
+    // night_over is the full-height night hatch, independent of line/bars: over the fill, then
+    // re-shaded where the fill is (night_under, below).
     if (night_on) {
         *l = (ChartLayer){ CHART_LAYER_HATCH, .hatch = {
             .bands = night_bands, .num_bands = num_night_bands,
@@ -1214,6 +1197,25 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 #endif
             .contour        = NULL } };
         chart_layer(&cr, l);
+    }
+    // night_under re-shades the filled area over that hatch, so it needs the AREA layer's
+    // exported contour and only runs when the fill is present. A colour theme lays the darker
+    // underlay alone over the night hours, which covers the hatch there: the filled area shows
+    // the night by its colour, and the hatch runs on above it (the owner, 2026-12-12: "the
+    // hatch fill already has a different color and indicates the night"). Both polarities
+    // re-shade (line-style.js carries a light arm of NIGHT_AREA_COLORS tuned on hardware). A
+    // black-and-white theme has no underlay and keeps night_over's hatch in the fill, its
+    // night texture there, so B&W hardware compiles this out (theme_is_bw() is true there).
+    if (night_on && fill_on && !theme_is_bw()) {
+        *l = (ChartLayer){ CHART_LAYER_HATCH, .from_top = second_top, .hatch = {
+            .bands = under_bands, .num_bands = num_night_bands,
+            .underlay_color = NIGHT_C(NIGHT_INK_AREA_BASE),
+            .contour        = area_pts,
+            .contour_count  = FROM_NOW_N(ds->num_entries) + FORECAST_NIGHT_PAST_LAST } };
+        chart_layer(fr, l);
+    }
+    // Then the day line over the night shading, behind the bars and lines.
+    if (night_on) {
         day_lines_draw(&cr, ds);
     }
 #if defined(PBL_PLATFORM_EMERY)
@@ -1224,6 +1226,17 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
     }
 #endif
+    // The Main metric's line without a fill draws behind the rain bars, so the bars read over
+    // it and it shows between them (the owner, 2026-12-12: "the precipitation metric, if its
+    // not the area fill, always behind the rain bars"). Its marks (dots, x) stay over the bars,
+    // as every metric's marks do: they sit in the bars' own columns and would vanish behind
+    // them. aplite's Main metric is always a line (series.h series_style_pick).
+    const bool line_behind = line_on && !fill_on
+        && series_style_pick(second->line, CHART_LINE_SOLID) == CHART_LINE_SOLID;
+    if (line_behind) {
+        draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
+                         LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
+    }
     if (bars_on) {
         // "Bars from: Top" rides the bar palette (palette.h palette_from_top); the
         // scaled copy's stop 0 is negative too, and the renderer clamps it.
@@ -1234,21 +1247,17 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .stops = scaled_bar_stops, .num_stops = bar_num_stops } };
         chart_layer(fr, l);
     }
-    // Mark lines (second + third metric): bar-aligned marks whose styles are
-    // user-selectable off the LINE_STYLES blob on capable platforms. The loop
-    // over [SERIES_THIRD, SERIES_BARS) is the platform-correct set straight
-    // from the enum — {THIRD} on aplite, {THIRD, FOURTH} elsewhere. Z-order
-    // vs. the main-metric line depends on the fill: with an opaque area fill
-    // the marks ride ABOVE the line so the fill can't hide them; with no fill
-    // (a thin stroke) they sit BELOW so the main line stays the dominant
-    // series. Per-metric color on color watches; white on B&W, where the mark
-    // shape (not color) distinguishes them from the main-metric line. So the Main
-    // metric's line draws before the marks with a fill (fill_on implies line_on), after
-    // them without. Over a fill too, the line computes its vertices by the AREA layer's
-    // own mapping, so it rides the fill's contour; only its zero vertex differs, held on
-    // the plot's first row when it hangs (chart_flip_vertex_y) where the fill's zero
-    // stretch stays on the zero row.
-    if (fill_on) {
+    // Over the bars: the Main metric's line over its fill, or its marks, then the mark lines
+    // (third metric on), bar-aligned marks whose styles are user-selectable off the
+    // LINE_STYLES blob on capable platforms. The loop over [SERIES_THIRD, SERIES_BARS) is the
+    // platform-correct set straight from the enum — {THIRD} on aplite, {THIRD, FOURTH}
+    // elsewhere. The marks ride above the Main metric, so neither its opaque fill nor its line
+    // can hide them. Per-metric color on color watches; white on B&W, where the mark shape
+    // (not color) distinguishes them from the main-metric line. Over a fill (fill_on implies
+    // line_on), the line computes its vertices by the AREA layer's own mapping, so it rides
+    // the fill's contour; only its zero vertex differs, held on the plot's first row when it
+    // hangs (chart_flip_vertex_y) where the fill's zero stretch stays on the zero row.
+    if (line_on && !line_behind) {
         draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
                          LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
     }
@@ -1257,10 +1266,6 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             draw_metric_line(fr, &ds->series[sid], FROM_NOW_N(ds->num_entries),
                              LINE_HI(ds->series[sid].line.inset_y), CHART_LINE_DOTS);
         }
-    }
-    if (line_on && !fill_on) {
-        draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
-                         LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
     }
 
 #if defined(PBL_PLATFORM_EMERY)

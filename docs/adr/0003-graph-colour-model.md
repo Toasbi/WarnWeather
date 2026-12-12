@@ -90,8 +90,8 @@ or a metric picker. Closing it means own-key guards in all three lookups.
 
 ## 4. The night tint cascades at resolve time
 
-The watch paints the night band opaquely over the filled area (`chart.c`'s `has_underlay` loop
-strokes from the curve down to the axis), so the tint replaces the day fill for the night hours
+The watch paints the night band opaquely over the filled area (`chart.c`'s contour arm fills
+from the curve down to the axis), so the tint replaces the day fill for the night hours
 instead of shading it. A tint left on its built-in while the fill moved would paint over a
 colour the user chose with one they never chose.
 
@@ -244,6 +244,9 @@ weather send. One array tuple is also the cheap shape: four scalar tuples would 
 
 Bytes `[4..7]` are byte-for-byte the watch's `NIGHT_COLORS` persist blob (`persist.h`,
 `NIGHT_COLOR_BYTES = 4`); `app_message.c` stores the tail straight through with no repacking.
+Since December 2026 the watch no longer draws `[7]`: inside the filled area the night shows by
+the area base alone, which covers the night hatch there (the owner's call). The byte still
+rides, so the layout stays put.
 
 Growing the tuple: `LINE_STYLE_BYTES` is a minimum length. Append a new block with its own
 `length >= offset + size` check; widening the minimum would start rejecting shorter tuples.
@@ -258,9 +261,9 @@ layout.
 ### No B&W arm in the night tail
 
 Every one of these bytes reaches the render through `theme_pick(colour_arm, bw_arm)`, and the
-underlay through `has_underlay = !theme_is_bw()`. A B&W watch or a bw/bw-light theme discards all
-four and paints `theme_fg()` over a LightGray underlay from its own constants. A "B&W-honest" set
-would be bytes no watch reads.
+underlay only on a colour theme (`forecast_layer.c`'s night re-shade, gated on `!theme_is_bw()`).
+A B&W watch or a bw/bw-light theme discards all four and paints `theme_fg()` over a LightGray
+fill from its own constants. A "B&W-honest" set would be bytes no watch reads.
 
 Accepted consequence: on a bw theme these bytes carry whatever the user picked for that
 polarity. That is expected: they describe colours this render mode ignores.

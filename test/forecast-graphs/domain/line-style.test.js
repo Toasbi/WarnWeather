@@ -149,7 +149,7 @@ test('a night-fill tint moved off the built-in derives its hatch one Pebble step
 
 // --- The fill -> night-tint cascade ------------------------------------------
 //
-// The night band is painted OPAQUELY (chart.c's has_underlay loop strokes the underlay
+// The night band is painted OPAQUELY (chart.c's contour arm fills the underlay
 // from the curve down to the axis), so the night tint REPLACES the day fill inside the
 // night hours rather than tinting it. A tint left on the metric's built-in while the fill
 // has been moved would therefore paint over a colour the user chose with one they never

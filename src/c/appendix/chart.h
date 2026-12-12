@@ -221,7 +221,9 @@ typedef struct {
 
 typedef struct {
     const ChartBand *bands;
-    const GPoint    *contour;            // NULL => full-height bands; else per-column top y
+    const GPoint    *contour;            // NULL => full-height hatch bands; else (colour
+                                         // builds only) the underlay alone, per column from
+                                         // the zero row to the contour's y
     uint16_t         contour_count;
     uint16_t         spacing;            // hatch stride
 #if defined(WW_LINE_STYLE)
@@ -233,8 +235,7 @@ typedef struct {
 #endif
     uint8_t          num_bands;
     GColor           hatch_color;
-    GColor           underlay_color;     // per-column solid fill before hatch (area re-shade)
-    bool             has_underlay;
+    GColor           underlay_color;     // contour bands only: their solid fill
 } ChartHatchLayer;
 
 #if defined(WW_LINE_STYLE)

@@ -516,8 +516,8 @@ test('a Light night-fill pick paints on the light polarity too', () => {
 
 // The three LINE bytes are painted on every render mode, so a B&W render must resolve
 // them through the B&W arms. The four NIGHT bytes are not: every night colour reaches
-// the render through theme_pick(colour_arm, bw_arm) and the underlay through
-// has_underlay = !theme_is_bw() (forecast_layer.c), so a bw theme discards all of them
+// the render through theme_pick(colour_arm, bw_arm) and the underlay only on a colour
+// theme (forecast_layer.c night_under, !theme_is_bw()), so a bw theme discards all of them
 // and paints theme_fg() over LightGray from its own constants. They are therefore left
 // unpinned here — deliberately, since pinning them was bytes of ceremony no watch
 // ever read — and simply carry the polarity's picks.
