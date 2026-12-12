@@ -446,10 +446,12 @@ static void load_dataset(ForecastDataset *ds) {
 /**
  * Draw one metric line into chart `cr`, through the forecast's scratch layer: the Main
  * metric's line or a bar-aligned mark line (SERIES_THIRD..SERIES_FIFTH), the one place
- * their layer literal exists, before or after the marks as the fill decides. `frozen` is
- * the style where the line has no selectable one (series_style_pick, series.h): aplite's
- * mark line (only SERIES_THIRD is reachable there) draws DOTS, its Main metric SOLID.
- * `hi` is the line's full scale, LINE_HI: its rows on the temperature axis, else 250.
+ * their layer literal exists. Without its fill the Main metric's line draws behind the
+ * rain bars; over its fill, and as marks, it draws over them, as the mark lines always do
+ * (forecast_update_proc's line_behind). `frozen` is the style where the line has no
+ * selectable one (series_style_pick, series.h): aplite's mark line (only SERIES_THIRD is
+ * reachable there) draws DOTS, its Main metric SOLID. `hi` is the line's full scale,
+ * LINE_HI: its rows on the temperature axis, else 250.
  */
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the steps of a days graph before now (forecast_days.h forecast_days_past), set by each
