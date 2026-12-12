@@ -37,6 +37,7 @@ var v124 = require('./v1_24.js');
 var alertDefaults = require('./alert-defaults.js');
 var screens = require('./screens.js');
 var bold = require('./bold.js');
+var precipColors = require('./precip-colors.js');
 
 module.exports = [
     // 1.20.0. Marks on every boot that finds it unset, fresh installs included (see the
@@ -185,5 +186,13 @@ module.exports = [
     // for a send (see clay-migrations.js on the scheduler). Reset-safe: the blob a reset seeds
     // holds none of the old settings, and the page no longer saves them.
     { key: KEYS.BOLD_ALL_VALUES_MIGRATION_KEY, markOn: 'now', markOnReset: true,
-      run: bold.migrateToBoldAllValues }
+      run: bold.migrateToBoldAllValues },
+    // 3.7.0: Chance of rain's dark colours re-tuned (the owner, 12 Dec: "everybody"). Each of the
+    // three still on its old built-in takes the new one, in the flat keys and in every graph; a
+    // colour the user picked stays. After the carried-tint release, as the light re-tune is, and
+    // for its reason: a carried old fill would strand its night cell as a pick. Always a send,
+    // marked on the ACK (light-theme.js's header). Reset-safe: the next blob is seeded with the
+    // new colours, so an old one the page saves before the next boot is a pick.
+    { key: KEYS.DARK_PRECIP_COLORS_MIGRATION_KEY, markOn: 'ack', markOnReset: true,
+      run: precipColors.migrateDarkPrecipColors }
 ];

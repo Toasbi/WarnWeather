@@ -72,6 +72,9 @@ module.exports = {
     // 3.5.0 too: Bold is one setting, Bold values; the Bold rows' own settings go
     // (settings/domain/migrations/bold.js migrateToBoldAllValues).
     BOLD_ALL_VALUES_MIGRATION_KEY: 'v3.5.0_bold_all_values_migration',
+    // 3.7.0: Chance of rain's dark colours, each one still on its old built-in onto the new one
+    // (settings/domain/migrations/precip-colors.js migrateDarkPrecipColors).
+    DARK_PRECIP_COLORS_MIGRATION_KEY: 'v3.7.0_dark_precip_colors_migration',
     FETCH_ATTEMPT_KEY: 'weather_fetch_attempt',
     LAST_FETCH_SUCCESS_KEY: 'lastFetchSuccess',
     LAST_FETCH_ATTEMPT_KEY: 'lastFetchAttempt',

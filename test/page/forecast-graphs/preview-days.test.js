@@ -87,14 +87,24 @@ test('5 days: a rain bar 2 px wide each 5 px step, past its tick and pad, from t
   const svg = draw({}, { bare: true, axisY: 100, bleed: false, watch: WATCH });
   const plain = draw({ barSource: 'off' }, { bare: true, axisY: 100, bleed: false, watch: WATCH });
   const had = new Set(plain.match(/<rect [^>]*><\/rect>/g));
-  const bars = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r));
+  const added = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r));
+  // Over the fill, each multicoloured bar's gap: a strip of the background a pixel each side of it.
+  const strips = added.filter((r) => /fill="#000000"/.test(r));
+  const bars = added.filter((r) => !/fill="#000000"/.test(r));
   assert.ok(bars.length > 0, 'premise: the rainy steps\' bars');
   const s = days.span(5, 41, 200);
+  const xs = new Set();
   bars.forEach((r) => {
     const x = Number(/ x="([\d.]+)"/.exec(r)[1]);
     assert.equal(Number(/width="([\d.]+)"/.exec(r)[1]), s.bar);
     const i = (x - s.tickW - s.pad) / s.pitch;
     assert.ok(Number.isInteger(i) && i >= 5 && i < 40, 'step ' + i + ': a bar on a step after the past');
+    xs.add(x);
+  });
+  assert.equal(strips.length, xs.size, 'a gap a bar');
+  strips.forEach((r) => {
+    assert.ok(xs.has(Number(/ x="([\d.]+)"/.exec(r)[1]) + 1), 'from a pixel left of its bar');
+    assert.equal(Number(/width="([\d.]+)"/.exec(r)[1]), s.bar + 2, 'to a pixel right of it');
   });
 });
 
@@ -106,8 +116,11 @@ test('every tick and every midnight line stands in the middle column of its gap,
     const plain = draw({ forecastHours: hours, dayNightShading: true, barSource: 'off' },
       { bare: true, axisY: 100, bleed: false, watch: WATCH });
     const had = new Set(plain.match(/<rect [^>]*><\/rect>/g));
-    const bars = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r))
-      .map((r) => [Number(/ x="([\d.]+)"/.exec(r)[1]), Number(/width="([\d.]+)"/.exec(r)[1])]);
+    const added = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r));
+    const xw = (r) => [Number(/ x="([\d.]+)"/.exec(r)[1]), Number(/width="([\d.]+)"/.exec(r)[1])];
+    // The gaps over the fill (the background's), which fill the pads beside the bars.
+    const strips = added.filter((r) => /fill="#000000"/.test(r)).map(xw);
+    const bars = added.filter((r) => !/fill="#000000"/.test(r)).map(xw);
     assert.ok(bars.length > 0, d + ' days: premise, the bars');
     const t = ticks(svg, 100).map((k) => k[0]);
     const midnights = [...svg.matchAll(/<line x1="([\d.]+)" y1="0" x2="\1" y2="[\d.]+" stroke="[^"]+" stroke-width="0.7">/g)]
@@ -117,6 +130,7 @@ test('every tick and every midnight line stands in the middle column of its gap,
     t.concat(midnights).forEach((x) => {
       assert.equal(x % s.pitch, 0, d + ' days: ' + x + ' on a step\'s tick column');
       bars.forEach(([bx, w]) => assert.ok(bx > x + 1 || bx + w < x, d + ' days: ' + x + ' a pad clear of the bars'));
+      strips.forEach(([sx, w]) => assert.ok(sx > x || sx + w <= x, d + ' days: ' + x + ' clear of the gaps too'));
     });
     bars.forEach(([bx, w]) => {
       assert.equal(w, s.bar);

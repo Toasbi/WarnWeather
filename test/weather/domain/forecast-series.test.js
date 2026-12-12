@@ -64,8 +64,8 @@ test('secondary precip: line + fill + fill color, plus rain bars', () => {
   const out = buildForecastSeries(RAW, { secondaryLine: 'precip_prob', thirdLine: 'off', secondaryLineFill: true, barSource: 'rain' });
   assert.deepEqual(out.SECONDARY_LINE_TREND_UINT8, [0, 125, 250]); // %*10 → permille → byte
   assert.equal(out.fillOn, true);
-  assert.equal(out.secondaryColor, 0x55AAFF);      // GColorPictonBlue
-  assert.equal(out.fillColor, 0x0055AA); // GColorCobaltBlue
+  assert.equal(out.secondaryColor, 0x00FFFF);      // GColorCyan
+  assert.equal(out.fillColor, 0x0000AA); // GColorDukeBlue
   assert.deepEqual(out.BAR_TREND_UINT8, [0, 85, 140]);   // rainPermille(0,5,20) → byte
 });
 
@@ -79,7 +79,7 @@ test('secondary wind: km/h scaled to ceiling, now fillable, yellow line + army-g
 
 test('per-metric fill colours on a colour watch', () => {
   const base = { thirdLine: 'off', windScale: 'mid', secondaryLineFill: true, barSource: 'off' };
-  assert.equal(buildForecastSeries(RAW, Object.assign({ secondaryLine: 'precip_prob' }, base)).fillColor, 0x0055AA); // CobaltBlue
+  assert.equal(buildForecastSeries(RAW, Object.assign({ secondaryLine: 'precip_prob' }, base)).fillColor, 0x0000AA); // DukeBlue
   assert.equal(buildForecastSeries(RAW, Object.assign({ secondaryLine: 'wind' }, base)).fillColor, 0x555500);        // ArmyGreen
   assert.equal(buildForecastSeries(RAW, Object.assign({ secondaryLine: 'uv' }, base)).fillColor, 0xAA00AA);          // Purple
   assert.equal(buildForecastSeries(RAW, Object.assign({ secondaryLine: 'gust' }, base)).fillColor, 0x555555);        // DarkGray

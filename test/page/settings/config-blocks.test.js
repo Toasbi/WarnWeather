@@ -245,7 +245,7 @@ test('forecastPreview: feels-like draws no area fill even with secondaryLineFill
   // assertion above is about feels and not about the fixture being fill-less.
   const precip = FC.forecastPreview(
     Object.assign({}, CURVE_BASE, { secondaryLine: 'precip_prob', secondaryLineFill: true }), { color: true });
-  assert.ok(/<path d="[^"]+" fill="#0055AA"><\/path>/.test(precip), 'precip still fills');
+  assert.ok(/<path d="[^"]+" fill="#0000AA"><\/path>/.test(precip), 'precip still fills');
 });
 
 test('forecastMetricFill hook clears the stored fill when feels-like is picked', () => {
@@ -957,15 +957,15 @@ test('the rain alert icon is the rain cloud in the theme\'s foreground, whatever
   });
 });
 
-test('precip secondary line draws the cobalt fill on color and a dither on B&W', () => {
+test('precip secondary line draws the Duke blue fill on color and a dither on B&W', () => {
   const base = { barSource: 'off', secondaryLine: 'precip_prob', secondaryLineFill: true, windScale: 'mid', dayNightShading: false };
   const color = FC.forecastPreview(base, { color: true });
-  assert.ok(/<path d="[^"]+" fill="#0055AA"><\/path>/.test(color),
-    'color: the cobalt precip fill, solid as the watch paints it (no alpha on its display)');
+  assert.ok(/<path d="[^"]+" fill="#0000AA"><\/path>/.test(color),
+    'color: the Duke blue precip fill, solid as the watch paints it (no alpha on its display)');
   assert.equal(color.indexOf('fill-opacity'), -1, 'never a translucent stand-in');
   const bw = FC.forecastPreview(base, { color: false });
   assert.ok(bw.indexOf('fill="url(#fillhatch)"') >= 0, 'B&W: precip fill uses the dither stipple pattern');
-  assert.equal(bw.indexOf('fill="#0055AA"'), -1, 'B&W: no solid cobalt fill');
+  assert.equal(bw.indexOf('fill="#0000AA"'), -1, 'B&W: no solid Duke blue fill');
 });
 
 test('area fill works for every main metric, in its palette fill color', () => {
@@ -994,7 +994,7 @@ test('precip line + fill take their light-theme variants', () => {
   const base = { barSource: 'off', windScale: 'mid', dayNightShading: false, secondaryLine: 'precip_prob', theme: 'light' };
   const line = FC.forecastPreview(base, { color: true });
   assert.ok(line.indexOf('stroke="#0000AA"') >= 0, 'precip light line = DukeBlue');
-  assert.equal(line.indexOf('stroke="#55AAFF"'), -1, 'not the dark-theme PictonBlue line');
+  assert.equal(line.indexOf('stroke="#00FFFF"'), -1, 'not the dark-theme Cyan line');
   const filled = FC.forecastPreview(Object.assign({}, base, { secondaryLineFill: true }), { color: true });
   assert.ok(filled.indexOf('fill="#55FFFF"') >= 0, 'precip light fill = ElectricBlue');
   assert.equal(filled.indexOf('fill="#AAFFFF"'), -1, 'not the pre-fix Celeste fill');
@@ -1356,6 +1356,70 @@ test('forecastPreview: the Main metric\'s line without its fill draws behind the
   const dots = order({ secondaryLineStyle: 'dots' });
   assert.ok(dots.bar < dots.marks, 'drawn as dots, the Main metric draws after the bars');
   assert.ok(dots.marks < dots.third, 'and before the third metric, as a line does');
+});
+
+// The owner, 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black (the theme
+// background)". Over the Main metric's fill on the dark colour theme, the watch draws each
+// multicoloured bar's halo side columns alone (chart.c, ChartBarsLayer gaps): a pixel of the
+// background on each side, as tall as the bar, under its tier bands. Every other look keeps what
+// it drew: the light colour theme its outline, black and white its silhouette, Solid bars and
+// bars without a fill no gap.
+test('forecastPreview: over a fill, the dark theme\'s multicoloured rain bars cut a 1 px gap on each side and past their free end', () => {
+  const base = { barSource: 'rain', rainBarColor: 'multicolor', windScale: 'mid', dayNightShading: true,
+    secondaryLine: 'precip_prob', thirdLine: 'off', secondaryLineFill: true };
+  const RECT = /<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" fill="([^"]+)"><\/rect>/g;
+  // Each gap strip (the background, a bar's width and a watch pixel each side: here 1 unit)
+  // with the tier bands drawn right after it in its bar's columns: their top and their foot.
+  const bars = (over, env) => {
+    const svg = FC.forecastPreview(Object.assign({}, base, over), env || { color: true });
+    const rects = [];
+    let m;
+    while ((m = RECT.exec(svg))) {
+      rects.push({ x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4]), fill: m[5] });
+    }
+    const out = [];
+    rects.forEach((r, i) => {
+      if (r.fill !== '#000000' || r.w !== 11) return;
+      const bands = [];
+      for (let k = i + 1; k < rects.length && rects[k].w === 9 && Math.abs(rects[k].x - (r.x + 1)) < 1e-9; k += 1) {
+        bands.push(rects[k]);
+      }
+      out.push({ strip: r, bands,
+        top: Math.min.apply(null, bands.map((b) => b.y)),
+        foot: Math.max.apply(null, bands.map((b) => b.y + b.h)) });
+    });
+    return out;
+  };
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const standing = bars({});
+  assert.ok(standing.length > 3, 'sanity: the bars draw');
+  standing.forEach((b) => {
+    assert.ok(b.bands.length > 0 && b.bands[0].fill === '#AAAAAA', 'the bar\'s tier bands over its strip');
+    assert.ok(near(b.strip.y, b.top - 1), 'a watch pixel over its top (' + b.strip.y + ' vs ' + b.top + ')');
+    assert.ok(b.strip.y + b.strip.h >= b.foot && b.strip.y + b.strip.h <= b.foot + 0.5 + 1e-9, 'down to its foot');
+  });
+  // Bars from: Top hangs them, so the free end, and the gap past it, is at the bottom.
+  const hanging = bars({ rainBarFrom: 'top' });
+  assert.equal(hanging.length, standing.length, 'sanity: the hanging bars draw');
+  hanging.forEach((b) => {
+    assert.ok(b.strip.y <= b.top && b.strip.y > b.top - 1, 'from the anchored top');
+    assert.ok(near(b.strip.y + b.strip.h, b.foot + 1), 'a watch pixel past its free end, at the bottom');
+  });
+  // A rect a bar's width and 2 more: the gap strip, which no other part of the graph draws.
+  const STRIP = /<rect [^>]*width="11" [^>]*><\/rect>/g;
+  assert.equal(FC.forecastPreview(base, { color: true }).match(STRIP).length, standing.length, 'one strip a bar');
+  const noGap = (what, over, env, drawn) => {
+    const svg = FC.forecastPreview(Object.assign({}, base, over), env || { color: true });
+    assert.ok(drawn.test(svg), 'sanity: ' + what + ', the bars draw');
+    assert.equal(svg.match(STRIP), null, what + ': no gap beside the bars');
+  };
+  const BANDS = /width="9" height="[^"]+" fill="#AAAAAA"/;
+  const OUTLINED = /<path d="M[^"]+" fill="#[0-9A-F]{6}" stroke="#[0-9A-F]{6}" stroke-width="1"><\/path>/;
+  noGap('without the fill', { secondaryLineFill: false }, null, BANDS);
+  noGap('in the light theme', { theme: 'light' }, null, BANDS);
+  noGap('with Solid bars', { rainBarColor: 'white' }, null, /width="9" height="[^"]+" fill="#FFFFFF"/);
+  noGap('in the black and white theme', { theme: 'bw' }, null, OUTLINED);
+  noGap('on a black and white watch', {}, { color: false }, OUTLINED);
 });
 
 test('radarPreview: radarColor=Solid in the light theme uses DarkGray, not black', () => {
@@ -1748,12 +1812,12 @@ test('forecastPreview: a stripe draws hourly cells shaded like the watch, and no
   assert.ok(cells.length >= 10, 'one cell per hour column');
   // Tints: level 1 -> none (the background), level 2 -> blend 1, level 3 -> blend 2,
   // level 4 -> the solid line colour.
-  ['#000000', '#005555', '#5555AA', '#55AAFF'].forEach((c) => {
+  ['#000000', '#005555', '#00AAAA', '#00FFFF'].forEach((c) => {
     assert.ok(cells.some((r) => r.indexOf(c) >= 0), c + ' (a chart_stripe_blend tint) is used');
   });
   // The full-colour vertical lines over the tints (levels 1-3).
   const lines = stripeLines(svg);
-  assert.ok(lines.length > 0 && lines.every((r) => r.indexOf('#55AAFF') >= 0),
+  assert.ok(lines.length > 0 && lines.every((r) => r.indexOf('#00FFFF') >= 0),
     'the pattern lines are drawn in the full line colour');
   // Bottom stripes live BELOW the zero line: the plot's baseline lifts from the
   // axis row (94) by the band (1 stripe: 5 + 1 free row = 6) to 88, and every
@@ -1762,7 +1826,7 @@ test('forecastPreview: a stripe draws hourly cells shaded like the watch, and no
   assert.ok(svg.indexOf('y1="88" x2="197" y2="88"') >= 0, 'the zero line moved up to 88');
   assert.ok(/<line x1="20" y1="94" x2="20" y2="98"/.test(svg), 'the hour ticks still hang from 94');
   assert.equal(svg.indexOf('fill-opacity="0.25"'), -1, 'a stripe main line never fills');
-  assert.equal(svg.indexOf('stroke="#55AAFF"'), -1, 'and draws no stroke');
+  assert.equal(svg.indexOf('stroke="#00FFFF"'), -1, 'and draws no stroke');
 });
 
 test('forecastPreview: stripes stack per edge, top and bottom, and B&W dithers them', () => {

@@ -122,7 +122,7 @@ test('with a sample the preview draws its hours from its first hour, a night ban
 test('a longer sample draws narrower bars, never wider than the 12-point scenario\'s', () => {
   /**
    * The widths of the rain bars a render draws: its rects in the plot that a render with the bars
-   * off lacks.
+   * off lacks, but the gaps beside them over the fill (the background's: preview-rain.js gap).
    * @param {Object} S Settings.
    * @param {Object} [sample] The sample.
    * @returns {number[]} Distinct widths.
@@ -131,7 +131,8 @@ test('a longer sample draws narrower bars, never wider than the 12-point scenari
     const rects = (svg) => svg.match(/<rect [^>]*><\/rect>/g) || [];
     const off = new Set(rects(FC.forecastPreview(Object.assign({}, S, { barSource: 'off' }), EMERY, {}, sample && { sample })));
     const bars = rects(FC.forecastPreview(Object.assign({}, S, { barSource: 'rain' }), EMERY, {}, sample && { sample }))
-      .filter((r) => !off.has(r) && !/fill="url/.test(r) && Number(/ y="([\d.-]+)"/.exec(r)[1]) < 94);
+      .filter((r) => !off.has(r) && !/fill="url/.test(r) && !/fill="#000000"/.test(r)
+        && Number(/ y="([\d.-]+)"/.exec(r)[1]) < 94);
     return Array.from(new Set(bars.map((r) => Number(/width="([\d.]+)"/.exec(r)[1]))));
   };
   // Inside the plot: the legend under the hour axis (y 94 on) draws a Rain swatch of its own.

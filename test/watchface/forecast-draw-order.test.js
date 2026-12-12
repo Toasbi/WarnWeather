@@ -63,7 +63,7 @@ test('the night hatch runs over the fill and the colour underlay covers it there
   var underBlock = proc.slice(proc.lastIndexOf('if (', under), proc.indexOf('chart_layer(', under));
   assert.match(underBlock, /if \(night_on && fill_on && !theme_is_bw\(\)\)/,
     'a colour theme alone re-shades: B&W keeps the full-height hatch in the fill');
-  assert.match(underBlock, /\.underlay_color\s*= (RAIN_NIGHT_FILL\()?NIGHT_C\(NIGHT_INK_AREA_BASE\)/,
+  assert.match(underBlock, /\.underlay_color\s*= NIGHT_C\(NIGHT_INK_AREA_BASE\)/,
     'in the night base');
   assert.doesNotMatch(underBlock, /hatch_color/, 'with no hatch of its own');
 });
@@ -92,4 +92,29 @@ test('the Main metric\'s line without its fill draws behind the rain bars', func
   assert.ok(over < marks, 'and the other metrics\' marks over the Main metric');
   assert.equal(proc.split('draw_metric_line(fr, second,').length - 1, 2,
     'the Main metric draws at those two places only');
+});
+
+test('over a fill, the dark colour theme\'s multicoloured rain bars cut a 1 px gap on each side and past their free end', function () {
+  // The owner, 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black (the theme
+  // background...)", and "the black around the multi color bars should be also at the top". The
+  // forecast asks for the gaps over its fill (a black-and-white watch's image asks for none), and
+  // the bars draw them around tiered bars, where colour-dark draws no halo: the light theme's
+  // ring, a row past the free end too, under the bar and without the outline.
+  var barsAt = at(proc, /CHART_LAYER_BARS/, 'the rain bars');
+  var barsLayer = proc.slice(barsAt, proc.indexOf('chart_layer(', barsAt));
+  assert.match(barsLayer, /\.gaps = PBL_IF_COLOR_ELSE\(fill_on, false\)/, 'the gaps, over a fill');
+  var bars = functionBody(read('src/c/appendix/chart.c'),
+    'static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b)');
+  assert.match(bars, /const bool dark = !theme_is_bw\(\) && !theme_is_light\(\);/, 'colour-dark');
+  var halo = at(bars, /if \(!dark \|\| \(b->gaps && b->num_stops > 1\)\) \{/,
+    'every theme\'s halo, or colour-dark\'s gaps around the multicoloured bars');
+  var block = bars.slice(halo, bars.indexOf('}', halo));
+  assert.match(block, /graphics_context_set_fill_color\(r->ctx, theme_bg\(\)\);/, 'in the background');
+  assert.match(block,
+    /GRect\(bar_x - 1, chart_flip_span_y\(zero, dir, 0, bar_h \+ 1\), w \+ 2,\s*bar_h \+ 1\)/,
+    'a pixel on each side of the bar and a row past its free end, in every theme that draws it');
+  var tiers = at(bars, /for \(int k = 0; k < b->num_stops; \+\+k\)/, 'the bar\'s tier segments');
+  assert.ok(halo < tiers, 'under the bar');
+  assert.match(bars.slice(tiers), /if \(!dark\) \{\s*\/\/ theme_fg\(\) silhouette/,
+    'and colour-dark still draws no outline');
 });

@@ -80,22 +80,6 @@ static uint8_t s_night_ink[NIGHT_COLOR_BYTES];
 #define NIGHT_C(i) GColorWhite
 #endif
 
-#if defined(WW_RAIN_DARK_FILL)
-// Temporary, until the owner picks (WW_RAIN_VARIANT B and D, DEV.md; colour watches only):
-// Chance of rain's filled area a shade darker on the dark theme, Duke blue by day and Oxford
-// blue at night, under its Picton blue line, so the rain bars stand out over it. Keyed on the
-// built-in colours the phone sends (Cobalt blue by day, Duke blue at night), so a fill picked
-// in those colours takes the darker ones too.
-static GColor rain_dark_fill(GColor c, GColor built_in, GColor darker) {
-    return (!theme_is_light() && gcolor_equal(c, built_in)) ? darker : c;
-}
-#define RAIN_DAY_FILL(c)   rain_dark_fill((c), GColorCobaltBlue, GColorDukeBlue)
-#define RAIN_NIGHT_FILL(c) rain_dark_fill((c), GColorDukeBlue, GColorOxfordBlue)
-#else
-#define RAIN_DAY_FILL(c)   (c)
-#define RAIN_NIGHT_FILL(c) (c)
-#endif
-
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the graph style the view on screen draws (forecast_layer_set_style; graph_style.h)
 // and its record (graph_style_view.h), re-read on every refresh and every render of a view,
@@ -1191,7 +1175,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         *l = (ChartLayer){ CHART_LAYER_AREA, .from_top = second_top, .area = {
             .values = FROM_NOW(second->line.values), .points = area_pts,
             .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = LINE_HI(second->line.inset_y),
-            .fill_color = RAIN_DAY_FILL(second->line.fill_color) } };
+            .fill_color = second->line.fill_color } };
         chart_layer(fr, l);
     }
     // night_over is the full-height night hatch, independent of line/bars: over the fill, then
@@ -1222,7 +1206,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     if (night_on && fill_on && !theme_is_bw()) {
         *l = (ChartLayer){ CHART_LAYER_HATCH, .from_top = second_top, .hatch = {
             .bands = under_bands, .num_bands = num_night_bands,
-            .underlay_color = RAIN_NIGHT_FILL(NIGHT_C(NIGHT_INK_AREA_BASE)),
+            .underlay_color = NIGHT_C(NIGHT_INK_AREA_BASE),
             .contour        = area_pts,
             .contour_count  = FROM_NOW_N(ds->num_entries) + FORECAST_NIGHT_PAST_LAST } };
         chart_layer(fr, l);
@@ -1258,12 +1242,12 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .values = FROM_NOW(bars->bars.values), .count = FROM_NOW_N(ds->num_entries),
             .lo = 0, .hi = FORECAST_TREND_FULL_SCALE,
             .stops = scaled_bar_stops, .num_stops = bar_num_stops,
-#if defined(WW_RAIN_BAR_GAPS)
-            // Temporary (WW_RAIN_VARIANT C and D, DEV.md): tiered bars cut a gap through the
-            // fill on both sides (chart.h ChartBarsLayer gaps).
-            .gaps = fill_on && bar_num_stops > 1,
-#endif
-        } };
+            // Over a fill, the multicoloured bars cut a 1 px gap through it on each side and
+            // past their free end, so they read over it on the dark theme (chart.h
+            // ChartBarsLayer gaps: the tiered bars alone; every other theme draws its halo
+            // anyway). A black-and-white watch has neither the tiers nor the dark colour
+            // theme, so its image asks for none.
+            .gaps = PBL_IF_COLOR_ELSE(fill_on, false) } };
         chart_layer(fr, l);
     }
     // Over the bars: the Main metric's line over its fill, or its marks, then the mark lines

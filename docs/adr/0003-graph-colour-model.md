@@ -157,6 +157,33 @@ Two rules the code carries comments about:
   that shortcut strands the install on the old colours until someone opens and saves the
   settings page.
 
+### The dark Chance of rain re-tune
+
+On 12 December 2026 the owner moved Chance of rain's dark built-ins, so the multicoloured rain
+bars read over its fill: the line from Picton blue (`0x55AAFF`) to Cyan (`0x00FFFF`), the fill
+from Cobalt blue (`0x0055AA`) to Duke blue (`0x0000AA`), and the night tint from Duke blue to
+Oxford blue (`0x000055`; its pair's hatch, which the watch no longer draws, from Blue to Duke
+blue). The light and B&W arms did not move.
+
+Every install takes them (the owner: "everybody"). A new install and a reset get them from
+`seedDefaults`. `migrateDarkPrecipColors` (`src/pkjs/settings/domain/migrations/precip-colors.js`,
+marker `v3.7.0_dark_precip_colors_migration`) moves an existing install the way the light re-tune
+does:
+
+- Its `SUPERSEDED_DARK_PRECIP_COLORS` is the frozen table of the three cells: `gcPrecipLineDark`
+  `0x55AAFF`, `gcPrecipFillDark` `0x0055AA` and `gcPrecipNightDark` `0x0000AA`.
+- It rewrites a cell only while it still holds that value, so a colour the user picked for any of
+  the three stays. It does so in the flat keys and in each style of `graphStyles`, because the
+  Pebble Time 2's graphs hold the colour keys too (`graph-styles.js` `GOVERNED`).
+- It runs after `migrateCarriedGraphNightTints`, for the reason above, and it always asks for the
+  Clay resend, with its marker riding the ACK.
+- "Reset watchface" marks it done: the next blob is seeded with the new colours, so an old colour
+  that the page saves before the next boot is a pick.
+
+It moves the night cell together with the fill. With both on the old built-ins, the night drew
+the built-in pair. With the fill picked, the night carried the fill's colour (§4). Left on its old
+value, the night cell would read as claimed and stop following the fill.
+
 ## 5. The night area pair
 
 For the dark polarity: hand-tuned `{base, hatch}` pairs, keyed by metric (`NIGHT_AREA_COLORS`).
@@ -228,7 +255,7 @@ wind yellow, pressure orange, gust the greys, cloud a grey-blue.
   and they do not sit at a uniform distance from their dark counterparts. Do not "restore
   symmetry" with a dark neighbour or re-derive one from a recipe. Note that `0x55FFFF` is
   `GColorElectricBlue`; the constant named `GColorCyan` is `0x00FFFF` and is precip's light night
-  base.
+  base and, since December 2026, its dark line (§4).
 
 ## 7. The wire
 

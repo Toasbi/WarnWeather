@@ -1677,9 +1677,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             // Bars from: Top hangs them from the plot's top (PTL: under a top stripe band),
             // the way the watch anchors them under its content's top row.
             var barsTop = drawFrom.barsFromTop(state, 'rain', env);
+            // Over a fill, colour-dark's multicoloured bars cut a watch pixel's gap through it on
+            // each side and past their free end (forecast_layer.c's gaps; the owner, 2026-12-12),
+            // in the background.
+            var barGap = (isColor && !isLightPolarity(cx.theme) && fillsArea && !rainWhite) ? pxU : 0;
             for (var i = from; i < n - 1; i += 1) {
                 e += rainBars(rain[i], gapCenter(i) - bw / 2, bw, barsTop ? PTL : PB, plotH, rainWhite,
-                    P.rainTiers, !isColor, barFg, ink.bg, barEdge, barsTop);
+                    P.rainTiers, !isColor, barFg, ink.bg, barEdge, barsTop, barGap);
             }
         }
         for (var li = mainBehind ? 1 : 0; li < LINES.length; li += 1) {

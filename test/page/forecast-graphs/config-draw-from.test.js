@@ -354,7 +354,7 @@ const BASE = { thirdLine: 'off', fourthLine: 'off', fifthLine: 'off', barSource:
 const ALL_TOP = { precipLineFrom: 'top', cloudLineFrom: 'top', windLineFrom: 'top', uvLineFrom: 'top',
   rainBarFrom: 'top', radarBarFrom: 'top' };
 // The dark colour theme's line colours (line-style.js LINE_COLORS).
-const STROKE = { precip_prob: '#55AAFF', cloud: '#AAAAFF', wind: '#FFFF00', gust: '#FFFFFF', uv: '#FF00FF' };
+const STROKE = { precip_prob: '#00FFFF', cloud: '#AAAAFF', wind: '#FFFF00', gust: '#FFFFFF', uv: '#FF00FF' };
 
 /**
  * The y coordinates of one stroke's paths, in order.
@@ -418,7 +418,7 @@ test('forecast preview: a Visible values: Alert line hangs from its band too', (
 
 test('forecast preview: the hanging Area fill closes on the plot\'s top, the night tint with it', () => {
   const S = Object.assign({}, BASE, { secondaryLine: 'precip_prob', secondaryLineFill: true, dayNightShading: true });
-  const area = (svg) => /<path d="(M[^"]+)" fill="#0055AA"><\/path>/.exec(svg)[1];
+  const area = (svg) => /<path d="(M[^"]+)" fill="#0000AA"><\/path>/.exec(svg)[1];
   assert.match(area(FC.forecastPreview(S, COLOR)), / L197,94 L20,94 Z$/);
   const hung = FC.forecastPreview(Object.assign({ precipLineFrom: 'top' }, S), COLOR);
   assert.match(area(hung), / L197,4 L20,4 Z$/);

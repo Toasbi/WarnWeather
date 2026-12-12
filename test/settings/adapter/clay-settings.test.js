@@ -91,6 +91,8 @@ test('a fresh install starts on the Default screen alone, the rain alert on, and
   assert.equal(read.forecastHours, '48', 'the new install\'s long span (emery\'s; dormant elsewhere)');
   assert.strictEqual(read.statusBoldAll, true, 'a new install prints its values bold');
   assert.equal(read.radarBarFrom, 'top', 'a new install\'s rain radar hangs its bars from the top (the owner, 11 Dec)');
+  assert.deepEqual([read.gcPrecipLineDark, read.gcPrecipFillDark, read.gcPrecipNightDark], [0x00FFFF, 0x0000AA, 0x000055],
+    'a new install\'s Chance of rain on the dark theme: Cyan over Duke blue, Oxford blue at night (the owner, 12 Dec)');
   const env = { platform: 'basalt', radar: true, health: true, onDemand: true };
   assert.equal(VC.resolveViewCycle(read, env).length, 1, 'the Default screen alone');
   assert.deepEqual(M.screensOf(read, env), [[{ k: 'strip' }, { k: 'cal', rows: '2' }, { k: 'clock' }, { k: 'fcbar' },
@@ -113,6 +115,10 @@ test('an existing install that lacks the 2.6 keys keeps its three screens and it
   assert.equal(read.forecastHours, '24', 'the 24 hours it drew, not a new install\'s long span');
   assert.strictEqual(read.statusBoldAll, false, 'the regular weight it drew, not a new install\'s bold');
   assert.equal(read.radarBarFrom, 'bottom', 'its radar bars standing on the bottom, as it drew them');
+  // Not a changed default it keeps: every install takes Chance of rain's new dark colours (the
+  // owner, 12 Dec: "everybody"; settings/domain/migrations/precip-colors.js).
+  assert.deepEqual([read.gcPrecipLineDark, read.gcPrecipFillDark, read.gcPrecipNightDark], [0x00FFFF, 0x0000AA, 0x000055],
+    'Chance of rain\'s new dark colours');
   const env = { platform: 'basalt', radar: true, health: true, onDemand: true };
   assert.equal(VC.resolveViewCycle(read, env).length, 3, 'the Default, Health and Rain radar screens');
 });

@@ -197,8 +197,9 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
     // Every theme gets the same halo + bar outline anatomy below; only the interior
     // differs (multicolor/solid palette in the color themes, theme_bg() fill in the B&W
     // ones). Color-dark opts out of both — no halo, no silhouette: the exact pre-theme
-    // look the user tuned before theming existed. On B&W builds theme_is_bw() is
-    // constant-true, so the dark-only skips compile out.
+    // look the user tuned before theming existed — but for the gaps a caller asks for
+    // (ChartBarsLayer gaps). On B&W builds theme_is_bw() is constant-true, so the
+    // dark-only arms compile out.
     const bool dark = !theme_is_bw() && !theme_is_light();
 
     for (int i = 0; i < count; ++i) {
@@ -212,24 +213,17 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
         // painted before the segment fills so the colored segments keep their full
         // width/height on top. Not expanded past the anchored end — the x-axis baseline
         // sits there standing (painting over it would notch the axis), and hanging it
-        // would reach above the plot's top.
-        if (!dark) {
+        // would reach above the plot's top. Colour-dark draws the ring only around tiered
+        // bars where the caller asks for gaps, and never the silhouette inside it: a 1 px
+        // theme_bg() gap on each side of the bar and past its free end (the owner,
+        // 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black", and "the
+        // black around the multi color bars should be also at the top").
+        if (!dark || (b->gaps && b->num_stops > 1)) {
             graphics_context_set_fill_color(r->ctx, theme_bg());
             graphics_fill_rect(r->ctx,
                 GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1),
                 0, GCornerNone);
         }
-#if defined(WW_RAIN_BAR_GAPS)
-        // Temporary (WW_RAIN_VARIANT C and D, DEV.md): where the caller asks for gaps,
-        // colour-dark draws the halo's side columns alone, with no free-end row and no
-        // outline: a 1 px theme_bg() gap on each side of the bar.
-        if (dark && b->gaps) {
-            graphics_context_set_fill_color(r->ctx, theme_bg());
-            graphics_fill_rect(r->ctx,
-                GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h), w + 2, bar_h),
-                0, GCornerNone);
-        }
-#endif
 
         // One rect per tier segment, h0..h1 px out, clamped to the bar: a stop under
         // lo (the palette's Top flag is a negative stop 0) starts on the zero row.

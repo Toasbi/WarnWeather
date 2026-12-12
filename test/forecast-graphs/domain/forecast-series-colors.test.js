@@ -62,7 +62,8 @@ test('lineColorFor: each metric with a light arm uses it when effectively color'
   assert.equal(fs.lineColorFor('uv', {}, true, 'light'), C.GColorPurple);
 });
 
-test('lineColorFor: precip line keeps the dark-theme PictonBlue in the dark theme', () => {
-  assert.equal(fs.lineColorFor('precip_prob', {}, true, 'dark'), C.GColorPictonBlue);
-  assert.equal(fs.lineColorFor('precip_prob', {}, true), C.GColorPictonBlue);
+test('lineColorFor: precip line keeps the dark-theme Cyan in the dark theme', () => {
+  // The owner's, 12 Dec, over a Duke blue fill (Picton blue before).
+  assert.equal(fs.lineColorFor('precip_prob', {}, true, 'dark'), C.GColorCyan);
+  assert.equal(fs.lineColorFor('precip_prob', {}, true), C.GColorCyan);
 });
