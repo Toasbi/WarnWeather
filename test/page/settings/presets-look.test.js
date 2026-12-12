@@ -126,6 +126,15 @@ test('each watch\'s presets hold the settings it has, and every watch the layout
   [emery, basalt, aplite].forEach((keys) => assert.ok(keys.indexOf('layoutPreset') !== -1));
 });
 
+test('a setting on a pane a watch doesn\'t have is in no preset there: the pane\'s gate is its row\'s too', () => {
+  const graphs = { id: 'graphs', panes: [{ id: 'radar', label: 'Rain radar', showWhen: { env: 'radar' } }],
+    sections: [{ id: 'radarLook', pane: 'radar', items: [{ messageKey: 'radarOnly', type: 'toggle' }] },
+      { id: 'lines', items: [{ messageKey: 'everyGraph', type: 'toggle' }] }] };
+  const mini = { tabs: [graphs] };
+  assert.deepEqual(look.lookKeys(mini, BASALT), ['radarOnly', 'everyGraph']);
+  assert.deepEqual(look.lookKeys(mini, APLITE), ['everyGraph'], 'aplite has no Rain radar pane');
+});
+
 test('a preset keeps only the settings off their default, and none of the rest of the page', () => {
   assert.deepEqual(look.snapshot(schema, stateOf(EMERY), EMERY), {}, 'a fresh install holds nothing to keep');
   const S = stateOf(EMERY, { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv', provider: 'dwd',

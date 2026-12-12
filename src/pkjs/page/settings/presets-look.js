@@ -130,12 +130,11 @@
     function lookItems(schema) {
         if (itemsCache.schema === schema) { return itemsCache.map; }
         var map = {};
-        walk.eachItem(schema, function (it, sec, tab) {
-            var k = it.messageKey, pane = null;
+        walk.eachItem(schema, function (it, sec, tab, pane) {
+            var k = it.messageKey;
             if (LOOK_TABS.indexOf(tab.id) === -1 && LOOK_SHEETS.indexOf(sec.sheetId) === -1) { return; }
             if (!k || it.uiOnly || it.type === 'staticText' || privateSettings.isHidden(k)
                 || NOT_LOOK.indexOf(k) !== -1) { return; }
-            (tab.panes || []).forEach(function (p) { if (p.id === sec.pane) { pane = p; } });
             if (!has(map, k)) { map[k] = []; }
             map[k].push({ item: it, gates: [tab, pane, sec, it].filter(Boolean) });
         });
