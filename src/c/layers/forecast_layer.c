@@ -813,13 +813,15 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: a days graph's weekdays (forecast_days.h THE AXIS): each whole day's, Gothic 18
-// whatever Larger graph fonts says, centred in its day where an hourly graph has its hour
-// labels (chart.c's Gothic 18 box: its bottom on the axis strip's last row), on a plot from
+// whatever Larger graph fonts says, its bold face with Bold values as the graph's numbers
+// (s_numbers_bold; the owner's, 2026-12-12), centred in its day where an hourly graph has its
+// hour labels (chart.c's Gothic 18 box: its bottom on the axis strip's last row), on a plot from
 // column x0, `w` px wide, `pitch` px a step, whose zero row's axis row is `axis_y`. The names
 // are strftime's %a in the app's locale, as the date slot's month names are (date_format.h).
 static __attribute__((noinline)) void days_labels_draw(GContext *ctx, const ForecastDataset *ds,
                                                        int x0, int pitch, int w, int axis_y) {
-    const GFont font = fonts_get_system_font(FONT_KEY_GOTHIC_18);
+    const GFont font = fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_BOLD
+                                                            : BOTTOM_VIEW_LABEL_FONT_KEY);
     const int day_w = forecast_days_day_w(pitch);
     const int box_y = axis_y + BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H;
     graphics_context_set_text_color(ctx, theme_fg());

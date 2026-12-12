@@ -163,8 +163,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     // pictures in a row (Add a screen's roll, New graph's sheet) stand alike.
     var DAYS_LIFT = 10;
     // A days graph's weekdays (forecast_layer.c days_labels_draw): Gothic 18 whatever Larger graph
-    // fonts says, in chart.c's box under the axis row, its bottom on the strip's last row
-    // (BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H rows down).
+    // fonts says, bold with Bold values as the numbers (the owner's, 2026-12-12), in chart.c's box
+    // under the axis row, its bottom on the strip's last row (BOTTOM_VIEW_AXIS_H +
+    // BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H rows down).
     var DAYS_LABEL_CH = 18;
     var DAYS_LABEL_DY = 2;
     // The past colour a days graph draws the temperature before now in (forecast_layer.c:
@@ -882,11 +883,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * days-graph.js mark), in watch pixels in every preview: a big tick (7 px) on each new
          * day's first step and a small one (5 px) every 6 hours between, none on step 0, a pixel
          * wide from the axis row down in the furniture's colours (FUR); under them each whole
-         * day's weekday (days-graph.js whole), Gothic 18, centred in its day (days_labels_draw).
+         * day's weekday (days-graph.js whole), Gothic 18, in its bold face with Bold values
+         * (forecast-axis.js numbersBold: drawn in the watch's font in every preview), centred in
+         * its day (days_labels_draw).
          * @returns {string} SVG markup.
          */
         function drawDaysAxis() {
             var u = pxU, ticks = '', labels = '', prevDay = -1;
+            var bold = forecastAxis.numbersBold(state, env);
             var top = Math.round(AXIS_Y / u) + DAYS_LABEL_DY;
             for (var i = 0; i < n; i += 1) {
                 var at = startHour + i * stepH, day = Math.floor(at / 24);
@@ -899,7 +903,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var w = Math.round(plotW / u), dayW = daysGraph.dayW(daysSpan.pitch), x0 = Math.round(PX0 / u);
             var named = !(opts && opts.ticksOnly);
             for (var d = 0; named && daysGraph.whole(d, daysSpan.pitch, w) && sample.weekdays[d]; d += 1) {
-                labels += WT.inBox(DAYS_LABEL_CH, false, { x: x0 + d * dayW, y: top, w: dayW }, 'center', ink.fg,
+                labels += WT.inBox(DAYS_LABEL_CH, bold, { x: x0 + d * dayW, y: top, w: dayW }, 'center', ink.fg,
                     sample.weekdays[d]);
             }
             return ticks + (labels ? '<g class="days-labels" transform="scale(' + u + ')">' + labels + '</g>' : '');

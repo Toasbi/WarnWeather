@@ -113,7 +113,8 @@ graph, and only when its bytes change; an empty tuple clears it.
   step, 5 px at 8 px (the owner, 7 Dec, on 3 px bars with 2 between, whose ticks stood at one
   side of the gap: "Ticks, gaps between bars, and bars should always be perfectly equally").
 - Under the zero row: a 7 px tick at each midnight and a 5 px tick every 6 hours. Under them, each
-  whole day's weekday, Gothic 18, centered in its day, where an hourly graph has its hours.
+  whole day's weekday, Gothic 18 (bold with Bold values, amendment of 2026-12-12), centered in its
+  day, where an hourly graph has its hours.
 - The nights are hatched and each midnight gets a line, as on the hourly graph. Each night repeats
   today's sunset and sunrise (`SUN_EVENTS`), which move under 2 minutes a day.
 - Hours before now are drawn in the past color, as the hourly graph does.
@@ -153,3 +154,13 @@ length) carries 72 or 120 in byte [0]. The days series serves the days graphs th
 (`graph-styles.js` `daysShown`), so one style can draw 24 hours on one screen and 5 days on
 another. A style's High and low On axis draws On graph on a screen at 3 or 5 days and On axis on an
 hourly one; the graph's dialog offers On axis by the length of the screen it was opened from.
+
+## Amendment, 2026-12-12: the weekdays follow Bold values
+
+The owner, 12 Dec: "when I have bold values generally enabled, then the day names below a 3 or 5
+forecast are not bold". While Bold values is on, the weekdays under a days graph print in Gothic 18
+Bold, as the graph's high and low and its grid lines' numbers do (`forecast_layer.c`
+`days_labels_draw`, `s_numbers_bold`; the settings page's pictures through `preview-forecast.js`
+`drawDaysAxis`). Every name the watch prints (strftime's `%a`, English: the app sets no locale)
+stays inside its day: the widest, Mon and Wed, are 28 px in Gothic 18 Bold, and a day at 5 days is
+40 px, since a days graph has no axis strip. An hourly graph's hour labels keep their regular face.
