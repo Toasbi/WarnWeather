@@ -287,6 +287,29 @@
     }
 
     /**
+     * Rewrite every extra style the graphStyles item holds (2 to 6 and the template graphs; the
+     * first is null, the flat keys hold it) in place, the item as stored: written again only
+     * when a style changed, so an untouched one stays byte for byte. For a rewrite of the flat
+     * keys that every style holds its own copy of: a theme's flip (theme-flip.js) and a
+     * built-in colour's re-tune (settings/domain/migrations/precip-colors.js).
+     * @param {Object} S Settings: the page's, or the phone's stored blob (mutated).
+     * @param {function(Object): boolean} fn Rewrites one style's values in place, and answers
+     *   whether it changed them.
+     * @returns {boolean} Whether a style changed.
+     */
+    function rewriteStoredStyles(S, fn) {
+        var o = null, i, changed = false;
+        if (typeof S.graphStyles !== 'string' || !S.graphStyles) { return false; }
+        try { o = JSON.parse(S.graphStyles); } catch (e) { return false; }
+        if (!o || !Array.isArray(o.styles)) { return false; }
+        for (i = 1; i < o.styles.length; i += 1) {
+            if (o.styles[i] && typeof o.styles[i] === 'object' && fn(o.styles[i])) { changed = true; }
+        }
+        if (changed) { S.graphStyles = JSON.stringify(o); }
+        return changed;
+    }
+
+    /**
      * The graphStyles item with style k's values replaced: a copy of `values` (null deletes
      * the style and its name). The first style has no stored values (the flat keys hold it).
      * @param {?Object} S Settings.
@@ -897,6 +920,7 @@
         settingsFor: settingsFor,
         valuesOf: valuesOf,
         stringify: stringify,
+        rewriteStoredStyles: rewriteStoredStyles,
         withStyle: withStyle,
         withName: withName,
         isTemplate: isTemplate,

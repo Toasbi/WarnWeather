@@ -374,6 +374,11 @@ test('stripes are for intensity metrics only: precip, cloud, wind, gusts and UV'
   ['line', 'bold', 'dots', 'x', 'constructor', undefined].forEach((v) => {
     assert.equal(lineStyle.isStripeValue(v), false, String(v));
   });
+  assert.equal(lineStyle.isSolidValue('line'), true);
+  assert.equal(lineStyle.isSolidValue('bold'), true);
+  ['dots', 'x', 'stripeTop', 'stripeBottom', 'constructor', undefined, 0].forEach((v) => {
+    assert.equal(lineStyle.isSolidValue(v), false, String(v) + ' is no solid line');
+  });
 });
 
 test('no built-in line style is a stripe: the fourth metric debuts as x marks', () => {

@@ -84,7 +84,8 @@ var APP_FILES = [
   // test/page/settings/config-page-bundle.test.js pins the order.
   path.join(ROOT, 'src/pkjs/alerts/domain/status-thresholds.js'),
   // theme-flip.js publishes window.ThemeFlip (the polarity-flip rules);
-  // theme-convert.js reads it at IIFE time to register the onChange hooks.
+  // theme-convert.js reads it at IIFE time to register the onChange hooks. It reads
+  // window.GraphStyles (graph-styles.js, later) only when a theme converts.
   path.join(ROOT, 'src/pkjs/theme/domain/theme-flip.js'),
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/line-style.js'),
   // The wind, gust and UV lines' Show [All | Alert] (window.LineAlert): the band the

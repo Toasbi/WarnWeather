@@ -435,6 +435,34 @@ test('the write helpers: a style\'s values, the item written back, a free slot, 
   assert.equal(GS.withStyle({ graphStyles: w }, 0, { x: 1 }), w, 'the first style has no stored values');
 });
 
+test('rewriteStoredStyles: each extra style through fn, in place; the item written again only when one changed', () => {
+  // Spaced as no rewrite writes it, so a rewrite shows.
+  const item = JSON.stringify(JSON.parse(stylesItem({ rainBarColor: 'white' }, { rainBarColor: 'cyan' },
+    ['', 'Two', 'Three'])), null, 1);
+  const S = { graphStyles: item };
+  const seen = [];
+  assert.equal(GS.rewriteStoredStyles(S, (st) => { seen.push(st.rainBarColor); return false; }), false);
+  assert.deepEqual(seen, ['white', 'cyan'], 'styles 2 and 3, never the first');
+  assert.equal(S.graphStyles, item, 'nothing changed: byte for byte');
+  const toBlack = (st) => {
+    if (st.rainBarColor !== 'white') { return false; }
+    st.rainBarColor = 'black';
+    return true;
+  };
+  assert.equal(GS.rewriteStoredStyles(S, toBlack), true);
+  assert.deepEqual(JSON.parse(S.graphStyles),
+    { names: ['', 'Two', 'Three'], styles: [null, { rainBarColor: 'black' }, { rainBarColor: 'cyan' }] });
+  const calls = [];
+  GS.rewriteStoredStyles({ graphStyles: stylesItem(null, { rainBarColor: 'white' }) }, (st) => calls.push(st));
+  assert.equal(calls.length, 1, 'a style that does not exist is skipped');
+  ['', 'not json', '{"styles": 5}', '[1]', 'null'].forEach((raw) => {
+    const T = { graphStyles: raw };
+    assert.equal(GS.rewriteStoredStyles(T, () => true), false, JSON.stringify(raw));
+    assert.equal(T.graphStyles, raw, JSON.stringify(raw) + ' stays');
+  });
+  assert.equal(GS.rewriteStoredStyles({}, () => true), false, 'no item');
+});
+
 test('template graphs: after the six, a screen names one by its template; never one of the six', () => {
   assert.deepEqual([GS.TEMPLATES, GS.ALL_STYLES], [3, 9], 'one per screen, after the six');
   assert.deepEqual([5, 6, 8, 9].map(GS.isTemplate), [false, true, true, false]);

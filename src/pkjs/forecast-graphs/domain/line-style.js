@@ -511,6 +511,17 @@
     }
 
     /**
+     * Is this style value a solid line, thin or thick (not marks, not a stripe)? OWN keys only
+     * on the kind table.
+     * @param {*} style A style value.
+     * @returns {boolean} True for 'line' and 'bold'.
+     */
+    function isSolidValue(style) {
+        return Object.prototype.hasOwnProperty.call(LINE_STYLE_KINDS, style)
+            && LINE_STYLE_KINDS[style] === 0;
+    }
+
+    /**
      * The style a line falls back to when its metric cannot be a stripe: its
      * built-in when that is not a stripe, else a thin line. The same answer the
      * settings page's display-snap gives (the item default when the options still
@@ -844,6 +855,7 @@
         STRIPE_METRIC_IDS: STRIPE_METRIC_IDS,
         metricAllowsStripe: metricAllowsStripe,
         isStripeValue: isStripeValue,
+        isSolidValue: isSolidValue,
         lineStyleValue: lineStyleValue,
         lineStyleByte: lineStyleByte,
         isStripeStyle: isStripeStyle,

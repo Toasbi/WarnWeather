@@ -9,6 +9,7 @@
 // light-theme.js's header explains.
 
 var lineStyle = require('../../../forecast-graphs/domain/line-style');   // graph-colour keys + built-ins
+var graphStyles = require('../../../forecast-graphs/domain/graph-styles.js');  // each style's own copy
 var color = require('../../../lib/color.js');                           // the page's '#RRGGBB' form
 
 // The DARK Chance of rain colours seedDefaults wrote before the owner's re-tune (12 Dec 2026:
@@ -26,7 +27,8 @@ var SUPERSEDED_DARK_PRECIP_COLORS = [
 /**
  * Rewrite each superseded cell one set of values holds onto today's built-in, in the
  * encoding it holds: the stored blob's ints (parseResponse stores ints), a graph style's
- * '#RRGGBB' strings (the page writes the styles from its live state).
+ * '#RRGGBB' strings (the page writes the styles from its live state; graph-styles.js
+ * rewriteStoredStyles hands each one over).
  * @param {Object} values The flat settings, or one graph style's values (mutated).
  * @returns {boolean} Whether a cell moved.
  */
@@ -43,29 +45,6 @@ function retuneCells(values) {
         values[key] = typeof values[key] === 'string' ? color.intToHex(now) : now;
         changed = true;
     }
-    return changed;
-}
-
-/**
- * The graph styles 2 to 6 and the template graphs (graph-styles.js, Pebble Time 2) each hold
- * their own graph colours inside the graphStyles item, a JSON string: each style moves as the
- * flat keys do. The item is rewritten only when a style moved, so an untouched one stays byte
- * for byte (theme-flip.js convertGraphStyles reads it the same way).
- * @param {Object} blob Stored settings, mutated in place.
- * @returns {boolean} Whether a style moved.
- */
-function retuneGraphStyles(blob) {
-    if (typeof blob.graphStyles !== 'string' || !blob.graphStyles) { return false; }
-    var o = null, i, changed = false;
-    try { o = JSON.parse(blob.graphStyles); } catch (e) { return false; }
-    if (!o || Object.prototype.toString.call(o.styles) !== '[object Array]') { return false; }
-    // Style 1's slot is null: the flat keys hold it.
-    for (i = 1; i < o.styles.length; i++) {
-        if (o.styles[i] && typeof o.styles[i] === 'object' && retuneCells(o.styles[i])) {
-            changed = true;
-        }
-    }
-    if (changed) { blob.graphStyles = JSON.stringify(o); }
     return changed;
 }
 
@@ -99,7 +78,9 @@ function retuneGraphStyles(blob) {
  */
 function migrateDarkPrecipColors(blob) {
     var flat = retuneCells(blob);
-    var styles = retuneGraphStyles(blob);
+    // The graph styles 2 to 6 and the template graphs (Pebble Time 2) each hold their own graph
+    // colours: each style moves as the flat keys do.
+    var styles = graphStyles.rewriteStoredStyles(blob, retuneCells);
     if (flat || styles) {
         console.log('Re-tuned the seeded dark Chance of rain colours');
     }
@@ -107,6 +88,5 @@ function migrateDarkPrecipColors(blob) {
 }
 
 module.exports = {
-    SUPERSEDED_DARK_PRECIP_COLORS: SUPERSEDED_DARK_PRECIP_COLORS,
     migrateDarkPrecipColors: migrateDarkPrecipColors
 };
