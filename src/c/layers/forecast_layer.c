@@ -21,6 +21,7 @@
 #include "c/appendix/forecast_days.h"   // emery: the days graph's columns
 #include "c/appendix/days_series.h"     // emery: and its series
 #include "c/appendix/daily_summary.h"   // emery: Daily summary joined to it
+#include "c/appendix/graph_style_view.h"   // emery: the style on screen and its record
 #include "c/services/watch_services.h"  // emery: the watch's now, which a days graph's past ends at
 #endif
 #include "paint_scratch.h"
@@ -97,35 +98,31 @@ static GColor rain_dark_fill(GColor c, GColor built_in, GColor darker) {
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the graph style the view on screen draws (forecast_layer_set_style; graph_style.h)
-// and its record, re-read on every refresh and style change, never per paint. s_style_len is
-// 0 while the style has no valid record: the forecast then draws the look the other tuples
-// carry over every hour sent, as before graph styles.
-static uint8_t s_style;
-static uint8_t s_style_rec[GRAPH_STYLE_MAX_BYTES];
-static int s_style_len;
+// and its record (graph_style_view.h), re-read on every refresh and every render of a view,
+// never per paint. s_style.len is 0 while the style has no valid record: the forecast then
+// draws the look the other tuples carry over every hour sent, as before graph styles.
+static GraphStyleView s_style;
 
 static void style_reload(void) {
-    const int n = persist_get_graph_style(s_style, s_style_rec, sizeof(s_style_rec));
-    s_style_len = graph_style_valid(s_style_rec, n) ? n : 0;
+    graph_style_view_load(&s_style, s_style.k);
 }
 
 // emery: whether the graph on screen draws grid lines (temp_grid.h): its style's record turns
 // them on for the temperature, the one metric this watch draws them for. No record, none.
 static inline bool grid_on(void) {
-    return s_style_len && graph_style_grid_on(s_style_rec)
-           && graph_style_grid_metric(s_style_rec) == GS_GRID_METRIC_TEMP;
+    return s_style.len && graph_style_grid_on(s_style.rec)
+           && graph_style_grid_metric(s_style.rec) == GS_GRID_METRIC_TEMP;
 }
 
 // emery: whether its grid lines carry numbers (Grid line values not Off).
 static inline bool grid_numbers_on(void) {
-    return grid_on() && graph_style_grid_values(s_style_rec) != GS_GRID_VALUES_OFF;
+    return grid_on() && graph_style_grid_values(s_style.rec) != GS_GRID_VALUES_OFF;
 }
 
-// emery: the days the graph on screen draws (forecast_days.h): its style's record's hours byte
-// over FORECAST_MAX_ENTRIES makes it a days graph, which draws the days series
-// (days_series.h), never the hourly one. 0: an hourly graph.
+// emery: the days the graph on screen draws (graph_style_view_days): a days graph draws the days
+// series (days_series.h), never the hourly one. 0: an hourly graph.
 static inline int style_days(void) {
-    return s_style_len ? forecast_days_count(s_style_rec[GS_HOURS]) : 0;
+    return graph_style_view_days(&s_style);
 }
 
 // emery: whether a days graph prints its weekdays under its ticks: not while Daily summary of as
@@ -157,13 +154,13 @@ static int forecast_temp_max(void) {
 #if defined(PBL_PLATFORM_EMERY)
 // emery: its graph style's record's, while it has one.
 static inline bool forecast_night_on(void) {
-    if (s_style_len) { return (s_style_rec[GS_FLAGS] & GS_FLAG_NIGHT) != 0; }
+    if (s_style.len) { return (s_style.rec[GS_FLAGS] & GS_FLAG_NIGHT) != 0; }
     return config_get()->day_night_shading;
 }
 
 static inline uint8_t forecast_axis_opts(void) {
-    if (!s_style_len) { return config_forecast_axis(); }
-    const uint8_t opts = s_style_rec[GS_FLAGS] & GS_FLAG_AXIS_MASK;
+    if (!s_style.len) { return config_forecast_axis(); }
+    const uint8_t opts = s_style.rec[GS_FLAGS] & GS_FLAG_AXIS_MASK;
     // A days graph has no axis strip: High and low On axis reads as On graph (ADR 0014).
     if (style_days() && !(opts & GRAPH_OPT_NUMS_MASK)) { return opts | GRAPH_OPT_NUMS_GRAPH; }
     return opts;
@@ -295,7 +292,7 @@ static void load_days(ForecastDataset *ds, const uint8_t *rec, int days) {
         if (bytes) { days_values(ds->series[s].line.values, bytes, n); }
     }
     const uint8_t *const bars = days_series_trend(d, DAYS_SERIES_BIT_BARS);
-    ds->series[SERIES_BARS].present = bars && graph_style_bars(s_style_len);
+    ds->series[SERIES_BARS].present = bars && graph_style_bars(s_style.len);
     if (ds->series[SERIES_BARS].present) {
         days_values(ds->series[SERIES_BARS].bars.values, bars, n);
     }
@@ -400,7 +397,7 @@ static void load_dataset(ForecastDataset *ds) {
     // the labels' readback runs through them all (forecast_numbers.h).
     ds->sent_entries = n;
     ds->step_s = SLOT_X_STEP_S;
-    const uint8_t *const rec = s_style_len ? s_style_rec : NULL;
+    const uint8_t *const rec = s_style.len ? s_style.rec : NULL;
     if (rec) {
         style_apply(ds, rec);
         // A days graph draws the days series, never the hourly one (ADR 0014).
@@ -411,7 +408,7 @@ static void load_dataset(ForecastDataset *ds) {
         }
         ds->num_entries = graph_style_shown(n, rec[GS_HOURS]);
         // A style without a bar palette draws no rain bars, though another style may.
-        ds->series[SERIES_BARS].present &= graph_style_bars(s_style_len);
+        ds->series[SERIES_BARS].present &= graph_style_bars(s_style.len);
     }
 #endif
     if (n > 0) {
@@ -742,7 +739,7 @@ static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const Tem
                                                : BOTTOM_VIEW_LABEL_FONT_KEY)
         : numbers_font();
     const int ink_h = temp_grid_ink_h(small);
-    const int side = graph_style_grid_values(s_style_rec);
+    const int side = graph_style_grid_values(s_style.rec);
     char text[8];
     for (int i = 0; i < n; ++i) {
         if (lines[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
@@ -1088,8 +1085,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     const ChartColorStop *bar_stops = palette_bar_stops(&bar_num_stops);
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a graph style's record carries its own rain-bar palette (graph_style.h).
-    if (s_style_len) {
-        const int k = palette_parse_stops(s_style_rec + GS_PALETTE, s_style_len - GS_PALETTE,
+    if (s_style.len) {
+        const int k = palette_parse_stops(s_style.rec + GS_PALETTE, s_style.len - GS_PALETTE,
                                           paint->style_bar_stops);
         if (k > 0) {
             bar_stops = paint->style_bar_stops;
@@ -1467,8 +1464,7 @@ void forecast_layer_create(Layer *parent_layer, GRect frame)
     layer_set_update_proc(s_forecast_layer, forecast_update_proc);
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the first style until main_window renders a view (forecast_layer_set_style).
-    s_style = 0;
-    style_reload();
+    graph_style_view_load(&s_style, 0);
 #endif
     text_labels_refresh();
 #if defined(PBL_PLATFORM_EMERY)
@@ -1481,13 +1477,13 @@ void forecast_layer_create(Layer *parent_layer, GRect frame)
 }
 
 #if defined(PBL_PLATFORM_EMERY)
-// emery: a flick to a view of another graph style re-reads its record, the label strip it
-// claims (its left axis's options) and repaints.
+// emery: every render of a view reads its graph style's record again, the style already on screen
+// too: a settings message that replaces that record lays the view out (main_window_apply_top_view)
+// before forecast_layer_refresh, and the layout reads the days it draws (forecast_layer_days).
+// What changed re-measures the label strip it claims (its left axis's options) and repaints.
 void forecast_layer_set_style(uint8_t k)
 {
-    if (k == s_style) { return; }
-    s_style = k;
-    style_reload();
+    if (!graph_style_view_load(&s_style, k)) { return; }
     text_labels_refresh();
     layer_mark_dirty(s_forecast_layer);
 }
@@ -1514,8 +1510,8 @@ void forecast_layer_set_weekdays(bool on)
 GColor forecast_layer_day_line_color(void)
 {
     uint8_t ink[NIGHT_COLOR_BYTES];
-    if (s_style_len) {
-        memcpy(ink, s_style_rec + GS_LINE_STYLE + GS_LS_NIGHT, NIGHT_COLOR_BYTES);
+    if (s_style.len) {
+        memcpy(ink, s_style.rec + GS_LINE_STYLE + GS_LS_NIGHT, NIGHT_COLOR_BYTES);
     } else {
         persist_get_night_colors(ink);
     }

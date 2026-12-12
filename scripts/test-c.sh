@@ -531,6 +531,13 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/daily_summary
    src/c/appendix/daily_summary.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
    -o build/host/daily_summary_persist_test
 build/host/daily_summary_persist_test
+# The graph style on screen and its record (emery, appendix/graph_style_view.c): every load reads
+# the record stored now, the same style's too, so a view laid out in the settings message that
+# replaced its record reads the new days; a change only when the style or its record changed.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/graph_style_view_test.c \
+   src/c/appendix/graph_style_view.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   -o build/host/graph_style_view_test
+build/host/graph_style_view_test
 # persist_store.c's RAM copy of the store (emery only): a key's second read costs no flash
 # call, absent keys too, and every write keeps the copy exact. Built again with an arena the
 # test fills, so the way back to the flash runs too.
