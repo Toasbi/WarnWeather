@@ -219,6 +219,17 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
                 GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1),
                 0, GCornerNone);
         }
+#if defined(WW_RAIN_BAR_GAPS)
+        // Temporary (WW_RAIN_VARIANT C and D, DEV.md): where the caller asks for gaps,
+        // colour-dark draws the halo's side columns alone, with no free-end row and no
+        // outline: a 1 px theme_bg() gap on each side of the bar.
+        if (dark && b->gaps) {
+            graphics_context_set_fill_color(r->ctx, theme_bg());
+            graphics_fill_rect(r->ctx,
+                GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h), w + 2, bar_h),
+                0, GCornerNone);
+        }
+#endif
 
         // One rect per tier segment, h0..h1 px out, clamped to the bar: a stop under
         // lo (the palette's Top flag is a negative stop 0) starts on the zero row.
@@ -478,7 +489,9 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
     }
 }
 
-// Linear-interpolate the contour's top y at absolute pixel x.
+#if defined(PBL_COLOR) || defined(PBL_PLATFORM_APLITE)
+// Linear-interpolate the contour's top y at absolute pixel x. Its callers: the area's
+// night re-shade and its bw-theme dither (colour builds), aplite's column fill.
 static int16_t chart_contour_y_for_x(const GPoint *pts, int count, int16_t x) {
     if (x <= pts[0].x) {
         return pts[0].y;
@@ -498,6 +511,7 @@ static int16_t chart_contour_y_for_x(const GPoint *pts, int count, int16_t x) {
     }
     return pts[count - 1].y;
 }
+#endif
 
 static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl) {
     if (!hl->bands || hl->num_bands == 0) {
@@ -506,49 +520,43 @@ static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl) 
     GContext *ctx = r->ctx;
     const GRect   c                   = r->geo.content;
     const int16_t y_top               = c.origin.y;
-    const int     zero                = CHART_ZERO(r);
-    const int     dir                 = CHART_DIR(r);
-    // Hatch fill (+ optional per-column underlay).
+    // Full-height hatch bands, or the filled area's underlay under a contour.
     for (int i = 0; i < hl->num_bands; ++i) {
         const int16_t x0 = hl->bands[i].x0;
         const int16_t x1 = hl->bands[i].x1;
         if (x1 <= x0) {
             continue;
         }
-        if (hl->contour == NULL) {
-#if defined(WW_LINE_STYLE)
-            // The rows above the content first, as bare dots (no-op when extend_top
-            // is 0). The phase is absolute (x + y), so they run on seamlessly into
-            // the content's hatch below. No B&W backing: nothing lies under these
-            // rows yet, and the backing run under the last row would reach one row
-            // into the content, over a fill the layers before this one drew there.
-            hatch_fill_rect_raw(ctx, GRect(x0, y_top - hl->extend_top, x1 - x0, hl->extend_top),
-                                hl->hatch_color, hl->spacing);
-#endif
-            hatch_fill_rect(ctx, GRect(x0, y_top, x1 - x0, c.size.h),
-                            hl->hatch_color, hl->spacing);
+#if defined(PBL_COLOR)
+        if (hl->contour != NULL) {
+            // The re-shade of the filled area, one column at a time: the underlay over
+            // the rows between the zero row and the contour (standing: contour..axis;
+            // hanging: plot top..contour). Colour builds only: B&W has no underlay.
+            const int zero = CHART_ZERO(r);
+            const int dir  = CHART_DIR(r);
+            graphics_context_set_fill_color(ctx, hl->underlay_color);
+            for (int16_t x = x0; x < x1; ++x) {
+                int h = chart_flip_h(zero, dir,
+                                     chart_contour_y_for_x(hl->contour, hl->contour_count, x));
+                if (h > c.size.h) h = c.size.h;   // never past the plot's far edge
+                if (h <= 0) continue;             // a zero stretch: nothing
+                graphics_fill_rect(ctx, GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h),
+                                   0, GCornerNone);
+            }
             continue;
         }
-        // The re-shade of the filled area, one column at a time: the rows between the
-        // zero row and the contour (standing: contour..axis; hanging: plot top..contour),
-        // the underlay first, then the hatch over it. One loop for both: interleaving the
-        // two per column paints the pixels the two passes did. Each column sets the
-        // underlay's colour itself, since hatch_fill_rect's B&W backing (a bw theme)
-        // changes the fill colour, whatever has_underlay the caller passed. Colour
-        // builds only: no caller asks for an underlay on B&W hardware.
-        const bool underlay = PBL_IF_COLOR_ELSE(hl->has_underlay, false);
-        for (int16_t x = x0; x < x1; ++x) {
-            int h = chart_flip_h(zero, dir,
-                                 chart_contour_y_for_x(hl->contour, hl->contour_count, x));
-            if (h > c.size.h) h = c.size.h;   // never past the plot's far edge
-            if (h <= 0) continue;             // a zero stretch: nothing, either way
-            const GRect col = GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h);
-            if (underlay) {
-                graphics_context_set_fill_color(ctx, hl->underlay_color);
-                graphics_fill_rect(ctx, col, 0, GCornerNone);
-            }
-            hatch_fill_rect(ctx, col, hl->hatch_color, hl->spacing);
-        }
+#endif
+#if defined(WW_LINE_STYLE)
+        // The rows above the content first, as bare dots (no-op when extend_top
+        // is 0). The phase is absolute (x + y), so they run on seamlessly into
+        // the content's hatch below. No B&W backing: nothing lies under these
+        // rows yet, and the backing run under the last row would reach one row
+        // into the content, over a fill the layers before this one drew there.
+        hatch_fill_rect_raw(ctx, GRect(x0, y_top - hl->extend_top, x1 - x0, hl->extend_top),
+                            hl->hatch_color, hl->spacing);
+#endif
+        hatch_fill_rect(ctx, GRect(x0, y_top, x1 - x0, c.size.h),
+                        hl->hatch_color, hl->spacing);
     }
 }
 

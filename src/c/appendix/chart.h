@@ -153,6 +153,11 @@ typedef struct {
                                       // the step bars' top passes 32767 (step_scale_hi)
     uint16_t              count;      // clamped to def->num_slots
     uint8_t               num_stops;
+#if defined(WW_RAIN_BAR_GAPS)
+    bool                  gaps;       // temporary (WW_RAIN_VARIANT C and D, DEV.md): the
+                                      // colour-dark theme's bars get the halo's side
+                                      // columns, a 1 px theme_bg() gap on each side
+#endif
 } ChartBarsLayer;
 
 // CHART_ABSENT and the solid line's gap/run kernel live in chart_runs.h — an
@@ -221,7 +226,9 @@ typedef struct {
 
 typedef struct {
     const ChartBand *bands;
-    const GPoint    *contour;            // NULL => full-height bands; else per-column top y
+    const GPoint    *contour;            // NULL => full-height hatch bands; else (colour
+                                         // builds only) the underlay alone, per column from
+                                         // the zero row to the contour's y
     uint16_t         contour_count;
     uint16_t         spacing;            // hatch stride
 #if defined(WW_LINE_STYLE)
@@ -233,8 +240,7 @@ typedef struct {
 #endif
     uint8_t          num_bands;
     GColor           hatch_color;
-    GColor           underlay_color;     // per-column solid fill before hatch (area re-shade)
-    bool             has_underlay;
+    GColor           underlay_color;     // contour bands only: their solid fill
 } ChartHatchLayer;
 
 #if defined(WW_LINE_STYLE)
