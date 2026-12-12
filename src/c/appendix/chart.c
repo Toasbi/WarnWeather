@@ -188,6 +188,20 @@ static int chart_scale_h(int v, int lo, int hi, int plot_h) {
     return (int)(((int32_t)(v - lo) * plot_h) / range);
 }
 
+// Bar-separation halo: a 1px ring of theme_bg() outside a bar's left/right/free-end edges,
+// painted before the segment fills so the colored segments keep their full width/height on
+// top. Not expanded past the anchored end — the x-axis baseline sits there standing
+// (painting over it would notch the axis), and hanging it would reach above the plot's top.
+// Every theme draws it, colour-dark too: a pixel of the background between the bar and
+// whatever it stands over (the forecast's fill, night shading and grid lines, the radar's
+// rain nearby, the health graph's sleep stripe and step lines).
+static void chart_bar_halo(const ChartRender *r, int bar_x, int w, int bar_h, int zero, int dir) {
+    graphics_context_set_fill_color(r->ctx, theme_bg());
+    graphics_fill_rect(r->ctx,
+        GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1),
+        0, GCornerNone);
+}
+
 // Bars in height space (chart_flip.h): a bar h px tall covers rows 1..h out from the
 // layer's zero row, standing on the plot's bottom or hanging from its top. Standing,
 // every rect below is the one the "baseline minus height" code drew.
@@ -198,12 +212,11 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
     const int  w           = r->def->bar_w;   // every bar: every pitch is whole px
     const int  count       = chart_clamp_count(r, b->count);
     if (plot_h <= 0 || b->num_stops < 1) return;
-    // Every theme gets the same halo + bar outline anatomy below; only the interior
-    // differs (multicolor/solid palette in the color themes, theme_bg() fill in the B&W
-    // ones). Color-dark opts out of both — no halo, no silhouette: the exact pre-theme
-    // look the user tuned before theming existed — but for the gaps a caller asks for
-    // (chart.h ChartBarsLayer gaps). On B&W builds theme_is_bw() is constant-true, so the
-    // dark-only arms compile out.
+    // Every theme draws the halo (chart_bar_halo), and every theme but colour-dark the bar
+    // outline over the bar; only the interior differs (multicolor/solid palette in the color
+    // themes, theme_bg() fill in the B&W ones). Colour-dark keeps the look the user tuned
+    // before theming existed: no outline. On B&W builds theme_is_bw() is constant-true, so
+    // `dark` folds to false and the outline always draws.
     const bool dark = !theme_is_bw() && !theme_is_light();
 
     for (int i = 0; i < count; ++i) {
@@ -213,18 +226,7 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
         if (bar_h < 1) bar_h = 1;
         const int bar_x   = chart_slot_bar_x(&r->geo, i);
 
-        // Bar-separation halo: a 1px ring outside the bar's left/right/free-end edges,
-        // painted before the segment fills so the colored segments keep their full
-        // width/height on top. Not expanded past the anchored end — the x-axis baseline
-        // sits there standing (painting over it would notch the axis), and hanging it
-        // would reach above the plot's top. Colour-dark draws it only for the gaps
-        // (chart.h ChartBarsLayer gaps).
-        if (!dark || (b->gaps && b->num_stops > 1)) {
-            graphics_context_set_fill_color(r->ctx, theme_bg());
-            graphics_fill_rect(r->ctx,
-                GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1),
-                0, GCornerNone);
-        }
+        chart_bar_halo(r, bar_x, w, bar_h, zero, dir);
 
         // One rect per tier segment, h0..h1 px out, clamped to the bar: a stop under
         // lo (the palette's Top flag is a negative stop 0) starts on the zero row.
@@ -244,12 +246,12 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
 
         if (!dark) {
             // theme_fg() silhouette around the bar interior — the shared bar look in
-            // every theme (all three call sites: rain bars, radar bars, health step
-            // bars). Draw only the free-end + side walls and leave the anchored end
-            // open — standing, the x-axis baseline already closes the bar, so a bottom
-            // edge would double the axis line; hanging, the open end is the radar's
-            // existing look. Composes with the theme_bg() halo above: fg outline on
-            // the bar's outer pixels, bg ring outside it; only the interior differs
+            // every theme but colour-dark (all three call sites: rain bars, radar bars,
+            // health step bars). Draw only the free-end + side walls and leave the
+            // anchored end open — standing, the x-axis baseline already closes the bar,
+            // so a bottom edge would double the axis line; hanging, the open end is the
+            // radar's existing look. Composes with the halo (chart_bar_halo): fg outline
+            // on the bar's outer pixels, bg ring outside it; only the interior differs
             // per theme (multicolor/solid palette on color, theme_bg() fill on B&W).
             const int x0     = bar_x;
             const int x1     = bar_x + w - 1;

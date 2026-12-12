@@ -99,7 +99,9 @@
         // over the sleep stripe as the watch draws them (its BARS layer maps a value from
         // the plot's bottom): green on a colour theme, the background on B&W, and — on
         // every theme but colour-dark — an outline in the ink round the top and sides
-        // (chart.c's bar outline; the axis closes the bottom).
+        // (chart.c's bar outline; the axis closes the bottom). Colour-dark draws chart.c's halo
+        // alone: a ring of the background round the top and sides, in the room the picture
+        // leaves beside each bar, between it and the stripe and gridlines.
         var peak = 0;
         STEPS.forEach(function (v) { if (v > peak) { peak = v; } });
         var barTop = PT + 6, barSpan = PB - barTop;
@@ -115,6 +117,10 @@
             if (!STEPS[i]) { continue; }
             var h = Math.max(1.5, STEPS[i] / (peak * 1.1) * barSpan);
             var x0 = PX0 + i * pitch + 0.8, y0 = PB - h, x1 = x0 + bw, yb = PB;
+            if (!outlined) {
+                e += rect((x0 - 0.8).toFixed(1), (y0 - 0.8).toFixed(1), (bw + 1.6).toFixed(1), (h + 0.8).toFixed(1),
+                    ink.bg);
+            }
             e += rect(x0.toFixed(1), y0.toFixed(1), bw.toFixed(1), h.toFixed(1), hk.steps);
             if (outlined) {
                 e += '<path d="M' + x0.toFixed(1) + ' ' + yb + ' V' + y0.toFixed(1) + ' H' + x1.toFixed(1) + ' V' + yb

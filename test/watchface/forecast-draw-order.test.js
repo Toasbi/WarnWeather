@@ -115,13 +115,3 @@ test('the Main metric\'s line without its fill draws behind the rain bars', func
   assert.equal(proc.split('draw_metric_line(fr, second,').length - 1, 2,
     'the Main metric draws at those two places only');
 });
-
-test('over a fill, the rain bars ask for the gaps on a colour watch', function () {
-  // The owner, 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black (the theme
-  // background...)", and "the black around the multi color bars should be also at the top". The
-  // forecast asks for the gaps over its fill (a black-and-white watch's image asks for none);
-  // the bars draw them around tiered bars on the dark colour theme (test/c/chart_raster_test.c).
-  var barsAt = at(proc, /CHART_LAYER_BARS/, 'the rain bars');
-  var barsLayer = proc.slice(barsAt, proc.indexOf('chart_layer(', barsAt));
-  assert.match(barsLayer, /\.gaps = PBL_IF_COLOR_ELSE\(fill_on, false\)/, 'the gaps, over a fill');
-});

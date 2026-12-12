@@ -1243,13 +1243,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
                            .bars = {
             .values = FROM_NOW(bars->bars.values), .count = FROM_NOW_N(ds->num_entries),
             .lo = 0, .hi = FORECAST_TREND_FULL_SCALE,
-            .stops = scaled_bar_stops, .num_stops = bar_num_stops,
-            // Over a fill, the multicoloured bars cut a 1 px gap through it on each side and
-            // past their free end, so they read over it on the dark theme (chart.h
-            // ChartBarsLayer gaps: the tiered bars alone; every other theme draws its halo
-            // anyway). A black-and-white watch has neither the tiers nor the dark colour
-            // theme, so its image asks for none.
-            .gaps = PBL_IF_COLOR_ELSE(fill_on, false) } };
+            .stops = scaled_bar_stops, .num_stops = bar_num_stops } };
         chart_layer(fr, l);
     }
     // Over the bars: the Main metric's line over its fill, or its marks, then the mark lines

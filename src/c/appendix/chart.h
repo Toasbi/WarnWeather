@@ -141,8 +141,8 @@ typedef struct {
 } ChartAxisLayer;
 
 typedef struct { int16_t from; GColor color; } ChartColorStop; // value-space threshold
-// Bars, each with the bar outline (chart.c): a 1 px theme_fg() silhouette in every
-// theme but colour-dark, inside a 1 px theme_bg() halo.
+// Bars, each in a 1 px theme_bg() halo in every theme, with the bar outline inside it in
+// every theme but colour-dark: a 1 px theme_fg() silhouette (chart.c).
 typedef struct {
     const int16_t        *values;
     const ChartColorStop *stops;      // >=1, ascending, stops[0].from <= lo: a negative
@@ -153,10 +153,6 @@ typedef struct {
                                       // the step bars' top passes 32767 (step_scale_hi)
     uint16_t              count;      // clamped to def->num_slots
     uint8_t               num_stops;
-    bool                  gaps;       // colour-dark only: draw the theme_bg() halo around
-                                      // tiered bars (num_stops > 1) too, without the
-                                      // silhouette: a 1 px gap on each side and past the
-                                      // free end (the forecast's bars over its fill)
 } ChartBarsLayer;
 
 // CHART_ABSENT and the solid line's gap/run kernel live in chart_runs.h — an

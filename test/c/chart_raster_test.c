@@ -182,16 +182,15 @@ static const ChartColorStop ONE_TIER[] = { { 0, { .argb = TIER1 } } };
 // A black-and-white theme's bars: the phone sends the background as the palette.
 static const ChartColorStop BW_BARS[] = { { 0, { .argb = BLACK } } };
 
-static ChartLayer bars(const ChartColorStop *stops, int num_stops, bool gaps, bool from_top) {
+static ChartLayer bars(const ChartColorStop *stops, int num_stops, bool from_top) {
     return (ChartLayer){ CHART_LAYER_BARS, .from_top = from_top, .bars = {
         .values = BAR_VALUES, .stops = stops, .lo = 0, .hi = 100, .count = 4,
-        .num_stops = (uint8_t) num_stops, .gaps = gaps } };
+        .num_stops = (uint8_t) num_stops } };
 }
 
-// The dark colour theme's tiered bars with gaps (the forecast's over its fill): a ring of the
-// background a pixel wide on each side and a row past the free end, under the bar, and no
-// outline. The anchored end stays open.
-static const char *const DARK_GAPS[CANVAS_H] = {
+// The dark colour theme: every bar in a ring of the background a pixel wide on each side and a
+// row past the free end, under the bar, and no outline. The anchored end stays open.
+static const char *const DARK_TIERS[CANVAS_H] = {
     "........kkkkk..............",
     "........k555k..............",
     "........k555k..............",
@@ -208,7 +207,7 @@ static const char *const DARK_GAPS[CANVAS_H] = {
 
 // Hanging from the top (Bars from: Top): the same bars mirrored, the ring past the free end at
 // the bottom.
-static const char *const DARK_GAPS_HANGING[CANVAS_H] = {
+static const char *const DARK_TIERS_HANGING[CANVAS_H] = {
     "...........................",
     "..k111k.k111k.......k111k..",
     "..k111k.k111k.......k111k..",
@@ -223,34 +222,19 @@ static const char *const DARK_GAPS_HANGING[CANVAS_H] = {
     "........kkkkk..............",
 };
 
-// The dark colour theme's bars of one colour, or without gaps: the bars alone.
+// Bars of one colour (Solid, the radar's and the health graph's): the same ring.
 static const char *const DARK_ONE_TIER[CANVAS_H] = {
-    "...........................",
-    ".........111...............",
-    ".........111...............",
-    ".........111...............",
-    ".........111.........111...",
-    ".........111.........111...",
-    ".........111.........111...",
-    ".........111.........111...",
-    "...111...111.........111...",
-    "...111...111.........111...",
-    "...111...111.........111...",
-    "...........................",
-};
-
-static const char *const DARK_NO_GAPS[CANVAS_H] = {
-    "...........................",
-    ".........555...............",
-    ".........555...............",
-    ".........444...............",
-    ".........444.........444...",
-    ".........333.........333...",
-    ".........333.........333...",
-    ".........222.........222...",
-    "...222...222.........222...",
-    "...111...111.........111...",
-    "...111...111.........111...",
+    "........kkkkk..............",
+    "........k111k..............",
+    "........k111k..............",
+    "........k111k.......kkkkk..",
+    "........k111k.......k111k..",
+    "........k111k.......k111k..",
+    "........k111k.......k111k..",
+    "..kkkkk.k111k.......k111k..",
+    "..k111k.k111k.......k111k..",
+    "..k111k.k111k.......k111k..",
+    "..k111k.k111k.......k111k..",
     "...........................",
 };
 
@@ -289,22 +273,19 @@ static const char *const BLACK_AND_WHITE[CANVAS_H] = {
 };
 
 static void test_bars(void) {
-    ChartLayer l = bars(FIVE_TIERS, 5, true, false);
+    ChartLayer l = bars(FIVE_TIERS, 5, false);
     draw(THEME_DARK, &l);
-    expect_picture("dark, tiered bars with gaps", DARK_GAPS);
-    l = bars(FIVE_TIERS, 5, true, true);
+    expect_picture("dark, tiered bars", DARK_TIERS);
+    l = bars(FIVE_TIERS, 5, true);
     draw(THEME_DARK, &l);
-    expect_picture("dark, tiered bars with gaps, hanging", DARK_GAPS_HANGING);
-    l = bars(ONE_TIER, 1, true, false);
+    expect_picture("dark, tiered bars, hanging", DARK_TIERS_HANGING);
+    l = bars(ONE_TIER, 1, false);
     draw(THEME_DARK, &l);
-    expect_picture("dark, bars of one colour with gaps", DARK_ONE_TIER);
-    l = bars(FIVE_TIERS, 5, false, false);
-    draw(THEME_DARK, &l);
-    expect_picture("dark, tiered bars without gaps", DARK_NO_GAPS);
-    l = bars(FIVE_TIERS, 5, false, false);
+    expect_picture("dark, bars of one colour", DARK_ONE_TIER);
+    l = bars(FIVE_TIERS, 5, false);
     draw(THEME_LIGHT, &l);
     expect_picture("light, tiered bars", LIGHT_BARS);
-    l = bars(BW_BARS, 1, false, false);
+    l = bars(BW_BARS, 1, false);
     draw(THEME_BW, &l);
     expect_picture("black and white", BLACK_AND_WHITE);
 }
