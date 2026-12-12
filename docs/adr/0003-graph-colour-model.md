@@ -162,8 +162,8 @@ Two rules the code carries comments about:
 On 12 December 2026 the owner moved Chance of rain's dark built-ins, so the multicoloured rain
 bars read over its fill: the line from Picton blue (`0x55AAFF`) to Cyan (`0x00FFFF`), the fill
 from Cobalt blue (`0x0055AA`) to Duke blue (`0x0000AA`), and the night tint from Duke blue to
-Oxford blue (`0x000055`; its pair's hatch, which the watch no longer draws, from Blue to Duke
-blue). The light and B&W arms did not move.
+Oxford blue (`0x000055`; its pair's hatch from Blue to Duke blue, which the watch doesn't draw
+here, since the night base differs from the fill). The light and B&W arms did not move.
 
 Every install takes them (the owner: "everybody"). A new install and a reset get them from
 `seedDefaults`. `migrateDarkPrecipColors` (`src/pkjs/settings/domain/migrations/precip-colors.js`,
@@ -271,9 +271,12 @@ weather send. One array tuple is also the cheap shape: four scalar tuples would 
 
 Bytes `[4..7]` are byte-for-byte the watch's `NIGHT_COLORS` persist blob (`persist.h`,
 `NIGHT_COLOR_BYTES = 4`); `app_message.c` stores the tail straight through with no repacking.
-Since December 2026 the watch no longer draws `[7]`: inside the filled area the night shows by
-the area base alone, which covers the night hatch there (the owner's call). The byte still
-rides, so the layout stays put.
+Since December 2026 the filled area covers the night hatch with the area base, so the night
+shows there by the base's colour (the owner's call). Where the base is the fill's own colour
+(`[6]` equals `[1]`), nothing but a hatch can show the night: there the watch draws the area
+hatch `[7]` over the base. That covers the dark built-ins for wind, gust and pressure, the
+light ones for cloud, uv, gust and pressure, and a fill picked with its night left to follow
+it.
 
 Growing the tuple: `LINE_STYLE_BYTES` is a minimum length. Append a new block with its own
 `length >= offset + size` check; widening the minimum would start rejecting shorter tuples.

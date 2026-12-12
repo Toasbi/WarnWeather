@@ -525,7 +525,10 @@ static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl) 
         if (hl->contour != NULL) {
             // The re-shade of the filled area, one column at a time: the underlay over
             // the rows between the zero row and the contour (standing: contour..axis;
-            // hanging: plot top..contour). Colour builds only: B&W has no underlay.
+            // hanging: plot top..contour), then the hatch over it when the layer has a
+            // spacing (0: the underlay alone; hatch_fill returns at once). The bare
+            // emitter leaves the fill colour alone, so it is set once. Colour builds
+            // only: B&W has no underlay.
             const int zero = CHART_ZERO(r);
             const int dir  = CHART_DIR(r);
             graphics_context_set_fill_color(ctx, hl->underlay_color);
@@ -534,8 +537,9 @@ static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl) 
                                      chart_contour_y_for_x(hl->contour, hl->contour_count, x));
                 if (h > c.size.h) h = c.size.h;   // never past the plot's far edge
                 if (h <= 0) continue;             // a zero stretch: nothing
-                graphics_fill_rect(ctx, GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h),
-                                   0, GCornerNone);
+                const GRect col = GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h);
+                graphics_fill_rect(ctx, col, 0, GCornerNone);
+                hatch_fill_rect_raw(ctx, col, hl->hatch_color, hl->spacing);
             }
             continue;
         }
