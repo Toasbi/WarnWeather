@@ -82,8 +82,8 @@ test('a B&W display resolves every line pick away, whatever the theme says', () 
 // The watch used to hold these itself, so the built-in has to reproduce
 // forecast_layer.c's hand-tuned table byte for byte — otherwise every existing
 // install's night shading changes hue on upgrade. Precip's moved since (the owner, 12 Dec:
-// Oxford blue at night under a Duke blue fill); an existing install keeps the Duke blue it
-// stores (ADR-0003 §4).
+// Oxford blue at night under a Duke blue fill), with a migration of its own that moves every
+// install still on the old pair (ADR-0003 §4).
 
 test('the night-area pairs are the six the watch hand-tuned, precip\'s the owner\'s', () => {
   const expected = {
@@ -439,10 +439,10 @@ test('cloud cover resolves its own line and fill colours, like every graph metri
 
 // The owner, 12 Dec: on the dark theme Chance of rain draws a Cyan line over a Duke blue fill,
 // Oxford blue at night, so the multicoloured rain bars read over it. The light theme and black
-// and white keep theirs. An install seeded before keeps the colours it stores, as seedDefaults
-// wrote them (numbers) or the settings page saved them (strings): they read as its own picks
-// now and draw what they drew (ADR-0003 §4).
-test('Chance of rain\'s dark built-ins are the owner\'s, and an install storing the old ones keeps them', () => {
+// and white keep theirs. The old colours, stored as seedDefaults wrote them (numbers) or the
+// settings page saved them (strings), read as picks and draw what they drew: which is why
+// settings/domain/migrations/precip-colors.js moves an install still holding them (ADR-0003 §4).
+test('Chance of rain\'s dark built-ins are the owner\'s, and the old ones, stored, read as picks', () => {
   const s = { secondaryLine: 'precip_prob', thirdLine: 'off', secondaryLineFill: true, theme: 'dark' };
   const colours = (c) => [c.secondary, c.fill, c.night.areaBase];
   assert.deepEqual(colours(resolve(s, emery)),

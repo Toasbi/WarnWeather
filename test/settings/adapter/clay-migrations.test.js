@@ -1248,8 +1248,10 @@ test('the owner\'s dev phone: the alert levels never re-run; On demand runs only
   const boot = (marked) => {
     const L = loadLedger(Object.assign({ alertRain: false, alertUv: true }, SAVED_ON_THE_1_24_PAGE));
     L.claySettings.seedDefaults(COLORS);
-    // The 3.0.0 slot defaults entry came long after these builds and has a test of its own.
-    marked.concat([KEYS.SLOT_DEFAULTS_2_7_MIGRATION_KEY]).forEach((k) => { L.store[k] = '1'; });
+    // The 3.0.0 slot defaults entry and the 3.7.0 Chance of rain re-tune, which always asks for a
+    // send, came long after these builds and have tests of their own.
+    marked.concat([KEYS.SLOT_DEFAULTS_2_7_MIGRATION_KEY, KEYS.DARK_PRECIP_COLORS_MIGRATION_KEY])
+      .forEach((k) => { L.store[k] = '1'; });
     const saved = L.read();
     L.saves.n = 0;
     const res = L.run(null, { platform: 'emery', hadExistingInstall: true });
@@ -1952,6 +1954,146 @@ test('resetAll marks the alert defaults done: a look picked after the reset stan
   Object.keys(saved).forEach((k) => assert.equal(read[k], saved[k], k + ' stands'));
 });
 
+// --- Chance of rain's dark colours (3.7.0) --------------------------------------------------------
+// The owner, 12 Dec: on the dark theme Chance of rain draws a Cyan line over a Duke blue fill,
+// Oxford blue at night, and every install moves onto them ("everybody") but for a colour the user
+// picked (settings/domain/migrations/precip-colors.js).
+
+const DARK_PRECIP = KEYS.DARK_PRECIP_COLORS_MIGRATION_KEY;
+const OLD_DARK_PRECIP = { gcPrecipLineDark: 0x55AAFF, gcPrecipFillDark: 0x0055AA, gcPrecipNightDark: 0x0000AA };
+const NEW_DARK_PRECIP = { gcPrecipLineDark: 0x00FFFF, gcPrecipFillDark: 0x0000AA, gcPrecipNightDark: 0x000055 };
+
+/**
+ * @param {Object} values Settings, or one graph style's values.
+ * @returns {Object} Its three dark Chance of rain colours.
+ */
+function darkPrecipOf(values) {
+  return { gcPrecipLineDark: values.gcPrecipLineDark, gcPrecipFillDark: values.gcPrecipFillDark,
+    gcPrecipNightDark: values.gcPrecipNightDark };
+}
+
+test('3.7.0 Chance of rain: an install on the old dark built-ins takes the new ones, in every graph too', () => {
+  const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
+  const lineStyle = require('../../../src/pkjs/forecast-graphs/domain/line-style');
+  const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+  const blob = Object.assign({ theme: 'dark', secondaryLine: 'precip_prob', secondaryLineFill: true }, OLD_DARK_PRECIP);
+  // Graph 2 and a template graph hold their own, as the settings page writes them: '#RRGGBB'.
+  const oldHex = { secondaryLine: 'precip_prob', secondaryLineFill: true,
+    gcPrecipLineDark: '#55AAFF', gcPrecipFillDark: '#0055AA', gcPrecipNightDark: '#0000AA' };
+  blob.graphStyles = GS.withStyle(blob, 1, oldHex);
+  blob.graphStyles = GS.withTemplate(blob, 6, 'rain', oldHex);
+  const L = loadLedger(blob);
+  const res = L.run(DARK_PRECIP);
+  const read = L.read();
+  assert.deepEqual(darkPrecipOf(read), NEW_DARK_PRECIP, 'the flat keys, as the numbers they were');
+  const styles = GS.parse(read).styles;
+  const label = (k) => (GS.isTemplate(k) ? 'the template graph' : 'graph ' + (k + 1));
+  [1, 6].forEach((k) => assert.deepEqual(darkPrecipOf(styles[k]),
+    { gcPrecipLineDark: '#00FFFF', gcPrecipFillDark: '#0000AA', gcPrecipNightDark: '#000055' },
+    label(k) + ', as the strings it held'));
+  // So every graph draws them, on the watch and in the settings page's pictures.
+  const env = platform.computeEnv({ platform: 'emery' });
+  [0, 1, 6].forEach((k) => {
+    const c = lineStyle.resolveGraphColors(GS.settingsFor(read, k), env);
+    assert.deepEqual([c.secondary, c.fill, c.night.areaBase], [0x00FFFF, 0x0000AA, 0x000055], label(k));
+  });
+  assert.equal(res.clayRequired, true, 'the watch is sent them: an in-place upgrade queues no Clay send');
+  assert.equal(L.store[DARK_PRECIP], undefined, 'marked on the ACK, so a NACK retries');
+  res.commitDeferredMarkers();
+  assert.equal(L.store[DARK_PRECIP], '1');
+});
+
+test('3.7.0 Chance of rain: a colour the user picked stays, cell by cell, in every graph', () => {
+  const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
+  const lineStyle = require('../../../src/pkjs/forecast-graphs/domain/line-style');
+  const blob = { theme: 'dark', gcPrecipLineDark: 0xFF0000, gcPrecipFillDark: 0x0055AA, gcPrecipNightDark: '#550055' };
+  blob.graphStyles = GS.withStyle(blob, 1,
+    { gcPrecipLineDark: '#55AAFF', gcPrecipFillDark: '#00AA00', gcPrecipNightDark: '#0000AA' });
+  const L = loadLedger(blob);
+  L.run(DARK_PRECIP);
+  const read = L.read();
+  assert.deepEqual(darkPrecipOf(read),
+    { gcPrecipLineDark: 0xFF0000, gcPrecipFillDark: 0x0000AA, gcPrecipNightDark: '#550055' },
+    'the picked line and night stay; the fill on its old built-in moves');
+  const graph2 = GS.settingsFor(read, 1);
+  assert.deepEqual(darkPrecipOf(GS.parse(read).styles[1]),
+    { gcPrecipLineDark: '#00FFFF', gcPrecipFillDark: '#00AA00', gcPrecipNightDark: '#000055' },
+    'graph 2: its picked fill stays; the line and the night on their old built-ins move');
+  // Its night carries its picked fill again, as it did before the re-tune (line-style.js
+  // graphNightTint): left on the old built-in, the night would read as a pick of Duke blue.
+  assert.equal(lineStyle.graphNightTint(graph2, 'precip_prob', 'Dark'), 0x00AA00, 'graph 2\'s night follows its fill');
+});
+
+test('3.7.0 Chance of rain: run and acknowledged once, a second boot changes nothing, an old colour picked since included', () => {
+  const precipColors = require('../../../src/pkjs/settings/domain/migrations/precip-colors.js');
+  const L = loadLedger(Object.assign({ theme: 'dark' }, OLD_DARK_PRECIP));
+  L.run(DARK_PRECIP).commitDeferredMarkers();
+  const once = L.read();
+  assert.deepEqual(darkPrecipOf(once), NEW_DARK_PRECIP, 'premise: moved');
+  // Over its own output the body has nothing left to move.
+  const again = JSON.parse(JSON.stringify(once));
+  assert.equal(precipColors.migrateDarkPrecipColors(again).changed, false, 'nothing left to move');
+  assert.deepEqual(again, once);
+  // The user picks the old Picton blue line again: the marker keeps the migration from taking it.
+  L.claySettings.save(Object.assign(once, { gcPrecipLineDark: 0x55AAFF }));
+  L.saves.n = 0;
+  const res = L.run(DARK_PRECIP);
+  assert.equal(L.read().gcPrecipLineDark, 0x55AAFF, 'the pick stays');
+  assert.equal(L.saves.n, 0, 'nothing saved');
+  assert.equal(res.clayRequired, false, 'nothing sent');
+});
+
+test('3.7.0 Chance of rain: a fresh install is seeded with the new dark colours, and the ledger leaves them', () => {
+  const L = loadLedger(null);
+  L.claySettings.seedDefaults(COLORS);
+  assert.deepEqual(darkPrecipOf(L.read()), NEW_DARK_PRECIP, 'seeded');
+  L.saves.n = 0;
+  L.run(null, { hadExistingInstall: false }).commitDeferredMarkers();
+  assert.deepEqual(darkPrecipOf(L.read()), NEW_DARK_PRECIP, 'after the whole ledger');
+  assert.equal(L.store[DARK_PRECIP], '1', 'and marked');
+});
+
+test('3.7.0 Chance of rain: the light theme\'s colours stay, and the black and white watches paint what they painted', () => {
+  const graphWire = require('../../../src/pkjs/forecast-graphs/domain/graph-wire.js');
+  // Light cells holding the old dark built-ins: a light theme's picks, which no dark re-tune reads.
+  const light = { gcPrecipLineLight: 0x55AAFF, gcPrecipFillLight: 0x0055AA, gcPrecipNightLight: 0x0000AA };
+  const blob = Object.assign({ theme: 'dark', secondaryLine: 'precip_prob', secondaryLineFill: true,
+    dayNightShading: true }, OLD_DARK_PRECIP, light);
+  const L = loadLedger(blob);
+  L.run(DARK_PRECIP);
+  const read = L.read();
+  Object.keys(light).forEach((k) => assert.equal(read[k], light[k], k + ' stays'));
+  // A black and white watch reads no stored colour (line-style.js resolveGraphColors) and draws
+  // no night colour byte (forecast_layer.c NIGHT_C), [4] to [7]: every other byte it is sent stays.
+  const painted = (bytes) => bytes.slice(0, 4).concat(bytes.slice(8));
+  ['aplite', 'diorite', 'flint'].forEach((p) => {
+    assert.deepEqual(painted(graphWire.buildLineStyleBytes(read, { platform: p })),
+      painted(graphWire.buildLineStyleBytes(blob, { platform: p })), p);
+  });
+  // A colour watch on the dark theme takes the new line, fill and night base ([0], [1], [6]).
+  ['basalt', 'emery'].forEach((p) => {
+    const before = graphWire.buildLineStyleBytes(blob, { platform: p });
+    const after = graphWire.buildLineStyleBytes(read, { platform: p });
+    // GColor8 argb: Cyan 0xCF, Duke blue 0xC2, Oxford blue 0xC1.
+    assert.deepEqual([after[0], after[1], after[6]], [0xCF, 0xC2, 0xC1], p + ': Cyan, Duke blue, Oxford blue');
+    assert.notDeepEqual([before[0], before[1], before[6]], [after[0], after[1], after[6]], p + ': premise, it drew others before');
+  });
+});
+
+test('3.7.0 Chance of rain: it runs after the carried-tint release, or a carried old fill strands its night', () => {
+  // The 1.15.0 page carried a picked fill into the night cell. Picked Cobalt blue, the old built-in
+  // fill, both cells hold it. The release finds a carry by night === fill: run first, this
+  // migration would move the fill alone, and the night would keep Cobalt blue as a pick.
+  const lineStyle = require('../../../src/pkjs/forecast-graphs/domain/line-style');
+  const L = loadLedger(Object.assign({ theme: 'dark', secondaryLine: 'precip_prob', secondaryLineFill: true },
+    OLD_DARK_PRECIP, { gcPrecipNightDark: 0x0055AA }));
+  L.claySettings.seedDefaults(COLORS);
+  L.run(null, { hadExistingInstall: true });
+  const read = L.read();
+  assert.deepEqual(darkPrecipOf(read), NEW_DARK_PRECIP, 'both cells on the new built-ins');
+  assert.equal(lineStyle.graphColorIsDefault(read, 'precip_prob', 'Night', 'Dark'), true, 'no stranded pick');
+});
+
 // --- The ledger itself ---------------------------------------------------------------
 
 test('every registry entry has a unique marker declared in storage-keys.js, and a valid policy', () => {
@@ -1999,7 +2141,8 @@ test('the ledger order and marker policies are pinned: a released entry never mo
     ['v3.7.0_plugin_value_text_migration', 'now', true],
     ['v3.5.0_app_slots_migration', 'now', true],
     ['v3.5.0_retired_weather_slots_migration', 'now', true],
-    ['v3.5.0_bold_all_values_migration', 'now', true]
+    ['v3.5.0_bold_all_values_migration', 'now', true],
+    ['v3.7.0_dark_precip_colors_migration', 'ack', true]
   ]);
 });
 
@@ -2086,7 +2229,7 @@ test('every reset-safe entry, and no other, is marked by Reset watchface', () =>
     'v3.3.0_city_slot_icon_migration', 'v3.3.0_battery_slots_merge_migration',
     'v3.5.0_plugin_value_slots_migration', 'v3.7.0_plugin_value_text_migration',
     'v3.5.0_app_slots_migration', 'v3.5.0_retired_weather_slots_migration',
-    'v3.5.0_bold_all_values_migration']);
+    'v3.5.0_bold_all_values_migration', 'v3.7.0_dark_precip_colors_migration']);
   const L = loadLedger({ theme: 'dark' });
   L.claySettings.resetAll(L.clayMigrations.RESET_SAFE_MARKERS);
   REGISTRY.forEach((e) => assert.equal(L.store[e.key], e.markOnReset ? '1' : undefined, e.key));

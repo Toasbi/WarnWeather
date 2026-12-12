@@ -284,13 +284,7 @@ function upgradeBackfill() {
         // A new install's rain radar hangs its bars from the top (Bars from Top: the owner, 11
         // Dec, "The rain radar bars should be drawn top to bottom"); an existing install keeps
         // them standing on the bottom, as an absent key reads (draw-from.js).
-        radarBarFrom: 'bottom',
-        // A new install draws Chance of rain on the dark theme in a Cyan line over a Duke blue
-        // fill, Oxford blue at night (the owner, 12 Dec); an existing install keeps the Picton
-        // blue line over the Cobalt blue fill, Duke blue at night, that it had (line-style.js).
-        gcPrecipLineDark: 0x55AAFF,
-        gcPrecipFillDark: 0x0055AA,
-        gcPrecipNightDark: 0x0000AA
+        radarBarFrom: 'bottom'
     };
     var toggles = statusCatalog.UNIT_TOGGLES;
     for (var i = 0; i < toggles.length; i++) {

@@ -30,9 +30,8 @@
     // colour depends on rainBarColor, so lineColorFor resolves it. Rationale for each
     // hue, and why feels goes Black on light: ADR-0003 §6.
     // Moving a built-in in these three tables reaches new installs and resets alone: an
-    // existing install keeps the colour seedDefaults stored, and the old one goes into
-    // clay-settings.js upgradeBackfill for an install without the key. ADR-0003 §4 lists
-    // the moved ones.
+    // existing install keeps the colour seedDefaults stored until a migration of its own
+    // moves it. ADR-0003 §4 lists the moved ones and their migrations.
     var LINE_COLORS = {
         precip_prob: { color: COLORS.GColorCyan,       light: COLORS.GColorDukeBlue },
         cloud:       { color: COLORS.GColorBabyBlueEyes, light: COLORS.GColorLiberty },
