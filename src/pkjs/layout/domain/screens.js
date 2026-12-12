@@ -21,8 +21,10 @@
 //     stand after it. Only one row sits in the top seat: the Calendar, or a graph that is not
 //     the bottom graph.
 //   - One fill per screen: a filling upper graph gives way to a filling bottom graph, and
-//     setting a graph to Fill turns a filling other into 3 rows. The forecast never takes 2
-//     rows (its high and low collide; the watch clamps it to 3).
+//     setting a graph to Fill turns a filling other into 3 rows. The forecast is never sized 2
+//     rows (its high and low collide; the watch clamps it to 3). On the Pebble Time 2 a filling
+//     one may still end up 2 rows tall, for what the user picks: it draws cleanly there
+//     (docs/adr/0015, its 2026-12-12 amendment).
 //   - Daily summary is a row of its own, as a status bar is: it moves anywhere under the Watch
 //     bar, between any two rows, over or under a graph too (docs/adr/0015). Right over or under
 //     the forecast graph the watch joins the two.
@@ -616,16 +618,19 @@
    * Does a screen fit the watch it is edited for, in every data state (view-cycle.js
    * stackFits: the Radar bar kept without radar data, the radar graph folded)? On a Pebble Time
    * 2, Daily summary at the height its days, Weather icons, Weekdays, Bold values and Stack high
-   * and low give it.
+   * and low give it, and a filling forecast graph down to 2 rows, or with `fullGraph` at its full
+   * 3, the room the choices the page makes by itself keep (docs/adr/0015, its 2026-12-12
+   * amendment).
    * @param {Array<Object>} list A screen.
    * @param {number} i Its view slot.
    * @param {string} family Platform name ('emery', another, or '' for both screen sizes).
    * @param {?Object} [S] Settings: Daily summary's Weather icons, Weekdays, Bold values and Stack
    *   high and low where its block has none (stored for the screen, else the first builds' icons
    *   for every screen and the Bold values switch; omitted: on, on, off and off).
+   * @param {boolean} [fullGraph] A filling forecast graph keeps its full 3 rows.
    * @returns {boolean}
    */
-  function fits(list, i, family, S) {
+  function fits(list, i, family, S, fullGraph) {
     // This one view as slot i of a custom layout, as the screens show it (every seat kind on;
     // the slots before it read defaults; a bar 4 to 6 the list holds as made).
     var W = compileKeys(list, i);
@@ -638,7 +643,7 @@
         if (!(key in W)) { W[key] = S[key]; }
       });
     }
-    return VC.stackFits(VC.screensCycle(W, family === 'emery' ? FIT_EMERY : null)[i], family).fits;
+    return VC.stackFits(VC.screensCycle(W, family === 'emery' ? FIT_EMERY : null)[i], family, fullGraph).fits;
   }
 
   /**

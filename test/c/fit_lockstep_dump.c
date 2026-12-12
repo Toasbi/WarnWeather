@@ -8,8 +8,9 @@
 // view_spec_place_daily: CLAY_DAILY_SUMMARY's place and the screen's days, icons, weekdays and Bold
 // values; 0 0 while the view has none):
 //   N <need>  a stack with no fill band that ends above the floor: its exact block height;
-//   F <0|1>   a stack with a fill band: whether the fill kept its floor (2 rows, 3 for the
-//             forecast) — i.e. whether the view fits;
+//   F <0|1> <0|1>  a stack with a fill band: whether the fill kept its floor (FILL_ROWS) — i.e.
+//             whether the view fits what the user picks — then whether it kept the forecast
+//             graph its full 3 rows, the room the page's own choices keep (FC_FULL_ROWS);
 //   C <need>  a stack with no fill band that reaches the floor: the height it got (a lower
 //             bound — it may have been cut).
 // Legacy-order (preset-shaped) views get no fit line: they always fit.
@@ -47,6 +48,18 @@
 
 #define EXT_OF(c) (uint16_t)((c).body_size | ((c).top_size << 3) | ((c).top_kind << 6) \
                              | ((c).align << 7))
+
+// The rows a filling band keeps at least (the phone counts it at them: view-cycle.js FIT_PX): 2;
+// the forecast graph 3 on the 144 px watches, whose high and low collide below that, and 2 on
+// emery, which draws it cleanly there (temp_axis_pad.h SHORT GRAPHS). The choices the page makes
+// by itself keep the forecast graph its full 3 rows (docs/adr/0015, its 2026-12-12 amendment).
+#ifdef PBL_PLATFORM_EMERY
+#define FC_FILL_ROWS 2   // emery: the forecast graph draws cleanly at 2 rows
+#else
+#define FC_FILL_ROWS 3
+#endif
+#define FILL_ROWS(fc) ((fc) ? FC_FILL_ROWS : 2)
+#define FC_FULL_ROWS(fc) ((fc) ? 3 : 2)
 #ifdef PBL_PLATFORM_EMERY
 #define PLACE_DAILY(c, place, look) view_spec_place_daily(&(c), (place), (look))
 // emery: Daily summary's looks, one of each height a screen's setting gives its band: 5 days with
@@ -138,7 +151,7 @@ static void dump_shape(uint16_t wire, uint16_t ext, uint8_t place, uint16_t look
             bool fc = top_fill ? (s.top == TOP_BAND_GRAPH && s.top_kind == TOP_GRAPH_FORECAST)
                                : (s.body == BODY_FORECAST);
             int fill_h = top_fill ? L.top.size.h : L.bottom.size.h;
-            printf("F %d\n", fill_h >= (fc ? 3 : 2) * ROW);
+            printf("F %d %d\n", fill_h >= FILL_ROWS(fc) * ROW, fill_h >= FC_FULL_ROWS(fc) * ROW);
         } else {
             int end = (s.body != BODY_NONE) ? L.bottom.origin.y + L.bottom.size.h : L.bottom.origin.y;
 #ifdef PBL_PLATFORM_EMERY

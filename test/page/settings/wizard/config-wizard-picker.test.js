@@ -665,7 +665,7 @@ test('setup\'s 5 days with Daily summary, as the owner asked: saved as Add a scr
   assert.deepEqual(lists.map(rowsOf), [fcOn(PRESETS.dailyListOf('over', '5'), '120'), fcOn(PRESETS.listOf('fc', ''), '24')]);
   assert.deepEqual([ctx.S.viewDailyDays0, ctx.S.viewDailyIcons0, ctx.S.viewDailyWeekdays0, ctx.S.viewDailyBold0],
     ['5', true, true, false]);
-  lists.forEach((l, i) => assert.ok(M.fits(l, i, 'emery'), 'screen ' + i + ' fits'));
+  lists.forEach((l, i) => assert.ok(M.fits(l, i, 'emery', null, true), 'screen ' + i + ' fits, its forecast graph 3 rows'));
   assert.equal(VC.resolveViewCycle(ctx.S, ctx.ENV).length, 2, 'the watch flicks to the 24 hours');
 });
 

@@ -177,9 +177,11 @@ static int strip_calendar_seat(int content_y, int strip_h) {
 
 // Rows a sized seat takes: 2 / 3 / 4 for BAND_SIZE_2 / _3 / _4, 0 for FILL, and the
 // seat's own default for BAND_SIZE_DEFAULT (3 rows for a radar/graph top, FILL — 0 — for
-// the body). A FORECAST seat never takes fewer than 3 rows: at 2 its high and low labels
-// collide and there is no smaller font to fall back to (forecast_layer.c). The phone
-// compiles the same clamp, so its fit check and the watch agree.
+// the body). A sized FORECAST seat never takes fewer than 3 rows: at 2 its high and low
+// labels collide on the 144 px watches and there is no smaller font to fall back to
+// (forecast_layer.c). The phone compiles the same clamp, so its fit check and the watch
+// agree. A FILLING forecast graph takes what the other bands leave, which on emery may be
+// down to 2 rows: it draws cleanly there (temp_axis_pad.h SHORT GRAPHS; docs/adr/0015).
 static int band_rows(uint8_t code, int seat_default, bool forecast) {
     int r = (code == BAND_SIZE_2) ? 2 : (code == BAND_SIZE_3) ? 3 : (code == BAND_SIZE_4) ? 4
           : (code == BAND_SIZE_FILL) ? 0 : seat_default;

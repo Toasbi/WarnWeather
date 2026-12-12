@@ -140,7 +140,9 @@ over the screen editor. Beside a days graph of as many days it takes the graph's
   summary keeps its sizes. So Clock, Forecast bar, 5 days and a forecast graph fit, with 5 px
   to spare (60 px of room); Calendar (2 rows), Clock, Forecast bar and a forecast graph leave
   21 px, room for 3 days without their weekdays only, so Daily summary's chip takes the
-  Calendar's place there (The settings).
+  Calendar's place there (The settings). Those count the forecast graph at its full 3 rows, as
+  the chip still does; what the user picks counts it at 2, which leaves 20 px more (Amendment,
+  2026-12-12).
 - The fit check counts the look the screen sets (`daily_summary.h` `daily_wire_look`,
   `view-cycle.js` `dailyLookOf`): at 5 days 55 px with the icons and the weekdays, 35 without the
   icons, 38 without the weekdays, 18 with neither; at 3 days 38, 35, 21 and 18. With Bold values and
@@ -152,7 +154,9 @@ over the screen editor. Beside a days graph of as many days it takes the graph's
   taller than that. On the common screen 5 days and 3 days fit bold, 3 days fit stacked, and 5 days
   stacked fit without their weekdays (55 px) or their icons (52), not with both (72); with a second
   bar 3 days fit regular (38 px) and not bold (52), and beside the 2-row calendar's 21 px 3 days
-  without their weekdays fit regular, or bold without the icons.
+  without their weekdays fit regular, or bold without the icons. Those are the rooms with the
+  forecast graph at its full 3 rows; for what the user picks it may be 2 rows, 20 px more
+  (Amendment, 2026-12-12).
 
 ### Its columns
 
@@ -422,7 +426,8 @@ It prints every day's high over its low in every look the fit takes (What it dra
 pair stands under the icon, each number with the column's 40 px to itself, so nothing beside it is
 cramped: one line taller than the high|low, 72 px with the icons and the weekdays, which the common
 screen (60 px of room) has only without the weekdays (55) or the icons (52). There the switch is
-greyed out, "Too tall for the watch", until one of them is off or a row goes. The icon beside the
+greyed out, "Too tall for the watch", until one of them is off or a row goes (until 2026-12-12: the
+forecast graph now gets smaller to make room, the amendment below). The icon beside the
 pair, the look 5 days bold already fall back to (52 px), would fit with both, but it puts most
 icons a box smaller beside a two-digit pair in a 40 px column. At 3 days it is the look 3 days bold
 draw: the icon beside the pair, 52 px. Bold values print it in Gothic 24 Bold at the same heights.
@@ -434,3 +439,46 @@ takes the open-ended int as is (4148 of 4608 B at the heaviest). `scripts/check-
 holds the phone's reading of the bit, its looks, rows and fits to the watch's (its `S` lines: every
 screen's days, icons, weekdays, Bold values and Stack high and low), and `scripts/check-fit-lockstep.js`
 lays every shape out with the 72 px band too.
+
+## Amendment, 2026-12-12: the forecast graph gets smaller to make room
+
+The owner, 12 Dec, of Stack high and low greyed out on the common screen: "When I stack it says too
+tall for the watch.. The forecast can't just get smaller?". It can, on the Pebble Time 2: the fit
+check counts a filling forecast graph (hourly or days, the top graph or the body) at 2 rows, 40 px,
+where it counted 3 (`view-cycle.js` `FIT_PX.fcFill`), so the screen leaves 20 px more for the
+rest. On the common screen that is 80 px, and 5 days stacked with their icons and weekdays (72 px)
+fit, the graph 48 px tall; with a second bar 67 px (5 days and 3 days bold fit, 5 days stacked
+don't), and beside the 2-row calendar 41 px (3 days with their weekdays, or 5 without them). A
+graph sized in rows keeps 3 at least, its 2 rows still greyed out ("Too small for the high and low
+temperatures": at 2 rows the high shows alone, below), and the 144 px watches keep 3 rows for a
+filling one too: their high and low collide below that.
+
+2 rows is the lowest whole number of the screen's rows that leaves the graph a plot: the axis with
+its hours or weekdays takes 20 px of it, and Daily summary's 17 px icons need the 20 rows over it
+(`daily_summary_plot_look`, Icons above). Below 3 rows the graph drops what has no room, on the watch
+and in the settings page's pictures alike (`temp_axis_pad.h` SHORT GRAPHS; `preview-axis.js`
+`shortMargins`, `loLabelShown`, `numbersFit`):
+
+- High and low On axis: the high alone where the low's ink would come closer than a clear row to
+  the high's: without a stripe under the curve, below 52 px in Gothic 18 and 58 in Gothic 24
+  (Larger graph fonts). The high stays, the top of the scale. At 3 rows or more that happens only where the two touched: Gothic 24 over a
+  bottom stripe. A days graph puts them On graph, as before (ADR 0014).
+- The curve keeps 6 rows, or the whole plot where it has fewer: the room the high and low numbers
+  ask for over and under it gives way evenly, so the curve never turns over.
+- High and low On graph: none where the plot is shorter than a number's cap.
+- Grid lines and Grid line values (Left or Right) show what fits, as they do at every height; the
+  hours, the weekdays (bold with Bold values: Amendment, 2026-12-12, of ADR 0014), the axis, the
+  Day / night shading and the rain bars keep their rows. Off draws nothing to give way.
+
+No graph of 3 rows or more draws differently but for the touching labels. The page's pictures of a
+Pebble Time 2 also draw the stripes at the watch's height and the curve's top on the plot's top row,
+as the watch does (`preview-forecast.js`), where they had drawn 5 px stripes and the top 3 px lower.
+
+What the page does by itself keeps the forecast graph its full 3 rows, so it makes the screens it
+always made: Daily summary's chip (5 days, 3 days, Bold values off, Stack high and low off, then the
+Calendar's place), the clock a screen moved to the top takes, and Add a screen's cards and setup's
+screens, which the tests hold to their 3 rows (`stackFits`' `fullGraph`; `screens-page.js`
+`fitsFullGraph`). What the user picks counts it at 2: rows and sizes in the screen editor, its Add
+chips, Daily summary's editor and the forecast graph sheet. `test/c/fit_lockstep_dump.c` prints
+both verdicts for every fill and `scripts/check-fit-lockstep.js` holds the phone to each. No message
+key, persist slot or inbox byte changes; the watch's code is the Pebble Time 2's alone.

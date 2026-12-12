@@ -528,12 +528,18 @@ function hasFill(s) {
 // device renders them (the emery FULL-squeezed status band is 20 px on the watch; the C
 // host goldens use a 24 px stand-in). Kept in lockstep with the C engine by
 // scripts/check-fit-lockstep.js (run from scripts/test-c.sh). `avail*` = floor minus the
-// cursor start (with / without the top bar). A FILL band is counted at its 2-row floor.
+// cursor start (with / without the top bar). A FILL band is counted at its floor, 2 rows; the
+// forecast graph's `fcFill` rows: 3 on the 144 px watches (its high and low collide below that),
+// 2 on the Pebble Time 2, which draws it cleanly there (temp_axis_pad.h SHORT GRAPHS; the owner,
+// 12 Dec: "The forecast can't just get smaller?"), but for the choices the page makes by itself,
+// which keep its 3 (stackFits' fullGraph: docs/adr/0015, its 2026-12-12 amendment).
 var FIT_PX = {
   row: [15, 20], clock: [45, 60], statusLarge: [17, 21], statusFull: [20, 20], gap: [3, 1],
   reserve: [14, 14], noneRow: [22, 30], slide: [2, 1], stripInk: [2, 0],
-  cal2: [30, 40], cal3: [45, 60], availStrip: [155, 202], availNoStrip: [168, 222]
+  cal2: [30, 40], cal3: [45, 60], availStrip: [155, 202], availNoStrip: [168, 222], fcFill: [3, 2]
 };
+// The rows a filling forecast graph counts at where it keeps its full size (fullGraph).
+var FC_FULL_ROWS = 3;
 
 // The numbers of layout.c's row seats the fit and the placement share (rowSeat), kept in
 // lockstep with the C engine by scripts/check-fit-lockstep.js: the ink lifts of a lone and a
@@ -544,7 +550,8 @@ var SEAT_PX = { loneLift: [0, 0], denseLift: [-1, 1], nudge: 3 };
 
 /**
  * Rows a sized seat takes (layout.c band_rows): 2 / 3 / 4, 0 for FILL, else the seat's own
- * default; a forecast never takes fewer than 3 (its labels collide below that).
+ * default; a sized forecast never takes fewer than 3 (its labels collide below that; a filling
+ * one counts at FIT_PX.fcFill).
  * @param {number} code SIZE_* code
  * @param {number} dflt the seat's default rows (0 = fill)
  * @param {boolean} fc a forecast seat
@@ -635,10 +642,11 @@ function rowSeat(prev, next, prevUnder, f, tier) {
  * bands the compiled spec shows (STACK_ORDERS[order] + the body, Daily summary in its slot on
  * the Pebble Time 2), each on its SEAT (layout_compute_spec's row_seat rules), with the
  * clearance a band owes the next one. The status rows' tier follows the top area's row count,
- * like the watch (layout.c status_tier_for). A FILL band is counted at its floor: 2 rows, or 3
- * for the forecast (its labels collide below that). The walk stackNeed sums.
+ * like the watch (layout.c status_tier_for). A FILL band is counted at its floor: 2 rows, or the
+ * forecast graph's FIT_PX.fcFill (3 with `fullGraph`). The walk stackNeed sums.
  * @param {!Object} s view spec as the watch lays it out (resolveForFit for a data state)
  * @param {number} f family index (0 = 144 px, 1 = emery)
+ * @param {boolean} [fullGraph] a filling forecast graph counts at its full 3 rows on every watch
  * @returns {{seats: !Array<{band: string, pitch: number, gap: number, fill: boolean}>,
  *     lead: number, tier: number, need: number, avail: number}} each present band
  *     ('T' top, 'C' clock, 'A'/'B' status rows, 'G' body, 'D' Daily summary) with the rows it
@@ -646,9 +654,10 @@ function rowSeat(prev, next, prevUnder, f, tier) {
  *     bar starts below it; `tier` the rows' tier; `need` the whole stack, `avail` the screen's
  *     rows
  */
-function stackSeats(s, f) {
+function stackSeats(s, f, fullGraph) {
   var e = extFields(s);
   var row = FIT_PX.row[f], slide = FIT_PX.slide[f], bodyFill = false;
+  var fcFill = fullGraph ? FC_FULL_ROWS : FIT_PX.fcFill[f];
   var top = topShape(s, e);
   // Daily summary in its slot (only the Pebble Time 2, family 1, draws it), the rows beside it at
   // a 2-row calendar's tier.
@@ -672,7 +681,7 @@ function stackSeats(s, f) {
     var leads = j === 0 && !s.stripOff;
     if (b === 'T') {
       // A filling top at its floor; one leading under the bar loses the slide to it.
-      pitch = top.fill ? (top.fc ? 3 : 2) * row + (leads ? slide : 0) : top.rows * row;
+      pitch = top.fill ? (top.fc ? fcFill : 2) * row + (leads ? slide : 0) : top.rows * row;
       var freedNext = Boolean(isRow[next]) && list[j + 2] === 'C';
       g = (next === 'C' || freedNext) ? 0 : gap;
       // A forecast graph top ends where Daily summary right under it starts.
@@ -685,7 +694,7 @@ function stackSeats(s, f) {
       pitch = FIT_PX.clock[f] + (leads ? 1 : 0);
     } else if (b === 'G') {
       var br = sizeRows(e.bodySize, 0, s.body === BODY_FC);
-      pitch = br ? br * row : (s.body === BODY_FC ? 3 : 2) * row;
+      pitch = br ? br * row : (s.body === BODY_FC ? fcFill : 2) * row;
       bodyFill = !br;
       // Daily summary under a graph it does not join keeps the clearance a calendar would.
       if (next === 'D' && join !== DAILY_JOIN_UNDER) { g = gap; }
@@ -864,10 +873,11 @@ function storedDailyPlace(S, i, s) {
  * screen has.
  * @param {!Object} s view spec as the watch lays it out (resolveForFit for a data state)
  * @param {number} f family index (0 = 144 px, 1 = emery)
+ * @param {boolean} [fullGraph] a filling forecast graph counts at its full 3 rows (stackSeats)
  * @returns {{need: number, avail: number}}
  */
-function stackNeed(s, f) {
-  var st = stackSeats(s, f);
+function stackNeed(s, f, fullGraph) {
+  var st = stackSeats(s, f, fullGraph);
   return { need: st.need, avail: st.avail };
 }
 
@@ -909,12 +919,17 @@ function resolveForFit(s, hasRadar, hasHealth) {
  * platform name ('emery' → the 200×228 screen, any other named platform → 144×168); an
  * unknown platform ('') must fit both. `over` is how many pixels the tallest miss needs.
  * The budget covers the watch's no-data fallbacks too (every data state, resolveForFit), so
- * a view that fits keeps fitting before the first radar frame or without health data.
+ * a view that fits keeps fitting before the first radar frame or without health data. On the
+ * Pebble Time 2 a filling forecast graph may shrink to 2 rows for what the user picks; with
+ * `fullGraph` it keeps its 3, the room every choice the page makes by itself keeps (Add a
+ * screen's cards, Daily summary's add chain, the clock a screen moved to the top takes), so those
+ * make the screens they always made.
  * @param {?Object} s compiled view spec (null = a disabled slot: fits)
  * @param {string} family platform name or ''
+ * @param {boolean} [fullGraph] a filling forecast graph counts at its full 3 rows (stackSeats)
  * @returns {{fits: boolean, over: number}}
  */
-function stackFits(s, family) {
+function stackFits(s, family, fullGraph) {
   // A disabled slot, or a preset-shaped view (legacy order, full chrome, a filling graph:
   // the presets' own seats, the graph takes what is left, nothing is ever cut), always fits.
   if (!s || !isStacked(s)) { return { fits: true, over: 0 }; }
@@ -926,7 +941,7 @@ function stackFits(s, family) {
   var over = 0, j, k, n;
   for (j = 0; j < fams.length; j++) {
     for (k = 0; k < states.length; k++) {
-      n = stackNeed(resolveForFit(s, states[k][0], states[k][1]), fams[j]);
+      n = stackNeed(resolveForFit(s, states[k][0], states[k][1]), fams[j], fullGraph);
       if (n.need - n.avail > over) { over = n.need - n.avail; }
     }
   }
@@ -1279,7 +1294,7 @@ function buildCustomCycle(S, cap, env) {
     if (S['viewStripOff' + i]) { s.stripOff = true; }
     if (code) { s.order = code; }
     // Sizes: a radar/graph top and a present body take '2'|'3'|'4'|'fill' rows. A
-    // forecast seat never takes 2 rows (its labels collide) — '2' compiles to 3 rows, the
+    // forecast seat is never sized 2 rows (its labels collide) — '2' compiles to 3 rows, the
     // watch's band_rows clamp, so the fit check and the watch agree. Read with defaults,
     // so a blob that predates the keys compiles to ext 0.
     var fcTop = (t.top === TOP_GRAPH && t.kind === TOP_KIND_FORECAST);

@@ -476,7 +476,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Move a screen to another place (the Screens card's drag and arrow keys): the screens in
      * between shift a place, keys and all, their names and graphs too. The top screen is the
      * Default, which always shows the clock (the watch keeps it): a screen moved there without
-     * one gets it, and one with no room for it stays where it was. The Default has no
+     * one gets it, and one with no room for it, its forecast graph at its full size
+     * (fitsFullGraph), stays where it was. The Default has no
      * viewClockOff, so the screen that leaves the top shows the clock it had. Mutates S.
      * @param {Object} S Settings.
      * @param {number} from The screen's place.
@@ -494,7 +495,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             var top = lists[order[0]], clock = M.idxOf(top, 'clock') < 0;
             if (clock) {
                 top = M.add(top, 'clock');
-                if (!fitsWatch(top, 0, env)) { why = M.nameOf(S, order[0]) + NO_ROOM_FOR_CLOCK; return false; }
+                if (!fitsFullGraph(top, 0, env)) { why = M.nameOf(S, order[0]) + NO_ROOM_FOR_CLOCK; return false; }
             }
             var keys = order.map(function (o) { return viewKeys(S, o); });
             keys.forEach(function (k, slot) {
@@ -807,7 +808,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Does a screen fit the watch it is edited for?
+     * Does a screen fit the watch it is edited for? What the user picks may leave a filling
+     * forecast graph 2 rows on the Pebble Time 2 (screens.js fits).
      * @param {Array<Object>} list The screen.
      * @param {number} i View slot.
      * @param {?Object} env Platform env.
@@ -815,6 +817,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function fitsWatch(list, i, env) {
         return M.fits(list, i, (env && env.platform) || '', UI.ctx ? UI.ctx.S : null);
+    }
+
+    /**
+     * Does a screen fit the watch with its filling forecast graph at its full 3 rows (screens.js
+     * fits' fullGraph)? The room the choices the page makes by itself keep, so they make the
+     * screens they always made: Daily summary's add chain (dailyAdded) and the clock a screen moved
+     * to the top takes (moveScreen). A graph gets smaller only for what the user picks (the owner,
+     * 12 Dec: "The forecast can't just get smaller?"; docs/adr/0015, its 2026-12-12 amendment).
+     * @param {Array<Object>} list The screen.
+     * @param {number} i View slot.
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function fitsFullGraph(list, i, env) {
+        return M.fits(list, i, (env && env.platform) || '', UI.ctx ? UI.ctx.S : null, true);
     }
 
     // ── Your status bars (screens.js THE NAMES) ────────────────────────────
@@ -2062,7 +2079,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Calendar where none fits beside it, without the Calendar, at the days that fit there (the
      * owner's pick, 2026-12-07: the chip shows anyway, and a tap removes the Calendar to make
      * room). The screen's own Bold values and Stack high and low come with it (stored for the
-     * screen: screens.js fits).
+     * screen: screens.js fits). Each step keeps the screen's forecast graph at its full size
+     * (fitsFullGraph): a choice the page makes, not the user, never makes it smaller.
      * @param {Array<Object>} list The screen.
      * @param {number} i View slot.
      * @param {?Object} env Platform env.
@@ -2073,10 +2091,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var at = M.idxOf(list, 'cal'), bases = at >= 0 ? [list, M.remove(list, at)] : [list];
         for (var t = 0; t < bases.length; t++) {
             var next = M.add(bases[t], 'daily'), j = M.idxOf(next, 'daily');
-            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'days', '3'); }
-            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'bold', false); }
-            if (!fitsWatch(next, i, env)) { next = M.setOption(next, j, 'stack', false); }
-            if (fitsWatch(next, i, env)) { return { next: next, cal: t > 0 }; }
+            if (!fitsFullGraph(next, i, env)) { next = M.setOption(next, j, 'days', '3'); }
+            if (!fitsFullGraph(next, i, env)) { next = M.setOption(next, j, 'bold', false); }
+            if (!fitsFullGraph(next, i, env)) { next = M.setOption(next, j, 'stack', false); }
+            if (fitsFullGraph(next, i, env)) { return { next: next, cal: t > 0 }; }
         }
         return null;
     }

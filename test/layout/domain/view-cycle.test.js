@@ -1106,7 +1106,45 @@ test('Daily summary in the fit check: a band at its height, flush over the graph
   assert.equal(vc.stackNeed(s, 1).need + 20, vc.stackNeed(Object.assign({}, s, { dailyLook: 13 }), 1).need);
   const over = vc.stackSeats(vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 3, 13), 1).seats;
   assert.deepEqual(over.slice(-2).map((x) => [x.band, x.gap]), [['D', 0], ['G', 0]], 'flush on the graph');
-  const under = vc.stackSeats(vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 4, 13), 1).seats;
-  assert.deepEqual(under.slice(-2).map((x) => [x.band, x.pitch, x.gap]), [['G', 60, 0], ['D', 55 + 4, 0]],
-    'the graph at its floor, then its rows and the 4 between');
+  const underSpec = vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 4, 13);
+  const under = vc.stackSeats(underSpec, 1).seats;
+  assert.deepEqual(under.slice(-2).map((x) => [x.band, x.pitch, x.gap]), [['G', 40, 0], ['D', 55 + 4, 0]],
+    'the graph at its floor, 2 rows on the Pebble Time 2, then its rows and the 4 between');
+  assert.equal(vc.stackSeats(underSpec, 1, true).seats.slice(-2)[0].pitch, 60, 'at its full 3 rows: the page\'s own choices');
+});
+
+test('a filling forecast graph counts at 3 rows on the 144 px watches and 2 on the Pebble Time 2, its full 3 with '
+  + 'fullGraph (the owner, 12 Dec: "The forecast can\'t just get smaller?")', () => {
+  assert.deepEqual(vc.FIT_PX.fcFill, [3, 2]);
+  const view = (over) => vc.buildCustomCycle(customState(Object.assign({ healthMode: 'all', viewOrder0: 'TCAB' },
+    over)))[0];
+  const body = view({ viewTop0: 'health', viewBody0: 'forecast' });
+  const top = view({ viewTop0: 'forecast', viewTopSize0: 'fill', viewBody0: 'health', viewBodySize0: '4',
+    viewUpper0: 'off' });
+  [body, top].forEach((s, n) => {
+    const label = n ? 'a filling forecast graph top' : 'a filling forecast graph body';
+    assert.equal(vc.stackNeed(s, 0).need, vc.stackNeed(s, 0, true).need, label + ': 3 rows on a 144 px watch');
+    assert.equal(vc.stackNeed(s, 1, true).need - vc.stackNeed(s, 1).need, 20, label + ': a row less on the Pebble Time 2');
+  });
+  // Any other filling band keeps its 2 rows everywhere (a health graph with its data: without, it
+  // folds to a filling forecast graph, counted as one).
+  const health = view({ viewTop0: 'cal3', viewBody0: 'health', viewLower0: 'radar' });
+  assert.equal(vc.stackNeed(health, 1).need, vc.stackNeed(health, 1, true).need, 'a filling health graph');
+  // A filling forecast graph top, the clock, a bar and a 4-row health graph fit the Pebble Time 2
+  // only with the graph 2 rows tall; a 144 px watch has no room for them at all, so a screen for
+  // both has none.
+  const tall = view({ viewTop0: 'forecast', viewTopSize0: 'fill', viewBody0: 'health', viewBodySize0: '4',
+    viewUpper0: 'off', viewLower0: 'radar' });
+  assert.deepEqual([vc.stackFits(tall, 'emery'), vc.stackFits(tall, 'emery', true)],
+    [{ fits: true, over: 0 }, { fits: false, over: 13 }]);
+  assert.deepEqual([vc.stackFits(tall, 'basalt'), vc.stackFits(tall, 'basalt', true)],
+    [{ fits: false, over: 11 }, { fits: false, over: 11 }]);
+  assert.deepEqual([vc.stackFits(tall, ''), vc.stackFits(tall, '', true)],
+    [{ fits: false, over: 11 }, { fits: false, over: 13 }]);
+  // Daily summary stacked at 5 days (72 px) over the graph, under the clock and the Forecast bar: the
+  // owner's screen, 8 px to spare with the graph 2 rows, 12 px too tall at 3.
+  const usual = vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 3,
+    5 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_STACKED);
+  const n = vc.stackNeed(usual, 1), nFull = vc.stackNeed(usual, 1, true);
+  assert.deepEqual([nFull.need - nFull.avail, n.avail - n.need], [12, 8]);
 });
