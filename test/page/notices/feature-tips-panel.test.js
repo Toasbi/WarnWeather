@@ -76,8 +76,8 @@ test('the card is drawn, title and all, only while it has tips', () => {
   const render = (userData) => E.renderBody(SCH, 't', { S: S, ENV: { platform: 'basalt' }, USERDATA: userData,
     collapsed: {}, evalCtx: Object.assign({}, S, { env: { platform: 'basalt' } }) });
   const html = render({ featureTips: TIPS });
-  assert.ok(html.indexOf('<div class="card info"><div class="cardHdr"><span class="ttlwrap"><span class="ttl">New in this update</span>') !== -1,
-    'an info note under its title');
+  assert.ok(html.indexOf('<div class="card info" data-sec="featureTips"><div class="cardHdr"><span class="ttlwrap">'
+    + '<span class="ttl">New in this update</span>') !== -1, 'an info note under its title');
   assert.ok(html.indexOf('<div class="tips">') > html.indexOf('New in this update'), 'the tips in it');
   assert.equal(render({}).indexOf('New in this update'), -1, 'no tips: no card, no title');
 });

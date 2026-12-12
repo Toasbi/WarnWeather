@@ -1668,6 +1668,7 @@ module.exports = {
             // Chips + graphs render as ONE card: two untitled sections sharing
             // a groupCard, each contributing its block (hidden items draw
             // nothing but still hydrate/serialize the tab's blob-only keys).
+            id: 'weatherLocations',
             groupCard: 'weatherMain',
             block: 'weatherLocations',
             items: [{
@@ -1680,6 +1681,7 @@ module.exports = {
                 type: 'hidden', messageKey: 'savedLocation3', defaultValue: ''
             }]
         }, {
+            id: 'weatherGraphs',
             groupCard: 'weatherMain',
             block: 'weatherGraphs',
             items: [{
@@ -1714,6 +1716,7 @@ module.exports = {
             // What is new to try on this watch (feature-tips-panel.js), the tab's first card,
             // above the pinned preview: the card draws only while the phone hands over
             // tips this install has not seen, and until its Got it. Its card is an info note.
+            id: 'featureTips',
             title: 'New in this update',
             block: 'featureTips',
             style: 'info',
@@ -3100,6 +3103,7 @@ module.exports = {
                 hint: ICONS_TEXT
             }]
         }, {
+            id: 'advanced',
             title: 'Advanced', collapsible: true, items: [{
                 type: 'select',
                 messageKey: 'configTheme',
@@ -3128,6 +3132,7 @@ module.exports = {
                 hint: 'When you save, this erases all settings and cached data and re-runs first-time setup. Your API keys are kept. This cannot be undone.'
             }]
         }, {
+            id: 'connectionStats',
             title: 'Connection stats', collapsible: true, block: 'devStats', items: [{
                 type: 'toggle',
                 messageKey: 'devStatsClear',

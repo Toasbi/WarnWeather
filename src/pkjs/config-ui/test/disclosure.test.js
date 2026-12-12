@@ -115,7 +115,7 @@ const CARDS = { tabs: [{ id: 't', label: 'T', sections: [
 test('subheaders split a section into cards; titled intros sit behind the header ?', () => {
   const S = E.hydrate(CARDS, {});
   const body = E.renderBody(CARDS, 't', cxFor(S, Q));
-  const cards = (body.match(/<div class="card(?: nohdr)?">/g) || []).length;
+  const cards = (body.match(/<div class="card(?: nohdr)?"[^>]*>/g) || []).length;
   assert.equal(cards, 3, 'One, Two and the untitled card (Gone has no row to show)');
   assert.ok(body.indexOf('<div class="cardHdr"><span class="ttlwrap"><span class="ttl">One</span>'
     + '<button type="button" class="info-q" data-info="c:t:one/0"') !== -1, body);

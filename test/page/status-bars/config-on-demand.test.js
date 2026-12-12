@@ -51,7 +51,7 @@ const alertsTab = (cfg, platformName) => onTab('alerts', cfg, platformName);
  */
 function cardStarts(html) {
   const out = [];
-  const re = /<div class="card(?: [^"]*)?">/g;
+  const re = /<div class="card(?: [^"]*)?"[^>]*>/g;
   let m;
   while ((m = re.exec(html))) { out.push(m.index); }
   return out;

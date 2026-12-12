@@ -39,6 +39,7 @@
             ]
           },
           {
+            "id": "weatherLocations",
             "groupCard": "weatherMain",
             "block": "weatherLocations",
             "items": [
@@ -65,6 +66,7 @@
             ]
           },
           {
+            "id": "weatherGraphs",
             "groupCard": "weatherMain",
             "block": "weatherGraphs",
             "items": [
@@ -99,6 +101,7 @@
             ]
           },
           {
+            "id": "featureTips",
             "title": "New in this update",
             "block": "featureTips",
             "style": "info",
@@ -19982,6 +19985,7 @@
             ]
           },
           {
+            "id": "advanced",
             "title": "Advanced",
             "collapsible": true,
             "items": [
@@ -20035,6 +20039,7 @@
             ]
           },
           {
+            "id": "connectionStats",
             "title": "Connection stats",
             "collapsible": true,
             "block": "devStats",

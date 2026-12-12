@@ -56,10 +56,15 @@ const TITLE_RE = /(<span class="ttl" data-title-by=")([^"]*)(">)([^<]*)(<\/span>
  *
  * `focuses` counts focus() calls; `document.querySelector('#save')` answers the Save
  * button's stub, so a test can see the Save dialog hand focus back to it.
+ *
+ * With a layout (bootGeneratedPage's opts.layout), #scroll and #tabs also answer what a link to a
+ * section asks them (layoutQuery), and #scroll has a box and a scroll offset.
  * @param {string} id element id
+ * @param {Object} fields what a test typed into a name field, by its selector
+ * @param {?Object} [layout] where the tab body's parts sit (layoutOf), or none
  * @returns {Object} stub exposing addEventListener/dispatch + an innerHTML counter
  */
-function makeEl(id, fields) {
+function makeEl(id, fields, layout) {
   let raw = '';
   const handlers = {};
   // The current markup match for one trigger, by its data-select key (null once gone).
@@ -141,7 +146,7 @@ function makeEl(id, fields) {
     types() { return Object.keys(handlers); },
     // A name field the page reads back when OK is tapped (a dialog title's): what the test
     // typed into it (typeName), while the markup holds one.
-    querySelector(sel) { return fieldStub(fields, sel, raw, el); },
+    querySelector(sel) { return (layout && layoutQuery(layout, el, raw, sel)) || fieldStub(fields, sel, raw, el); },
     querySelectorAll(sel) {
       if (sel === '.ttl[data-title-by]') {
         const ids = [];
@@ -172,7 +177,115 @@ function makeEl(id, fields) {
     get() { return raw; },
     set(v) { raw = v; el.writes += 1; }
   });
+  if (layout && id === 'scroll') {
+    el.scrollTop = 0;
+    el.getBoundingClientRect = () => ({ top: layout.top, bottom: layout.top + layout.height, height: layout.height,
+      left: 0, right: layout.width, width: layout.width });
+  }
   return el;
+}
+
+/**
+ * A test's layout (opts.layout: {at: {[selector]: [top, height]}}, the tab body's parts by the selector
+ * the page asks for them, in px from the top of the scrolled content) as the fake DOM reads it: #scroll
+ * sits 56 px down a 360 x 600 px screen, and every focus() the layout's stubs take is recorded.
+ * @param {Object} given opts.layout.
+ * @returns {{top: number, height: number, width: number, at: Object, focused: ?Object, rings: Object[]}}
+ */
+function layoutOf(given) {
+  return { top: 56, height: 600, width: 360, at: given.at || {}, focused: null, rings: [] };
+}
+
+/**
+ * The end of the element whose opening tag starts at `start` in some markup: the index past its
+ * closing tag, counting the divs nested in it (the parts a layout places are all divs).
+ * @param {string} raw The markup.
+ * @param {number} start Where its `<div` starts.
+ * @returns {number} The index past its `</div>`.
+ */
+function divEnd(raw, start) {
+  const re = /<div\b|<\/div>/g;
+  re.lastIndex = start;
+  let depth = 0, m;
+  while ((m = re.exec(raw))) {
+    depth += m[0] === '</div>' ? -1 : 1;
+    if (depth === 0) { return re.lastIndex; }
+  }
+  return raw.length;
+}
+
+/**
+ * What a section link asks the page's hosts, as a layout places it (engine.js revealSection,
+ * focusActiveTab): in #scroll, the tab's pinned header ('.pin', the box it sticks in as its
+ * parentNode) and a section's card ('[data-sec~="<id>"]', its header button or its title), while the
+ * markup holds them; in #tabs, the active tab's button ('.tab.on'). A box is its place less the
+ * scroll offset; focus() records what took it (layout.focused), the card's classes the rings.
+ * @param {Object} layout layoutOf's.
+ * @param {Object} host The host stub (#scroll or #tabs).
+ * @param {string} raw Its markup.
+ * @param {string} sel The selector asked for.
+ * @returns {?Object} The stub, or null for one the layout doesn't answer.
+ */
+function layoutQuery(layout, host, raw, sel) {
+  if (host.id === 'tabs') {
+    const on = sel === '.tab.on' ? /<button class="tab on" data-tab="([^"]*)"/.exec(raw) : null;
+    return on ? { tagName: 'BUTTON', focus() { layout.focused = { tab: unescHtml(on[1]) }; } } : null;
+  }
+  if (host.id !== 'scroll') { return null; }
+  const box = (key) => {
+    const [top, height] = layout.at[key] || [0, 0];
+    const y = layout.top + top - host.scrollTop;
+    return { top: y, bottom: y + height, height, left: 16, right: layout.width - 16, width: layout.width - 32 };
+  };
+  if (sel === '.pin') {
+    const pin = /<div class="pin(?: [^"]*)?">/.exec(raw);
+    if (!pin) { return null; }
+    const at = raw.indexOf('<div class="pin-scope">');
+    const scope = at !== -1 && at < pin.index ? [at, divEnd(raw, at)] : null;
+    return { getBoundingClientRect: () => box('.pin'),
+      parentNode: { contains: (node) => !scope || (node.at > scope[0] && node.at < scope[1]) } };
+  }
+  const want = /^\[data-sec~="([^"]+)"\]$/.exec(sel);
+  const re = /<div class="card[^"]*" data-sec="([^"]*)">/g;
+  let m;
+  while (want && (m = re.exec(raw))) {
+    if (unescHtml(m[1]).split(' ').indexOf(want[1]) !== -1) { return cardStub(layout, raw, m, want[1], () => box(sel)); }
+  }
+  return null;
+}
+
+/**
+ * A section's card, found at `m` in the markup: its header button (a folding card's) or its
+ * title, what the markup right after its opening tag holds, each recording focus() as
+ * {sec, part: 'header' | 'title' | 'card', text, tabindex}.
+ * @param {Object} layout layoutOf's.
+ * @param {string} raw The markup.
+ * @param {Array} m The card's opening tag's match.
+ * @param {string} sec The section's id asked for.
+ * @param {function(): Object} box Its box.
+ * @returns {Object} The stub.
+ */
+function cardStub(layout, raw, m, sec, box) {
+  const head = raw.slice(m.index + m[0].length);
+  const folds = /^<button class="cardHdr coll"[^>]*>[\s\S]*?<span class="ttl"[^>]*>([^<]*)<\/span>/.exec(head);
+  const plain = /^<div class="cardHdr">[\s\S]*?<span class="ttl"[^>]*>([^<]*)<\/span>/.exec(head);
+  const part = (name, tagName, text) => {
+    const attrs = {};
+    const attr = (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null);
+    return { tagName, setAttribute(n, v) { attrs[n] = String(v); }, getAttribute: attr,
+      focus() { layout.focused = { sec, part: name, text, tabindex: attr('tabindex') }; } };
+  };
+  const card = Object.assign(part('card', 'DIV', null), {
+    at: m.index,
+    getBoundingClientRect: box,
+    classList: { add(c) { layout.rings.push({ sec, cls: c }); }, remove() {}, contains() { return false; } },
+    querySelector(sel) {
+      if (sel === '.cardHdr.coll') { return folds ? part('header', 'BUTTON', unescHtml(folds[1])) : null; }
+      if (sel === '.cardHdr .ttl') { return plain ? part('title', 'SPAN', unescHtml(plain[1])) : null; }
+      return null;
+    }
+  });
+  return card;
 }
 
 /**
@@ -227,7 +340,8 @@ function makeNode(tag) {
  * @param {Object} [cfg] stored settings to hydrate from (onboardingDone defaults to true)
  * @param {string} [platformName] Pebble platform for the injected env (default basalt)
  * @param {{userData: (Object|undefined), dialog: (boolean|undefined), history: (boolean|Object|undefined),
- *   env: (Object|undefined), header: (boolean|undefined), beforeBoot: (function(Object)|undefined)}} [opts]
+ *   env: (Object|undefined), header: (boolean|undefined), beforeBoot: (function(Object)|undefined),
+ *   layout: (Object|undefined)}} [opts]
  *   `userData`: what the phone injects (default {}); `env`: what the phone adds to the platform's
  *   env (index.js: `plugins` where the Pebble app reads plugins); `dialog`: give #modal a native <dialog>'s
  *   showModal()/close()/open, so the Save button's confirm dialog can open (without it
@@ -240,11 +354,15 @@ function makeNode(tag) {
  *   icon, in the group news.js builds: the header's '.news-hdr-left'); without it the page has
  *   no header and they put in nothing. `beforeBoot`: called with the page's global once its scripts
  *   ran, before it boots, for a test that stands in data a module holds (the app's presets:
- *   window.AppPresets.ENTRIES).
+ *   window.AppPresets.ENTRIES). `layout`: {at: {[selector]: [top, height]}}, where the tab body's
+ *   parts sit, by the selector the page asks for them ('.pin', '[data-sec~="presets"]'), in px
+ *   from the top of the scrolled content: #scroll then has a box and a scroll offset, and answers
+ *   a link to a section with those parts while its markup holds them (layoutQuery); `focused` and
+ *   `rings` say what took focus and which cards lit up. Without it the page finds none of them.
  * @returns {{S: Object, scroll: Object, modal: Object, tabs: Object, window: Object, phone: ?Object,
  *   clickTab: function, openEditSheet: function, clickModalToggle: function,
  *   clickToggle: function, tapSegment: function, typeText: function, openSelect: function, openModalSelect: function,
- *   pickOption: function,
+ *   pickOption: function, tapLink: function, focused: function, rings: function,
  *   save: function, tapSave: function, saved: function, closed: function, asked: string[]}}
  *   `window` is the sandbox's global, for a test that stubs a browser API the page
  *   reads at call time (navigator.clipboard). `header` is the page's header (opts.header), else
@@ -276,10 +394,12 @@ function bootGeneratedPage(cfg, platformName, opts) {
   const asked = [];
   // The page's header, where the page's modules put their buttons (opts.header).
   const header = opts.header ? makeNode('div') : null;
+  // Where the tab body's parts sit (opts.layout).
+  const layout = opts.layout ? layoutOf(opts.layout) : null;
   const sandbox = { console, setTimeout, clearTimeout };
   sandbox.window = sandbox;
   sandbox.document = {
-    getElementById(id) { return (els[id] = els[id] || makeEl(id, fields)); },
+    getElementById(id) { return (els[id] = els[id] || makeEl(id, fields, layout)); },
     // The Save button; a name field in the page or the open dialog (the Your graphs card's).
     querySelector(sel) {
       asked.push(sel);
@@ -513,6 +633,17 @@ function bootGeneratedPage(cfg, platformName, opts) {
       };
       els.modal.dispatch('click', { target: t });
     },
+    // Tap a tab link ([data-goto-tab]) in a host, by its attributes (data-goto-tab, and
+    // data-goto-pane or data-goto-section where it names them): what a Show me or a link in copy is.
+    tapLink(attrs, host) {
+      const t = { getAttribute: (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null),
+        closest: (sel) => (sel === '[data-goto-tab]' ? t : null) };
+      els[host || 'scroll'].dispatch('click', { target: t });
+    },
+    // With a layout (opts.layout): what took focus last ({tab} for a tab's button, {sec, part, text,
+    // tabindex} for a card's header button, title or the card), and each card lit up ({sec, cls}).
+    focused() { return layout.focused; },
+    rings() { return layout.rings; },
     // Tap a [data-action] button in a host (the Screens card's rows, + Add screen, a ✕,
     // Undo; the pinned watch's screens): the engine runs the action with its arg.
     tapAction(action, arg, host) {

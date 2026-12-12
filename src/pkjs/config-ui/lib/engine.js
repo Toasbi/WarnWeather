@@ -2600,7 +2600,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * card's header. Inside every card, the items flagged `more: true` render after a
    * "More options · N more" row that opens them; the card opens with them already out
    * when one of them holds a customised value (moreDiffers). The section's block closes
-   * its last card. Empty cards drop out.
+   * its last card. Empty cards drop out. A tab's section marks its first card with its id
+   * (data-sec), which a link to the section finds (boot's revealSection).
    * @param {Object} sec The section.
    * @param {Object} cx Render context (infoOpen / moreOpen are the page's UI-only maps).
    * @param {string} secKey A key for the section unique on the page (cards and their
@@ -2611,6 +2612,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function buildCards(sec, cx, secKey, untitled) {
     if (sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx)) { return []; }
     var hosted = hostedToggleKeys(sec, cx);
+    // A dialog's cards (untitled) are no link's target.
+    var mark = !untitled && sec.id ? secMark([sec.id]) : '';
     var groups = [{ head: null, items: [] }], i, it;
     for (i = 0; i < sec.items.length; i++) {
       it = sec.items[i];
@@ -2697,11 +2700,23 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // without a subheader.
       var look = cardLook(g.head ? g.head.style : sectionStyle(sec, cx));
       cards.push({ isEmpty: false, html: '<div class="card' + (hdr ? '' : ' nohdr')
-        + (look ? ' ' + look : '') + '">' + hdr
+        + (look ? ' ' + look : '') + '"' + mark + '>' + hdr
         + (isOpen ? '<div>' + body + '</div>' : '') + '</div>'
         + dels.map(function (d) { return renderItem(d, null, cx, false).html; }).join('') });
+      mark = '';
     }
     return cards;
+  }
+
+  /**
+   * The mark on a tab's card that names the sections it shows (data-sec: their ids, apart by
+   * spaces, as a card of several sections, a groupCard, holds them), which a link to one of them
+   * finds by [data-sec~="<id>"] (boot's revealSection).
+   * @param {string[]} ids The ids.
+   * @returns {string} The attribute, or '' for none.
+   */
+  function secMark(ids) {
+    return ids.length ? ' data-sec="' + esc(ids.join(' ')) + '"' : '';
   }
 
   /**
@@ -2740,16 +2755,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // and their intros/items stack inside a single card. An empty sub-section (all items
   // gated off — e.g. a disabled feature) drops out entirely, sub-header and all, via the
   // same emptiness rule renderSection uses, so the group collapses cleanly. '' if all empty.
+  // The card names the sections it shows (secMark).
   function renderSectionGroup(sections, cx) {
-    var inner = '', i, sec, built;
+    var inner = '', ids = [], i, sec, built;
     for (i = 0; i < sections.length; i++) {
       sec = sections[i];
       built = buildSectionBody(sec, cx);
       if (built.isEmpty) { continue; }
+      if (sec.id) { ids.push(sec.id); }
       if (sec.title) { inner += '<div class="subhdr">' + esc(sec.title) + '</div>'; }
       inner += built.body;
     }
-    return inner ? '<div class="card nohdr">' + inner + '</div>' : '';
+    return inner ? '<div class="card nohdr"' + secMark(ids) + '>' + inner + '</div>' : '';
   }
 
   /**
@@ -3865,21 +3882,77 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       return false;
     }
     /**
+     * The section a link names on a tab (data-goto-section): one of the tab's cards, by its id,
+     * while this watch shows it (its showWhen holds, and its pane's). null for any other: a
+     * section the watch hides, a dialog's, or none by that id.
+     * @param {string} tabId The tab.
+     * @param {string} id The section's id.
+     * @returns {?Object} The section.
+     */
+    function shownSection(tabId, id) {
+      var tabs = SCHEMA.tabs || [], ctx = evalCtx(), i, j, secs, panes;
+      for (i = 0; i < tabs.length; i++) {
+        if (tabs[i].id !== tabId) { continue; }
+        secs = tabs[i].sections || [];
+        for (j = 0; j < secs.length; j++) {
+          if (secs[j].id !== id || secs[j].sheetOnly) { continue; }
+          if (!PConf.showWhen.isVisible(secs[j], ctx)) { return null; }
+          if (!secs[j].pane) { return secs[j]; }
+          panes = (tabs[i].panes || []).filter(function (p) { return p.id === secs[j].pane; });
+          return panes.length && PConf.showWhen.isVisible(panes[0], ctx) ? secs[j] : null;
+        }
+      }
+      return null;
+    }
+    /**
+     * Bring a section's card to the top of the tab body, just under what stays pinned over it
+     * (the tab's preview, which keeps to its own box: a pinThrough tab's .pin-scope, else the
+     * whole body), put focus on its title for a screen reader, and ring the card once (shell.html
+     * .card.sec-hit). Rect math, not scrollIntoView({…}), which old webviews lack.
+     * @param {string} id The section's id (its card's data-sec).
+     * @returns {boolean} Whether the tab body holds the card: false leaves everything as it was.
+     */
+    function revealSection(id) {
+      var scroll = document.getElementById('scroll');
+      var card = scroll.querySelector ? scroll.querySelector('[data-sec~="' + id + '"]') : null;
+      if (!card || !card.getBoundingClientRect || !scroll.getBoundingClientRect) { return false; }
+      // A folding card's header is a button already; a title is not, so it takes focus for now
+      // (the next render draws it anew without), and a card without a header takes it itself.
+      var head = card.querySelector('.cardHdr.coll') || card.querySelector('.cardHdr .ttl') || card;
+      if (head.tagName !== 'BUTTON' && head.setAttribute) { head.setAttribute('tabindex', '-1'); }
+      // Focus first: a webview that ignores preventScroll scrolls to it, and the line below wins.
+      if (head.focus) { head.focus({ preventScroll: true }); }
+      var pin = scroll.querySelector('.pin');
+      var over = (pin && pin.parentNode && pin.parentNode.contains(card)) ? pin.getBoundingClientRect().height : 0;
+      scroll.scrollTop = Math.max(0, Math.round(card.getBoundingClientRect().top - scroll.getBoundingClientRect().top
+        + scroll.scrollTop - over));
+      if (card.classList) { card.classList.add('sec-hit'); }
+      return true;
+    }
+    /**
      * A tab link's switch (a [data-goto-tab] link in copy, or an overlay's: the ready ctx's
      * gotoTab): bring the tab to the front, closing whatever is open (switchTab), on a pane
      * when one is named — from its top when it was showing another — and put focus on the
-     * tab. A tab the bar hides stays put.
+     * tab. A tab the bar hides stays put. A link that names one of the tab's sections
+     * (data-goto-section) shows its pane, opens its card where it folds, and brings the card
+     * into view (revealSection), also on the tab already in front; one this watch doesn't show
+     * is a link to the tab.
      * @param {string} id The tab.
      * @param {?string} [pane] Its pane to show (data-goto-pane), or none.
+     * @param {?string} [section] The id of its section to bring into view (data-goto-section),
+     *   or none.
      * @returns {void}
      */
-    function gotoTab(id, pane) {
+    function gotoTab(id, pane, section) {
       if (!tabShown(id)) { return; }
+      var sec = section ? shownSection(id, section) : null;
+      if (sec && sec.pane) { pane = sec.pane; }
       var paneMoved = Boolean(pane) && activePane[id] !== pane;
       if (paneMoved) { activePane[id] = pane; tabScroll[id] = 0; }
+      if (sec && sec.collapsible) { collapsed[sec.id] = false; }
       switchTab(id);
       if (paneMoved) { document.getElementById('scroll').scrollTop = 0; }
-      focusActiveTab();
+      if (!(sec && revealSection(sec.id))) { focusActiveTab(); }
     }
     // Tab bar: a tap switches to its tab.
     function wireTabBar() {
@@ -4010,9 +4083,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // A tab link (.txt-link data-goto-tab) in copy: brings its tab to the front, from the
       // tab body or from inside an open sheet (which closes). A tab the bar hides stays put.
       // A link that names a pane (data-goto-pane, e.g. Graphs › Forecast) opens the tab on
-      // that pane, from its top when it was showing another.
+      // that pane, from its top when it was showing another; one that names a section
+      // (data-goto-section, e.g. Watchface › Presets) brings that section's card into view.
       if ((t = e.target.closest('[data-goto-tab]'))) {
-        gotoTab(t.getAttribute('data-goto-tab'), t.getAttribute('data-goto-pane'));
+        gotoTab(t.getAttribute('data-goto-tab'), t.getAttribute('data-goto-pane'), t.getAttribute('data-goto-section'));
         return true;
       }
       if ((t = e.target.closest('[data-action]'))) {
@@ -4753,8 +4827,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // block repainting from an async completion can skip a repaint no one would see
       // (and that would tear down a field the user is typing in on another tab).
       activeTab: function () { return activeTab; },
-      // Bring a tab (and one of its panes) to the front, as a tab link does: an overlay's
-      // own link (the screen editor's "Edit <style> on the Graphs tab").
+      // Bring a tab (and one of its panes, or one of its sections' cards into view) to the front,
+      // as a tab link does: an overlay's own link (the screen editor's "Edit <style> on the
+      // Graphs tab").
       gotoTab: gotoTab,
       // Open a schema select/searchSelect in the shared bottom-sheet dialog. Used by the wizard,
       // which lives in its own overlay: the sheet is a showModal() top-layer dialog, so it renders
