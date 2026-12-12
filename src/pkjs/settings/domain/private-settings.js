@@ -2,7 +2,7 @@
 //
 // The settings that stay private: the one list the phone's settings logs hide
 // (settings/adapter/clay-settings.js redactForLog) and that a preset never holds or takes from a
-// text (page/settings/presets-page.js), so the two can't drift apart. It names the user's API
+// text (page/settings/presets-look.js), so the two can't drift apart. It names the user's API
 // keys, where the user is, the user's own words and another app's data.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.PrivateSettings, after the

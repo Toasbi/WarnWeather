@@ -1,7 +1,7 @@
 // src/pkjs/settings/domain/presets.js
 //
 // Presets (CONTEXT.md, Saved preset): named snapshots of how the watch looks, which the settings
-// page saves, applies, copies as text and adds from text (page/settings/presets-page.js says which
+// page saves, applies, copies as text and adds from text (page/settings/presets-look.js says which
 // settings a preset holds). This is the shape every side keeps them in, and the text they travel as.
 //
 // A PRESET is {id, name, watch, version, build, values}: which of the app's presets it is
@@ -25,7 +25,7 @@
 // settings take, of keys shaped like settings keys, and never a private setting (private-settings.js:
 // the API keys, the location, the user's own words, another app's data). Whether a key is one a
 // preset may hold, and whether its value is one that setting takes, is the page's to say (it
-// has the schema): presets-page.js lookKeys and fits.
+// has the schema): presets-look.js lookKeys and fits.
 //
 // SIZE. The page gets the presets in its data: URL (userData.presets), whose every character
 // counts against Android's 2 MiB cap (test/settings/adapter/settings-url-budget.test.js counts the

@@ -83,7 +83,7 @@ function plain(v) {
  *   misfit: string[], notHere: string[], blob: Object}>} The preset as the page reads it; the
  *   watch; the keys the text held that the page refused at import (a value this app can't take,
  *   or a key no preset holds); the preset's keys Apply set; those whose value doesn't fit this
- *   watch, kept as they were (presets-page.js applyPlan's `skipped`); those this watch doesn't
+ *   watch, kept as they were (presets-look.js applyPlan's `skipped`); those this watch doesn't
  *   have; the settings blob Save hands the phone (the page's form).
  */
 async function load(text, opts) {
@@ -97,7 +97,7 @@ async function load(text, opts) {
     { env: env, userData: opts.userData || {} });
   const PP = page.window.PresetsPage;
   const ctx = PP.UI.ctx;
-  const read = PP.fromText(ctx.schema, text, ctx.ENV);
+  const read = page.window.PresetsLook.fromText(ctx.schema, text, ctx.ENV);
   if (read.error) { throw new Error(errorText(read.error)); }
   const dropped = Object.keys(raw.preset.values).filter((k) => !(k in read.preset.values));
   const plan = plain(PP.applyToPage(ctx.S, read.preset, ctx.ENV, ctx.schema));

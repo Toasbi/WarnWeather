@@ -1,8 +1,8 @@
 // test/helpers/preset-look-golden.js — builds test/preset-look.golden.json: the settings a saved
-// preset holds (page/settings/presets-page.js lookKeys), each with the watches it holds it on, on a
+// preset holds (page/settings/presets-look.js lookKeys), each with the watches it holds it on, on a
 // phone that gives the page all it can (plugins, the phone's battery). A preset holds how the watch
 // looks and nothing else (the owner, 12 Dec 2026: "just the looks"), and
-// test/page/settings/presets-page.test.js pins what that is to this file.
+// test/page/settings/presets-look.test.js pins what that is to this file.
 //
 // After a DELIBERATE change to what a preset holds, rewrite it with
 //     node test/helpers/preset-look-golden.js --write
@@ -15,7 +15,7 @@ require('../../src/pkjs/lib/color.js');
 require('../../src/pkjs/config-ui/lib/show-when.js');
 require('../../src/pkjs/config-ui/lib/engine.js');
 require('../../src/pkjs/page/settings/blocks.js');
-const PP = require('../../src/pkjs/page/settings/presets-page.js');
+const look = require('../../src/pkjs/page/settings/presets-look.js');
 const schema = require('../../src/pkjs/page/settings/schema.js');
 const platform = require('../../src/pkjs/config-ui/lib/platform.js');
 
@@ -32,7 +32,7 @@ const PHONE = { plugins: true, phoneBattery: true };
 function build() {
   const out = {};
   PLATFORMS.forEach((watch) => {
-    PP.lookKeys(schema, Object.assign(platform.computeEnv({ platform: watch }), PHONE)).forEach((k) => {
+    look.lookKeys(schema, Object.assign(platform.computeEnv({ platform: watch }), PHONE)).forEach((k) => {
       (out[k] = out[k] || []).push(watch);
     });
   });

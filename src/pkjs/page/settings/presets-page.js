@@ -5,41 +5,8 @@
 // each preset's Apply puts that look back on the page, its Copy hands its text to the clipboard
 // (settings/domain/presets.js toText) and shows it in a box to select; Import preset adds one
 // from a text. Nothing reaches the watch until Save, and Back discards it all, as any change.
-//
-// WHAT A PRESET HOLDS (lookKeys, the one place that says it): how the watch looks, and nothing
-// else (the owner, 12 Dec: "just the looks"). That is the settings of the rows on the Watchface,
-// Status bars and Graphs tabs, and of the dialog of each bar's On demand items (Alerts,
-// odLists), as each watch has them: the screens and their order, Daily summary, the graphs, the
-// status bars and their slots, the theme and colors, Bold values, the fonts, and the radar's and
-// the rain bars' looks. Left out:
-//  - every private setting (settings/domain/private-settings.js HIDDEN_KEYS: the API keys, the
-//    location and saved places, a Plugin value slot's values, text, instance and label, the
-//    plugins' Updates, each countdown's text card, the presets themselves);
-//  - what isn't the look (NOT_LOOK): the warnings' and tips' answers, which ride a Save once;
-//    where the user lives and how they read the time (the holidays' Country and Region, the
-//    week's first day, the graphs' 12h or 24h); the radar's source (radarEnabled,
-//    radarProvider), a data source; how the watch behaves (Vibrate on bluetooth disconnect,
-//    Double flick to switch, Back to Default after, the battery saver and the dim backlight with
-//    their hours, and the night theme's hours: the night theme itself is the look); and the
-//    user's own values: each slot's Countdown date, which says when the user's own event is, as
-//    a countdown's text card does, the goals and whether a slot shows them (their look is the
-//    look), and the heart-rate scale, which fits the user's own heart rate. Import keeps none of
-//    a text's, and Apply leaves the user's;
-//  - every page-only row (uiOnly) and text.
-// The rest of the page (units, data sources, location, alerts that aren't a bar's) never changes
-// with a preset. A watch has a setting when the rows that show it can show on it
-// (watchHas: their tab's, pane's, section's and own gates, the env facts read as the page reads
-// them and a setting's value as maybe), and layoutPreset on every watch (EVERY_WATCH).
-//
-// A PRESET'S VALUES are the settings it holds that were off their default when it was saved
-// (snapshot), as the page holds them (colors '#RRGGBB'). Apply (applyPlan) goes through the
-// settings both its watch and this one have: one the preset holds takes its value where one of
-// its rows takes the value (fits: config-ui accepts-value.js, the rules each control reads a
-// stored value by; a hidden row, which no control reads, checks only that the value is of its
-// default's kind), and one it doesn't hold goes back to this watch's default, since the preset
-// left it out for being at its default. A setting only one of the two watches has keeps its
-// value, and so does every setting outside the look. Import (fromText) keeps of a text only the
-// values that fit, as untrusted.
+// What a preset holds, and what Save as preset, Apply and Import make of the settings, is
+// presets-look.js's; this is the card.
 //
 // The list rides the hidden setting presets (private-settings.js PRESETS_KEY): '' while
 // untouched, the list as the page edited it after (copy on write, so Revert puts it back); the
@@ -67,45 +34,13 @@
     var presets = node ? require('../../settings/domain/presets.js') : window.Presets;
     var appPresets = node ? require('../../settings/domain/app-presets.js') : window.AppPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
-    var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
-    var thresholds = node ? require('../../alerts/domain/status-thresholds.js') : window.StatusThresholds;
+    var look = node ? require('./presets-look.js') : window.PresetsLook;
     var walk = node ? require('../../config-ui/lib/schema-walk.js') : PConf.schemaWalk;
-    var showWhen = node ? require('../../config-ui/lib/show-when.js') : PConf.showWhen;
-    var platform = node ? require('../../config-ui/lib/platform.js') : PConf.platform;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
-    var acceptsValue = node ? require('../../config-ui/lib/accepts-value.js').acceptsValue : PConf.acceptsValue;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var esc = html.esc;
 
     var PRESETS_KEY = privateSettings.PRESETS_KEY;
-    /** The tabs whose rows' settings a preset holds: Watchface, Status bars and Graphs. */
-    var LOOK_TABS = ['watchface', 'watch', 'graphs'];
-    /** The dialogs elsewhere whose settings it holds: each bar's On demand items (Alerts). */
-    var LOOK_SHEETS = ['odLists'];
-    /** A goal's settings, after 'thresh' and its kind's key: whether a slot shows it, and its values. */
-    var GOAL_PARTS = ['On', 'Warn', 'Danger', 'Max'];
-    /** Settings on those tabs that aren't the look (the header). */
-    var NOT_LOOK = [
-        // Answers that ride one Save.
-        'warningsAck', 'featureTipsAck',
-        // Where the user lives, and how they read the time.
-        'holidayCountry', 'holidayRegion', 'weekStartDay', 'axisTimeFormat',
-        // A data source.
-        'radarEnabled', 'radarProvider',
-        // How the watch behaves: a buzz, screen switching, the battery saver and the dim backlight
-        // with their hours, and the night theme's hours.
-        'vibe', 'doubleFlick', 'viewResetMin', 'sleepNightEnabled', 'sleepStartHour', 'sleepEndHour',
-        'backlightDim', 'backlightDimStartHour', 'backlightDimEndHour', 'backlightDimColor',
-        'themeAutoMode', 'themeAutoStartHour', 'themeAutoEndHour',
-        // The user's own values: the heart-rate scale, the goals (goalKeys) and each slot's
-        // countdown date, the day of the user's own event (status-line-catalog.js countdownKey).
-        'hrScale'
-    ].concat(goalKeys(), catalog.everySlotKey().map(catalog.countdownKey));
-    /**
-     * Settings every watch has, whatever rows show them: the layout, which only aplite's Layout
-     * card shows, but every watch's screens are built from (view-cycle.js resolveViewCycle).
-     */
-    var EVERY_WATCH = ['layoutPreset'];
     /** The watches' names, as a preset's row says where it was saved. */
     var WATCH_NAMES = { aplite: 'Pebble Classic', basalt: 'Pebble Time', chalk: 'Pebble Time Round',
         diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo' };
@@ -149,28 +84,6 @@
     var UI = { ctx: null, mode: '', at: -1, copyAt: -1, name: '', text: '', error: '',
         toast: { v: null, t: null }, initial: null, listening: false };
 
-    /**
-     * The goals' settings (status-thresholds.js KINDS, goal): whether a slot shows each kind's
-     * goals, and the goals, the user's own (the header). Their look, colors and icon are the look.
-     * @returns {string[]}
-     */
-    function goalKeys() {
-        var out = [];
-        thresholds.KINDS.forEach(function (kind) {
-            if (!kind.goal) { return; }
-            GOAL_PARTS.forEach(function (part) { out.push('thresh' + kind.key + part); });
-        });
-        return out;
-    }
-
-    /**
-     * @param {Object} o An object. @param {string} k A key.
-     * @returns {boolean} Whether o holds k itself.
-     */
-    function has(o, k) {
-        return Boolean(o) && Object.prototype.hasOwnProperty.call(o, k);
-    }
-
     /** @returns {Object} The engine's functions (PConf.engine), read when needed. */
     function engine() {
         return PConf.engine;
@@ -183,193 +96,6 @@
     function screensPage() {
         if (node) { return require('../layout/screens-page.js'); }
         return typeof window !== 'undefined' ? window.ScreensPage || null : null;
-    }
-
-    // ── What a preset holds ────────────────────────────────────────────────
-
-    /**
-     * A gate's leaf for a watch alone (show-when.js decide): an env fact as the page reads it
-     * (show-when.js evaluate), a setting's value or a named rule as maybe (null).
-     * @param {Object} pred The leaf.
-     * @param {Object} env The watch's env.
-     * @returns {?boolean} true or false where the watch decides it, null where a setting may.
-     */
-    function envLeaf(pred, env) {
-        return has(pred, 'env') ? showWhen.evaluate(pred, { env: env }) : null;
-    }
-
-    var itemsCache = { schema: null, map: null };
-
-    /**
-     * Every setting a preset may hold (the module's header), with the rows that show it, each with
-     * the gates it sits under.
-     * @param {Object} schema The settings page's schema.
-     * @returns {Object<string, Array<{item: Object, gates: Array<Object>}>>} key -> its rows.
-     */
-    function lookItems(schema) {
-        if (itemsCache.schema === schema) { return itemsCache.map; }
-        var map = {};
-        walk.eachItem(schema, function (it, sec, tab) {
-            var k = it.messageKey, pane = null;
-            if (LOOK_TABS.indexOf(tab.id) === -1 && LOOK_SHEETS.indexOf(sec.sheetId) === -1) { return; }
-            if (!k || it.uiOnly || it.type === 'staticText' || privateSettings.isHidden(k)
-                || NOT_LOOK.indexOf(k) !== -1) { return; }
-            (tab.panes || []).forEach(function (p) { if (p.id === sec.pane) { pane = p; } });
-            if (!has(map, k)) { map[k] = []; }
-            map[k].push({ item: it, gates: [tab, pane, sec, it].filter(Boolean) });
-        });
-        itemsCache.schema = schema;
-        itemsCache.map = map;
-        return map;
-    }
-
-    /**
-     * Whether a watch has a row: none of its gates (watchHas' tab, pane, section and own, each
-     * with its COLOR capability) rules it out there.
-     * @param {{gates: Array<Object>}} row A row of lookItems.
-     * @param {Object} env The watch's env.
-     * @returns {boolean}
-     */
-    function watchHas(row, env) {
-        return row.gates.every(function (o) {
-            return showWhen.decide(showWhen.itemPredicate(o), envLeaf, env) !== false;
-        });
-    }
-
-    /**
-     * The settings a preset holds on a watch: every setting of lookItems a row of which the watch
-     * has, and EVERY_WATCH's.
-     * @param {Object} schema The settings page's schema.
-     * @param {Object} env The watch's env.
-     * @returns {string[]} The keys, in the schema's order.
-     */
-    function lookKeys(schema, env) {
-        var map = lookItems(schema);
-        return Object.keys(map).filter(function (k) {
-            return EVERY_WATCH.indexOf(k) !== -1 || map[k].some(function (row) { return watchHas(row, env); });
-        });
-    }
-
-    /**
-     * The env of the watch a preset was saved on: its platform's facts (platform.js computeEnv)
-     * over this phone's (whether it reads plugins, the build), or this watch's for a preset that
-     * names none.
-     * @param {{watch: string}} preset The preset.
-     * @param {Object} env This watch's env.
-     * @returns {Object}
-     */
-    function sourceEnv(preset, env) {
-        if (!preset.watch) { return env; }
-        return Object.assign({}, env, platform.computeEnv({ platform: preset.watch }));
-    }
-
-    /**
-     * A setting's default on a watch, as the page holds it (engine storedDefault).
-     * @param {Object} schema The schema. @param {string} k The setting. @param {Object} env The env.
-     * @returns {*} The default, undefined for none.
-     */
-    function defaultOf(schema, k, env) {
-        return engine().storedDefault(lookItems(schema)[k][0].item, env);
-    }
-
-    /**
-     * Whether a setting takes a value: one of its rows does (config-ui accepts-value.js).
-     * @param {Object} schema The schema. @param {string} k The setting. @param {*} v The value.
-     * @param {Object} state The settings it lands in. @param {Object} env The watch's env.
-     * @returns {boolean}
-     */
-    function fits(schema, k, v, state, env) {
-        var rows = lookItems(schema)[k];
-        return Boolean(rows) && rows.some(function (row) { return acceptsValue(row.item, v, state, env); });
-    }
-
-    /**
-     * The values a preset of these settings holds (the header): each setting of lookKeys that is
-     * off its default, as a preset keeps values (presets.js cleanValues).
-     * @param {Object} schema The settings page's schema.
-     * @param {Object} stored The settings as Save stores them (PConf.hooks.runNormalize).
-     * @param {Object} env The watch's env.
-     * @returns {Object} key -> value
-     */
-    function snapshot(schema, stored, env) {
-        var out = {};
-        lookKeys(schema, env).forEach(function (k) {
-            var v = stored[k];
-            if (v === undefined || v === null || v === defaultOf(schema, k, env)) { return; }
-            out[k] = v;
-        });
-        return presets.cleanValues(out);
-    }
-
-    /**
-     * A new preset of the settings now (snapshot), saved on this watch by this app.
-     * @param {Object} schema The schema. @param {Object} stored The settings as Save stores them.
-     * @param {Object} env The watch's env. @param {string} name Its name.
-     * @param {?string} version The app's version (userData.appVersion).
-     * @returns {Object} The preset (presets.js cleanPreset).
-     */
-    function makePreset(schema, stored, env, name, version) {
-        return presets.cleanPreset({ name: name, watch: env.platform || '', version: version || '',
-            build: env.buildProfile || '', values: snapshot(schema, stored, env) });
-    }
-
-    /**
-     * A preset from a text as the page keeps it (fromText): of its values only those of settings a
-     * preset holds on its watch, each fitting its row there; it is untrusted.
-     * @param {Object} schema The schema. @param {*} text The text.
-     * @param {Object} env This watch's env.
-     * @returns {{preset: ?Object, error: string}} As presets.js fromText.
-     */
-    function fromText(schema, text, env) {
-        var read = presets.fromText(text);
-        var preset = read.preset, from, keys, state, values = {};
-        if (!preset) { return read; }
-        from = sourceEnv(preset, env);
-        keys = lookKeys(schema, from);
-        // The settings as the preset's watch would hold them: a row's choices may follow another
-        // setting the preset sets.
-        state = engine().hydrate(schema, preset.values, from);
-        Object.keys(preset.values).forEach(function (k) {
-            var v = preset.values[k];
-            if (keys.indexOf(k) !== -1 && fits(schema, k, v, state, from)) { values[k] = v; }
-        });
-        preset.values = values;
-        return { preset: preset, error: '' };
-    }
-
-    /**
-     * What Apply makes of the settings (the header): the settings both the preset's watch and this
-     * one have each take the preset's value where it fits, or this watch's default where the
-     * preset holds none; every other setting stays.
-     * @param {Object} schema The settings page's schema.
-     * @param {Object} stored The settings as Save stores them.
-     * @param {{watch: string, values: Object}} preset The preset.
-     * @param {Object} env This watch's env.
-     * @returns {{next: Object, set: string[], skipped: string[]}} The settings after (a copy), the
-     *   settings Apply wrote, and the preset's values that didn't fit and were left as they were.
-     */
-    function applyPlan(schema, stored, preset, env) {
-        var theirs = lookKeys(schema, sourceEnv(preset, env));
-        var keys = lookKeys(schema, env).filter(function (k) { return theirs.indexOf(k) !== -1; });
-        var next = Object.assign({}, stored), set = [], skipped = [];
-        keys.forEach(function (k) {
-            var d;
-            if (has(preset.values, k)) {
-                next[k] = preset.values[k];
-            } else {
-                d = defaultOf(schema, k, env);
-                if (d === undefined) { delete next[k]; } else { next[k] = d; }
-            }
-        });
-        // A value's row is asked once every value is in place: a row's choices may follow another
-        // setting the preset sets.
-        keys.forEach(function (k) {
-            if (!has(preset.values, k)) { set.push(k); return; }
-            if (fits(schema, k, next[k], next, env)) { set.push(k); return; }
-            skipped.push(k);
-            if (has(stored, k)) { next[k] = stored[k]; } else { delete next[k]; }
-        });
-        return { next: next, set: set, skipped: skipped };
     }
 
     // ── The list ───────────────────────────────────────────────────────────
@@ -592,7 +318,7 @@
     }
 
     /**
-     * Apply a preset to the page's settings (applyPlan), with what the page keeps beside them
+     * Apply a preset to the page's settings (presets-look.js applyPlan), with what the page keeps beside them
      * worked out on the settings to come: the page-only rows read off the settings (engine
      * hydrate's initFrom) and the modes the screens need (screens-page.js applyModes). The page's
      * settings are written once, last, so a throw on the way leaves them as they were. Then what
@@ -602,11 +328,11 @@
      * @param {Object} preset The preset.
      * @param {Object} env This watch's env.
      * @param {Object} schema The schema.
-     * @returns {{set: string[], skipped: string[]}} As applyPlan.
+     * @returns {{set: string[], skipped: string[]}} As presets-look.js applyPlan.
      */
     function applyToPage(S, preset, env, schema) {
         var stored = PConf.hooks.runNormalize(S, env);
-        var plan = applyPlan(schema, stored, preset, env);
+        var plan = look.applyPlan(schema, stored, preset, env);
         var fresh = engine().hydrate(schema, plan.next, env);
         var sp = screensPage();
         walk.eachItem(schema, function (it) {
@@ -648,7 +374,7 @@
                 return true;
             }
             if (UI.mode !== 'save' || !UI.ctx) { closeForms(); return true; }
-            preset = makePreset(UI.ctx.schema, PConf.hooks.runNormalize(S, env), env,
+            preset = look.makePreset(UI.ctx.schema, PConf.hooks.runNormalize(S, env), env,
                 presets.freeName(list, name || presets.nextName(list)), UI.ctx.USERDATA && UI.ctx.USERDATA.appVersion);
             why = presets.roomFor(list, preset);
             if (why) { UI.error = why; return true; }
@@ -719,7 +445,7 @@
         presetImportAdd: function (arg, S, env) {
             var list = listOf(S), read, preset, why;
             if (!UI.ctx) { return true; }
-            read = fromText(UI.ctx.schema, UI.text, env);
+            read = look.fromText(UI.ctx.schema, UI.text, env);
             if (read.error) { UI.error = read.error; return true; }
             preset = read.preset;
             preset.name = presets.freeName(list, preset.name || presets.nextName(list));
@@ -802,11 +528,6 @@
     var api = {
         ERRORS: ERRORS,
         UI: UI,
-        lookKeys: lookKeys,
-        snapshot: snapshot,
-        makePreset: makePreset,
-        fromText: fromText,
-        applyPlan: applyPlan,
         applyToPage: applyToPage,
         listOf: listOf,
         lineOf: lineOf

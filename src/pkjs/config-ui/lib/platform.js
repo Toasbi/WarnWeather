@@ -259,7 +259,7 @@
   var PLATFORM_API = { isColorPlatform: isColorPlatform, isHealthPlatform: isHealthPlatform, isRadarPlatform: isRadarPlatform, isThemePolarityPlatform: isThemePolarityPlatform, isHrPlatform: isHrPlatform, isThresholdPlatform: isThresholdPlatform, isColorBacklightPlatform: isColorBacklightPlatform, isLineStylePlatform: isLineStylePlatform, isOnDemandPlatform: isOnDemandPlatform, isFineBatteryPlatform: isFineBatteryPlatform, isForecastSpanPlatform: isForecastSpanPlatform, isGraphStylePlatform: isGraphStylePlatform, isExtraBarsPlatform: isExtraBarsPlatform, isCountdownPlatform: isCountdownPlatform, isAlertFlickPlatform: isAlertFlickPlatform, isHighLowPlatform: isHighLowPlatform, isSlotIconPlatform: isSlotIconPlatform, computeEnv: computeEnv };
   // PKJS and the tests require it. The settings page loads it too, as a plain script
   // (scripts/build-config-page.js APP_FILES), for the env of the watch a preset was saved on
-  // (page/settings/presets-page.js reads PConf.platform), where there is no module.
+  // (page/settings/presets-look.js reads PConf.platform), where there is no module.
   if (typeof module !== 'undefined' && module.exports) { module.exports = PLATFORM_API; }
   if (typeof PConf !== 'undefined') { PConf.platform = PLATFORM_API; }
 })();

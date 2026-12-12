@@ -1,262 +1,29 @@
 // test/page/settings/presets-page.test.js
-// The Presets card (page/settings/presets-page.js): which settings a preset holds (lookKeys, the one
-// place that says it), what a preset keeps of them (snapshot), what Apply makes of the page's
-// settings (applyPlan) on this watch and on another, what Import lets in from a text, and the card
-// itself on the real generated page, on every watch: Save as preset, Apply, Copy, Delete, Import
-// and their Undo, the app's presets a list with nothing stored starts with, Restore, and what Save
-// then hands the phone. The text and the stored list are test/settings/domain/presets.test.js's,
-// the app's presets and Restore's rules test/settings/domain/app-presets.test.js's; the phone's
-// side test/shell/index-presets.test.js's.
+// The Presets card (page/settings/presets-page.js) on the real generated page, on every watch:
+// Save as preset, Apply, Copy, Delete, Import and their Undo, the app's presets a list with nothing
+// stored starts with, Restore, and what Save then hands the phone. What a preset holds and what
+// Apply and Import make of the settings is test/page/settings/presets-look.test.js's; the text and
+// the stored list test/settings/domain/presets.test.js's, the app's presets and Restore's rules
+// test/settings/domain/app-presets.test.js's; the phone's side test/shell/index-presets.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-require('../../../src/pkjs/config-ui/lib/schema-walk.js');
-require('../../../src/pkjs/lib/color.js');
-require('../../../src/pkjs/config-ui/lib/show-when.js');
-require('../../../src/pkjs/config-ui/lib/engine.js');
-require('../../../src/pkjs/page/settings/blocks.js');
-const PP = require('../../../src/pkjs/page/settings/presets-page.js');
 const presets = require('../../../src/pkjs/settings/domain/presets.js');
-const privateSettings = require('../../../src/pkjs/settings/domain/private-settings.js');
-const schema = require('../../../src/pkjs/page/settings/schema.js');
-const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
-const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
-const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { TEST_APP_PRESET, standInPage } = require('../../helpers/app-presets.js');
-const lookGolden = require('../../helpers/preset-look-golden.js');
 
-const engine = global.PConf.engine;
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
 const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
-const envOf = (watch) => Object.assign(platform.computeEnv({ platform: watch }), PHONE);
-const EMERY = envOf('emery');
-const BASALT = envOf('basalt');
-const APLITE = envOf('aplite');
 // Each status slot's Countdown date (status-line-catalog.js countdownKey).
 const COUNTDOWN_DATES = catalog.everySlotKey().map(catalog.countdownKey);
-// What says how the watch behaves or holds the user's own values, which a preset leaves out (the
-// owner, 12 Dec: "just the looks"), each at a value its row takes, off its default.
-const NOT_THE_LOOK = { doubleFlick: true, viewResetMin: '5', sleepNightEnabled: false, sleepStartHour: '1',
-  sleepEndHour: '6', backlightDim: false, backlightDimStartHour: '1', backlightDimEndHour: '6',
-  backlightDimColor: '255,0,0', themeAutoMode: 'manual', themeAutoStartHour: '21', themeAutoEndHour: '6',
-  threshStepsOn: true, threshStepsWarn: '8000', threshStepsDanger: '10000', threshStepsMax: '20000',
-  threshSleepOn: true, threshSleepWarn: '7', threshSleepDanger: '8', threshSleepMax: '12', threshDistanceOn: true,
-  threshDistanceWarn: '4', threshDistanceDanger: '6', threshDistanceMax: '10', hrScale: '50-180',
-  weekStartDay: 'sun', axisTimeFormat: '12h' };
-
-/** @param {Object} env A watch's env. @param {Object} [over] Stored settings. @returns {Object} The page's settings. */
-function stateOf(env, over) {
-  return engine.hydrate(schema, Object.assign({ onboardingDone: true }, over || {}), env);
-}
-
-/** @param {string} key A setting. @returns {?Object} Its schema item. */
-function itemOf(key) {
-  let found = null;
-  walk.eachItem(schema, (it) => { if (it.messageKey === key) { found = it; } });
-  return found;
-}
-
-test('a preset holds the look: the screens, graphs, status bars, Daily summary, theme, colors, fonts, and the radar\'s look', () => {
-  const keys = PP.lookKeys(schema, EMERY);
-  ['layoutPreset', 'viewCount', 'viewName1', 'viewBody1', 'viewDaily0', 'dailySummaryIcons', 'graphStyles',
-    'statusTopLeft', 'statusBar4Left', 'statusTopOnDemandLeftItems', 'theme', 'colorTime', 'timeFont',
-    'largeGraphFont', 'radarColor', 'radarNoRainText', 'radarMode', 'themeAuto', 'themeNight',
-    'threshStepsWarnLook', 'threshStepsDangerColor', 'stepsSlotIcon']
-    .forEach((k) => assert.ok(keys.indexOf(k) !== -1, k + ' is the look'));
-  ['provider', 'temperatureUnits', 'fetchIntervalMin', 'location', 'owmApiKey', 'rainbowApiKey', 'holidayCountry',
-    'holidayRegion', 'vibe', 'radarEnabled', 'radarProvider', 'warningsAck', 'featureTipsAck', 'onboardingDone',
-    'configTheme', 'threshGustWarn', 'alertGustDisplay', 'batteryLowLevel', privateSettings.PRESETS_KEY]
-    .concat(COUNTDOWN_DATES, Object.keys(NOT_THE_LOOK))
-    .forEach((k) => assert.equal(keys.indexOf(k), -1, k + ' is not the look'));
-});
-
-test('Import keeps no countdown date of a text, and Apply leaves the user\'s own: the day of the user\'s event', () => {
-  // A preset saved before the dates left the look holds them.
-  const text = presets.toText({ name: 'Older', watch: 'emery', version: '3.7.0', build: 'dev', values: {
-    theme: 'light', statusTopLeft: 'countdown', statusTopLeftCountdown: '2027-05-01',
-    statusForecastMidCountdown: '2027-06-01' } });
-  assert.deepEqual(PP.fromText(schema, text, EMERY).preset.values, { theme: 'light', statusTopLeft: 'countdown' });
-  const stored = engine.serialize(schema, stateOf(EMERY, { statusTopLeftCountdown: '2026-12-24' }), EMERY);
-  const plan = PP.applyPlan(schema, stored, presets.fromText(text).preset, EMERY);
-  assert.equal(plan.next.statusTopLeft, 'countdown', 'the slot is the look');
-  assert.equal(plan.next.statusTopLeftCountdown, '2026-12-24', 'its day is the user\'s');
-  assert.equal(plan.next.statusForecastMidCountdown, stored.statusForecastMidCountdown);
-  assert.equal(plan.next.theme, 'light');
-});
-
-test('a preset holds just the looks: nothing of how the watch behaves, or of the user\'s own values', () => {
-  const S = stateOf(EMERY, Object.assign({ theme: 'light' }, NOT_THE_LOOK));
-  assert.deepEqual(PP.snapshot(schema, S, EMERY), { theme: 'light' }, 'Save as preset keeps none of them');
-  // A preset saved before they left the look holds them.
-  const text = presets.toText({ name: 'Older', watch: 'emery', version: '3.7.0', build: 'dev',
-    values: Object.assign({ theme: 'light' }, NOT_THE_LOOK) });
-  assert.deepEqual(PP.fromText(schema, text, EMERY).preset.values, { theme: 'light' }, 'Import keeps none of a text\'s');
-  const stored = engine.serialize(schema, stateOf(EMERY), EMERY);
-  const plan = PP.applyPlan(schema, stored, presets.fromText(text).preset, EMERY);
-  Object.keys(NOT_THE_LOOK).forEach((k) => assert.deepEqual(plan.next[k], stored[k], 'Apply leaves the user\'s ' + k));
-  assert.equal(plan.next.theme, 'light');
-});
-
-test('each watch\'s preset holds the settings the golden pins', () => {
-  // test/preset-look.golden.json: each setting a preset holds, with the watches it holds it on.
-  assert.deepEqual(lookGolden.build(), lookGolden.read(), 'If the change is deliberate, rewrite the golden with '
-    + '`node test/helpers/preset-look-golden.js --write` and review its diff.');
-});
-
-test('no watch\'s preset holds a private setting, a page-only row, or a setting the schema doesn\'t have', () => {
-  [EMERY, BASALT, APLITE, envOf('diorite'), envOf('flint')].forEach((env) => {
-    PP.lookKeys(schema, env).forEach((k) => {
-      const it = itemOf(k);
-      assert.ok(it, k + ' is a setting');
-      assert.ok(!it.uiOnly, k + ' is no page-only row');
-      assert.equal(privateSettings.isHidden(k), false, k + ' is private');
-    });
-  });
-});
-
-test('each watch\'s presets hold the settings it has, and every watch the layout', () => {
-  const emery = PP.lookKeys(schema, EMERY);
-  const basalt = PP.lookKeys(schema, BASALT);
-  const aplite = PP.lookKeys(schema, APLITE);
-  ['largeGraphFont', 'statusBar4Left', 'forecastAxisScale'].forEach((k) => {
-    assert.ok(emery.indexOf(k) !== -1, 'emery has ' + k);
-    assert.equal(basalt.indexOf(k), -1, 'basalt doesn\'t have ' + k);
-  });
-  assert.ok(basalt.indexOf('dayNightShading') !== -1, 'basalt keeps Day / night shading in the graph\'s dialog');
-  assert.equal(emery.indexOf('dayNightShading'), -1, 'emery keeps it per screen');
-  assert.ok(aplite.length < basalt.length);
-  [emery, basalt, aplite].forEach((keys) => assert.ok(keys.indexOf('layoutPreset') !== -1));
-});
-
-test('a preset keeps only the settings off their default, and none of the rest of the page', () => {
-  assert.deepEqual(PP.snapshot(schema, stateOf(EMERY), EMERY), {}, 'a fresh install holds nothing to keep');
-  const S = stateOf(EMERY, { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv', provider: 'dwd',
-    owmApiKey: 'OWM_SECRET', location: '52.52,13.40', holidayCountry: 'DE', temperatureUnits: 'c' });
-  assert.deepEqual(PP.snapshot(schema, S, EMERY), { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv' });
-  const preset = PP.makePreset(schema, S, EMERY, 'Light', '3.6.0');
-  assert.deepEqual(preset, { id: '', name: 'Light', watch: 'emery', version: '3.6.0', build: 'dev',
-    values: { theme: 'light', timeFont: 'bitham', statusTopLeft: 'uv' } });
-});
-
-test('an exported preset never holds an API key, the location, the user\'s words or another app\'s data', () => {
-  // Every private setting the page has, at a value of its own; the look changed beside them.
-  const over = { timeFont: 'bitham' };
-  privateSettings.HIDDEN_KEYS.forEach((k) => { if (itemOf(k)) { over[k] = 'PRIVATE_' + k; } });
-  ['owmApiKey', 'yandexApiKey', 'tomorrowioApiKey', 'rainbowApiKey', 'location']
-    .forEach((k) => assert.ok(k in over, k + ' is a setting the page has'));
-  [EMERY, BASALT, APLITE].forEach((env) => {
-    const text = presets.toText(PP.makePreset(schema, stateOf(env, over), env, 'Mine', '3.6.0'));
-    assert.equal(text.indexOf('PRIVATE_'), -1, env.platform + ': no private value');
-    privateSettings.HIDDEN_KEYS.forEach((k) => assert.equal(text.indexOf('"' + k + '"'), -1, env.platform + ': ' + k));
-    assert.ok(text.indexOf('"timeFont": "bitham"') !== -1, env.platform + ': the look is in it');
-  });
-});
-
-test('Apply sets what the preset holds, puts the look it left out back to its default, and leaves the rest', () => {
-  const stored = engine.serialize(schema, stateOf(EMERY, { theme: 'light', colorTime: '#FF0000', provider: 'dwd',
-    owmApiKey: 'OWM_SECRET', location: '52.52,13.40', temperatureUnits: 'c', holidayCountry: 'DE' }), EMERY);
-  const plan = PP.applyPlan(schema, stored, { watch: 'emery', values: { timeFont: 'bitham', statusTopLeft: 'uv' } }, EMERY);
-  const fresh = engine.serialize(schema, stateOf(EMERY), EMERY);
-  assert.equal(plan.next.timeFont, 'bitham');
-  assert.equal(plan.next.statusTopLeft, 'uv');
-  assert.equal(plan.next.theme, fresh.theme, 'the theme it left out is back at its default');
-  assert.equal(plan.next.colorTime, fresh.colorTime, 'so is the time\'s color');
-  ['provider', 'owmApiKey', 'location', 'temperatureUnits', 'holidayCountry']
-    .forEach((k) => assert.equal(plan.next[k], stored[k], k + ' stays'));
-  assert.deepEqual(plan.skipped, []);
-  assert.notEqual(stored.theme, plan.next.theme, 'Apply worked on a copy');
-});
-
-test('a preset saved on emery and applied on basalt keeps only the settings basalt has, as basalt takes them', () => {
-  // Larger graph fonts is on by default: a preset holds it off.
-  const S = stateOf(EMERY, { theme: 'light', largeGraphFont: false, statusBar4Left: 'uv', statusTopLeft: 'hr', timeFont: 'leco' });
-  const preset = PP.makePreset(schema, S, EMERY, 'Emery', '3.6.0');
-  ['largeGraphFont', 'statusBar4Left', 'statusTopLeft'].forEach((k) => assert.ok(k in preset.values, k + ' saved'));
-  const text = presets.toText(preset);
-  const read = PP.fromText(schema, text, BASALT);
-  assert.equal(read.error, '');
-  assert.deepEqual(read.preset.values, preset.values, 'Import keeps what fits the watch it was saved on');
-  const stored = engine.serialize(schema, stateOf(BASALT, { statusTopLeft: 'uv' }), BASALT);
-  const plan = PP.applyPlan(schema, stored, read.preset, BASALT);
-  assert.equal(plan.next.theme, 'light');
-  assert.equal(plan.next.timeFont, 'leco');
-  assert.equal(plan.next.largeGraphFont, stored.largeGraphFont, 'basalt has no Larger graph fonts: its setting stays');
-  assert.equal(plan.next.statusBar4Left, stored.statusBar4Left, 'nor a bar 4');
-  assert.notEqual(plan.next.statusBar4Left, 'uv');
-  assert.deepEqual(plan.skipped, ['statusTopLeft'], 'a heart rate slot basalt can\'t show');
-  assert.equal(plan.next.statusTopLeft, 'uv', 'that slot keeps what basalt had');
-  // And back: a basalt preset on emery leaves emery's own settings as they were.
-  const back = PP.applyPlan(schema, engine.serialize(schema, stateOf(EMERY, { largeGraphFont: false }), EMERY),
-    PP.makePreset(schema, stateOf(BASALT, { theme: 'light' }), BASALT, 'Basalt', '3.6.0'), EMERY);
-  assert.equal(back.next.theme, 'light');
-  assert.equal(back.next.largeGraphFont, false, 'a setting basalt doesn\'t have stays');
-});
-
-test('Import keeps only the values their settings can take', () => {
-  const text = presets.toText({ name: 'Mixed', watch: 'emery', version: '3.6.0', build: 'dev', values: {
-    theme: 'light', timeFont: 'comic-sans', radarColor: 'blue', colorTime: '#123456', colorToday: '#FF0000',
-    largeGraphFont: 'yes', statusTopLeft: 'uv', statusTopRight: 'notASlot', provider: 'dwd', vibe: true,
-    viewName1: 'Rain', viewCount: '2', madeUp: 'x', layoutPreset: 'custom' } });
-  const read = PP.fromText(schema, text, EMERY);
-  assert.equal(read.error, '');
-  assert.deepEqual(Object.keys(read.preset.values).sort(),
-    ['colorToday', 'layoutPreset', 'statusTopLeft', 'theme', 'viewCount', 'viewName1'].sort());
-  assert.equal(read.preset.name, 'Mixed');
-  assert.equal(PP.fromText(schema, 'not a preset', EMERY).error, 'unreadable');
-  assert.equal(PP.fromText(schema, '{"format": 9, "values": {}}', EMERY).error, 'newer');
-  assert.equal(PP.fromText(schema, '', EMERY).error, 'empty');
-});
-
-test('Import and Apply refuse what a row\'s control doesn\'t take: a text too long, a range too narrow or out '
-  + 'of bounds', () => {
-  // Radar's no-rain text takes 24 characters (its field's maxlength).
-  const text = (values) => presets.toText({ name: 'Mine', watch: 'emery', version: '3.7.0', build: 'dev', values });
-  const long = { radarNoRainText: 'x'.repeat(25) };
-  assert.deepEqual(PP.fromText(schema, text(Object.assign({ theme: 'light' }, long)), EMERY).preset.values,
-    { theme: 'light' }, 'Import refuses it');
-  assert.deepEqual(PP.fromText(schema, text({ radarNoRainText: 'x'.repeat(24) }), EMERY).preset.values,
-    { radarNoRainText: 'x'.repeat(24) }, 'and keeps what the field takes');
-  const stored = engine.serialize(schema, stateOf(EMERY, { radarNoRainText: 'Dry' }), EMERY);
-  const plan = PP.applyPlan(schema, stored, { watch: 'emery', values: Object.assign({ theme: 'light' }, long) }, EMERY);
-  assert.deepEqual(plan.skipped, ['radarNoRainText'], 'Apply leaves it');
-  assert.equal(plan.next.radarNoRainText, 'Dry');
-  assert.equal(plan.next.theme, 'light');
-  // No range is the look any more (the heart-rate scale and the goals are the user's own): a page of
-  // one row like the heart-rate scale, which runs from 30 to 220 BPM with its ends at least 50 apart.
-  const ranged = { tabs: [{ id: 'graphs', sections: [{ items: [
-    Object.assign({}, itemOf('hrScale'), { messageKey: 'scale' })] }] }] };
-  const scale = (v) => presets.toText({ name: 'Scale', watch: 'emery', values: { scale: v } });
-  assert.deepEqual(PP.fromText(ranged, scale('60-200'), EMERY).preset.values, { scale: '60-200' });
-  ['100-110', '20-150', '40-250', '150-40', 'wide'].forEach((v) => {
-    assert.deepEqual(PP.fromText(ranged, scale(v), EMERY).preset.values, {}, v + ' is refused');
-  });
-  const scalePlan = PP.applyPlan(ranged, { scale: '50-180' }, { watch: 'emery', values: { scale: '100-110' } }, EMERY);
-  assert.deepEqual(scalePlan.skipped, ['scale'], 'Apply leaves it');
-  assert.equal(scalePlan.next.scale, '50-180');
-});
-
-test('Import and Apply refuse a day the calendar doesn\'t have, as the date row reads it', () => {
-  // No date row is the look any more (each slot's Countdown date is the user's own): a page of one.
-  const dated = { tabs: [{ id: 'watchface', sections: [{ items: [
-    { type: 'date', messageKey: 'eventDay', label: 'Day', defaultValue: '2026-01-01' }] }] }] };
-  const text = (day) => presets.toText({ name: 'Day', watch: 'emery', values: { eventDay: day } });
-  assert.deepEqual(PP.fromText(dated, text('2026-02-28'), EMERY).preset.values, { eventDay: '2026-02-28' });
-  ['2026-02-30', '2026-13-01', '2026-2-28'].forEach((day) => {
-    assert.deepEqual(PP.fromText(dated, text(day), EMERY).preset.values, {}, day + ' is refused');
-  });
-  const plan = PP.applyPlan(dated, { eventDay: '2026-05-01' }, { watch: 'emery', values: { eventDay: '2026-02-30' } }, EMERY);
-  assert.deepEqual(plan.skipped, ['eventDay']);
-  assert.equal(plan.next.eventDay, '2026-05-01');
-});
 
 test('the page loads the presets\' files after the modules they read', () => {
   // APP_FILES holds absolute paths.
   const at = (f) => APP_FILES.findIndex((p) => p.endsWith('/' + f));
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/presets.js',
     'src/pkjs/settings/domain/app-presets.js', 'src/pkjs/config-ui/lib/platform.js',
-    'src/pkjs/page/settings/presets-page.js']
+    'src/pkjs/page/settings/presets-look.js', 'src/pkjs/page/settings/presets-page.js']
     .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
   ['src/pkjs/status-bars/domain/status-line-catalog.js', 'src/pkjs/status-bars/domain/plugin-value-slots.js',
     'src/pkjs/weather/domain/weather-tab-model.js', 'src/pkjs/alerts/domain/countdown-plugins.js',
@@ -266,8 +33,12 @@ test('the page loads the presets\' files after the modules they read', () => {
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/status-bars/domain/plugin-values.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/settings/domain/presets.js'), f + ' before presets.js'));
   assert.ok(at('src/pkjs/settings/domain/presets.js') < at('src/pkjs/settings/domain/app-presets.js'));
-  ['src/pkjs/settings/domain/app-presets.js', 'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/page/layout/screens-page.js',
+  ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/presets.js',
+    'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/status-bars/domain/status-line-catalog.js',
     'src/pkjs/alerts/domain/status-thresholds.js']
+    .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/presets-look.js'), f + ' before presets-look.js'));
+  ['src/pkjs/page/settings/presets-look.js', 'src/pkjs/settings/domain/app-presets.js',
+    'src/pkjs/page/layout/screens-page.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/presets-page.js'), f + ' before presets-page.js'));
 });
 
@@ -404,15 +175,6 @@ test('Restore with no room for a preset says which, and how to make room', (t) =
   two.tapAction('presetUndo');
   assert.equal(namesOn(two).length, presets.MAX_PRESETS - 1);
   assert.equal(two.html().indexOf('no room to restore'), -1, 'Undo takes the note too');
-});
-
-test('each of the app\'s presets keeps every value on the watch it was saved on, as Import reads it', () => {
-  appPresets.ENTRIES.concat([TEST_APP_PRESET]).forEach((e) => {
-    const raw = presets.fromText(e.text).preset;
-    const read = PP.fromText(schema, e.text, envOf(raw.watch));
-    assert.equal(read.error, '', e.id);
-    assert.deepEqual(read.preset.values, raw.values, e.id + ': no value its watch can\'t take');
-  });
 });
 
 test('the card lists each saved preset with where it was saved, its Apply and Copy, and how many there are', (t) => {

@@ -207,7 +207,7 @@ and adds from text: the Watchface tab's Presets card
 bars' On demand items that are off their default, but for those that say how the watch behaves
 (screen switching, the battery saver, the dim backlight, the night theme's hours) or hold the
 user's own values (the goals, the heart-rate scale, a slot's countdown date, the week's first day,
-12h or 24h) (`presets-page.js` lookKeys, the one place that says which, pinned per watch by
+12h or 24h) (`presets-look.js` lookKeys, the one place that says which, pinned per watch by
 `test/preset-look.golden.json`). It never holds a private setting
 (`src/pkjs/settings/domain/private-settings.js`: the API keys, the location, the user's own words,
 another app's data). Apply sets what it holds, puts the look it left out back to its default and

@@ -410,15 +410,18 @@ var APP_FILES = [
   // all five; the presets' shape (window.Presets) binds PrivateSettings and PluginValues while
   // its body runs; the app's presets (window.AppPresets, what a list starts with and Restore puts
   // back) bind Presets; the watches' facts (PConf.platform, platform.js: the env of the watch a
-  // preset was saved on) and then the card, which binds all four while its body runs (with the
-  // status bars' catalog and the goals' kinds, window.StatusLineCatalog and StatusThresholds, from
-  // further up) and reads window.ScreensPage when a preset is applied. Dropped, nothing throws:
-  // the block is unregistered and the card never shows — test/page/settings/presets-page.test.js
-  // pins all five into the page, in this order.
+  // preset was saved on); what a preset holds (window.PresetsLook, presets-look.js), which binds
+  // Presets, PrivateSettings and PConf.platform while its body runs (with the status bars' catalog
+  // and the goals' kinds, window.StatusLineCatalog and StatusThresholds, from further up); and then
+  // the card, which binds PresetsLook, Presets, AppPresets and PrivateSettings while its body runs
+  // and reads window.ScreensPage when a preset is applied. Dropped, nothing throws: the block is
+  // unregistered and the card never shows — test/page/settings/presets-page.test.js pins all six
+  // into the page, in this order.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/presets.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/app-presets.js'),
   path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/presets-look.js'),
   path.join(ROOT, 'src/pkjs/page/settings/presets-page.js')
 ];
 

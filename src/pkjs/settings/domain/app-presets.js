@@ -21,7 +21,7 @@
 //          + ' ...\n'
 //          + '}\n' }
 // test/settings/domain/app-presets.test.js reads every entry back, and
-// test/page/settings/presets-page.test.js checks that the settings page keeps each of its values
+// test/page/settings/presets-look.test.js checks that the settings page keeps each of its values
 // on the watch it was saved on.
 //
 // The settings page's script carries the texts, so its data: URL pays for them on every phone, a

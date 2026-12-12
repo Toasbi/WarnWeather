@@ -1,7 +1,7 @@
 // test/settings/domain/presets.test.js
 // A preset's shape and its text (settings/domain/presets.js): what every side keeps, what a text
 // reads as, and what it never lets in, whatever a text or a stored list holds. Which settings a
-// preset holds and which values fit them is the page's (test/page/settings/presets-page.test.js).
+// preset holds and which values fit them is the page's (test/page/settings/presets-look.test.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/presets.js');
