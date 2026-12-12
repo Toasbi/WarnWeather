@@ -1654,8 +1654,10 @@ test('Daily summary: its editor over the screen editor, Days, Weather icons, Wee
   const stack = dlg.items[4];
   assert.equal(stack.defaultValue, false);
   assert.equal(stack.hint, 'Shows each day\'s high above its low instead of <b>21|14</b>.');
-  assert.deepEqual(stack.hintFrom, { resolver: 'dailyNoRoomHint', args: { key: 'stack' } });
-  dlg.items.slice(1).forEach((it) => {
+  // Greyed out too where the watch stacks them anyway (3 days, Bold values and Weather icons), saying so.
+  assert.deepEqual(stack.hintFrom, { resolver: 'dailyStackHint' });
+  assert.deepEqual(stack.disabledWhen, { when: 'dailyStackLocked' });
+  dlg.items.slice(1, 4).forEach((it) => {
     assert.deepEqual(it.disabledWhen, { when: 'dailyNoRoom', args: { key: it.onChangeArgs.key } }, it.messageKey);
   });
   const visible = (p) => showWhen.isVisible(dlg, { env: platform.computeEnv(p ? { platform: p } : null) });

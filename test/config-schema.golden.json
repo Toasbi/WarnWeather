@@ -710,16 +710,10 @@
                 "defaultValue": false,
                 "hint": "Shows each day's high above its low instead of <b>21|14</b>.",
                 "disabledWhen": {
-                  "when": "dailyNoRoom",
-                  "args": {
-                    "key": "stack"
-                  }
+                  "when": "dailyStackLocked"
                 },
                 "hintFrom": {
-                  "resolver": "dailyNoRoomHint",
-                  "args": {
-                    "key": "stack"
-                  }
+                  "resolver": "dailyStackHint"
                 },
                 "onChange": "dailyPicked",
                 "onChangeArgs": {

@@ -186,15 +186,17 @@ var dailySection = {
     }, {
         // Each day's high over its low, at 3 days and at 5, in Gothic 24 (the owner, 11 Dec: "can
         // we add an option to stack the high low number instead?!"): a line taller, so greyed out
-        // where the watch has no room for it. Off unless the screen turns it on.
+        // where the watch has no room for it. Off unless the screen turns it on. At 3 days with Bold
+        // values and Weather icons the watch stacks them anyway: on and greyed out there, saying why
+        // (the owner, 12 Dec: "the checkbox doesn't match watch on the screen").
         type: 'toggle',
         messageKey: 'dailyEditStack',
         uiOnly: true,
         label: 'Stack high and low',
         defaultValue: false,
         hint: 'Shows each day\'s high above its low instead of <b>21|14</b>.',
-        disabledWhen: {when: 'dailyNoRoom', args: {key: 'stack'}},
-        hintFrom: {resolver: 'dailyNoRoomHint', args: {key: 'stack'}},
+        disabledWhen: {when: 'dailyStackLocked'},
+        hintFrom: {resolver: 'dailyStackHint'},
         onChange: 'dailyPicked',
         onChangeArgs: {key: 'stack'}
     }]

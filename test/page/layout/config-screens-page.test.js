@@ -829,6 +829,46 @@ test('Daily summary\'s editor: Stack high and low, off until the screen turns it
   assert.equal(page.stored().viewDailyStack0, true);
 });
 
+test('Daily summary\'s editor: Stack high and low reads on and greyed out at 3 days with Bold values and Weather icons, '
+  + 'where the watch stacks them anyway, and follows Days, Bold values and Weather icons as they change', () => {
+  const page = bootGeneratedPage(Object.assign({ viewLength0: '72' }, THREE), 'emery');
+  const HINT = 'Shows each day\'s high above its low instead of <b>21|14</b>.';
+  const ANYWAY = 'Always on at 3 days with Bold values and Weather icons.';
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'add', k: 'daily' });
+  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.openModalSelect('dailyEditDays');
+  page.pickOption('dailyEditDays', '3');
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '3', true, true, true]);
+  // The watch draws each high over its low beside the icon: the switch says so, and stores nothing.
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, true, ANYWAY]);
+  page.clickModalToggle('dailyEditStack');
+  assert.equal(page.S.viewDailyStack0, false, 'the screen\'s own kept: off');
+  // Bold values off, the screen's own again: off, and on stores it.
+  page.clickModalToggle('dailyEditBold');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [false, false, HINT]);
+  page.clickModalToggle('dailyEditStack');
+  assert.equal(page.S.viewDailyStack0, true);
+  // Bold values on again: on and greyed out, the screen's own kept.
+  page.clickModalToggle('dailyEditBold');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, true, ANYWAY]);
+  assert.equal(page.S.viewDailyStack0, true);
+  page.clickModalToggle('dailyEditStack');
+  // Weather icons off: the watch stacks them as the screen says, on here.
+  page.clickModalToggle('dailyEditIcons');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, false, HINT]);
+  page.clickModalToggle('dailyEditStack');
+  assert.equal(page.S.viewDailyStack0, false);
+  // Icons on again, then 5 days: the watch has room for it beside the icon at 5 days only off.
+  page.clickModalToggle('dailyEditIcons');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, true, ANYWAY]);
+  page.openModalSelect('dailyEditDays');
+  page.pickOption('dailyEditDays', '5');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [false, true, 'Too tall for the watch']);
+  page.doneDialog();
+  assert.equal(page.stored().viewDailyStack0, false);
+});
+
 test('Daily summary\'s chip on a screen that stacks its numbers: 3 days, then Bold values off, then Stack high and low '
   + 'off where only that fits, before the Calendar goes', () => {
   // Under the calendar and the clock, 3 days fit over the graph (38 px), not stacked (52).

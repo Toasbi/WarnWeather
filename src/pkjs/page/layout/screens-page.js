@@ -66,6 +66,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var LEGEND = (typeof require !== 'undefined') ? require('./screen-legend.js') : window.ScreenLegend;
     // A picture's ground (Add a screen's roll, for a picture drawn a moment later).
     var SF = (typeof require !== 'undefined') ? require('./screen-frame.js') : window.ScreenFrame;
+    // Daily summary's look as the watch lays it out (whether it stacks each high over its low).
+    var DSL = (typeof require !== 'undefined') ? require('../../layout/domain/daily-summary-look.js')
+        : window.DailySummaryLook;
     // The page's one escape helper (config-ui/lib/html.js, concatenated ahead of every app file).
     var html = (typeof require !== 'undefined') ? require('../../config-ui/lib/html.js') : PConf.html;
     // The page's history entries, one per layer open: the phone's Back closes the editor's top one.
@@ -138,6 +141,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var DAILY_FOR_CAL = 'Adding Daily summary removes the Calendar to make room.';
     var FC_TOO_SMALL = 'Too small for the high and low temperatures';
     var NO_ROOM = 'Too tall for the watch';
+    // Stack high and low where the watch stacks them anyway (dailyStackedAnyway).
+    var STACKED_ANYWAY = 'Always on at 3 days with Bold values and Weather icons.';
     var FILL = 'All the room the other rows leave';
     var BARS_FULL = 'That’s the most status bars there can be: the Watch bar and ' + M.MAX_BARS
         + ' more. To make another, delete one you made.';
@@ -1523,7 +1528,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         S[DAILY_ED.icons] = b.icons !== false;
         S[DAILY_ED.wd] = b.wd !== false;
         S[DAILY_ED.bold] = b.bold === true;
-        S[DAILY_ED.stack] = b.stack === true;
+        S[DAILY_ED.stack] = dailyStackShown(b);
         UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, overlay: true });
     }
 
@@ -1611,8 +1616,63 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var r = dailyRow(S, env), opt = args && args.key;
         if (!r || !opt) { return; }
         var v = opt === 'days' ? (String(value) === '3' ? '3' : '5') : Boolean(value);
-        if (!dailyRoom(S, env, opt, v)) { S[key] = r.b[opt]; return; }
-        if (r.b[opt] !== v) { writeScreen(S, ED.i, M.setOption(r.list, r.j, opt, v), env); }
+        if (!dailyRoom(S, env, opt, v) || (opt === 'stack' && dailyStackedAnyway(r.b))) {
+            S[key] = opt === 'stack' ? dailyStackShown(r.b) : r.b[opt];
+            return;
+        }
+        if (r.b[opt] === v) { return; }
+        var list = M.setOption(r.list, r.j, opt, v);
+        writeScreen(S, ED.i, list, env);
+        // Days, Weather icons and Bold values decide whether the watch stacks them anyway.
+        S[DAILY_ED.stack] = dailyStackShown(list[r.j]);
+    }
+
+    /**
+     * Whether the watch draws each high over its low whatever the screen's Stack high and low says
+     * (daily-summary-look.js first): at 3 days with Bold values and Weather icons, the icon beside
+     * its high over its low.
+     * @param {Object} b The screen's Daily summary block.
+     * @returns {boolean}
+     */
+    function dailyStackedAnyway(b) {
+        var look = (b.days === '3' ? 3 : 5) | (b.icons !== false ? DSL.LOOK.ICONS : 0)
+            | (b.bold === true ? DSL.LOOK.BOLD : 0);
+        return Boolean(DSL.first(look) & DSL.LOOK.STACKED);
+    }
+
+    /**
+     * What Stack high and low reads in Daily summary's editor: what the watch draws, the screen's
+     * own, or on where the watch stacks them anyway (dailyStackedAnyway).
+     * @param {Object} b The screen's Daily summary block.
+     * @returns {boolean}
+     */
+    function dailyStackShown(b) {
+        return b.stack === true || dailyStackedAnyway(b);
+    }
+
+    /**
+     * Stack high and low greyed out (when resolver 'dailyStackLocked'): where the watch has no room
+     * for it (dailyNoRoom), or where it stacks them anyway, so the switch changes nothing.
+     * @param {Object} S Settings (the dialog's evaluation context).
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function dailyStackLocked(S, env) {
+        var r = dailyRow(S, env);
+        return Boolean(r) && (dailyStackedAnyway(r.b) || dailyNoRoom(S, env, { key: 'stack' }));
+    }
+
+    /**
+     * Why Stack high and low is greyed out (hint resolver 'dailyStackHint'): always on at 3 days with
+     * Bold values and Weather icons, or too tall for the watch; else none, and the row's own hint.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @returns {(string|undefined)}
+     */
+    function dailyStackHint(S, env) {
+        var r = dailyRow(S, env);
+        if (r && dailyStackedAnyway(r.b)) { return esc(STACKED_ANYWAY); }
+        return dailyNoRoomHint(S, env, { key: 'stack' });
     }
 
     /**
@@ -3302,6 +3362,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (PConf.hintResolvers) {
             PConf.hintResolvers.register('batterySaverPauseHint', batterySaverPauseHint);
             PConf.hintResolvers.register('dailyNoRoomHint', dailyNoRoomHint);
+            PConf.hintResolvers.register('dailyStackHint', dailyStackHint);
             PConf.hintResolvers.register('screenGraphShared', graphShared);
             PConf.hintResolvers.register('screenGraphEditHint', graphEditHint);
         }
@@ -3310,6 +3371,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 return hasScreens(env) && M.screensOf(S, env).length > 1;
             });
             PConf.whenResolvers.register('dailyNoRoom', dailyNoRoom);
+            PConf.whenResolvers.register('dailyStackLocked', dailyStackLocked);
             PConf.whenResolvers.register('screenGraphTempLine', graphTempLine);
         }
     }
