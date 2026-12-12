@@ -360,6 +360,14 @@ test('Import adds a pasted preset, and says why it can\'t where it can\'t', asyn
   assert.deepEqual(blob.presets[2].values, { theme: 'light' }, 'only the look, nothing private');
 });
 
+test('an error the card has no words for fails loudly, not as a box that says nothing', (t) => {
+  const h = page(t);
+  h.window.PresetsLook.fromText = () => ({ preset: null, error: 'bogus' });
+  h.tapAction('presetImport');
+  type(h, 'text', 'WarnWeather preset, format 1\n{"format": 1, "values": {}}');
+  assert.throws(() => h.tapAction('presetImportAdd'), /no words for the error bogus/);
+});
+
 test('the card stops adding at 10 presets', (t) => {
   const ten = [];
   for (let i = 0; i < presets.MAX_PRESETS; i += 1) { ten.push({ name: 'P' + i, watch: 'emery', values: {} }); }

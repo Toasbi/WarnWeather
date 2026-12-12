@@ -302,7 +302,7 @@ module.exports = {
     // weather/domain/forecast-snapshot.js says what is kept and how long it serves. The
     // Force weather fetch toggle drops it (index.js), as does a reset.
     FORECAST_SNAPSHOTS_KEY: 'forecastSnapshots',
-    // The settings page's saved presets ([{name, watch, version, build, values}], at most 10:
+    // The settings page's saved presets ([{id, name, watch, version, build, values}], at most 10:
     // settings/domain/presets.js cleanList; settings/adapter/presets-store.js): how the watch
     // looked when each was saved, never a private setting (private-settings.js). The page gets
     // them as userData.presets and hands them back with its Save; they never reach the watch.

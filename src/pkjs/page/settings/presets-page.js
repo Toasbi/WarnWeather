@@ -162,14 +162,18 @@
     /**
      * An error under what it is about.
      * @param {string} code The error's code (ERRORS, or 'restore': only ever with no form open,
-     *   closeForms).
+     *   closeForms), '' for none.
      * @param {Array<Object>} [list] The presets on the card: 'restore' names the app's presets it
      *   lacks.
      * @returns {string} HTML, '' for none.
+     * @throws {Error} For a code the card has no words for: an error it would say nothing about.
      */
     function errorHtml(code, list) {
-        var text = code === 'restore' ? restoreError(namesOf(appPresets.missing(list))) : ERRORS[code];
-        return code && text ? '<div class="pr-err" role="alert">' + esc(text) + '</div>' : '';
+        var text;
+        if (!code) { return ''; }
+        text = code === 'restore' ? restoreError(namesOf(appPresets.missing(list))) : ERRORS[code];
+        if (!text) { throw new Error('The Presets card has no words for the error ' + code); }
+        return '<div class="pr-err" role="alert">' + esc(text) + '</div>';
     }
 
     /**
