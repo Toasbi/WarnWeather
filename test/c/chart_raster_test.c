@@ -366,6 +366,12 @@ static void test_contour_hatch(void) {
     l = contour_hatch(3, true);
     draw(THEME_DARK, &l);
     expect_picture("contour, spacing 3, hanging", CONTOUR_HATCH_HANGING);
+    // The phone's "no hatch" (line-style.js nightAreaHatch): the hatch in the underlay's own
+    // colour, at its stride, draws the underlay alone.
+    l = contour_hatch(3, false);
+    l.hatch.hatch_color = l.hatch.underlay_color;
+    draw(THEME_DARK, &l);
+    expect_picture("contour, spacing 3 in the underlay's colour", CONTOUR_UNDERLAY);
 }
 
 int main(void) {

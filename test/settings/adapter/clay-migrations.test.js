@@ -323,7 +323,10 @@ test('a night tint the 1.15.0 page carried from the fill is released on upgrade'
   // What this blob packs once healed. Bytes [0] and [2] are the wind and uv LIGHT line
   // colours, which the light-theme re-tune moved off 1.15.0's (Yellow -> ChromeYellow,
   // Magenta -> Purple) — deliberate, and not what this test is about. The night
-  // block [4..7] is: it must stay byte-for-byte what 1.15.0 sent.
+  // block [4..6] is: it must stay byte-for-byte what 1.15.0 sent. [7], the filled area's
+  // night hatch, has been the phone's decision since 3.7.0 (line-style.js nightAreaHatch): on
+  // the light theme the night hatch's Dark gray over a base in the fill's colour, where 1.15.0
+  // sent the base's derived hatch.
   // Compare the first eight bytes only: the ext block [8..11] (third-metric colour +
   // style bytes) postdates 1.15.0 and has its own pins in test/forecast-graphs/domain/line-style.test.js.
   const SHIPPED_BYTES = [248, 240, 226, 1, 213, 213, 240, 245];
@@ -340,11 +343,11 @@ test('a night tint the 1.15.0 page carried from the fill is released on upgrade'
   assert.equal(healed.gcWindFillLight, 0xFF0000, 'the fill the user DID pick stays');
   assert.equal(lineStyle.graphColorIsPicked(healed, 'wind', 'Night', 'Light'), false,
     'and telemetry reports it as a default again, not a pick');
-  assert.deepEqual(
-    Array.from(graphWire.buildLineStyleBytes(healed, { platform: 'basalt' })).slice(0, 8),
-    SHIPPED_BYTES,
+  const healedBytes = Array.from(graphWire.buildLineStyleBytes(healed, { platform: 'basalt' }));
+  assert.deepEqual(healedBytes.slice(0, 7), SHIPPED_BYTES.slice(0, 7),
     'the healed blob packs byte-for-byte what 1.15.0 sent: the cascade re-derives ' +
-    'the same night triple from the fill, with the flag clear');
+    'the same night base from the fill, with the flag clear');
+  assert.equal(healedBytes[7], 213, 'and the area\'s night hatch is Dark gray, the light theme\'s since 3.7.0');
   assert.equal(store[mods.KEYS.CARRIED_GRAPH_NIGHT_TINT_MIGRATION_KEY], '1',
     'marked synchronously — the healed blob needs no Clay resend of its own');
 });
@@ -2041,6 +2044,18 @@ test('3.7.0 Chance of rain: run and acknowledged once, a second boot changes not
   assert.equal(L.read().gcPrecipLineDark, 0x55AAFF, 'the pick stays');
   assert.equal(L.saves.n, 0, 'nothing saved');
   assert.equal(res.clayRequired, false, 'nothing sent');
+});
+
+// From 3.7.0 the watch draws the filled area's night hatch byte as the phone decides it
+// (line-style.js nightAreaHatch): a watch still holding the bytes a 3.6 phone sent, the pair's
+// hatch whatever the night base, would hatch a base of another colour. So every install is sent
+// its settings on its first 3.7.0 boot, whatever this entry rewrites.
+test('3.7.0 Chance of rain: an install with nothing to rewrite is sent its settings too', () => {
+  const L = loadLedger({ theme: 'light', secondaryLine: 'cloud', secondaryLineFill: true, dayNightShading: true });
+  const res = L.run(DARK_PRECIP);
+  assert.equal(L.saves.n, 0, 'premise: nothing to rewrite');
+  assert.equal(res.clayRequired, true, 'a send all the same');
+  assert.equal(L.store[DARK_PRECIP], undefined, 'marked on the ACK, so a NACK retries');
 });
 
 test('3.7.0 Chance of rain: a fresh install is seeded with the new dark colours, and the ledger leaves them', () => {

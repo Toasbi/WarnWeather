@@ -1093,9 +1093,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 ? '<path d="' + area + '" fill="' + mainFill + '"></path>'
                 : '<path d="' + area + '" fill="url(#fillhatch)"></path>';
         }
-        // Whether the night tint carries the area's hatch (docs/adr/0003-graph-colour-model.md
-        // §7, forecast_layer.c night_under).
-        var nightAreaHatched = gc.night.areaBase === gc.fill;
+        // Whether the night tint carries the area's hatch, as the resolver decided it: none comes
+        // in the night base's own colour, whose dots would draw nothing (line-style.js
+        // nightAreaHatch, docs/adr/0003-graph-colour-model.md §7).
+        var nightAreaHatched = gc.night.areaHatch !== gc.night.areaBase;
         /**
          * The night fill tint: the same area path re-drawn clipped to the night band, in
          * the resolved night-area base, solid — the watch's night UNDERLAY (chart.c

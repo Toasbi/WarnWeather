@@ -1161,9 +1161,11 @@ test('forecastPreview: the night tint re-shades the filled area in both polariti
 });
 
 test('forecastPreview: a dark wind fill at night shows the hatch inside the fill, and Chance of rain doesn\'t', () => {
-  // forecast_layer.c night_under: over a night base that is the fill's own colour, nothing but a
-  // hatch shows the night, so the area's hatch draws over the underlay, in its own colour (the
-  // owner, 2026-12-12). A base of another colour shows the night alone.
+  // The area's hatch the resolver decided (line-style.js nightAreaHatch), as forecast_layer.c
+  // night_under draws the byte it is sent: over a night base that is the fill's own colour,
+  // nothing but a hatch shows the night, so the area's hatch draws over the underlay (the owner,
+  // 2026-12-12), on the light theme in the night hatch's colour. A base of another colour shows
+  // the night alone.
   /**
    * The night area's hatch a preview draws inside the fill.
    * @param {Object} more Settings over GC_BASE.
@@ -1189,8 +1191,12 @@ test('forecastPreview: a dark wind fill at night shows the hatch inside the fill
   assert.equal(areaHatch({ gcWindFillDark: '#AA00AA' }), '#FF55FF',
     'a picked fill with its night left to follow it: the hatch a level lighter');
   assert.equal(areaHatch({ gcWindNightDark: '#0000AA' }), null, 'a night picked apart from the fill: none');
-  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud' }), '#FFFFFF',
-    'the light theme\'s cloud: Baby blue eyes over Baby blue eyes, so its derived hatch');
+  assert.equal(areaHatch({ gcWindFillDark: '#FFFFFF' }), null,
+    'a white fill: a level lighter is white again, the base\'s own colour, so none');
+  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud' }), '#555555',
+    'the light theme\'s cloud: Baby blue eyes over Baby blue eyes, so the night hatch\'s Dark gray');
+  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud', gcNightHatchLight: '#FF0000' }), '#FF0000',
+    'or the night hatch\'s picked colour');
   assert.equal(areaHatch({ theme: 'light' }), null, 'the light theme\'s wind: Rajah under Yellow, none');
   assert.equal(areaHatch({}, { color: false }), null, 'a black and white watch: none');
 });

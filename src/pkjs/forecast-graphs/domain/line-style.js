@@ -125,11 +125,10 @@
     // A metric absent from this table keeps its dark pair in both polarities; feels and
     // dew are absent because they never fill, so no light base of its own is reachable. ADR-0003 §5.
     //
-    // ACCEPTED, do not "fix": deriveNightPair saturates at white, so gust's hatch lands on
-    // white over its LightGray underlay. Every one of these five bases was chosen on
-    // hardware WITH that consequence on screen, so it is what was signed off, not an
-    // oversight in the recipe. Changing a base means changing a colour the user approved —
-    // ask first.
+    // The light theme draws none of the derived hatches: over a base in the fill's own colour
+    // the area's hatch is the full-height night hatch's colour (nightAreaHatch; the owner,
+    // 12 Dec), so gust's, which saturates at white, no longer lands on its LightGray
+    // underlay. The bases are colours the user approved on hardware: ask before changing one.
     var NIGHT_AREA_LIGHT_BASE = {
         precip_prob: COLORS.GColorCyan,
         cloud:       COLORS.GColorBabyBlueEyes,
@@ -727,6 +726,25 @@
     }
 
     /**
+     * The filled area's night hatch, decided here once: the watch draws the colour it is sent
+     * and the settings preview draws the same (ADR-0003 §7). Over a night base in the fill's
+     * own colour only a hatch shows the night, so the area keeps one: the dark pair's own on a
+     * dark theme, and on a light one the full-height night hatch's colour (Dark gray unless
+     * picked), the dots the watch drew there before the base covered the night hatch (the
+     * owner, 12 Dec). Over any other base it has none, sent as the base's own colour: dots in
+     * the colour they are drawn over draw nothing, so the watch needs no test of its own.
+     * @param {{base: number, hatch: number}} area nightAreaColorsFor's pair.
+     * @param {number} fill The fill colour a colour render draws.
+     * @param {number} nightHatch The resolved full-height night hatch colour.
+     * @param {string} theme The folded theme (renderContextFor).
+     * @returns {number} 0xRRGGBB colour on the Pebble-64 grid.
+     */
+    function nightAreaHatch(area, fill, nightHatch, theme) {
+        if (area.base !== fill) { return area.base; }
+        return isLightPolarity(theme) ? nightHatch : area.hatch;
+    }
+
+    /**
      * Resolve the four night colours for the wire.
      *
      * No B&W arm and no isColor gate, deliberately: a B&W watch or bw/bw-light theme
@@ -740,15 +758,19 @@
      *   up the Dark colours it can paint.
      * @param {string} metric The secondary line's metric, which keys the night area.
      * @returns {{hatch: number, dayLine: number, areaBase: number, areaHatch: number}}
-     *   Four 0xRRGGBB colours.
+     *   Four 0xRRGGBB colours; areaHatch equals areaBase where the area draws no hatch.
      */
     function resolveNightColors(settings, cx, metric) {
         var area = nightAreaColorsFor(metric, graphNightTint(settings, metric, cx.suffix), cx.theme);
+        var hatch = graphColorResolve(settings, 'night', 'Hatch', cx.suffix);
+        // Against the fill a colour render draws (resolveGraphColors' `fill` there), so the tail
+        // stays the polarity's on a B&W render too, which discards it.
+        var fill = graphColorResolve(settings, metric, 'Fill', cx.suffix);
         return {
-            hatch: graphColorResolve(settings, 'night', 'Hatch', cx.suffix),
+            hatch: hatch,
             dayLine: graphColorResolve(settings, 'night', 'Boundary', cx.suffix),
             areaBase: area.base,
-            areaHatch: area.hatch
+            areaHatch: nightAreaHatch(area, fill, hatch, cx.theme)
         };
     }
 

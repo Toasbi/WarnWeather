@@ -133,6 +133,9 @@ function buildPaletteTuples(settings, watchInfo) {
  * on a stripe or on aplite, so with every Draw from on Bottom and no floating line drawn
  * the bytes are the ones this function always sent.
  *
+ * The night-area hatch [7] is the phone's decision (line-style.js nightAreaHatch): the
+ * underlay base [6]'s own colour where the filled area draws no hatch at night.
+ *
  * The flag byte's bit 1 (FLAG_BOLD_NUMBERS) is Bold values for the forecast graph's high
  * and low (forecast-axis.js numbersBold), set only for a watch whose settings page offers
  * the switch, so never for aplite; with Bold values off the bytes are the ones sent before.

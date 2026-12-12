@@ -51,8 +51,9 @@ function nightUnder() {
 }
 
 test('the night hatch runs over the fill and the colour underlay covers it there', function () {
-  // Inside the filled area the night shows by the underlay's colour (the area's own hatch over
-  // it: the next test).
+  // Inside the filled area the night shows by the underlay's colour, with the area's own hatch
+  // over it in the colour the phone decided (test/forecast-graphs/domain/graph-wire.test.js:
+  // the night base's own colour where the area has none).
   var over = at(proc, /CHART_LAYER_HATCH, \.hatch = \{[^}]*\.contour\s*= NULL/, 'the full-height hatch');
   var under = nightUnder();
   var dayLine = at(proc, /day_lines_draw\(&cr, ds\)/, 'the day line');
@@ -62,41 +63,10 @@ test('the night hatch runs over the fill and the colour underlay covers it there
     'a colour theme alone re-shades: B&W keeps the full-height hatch in the fill');
   assert.match(under.block, /\.underlay_color\s*= NIGHT_C\(NIGHT_INK_AREA_BASE\)/,
     'in the night base');
-});
-
-test('over a night base that is the fill\'s own colour, the area\'s hatch draws over the underlay', function () {
-  // docs/adr/0003-graph-colour-model.md §7: elsewhere the underlay alone.
-  var block = nightUnder().block;
-  assert.match(block, /const bool area_hatch =\s*NIGHT_C\(NIGHT_INK_AREA_BASE\)\.argb == second->line\.fill_color\.argb;/,
-    'the night base against the colour the fill is drawn in');
-  assert.match(block, /\.hatch_color\s*= NIGHT_C\(NIGHT_INK_AREA_HATCH\)/, 'in the area\'s hatch colour');
-  assert.match(block, /\.spacing\s*= area_hatch \? night_hatch_spacing : 0/,
-    'at the night hatch\'s stride, so it runs on from the hatch above the fill; else none');
-});
-
-test('a dark wind fill at night shows the hatch inside the fill, and Chance of rain doesn\'t', function () {
-  // The rule above (the second test) over the bytes the phone sends: the night base [6] against
-  // the fill [1], the hatch in [7] (graph-wire.js buildLineStyleBytes, which the watch stores as
-  // NIGHT_COLORS and the fill colour).
-  var graphWire = require('../../src/pkjs/forecast-graphs/domain/graph-wire.js');
-  /**
-   * What the watch draws inside the fill at night, for one Main metric on the dark theme.
-   * @param {string} metric The Main metric.
-   * @param {Object} [more] Settings over the built-ins.
-   * @returns {?number} The hatch's GColor8 byte, or null for the underlay alone.
-   */
-  function inTheFill(metric, more) {
-    var bytes = graphWire.buildLineStyleBytes(Object.assign({ theme: 'dark', secondaryLine: metric,
-      secondaryLineFill: true, dayNightShading: true }, more || {}), { platform: 'emery' });
-    return bytes[6] === bytes[1] ? bytes[7] : null;
-  }
-  assert.equal(inTheFill('wind'), 0xE8, 'wind: Army green over Army green, so the Limerick hatch');
-  assert.equal(inTheFill('gust'), 0xEA, 'gust: Dark gray over Dark gray, so the Light gray hatch');
-  assert.equal(inTheFill('pressure'), 0xF4, 'pressure: Windsor tan over Windsor tan, so the Orange hatch');
-  assert.equal(inTheFill('precip_prob'), null, 'Chance of rain: Oxford blue under a Duke blue fill, no hatch');
-  assert.equal(inTheFill('wind', { gcWindFillDark: 0xAA00AA }), 0xF7,
-    'a picked fill with its night left to follow it: the hatch a level lighter (Shocking pink)');
-  assert.equal(inTheFill('wind', { gcWindNightDark: 0x0000AA }), null, 'a night picked apart from the fill: none');
+  assert.match(under.block, /\.hatch_color\s*= NIGHT_C\(NIGHT_INK_AREA_HATCH\)/,
+    'with the area\'s hatch over it, in the colour the phone sent');
+  assert.match(under.block, /\.spacing\s*= night_hatch_spacing,/,
+    'always at the night hatch\'s stride, so it runs on from the hatch above the fill');
 });
 
 test('the Main metric\'s line without its fill draws behind the rain bars', function () {
