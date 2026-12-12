@@ -6,7 +6,9 @@
 //
 // It ALWAYS asks for the send, rewrite or not, and its marker rides the Clay ACK (registry
 // markOn 'ack'), so a NACK retries on the next boot: the colour migrations' one rule, which
-// light-theme.js's header explains.
+// light-theme.js's header explains. The send also brings every watch the filled area's night
+// hatch byte the phone decides from 3.7.0 on (line-style.js nightAreaHatch), which the watch
+// draws as it is sent.
 
 var lineStyle = require('../../../forecast-graphs/domain/line-style');   // graph-colour keys + built-ins
 var graphStyles = require('../../../forecast-graphs/domain/graph-styles.js');  // each style's own copy

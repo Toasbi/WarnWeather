@@ -202,7 +202,8 @@ For the light polarity: a base per metric (`NIGHT_AREA_LIGHT_BASE`), whose hatch
 five light bases were tuned on hardware in the light theme by picking them in the settings sheet,
 as stored tints, which is the path that derives. Deriving therefore reproduces what was signed
 off; a hand-written pair here would repaint it. A metric absent from the light table (only
-`feels`, which never fills) keeps its dark pair in both polarities.
+`feels`, which never fills) keeps its dark pair in both polarities. The light theme draws none of
+the derived hatches: inside the fill it draws the night hatch's colour (§7).
 
 Both tables are read through the same `nightAreaColorsFor(metric, tint, theme)`, and the "tint
 equals the built-in base" short-circuit compares against the base of the polarity in hand.
@@ -272,11 +273,24 @@ weather send. One array tuple is also the cheap shape: four scalar tuples would 
 Bytes `[4..7]` are byte-for-byte the watch's `NIGHT_COLORS` persist blob (`persist.h`,
 `NIGHT_COLOR_BYTES = 4`); `app_message.c` stores the tail straight through with no repacking.
 Since December 2026 the filled area covers the night hatch with the area base, so the night
-shows there by the base's colour (the owner's call). Where the base is the fill's own colour
-(`[6]` equals `[1]`), nothing but a hatch can show the night: there the watch draws the area
-hatch `[7]` over the base. That covers the dark built-ins for wind, gust and pressure, the
-light ones for cloud, uv, gust and pressure, and a fill picked with its night left to follow
-it.
+shows there by the base's colour (the owner's call). Where the base is the fill's own colour,
+nothing but a hatch can show the night, so the area keeps one: on the dark theme the pair's own
+hatch, on the light theme the night hatch's colour `[4]` (Dark gray unless picked), the dots the
+watch drew there before the base covered the night hatch (the owner, 12 December 2026). That
+covers the dark built-ins for wind, gust and pressure, the light ones for cloud, uv, gust and
+pressure, and a fill picked with its night left to follow it.
+
+The phone decides this once, in `line-style.js` `nightAreaHatch`, and sends the answer as `[7]`:
+the hatch's colour, or for no hatch the base's own colour `[6]`, whose dots draw nothing over
+the base. The watch draws `[7]` over the base at the night hatch's stride with no test of its
+own (`forecast_layer.c` `night_under`), and the settings page's pictures draw the same
+(`preview-forecast.js`). The base's colour as "no hatch" needs no code on the watch: dots in the
+colour they are drawn over change no pixel (`test/c/chart_raster_test.c`), where a flag would
+need a test there. The decision compares the base with the fill a colour render draws, so the
+night tail stays the polarity's on a B&W render too (below). The watch trusts `[7]`, so bytes an
+older phone sent (the pair's hatch over every base) must not outlive the update: the 3.7.0
+migration sends every install's Clay settings on its first start
+(`settings/domain/migrations/precip-colors.js`).
 
 Growing the tuple: `LINE_STYLE_BYTES` is a minimum length. Append a new block with its own
 `length >= offset + size` check; widening the minimum would start rejecting shorter tuples.

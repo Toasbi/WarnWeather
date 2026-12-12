@@ -10,7 +10,7 @@ var LIB = path.join(__dirname, '..', 'lib');
 // controls while its body runs, so it follows them. color.js is the phone app's shared library
 // (src/pkjs/lib), which the engine uses as PConf.color.
 var LIB_PAGE_FILES = ['schema-walk.js', '../../lib/color.js', 'show-when.js', 'html.js', 'ui.js', 'date-picker.js', 'range-control.js',
-  'rgb-control.js', 'checklist.js', 'accepts-value.js', 'links.js', 'back-steps.js', 'engine.js'];
+  'rgb-control.js', 'checklist.js', 'accepts-value.js', 'links.js', 'back-steps.js', 'section-links.js', 'engine.js'];
 
 /**
  * Drop the whole-line comments, the blank lines, the leading indentation and the blanks

@@ -120,7 +120,7 @@ test('flash keeps a message for a while, then repaints without it; a new one rep
 
 test('the engine: a nav row ends on the red arrow, a folding card\'s header on the ▸/▾', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'Nav', items: [{ type: 'button', action: 'go', label: 'Go' }] },
+    { id: 'nav', title: 'Nav', items: [{ type: 'button', action: 'go', label: 'Go' }] },
     { id: 'fold', title: 'Fold', collapsible: true, items: [{ type: 'toggle', messageKey: 'f', defaultValue: false }] }
   ] }] };
   const S = E.hydrate(SCH, {});
@@ -136,7 +136,7 @@ test('the engine: a Delete item (style \'delete\') is drawn under its card, outs
   E.hintResolvers.register('probeDeleteLabel', (S) => 'Delete ' + (S.probeName || 'it'));
   E.whenResolvers.register('probeDeletable', (S) => S.probeName !== 'first');
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'Main', items: [
+    { id: 'main', title: 'Main', items: [
       { type: 'hidden', messageKey: 'probeName', defaultValue: 'Long' },
       { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false },
       { type: 'button', style: 'delete', action: 'deleteIt', actionArg: 2, label: 'Delete',

@@ -32,7 +32,7 @@ const STORED = '#FFFF00';   // what the key actually holds (its untouched defaul
 const DERIVED = '#FF0000';  // what the cascade says it renders as
 
 const SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'Body', items: [
+  { id: 'body', title: 'Body', items: [
     { type: 'color', messageKey: 'plain', label: 'Plain', defaultValue: 0xFFFF00 },
     { type: 'color', messageKey: 'tint', label: 'Tint', defaultValue: 0xFFFF00,
       displayFrom: { resolver: 'derive', args: { scope: 'wind' } } }

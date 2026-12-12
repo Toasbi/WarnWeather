@@ -323,9 +323,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             }
             // outline (B&W/bw: a theme_bg()-filled silhouette, matching the watch's
             // polarity-aware palette fill) vs. the colour interior (tier bands, or the
-            // Solid radarBarFg), with a theme-fg silhouette over it in the light theme.
+            // Solid radarBarFg), with a theme-fg silhouette over it in the light theme, and
+            // in the dark theme a ring of the background a watch pixel wide round it.
             e += rainBars(local[i], x, bw, anchor, plotH, radarWhite, P.rainTiers, !isColor, radarBarFg, ink.bg,
-                radarBarEdge, barsTop);
+                radarBarEdge, barsTop, unit);
         }
         // A bare frame stops here: no legend, and no Watch Status Bar mock (the watch's own
         // top bar is drawn in its band).

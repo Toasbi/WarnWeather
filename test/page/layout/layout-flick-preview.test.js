@@ -102,7 +102,7 @@ test('engine renders a blockBefore hosted on a staticText item', () => {
   global.PConf.blocks.register('tprev', function () { return '<svg data-tprev></svg>'; });
   const synthetic = {
     appName: 'X', versionLabel: 'v0',
-    tabs: [{ id: 't', label: 'T', sections: [{ items: [
+    tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
       { type: 'staticText', text: 'CAP', blockBefore: 'tprev', blockBeforeSticky: true },
     ] }] }],
   };

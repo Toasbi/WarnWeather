@@ -90,15 +90,15 @@ on top of the list:
 - `title` fits one line. `html` says in two or three sentences where the setting is and what
   to pick, in the page's own words for its tabs, rows and options: each feature of a group gets
   its step.
-- `open` is the dialog (`sheet`) or the tab (`tab`) Show me opens. On a tab, `section` names the
-  card the feature sits in, by its section's `id` in `src/pkjs/page/settings/schema.js`: Show me
-  brings that card into view and opens it where it folds. Leave it out where the feature spreads
-  over the tab.
+- `open` is the dialog (`sheet`) Show me opens, or the card (`section`) the feature sits in, by
+  its section's `id` in `src/pkjs/page/settings/schema.js`: Show me brings that card into view, on
+  its tab and pane, and opens it where it folds. Name a card every watch and phone the tip is for
+  shows.
 - `when(env)` limits the tip to the watches and phones that can use the feature.
 
 An install sees the tips it has not seen yet, three at most at a time, until its Got it is
 saved. A fresh install sees none. `test/notices/domain/feature-tips.test.js` fails on a tip
-whose dialog, tab or card the page does not have or does not show on a watch the tip is for, or
+whose dialog the page does not have, whose card does not show on a watch the tip is for, or
 whose text runs long. `PREVIEW_TIPS=1 mise preview-config` shows the card on a desktop. Drop a
 tip a few feature releases after its own, or fold it into a newer one that says the same (3.5.0's
 Plugin value tip took in 3.4.0's).

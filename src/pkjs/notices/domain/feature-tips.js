@@ -26,10 +26,10 @@ var platformLib = require('../../config-ui/lib/platform.js');
  * @property {string} title What is new, as the card's line names it.
  * @property {string} html How to switch it on. Markup written here, trusted like a
  *   notice's (notices.js).
- * @property {{sheet: (string|undefined), tab: (string|undefined), section: (string|undefined)}} open
- *   What Show me opens: a dialog by its sheet id, or a tab by its id, and with a section's id one
- *   of the tab's cards, which it brings into view (engine.js data-goto-section). Name the card
- *   the feature sits in; where this watch doesn't show that card, Show me opens the tab.
+ * @property {({sheet: string}|{section: string})} open What Show me opens (a place,
+ *   config-ui/lib/html.js placeAttrs): a dialog by its sheet id, or a tab's card by its section's
+ *   id, which it brings into view on its tab and pane (engine.js data-goto-section). Name the
+ *   card the feature sits in, one every watch and phone the tip is for shows.
  * @property {function(Object): boolean} [when] Whether this watch and phone can use the
  *   feature, from the page's env; absent for one every watch can.
  */
@@ -111,7 +111,7 @@ var TIPS = [
         html: 'I added some presets so you can easily try out my favorite settings without losing your ' +
             'own. On the Watchface tab, under Presets, tap Save as preset to keep your look, then tap Apply ' +
             'on one of mine. To go back, tap Apply on yours.',
-        open: { tab: 'watchface', section: 'presets' }
+        open: { section: 'presets' }
     },
     {
         id: 'dailySummary',
@@ -135,7 +135,7 @@ var TIPS = [
         html: '3-day and 5-day graphs, Daily summary with each day\'s weather icon, high and low, and grid lines. ' +
             'On the Watchface tab, Add screen has many more ready-made screens. Or tap a screen, then Daily ' +
             'summary, the graph\'s hours for 3 or 5 days, or Edit for Grid lines.',
-        open: { tab: 'watchface', section: 'screens' },
+        open: { section: 'screens' },
         when: dailySummaryOffered
     },
     {
@@ -152,7 +152,7 @@ var TIPS = [
         html: 'Your next calendar event already counts down in the Watch bar. To add a countdown for a ' +
             'flight, train, match, tide, parcel, or timer, on the Alerts tab, tap Add a plugin countdown. ' +
             'To choose its slots, tap it under Countdowns and select them under Show in.',
-        open: { tab: 'alerts', section: 'countdowns' },
+        open: { section: 'countdowns' },
         when: countdownsOffered
     },
     {
@@ -179,7 +179,7 @@ var TIPS = [
         html: 'Status bars can show humidity, precipitation amount, moon phase, and day length. For dawn ' +
             'and dusk, set a slot to Sunrise/sunset and tap Edit, and to pick the icon of many slots, tap Edit ' +
             'too. For the moon at a bar\'s edge, open Moon phase on the Alerts tab.',
-        open: { tab: 'watch', section: 'yourBars' },
+        open: { section: 'yourBars' },
         when: function (env) { return skySlotsOffered(env) && slotIconsOffered(env); }
     },
     {
@@ -194,7 +194,7 @@ var TIPS = [
         // the Status bars tab's Your status bars card into view: any bar.
         html: 'Status bars have slots of their own for your apps: Tide, Stock, Weather station, and Smart ' +
             'home. For any other app, set a slot to Plugin value, tap Edit, and then tap Add value.',
-        open: { tab: 'watch', section: 'yourBars' },
+        open: { section: 'yourBars' },
         when: pluginValueOffered
     },
     {
@@ -255,7 +255,7 @@ var TIPS = [
         html: 'This page can match the Pebble app\'s Black theme. On the Setup tab, open Advanced ' +
             'and set Settings Theme to Black.',
         // Show me opens the Advanced card, folded at first, and brings it into view.
-        open: { tab: 'setup', section: 'advanced' }
+        open: { section: 'advanced' }
     }
 ];
 
@@ -294,14 +294,13 @@ function pending(seen, env) {
  * Tips as the settings page gets them (userData.featureTips): plain data, the rule of who
  * can use one already applied.
  * @param {FeatureTip[]} tips Tips (pending).
- * @returns {?Array<{id: string, title: string, html: string, sheet: ?string, tab: ?string,
- *   section: ?string}>} null for none, so nothing rides the page's URL then.
+ * @returns {?Array<{id: string, title: string, html: string, open: Object}>} null for none, so
+ *   nothing rides the page's URL then.
  */
 function forPage(tips) {
     if (!tips || !tips.length) { return null; }
     return tips.map(function (tip) {
-        return { id: tip.id, title: tip.title, html: tip.html,
-            sheet: tip.open.sheet || null, tab: tip.open.tab || null, section: tip.open.section || null };
+        return { id: tip.id, title: tip.title, html: tip.html, open: tip.open };
     });
 }
 

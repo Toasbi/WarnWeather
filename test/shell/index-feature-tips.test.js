@@ -120,7 +120,7 @@ test('an install from before the tips is handed them on settings open, until Got
   assert.ok(Array.isArray(tips) && tips.length > 0, 'the card has tips to draw');
   assert.ok(ROUNDS.length > 1, 'more tips than one card holds');
   assert.deepEqual(tips.map((tip) => tip.id), ROUNDS[0], featureTips.MAX_SHOWN + ' at a time');
-  tips.forEach((tip) => assert.deepEqual(Object.keys(tip), ['id', 'title', 'html', 'sheet', 'tab', 'section']));
+  tips.forEach((tip) => assert.deepEqual(Object.keys(tip), ['id', 'title', 'html', 'open']));
 
   // Saved without Got it: still unseen, and handed over again.
   save(h, { vibe: false });

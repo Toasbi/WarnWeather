@@ -53,7 +53,8 @@
 // keeps its polarity swap (bw-dark LightGray; bw-light DarkGray — a LightGray
 // line reads too faint against a white bw-light background). A colour theme
 // re-shades the filled area with its underlay, over the full-height hatch, and
-// draws the area's hatch over it by docs/adr/0003-graph-colour-model.md §7 (night_under).
+// draws the area's hatch over it in the colour the phone decided
+// (docs/adr/0003-graph-colour-model.md §7, night_under).
 #define FORECAST_TREND_FULL_SCALE 250  // uint8 wire range (PKJS sends 0..250)
 
 // Named indices into the NIGHT_COLORS blob the phone resolved (canonical layout
@@ -446,10 +447,12 @@ static void load_dataset(ForecastDataset *ds) {
 /**
  * Draw one metric line into chart `cr`, through the forecast's scratch layer: the Main
  * metric's line or a bar-aligned mark line (SERIES_THIRD..SERIES_FIFTH), the one place
- * their layer literal exists, before or after the marks as the fill decides. `frozen` is
- * the style where the line has no selectable one (series_style_pick, series.h): aplite's
- * mark line (only SERIES_THIRD is reachable there) draws DOTS, its Main metric SOLID.
- * `hi` is the line's full scale, LINE_HI: its rows on the temperature axis, else 250.
+ * their layer literal exists. Without its fill the Main metric's line draws behind the
+ * rain bars; over its fill, and as marks, it draws over them, as the mark lines always do
+ * (forecast_update_proc's line_behind). `frozen` is the style where the line has no
+ * selectable one (series_style_pick, series.h): aplite's mark line (only SERIES_THIRD is
+ * reachable there) draws DOTS, its Main metric SOLID. `hi` is the line's full scale,
+ * LINE_HI: its rows on the temperature axis, else 250.
  */
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the steps of a days graph before now (forecast_days.h forecast_days_past), set by each
@@ -1194,19 +1197,18 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // night_under re-shades the filled area over that hatch, so it needs the AREA layer's
     // exported contour and only runs when the fill is present. A colour theme lays the night
     // underlay over the night hours, which covers the hatch there, and the area's hatch over it
-    // by docs/adr/0003-graph-colour-model.md §7; the hatch runs on above the fill. Both
-    // polarities re-shade (line-style.js carries a light arm of NIGHT_AREA_COLORS tuned on
+    // in the colour the phone decided (docs/adr/0003-graph-colour-model.md §7: the underlay's
+    // own where the area has none, whose dots draw nothing); the hatch runs on above the fill.
+    // Both polarities re-shade (line-style.js carries a light arm of NIGHT_AREA_COLORS tuned on
     // hardware). A black-and-white theme has no underlay and keeps night_over's hatch in the
     // fill, its night texture there, so B&W hardware compiles this out (theme_is_bw() is true
     // there).
     if (night_on && fill_on && !theme_is_bw()) {
-        const bool area_hatch =
-            NIGHT_C(NIGHT_INK_AREA_BASE).argb == second->line.fill_color.argb;
         *l = (ChartLayer){ CHART_LAYER_HATCH, .from_top = second_top, .hatch = {
             .bands = under_bands, .num_bands = num_night_bands,
             .underlay_color = NIGHT_C(NIGHT_INK_AREA_BASE),
             .hatch_color    = NIGHT_C(NIGHT_INK_AREA_HATCH),
-            .spacing        = area_hatch ? night_hatch_spacing : 0,
+            .spacing        = night_hatch_spacing,
             .contour        = area_pts,
             .contour_count  = FROM_NOW_N(ds->num_entries) + FORECAST_NIGHT_PAST_LAST } };
         chart_layer(fr, l);
@@ -1241,13 +1243,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
                            .bars = {
             .values = FROM_NOW(bars->bars.values), .count = FROM_NOW_N(ds->num_entries),
             .lo = 0, .hi = FORECAST_TREND_FULL_SCALE,
-            .stops = scaled_bar_stops, .num_stops = bar_num_stops,
-            // Over a fill, the multicoloured bars cut a 1 px gap through it on each side and
-            // past their free end, so they read over it on the dark theme (chart.h
-            // ChartBarsLayer gaps: the tiered bars alone; every other theme draws its halo
-            // anyway). A black-and-white watch has neither the tiers nor the dark colour
-            // theme, so its image asks for none.
-            .gaps = PBL_IF_COLOR_ELSE(fill_on, false) } };
+            .stops = scaled_bar_stops, .num_stops = bar_num_stops } };
         chart_layer(fr, l);
     }
     // Over the bars: the Main metric's line over its fill, or its marks, then the mark lines

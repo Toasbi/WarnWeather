@@ -1161,9 +1161,11 @@ test('forecastPreview: the night tint re-shades the filled area in both polariti
 });
 
 test('forecastPreview: a dark wind fill at night shows the hatch inside the fill, and Chance of rain doesn\'t', () => {
-  // forecast_layer.c night_under: over a night base that is the fill's own colour, nothing but a
-  // hatch shows the night, so the area's hatch draws over the underlay, in its own colour (the
-  // owner, 2026-12-12). A base of another colour shows the night alone.
+  // The area's hatch the resolver decided (line-style.js nightAreaHatch), as forecast_layer.c
+  // night_under draws the byte it is sent: over a night base that is the fill's own colour,
+  // nothing but a hatch shows the night, so the area's hatch draws over the underlay (the owner,
+  // 2026-12-12), on the light theme in the night hatch's colour. A base of another colour shows
+  // the night alone.
   /**
    * The night area's hatch a preview draws inside the fill.
    * @param {Object} more Settings over GC_BASE.
@@ -1189,8 +1191,12 @@ test('forecastPreview: a dark wind fill at night shows the hatch inside the fill
   assert.equal(areaHatch({ gcWindFillDark: '#AA00AA' }), '#FF55FF',
     'a picked fill with its night left to follow it: the hatch a level lighter');
   assert.equal(areaHatch({ gcWindNightDark: '#0000AA' }), null, 'a night picked apart from the fill: none');
-  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud' }), '#FFFFFF',
-    'the light theme\'s cloud: Baby blue eyes over Baby blue eyes, so its derived hatch');
+  assert.equal(areaHatch({ gcWindFillDark: '#FFFFFF' }), null,
+    'a white fill: a level lighter is white again, the base\'s own colour, so none');
+  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud' }), '#555555',
+    'the light theme\'s cloud: Baby blue eyes over Baby blue eyes, so the night hatch\'s Dark gray');
+  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud', gcNightHatchLight: '#FF0000' }), '#FF0000',
+    'or the night hatch\'s picked colour');
   assert.equal(areaHatch({ theme: 'light' }), null, 'the light theme\'s wind: Rajah under Yellow, none');
   assert.equal(areaHatch({}, { color: false }), null, 'a black and white watch: none');
 });
@@ -1392,62 +1398,103 @@ test('forecastPreview: the Main metric\'s line without its fill draws behind the
   assert.ok(dots.marks < dots.third, 'and before the third metric, as a line does');
 });
 
-// The owner, 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black (the theme
-// background)". Over the Main metric's fill on the dark colour theme, the watch draws each
-// multicoloured bar's halo alone (chart.c, ChartBarsLayer gaps): a pixel of the background on
-// each side and a row past its free end, under its tier bands. Every other look keeps what it
-// drew: the light colour theme its outline, black and white its silhouette, Solid bars and bars
-// without a fill no gap.
-test('forecastPreview: over a fill, the dark theme\'s multicoloured rain bars cut a 1 px gap on each side and past their free end', () => {
+/**
+ * The bars a picture draws in a ring: each rect of the dark theme's background (#000000) a bar's
+ * width and a watch pixel on each side, with the rects drawn right after it in its bar's columns
+ * (the bar's tier bands, or its Solid rect), and their top and foot.
+ * @param {Array<{x: number, y: number, w: number, h: number, fill: string}>} rects svgRects' rects.
+ * @param {number} barW A bar's width.
+ * @param {number} px A watch pixel in the picture's units.
+ * @returns {Array<{ring: Object, bands: Object[], top: number, foot: number}>} In drawing order.
+ */
+function ringedBars(rects, barW, px) {
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const out = [];
+  rects.forEach((r, i) => {
+    if (r.fill !== '#000000' || !near(r.w, barW + 2 * px)) return;
+    const bands = [];
+    for (let k = i + 1; k < rects.length && near(rects[k].w, barW) && near(rects[k].x, r.x + px); k += 1) {
+      bands.push(rects[k]);
+    }
+    out.push({ ring: r, bands,
+      top: Math.min.apply(null, bands.map((b) => b.y)),
+      foot: Math.max.apply(null, bands.map((b) => b.y + b.h)) });
+  });
+  return out;
+}
+
+// The owner, 2026-12-12, of the dark colour theme: "The 1 px gap beside the multicoloured rain
+// bars, in black (the theme background)", then of a ring on every bar "maybe that's not wrong?".
+// There the watch draws every bar in chart.c's halo, its one outline: a pixel of the background on
+// each side and a row past its free end, under the bar, over the fill or without it, multicoloured
+// or Solid. The light colour theme draws its outline over the bar, black and white its silhouette.
+test('forecastPreview: on the dark theme every rain bar stands in a ring of the background a watch pixel wide', () => {
   const base = { barSource: 'rain', rainBarColor: 'multicolor', windScale: 'mid', dayNightShading: true,
     secondaryLine: 'precip_prob', thirdLine: 'off', secondaryLineFill: true };
-  // Each gap strip (the background, a bar's width and a watch pixel each side: here 1 unit)
-  // with the tier bands drawn right after it in its bar's columns: their top and their foot.
-  const bars = (over, env) => {
-    const rects = svgRects(FC.forecastPreview(Object.assign({}, base, over), env || { color: true }));
-    const out = [];
-    rects.forEach((r, i) => {
-      if (r.fill !== '#000000' || r.w !== 11) return;
-      const bands = [];
-      for (let k = i + 1; k < rects.length && rects[k].w === 9 && Math.abs(rects[k].x - (r.x + 1)) < 1e-9; k += 1) {
-        bands.push(rects[k]);
-      }
-      out.push({ strip: r, bands,
-        top: Math.min.apply(null, bands.map((b) => b.y)),
-        foot: Math.max.apply(null, bands.map((b) => b.y + b.h)) });
-    });
-    return out;
-  };
   const near = (a, b) => Math.abs(a - b) < 1e-9;
-  const standing = bars({});
-  assert.ok(standing.length > 3, 'sanity: the bars draw');
-  standing.forEach((b) => {
-    assert.ok(b.bands.length > 0 && b.bands[0].fill === '#AAAAAA', 'the bar\'s tier bands over its strip');
-    assert.ok(near(b.strip.y, b.top - 1), 'a watch pixel over its top (' + b.strip.y + ' vs ' + b.top + ')');
-    assert.ok(b.strip.y + b.strip.h >= b.foot && b.strip.y + b.strip.h <= b.foot + 0.5 + 1e-9, 'down to its foot');
-  });
-  // Bars from: Top hangs them, so the free end, and the gap past it, is at the bottom.
+  // Here a bar is 9 units wide and a watch pixel 1.
+  const bars = (over) => ringedBars(svgRects(FC.forecastPreview(Object.assign({}, base, over), { color: true })), 9, 1);
+  // A rect a bar's width and 2 more: the ring, which no other part of the graph draws.
+  const RING = /<rect [^>]*width="11" [^>]*><\/rect>/g;
+  const standing = (what, over, band) => {
+    const drawn = bars(over);
+    assert.ok(drawn.length > 3, 'sanity: ' + what + ', the bars draw');
+    drawn.forEach((b) => {
+      assert.ok(b.bands.length > 0 && b.bands[0].fill === band, what + ': the bar over its ring');
+      assert.ok(near(b.ring.y, b.top - 1), what + ': a watch pixel over its top (' + b.ring.y + ' vs ' + b.top + ')');
+      assert.ok(b.ring.y + b.ring.h >= b.foot && b.ring.y + b.ring.h <= b.foot + 0.5 + 1e-9, what + ': down to its foot');
+    });
+    const svg = FC.forecastPreview(Object.assign({}, base, over), { color: true });
+    assert.equal(svg.match(RING).length, drawn.length, what + ': one ring a bar');
+    return drawn;
+  };
+  const overFill = standing('over the fill', {}, '#AAAAAA');
+  standing('without the fill', { secondaryLineFill: false }, '#AAAAAA');
+  standing('Solid', { rainBarColor: 'white' }, '#FFFFFF');
+  // Bars from: Top hangs them, so the free end, and the ring past it, is at the bottom.
   const hanging = bars({ rainBarFrom: 'top' });
-  assert.equal(hanging.length, standing.length, 'sanity: the hanging bars draw');
+  assert.equal(hanging.length, overFill.length, 'sanity: the hanging bars draw');
   hanging.forEach((b) => {
-    assert.ok(b.strip.y <= b.top && b.strip.y > b.top - 1, 'from the anchored top');
-    assert.ok(near(b.strip.y + b.strip.h, b.foot + 1), 'a watch pixel past its free end, at the bottom');
+    assert.ok(b.ring.y <= b.top && b.ring.y > b.top - 1, 'from the anchored top');
+    assert.ok(near(b.ring.y + b.ring.h, b.foot + 1), 'a watch pixel past its free end, at the bottom');
   });
-  // A rect a bar's width and 2 more: the gap strip, which no other part of the graph draws.
-  const STRIP = /<rect [^>]*width="11" [^>]*><\/rect>/g;
-  assert.equal(FC.forecastPreview(base, { color: true }).match(STRIP).length, standing.length, 'one strip a bar');
-  const noGap = (what, over, env, drawn) => {
+  const noRing = (what, over, env, drawn) => {
     const svg = FC.forecastPreview(Object.assign({}, base, over), env || { color: true });
     assert.ok(drawn.test(svg), 'sanity: ' + what + ', the bars draw');
-    assert.equal(svg.match(STRIP), null, what + ': no gap beside the bars');
+    assert.equal(svg.match(RING), null, what + ': no ring round the bars');
   };
-  const BANDS = /width="9" height="[^"]+" fill="#AAAAAA"/;
   const OUTLINED = /<path d="M[^"]+" fill="#[0-9A-F]{6}" stroke="#[0-9A-F]{6}" stroke-width="1"><\/path>/;
-  noGap('without the fill', { secondaryLineFill: false }, null, BANDS);
-  noGap('in the light theme', { theme: 'light' }, null, BANDS);
-  noGap('with Solid bars', { rainBarColor: 'white' }, null, /width="9" height="[^"]+" fill="#FFFFFF"/);
-  noGap('in the black and white theme', { theme: 'bw' }, null, OUTLINED);
-  noGap('on a black and white watch', {}, { color: false }, OUTLINED);
+  noRing('in the light theme', { theme: 'light' }, null, /width="9" height="[^"]+" fill="#AAAAAA"/);
+  noRing('in the black and white theme', { theme: 'bw' }, null, OUTLINED);
+  noRing('on a black and white watch', {}, { color: false }, OUTLINED);
+});
+
+// The radar's exact bars are chart bars too (rain_radar_layer.c): on the dark theme each stands in
+// the same ring, a watch pixel wide on each side and over its top, cut through the nearby rain's
+// outline beside it.
+test('radarPreview: on the dark theme every exact bar stands in a ring of the background a watch pixel wide', () => {
+  const step = (196 - 11) / 24, bw = step - 1.6;   // preview-radar.js: its slots and bars
+  const rings = (over, env, px) => svgRects(RD.radarPreview(Object.assign({ radarProvider: 'dwd' }, over), env))
+    .filter((r) => Math.abs(r.w - (bw + 2 * px)) < 1e-9);
+  [['basalt', 6], ['emery', 8]].forEach(([platform, pitch]) => {
+    const px = step / pitch;   // the watch's slots are 6 px, 8 on emery
+    const env = { color: true, platform };
+    [['multicolor', '#AAAAAA'], ['white', '#FFFFFF']].forEach(([radarColor, band]) => {
+      const what = platform + ', ' + radarColor;
+      const drawn = ringedBars(svgRects(RD.radarPreview({ radarProvider: 'dwd', radarColor }, env)), bw, px);
+      assert.ok(drawn.length > 10, 'sanity: ' + what + ', the bars draw');
+      drawn.forEach((b) => {
+        assert.ok(b.bands.length > 0 && b.bands[0].fill === band, what + ': the bar over its ring');
+        assert.ok(Math.abs(b.ring.y - (b.top - px)) < 1e-9, what + ': a watch pixel over its top');
+      });
+      assert.equal(rings({ radarColor }, env, px).length, drawn.length, what + ': one ring a bar');
+    });
+    assert.deepEqual(rings({ radarColor: 'multicolor', theme: 'light' }, env, px), [], platform + ': none in the light theme');
+    assert.deepEqual(rings({ radarColor: 'multicolor', theme: 'bw' }, env, px), [],
+      platform + ': none in the black and white theme');
+  });
+  assert.deepEqual(rings({ radarColor: 'multicolor' }, { color: false, platform: 'diorite' }, step / 6), [],
+    'none on a black and white watch');
 });
 
 test('radarPreview: radarColor=Solid in the light theme uses DarkGray, not black', () => {

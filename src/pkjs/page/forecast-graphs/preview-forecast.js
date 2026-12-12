@@ -1093,9 +1093,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 ? '<path d="' + area + '" fill="' + mainFill + '"></path>'
                 : '<path d="' + area + '" fill="url(#fillhatch)"></path>';
         }
-        // Whether the night tint carries the area's hatch (docs/adr/0003-graph-colour-model.md
-        // §7, forecast_layer.c night_under).
-        var nightAreaHatched = gc.night.areaBase === gc.fill;
+        // Whether the night tint carries the area's hatch, as the resolver decided it: none comes
+        // in the night base's own colour, whose dots would draw nothing (line-style.js
+        // nightAreaHatch, docs/adr/0003-graph-colour-model.md §7).
+        var nightAreaHatched = gc.night.areaHatch !== gc.night.areaBase;
         /**
          * The night fill tint: the same area path re-drawn clipped to the night band, in
          * the resolved night-area base, solid — the watch's night UNDERLAY (chart.c
@@ -1691,18 +1692,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             // White (or theme-flipped) when the setting says so OR effectively-B&W. The watch
             // draws every one of these bars with chart.c's bar outline: B&W as a theme_bg()-filled
             // silhouette, colour-light as the palette/Solid interior with the theme_fg()
-            // silhouette over it (barEdge), colour-dark with no outline at all.
+            // silhouette over it (barEdge), colour-dark with no outline, in its halo alone (a watch
+            // pixel of the background round each bar: rainBars' ring).
             var rainWhite = state.rainBarColor === 'white' || !isColor;
             // Bars from: Top hangs them from the plot's top (PTL: under a top stripe band),
             // the way the watch anchors them under its content's top row.
             var barsTop = drawFrom.barsFromTop(state, 'rain', env);
-            // Over a fill, colour-dark's multicoloured bars cut a watch pixel's gap through it on
-            // each side and past their free end (forecast_layer.c's gaps; the owner, 2026-12-12),
-            // in the background.
-            var barGap = (isColor && !lightInk && fillsArea && !rainWhite) ? pxU : 0;
             for (var i = from; i < n - 1; i += 1) {
                 e += rainBars(rain[i], gapCenter(i) - bw / 2, bw, barsTop ? PTL : PB, plotH, rainWhite,
-                    P.rainTiers, !isColor, barFg, ink.bg, barEdge, barsTop, barGap);
+                    P.rainTiers, !isColor, barFg, ink.bg, barEdge, barsTop, pxU);
             }
         }
         for (var li = mainBehind ? 1 : 0; li < LINES.length; li += 1) {

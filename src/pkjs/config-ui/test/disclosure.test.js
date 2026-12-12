@@ -36,7 +36,7 @@ test('by default every info text shows in place and no ? is drawn', () => {
   assert.equal(body.indexOf('info-q'), -1, 'no ? on a card either');
   assert.ok(body.indexOf('<span class="ttl">One</span></span></div><div><div class="intro">About one.</div>') !== -1, body);
   assert.ok(body.indexOf('<div class="intro">About two.</div>') !== -1);
-  const hours = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const hours = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'select', messageKey: 'from', label: 'From', groupLabel: 'Night hours', options: [['00:00', '0']], inline: 'h',
       defaultValue: '0', hint: 'Used by all three.' },
     { type: 'select', messageKey: 'to', label: 'To', options: [['00:00', '0']], inline: 'h', defaultValue: '0' }] }] }] };
@@ -82,14 +82,14 @@ test('no hint, no ?; a label-less row, a readout and hintShown keep their hint i
   assert.ok(shown.indexOf('Summary.') !== -1 && shown.indexOf('info-q') === -1, 'hintShown: hint stays');
   const S = { x: 1 };
   global.PConf.hintResolvers.register('discReadout', () => 'Live state');
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'readout', label: 'R', hintFrom: { resolver: 'discReadout' } }] }] }] };
   const body = E.renderBody(schema, 't', cxFor(S, Q));
   assert.ok(body.indexOf('<div class="hint">Live state</div>') !== -1 && body.indexOf('info-q') === -1, 'readout');
 });
 
 test('renderBody opens exactly the rows the infoOpen map names', () => {
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'toggle', messageKey: 'a', label: 'A', hint: 'Hint A' },
     { type: 'toggle', messageKey: 'b', label: 'B', hint: 'Hint B' }] }] }] };
   const S = E.hydrate(schema, {});
@@ -109,7 +109,7 @@ const CARDS = { tabs: [{ id: 't', label: 'T', sections: [
     { type: 'subheader', text: 'Gone' },
     { type: 'toggle', messageKey: 'd', label: 'D', defaultValue: false, showWhen: { key: 'a', eq: true } }
   ] },
-  { intro: 'An untitled intro shows as it is.', items: [{ type: 'toggle', messageKey: 'e', label: 'E', defaultValue: false }] }
+  { id: 'sec', intro: 'An untitled intro shows as it is.', items: [{ type: 'toggle', messageKey: 'e', label: 'E', defaultValue: false }] }
 ] }] };
 
 test('subheaders split a section into cards; titled intros sit behind the header ?', () => {
@@ -198,10 +198,10 @@ test('a page-only more item counts against its own default', () => {
 test('sheet rows are nav rows: summary in view, swatch and note before the chevron', () => {
   global.PConf.hintResolvers.register('discSummary', () => 'Warn 6 · Danger 8');
   global.PConf.badgeResolvers.register('discBadge', () => ({ label: 'Edit', dots: [{ color: '#FF0000' }] }));
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'sheet', sheetId: 'dlg', label: 'Levels', navNote: 'Alerts', hintFrom: { resolver: 'discSummary' },
       editBadgeFrom: { resolver: 'discBadge' }, summaryFaintFrom: { key: 'off', eq: true } },
-    { type: 'button', label: 'Go', gotoTab: 'other', hint: 'To the other tab.' },
+    { type: 'button', label: 'Go', gotoTab: { tab: 'other' }, hint: 'To the other tab.' },
     { type: 'button', label: 'Reset all', action: 'resetAll', style: 'link', indent: true }] },
     { sheetOnly: true, sheetId: 'dlg', title: 'Dlg', items: [{ type: 'toggle', messageKey: 'q', label: 'Q' }] }] }] };
   const S = { off: false };
@@ -221,7 +221,7 @@ test('sheet rows are nav rows: summary in view, swatch and note before the chevr
 test('a nav row says its badge\'s state to a screen reader: the swatch is aria-hidden', () => {
   global.PConf.badgeResolvers.register('discNoteBadge', () => ({ label: 'Edit', ariaNote: '#C8280A',
     dots: [{ color: '#C8280A' }] }));
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'sheet', sheetId: 'dlg', label: 'Color', editBadgeFrom: { resolver: 'discNoteBadge' } }] },
     { sheetOnly: true, sheetId: 'dlg', title: 'Dlg', items: [{ type: 'toggle', messageKey: 'q', label: 'Q' }] }] }] };
   const body = E.renderBody(schema, 't', cxFor({}));
@@ -231,7 +231,7 @@ test('a nav row says its badge\'s state to a screen reader: the swatch is aria-h
 
 test('an inline group with a groupLabel is one From–To row', () => {
   const HOURS = [['00:00', '0'], ['07:00', '7'], ['22:00', '22']];
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'select', messageKey: 'from', label: 'From', groupLabel: 'Night hours', options: HOURS, inline: 'h',
       defaultValue: '22', hint: 'Used by all three.', indent: true },
     { type: 'select', messageKey: 'to', label: 'To', options: HOURS, inline: 'h', defaultValue: '7' }] }] }] };
@@ -251,8 +251,8 @@ test('a tab with panes pins its switcher and the active pane\'s block; other pan
   const schema = { tabs: [{ id: 'g', label: 'G', panes: [
     { id: 'a', label: 'Alpha', pinBlock: 'discPinA' }, { id: 'b', label: 'Beta', pinBlock: 'discPinB' },
     { id: 'c', label: 'Gamma', showWhen: { env: 'never' } }], sections: [
-    { pane: 'a', items: [{ type: 'toggle', messageKey: 'ka', label: 'KA' }] },
-    { pane: 'b', items: [{ type: 'toggle', messageKey: 'kb', label: 'KB' }] }] }] };
+    { id: 'sec', pane: 'a', items: [{ type: 'toggle', messageKey: 'ka', label: 'KA' }] },
+    { id: 'sec2', pane: 'b', items: [{ type: 'toggle', messageKey: 'kb', label: 'KB' }] }] }] };
   const S = {};
   const activePane = {};
   const body = E.renderBody(schema, 'g', cxFor(S, { activePane: activePane }));
@@ -271,7 +271,7 @@ test('a tab with panes pins its switcher and the active pane\'s block; other pan
 test('a pinned header lets go while a colour palette is open, on a tab and in a dialog', () => {
   global.PConf.blocks.register('discLoose', () => '<i>preview</i>');
   const schema = { tabs: [{ id: 't', label: 'T', pinBlock: 'discLoose', sections: [
-    { items: [{ type: 'color', messageKey: 'c', label: 'C', defaultValue: '#FF0000' }] },
+    { id: 'sec', items: [{ type: 'color', messageKey: 'c', label: 'C', defaultValue: '#FF0000' }] },
     { sheetOnly: true, sheetId: 'd', title: 'D', pinBlock: 'discLoose', items: [
       { type: 'color', messageKey: 'c2', label: 'C2', defaultValue: '#FF0000' }] }] }] };
   const S = E.hydrate(schema, {});
@@ -285,7 +285,7 @@ test('a pinned header lets go while a colour palette is open, on a tab and in a 
 
 test('a dialog pinBare pins its block with no card around it, as a tab pinBare does', () => {
   global.PConf.blocks.register('discBare', () => '<i>picture</i>');
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [] },
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [] },
     { sheetOnly: true, sheetId: 'bare', title: 'Bare', pinBlock: 'discBare', pinBare: true, items: [
       { type: 'toggle', messageKey: 'b1', label: 'B1', defaultValue: false }] },
     { sheetOnly: true, sheetId: 'carded', title: 'Carded', pinBlock: 'discBare', items: [
@@ -299,7 +299,7 @@ test('a dialog pinBare pins its block with no card around it, as a tab pinBare d
 
 test('a tab pinBlock pins without a switcher; one shown pane has none either', () => {
   global.PConf.blocks.register('discTabPin', () => '<b>tab preview</b>');
-  const schema = { tabs: [{ id: 't', label: 'T', pinBlock: 'discTabPin', sections: [{ items: [{ type: 'toggle', messageKey: 'k', label: 'K' }] }] }] };
+  const schema = { tabs: [{ id: 't', label: 'T', pinBlock: 'discTabPin', sections: [{ id: 'sec', items: [{ type: 'toggle', messageKey: 'k', label: 'K' }] }] }] };
   const body = E.renderBody(schema, 't', cxFor({}));
   assert.ok(body.indexOf('<div class="pin"><div class="pin-blk"><b>tab preview</b></div></div>') === 0, body);
   assert.equal(body.indexOf('pane-seg'), -1);
@@ -361,7 +361,7 @@ test('every shown optionsFrom row snaps into its options, wherever it sits; hidd
   global.PConf.optionsResolvers.register('discNotA', (S) => [['Off', 'off'], ['B', 'b'], ['C', 'c']]
     .filter((o) => o[1] === 'off' || o[1] !== S.first));
   const schema = { tabs: [{ id: 't', label: 'T', sections: [
-    { items: [{ type: 'select', messageKey: 'first', label: 'First', options: [['B', 'b'], ['C', 'c']], defaultValue: 'b' }] },
+    { id: 'sec', items: [{ type: 'select', messageKey: 'first', label: 'First', options: [['B', 'b'], ['C', 'c']], defaultValue: 'b' }] },
     { sheetOnly: true, sheetId: 'd', title: 'D', items: [
       { type: 'select', messageKey: 'second', label: 'Second', optionsFrom: { resolver: 'discNotA' }, defaultValue: 'off' },
       { type: 'select', messageKey: 'third', label: 'Third', optionsFrom: { resolver: 'discNotA' }, defaultValue: 'off',
@@ -377,7 +377,7 @@ test('every shown optionsFrom row snaps into its options, wherever it sits; hidd
 
 test('a uiOnly item hydrates from its initFrom resolver and is never saved or seeded', () => {
   global.PConf.displayResolvers.register('discInit', (S) => S.a === S.b);
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'select', messageKey: 'a', options: [['1', '1'], ['2', '2']], defaultValue: '1' },
     { type: 'select', messageKey: 'b', options: [['1', '1'], ['2', '2']], defaultValue: '1' },
     { type: 'toggle', messageKey: 'same', uiOnly: true, defaultValue: false, initFrom: { resolver: 'discInit' } }] }] }] };
@@ -429,7 +429,7 @@ test('renderEditModal: a dialog\'s kickerBy names what it is part of, else where
 test('a checklist with captionsOnly heads its grid with the captions alone', () => {
   global.PConf.optionsResolvers.register('discBars', () => [['Watch bar', 'top', { keys: ['l', 'r'] }],
     ['Radar bar', 'radar', { keys: ['rl', 'rr'], disabled: true, desc: 'Radar view is off' }]]);
-  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'checklist', label: 'Shows on', captionsOnly: true, check: 'rain', writeWith: 'w',
       columns: [{ label: 'Left' }, { label: 'Right' }], optionsFrom: { resolver: 'discBars' } }] }] }] };
   const body = E.renderBody(schema, 't', cxFor({ l: 'rain', r: '' }));

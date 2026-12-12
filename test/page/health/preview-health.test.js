@@ -58,3 +58,29 @@ test('on B&W the bars are the background with an ink outline, still from the axi
     assert.equal(+o[5], AXIS_Y, 'and comes back down to it');
   });
 });
+
+test('on the dark colour theme each bar stands in a ring of the background, and only there', () => {
+  // chart.c's halo, colour-dark's one outline round a bar: the background on each side of it and
+  // over its top, between the bar and the stripe and gridlines under it. The other themes stroke
+  // the ink's outline round the bar instead.
+  const near = (a, b) => Math.abs(a - b) < 0.11;
+  const svg = health.healthPreview({}, { color: true });
+  const bars = rects(svg, '#00FF00');
+  const rings = rects(svg, '#000000').filter((r) => r.w < 200);   // not the background
+  assert.equal(rings.length, bars.length, 'a ring a bar');
+  bars.forEach((b, i) => {
+    const r = rings[i];
+    assert.ok(r.at < b.at && (i + 1 === bars.length || rings[i + 1].at > b.at), 'the ring right under its bar');
+    assert.ok(near(r.x, b.x - 0.8) && near(r.x + r.w, b.x + b.w + 0.8), 'round its sides: ' + JSON.stringify([r, b]));
+    assert.ok(near(r.y, b.y - 0.8) && near(r.y + r.h, AXIS_Y), 'over its top, down to the axis');
+  });
+  [['the light theme', { theme: 'light' }, { color: true }, '#00FF00'],
+    ['a black and white watch', {}, { color: false }, '#000000']].forEach(([what, S, env, steps]) => {
+    const other = health.healthPreview(S, env);
+    const own = rects(other, steps).filter((r) => r.w < 200);
+    assert.ok(own.length > 10, 'sanity: ' + what + ', the bars draw');
+    const all = rects(other, '#[0-9A-F]{6}');
+    own.forEach((b) => assert.ok(!all.some((r) => near(r.x, b.x - 0.8) && near(r.w, b.w + 1.6)),
+      what + ': no ring round the bar at ' + b.x));
+  });
+});

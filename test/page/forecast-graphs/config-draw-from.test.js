@@ -431,9 +431,10 @@ test('rainBars: a hanging bar is the exact mirror of a standing one over its anc
   const tiers = PR.FALLBACK_PALETTE.rainTiers;
   const B0 = 94, T0 = 4, plotH = 90;
   [0.05, 0.4, 1.5, 7, 12, 40].forEach((mm) => {
-    // Tier bands: the same rects, the same order, mirrored over the anchor.
-    const stand = PR.rainBars(mm, 10, 9, B0, plotH, false, tiers, false);
-    const hang = PR.rainBars(mm, 10, 9, T0, plotH, false, tiers, false, null, null, null, true);
+    // The dark theme's ring and the tier bands in it: the same rects, the same order, mirrored
+    // over the anchor.
+    const stand = PR.rainBars(mm, 10, 9, B0, plotH, false, tiers, false, null, null, null, false, 1);
+    const hang = PR.rainBars(mm, 10, 9, T0, plotH, false, tiers, false, null, null, null, true, 1);
     const parse = (svg) => [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)" fill="([^"]+)"/g)]
       .map((m) => ({ y: Number(m[2]), h: Number(m[4]), fill: m[5] }));
     const s = parse(stand), h = parse(hang);
@@ -445,18 +446,19 @@ test('rainBars: a hanging bar is the exact mirror of a standing one over its anc
       assert.ok(near(h[i].y - T0, B0 - (r.y + r.h)), mm + ' mm band ' + i + ' mirrored');
       assert.ok(h[i].y >= T0, mm + ' mm band ' + i + ' never above the anchor');
     });
-    // Solid: one rect from the anchor down.
-    const solid = parse(PR.rainBars(mm, 10, 9, T0, plotH, true, tiers, false, '#FFFFFF', null, null, true));
-    assert.equal(solid.length, 1);
-    assert.ok(near(solid[0].y, T0), 'the solid bar starts on its anchor');
+    // Solid: its ring, and one rect from the anchor down, the ring a watch pixel past its end.
+    const solid = parse(PR.rainBars(mm, 10, 9, T0, plotH, true, tiers, false, '#FFFFFF', null, null, true, 1));
+    assert.equal(solid.length, 2);
+    assert.ok(near(solid[1].y, T0), 'the solid bar starts on its anchor');
+    assert.ok(near(solid[0].y, T0) && near(solid[0].h, solid[1].h + 1), 'its ring too, a pixel longer');
     // The B&W silhouette: walls out from the anchor and back, the anchored edge open.
     const H = PR.barPermille(Math.round(mm * 10)) / 1000 * plotH;
     const walls = /<path d="([^"]+)"/.exec(PR.rainBars(mm, 10, 9, T0, plotH, true, tiers, true, '#FFF', '#000', null, true))[1];
     assert.equal(walls, 'M10,4 L10,' + (T0 + H) + ' L19,' + (T0 + H) + ' L19,4', mm + ' mm walls');
   });
   // Omitted, the bar stands as before.
-  assert.equal(PR.rainBars(3, 10, 9, B0, plotH, false, tiers, false, null, null, null, false),
-    PR.rainBars(3, 10, 9, B0, plotH, false, tiers, false));
+  assert.equal(PR.rainBars(3, 10, 9, B0, plotH, false, tiers, false, null, null, null, false, 1),
+    PR.rainBars(3, 10, 9, B0, plotH, false, tiers, false, null, null, null, undefined, 1));
 });
 
 /**

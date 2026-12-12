@@ -220,8 +220,11 @@ test('the notices\' warnings: the watch line in bold, the provider\'s name, the 
   assert.equal(loc.body, 'The weather can’t update. Your watch keeps its last forecast, and then shows <b>No location '
     + 'access</b>. To allow it, tap ' + texts.SHIELD + ' at the top of this screen, and then select Allow. Also, in '
     + 'your phone’s settings, set the Pebble app’s location access to Allow all the time. Or enter a place instead.');
-  assert.deepEqual(loc.fix, { label: 'Enter a place', tab: 'setup' });
-  assert.deepEqual(loc.at, { tab: 'setup' }, 'a fix on a tab: the tab');
+  assert.deepEqual(loc.fix, { label: 'Enter a place', section: 'location' }, 'Setup\'s Location card');
+  assert.deepEqual(loc.at, { section: 'location' }, 'a fix on a card: the card');
+  const typed = { locationMode: 'manual', location: 'Atlantis' };
+  assert.deepEqual(present({ id: 'placeNotFound', kind: 'placeNotFound' }, typed, { opened: typed }).fix,
+    { label: 'Edit location', section: 'location' }, 'a place it can\'t find: the same card');
   assert.equal(present({ id: 'location', kind: 'location', reason: 'off' }, { locationMode: 'manual', location: 'Bonn' }),
     null, 'a place typed in instead');
   const server = present({ id: 'noAnswer:server', kind: 'noAnswer', provider: 'DWD', watch: 'DWD down' }, S);

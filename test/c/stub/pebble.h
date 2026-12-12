@@ -37,6 +37,45 @@ typedef void (*LayerUpdateProc)(Layer *layer, GContext *ctx);
 void graphics_context_set_stroke_color(GContext *ctx, GColor color);
 void graphics_context_set_stroke_width(GContext *ctx, uint8_t stroke_width);
 void graphics_draw_line(GContext *ctx, GPoint p0, GPoint p1);
+// The rest of what the chart engine draws with (appendix/chart.c and hatch.c, which
+// chart_raster_test.c rasterizes), as SDK 4.44 declares it.
+typedef enum {
+    GCornerNone = 0,
+    GCornerTopLeft = 1 << 0,
+    GCornerTopRight = 1 << 1,
+    GCornerBottomLeft = 1 << 2,
+    GCornerBottomRight = 1 << 3,
+} GCornerMask;
+void graphics_context_set_fill_color(GContext *ctx, GColor color);
+void graphics_fill_rect(GContext *ctx, GRect rect, uint16_t corner_radius, GCornerMask corner_mask);
+void graphics_draw_pixel(GContext *ctx, GPoint point);
+bool gcolor_equal(GColor8 x, GColor8 y);
+typedef struct GPath {
+    uint32_t num_points;
+    GPoint *points;
+    int32_t rotation;
+    GPoint offset;
+} GPath;
+void gpath_draw_filled(GContext *ctx, GPath *path);
+void gpath_draw_outline_open(GContext *ctx, GPath *path);
+#define FONT_KEY_GOTHIC_14 "RESOURCE_ID_GOTHIC_14"
+#define FONT_KEY_GOTHIC_18 "RESOURCE_ID_GOTHIC_18"
+GFont fonts_get_system_font(const char *font_key);
+typedef enum {
+    GTextOverflowModeWordWrap,
+    GTextOverflowModeTrailingEllipsis,
+    GTextOverflowModeFill,
+} GTextOverflowMode;
+typedef enum {
+    GTextAlignmentLeft,
+    GTextAlignmentCenter,
+    GTextAlignmentRight,
+} GTextAlignment;
+typedef struct GTextAttributes GTextAttributes;
+void graphics_context_set_text_color(GContext *ctx, GColor color);
+void graphics_draw_text(GContext *ctx, const char *text, GFont const font, const GRect box,
+                        const GTextOverflowMode overflow_mode, const GTextAlignment alignment,
+                        GTextAttributes *text_attributes);
 
 Layer *layer_create(GRect frame);
 void layer_set_update_proc(Layer *layer, LayerUpdateProc update_proc);

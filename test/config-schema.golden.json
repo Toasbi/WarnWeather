@@ -4166,7 +4166,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -4414,7 +4416,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -4625,7 +4629,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -4846,7 +4852,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -5115,7 +5123,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -5407,7 +5417,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -5699,7 +5711,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -9546,7 +9560,7 @@
                     "provider": ""
                   }
                 },
-                "text": "The Open-Meteo weather model you selected doesn't send the precipitation amount, so the slot shows <b>--</b>. To show it, select a source for Precipitation amount in <button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\" data-goto-section=\"dataSources\">Setup › Data sources</button>."
+                "text": "The Open-Meteo weather model you selected doesn't send the precipitation amount, so the slot shows <b>--</b>. To show it, select a source for Precipitation amount in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>."
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -10816,7 +10830,7 @@
             "showWhen": {
               "env": "onDemand"
             },
-            "intro": "An alert shows at the edge of a status bar only when it reaches its warn level or is active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars show it, on the left or the right.<p class=\"intro-more\">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV line to Alert (<button type=\"button\" class=\"txt-link\" data-goto-tab=\"graphs\" data-goto-pane=\"forecast\" data-goto-section=\"graphStyle\">Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>",
+            "intro": "An alert shows at the edge of a status bar only when it reaches its warn level or is active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars show it, on the left or the right.<p class=\"intro-more\">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV line to Alert (<button type=\"button\" class=\"txt-link\" data-goto-section=\"graphStyle\">Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>",
             "items": [
               {
                 "type": "toggle",
@@ -11908,7 +11922,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "The rain alert needs the rain radar. Turn it on in <button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\" data-goto-section=\"dataSources\">Setup › Data sources</button>.",
+                "text": "The rain alert needs the rain radar. Turn it on in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>.",
                 "showWhen": {
                   "key": "radarEnabled",
                   "eq": false
@@ -14870,7 +14884,7 @@
                 "hintTailFrom": {
                   "resolver": "weatherAmountBarsTail",
                   "args": {
-                    "link": "<button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\" data-goto-section=\"dataSources\">Setup › Data sources</button>"
+                    "link": "<button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>"
                   }
                 },
                 "options": [
@@ -18772,7 +18786,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "The rain radar is off. Turn it on in <button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\" data-goto-section=\"dataSources\">Setup › Data sources</button>.",
+                "text": "The rain radar is off. Turn it on in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>.",
                 "showWhen": {
                   "key": "radarEnabled",
                   "eq": false
@@ -18781,7 +18795,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "No screen shows the rain radar. Add it to a screen on the <button type=\"button\" class=\"txt-link\" data-goto-tab=\"watchface\" data-goto-section=\"screens\">Watchface tab</button>.",
+                "text": "No screen shows the rain radar. Add it to a screen on the <button type=\"button\" class=\"txt-link\" data-goto-section=\"screens\">Watchface tab</button>.",
                 "showWhen": {
                   "all": [
                     {
@@ -18969,7 +18983,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "The heart-rate line is part of the health graph. Add the Health graph to a screen on the <button type=\"button\" class=\"txt-link\" data-goto-tab=\"watchface\" data-goto-section=\"screens\">Watchface tab</button>.",
+                "text": "The heart-rate line is part of the health graph. Add the Health graph to a screen on the <button type=\"button\" class=\"txt-link\" data-goto-section=\"screens\">Watchface tab</button>.",
                 "showWhen": {
                   "all": [
                     {

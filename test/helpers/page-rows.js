@@ -1,6 +1,6 @@
 // test/helpers/page-rows.js — reading the settings page's rendered markup the way the page
 // tests do: one row's markup, the hint under it, the open screen editor's body and its rows,
-// the open select sheet's title and options, and a picture's rects and the rain bars' gaps.
+// the open select sheet's title and options, and a picture's rects and the rain bars' rings.
 'use strict';
 const assert = require('node:assert');
 
@@ -191,14 +191,14 @@ function svgRects(svg) {
 }
 
 /**
- * The rain bars' gaps over a fill (preview-rain.js: strips of the dark theme's background,
- * #000000) apart from the other rects.
+ * The rain bars' rings on the dark theme (preview-rain.js: rects of its background, #000000, round
+ * each bar) apart from the other rects.
  * @param {string[]} rects Rects' markup.
- * @returns {{strips: string[], others: string[]}} The gap strips, and the rest, in their order.
+ * @returns {{rings: string[], others: string[]}} The rings, and the rest, in their order.
  */
-function splitGapStrips(rects) {
-  const gap = (r) => /fill="#000000"/.test(r);
-  return { strips: rects.filter(gap), others: rects.filter((r) => !gap(r)) };
+function splitRings(rects) {
+  const ring = (r) => /fill="#000000"/.test(r);
+  return { rings: rects.filter(ring), others: rects.filter((r) => !ring(r)) };
 }
 
-module.exports = { rowOf, hintOf, editorBody, editorTitle, editorRows, editorAddChips, editorAddGroups, editorRow, sheetTitle, sheetOptions, activeTab, inOrder, svgRects, splitGapStrips };
+module.exports = { rowOf, hintOf, editorBody, editorTitle, editorRows, editorAddChips, editorAddGroups, editorRow, sheetTitle, sheetOptions, activeTab, inOrder, svgRects, splitRings };
