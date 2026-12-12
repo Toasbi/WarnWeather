@@ -106,6 +106,8 @@
      * instead: the exact mirror over the anchor, tier bands in the same order outward
      * from it, the silhouette's open edge still the anchored one (the watch leaves the
      * anchored edge of a hanging outlined bar open too).
+     * `gap` is colour-dark's: chart.c's halo without the silhouette (ChartBarsLayer gaps),
+     * `bg` under the bands, `gap` wide on each side of the bar and past its free end.
      * @param {number} mm Rain for this column, in mm.
      * @param {number} x Left edge of the bar.
      * @param {number} bw Bar width.
@@ -119,9 +121,11 @@
      * @param {?string} [edge] Stroke colour (theme-fg) of an unfilled open-bottom
      *   silhouette over a coloured interior; colour-light only. Falsy draws none.
      * @param {boolean} [fromTop] Hang the bar from `baseY` (Bars from: Top).
+     * @param {number} [gap] The width of the gap on each side and past the free end (a watch
+     *   pixel); 0 or none draws none.
      * @returns {string} SVG markup.
      */
-    function rainBars(mm, x, bw, baseY, plotH, white, tiers, outline, fg, bg, edge, fromTop) {
+    function rainBars(mm, x, bw, baseY, plotH, white, tiers, outline, fg, bg, edge, fromTop, gap) {
         var H = barPermille(Math.round(mm * 10)) / 1000;
         if (H <= 0) { return ''; }
         fg = fg || '#FFFFFF';
@@ -133,9 +137,12 @@
         if (white && outline) {
             return '<path d="' + walls + '" fill="' + bg + '" stroke="' + fg + '" stroke-width="1"></path>';
         }
-        var out = '';
+        // The gap's ring: the bar's rect widened by `gap` on each side and lengthened by it
+        // past the free end (above a standing bar, below a hanging one).
+        var out = gap ? rect(x - gap, Math.min(baseY, end) - (fromTop ? 0 : gap), bw + 2 * gap,
+            H * plotH + gap, bg) : '';
         if (white) {
-            out = rect(x, Math.min(baseY, end), bw, H * plotH, fg);
+            out += rect(x, Math.min(baseY, end), bw, H * plotH, fg);
         } else {
             for (var k = 0; k < tiers.length; k += 1) {
                 var from = tiers[k].from / 1000;

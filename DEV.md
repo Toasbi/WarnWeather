@@ -187,10 +187,6 @@ Clean then build (dev):
 mise rebuild
 ```
 
-Temporary, until the owner picks one: `WW_RAIN_VARIANT` builds the rain bars' readability ideas into
-the colour watches. Unset or `A`: neither. `B`: a darker Chance of rain fill. `C`: the multicoloured
-rain bars cut a gap in the fill. `D`: both. For example, `WW_RAIN_VARIANT=D mise install-cloud`.
-
 ### Install on phone
 
 IP from `.env`:

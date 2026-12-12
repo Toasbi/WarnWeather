@@ -159,12 +159,6 @@ def build(ctx):
     # hour under 100), the graph's lowest step scale.
     health_fixture_mode = os.environ.get('WW_HEALTH_FIXTURE', '').strip().lower()
     health_fixture = health_fixture_mode in ('1', 'true', 'yes', 'on', 'low')
-    # Temporary, until the owner picks (DEV.md): WW_RAIN_VARIANT builds in the rain bars'
-    # readability ideas to try on the watch. A, or unset: neither. B: the darker Chance of rain
-    # fill (WW_RAIN_DARK_FILL). C: the bars cut a gap in the fill (WW_RAIN_BAR_GAPS). D: both.
-    rain_variant = os.environ.get('WW_RAIN_VARIANT', '').strip().upper() or 'A'
-    if rain_variant not in ('A', 'B', 'C', 'D'):
-        ctx.fatal('WW_RAIN_VARIANT must be A, B, C or D')
     fixture_name = os.environ.get('FIXTURE', '').strip()
     fixture_now = None
     fixture_clock_24h = None
@@ -438,13 +432,6 @@ def build(ctx):
         # append-only on-flash IDs. Mirrors WW_CURVE_INSET above.
         if platform != 'aplite':
             ctx.env.CFLAGS += ['-DWW_LINE_STYLE=1']
-        # The rain variants (WW_RAIN_VARIANT above): the colour watches alone, whose dark theme
-        # both draw in. The other images, and these with the variable unset, don't change by a
-        # byte.
-        if platform in ('basalt', 'emery') and rain_variant in ('B', 'D'):
-            ctx.env.CFLAGS += ['-DWW_RAIN_DARK_FILL=1']
-        if platform in ('basalt', 'emery') and rain_variant in ('C', 'D'):
-            ctx.env.CFLAGS += ['-DWW_RAIN_BAR_GAPS=1']
         # The "Dim backlight" night tint (appendix/night_light.c) drives the RGB
         # backlight LED to the user's colour inside their night window. Unlike the
         # exclusions above, this one is not an aplite budget call at all — it is

@@ -142,7 +142,7 @@ typedef struct {
 
 typedef struct { int16_t from; GColor color; } ChartColorStop; // value-space threshold
 // Bars, each with the bar outline (chart.c): a 1 px theme_fg() silhouette in every
-// theme but colour-dark.
+// theme but colour-dark, inside a 1 px theme_bg() halo.
 typedef struct {
     const int16_t        *values;
     const ChartColorStop *stops;      // >=1, ascending, stops[0].from <= lo: a negative
@@ -153,11 +153,11 @@ typedef struct {
                                       // the step bars' top passes 32767 (step_scale_hi)
     uint16_t              count;      // clamped to def->num_slots
     uint8_t               num_stops;
-#if defined(WW_RAIN_BAR_GAPS)
-    bool                  gaps;       // temporary (WW_RAIN_VARIANT C and D, DEV.md): the
-                                      // colour-dark theme's bars get the halo's side
-                                      // columns, a 1 px theme_bg() gap on each side
-#endif
+    bool                  gaps;       // colour-dark, which draws no halo: the halo around
+                                      // tiered bars (num_stops > 1) all the same, without
+                                      // the silhouette: a 1 px theme_bg() gap on each side
+                                      // and past the free end (the forecast's bars over its
+                                      // fill)
 } ChartBarsLayer;
 
 // CHART_ABSENT and the solid line's gap/run kernel live in chart_runs.h — an

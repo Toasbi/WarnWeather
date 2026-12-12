@@ -1358,6 +1358,70 @@ test('forecastPreview: the Main metric\'s line without its fill draws behind the
   assert.ok(dots.marks < dots.third, 'and before the third metric, as a line does');
 });
 
+// The owner, 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black (the theme
+// background)". Over the Main metric's fill on the dark colour theme, the watch draws each
+// multicoloured bar's halo side columns alone (chart.c, ChartBarsLayer gaps): a pixel of the
+// background on each side, as tall as the bar, under its tier bands. Every other look keeps what
+// it drew: the light colour theme its outline, black and white its silhouette, Solid bars and
+// bars without a fill no gap.
+test('forecastPreview: over a fill, the dark theme\'s multicoloured rain bars cut a 1 px gap on each side and past their free end', () => {
+  const base = { barSource: 'rain', rainBarColor: 'multicolor', windScale: 'mid', dayNightShading: true,
+    secondaryLine: 'precip_prob', thirdLine: 'off', secondaryLineFill: true };
+  const RECT = /<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" fill="([^"]+)"><\/rect>/g;
+  // Each gap strip (the background, a bar's width and a watch pixel each side: here 1 unit)
+  // with the tier bands drawn right after it in its bar's columns: their top and their foot.
+  const bars = (over, env) => {
+    const svg = FC.forecastPreview(Object.assign({}, base, over), env || { color: true });
+    const rects = [];
+    let m;
+    while ((m = RECT.exec(svg))) {
+      rects.push({ x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4]), fill: m[5] });
+    }
+    const out = [];
+    rects.forEach((r, i) => {
+      if (r.fill !== '#000000' || r.w !== 11) return;
+      const bands = [];
+      for (let k = i + 1; k < rects.length && rects[k].w === 9 && Math.abs(rects[k].x - (r.x + 1)) < 1e-9; k += 1) {
+        bands.push(rects[k]);
+      }
+      out.push({ strip: r, bands,
+        top: Math.min.apply(null, bands.map((b) => b.y)),
+        foot: Math.max.apply(null, bands.map((b) => b.y + b.h)) });
+    });
+    return out;
+  };
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const standing = bars({});
+  assert.ok(standing.length > 3, 'sanity: the bars draw');
+  standing.forEach((b) => {
+    assert.ok(b.bands.length > 0 && b.bands[0].fill === '#AAAAAA', 'the bar\'s tier bands over its strip');
+    assert.ok(near(b.strip.y, b.top - 1), 'a watch pixel over its top (' + b.strip.y + ' vs ' + b.top + ')');
+    assert.ok(b.strip.y + b.strip.h >= b.foot && b.strip.y + b.strip.h <= b.foot + 0.5 + 1e-9, 'down to its foot');
+  });
+  // Bars from: Top hangs them, so the free end, and the gap past it, is at the bottom.
+  const hanging = bars({ rainBarFrom: 'top' });
+  assert.equal(hanging.length, standing.length, 'sanity: the hanging bars draw');
+  hanging.forEach((b) => {
+    assert.ok(b.strip.y <= b.top && b.strip.y > b.top - 1, 'from the anchored top');
+    assert.ok(near(b.strip.y + b.strip.h, b.foot + 1), 'a watch pixel past its free end, at the bottom');
+  });
+  // A rect a bar's width and 2 more: the gap strip, which no other part of the graph draws.
+  const STRIP = /<rect [^>]*width="11" [^>]*><\/rect>/g;
+  assert.equal(FC.forecastPreview(base, { color: true }).match(STRIP).length, standing.length, 'one strip a bar');
+  const noGap = (what, over, env, drawn) => {
+    const svg = FC.forecastPreview(Object.assign({}, base, over), env || { color: true });
+    assert.ok(drawn.test(svg), 'sanity: ' + what + ', the bars draw');
+    assert.equal(svg.match(STRIP), null, what + ': no gap beside the bars');
+  };
+  const BANDS = /width="9" height="[^"]+" fill="#AAAAAA"/;
+  const OUTLINED = /<path d="M[^"]+" fill="#[0-9A-F]{6}" stroke="#[0-9A-F]{6}" stroke-width="1"><\/path>/;
+  noGap('without the fill', { secondaryLineFill: false }, null, BANDS);
+  noGap('in the light theme', { theme: 'light' }, null, BANDS);
+  noGap('with Solid bars', { rainBarColor: 'white' }, null, /width="9" height="[^"]+" fill="#FFFFFF"/);
+  noGap('in the black and white theme', { theme: 'bw' }, null, OUTLINED);
+  noGap('on a black and white watch', {}, { color: false }, OUTLINED);
+});
+
 test('radarPreview: radarColor=Solid in the light theme uses DarkGray, not black', () => {
   // platform: 'aplite' — the countdown band's own text is theme_fg() (black in light
   // polarity), unrelated to bar/legend fill; excluded here to isolate the bars. aplite is
