@@ -3,8 +3,6 @@
 // tips an install is shown, and that every tip is one the page can show and open.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const featureTips = require('../../../src/pkjs/notices/domain/feature-tips.js');
 const { compareSemver } = require('../../../src/pkjs/notices/domain/release-notifications.js');
 const batteryDays = require('../../../src/pkjs/status-bars/domain/battery-days.js');
@@ -12,6 +10,8 @@ const schema = require('../../../src/pkjs/page/settings/schema.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { sectionOf } = require('../../../src/pkjs/config-ui/lib/section-links.js');
 const { computeEnv } = require('../../../src/pkjs/config-ui/lib/platform.js');
+const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { TEST_APP_PRESET, standInPage } = require('../../helpers/app-presets.js');
 
 const BASALT = { platform: 'basalt', plugins: true };
 // A watch and phone every tip is for: a Pebble Time 2 whose Pebble app reads plugins.
@@ -466,9 +466,15 @@ test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card sh
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const card = watchface.sections.find((sec) => sec.id === 'presets');
   assert.ok(card, 'the Watchface tab has the Presets card');
-  const page = fs.readFileSync(path.join(__dirname, '../../../src/pkjs/page/settings/presets-page.js'), 'utf8');
-  assert.ok(page.indexOf("kit.newRow('Save as preset'") !== -1 && page.indexOf("kit.chip('Apply'") !== -1,
-    'the card has Save as preset and Apply');
+  // The card as the page draws it, with one of the app's presets in its list.
+  const html = bootGeneratedPage({ provider: 'dwd' }, 'basalt',
+    { beforeBoot: standInPage([TEST_APP_PRESET]), userData: { presets: null } }).scroll.innerHTML;
+  const from = html.indexOf(' data-sec="' + card.id + '"');
+  assert.ok(from !== -1, 'the page draws the Presets card');
+  const end = html.indexOf(' data-sec="', from + 1);
+  const drawn = html.slice(from, end === -1 ? html.length : end);
+  assert.ok(drawn.indexOf('>Save as preset<') !== -1, 'the card has Save as preset');
+  assert.ok(drawn.indexOf('>Apply<') !== -1, 'and Apply on a preset');
   assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, under ' + card.title + ', tap Save as preset to '
     + 'keep your look, then tap Apply on one of mine.') !== -1, tip.html);
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);

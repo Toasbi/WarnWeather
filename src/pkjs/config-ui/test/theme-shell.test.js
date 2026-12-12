@@ -77,6 +77,14 @@ test('shell.html keeps literal fallbacks before var() for var-less WebViews', ()
     'missing --fg literal fallback');
 });
 
+test('shell.html fades the ring a section link lights from the theme\'s accent to nothing', () => {
+  // From --link, which each theme sets, to transparent: no colour of the dark theme's in the fade.
+  const ring = /@keyframes sec-hit\s*\{\s*from\s*\{([^}]*)\}\s*to\s*\{([^}]*)\}/.exec(shell);
+  assert.ok(ring, 'the ring\'s keyframes');
+  assert.match(ring[1], /inset 0 0 0 2px var\(--link\)/);
+  assert.match(ring[2], /inset 0 0 0 2px transparent/);
+});
+
 test('shell.html names the badge dots by shape, not by threshold vocabulary', () => {
   // The shared library carries no app-specific words: a dot is outlined or filled.
   assert.ok(/\.pen-dot\.ring\s*\{[^}]*border:\s*2px solid var\(--th-c\)/.test(shell),

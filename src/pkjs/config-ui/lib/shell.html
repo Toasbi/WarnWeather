@@ -170,15 +170,15 @@
      own top padding would open a gap there (the owner's, 2026-11-23). */
   .card.info > .cardHdr + div > .static:first-child, .card.error > .cardHdr + div > .static:first-child,
   .card.info > .cardHdr + div > .blockrow:first-child, .card.error > .cardHdr + div > .blockrow:first-child { padding-top: 2px; }
-  /* A card a link to its section brought into view (engine revealSection): a ring in the accent
-     inside its edge, which fades out once, where the phone allows motion. Inside, so the pinned
-     preview or the top of the page never covers it; the card's own shadow stays. */
+  /* A card a link to its section brought into view (section-links.js revealSection): a ring in
+     the accent inside its edge, which fades out once, where the phone allows motion. Inside, so
+     the pinned preview or the top of the page never covers it; the card's own shadow stays. */
   @media (prefers-reduced-motion: no-preference) {
     .card.sec-hit { animation: sec-hit 1.5s ease-out; }
   }
   @keyframes sec-hit {
     from { box-shadow: inset 0 0 0 2px var(--link), 0 1px 2px rgba(0,0,0,0.25); }
-    to { box-shadow: inset 0 0 0 2px rgba(250,74,53,0), 0 1px 2px rgba(0,0,0,0.25); }
+    to { box-shadow: inset 0 0 0 2px transparent, 0 1px 2px rgba(0,0,0,0.25); }
   }
   /* a blockBeforeSticky preview pins just below the topbar while its card's controls scroll under it.
      translateZ(0) forces its own compositing layer so older phone WebViews don't leak the scrolling

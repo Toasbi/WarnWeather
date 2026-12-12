@@ -2522,8 +2522,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * stored key's default, then — for each item flagged `convertsDefaults` (the Theme
    * row) whose value at open differs from its default — that value with the item's
    * onChange hooks run over the defaults, as picking it would have run them. So the
-   * colours a light theme converted (the time colour, the rain bars) count as defaults
-   * for a light-theme page, not as the user's own picks.
+   * colours a light theme converted (the time colour, the calendar's weekend colours) count
+   * as defaults for a light-theme page, not as the user's own picks.
    * @param {Object} schema Config schema.
    * @param {Object} initial The settings as the page opened.
    * @param {Object} env Platform env.
