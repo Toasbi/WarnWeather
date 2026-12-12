@@ -464,6 +464,38 @@ test('Apply puts a preset\'s look on the page until Save, with an Undo; nothing 
   assert.equal('presets' in blob, false, 'Apply doesn\'t change the list');
 });
 
+test('an Apply that fails on the way leaves the page\'s settings as they were', (t) => {
+  const h = page(t);
+  const opened = h.stored();
+  h.window.ScreensPage.applyModes = () => { throw new Error('the modes failed'); };
+  assert.throws(() => h.tapAction('presetApply', 0), /the modes failed/);
+  assert.deepEqual(h.stored(), opened, 'nothing half-applied');
+});
+
+test('Apply takes a deleted screen\'s Undo with it: a tap on that Undo then writes back nothing', (t) => {
+  const h = page(t, { cfg: { provider: 'dwd', radarMode: 'graph', healthMode: 'all' } });
+  h.tapAction('deleteScreen', 1);
+  assert.ok(h.html().indexOf('data-action="undoDeleteScreen"') !== -1, 'the screen\'s Undo shows');
+  h.tapAction('presetApply', 0);
+  const applied = h.stored();
+  assert.equal(h.html().indexOf('data-action="undoDeleteScreen"'), -1, 'the Apply takes it');
+  h.tapAction('undoDeleteScreen');
+  assert.deepEqual(h.stored(), applied, 'an Undo tapped anyway changes nothing');
+});
+
+test('Revert takes the Apply\'s Undo with it: a tap on that Undo then brings back nothing Revert put back', (t) => {
+  const h = page(t);
+  const opened = h.stored();
+  h.S.temperatureUnits = 'f';   // a change before the Apply, which its Undo would bring back
+  h.tapAction('presetApply', 0);
+  assert.ok(h.html().indexOf('data-action="presetUndo"') !== -1, 'the Apply\'s Undo shows');
+  h.revert();
+  assert.deepEqual(h.stored(), opened, 'every setting back');
+  assert.equal(h.html().indexOf('data-action="presetUndo"'), -1, 'the Undo goes with the change it undid');
+  h.tapAction('presetUndo');
+  assert.deepEqual(h.stored(), opened, 'an Undo tapped anyway changes nothing');
+});
+
 test('Copy hands the preset\'s text to the clipboard and shows it in a box to select', (t) => {
   const h = page(t);
   const copied = [];

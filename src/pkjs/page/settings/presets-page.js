@@ -557,10 +557,12 @@
     }
 
     /**
-     * Apply a preset to the page's settings (applyPlan), then work out again what the page keeps
-     * beside them: the page-only rows read off the settings (engine hydrate's initFrom), the modes
-     * the screens need (screens-page.js applyModes), and what page modules hold for a later tap
-     * (the onRevert hooks: the Undo of a deleted screen would write the screens back over it).
+     * Apply a preset to the page's settings (applyPlan), with what the page keeps beside them
+     * worked out on the settings to come: the page-only rows read off the settings (engine
+     * hydrate's initFrom) and the modes the screens need (screens-page.js applyModes). The page's
+     * settings are written once, last, so a throw on the way leaves them as they were. Then what
+     * page modules hold for a later tap goes (the onRevert hooks: the Undo of a deleted screen
+     * would write the screens back over it).
      * @param {Object} S Settings (changed in place).
      * @param {Object} preset The preset.
      * @param {Object} env This watch's env.
@@ -571,12 +573,12 @@
         var stored = PConf.hooks.runNormalize(S, env);
         var plan = applyPlan(schema, stored, preset, env);
         var fresh = engine().hydrate(schema, plan.next, env);
+        var sp = screensPage();
         walk.eachItem(schema, function (it) {
             if (it.uiOnly && it.initFrom && it.messageKey) { plan.next[it.messageKey] = fresh[it.messageKey]; }
         });
+        if (sp) { sp.applyModes(plan.next, env); }
         engine().restoreState(S, plan.next);
-        var sp = screensPage();
-        if (sp && sp.hasScreens(env)) { sp.applyModes(S, env); }
         PConf.hooks.runRevert({ S: S, env: env });
         return { set: plan.set, skipped: plan.skipped };
     }
