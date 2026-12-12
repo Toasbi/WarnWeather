@@ -1082,12 +1082,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 ? '<path d="' + area + '" fill="' + mainFill + '"></path>'
                 : '<path d="' + area + '" fill="url(#fillhatch)"></path>';
         }
+        // Whether the night tint carries the area's hatch: only over a night base that is the
+        // fill's own colour, which can't show the night by itself (forecast_layer.c
+        // night_under, the owner, 2026-12-12): the dark built-ins for wind, gust and pressure,
+        // the light ones for cloud, uv, gust and pressure, a fill picked with its night left
+        // to follow it. A base of another colour shows the night alone, as Chance of rain's.
+        var nightAreaHatched = gc.night.areaBase === gc.fill;
         /**
          * The night fill tint: the same area path re-drawn clipped to the night band, in
-         * the resolved night-area base, solid and with no hatch over it — the watch's night
-         * UNDERLAY (chart.c chart_render_hatch), which re-shades the filled area during the
-         * night hours and covers the night hatch there (the owner, 2026-12-12: the darker
-         * fill already shows the night).
+         * the resolved night-area base, solid — the watch's night UNDERLAY (chart.c
+         * chart_render_hatch), which re-shades the filled area during the night hours and
+         * covers the night hatch there (the owner, 2026-12-12: the darker fill already shows
+         * the night). Over a base that is the fill's own colour (nightAreaHatched), the area's
+         * hatch over it, in the area's hatch colour (`nha`), as the watch draws it.
          *
          * The gate is that underlay's, from forecast_layer.c: a night band and a filled
          * area to re-shade (`night_on && fill_on`) and colour only (`!theme_is_bw()`,
@@ -1102,7 +1109,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             if (!area) { return ''; }
             // areaBase is the metric's hand-tuned night base, or the user's tint verbatim
             // once moved off it (nightAreaColorsFor).
-            return '<path d="' + area + '" fill="' + hexColor(gc.night.areaBase) + '" clip-path="url(#nightclip)"></path>';
+            return '<path d="' + area + '" fill="' + hexColor(gc.night.areaBase) + '" clip-path="url(#nightclip)"></path>'
+                + (nightAreaHatched
+                    ? '<path d="' + area + '" fill="url(#nha)" clip-path="url(#nightclip)"></path>'
+                    : '');
         }
         /**
          * One metric as a line whose vertices sit on the hour ticks. A zero-based
@@ -1621,6 +1631,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         e += rect(0, 0, 200, frameH, ink.bg);
         e += '<defs>'
             + '<pattern id="nh" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="' + nightHatchStroke + '" stroke-width="0.7"></line></pattern>'
+            // The night area's hatch: the same hatch in the area's own hatch colour, only
+            // where the tint draws it (nightAreaHatched).
+            + (nightTint && nightAreaHatched ? '<pattern id="nha" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="' + hexColor(gc.night.areaHatch) + '" stroke-width="0.7"></line></pattern>' : '')
             + stripeDitherDefs()
             + '<pattern id="fillhatch" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="' + ink.rgba('0.55') + '" shape-rendering="crispEdges"></rect><rect x="1" y="1" width="1" height="1" fill="' + ink.rgba('0.55') + '" shape-rendering="crispEdges"></rect></pattern>'
             + (nightTint

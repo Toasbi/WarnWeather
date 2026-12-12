@@ -1134,14 +1134,12 @@ test('forecastPreview: the night tint re-shades the filled area in both polariti
   assert.ok(dark.indexOf('<clipPath id="nightclip">') >= 0, 'the night band becomes a clip');
   assert.ok(/<path d="[^"]+" fill="#555500" clip-path="url\(#nightclip\)"><\/path>/.test(dark),
     "the area is re-drawn in wind's built-in night base, solid, clipped to the night hours");
-  // The watch's underlay covers the night hatch inside the fill and draws none of its own
-  // (the owner, 2026-12-12: the darker fill already shows the night).
-  assert.equal(dark.indexOf('id="nha"'), -1, 'no hatch pattern for the night area');
-  assert.equal(dark.indexOf('url(#nha)'), -1, 'and no hatch over the night base');
-  assert.equal(dark.indexOf('#AAAA00'), -1, "wind's night hatch colour (Limerick) is drawn nowhere");
+  // Wind's dark night base is its fill's own colour, so the area's hatch draws over it (the
+  // test below); a base of another colour shows the night alone.
   assert.ok(/fill="#555500"><\/path>/.test(dark), 'the day fill is still there underneath');
   const darkTuned = FC.forecastPreview(Object.assign({}, GC_BASE, { gcWindNightDark: '#0000AA' }), { color: true });
   assert.ok(/fill="#0000AA" clip-path="url\(#nightclip\)"/.test(darkTuned), 'a tuned tint paints verbatim');
+  assert.equal(darkTuned.indexOf('url(#nha)'), -1, 'with no hatch over it: its colour shows the night');
   const light = FC.forecastPreview(Object.assign({}, GC_BASE, { theme: 'light' }), { color: true });
   assert.ok(/fill="#FFAA55" clip-path="url\(#nightclip\)"/.test(light),
     "the light theme re-shades in wind's light night base (Rajah), no pick needed");
@@ -1159,6 +1157,41 @@ test('forecastPreview: the night tint re-shades the filled area in both polariti
     'feels-like never fills, so it never tints');
   assert.equal(FC.forecastPreview(GC_BASE, { color: false }).indexOf('nightclip'), -1,
     'and a B&W preview paints no night bytes at all');
+});
+
+test('forecastPreview: a dark wind fill at night shows the hatch inside the fill, and Chance of rain doesn\'t', () => {
+  // forecast_layer.c night_under: over a night base that is the fill's own colour, nothing but a
+  // hatch shows the night, so the area's hatch draws over the underlay, in its own colour (the
+  // owner, 2026-12-12). A base of another colour shows the night alone.
+  /**
+   * The night area's hatch a preview draws inside the fill.
+   * @param {Object} more Settings over GC_BASE.
+   * @param {Object} [env] The watch, a colour one by default.
+   * @returns {?string} The hatch's colour, or null when none is drawn.
+   */
+  const areaHatch = (more, env) => {
+    const svg = FC.forecastPreview(Object.assign({}, GC_BASE, more), env || { color: true });
+    const pattern = /<pattern id="nha"[^>]*>[\s\S]*?stroke="(#[0-9A-F]{6})"/.exec(svg);
+    const drawn = /<path d="[^"]+" fill="url\(#nha\)" clip-path="url\(#nightclip\)"><\/path>/.test(svg);
+    assert.equal(Boolean(pattern), drawn, 'the pattern is defined exactly when it is drawn');
+    if (drawn) {
+      assert.ok(svg.indexOf('fill="url(#nha)"') > svg.indexOf('clip-path="url(#nightclip)"'),
+        'over the night base');
+    }
+    return drawn ? pattern[1] : null;
+  };
+  assert.equal(areaHatch({}), '#AAAA00', 'wind: Army green over Army green, so the Limerick hatch');
+  assert.equal(areaHatch({ secondaryLine: 'gust' }), '#AAAAAA', 'gust: Dark gray over Dark gray, so Light gray');
+  assert.equal(areaHatch({ secondaryLine: 'pressure' }), '#FF5500', 'pressure: Windsor tan, so Orange');
+  assert.equal(areaHatch({ secondaryLine: 'precip_prob' }), null,
+    'Chance of rain: Oxford blue under a Duke blue fill shows the night by its colour alone');
+  assert.equal(areaHatch({ gcWindFillDark: '#AA00AA' }), '#FF55FF',
+    'a picked fill with its night left to follow it: the hatch a level lighter');
+  assert.equal(areaHatch({ gcWindNightDark: '#0000AA' }), null, 'a night picked apart from the fill: none');
+  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud' }), '#FFFFFF',
+    'the light theme\'s cloud: Baby blue eyes over Baby blue eyes, so its derived hatch');
+  assert.equal(areaHatch({ theme: 'light' }), null, 'the light theme\'s wind: Rajah under Yellow, none');
+  assert.equal(areaHatch({}, { color: false }), null, 'a black and white watch: none, as before');
 });
 
 // The night tint cascades from the fill at RESOLVE time (line-style.js' graphNightTint),

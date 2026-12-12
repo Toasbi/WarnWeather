@@ -120,7 +120,8 @@ function buildPaletteTuples(settings, watchInfo) {
  *   [5] day line at midnight       (GColor8 argb)  │ the watch's NIGHT_COLORS persist
  *   [6] night-area underlay base   (GColor8 argb)  │ blob (NIGHT_COLOR_BYTES = 4);
  *   [7] night-area hatch           (GColor8 argb)  ┘ app_message.c stores them through.
- *       (The watch no longer draws [7]: the area base alone shows the night in the fill.)
+ *       (The watch draws [7] only where [6] is the fill's colour [1]: elsewhere the area
+ *       base alone shows the night in the fill.)
  *   [8] third-metric line colour   (GColor8 argb)
  *   [9] main-metric line style     ┐ bytes [9..11] are byte-for-byte the watch's
  *   [10] second-metric line style  │ LINE_STYLES persist blob (kind | width << 2 —
