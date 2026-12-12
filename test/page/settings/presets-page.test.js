@@ -50,23 +50,35 @@ const SAVED = [
   { name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev', values: { theme: 'light', timeFont: 'bitham' } }
 ];
 
+/** The tests whose timers page() put on a clock of their own: once a test. */
+const MOCKED = new WeakSet();
+
 /**
- * The real page, on emery unless asked, on a dev build, with the presets the phone handed over.
+ * The real page, on emery unless asked, on a dev build, with the presets the phone handed over. Its
+ * timers run on the test's clock, so the Undo toast's 8 s never hold the test; Save moves the clock
+ * past the page's own wait.
  * @param {Object} t The test. @param {Object} [opts] {cfg, userData, env, platform, apps: the
  *   app's presets the page holds (none unless given)}.
- * @returns {Object} The harness, with `PP` (the page's PresetsPage) and `html()` (#scroll's markup).
+ * @returns {Object} The harness, with `html()` (#scroll's markup).
  */
 function page(t, opts) {
   opts = opts || {};
+  if (!MOCKED.has(t)) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    MOCKED.add(t);
+  }
   // The presets as the phone hands them over: cleaned (presets-store.js forPage).
   const userData = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
   if (Array.isArray(userData.presets)) { userData.presets = presets.cleanList(userData.presets); }
   const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
     { env: Object.assign({}, PHONE, opts.env || {}), beforeBoot: standInPage(opts.apps || []), userData: userData });
-  h.PP = h.window.PresetsPage;
+  const save = h.save;
+  h.save = () => {
+    const saved = save();
+    t.mock.timers.tick(350);
+    return saved;
+  };
   h.html = () => h.scroll.innerHTML;
-  // The Undo toast's timer would hold the test 8 s.
-  t.after(() => h.window.PConf.ui.unflash(h.PP.UI.toast));
   return h;
 }
 
@@ -78,8 +90,15 @@ function type(h, field, value) {
 /** The Restore link at the card's top, as the engine draws a card head's labelAction. */
 const RESTORE = '<button type="button" class="lbl-act" data-action="presetRestore" data-action-arg="" '
   + 'aria-label="Restore deleted presets">Restore</button>';
-/** @param {Object} h The harness. @returns {string[]} The presets' names, as the card lists them. */
-const namesOn = (h) => Array.from(h.PP.listOf(h.S), (p) => p.name);
+/** @param {string} s Markup. @returns {string} Its text, as the page escaped it (html.js esc). */
+const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'')
+  .replace(/&amp;/g, '&');
+/** @param {Object} h The harness. @returns {string[]} The presets' names, as the card's rows' Apply name them. */
+const namesOn = (h) => Array.from(h.html().matchAll(/data-action="presetApply" data-action-arg="\d+" aria-label="Apply ([^"]*)"/g),
+  (m) => unesc(m[1]));
+/** @param {Object} h The harness. @returns {string[][]} Each row's name and the line under it, as the card shows them. */
+const linesOn = (h) => Array.from(h.html().matchAll(/<span class="pr-txt"><span class="ui-n">([^<]*)<\/span><span class="ui-d">([^<]*)<\/span>/g),
+  (m) => [unesc(m[1]), unesc(m[2])]);
 
 // The other tests boot a dev build (PHONE), this one a release build.
 test('the card shows on every build and every watch, and saves, applies and stores presets there', async (t) => {
@@ -182,16 +201,15 @@ test('the card lists each saved preset with where it was saved, its Apply and Co
   const html = h.html();
   assert.ok(html.indexOf('A preset saves how the watch looks: its screens, graphs, status bars, and colors. '
     + 'It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.') !== -1);
-  assert.ok(html.indexOf('>Rain focus<') !== -1 && html.indexOf('>Pebble Time 2 · 2 screens<') !== -1);
-  assert.ok(html.indexOf('>Daylight<') !== -1 && html.indexOf('>Pebble Time<') !== -1,
+  assert.deepEqual(linesOn(h), [['Rain focus', 'Pebble Time 2 · 2 screens'], ['Daylight', 'Pebble Time']],
     'a preset of a built-in layout: the watch alone');
   assert.ok(html.indexOf('aria-label="Apply Rain focus"') !== -1 && html.indexOf('aria-label="Copy Daylight"') !== -1);
   assert.ok(html.indexOf('2 of 10 presets') !== -1);
   assert.ok(html.indexOf('data-action="presetImport"') !== -1);
-  assert.equal(h.PP.lineOf({ watch: 'emery', values: { theme: 'light' } }), 'Pebble Time 2',
-    'a built-in layout\'s flicks follow other settings: no count');
-  assert.equal(h.PP.lineOf({ watch: 'aplite', values: { layoutPreset: 'custom' } }), 'Pebble Classic');
-  assert.equal(h.PP.lineOf({ watch: '', values: {} }), '');
+  const more = page(t, { userData: { presets: [{ name: 'Flicks', watch: 'emery', values: { theme: 'light' } },
+    { name: 'Classic', watch: 'aplite', values: { layoutPreset: 'custom' } }, { name: 'Anywhere', watch: '', values: {} }] } });
+  assert.deepEqual(linesOn(more), [['Flicks', 'Pebble Time 2'], ['Classic', 'Pebble Classic'], ['Anywhere', '']],
+    'a built-in layout\'s flicks follow other settings, and the Classic\'s screens are its layout\'s: no count');
 });
 
 test('Save as preset keeps the page\'s look under a name, and Save hands the list to the phone', async (t) => {

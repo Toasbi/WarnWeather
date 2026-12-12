@@ -95,12 +95,11 @@ async function load(text, opts) {
   const env = opts.env || preview.envFor(platform);
   const page = bootGeneratedPage(Object.assign({}, opts.cfg || {}, { onboardingDone: true }), platform,
     { env: env, userData: opts.userData || {} });
-  const PP = page.window.PresetsPage;
-  const ctx = PP.UI.ctx;
+  const ctx = page.ctx;
   const read = page.window.PresetsLook.fromText(ctx.schema, text, ctx.ENV);
   if (read.error) { throw new Error(errorText(read.error)); }
   const dropped = Object.keys(raw.preset.values).filter((k) => !(k in read.preset.values));
-  const plan = plain(PP.applyToPage(ctx.S, read.preset, ctx.ENV, ctx.schema));
+  const plan = plain(page.window.PresetsPage.applyToPage(ctx.S, read.preset, ctx.ENV, ctx.schema));
   ctx.render();
   const blob = await page.save();
   const held = Object.keys(read.preset.values);

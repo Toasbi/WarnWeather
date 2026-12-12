@@ -527,10 +527,7 @@
 
     var api = {
         ERRORS: ERRORS,
-        UI: UI,
-        applyToPage: applyToPage,
-        listOf: listOf,
-        lineOf: lineOf
+        applyToPage: applyToPage
     };
 
     if (typeof module !== 'undefined' && module.exports) {

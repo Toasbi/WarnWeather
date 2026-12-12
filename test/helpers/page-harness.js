@@ -359,7 +359,7 @@ function makeNode(tag) {
  *   from the top of the scrolled content: #scroll then has a box and a scroll offset, and answers
  *   a link to a section with those parts while its markup holds them (layoutQuery); `focused` and
  *   `rings` say what took focus and which cards lit up. Without it the page finds none of them.
- * @returns {{S: Object, scroll: Object, modal: Object, tabs: Object, window: Object, phone: ?Object,
+ * @returns {{S: Object, ctx: Object, scroll: Object, modal: Object, tabs: Object, window: Object, phone: ?Object,
  *   clickTab: function, openEditSheet: function, clickModalToggle: function,
  *   clickToggle: function, tapSegment: function, typeText: function, openSelect: function, openModalSelect: function,
  *   pickOption: function, tapLink: function, focused: function, rings: function,
@@ -459,6 +459,8 @@ function bootGeneratedPage(cfg, platformName, opts) {
   assert.ok(ready, 'onReady ran (boot completed against the fake DOM)');
   return {
     S: ready.S,
+    // The engine's ready context (the schema, ENV, render): what a page module's onReady gets.
+    ctx: ready,
     scroll: els.scroll,
     modal: els.modal,
     tabs: els.tabs,
