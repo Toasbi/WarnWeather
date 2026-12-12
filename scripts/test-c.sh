@@ -482,6 +482,17 @@ build/host/chart_stripe_test
 # the palette's Top flag. Mirrored by the previews (test/page/forecast-graphs/config-draw-from.test.js).
 cc $CFLAGS test/c/chart_flip_test.c -o build/host/chart_flip_test
 build/host/chart_flip_test
+# The chart engine's pixels (appendix/chart.c over hatch.c, and theme.c over a fake config):
+# the bars' ring and outline in the dark, light and black-and-white themes, standing and
+# hanging, and the hatch under a contour, each drawn onto a small canvas and compared with the
+# watch's picture. Built as basalt and as emery are.
+cc $CFLAGS -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR test/c/chart_raster_test.c \
+   src/c/appendix/chart.c src/c/appendix/hatch.c src/c/appendix/theme.c -o build/host/chart_raster_test
+build/host/chart_raster_test
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR \
+   test/c/chart_raster_test.c src/c/appendix/chart.c src/c/appendix/hatch.c src/c/appendix/theme.c \
+   -o build/host/chart_raster_test_emery
+build/host/chart_raster_test_emery
 # The radar sky blob decode + bolt glyph (radar_sky.h, header-only), mirrored
 # against radar-sky.js's packSky pin in test/weather/domain/radar/radar-sky.test.js.
 cc $CFLAGS test/c/radar_sky_test.c -o build/host/radar_sky_test

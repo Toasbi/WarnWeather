@@ -1,10 +1,10 @@
 'use strict';
 
 // The forecast graph's draw order around the filled area and the rain bars
-// (forecast_layer.c forecast_update_proc, chart.c chart_render_hatch). No host test
-// compiles the update proc, so this reads the source, as snooze-visual-location.test.js
-// does. The settings page's pictures mirror the same order
-// (test/page/settings/config-blocks.test.js).
+// (forecast_layer.c forecast_update_proc). No host test compiles the update proc, so this
+// reads the source, as snooze-visual-location.test.js does; what each layer draws is the
+// chart engine's, drawn pixel by pixel in test/c/chart_raster_test.c. The settings page's
+// pictures mirror the same order (test/page/settings/config-blocks.test.js).
 
 var test = require('node:test');
 var assert = require('node:assert/strict');
@@ -74,24 +74,6 @@ test('over a night base that is the fill\'s own colour, the area\'s hatch draws 
     'at the night hatch\'s stride, so it runs on from the hatch above the fill; else none');
 });
 
-test('the area re-shade under a contour is the underlay, with the hatch over it when it has a stride', function () {
-  var chart = readC('src/c/appendix/chart.c');
-  var hatch = functionBody(chart, 'static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl)');
-  var start = at(hatch, /if \(hl->contour != NULL\) \{/, 'the contour arm');
-  var arm = hatch.slice(start, hatch.indexOf('#endif', start));
-  assert.match(arm, /chart_contour_columns\(r, hl->contour, hl->contour_count, x0, x1, c\.size\.h,\s*hl->underlay_color, hl->hatch_color, hl->spacing\);/,
-    'the columns under the contour, in the underlay, the hatch in the layer\'s colour and stride (0: none)');
-  var columns = functionBody(chart, 'static void chart_contour_columns(');
-  var fill = at(columns, /graphics_fill_rect\(r->ctx, col,/, 'each column filled in the base');
-  var dots = at(columns, /hatch_fill_rect_raw\(r->ctx, col, ink, stride\);/, 'the hatch over the same column');
-  assert.ok(fill < dots, 'the underlay first, the hatch over it');
-  // The bare emitter: it returns at once for a stride of 0 and never sets the fill colour,
-  // which the columns set once for every column.
-  var emitter = functionBody(readC('src/c/appendix/hatch.c'), 'static void hatch_fill(');
-  assert.match(emitter, /if \(stride <= 0 \|\| rect\.size\.w <= 0 \|\| rect\.size\.h <= 0\)\s*\{\s*return;/,
-    'a stride of 0 draws nothing');
-});
-
 test('a dark wind fill at night shows the hatch inside the fill, and Chance of rain doesn\'t', function () {
   // The rule above (the second test) over the bytes the phone sends: the night base [6] against
   // the fill [1], the hatch in [7] (graph-wire.js buildLineStyleBytes, which the watch stores as
@@ -134,27 +116,12 @@ test('the Main metric\'s line without its fill draws behind the rain bars', func
     'the Main metric draws at those two places only');
 });
 
-test('over a fill, the dark colour theme\'s multicoloured rain bars cut a 1 px gap on each side and past their free end', function () {
+test('over a fill, the rain bars ask for the gaps on a colour watch', function () {
   // The owner, 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black (the theme
   // background...)", and "the black around the multi color bars should be also at the top". The
-  // forecast asks for the gaps over its fill (a black-and-white watch's image asks for none), and
-  // the bars draw them around tiered bars, where colour-dark draws no halo: the light theme's
-  // ring, a row past the free end too, under the bar and without the outline.
+  // forecast asks for the gaps over its fill (a black-and-white watch's image asks for none);
+  // the bars draw them around tiered bars on the dark colour theme (test/c/chart_raster_test.c).
   var barsAt = at(proc, /CHART_LAYER_BARS/, 'the rain bars');
   var barsLayer = proc.slice(barsAt, proc.indexOf('chart_layer(', barsAt));
   assert.match(barsLayer, /\.gaps = PBL_IF_COLOR_ELSE\(fill_on, false\)/, 'the gaps, over a fill');
-  var bars = functionBody(readC('src/c/appendix/chart.c'),
-    'static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b)');
-  assert.match(bars, /const bool dark = !theme_is_bw\(\) && !theme_is_light\(\);/, 'colour-dark');
-  var halo = at(bars, /if \(!dark \|\| \(b->gaps && b->num_stops > 1\)\) \{/,
-    'every theme\'s halo, or colour-dark\'s gaps around the multicoloured bars');
-  var block = bars.slice(halo, bars.indexOf('}', halo));
-  assert.match(block, /graphics_context_set_fill_color\(r->ctx, theme_bg\(\)\);/, 'in the background');
-  assert.match(block,
-    /GRect\(bar_x - 1, chart_flip_span_y\(zero, dir, 0, bar_h \+ 1\), w \+ 2,\s*bar_h \+ 1\)/,
-    'a pixel on each side of the bar and a row past its free end, in every theme that draws it');
-  var tiers = at(bars, /for \(int k = 0; k < b->num_stops; \+\+k\)/, 'the bar\'s tier segments');
-  assert.ok(halo < tiers, 'under the bar');
-  assert.match(bars.slice(tiers), /if \(!dark\) \{\s*\/\/ theme_fg\(\) silhouette/,
-    'and colour-dark still draws no outline');
 });

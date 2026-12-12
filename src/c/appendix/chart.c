@@ -6,8 +6,12 @@
 #include "chart_stripe.h"
 
 // Each graph builds its layers in one of these in the paint scratch: the from_top byte
-// sits in the padding after the 1-byte type, so a layer must not grow past 28 B.
+// sits in the padding after the 1-byte type, so a layer must not grow past 28 B. 28 B of
+// the watch's 4-byte pointers: the host suite builds this file with 8-byte ones
+// (test/c/chart_raster_test.c).
+#if UINTPTR_MAX == UINT32_MAX
 _Static_assert(sizeof(ChartLayer) <= 28, "ChartLayer grew: narrow the new field (chart.h)");
+#endif
 
 static void graph_frame_draw(GContext *ctx, ChartFrameLayer f, GRect outer) {
     if (f.left == 0 && f.bottom == 0) { return; }
