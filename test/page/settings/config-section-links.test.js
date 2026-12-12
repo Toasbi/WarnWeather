@@ -3,8 +3,9 @@
 // its tab comes to the front, also when it is in front already, on the section's pane; a folded
 // card opens; the card scrolls up to the top of the tab body, under what stays pinned over it,
 // takes focus on its title and lights up once. A section this watch doesn't show leaves the link a
-// link to its tab. Every tab section can be a link's target: it has an id of its own. Driven on the
-// real generated page (page-harness.js) with a layout that places the tab body's parts; which card a
+// link to its tab. Every tab section can be a link's target: it has an id of its own, and a link in
+// the page's copy (schema-gates.js tabLink) names the card its words name. Driven on the real
+// generated page (page-harness.js) with a layout that places the tab body's parts; which card a
 // link finds is src/pkjs/config-ui/test/section-links.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,7 +21,8 @@ const AT = {
   '[data-sec~="presets"]': [1600, 300],
   '[data-sec~="themeNight"]': [2000, 500],
   '[data-sec~="advanced"]': [2300, 60],
-  '[data-sec~="radar"]': [700, 900]
+  '[data-sec~="radar"]': [700, 900],
+  '[data-sec~="dataSources"]': [1100, 500]
 };
 
 /**
@@ -41,6 +43,45 @@ function boot() {
  */
 function follow(page, tab, section) {
   page.tapLink({ 'data-goto-tab': tab, 'data-goto-section': section });
+}
+
+/**
+ * Every tab link in the page's copy (schema-gates.js tabLink, in a note, an intro or a hint's
+ * args, on a tab or in a dialog), by its words: where each leads, every place once.
+ * @returns {Object<string, Array<{tab: string, pane: ?string, section: ?string}>>} The places.
+ */
+function copyLinks() {
+  const LINK = /<button type="button" class="txt-link" data-goto-tab="([^"]*)"(?: data-goto-pane="([^"]*)")?(?: data-goto-section="([^"]*)")?>([^<]*)<\/button>/g;
+  const found = {};
+  const walk = (value) => {
+    if (typeof value === 'string') {
+      let m;
+      while ((m = LINK.exec(value))) {
+        const to = { tab: m[1], pane: m[2] || null, section: m[3] || null };
+        const seen = found[m[4]] = found[m[4]] || [];
+        if (!seen.some((one) => JSON.stringify(one) === JSON.stringify(to))) { seen.push(to); }
+      }
+    } else if (value && typeof value === 'object') {
+      Object.keys(value).forEach((key) => walk(value[key]));
+    }
+  };
+  walk(schema);
+  return found;
+}
+
+/**
+ * A tab link in some markup, found by its words: its attributes, as a tap hands them to the page.
+ * @param {string} html The markup.
+ * @param {string} label The link's words.
+ * @returns {Object<string, string>} Its data attributes, by name.
+ */
+function linkTo(html, label) {
+  const m = new RegExp('<button type="button" class="txt-link" ([^>]*)>'
+    + label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '</button>').exec(html);
+  assert.ok(m, 'a link that reads ' + label);
+  const attrs = {};
+  m[1].replace(/(data-[\w-]+)="([^"]*)"/g, (all, name, value) => { attrs[name] = value; });
+  return attrs;
 }
 
 /**
@@ -130,4 +171,48 @@ test('the card stops under what stays pinned over it, and a section on a pane br
   assert.ok(page.scroll.innerHTML.indexOf('class="on" aria-selected="true" data-pane="graphs:radar"') !== -1, 'its pane');
   assert.equal(page.scroll.scrollTop, AT['[data-sec~="radar"]'][0] - PIN[1], 'under the radar\'s preview');
   assert.deepEqual(page.focused(), { sec: 'radar', part: 'card', text: null, tabindex: '-1' });
+});
+
+test('a link in the page\'s copy names the card its words name, on the tab and pane the card is on', () => {
+  const links = copyLinks();
+  const where = (to) => [to.tab, to.pane, to.section].filter(Boolean).join(' › ');
+  assert.deepEqual(Object.keys(links).reduce((out, label) => Object.assign(out, { [label]: links[label].map(where) }), {}), {
+    'Setup › Data sources': ['setup › dataSources'],
+    'Watchface tab': ['watchface › screens'],
+    'Graphs › Forecast › a graph': ['graphs › forecast › graphStyle']
+  }, 'each link, wherever it shows, leads to one card: the Data sources card, the Screens card (to add something '
+    + 'to a screen), and the list of graphs');
+  Object.keys(links).forEach((label) => links[label].forEach((to) => {
+    const tab = schema.tabs.find((one) => one.id === to.tab);
+    assert.ok(tab, label + ': the ' + to.tab + ' tab');
+    const card = tab.sections.find((sec) => sec.id === to.section && !sec.sheetOnly);
+    assert.ok(card, label + ': its ' + to.section + ' card, on the tab');
+    assert.equal(card.pane || null, to.pane, label + ': on the pane the link names');
+  }));
+});
+
+test('Setup › Data sources, in a note on a tab or in a dialog, brings the Data sources card into view', () => {
+  const page = bootGeneratedPage({ radarEnabled: false }, 'basalt', { layout: { at: AT } });
+  const CARD = AT['[data-sec~="dataSources"]'][0];
+  // The Graphs tab's Rain radar pane, while the radar is off: its note says where it goes back on.
+  page.clickTab('graphs');
+  page.clickPane('graphs', 'radar');
+  const onTab = linkTo(page.scroll.innerHTML, 'Setup › Data sources');
+  assert.deepEqual(onTab, { 'data-goto-tab': 'setup', 'data-goto-section': 'dataSources' });
+  page.tapLink(onTab);
+  assert.equal(activeTab(page), 'setup');
+  assert.equal(page.scroll.scrollTop, CARD, 'the card at the top of the tab: the Setup tab pins nothing');
+  assert.deepEqual(page.focused(), { sec: 'dataSources', part: 'title', text: 'Data sources', tabindex: '-1' });
+  page.scroll.scrollTop = 0;
+  // The rain alert's dialog says the same: the dialog closes, and the card comes into view again.
+  page.clickTab('alerts');
+  page.openEditSheet('alertRain');
+  const inDialog = linkTo(page.modal.innerHTML, 'Setup › Data sources');
+  assert.deepEqual(inDialog, onTab, 'the same link');
+  page.tapLink(inDialog, 'modal');
+  assert.equal(page.modal.innerHTML, '', 'the dialog closes');
+  assert.equal(activeTab(page), 'setup');
+  assert.equal(page.scroll.scrollTop, CARD, 'from the top of the tab, where it was left');
+  assert.deepEqual(page.focused(), { sec: 'dataSources', part: 'title', text: 'Data sources', tabindex: '-1' });
+  assert.deepEqual(page.rings().map((r) => r.sec), ['dataSources', 'dataSources']);
 });

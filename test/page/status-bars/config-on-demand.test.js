@@ -484,7 +484,7 @@ test('300 seeded tick sequences through the grids store what on-demand.js tickOn
 });
 
 const RADAR_OFF_BOX = 'The rain alert needs the rain radar. Turn it on in <button type="button" class="txt-link"'
-  + ' data-goto-tab="setup">Setup › Data sources</button>.';
+  + ' data-goto-tab="setup" data-goto-section="dataSources">Setup › Data sources</button>.';
 
 test('Rain with the radar off: the grid goes inert and keeps its ticks, and a box in the Shows on card says why', () => {
   const page = alertsTab({ radarEnabled: false });
@@ -601,7 +601,8 @@ const ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it
   + ' rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars'
   + ' show it, on the left or the right.<p class="intro-more">The warn level works on the graph too. Set the Visible'
   + ' values of a wind, gust, or UV line to Alert (<button type="button" class="txt-link"'
-  + ' data-goto-tab="graphs" data-goto-pane="forecast">Graphs › Forecast › a graph</button>), and the line shows only in the'
+  + ' data-goto-tab="graphs" data-goto-pane="forecast" data-goto-section="graphStyle">Graphs › Forecast › a graph</button>),'
+  + ' and the line shows only in the'
   + ' hours that reach the warn level.</p>';
 
 test('the Alerts tab sits between Status bars and Graphs: About alerts, then the System info, Weather alerts and Sky cards', () => {
@@ -647,9 +648,10 @@ test('the intro\'s graph link opens Graphs on its Forecast pane, whichever pane 
   const paneOn = (pane) => page.scroll.innerHTML.indexOf('aria-selected="true" data-pane="graphs:' + pane + '"') !== -1;
   assert.ok(paneOn('radar'), 'the Rain radar pane shows');
   page.clickTab('alerts');
-  const link = '<button type="button" class="txt-link" data-goto-tab="graphs" data-goto-pane="forecast">';
+  const link = '<button type="button" class="txt-link" data-goto-tab="graphs" data-goto-pane="forecast"'
+    + ' data-goto-section="graphStyle">';
   assert.ok(page.scroll.innerHTML.indexOf(link) !== -1, 'the link is in the About alerts intro');
-  const attrs = { 'data-goto-tab': 'graphs', 'data-goto-pane': 'forecast' };
+  const attrs = { 'data-goto-tab': 'graphs', 'data-goto-pane': 'forecast', 'data-goto-section': 'graphStyle' };
   const t = { getAttribute: (n) => attrs[n] || null, closest: (sel) => (sel === '[data-goto-tab]' ? t : null) };
   page.scroll.dispatch('click', { target: t });
   assert.match(page.tabs.innerHTML, /<button class="tab on" data-tab="graphs"/, 'the Graphs tab is in front');

@@ -56,13 +56,17 @@ var ON_DEMAND_WHEN = {env: 'onDemand'};
  * markup and look as an inline text link (shell.html .txt-link).
  * @param {string} tab The tab's id, e.g. 'alerts'.
  * @param {string} label The link's text (a constant here, printed as is).
- * @param {string} [pane] The pane to open the tab on (a tab with panes, e.g. 'forecast'
+ * @param {?string} [pane] The pane to open the tab on (a tab with panes, e.g. 'forecast'
  *     on the Graphs tab); without it the tab shows the pane it showed last.
+ * @param {string} [section] The id of the tab's card the link's words name (data-goto-section,
+ *     e.g. 'dataSources' for Setup › Data sources): the link brings it into view, on its pane,
+ *     opened where it folds. A card this watch doesn't show leaves it a link to the tab.
  * @returns {string} The link's HTML.
  */
-function tabLink(tab, label, pane) {
+function tabLink(tab, label, pane, section) {
     return '<button type="button" class="txt-link" data-goto-tab="' + tab + '"'
-        + (pane ? ' data-goto-pane="' + pane + '"' : '') + '>' + label + '</button>';
+        + (pane ? ' data-goto-pane="' + pane + '"' : '')
+        + (section ? ' data-goto-section="' + section + '"' : '') + '>' + label + '</button>';
 }
 // "This watch reports its battery charge in 5 % steps" (emery): the Battery item's warn
 // level steps by 5 there and by 10 everywhere else.
