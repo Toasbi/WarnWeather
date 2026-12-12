@@ -550,12 +550,12 @@ test('the Bars row says the bars stay empty while the weather model goes without
   const bars = graphDialog(schema).items.find((i) => i.messageKey === 'barSource');
   assert.equal(bars.hintTailFrom.resolver, 'weatherAmountBarsTail');
   assert.equal(bars.hintTailFrom.args.link,
-    '<button type="button" class="txt-link" data-goto-tab="setup" data-goto-section="dataSources">Setup › Data sources'
+    '<button type="button" class="txt-link" data-goto-section="dataSources">Setup › Data sources'
     + '</button>');
   const p = bootGeneratedPage(Object.assign({ barSource: 'rain' }, NONE, ALADIN), 'basalt');
   p.openTabSheet('graphs', 'graph');
   assert.ok(p.modal.innerHTML.indexOf('ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Pick a source '
-    + 'for it in <button type="button" class="txt-link" data-goto-tab="setup" data-goto-section="dataSources">Setup › '
+    + 'for it in <button type="button" class="txt-link" data-goto-section="dataSources">Setup › '
     + 'Data sources</button>.') !== -1,
   'in the graph\'s dialog, after the row\'s own hint');
 });
@@ -589,7 +589,7 @@ test('where a reading comes from: its pick, the Provider, Open-Meteo\'s fill, or
 });
 
 test('the Precipitation amount dialog says where to pick a source while the weather has none', () => {
-  const LINK = '<button type="button" class="txt-link" data-goto-tab="setup" data-goto-section="dataSources">Setup › '
+  const LINK = '<button type="button" class="txt-link" data-goto-section="dataSources">Setup › '
     + 'Data sources</button>';
   const MODEL_NOTE = 'The Open-Meteo weather model you selected doesn\'t send the precipitation amount, so the slot '
     + 'shows <b>--</b>. To show it, select a source for Precipitation amount in ' + LINK + '.';

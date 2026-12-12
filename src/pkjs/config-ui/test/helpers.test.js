@@ -146,3 +146,16 @@ test('andList: names as a sentence lists them, with a comma before the last word
   assert.equal(html.andList(['the calendar', 'the clock'], 'or'), 'the calendar or the clock');
   assert.equal(html.andList(['UV', 'gusts', 'pollen'], 'or'), 'UV, gusts, or pollen');
 });
+
+test('placeAttrs: a link\'s attribute to one dialog, section or tab, escaped; anything else throws', () => {
+  const html = require('../lib/html.js');
+  assert.equal(html.placeAttrs({ sheet: 'bar-top' }), 'data-edit-sheet="bar-top"');
+  assert.equal(html.placeAttrs({ section: 'presets' }), 'data-goto-section="presets"');
+  assert.equal(html.placeAttrs({ tab: 'setup' }), 'data-goto-tab="setup"');
+  assert.equal(html.placeAttrs({ section: 'a"><i>' }), 'data-goto-section="a&quot;&gt;&lt;i&gt;"', 'a value, never markup');
+  // A link leads to one place the page has: two, none, a pane alone or an empty name is a mistake.
+  [null, {}, { tab: 'graphs', section: 'graphStyle' }, { pane: 'forecast' }, { section: '' }, { tab: 3 },
+    { constructor: 'x' }].forEach((place) => {
+    assert.throws(() => html.placeAttrs(place), /A place is one dialog, section or tab/, JSON.stringify(place));
+  });
+});

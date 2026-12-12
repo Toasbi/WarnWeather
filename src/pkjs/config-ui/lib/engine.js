@@ -15,6 +15,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   var swatchReadout = htmlLib.swatchReadout;
   // A joined row's no-divider class (' nb' / ' nbl'), shared with the checklist's rows.
   var nbClass = htmlLib.nbClass;
+  // A link's attributes to a place on the page (a dialog, a tab's section or a tab), escaped:
+  // the nav rows', as a link in copy and a tip's Show me write theirs.
+  var placeAttrs = htmlLib.placeAttrs;
   // The page's shared parts (lib/ui.js, concatenated before this file): the nav rows' red
   // arrow, the folding cards' chevron, the dialogs' header and their Delete are drawn with the
   // builders the page modules draw theirs with.
@@ -2012,9 +2015,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * here it stayed at the DARK link color when the page flipped to the light theme.
    *
    * @param {Object} item Schema item; uses `label` and the optional `hint` / `icon`.
-   * @param {string} attr Data attribute the click delegate matches ('data-action' or
-   *   'data-edit-sheet').
-   * @param {string} value That attribute's value — the action id or the sheet id.
+   * @param {string} attrs What a tap on it does, as the attributes the click delegate matches,
+   *   escaped: a place's (html.js placeAttrs: a dialog, a tab's section or a tab) or an
+   *   action's (actionAttrs).
    * @param {(string|boolean)} noDivider Join mode from nextVisibleJoins(), for nbClass().
    * @param {Object} [cx] Render context (hintFrom / labelFrom / summaryFaintFrom).
    * @param {string} [swatch] The badge's preview (editSwatchHtml), before the chevron.
@@ -2022,7 +2025,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    *   aria-hidden swatch shows), said to a screen reader as visually hidden text.
    * @returns {string} Row HTML.
    */
-  function chevronRow(item, attr, value, noDivider, cx, swatch, ariaNote) {
+  function chevronRow(item, attrs, noDivider, cx, swatch, ariaNote) {
     // A nav row's sub-line is a SUMMARY of what it leads to (the live state a hintFrom
     // resolver reads off the settings, else the static hint), so it stays in view — no '?'.
     var summary = item.hint || '';
@@ -2034,22 +2037,30 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var faint = item.summaryFaintFrom && cx
       && PConf.showWhen.evaluate(item.summaryFaintFrom, cx.evalCtx);
     var sub = summary ? '<div class="hint' + (faint ? ' faint' : '') + '">' + summary + '</div>' : '';
-    // An action row's argument (item.actionArg), handed to its action as data-action-arg.
-    var arg = attr === 'data-action' && item.actionArg != null
-      ? ' data-action-arg="' + esc(String(item.actionArg)) + '"' : '';
     // A link row (style: 'link'): the action as a line of link-coloured text, no chevron —
     // a reset or an outside link, which leads nowhere inside the page.
     if (item.style === 'link') {
       return '<div class="row linkrow' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '">'
-        + '<button type="button" class="txt-link" ' + attr + '="' + esc(value) + '"' + arg + '>' + esc(label) + '</button>'
+        + '<button type="button" class="txt-link" ' + attrs + '>' + esc(label) + '</button>'
         + '</div>';
     }
-    return '<div class="row nav' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '" ' + attr + '="'
-      + esc(value) + '"' + arg + ' role="button" tabindex="0" style="cursor:pointer">'
+    return '<div class="row nav' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '" ' + attrs
+      + ' role="button" tabindex="0" style="cursor:pointer">'
       + '<div class="lft"><div class="lbl">' + labelIconHtml(item) + esc(label) + '</div>' + sub
       + (ariaNote ? '<span class="sr-only">' + esc(String(ariaNote)) + '</span>' : '') + '</div>'
       + '<div class="rgt">' + (swatch || '') + (item.navNote ? '<span class="nav-note">' + esc(item.navNote) + '</span>' : '')
       + ui.navArrow() + '</div></div>';
+  }
+
+  /**
+   * An action row's attributes: its action (data-action), and its argument (item.actionArg),
+   * handed to the action as data-action-arg.
+   * @param {Object} item The `button` item.
+   * @returns {string} The attributes, escaped.
+   */
+  function actionAttrs(item) {
+    return 'data-action="' + esc(item.action) + '"'
+      + (item.actionArg != null ? ' data-action-arg="' + esc(String(item.actionArg)) + '"' : '');
   }
 
   // Render one schema item honoring showWhen. Returns { html, kind } with kind in
@@ -2073,11 +2084,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (item.type === 'button' && item.style === 'delete') { return { kind: 'control', html: deleteItemHtml(item, cx) }; }
     // A tappable action row: dispatches to PConf.actions[item.action] via the scroll click handler.
     if (item.type === 'button') {
-      // gotoTab: a nav row that brings another tab to the front (a tab link's
-      // [data-goto-tab] path), e.g. a status bar's Alerts row opening the Alerts tab.
-      return { kind: 'control', html: item.gotoTab
-        ? chevronRow(item, 'data-goto-tab', item.gotoTab, noDivider, cx)
-        : chevronRow(item, 'data-action', item.action, noDivider, cx) };
+      // gotoTab: a nav row that leads to a place on the page (html.js placeAttrs: a tab's
+      // section, or a tab), as a link to it does.
+      return { kind: 'control', html: chevronRow(item, item.gotoTab ? placeAttrs(item.gotoTab) : actionAttrs(item),
+        noDivider, cx) };
     }
     // A row whose only job is to open a sheetOnly section — the button row's shape,
     // dispatching to the edit-sheet handler instead of PConf.actions. Use it for a sheet
@@ -2100,7 +2110,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         badgeSwatch = editSwatchHtml({ editSheet: sId, editBadge: navBadge });
         badgeNote = (navBadge && navBadge.ariaNote) ? String(navBadge.ariaNote) : '';
       }
-      return { kind: 'control', html: chevronRow(item, 'data-edit-sheet', sId, noDivider, cx, badgeSwatch, badgeNote) };
+      return { kind: 'control', html: chevronRow(item, placeAttrs({ sheet: sId }), noDivider, cx, badgeSwatch,
+        badgeNote) };
     }
     if (item.type === 'staticText') {
       // a joinPrevious static acts as the control's description, so the join modifier tightens its
@@ -3801,12 +3812,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // wherever the previous tab's offset happened to clamp.
     var tabScroll = {};
     /**
-     * THE tab switch: a tab-bar tap, a [data-goto-tab] link in an intro, a hint, a note or
-     * an open sheet, and the Save dialog's fix (confirmChoice), which opens thenSheet over
-     * the tab. It closes whatever is open as closeModal does (a pending date settle lands,
-     * render() closes the dialog on that edge, the sheet's onClose runs) but leaves focus to
-     * the caller. A switch keeps the old tab's scroll offset and restores the new one's; the
-     * tab bar then scrolls so the tab shows, unless a fix stays on the tab already showing.
+     * THE tab switch: a tab-bar tap, a tab or section link (data-goto-tab, data-goto-section) in
+     * an intro, a hint, a note or an open sheet, and the Save dialog's fix (confirmChoice), which
+     * opens thenSheet over the tab. It closes whatever is open as closeModal does (a pending date
+     * settle lands, render() closes the dialog on that edge, the sheet's onClose runs) but leaves
+     * focus to the caller. A switch keeps the old tab's scroll offset and restores the new one's;
+     * the tab bar then scrolls so the tab shows, unless a fix stays on the tab already showing.
      * @param {string} id The tab to bring to the front.
      * @param {?Object} [thenSheet] The sheet to open over it (the `sheet` shape), or none.
      * @returns {void}
@@ -3878,31 +3889,38 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       return false;
     }
     /**
-     * A tab link's switch (a [data-goto-tab] link in copy, or an overlay's: the ready ctx's
-     * gotoTab): bring the tab to the front, closing whatever is open (switchTab), on a pane
-     * when one is named — from its top when it was showing another — and put focus on the
-     * tab. A tab the bar hides stays put. A link that names one of the tab's sections
-     * (data-goto-section) shows its pane, opens its card where it folds, and brings the card
-     * into view (section-links.js revealSection), also on the tab already in front; one this
-     * watch doesn't show (sectionOf) is a link to the tab.
+     * A tab link's switch (a [data-goto-tab] link, or a page module's: the ready ctx's
+     * gotoTab): bring the tab to the front, closing whatever is open (switchTab), and put focus
+     * on the tab. A tab the bar hides stays put.
      * @param {string} id The tab.
-     * @param {?string} [pane] Its pane to show (data-goto-pane), or none.
-     * @param {?string} [section] The id of its section to bring into view (data-goto-section),
-     *   or none.
      * @returns {void}
      */
-    function gotoTab(id, pane, section) {
+    function gotoTab(id) {
       if (!tabShown(id)) { return; }
-      var at = section ? sectionLinks.sectionOf(SCHEMA, section, evalCtx()) : null;
-      var sec = at && at.tab.id === id ? at.section : null;
-      if (sec && sec.pane) { pane = sec.pane; }
-      var paneMoved = Boolean(pane) && activePane[id] !== pane;
-      if (paneMoved) { activePane[id] = pane; tabScroll[id] = 0; }
-      if (sec && sec.collapsible) { collapsed[sec.id] = false; }
       switchTab(id);
-      var scroll = document.getElementById('scroll');
+      focusActiveTab();
+    }
+    /**
+     * A section link's switch (a [data-goto-section] link, or a page module's: the ready ctx's
+     * gotoSection): bring the section's tab to the front on the section's pane, from the pane's
+     * top when the tab was showing another, closing whatever is open (switchTab); open the card
+     * where it folds and bring it into view (section-links.js revealSection), also on the tab
+     * already in front. A section this watch doesn't show (sectionOf) changes nothing, as a tab
+     * link to a tab the bar hides doesn't; one whose card has nothing to show stops on its pane,
+     * focus on the tab.
+     * @param {string} id The section's id.
+     * @returns {void}
+     */
+    function gotoSection(id) {
+      var at = sectionLinks.sectionOf(SCHEMA, id, evalCtx());
+      if (!at) { return; }
+      var tab = at.tab.id, pane = at.section.pane, scroll = document.getElementById('scroll');
+      var paneMoved = Boolean(pane) && activePane[tab] !== pane;
+      if (paneMoved) { activePane[tab] = pane; tabScroll[tab] = 0; }
+      if (at.section.collapsible) { collapsed[id] = false; }
+      switchTab(tab);
       if (paneMoved) { scroll.scrollTop = 0; }
-      if (!(sec && sectionLinks.revealSection(scroll, sec.id))) { focusActiveTab(); }
+      if (!sectionLinks.revealSection(scroll, id)) { focusActiveTab(); }
     }
     // Tab bar: a tap switches to its tab.
     function wireTabBar() {
@@ -3963,7 +3981,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // hand-curated duplicate of #scroll's list. Returns true when handled.
     // (The two hosts used to check these in different orders; no element matches
     // two of the selectors — data-action rides button rows, .lbl-act, .txt-act-btn
-    // and the intros' .txt-link, data-goto-tab the copy's tab links (.txt-link too),
+    // and the intros' .txt-link, data-goto-tab and data-goto-section the copy's links (.txt-link
+    // too) and the nav rows that lead to a place,
     // data-copy the hints' .copybtn, none nested in toggle/data-v/color controls — so
     // one canonical order serves both.)
     function controlClick(e) {
@@ -4030,13 +4049,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         setValue(t.getAttribute('data-k'), t.getAttribute('data-v'));
         render(); return true;
       }
-      // A tab link (.txt-link data-goto-tab) in copy: brings its tab to the front, from the
-      // tab body or from inside an open sheet (which closes). A tab the bar hides stays put.
-      // A link that names a pane (data-goto-pane, e.g. Graphs › Forecast) opens the tab on
-      // that pane, from its top when it was showing another; one that names a section
-      // (data-goto-section, e.g. Watchface › Presets) brings that section's card into view.
-      if ((t = e.target.closest('[data-goto-tab]'))) {
-        gotoTab(t.getAttribute('data-goto-tab'), t.getAttribute('data-goto-pane'), t.getAttribute('data-goto-section'));
+      // A tab link (data-goto-tab) brings its tab to the front, and a section link
+      // (data-goto-section: in copy, a Show me, a nav row) its section's card into view, on its
+      // tab and pane: from the tab body or from inside an open sheet (which closes). One to a
+      // tab or a section this watch doesn't show changes nothing.
+      if ((t = e.target.closest('[data-goto-tab]'))) { gotoTab(t.getAttribute('data-goto-tab')); return true; }
+      if ((t = e.target.closest('[data-goto-section]'))) {
+        gotoSection(t.getAttribute('data-goto-section'));
         return true;
       }
       if ((t = e.target.closest('[data-action]'))) {
@@ -4777,10 +4796,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // block repainting from an async completion can skip a repaint no one would see
       // (and that would tear down a field the user is typing in on another tab).
       activeTab: function () { return activeTab; },
-      // Bring a tab (and one of its panes, or one of its sections' cards into view) to the front,
-      // as a tab link does: an overlay's own link (the screen editor's "Edit <style> on the
-      // Graphs tab").
+      // Bring a tab to the front, or a tab's section into view on its tab and pane, as a tab link
+      // or a section link does: a page module's own link, outside the tab body and the dialogs
+      // (the warnings list's fixes, warnings-panel.js).
       gotoTab: gotoTab,
+      gotoSection: gotoSection,
       // Open a schema select/searchSelect in the shared bottom-sheet dialog. Used by the wizard,
       // which lives in its own overlay: the sheet is a showModal() top-layer dialog, so it renders
       // above that overlay. The engine sets S[key] on pick; onClose fires after any close.

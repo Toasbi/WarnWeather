@@ -201,7 +201,7 @@ test('sheet rows are nav rows: summary in view, swatch and note before the chevr
   const schema = { tabs: [{ id: 't', label: 'T', sections: [{ items: [
     { type: 'sheet', sheetId: 'dlg', label: 'Levels', navNote: 'Alerts', hintFrom: { resolver: 'discSummary' },
       editBadgeFrom: { resolver: 'discBadge' }, summaryFaintFrom: { key: 'off', eq: true } },
-    { type: 'button', label: 'Go', gotoTab: 'other', hint: 'To the other tab.' },
+    { type: 'button', label: 'Go', gotoTab: { tab: 'other' }, hint: 'To the other tab.' },
     { type: 'button', label: 'Reset all', action: 'resetAll', style: 'link', indent: true }] },
     { sheetOnly: true, sheetId: 'dlg', title: 'Dlg', items: [{ type: 'toggle', messageKey: 'q', label: 'Q' }] }] }] };
   const S = { off: false };

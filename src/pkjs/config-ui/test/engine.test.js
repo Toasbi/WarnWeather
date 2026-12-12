@@ -1320,7 +1320,8 @@ function bootWithCapturedListeners(schema, env, opts) {
     + ' module.exports.openSheet = ctx.openSheet; module.exports.openDialog = ctx.openDialog;'
     + ' module.exports.activeTab = ctx.activeTab;'
     + ' module.exports.getValue = ctx.get; module.exports.setValue = ctx.set;'
-    + ' module.exports.gotoTab = ctx.gotoTab; module.exports.S = ctx.S; module.exports.render = ctx.render; });'
+    + ' module.exports.gotoTab = ctx.gotoTab; module.exports.gotoSection = ctx.gotoSection;'
+    + ' module.exports.S = ctx.S; module.exports.render = ctx.render; });'
     // opts.prelude: page code registered ahead of boot (hooks, blocks, resolvers).
     + '\n' + ((opts && opts.prelude) || '')
     + '\nPConf.engine.boot();';
@@ -1411,7 +1412,8 @@ function bootWithCapturedListeners(schema, env, opts) {
     save, revert, headerListeners, location,
     onChange: mod.exports.onChange, loadEnv: mod.exports.loadEnv,
     openSheet: mod.exports.openSheet, getValue: mod.exports.getValue, setValue: mod.exports.setValue,
-    activeTab: mod.exports.activeTab, gotoTab: mod.exports.gotoTab, S: mod.exports.S,
+    activeTab: mod.exports.activeTab, gotoTab: mod.exports.gotoTab, gotoSection: mod.exports.gotoSection,
+    S: mod.exports.S,
     page: mod.exports
   };
 }
@@ -3889,11 +3891,13 @@ test('boot(): each tab keeps its scroll offset, and a switch scrolls an off-scre
   }
 });
 
-// A link to a section (data-goto-section) brings the section's pane and opens its fold; one the
-// watch hides (its showWhen, or its pane's) is a link to the tab: no pane moves, the page stays.
+// A link to a section (data-goto-section) brings its tab and its pane and opens its fold; one the
+// watch hides (its showWhen, or its pane's) changes nothing. Where its card comes into view is
+// section-links.test.js's: this tab body holds no card to find, so focus goes to the tab.
 const onB = (key) => ({ type: 'toggle', messageKey: key, label: key, defaultValue: false });
 const SECTION_LINK_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
-  { id: 'a', label: 'A', sections: [{ id: 'sa', title: 'Sa', items: [onB('ta')] }] },
+  { id: 'a', label: 'A', sections: [{ id: 'sa', title: 'Sa', items: [onB('ta')] },
+    { sheetOnly: true, sheetId: 'sd', title: 'Dialog', items: [onB('td')] }] },
   { id: 'b', label: 'B', panes: [{ id: 'p1', label: 'P1' }, { id: 'p2', label: 'P2' },
     { id: 'p3', label: 'P3', showWhen: { env: 'nope' } }], sections: [
     { id: 'one', pane: 'p1', title: 'One', items: [onB('t1')] },
@@ -3903,21 +3907,57 @@ const SECTION_LINK_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
   ] }
 ] };
 
-test('boot(): a section link shows its pane and opens its fold; one the watch hides moves no pane', () => {
-  const r = bootWithCapturedListeners(SECTION_LINK_SCHEMA, {});
-  const link = (tab, section) => clickMatching(r.listeners.click, '[data-goto-tab]',
-    { 'data-goto-tab': tab, 'data-goto-section': section });
+test('boot(): a section link brings its tab and its pane, from the pane\'s top, and opens its fold', () => {
+  const focused = [];
+  const bar = { querySelector: (sel) => (sel !== '.tab.on' ? null
+    : { focus: () => { focused.push((/class="tab on" data-tab="(\w+)"/.exec(bar.self.innerHTML) || [])[1]); } }) };
+  const r = bootWithCapturedListeners(SECTION_LINK_SCHEMA, {}, { tabs: bar });
+  bar.self = r.tabs;
+  const link = (section) => clickMatching(r.listeners.click, '[data-goto-section]', { 'data-goto-section': section });
   const pane = () => (/class="on" aria-selected="true" data-pane="b:(\w+)"/.exec(r.scroll.innerHTML) || [])[1];
-  link('b', 'hid');
-  assert.equal(r.activeTab(), 'b', 'a hidden section\'s tab comes to the front');
-  assert.equal(pane(), 'p1', 'on the pane it shows first, not the hidden section\'s');
   r.scroll.scrollTop = 40;
-  link('b', 'off');
-  assert.equal(pane(), 'p1', 'a section on a hidden pane: no pane moves');
-  assert.equal(r.scroll.scrollTop, 40, 'and the page stays where it was');
-  link('b', 'shut');
-  assert.equal(pane(), 'p2', 'its pane');
+  link('shut');
+  assert.equal(r.activeTab(), 'b', 'its tab in front');
+  assert.equal(pane(), 'p2', 'on its pane');
+  assert.equal(r.scroll.scrollTop, 0, 'from the pane\'s top');
   assert.match(r.scroll.innerHTML, /data-coll="shut" aria-expanded="true"/, 'its fold open');
+  assert.deepEqual(focused, ['b'], 'no card here to take focus: the tab does');
+  // Folded again, a second link opens it again; on its pane already, the page stays where it is.
+  clickMatching(r.listeners.click, '[data-coll]', { 'data-coll': 'shut' });
+  assert.match(r.scroll.innerHTML, /data-coll="shut" aria-expanded="false"/);
+  r.scroll.scrollTop = 30;
+  link('shut');
+  assert.match(r.scroll.innerHTML, /data-coll="shut" aria-expanded="true"/, 'a link never leaves it folded');
+  assert.equal(r.scroll.scrollTop, 30);
+  // One on the tab in front, on another pane.
+  link('one');
+  assert.equal(pane(), 'p1');
+  assert.equal(r.scroll.scrollTop, 0);
+});
+
+test('boot(): a link to a section the watch hides, or to none, changes nothing, also from a dialog', () => {
+  const r = bootWithCapturedListeners(SECTION_LINK_SCHEMA, {}, { dialog: true });
+  const link = (section, listener) => clickMatching(listener || r.listeners.click, '[data-goto-section]',
+    { 'data-goto-section': section });
+  r.scroll.scrollTop = 40;
+  ['hid', 'off', 'nothing'].forEach((id) => {
+    link(id);
+    assert.equal(r.activeTab(), 'a', id + ': the tab stays');
+    assert.equal(r.scroll.scrollTop, 40, id + ': the page stays where it was');
+  });
+  r.gotoTab('b');
+  const pane = () => (/class="on" aria-selected="true" data-pane="b:(\w+)"/.exec(r.scroll.innerHTML) || [])[1];
+  assert.equal(pane(), 'p1');
+  link('hid');
+  assert.equal(pane(), 'p1', 'a hidden section\'s pane doesn\'t come up');
+  // From inside a dialog: it stays open for a hidden one, and closes for a section shown.
+  r.page.openDialog('sd');
+  assert.equal(r.modal.open, true);
+  link('off', r.modalListeners.click);
+  assert.equal(r.modal.open, true, 'a hidden target leaves the dialog open');
+  link('sa', r.modalListeners.click);
+  assert.equal(r.modal.open, false, 'the dialog closes');
+  assert.equal(r.activeTab(), 'a');
 });
 
 test('readout: label, icon and live hint, no control, no Edit, nothing serialized', () => {
@@ -3978,7 +4018,7 @@ test('single range: the dual and threshold variants are untouched', () => {
 test('boot(): an onRender hook runs first in every render, told the tab and the pane on screen', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [
     { id: 'g', label: 'G', panes: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }], sections: [
-      { pane: 'a', items: [{ type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'x',
+      { id: 'onA', pane: 'a', items: [{ type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'x',
         options: [['X', 'x'], ['Y', 'y']] }] },
       { pane: 'b', items: [{ type: 'segmented', messageKey: 'size', label: 'Size', defaultValue: 's',
         options: [['S', 's'], ['L', 'l']] }] }
@@ -4002,8 +4042,8 @@ test('boot(): an onRender hook runs first in every render, told the tab and the 
   assert.equal(r.page.seen[r.page.seen.length - 1], 'h:null', 'a tab without panes: no pane');
   assert.equal(r.getValue('size'), 's', 'moved back off the pane');
   assert.equal(r.activeTab(), 'h', 'gotoTab brings the tab to the front');
-  r.gotoTab('g', 'a');
-  assert.equal(r.page.seen[r.page.seen.length - 1], 'g:a', 'gotoTab with a pane shows that pane');
+  r.gotoSection('onA');
+  assert.equal(r.page.seen[r.page.seen.length - 1], 'g:a', 'gotoSection shows the section\'s pane');
 });
 
 test('boot(): ctx.openDialog: the render hook hears the root dialog, nested ones too; its close options outlive a nested dialog', () => {

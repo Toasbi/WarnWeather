@@ -1,7 +1,7 @@
 'use strict';
 // The card of new features to try on the settings page (page/notices/feature-tips-panel.js):
 // what it draws from the tips the phone hands over, what its buttons do, and when it is gone;
-// and a Show me on the real generated page (page-harness.js), with the tab it opens in front.
+// and a Show me tapped on the real generated page (page-harness.js), the card it names in view.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -16,10 +16,10 @@ const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { activeTab } = require('../../helpers/page-rows.js');
 
 const TIPS = [
-  { id: 'one', title: 'Days <b>left</b> & more', html: 'Set the <a href=\'https://example.com\'>thing</a>.', sheet: 'bar-top', tab: null,
-    section: null },
-  { id: 'two', title: 'A black page', html: 'On the Setup tab.', sheet: null, tab: 'setup', section: null },
-  { id: 'three', title: 'Presets', html: 'Under Presets.', sheet: null, tab: 'watchface', section: 'presets' }
+  { id: 'one', title: 'Days <b>left</b> & more', html: 'Set the <a href=\'https://example.com\'>thing</a>.',
+    open: { sheet: 'bar-top' } },
+  { id: 'two', title: 'A black page', html: 'On the Setup tab.', open: { section: 'advanced' } },
+  { id: 'three', title: 'Presets', html: 'Under Presets.', open: { section: 'presets' } }
 ];
 
 test('no tips, no card', () => {
@@ -41,27 +41,24 @@ test('the card names each tip, says how, and ends on Got it', () => {
   assert.ok(html.indexOf('<div class="tip-ttl">Days &lt;b&gt;left&lt;/b&gt; &amp; more</div>') !== -1);
   // Show me sits beside its tip's title, the how-to under both.
   assert.ok(html.indexOf('<div class="tip-head"><div class="tip-ttl">A black page</div>'
-    + '<button type="button" class="txt-act-btn" data-goto-tab="setup">Show me</button></div>'
+    + '<button type="button" class="txt-act-btn" data-goto-section="advanced">Show me</button></div>'
     + '<div class="tip-body">On the Setup tab.</div>') !== -1);
   assert.ok(html.indexOf('<div class="tip-body">Set the <a href=\'https://example.com\'>thing</a>.</div>') !== -1);
   assert.ok(html.indexOf('one') < html.indexOf('A black page'), 'in the order handed over');
   assert.match(html, /<button type="button" class="txt-act-btn tips-ack" data-k="featureTipsAck" data-toggle="1">Got it<\/button><\/div>$/);
 });
 
-test('Show me opens the tip\'s dialog or brings its tab to the front, and its card into view, through the engine\'s '
-  + 'own paths', () => {
+test('Show me opens the tip\'s dialog or brings its card into view, through the engine\'s own paths', () => {
   const html = panel.renderFeatureTipsHtml(TIPS);
   assert.ok(html.indexOf('<button type="button" class="txt-act-btn" data-edit-sheet="bar-top">Show me</button>') !== -1);
-  assert.ok(html.indexOf('<button type="button" class="txt-act-btn" data-goto-tab="setup">Show me</button>') !== -1);
-  assert.ok(html.indexOf('<button type="button" class="txt-act-btn" data-goto-tab="watchface" data-goto-section="presets">'
-    + 'Show me</button>') !== -1, 'a link to the tab\'s card');
-  // A tip that names no place has no button, and a name is an attribute value, never markup.
-  const bare = panel.renderFeatureTipsHtml([{ id: 'x', title: 'T', html: 'H', sheet: null, tab: null }]);
-  assert.equal(bare.indexOf('Show me'), -1);
-  const odd = panel.renderFeatureTipsHtml([{ id: 'x', title: 'T', html: 'H', sheet: 'a"><i>', tab: null },
-    { id: 'y', title: 'T', html: 'H', sheet: null, tab: 'setup', section: 'b"><i>' }]);
+  assert.ok(html.indexOf('<button type="button" class="txt-act-btn" data-goto-section="presets">Show me</button>') !== -1,
+    'a link to the card');
+  // A name is an attribute value, never markup; every tip names a place (feature-tips.test.js).
+  const odd = panel.renderFeatureTipsHtml([{ id: 'x', title: 'T', html: 'H', open: { sheet: 'a"><i>' } },
+    { id: 'y', title: 'T', html: 'H', open: { section: 'b"><i>' } }]);
   assert.ok(odd.indexOf('data-edit-sheet="a&quot;&gt;&lt;i&gt;"') !== -1);
   assert.ok(odd.indexOf('data-goto-section="b&quot;&gt;&lt;i&gt;"') !== -1);
+  assert.throws(() => panel.renderFeatureTipsHtml([{ id: 'x', title: 'T', html: 'H', open: {} }]), /A place is one/);
 });
 
 test('Got it hides the card for the session; the flag is one of the page\'s own keys', () => {
@@ -100,8 +97,8 @@ test('the block is registered, and draws the phone\'s tips as they come', () => 
   const html = block({}, { platform: 'basalt' }, { featureTips: forPage });
   forPage.forEach((tip) => {
     assert.ok(html.indexOf(tip.html) !== -1, tip.id + ': its how-to');
-    assert.ok(html.indexOf(tip.sheet ? 'data-edit-sheet="' + tip.sheet + '"' : 'data-goto-tab="' + tip.tab + '"'
-      + (tip.section ? ' data-goto-section="' + tip.section + '"' : '') + '>') !== -1, tip.id + ': its Show me');
+    assert.ok(html.indexOf((tip.open.sheet ? 'data-edit-sheet="' + tip.open.sheet : 'data-goto-section="' + tip.open.section)
+      + '">Show me</button>') !== -1, tip.id + ': its Show me');
   });
   assert.equal(block({ featureTipsAck: true }, { platform: 'basalt' }, { featureTips: forPage }), '');
 });
@@ -147,7 +144,7 @@ test('Show me on the presets tip, with the Watchface tab in front, brings the Pr
   assert.equal(page.scroll.scrollTop, 0, 'at its top, where the tips are');
   const tip = featureTips.TIPS.find((x) => x.id === 'presets');
   const showMe = showMeOf(page, tip.title);
-  assert.deepEqual(showMe, { 'data-goto-tab': 'watchface', 'data-goto-section': 'presets' });
+  assert.deepEqual(showMe, { 'data-goto-section': 'presets' });
   page.tapLink(showMe);
   assert.equal(activeTab(page), 'watchface');
   assert.equal(page.scroll.scrollTop, PRESETS[0] - PIN[1], 'the card\'s top right under the pinned watch');

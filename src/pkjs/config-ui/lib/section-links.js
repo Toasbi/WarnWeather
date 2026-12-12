@@ -1,11 +1,12 @@
 // src/pkjs/config-ui/lib/section-links.js — a link to a section of the page: where the section is,
 // and bringing its card into view. ES5 (README "ES5 constraint").
 //
-// A tab's sections have ids unique on the page, and their cards carry them (data-sec, engine.js
-// buildCards). The engine's boot follows a link to one (gotoTab, data-goto-section): it asks
-// sectionOf where the section is, brings the tab to the front on that pane, opens the card where
-// it folds, and has revealSection bring the card into view. A leaf: loaded before engine.js in the
-// page concat (build-page.js LIB_PAGE_FILES), required under Node.
+// A link names only its section (data-goto-section, html.js placeAttrs): a tab's sections have
+// ids unique on the page, their cards carry them (data-sec, engine.js buildCards), and a section
+// knows its tab and its pane. The engine's boot follows the link (gotoSection): it asks sectionOf
+// where the section is, brings the tab to the front on that pane, opens the card where it folds,
+// and has revealSection bring the card into view. A leaf: loaded before engine.js in the page
+// concat (build-page.js LIB_PAGE_FILES), required under Node.
 var PConf = (typeof PConf !== 'undefined') ? PConf
   : (typeof global !== 'undefined') ? (global.PConf = global.PConf || {}) : {};
 

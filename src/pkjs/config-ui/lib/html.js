@@ -1,8 +1,8 @@
 // src/pkjs/config-ui/lib/html.js — shared HTML primitives: the escape helper
-// every renderer interpolates through, the sheet-header chrome the three modals
-// share, the colour readout the rgb control and a row's colour badge both
-// print, a joined row's no-divider class, and names joined as a sentence lists
-// them, a sentence's capital. A leaf: loaded before
+// every renderer interpolates through, a link's attributes to a place on the page,
+// the sheet-header chrome the three modals share, the colour readout the rgb
+// control and a row's colour badge both print, a joined row's no-divider class,
+// and names joined as a sentence lists them, a sentence's capital. A leaf: loaded before
 // date-picker.js/range-control.js/rgb-control.js/checklist.js/engine.js
 // in the page concat (build-page.js LIB_PAGE_FILES), required under Node.
 // Dual-context export mirrors color.js: attached to the shared PConf global
@@ -21,6 +21,27 @@ function esc(s) {
   return String(s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// A place on the page, by the attribute a link to it carries: a dialog by its sheet id, a tab's
+// section by its id (unique on the page, so the section says its tab and pane), or a tab.
+var PLACE_ATTRS = { sheet: 'data-edit-sheet', section: 'data-goto-section', tab: 'data-goto-tab' };
+
+/**
+ * A link's attribute to a place on the page, escaped: what the engine's click delegate follows
+ * (engine.js controlClick: it opens the dialog, brings the section's card into view, or brings
+ * the tab to the front). A nav row, a link in copy and a tip's Show me are written with it.
+ * @param {({sheet: string}|{section: string}|{tab: string})} place The place: one of the three.
+ * @returns {string} The attribute, e.g. 'data-goto-section="presets"'.
+ * @throws {Error} For anything else: a link must lead somewhere the page has.
+ */
+function placeAttrs(place) {
+  var names = place ? Object.keys(place) : [];
+  if (names.length !== 1 || !Object.prototype.hasOwnProperty.call(PLACE_ATTRS, names[0])
+      || typeof place[names[0]] !== 'string' || !place[names[0]]) {
+    throw new Error('A place is one dialog, section or tab: ' + JSON.stringify(place));
+  }
+  return PLACE_ATTRS[names[0]] + '="' + esc(place[names[0]]) + '"';
 }
 
 /**
@@ -110,6 +131,6 @@ function capitalize(text) {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-PConf.html = { esc: esc, sheetHeader: sheetHeader, swatchReadout: swatchReadout, nbClass: nbClass, andList: andList,
+PConf.html = { esc: esc, placeAttrs: placeAttrs, sheetHeader: sheetHeader, swatchReadout: swatchReadout, nbClass: nbClass, andList: andList,
   capitalize: capitalize };
 if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.html; }

@@ -2,9 +2,9 @@
 //
 // The card of new features to try, first on the tab the page opens on: one entry per tip
 // the phone hands over (USERDATA.featureTips; notices/domain/feature-tips.js), each with
-// how to switch it on and a Show me button beside its title that opens the dialog or the
-// tab it is set in, there bringing the card it is set in into view (the engine's
-// [data-edit-sheet] and [data-goto-tab] paths, data-goto-section naming the card). The card is
+// how to switch it on and a Show me button beside its title that opens the dialog it is set
+// in, or brings the card it is set in into view (the engine's [data-edit-sheet] and
+// [data-goto-section] paths, config-ui/lib/html.js placeAttrs). The card is
 // an info note under its section's title (its style, shell.html .card.info). Got it flips the transient
 // featureTipsAck flag (the devStatsClear pattern): the card goes, and PKJS marks the tips
 // seen when the page is saved. The pure renderFeatureTipsHtml is exported for tests; the
@@ -14,27 +14,23 @@
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         : (typeof window !== 'undefined' && window.PConf) ? window.PConf
         : null;
-    var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
+    var htmlLib = NODE ? require('../../config-ui/lib/html.js') : PConf.html;
+    var esc = htmlLib.esc;
 
     /**
-     * A tip's Show me button: it opens the tip's dialog, or brings its tab to the front, and
-     * the tab's card it names into view. None for a tip that names neither.
-     * @param {{sheet: ?string, tab: ?string, section: ?string}} tip The tip.
-     * @returns {string} HTML, or ''.
+     * A tip's Show me button: it opens the tip's dialog, or brings the card it names into view.
+     * @param {{open: Object}} tip The tip: open, the place (html.js placeAttrs).
+     * @returns {string} HTML.
      */
     function showMeHtml(tip) {
-        var target = tip.sheet ? 'data-edit-sheet="' + esc(tip.sheet) + '"'
-            : tip.tab ? 'data-goto-tab="' + esc(tip.tab) + '"'
-                + (tip.section ? ' data-goto-section="' + esc(tip.section) + '"' : '') : '';
-        if (!target) { return ''; }
-        return '<button type="button" class="txt-act-btn" ' + target + '>Show me</button>';
+        return '<button type="button" class="txt-act-btn" ' + htmlLib.placeAttrs(tip.open) + '>Show me</button>';
     }
 
     /**
      * Build the card from the tips. Titles are escaped; a tip's `html` is authored
      * phone-side (trusted markup, like a notice's).
-     * @param {?Array<{id: string, title: string, html: string, sheet: ?string, tab: ?string,
-     *   section: ?string}>} tips The tips to show.
+     * @param {?Array<{id: string, title: string, html: string, open: Object}>} tips The tips to
+     *   show (feature-tips.js forPage).
      * @returns {string} The card's HTML, or '' for none.
      */
     function renderFeatureTipsHtml(tips) {

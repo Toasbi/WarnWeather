@@ -16,7 +16,7 @@ var ON_DEMAND = require('../../status-bars/domain/on-demand.js');
 var gates = require('../settings/schema-gates.js');
 var ON_DEMAND_WHEN = gates.ON_DEMAND_WHEN;
 var FINE_BATTERY_WHEN = gates.FINE_BATTERY_WHEN;
-var tabLink = gates.tabLink;
+var sectionLink = gates.sectionLink;
 var linkRow = gates.linkRow;
 var pollenSourceWhen = gates.pollenSourceWhen;
 var levelRowsSchema = require('./level-rows-schema.js');
@@ -122,7 +122,7 @@ function rainRadarOffNote() {
         type: 'staticText',
         style: 'info',
         text: 'The rain alert needs the rain radar. Turn it on in '
-            + tabLink('setup', 'Setup › Data sources', null, 'dataSources') + '.',
+            + sectionLink('dataSources', 'Setup › Data sources') + '.',
         showWhen: {key: 'radarEnabled', eq: false}
     };
 }
@@ -496,7 +496,7 @@ function onDemandRow(prefix, barWhen) {
     return {
         type: 'button',
         label: 'Alerts',
-        gotoTab: 'alerts',
+        gotoTab: {tab: 'alerts'},
         navNote: 'Alerts',
         hintFrom: {resolver: 'onDemandBarIcons', args: {bar: bar, where: 'None'}},
         showWhen: gates.bothWhen(ON_DEMAND_WHEN, barWhen)
@@ -791,7 +791,7 @@ var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it r
     + 'disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose '
     + 'which status bars show it, on the left or the right.'
     + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV '
-    + 'line to Alert (' + tabLink('graphs', 'Graphs › Forecast › a graph', 'forecast', 'graphStyle')
+    + 'line to Alert (' + sectionLink('graphStyle', 'Graphs › Forecast › a graph')
     + '), and the line shows only in the hours that reach the warn level.</p>';
 /**
  * The Alerts tab's cards: About alerts (the intro behind its '?', Double flick to dismiss on a
