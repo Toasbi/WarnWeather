@@ -21,6 +21,7 @@ const schema = require('../../../src/pkjs/page/settings/schema.js');
 const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
+const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { TEST_APP_PRESET, standInPage } = require('../../helpers/app-presets.js');
@@ -32,6 +33,8 @@ const envOf = (watch) => Object.assign(platform.computeEnv({ platform: watch }),
 const EMERY = envOf('emery');
 const BASALT = envOf('basalt');
 const APLITE = envOf('aplite');
+// Each status slot's Countdown date (status-line-catalog.js countdownKey).
+const COUNTDOWN_DATES = catalog.everySlotKey().map(catalog.countdownKey);
 
 /** @param {Object} env A watch's env. @param {Object} [over] Stored settings. @returns {Object} The page's settings. */
 function stateOf(env, over) {
@@ -54,7 +57,22 @@ test('a preset holds the look: the screens, graphs, status bars, Daily summary, 
   ['provider', 'temperatureUnits', 'fetchIntervalMin', 'location', 'owmApiKey', 'rainbowApiKey', 'holidayCountry',
     'holidayRegion', 'vibe', 'radarEnabled', 'radarProvider', 'warningsAck', 'featureTipsAck', 'onboardingDone',
     'configTheme', 'threshGustWarn', 'alertGustDisplay', 'batteryLowLevel', privateSettings.PRESETS_KEY]
+    .concat(COUNTDOWN_DATES)
     .forEach((k) => assert.equal(keys.indexOf(k), -1, k + ' is not the look'));
+});
+
+test('Import keeps no countdown date of a text, and Apply leaves the user\'s own: the day of the user\'s event', () => {
+  // A preset saved before the dates left the look holds them.
+  const text = presets.toText({ name: 'Older', watch: 'emery', version: '3.7.0', build: 'dev', values: {
+    theme: 'light', statusTopLeft: 'countdown', statusTopLeftCountdown: '2027-05-01',
+    statusForecastMidCountdown: '2027-06-01' } });
+  assert.deepEqual(PP.fromText(schema, text, EMERY).preset.values, { theme: 'light', statusTopLeft: 'countdown' });
+  const stored = engine.serialize(schema, stateOf(EMERY, { statusTopLeftCountdown: '2026-12-24' }), EMERY);
+  const plan = PP.applyPlan(schema, stored, presets.fromText(text).preset, EMERY);
+  assert.equal(plan.next.statusTopLeft, 'countdown', 'the slot is the look');
+  assert.equal(plan.next.statusTopLeftCountdown, '2026-12-24', 'its day is the user\'s');
+  assert.equal(plan.next.statusForecastMidCountdown, stored.statusForecastMidCountdown);
+  assert.equal(plan.next.theme, 'light');
 });
 
 test('no watch\'s preset holds a private setting, a page-only row, or a setting the schema doesn\'t have', () => {
@@ -354,6 +372,33 @@ test('Save as preset keeps the page\'s look under a name, and Save hands the lis
   assert.equal(blob.presets[2].version, '3.6.0');
   assert.equal(blob.presets[2].values.theme, 'light');
   assert.equal(JSON.stringify(blob.presets).indexOf('OWM_SECRET'), -1, 'no API key in a preset');
+});
+
+test('a preset saved on settings saved on an earlier day holds no countdown date', async (t) => {
+  // Each slot's Countdown date starts on the day the page opens (its default), and a Save stores
+  // it: settings saved on an earlier day hold that day in every slot.
+  const fresh = await page(t, { userData: { presets: [] } }).save();
+  COUNTDOWN_DATES.forEach((k) => assert.match(String(fresh[k]), /^\d{4}-\d{2}-\d{2}$/, k + ' is stored'));
+  const earlier = Object.assign({}, fresh);
+  COUNTDOWN_DATES.forEach((k) => { earlier[k] = '2026-01-01'; });
+  const h = page(t, { cfg: earlier, userData: { presets: [] } });
+  h.tapAction('presetSave');
+  h.tapAction('presetNameOk');
+  const blob = await h.save();
+  assert.equal(blob.presets.length, 1);
+  assert.deepEqual(Object.keys(blob.presets[0].values).filter((k) => COUNTDOWN_DATES.indexOf(k) !== -1), [],
+    'no slot\'s date: it is the day of the user\'s own event');
+  assert.equal(blob.statusTopLeftCountdown, '2026-01-01', 'the settings keep theirs');
+});
+
+test('Apply of a preset that holds countdown dates leaves the user\'s own', async (t) => {
+  const older = { name: 'Older', watch: 'emery', version: '3.7.0', build: 'dev',
+    values: { theme: 'light', statusTopLeftCountdown: '2027-05-01' } };
+  const h = page(t, { cfg: { provider: 'dwd', statusTopLeftCountdown: '2026-12-24' }, userData: { presets: [older] } });
+  h.tapAction('presetApply', 0);
+  assert.equal(h.S.theme, 'light');
+  assert.equal(h.S.statusTopLeftCountdown, '2026-12-24');
+  assert.equal((await h.save()).statusTopLeftCountdown, '2026-12-24');
 });
 
 test('a Save that didn\'t touch the list hands the phone none, so the stored list stays', async (t) => {

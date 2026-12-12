@@ -206,11 +206,12 @@ and adds from text: the Watchface tab's Presets card
 Graphs tabs and of the bars' On demand items that are off their default (`presets-page.js`
 lookKeys, the one place that says which), and never a private setting
 (`src/pkjs/settings/domain/private-settings.js`: the API keys, the location, the user's own words,
-another app's data). Apply sets what it holds, puts the look it left out back to its default and
-leaves the rest of the page; a watch other than the one it was saved on takes only the settings
-both have. The phone keeps the presets apart from the settings (`settingsPresets`,
-`src/pkjs/settings/adapter/presets-store.js`), so they never reach the watch, the Clay bundle, the
-logs or telemetry. `scripts/load-preset.js` loads a preset's text for a developer (DEV.md).
+another app's data) or a slot's countdown date, the day of the user's own event. Apply sets what it
+holds, puts the look it left out back to its default and leaves the rest of the page; a watch other
+than the one it was saved on takes only the settings both have. The phone keeps the presets apart
+from the settings (`settingsPresets`, `src/pkjs/settings/adapter/presets-store.js`), so they never
+reach the watch, the Clay bundle, the logs or telemetry. `scripts/load-preset.js` loads a preset's
+text for a developer (DEV.md).
 _Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset); export, for its text
 (the card's Copy).
 

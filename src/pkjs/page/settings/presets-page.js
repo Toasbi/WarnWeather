@@ -16,7 +16,9 @@
 //    plugins' Updates, each countdown's text card, the presets themselves);
 //  - what isn't the look (NOT_LOOK): the warnings' and tips' answers, which ride a Save once;
 //    the holidays' Country and Region, which say where the user lives; Vibrate on bluetooth
-//    disconnect; and the radar's source (radarEnabled, radarProvider), a data source;
+//    disconnect; the radar's source (radarEnabled, radarProvider), a data source; and each
+//    slot's Countdown date, which says when the user's own event is, as a countdown's text
+//    card does (the owner, 12 Dec): Import keeps none of a text's, and Apply leaves the user's;
 //  - every page-only row (uiOnly) and text.
 // The rest of the page (units, data sources, location, alerts that aren't a bar's) never changes
 // with a preset. A watch has a setting when the rows that show it can show on it
@@ -56,6 +58,7 @@
     var presets = node ? require('../../settings/domain/presets.js') : window.Presets;
     var appPresets = node ? require('../../settings/domain/app-presets.js') : window.AppPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
+    var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
     var walk = node ? require('../../config-ui/lib/schema-walk.js') : PConf.schemaWalk;
     var showWhen = node ? require('../../config-ui/lib/show-when.js') : PConf.showWhen;
     var platform = node ? require('../../config-ui/lib/platform.js') : PConf.platform;
@@ -70,10 +73,11 @@
     var LOOK_SHEETS = ['odLists'];
     /**
      * Settings on those tabs that aren't the look (the header): answers that ride one Save, where
-     * the user lives, a buzz, and the radar's data source.
+     * the user lives, a buzz, the radar's data source, and each slot's countdown date (the day of
+     * the user's own event; status-line-catalog.js countdownKey).
      */
     var NOT_LOOK = ['warningsAck', 'featureTipsAck', 'holidayCountry', 'holidayRegion', 'vibe',
-        'radarEnabled', 'radarProvider'];
+        'radarEnabled', 'radarProvider'].concat(catalog.everySlotKey().map(catalog.countdownKey));
     /**
      * Settings every watch has, whatever rows show them: the layout, which only aplite's Layout
      * card shows, but every watch's screens are built from (view-cycle.js resolveViewCycle).
