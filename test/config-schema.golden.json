@@ -382,6 +382,10 @@
               },
               {
                 "type": "hidden",
+                "messageKey": "viewDailyStack0"
+              },
+              {
+                "type": "hidden",
                 "messageKey": "viewName0",
                 "defaultValue": ""
               },
@@ -476,6 +480,10 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyBold1"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyStack1"
               },
               {
                 "type": "hidden",
@@ -578,6 +586,10 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyBold2"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "viewDailyStack2"
               },
               {
                 "type": "hidden",
@@ -687,6 +699,30 @@
                 "onChange": "dailyPicked",
                 "onChangeArgs": {
                   "key": "bold"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "dailyEditStack",
+                "uiOnly": true,
+                "label": "Stack high and low",
+                "defaultValue": false,
+                "hint": "Shows each day's high above its low instead of <b>21|14</b>.",
+                "disabledWhen": {
+                  "when": "dailyNoRoom",
+                  "args": {
+                    "key": "stack"
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "dailyNoRoomHint",
+                  "args": {
+                    "key": "stack"
+                  }
+                },
+                "onChange": "dailyPicked",
+                "onChangeArgs": {
+                  "key": "stack"
                 }
               }
             ]

@@ -4,8 +4,9 @@
 // look the settings page counts and when the numbers are bold, each day's icon a box smaller where
 // it doesn't fit beside its numbers (17, 15, 13 px, that day alone), the fit's fallback (the icon
 // beside its high over its low, then without the icons, then each high over its low in the
-// weekday's row), 3 days bold beside each high over its low every day, and that it never draws the
-// band taller than the counted look, the band's gap around the '|' (never at the cost of an icon's
+// weekday's row), 3 days bold beside each high over its low every day, Stack high and low's high
+// over its low in every look the fit takes, and that it never draws the band taller than the
+// counted look, the band's gap around the '|' (never at the cost of an icon's
 // box), each day's parts across, a high over its low by their digits with a minus hanging left of
 // them (never out of the column or into the icon), the days before today, the setting's word, how
 // the band meets a forecast graph, and which of the two names the days beside a days graph of as
@@ -70,6 +71,15 @@ static void test_height(void) {
     CHECK(daily_summary_h(5 | DAILY_LOOK_NO_WD) == 18, "5 days, no icons, Weekdays off");
     CHECK(daily_summary_h(5 | icons | DAILY_LOOK_SMALL) == 53, "15 px icons");
     CHECK(daily_summary_h(5 | icons | DAILY_LOOK_STACKED) == 72, "stacked");
+    // Stack high and low, the setting's STACKED (THE ROWS): at 5 days under the icon 72 px with the
+    // weekdays and 55 without; without the icons 52 and 35, at 3 days too; Bold values adds nothing.
+    CHECK(daily_summary_h(5 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_NO_WD) == 55, "stacked, Weekdays off");
+    CHECK(daily_summary_h(5 | DAILY_LOOK_STACKED) == 52 && daily_summary_h(3 | DAILY_LOOK_STACKED) == 52,
+          "stacked without the icons");
+    CHECK(daily_summary_h(5 | DAILY_LOOK_STACKED | DAILY_LOOK_NO_WD) == 35
+          && daily_summary_h(3 | DAILY_LOOK_STACKED | DAILY_LOOK_NO_WD) == 35, "stacked, neither");
+    CHECK(daily_summary_h(5 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_BOLD) == 72
+          && daily_summary_h(3 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_BOLD) == 52, "stacked, bold");
     // 3 days: the weekday over the icon beside the high|low (2 + 14 + 3 + 17 + 2).
     CHECK(daily_summary_h(3 | icons) == 38, "3 days: %d", daily_summary_h(3 | icons));
     CHECK(daily_summary_h(3 | icons | DAILY_LOOK_SMALL) == 36, "3 days, 15 px icons");
@@ -642,18 +652,21 @@ static uint8_t any(int max) {
 static void test_never_taller(void) {
     // Whatever the days measure, beside whatever graph, the watch draws the band no taller than
     // the look the settings page counted (view-cycle.js dailyLookOf, held to daily_wire_look by
-    // scripts/check-daily-summary-lockstep.js), with Bold values or without; the fitted look keeps
-    // no Bold, its gap leaves every day its column, its icon's box and its digits' alignment, 3 days
-    // bold with the icons draw each icon beside its high over its low, as tall as counted, every
-    // time, and no high over its low leaves its column or runs into its icon (THE DIGITS).
+    // scripts/check-daily-summary-lockstep.js), with Bold values or without, Stack high and low or
+    // without; the fitted look keeps no Bold, its gap leaves every day its column, its icon's box
+    // and its digits' alignment, 3 days bold with the icons draw each icon beside its high over its
+    // low, as tall as counted, every time, Stack high and low draws every high over its low, and no
+    // high over its low leaves its column or runs into its icon (THE DIGITS).
     int cases = 0;
     for (int d = 3; d <= 5; d += 2) {
         for (int icons = 0; icons <= 1; ++icons) {
             for (int wd = 0; wd <= 1; ++wd) {
-                for (int bold = 0; bold <= 1; ++bold) {
+                for (int bold = 0; bold <= 3; ++bold) {
+                    const bool stacked = bold > 1;
                     const uint32_t wire = (uint32_t)(1 | (d == 3 ? DAILY_WIRE_3DAYS : 0))
                                           | (icons ? 0 : DAILY_WIRE_ICONS_OFF)
-                                          | (wd ? 0 : DAILY_WIRE_WD_OFF) | (bold ? DAILY_WIRE_BOLD : 0);
+                                          | (wd ? 0 : DAILY_WIRE_WD_OFF) | ((bold & 1) ? DAILY_WIRE_BOLD : 0)
+                                          | (stacked ? DAILY_WIRE_STACKED : 0);
                     const DailyLook counted = daily_wire_look(wire, 0);
                     const int h = daily_summary_h(counted);
                     for (int join = DAILY_JOIN_NONE; join <= DAILY_JOIN_UNDER; ++join) {
@@ -690,11 +703,13 @@ static void test_never_taller(void) {
                                           "look %d: the gap costs day %d its digits' alignment", counted, i);
                                     check_digits(&w[i], drawn, i * col_w, col_w);
                                 }
-                                if (d == 3 && bold && icons) {
+                                if (d == 3 && (bold & 1) && icons) {
                                     CHECK((fit & DAILY_LOOK_ICONS) && (fit & DAILY_LOOK_STACKED)
                                           && daily_look_h(drawn) == h, "look %d: 3 days bold drawn as %d",
                                           counted, drawn);
                                 }
+                                CHECK(!stacked || (fit & DAILY_LOOK_STACKED),
+                                      "look %d: Stack high and low drawn as %d", counted, fit);
                                 ++cases;
                             }
                         }
@@ -703,7 +718,7 @@ static void test_never_taller(void) {
             }
         }
     }
-    CHECK(cases == 2 * 2 * 2 * 2 * 3 * 6 * 400, "every case: %d", cases);
+    CHECK(cases == 2 * 2 * 2 * 4 * 3 * 6 * 400, "every case: %d", cases);
 }
 
 static void test_x(void) {
@@ -792,9 +807,67 @@ static void test_wire(void) {
     CHECK(daily_wire_look(wire | (DAILY_WIRE_BOLD << 2), 2)
           == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_BOLD)
           && daily_wire_look(wire | (DAILY_WIRE_BOLD << 2), 0) == (5 | DAILY_LOOK_ICONS), "screen 2 bold");
-    CHECK(DAILY_WIRE_MASK == 0x3FEFFF, "22 bits, bit 12 aside");
-    CHECK((DAILY_LOOK_SET & (DAILY_LOOK_SMALL | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE | DAILY_LOOK_GAP)) == 0
-          && (DAILY_LOOK_SET & DAILY_LOOK_BOLD) && (DAILY_LOOK_SET & DAILY_LOOK_NO_WD), "what the setting sets");
+    // Each screen's Stack high and low on its own bit, 22 + i, after the screens' Bold values.
+    CHECK(daily_wire_look(wire | DAILY_WIRE_STACKED, 0) == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED)
+          && daily_wire_look(wire | DAILY_WIRE_STACKED, 2) == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD),
+          "screen 0 stacked");
+    CHECK(daily_wire_look(wire | (DAILY_WIRE_STACKED << 2), 2)
+          == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED)
+          && daily_wire_look(wire | (DAILY_WIRE_STACKED << 2), 0) == (5 | DAILY_LOOK_ICONS), "screen 2 stacked");
+    CHECK(daily_wire_look(DAILY_WIRE_STACKED << 1, 1) == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED)
+          && daily_wire_look(DAILY_WIRE_STACKED << 1, 0) == (5 | DAILY_LOOK_ICONS), "screen 1 stacked");
+    CHECK((DAILY_WIRE_BOLD << 3) == DAILY_WIRE_STACKED, "right after the Bold values' bits");
+    CHECK(DAILY_WIRE_MASK == 0x1FFEFFF, "25 bits, bit 12 aside");
+    CHECK(DAILY_WIRE_MASK == (0xFFFu | 0x7u * DAILY_WIRE_ICONS_OFF | 0x7u * DAILY_WIRE_WD_OFF
+                              | 0x7u * DAILY_WIRE_BOLD | 0x7u * DAILY_WIRE_STACKED),
+          "the screens' 4 bits each and their four 3-bit fields, nothing else");
+    CHECK((DAILY_LOOK_SET & (DAILY_LOOK_SMALL | DAILY_LOOK_BESIDE | DAILY_LOOK_GAP)) == 0
+          && (DAILY_LOOK_SET & DAILY_LOOK_BOLD) && (DAILY_LOOK_SET & DAILY_LOOK_NO_WD)
+          && (DAILY_LOOK_SET & DAILY_LOOK_STACKED), "what the setting sets");
+}
+
+static void test_stack(void) {
+    // Stack high and low (the owner, 11 Dec: "can we add an option to stack the high low number
+    // instead?!"). 5 days: the weekday, the icon under it, the high under that and the low under
+    // the high, each centred in the column, no '|' and no gap, in Gothic 24: 72 px.
+    const DailyLook stack5 = 5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED;
+    const DailyWidths warm = { 36, 18, 3, 18, 17, 15, 13, 0, 0 };   // 45|37
+    DailyWidths days[5] = { warm, warm, warm, warm, warm };
+    CHECK(daily_summary_fit(stack5, days, 5, 40) == stack5, "5 days stacked: %d",
+          daily_summary_fit(stack5, days, 5, 40));
+    const DailyRows r = daily_summary_rows(stack5);
+    CHECK(r.wd == 2 && r.icon == 19 && r.hi == 39 && r.lo == 56 && r.lo + 14 + DAILY_PAD == 72,
+          "5 days stacked: rows %d %d %d %d", r.wd, r.icon, r.hi, r.lo);
+    const DailyX x = daily_summary_x(&warm, stack5, 40, 40);
+    CHECK(x.bar == -1 && x.icon == 52 && x.hi == 51 && x.lo == 51 && x.icon_px == 17,
+          "5 days stacked: across %d %d %d %d", x.icon, x.icon_px, x.hi, x.lo);
+    // Its one-line look draws the same days on one line, 55 px: Stack high and low alone stacks them.
+    CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS, days, 5, 40) == (5 | DAILY_LOOK_ICONS), "5 days, one line");
+    // Bold values: the same rows.
+    CHECK(daily_summary_fit(stack5 | DAILY_LOOK_BOLD, days, 5, 40) == stack5, "5 days stacked, bold");
+    // Numbers past the column under the icon (40 px of 39): every look it falls back to still
+    // stacks them; none fits, so the last no taller, without the icons.
+    const DailyWidths huge = { 36, 40, 3, 9, 17, 15, 13, 0, 0 };
+    days[2] = huge;
+    CHECK(daily_summary_fit(stack5, days, 5, 40) == (5 | DAILY_LOOK_STACKED), "past the column: %d",
+          daily_summary_fit(stack5, days, 5, 40));
+    // Weekdays off: the icon over its high over its low, 55 px.
+    days[2] = warm;
+    CHECK(daily_summary_fit(stack5 | DAILY_LOOK_NO_WD, days, 5, 40) == (stack5 | DAILY_LOOK_NO_WD)
+          && daily_summary_h(stack5 | DAILY_LOOK_NO_WD) == 55, "5 days stacked, Weekdays off");
+    // 3 days: the icon beside its high over its low, as Bold values draws it: 52 px, no gap.
+    const DailyLook stack3 = 3 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED;
+    DailyWidths three[3] = { warm, warm, warm };
+    CHECK(daily_summary_fit(stack3, three, 3, 66) == stack3 && daily_summary_h(stack3) == 52, "3 days stacked");
+    CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS, three, 3, 66) != stack3, "3 days, one line");
+    // A day too wide beside even its 13 px icon (20 + 4 + 42 = 66 of 65): the icons go, every high
+    // still over its low, where its one line would fit (42|9, 54 px).
+    const DailyWidths wide = { 36, 42, 3, 9, 26, 23, 20, 0, 0 };
+    DailyWidths wide3[3] = { warm, wide, warm };
+    CHECK(daily_summary_fit(stack3, wide3, 3, 66) == (3 | DAILY_LOOK_STACKED), "3 days stacked, the icons gone: %d",
+          daily_summary_fit(stack3, wide3, 3, 66));
+    // Beside a short forecast graph, the 15 px icons: 70 px.
+    CHECK(daily_summary_h(daily_summary_plot_look(stack5, 30, false)) == 70, "beside a short graph");
 }
 
 static void test_join(void) {
@@ -875,10 +948,11 @@ static void test_weekdays_once(void) {
     for (int d = 3; d <= 5; d += 2) {
         for (int icons = 0; icons <= 1; ++icons) {
             for (int wd = 0; wd <= 1; ++wd) {
-                for (int bold = 0; bold <= 1; ++bold) {
+                for (int bold = 0; bold <= 3; ++bold) {
                     const uint32_t wire = (uint32_t)(1 | (d == 3 ? DAILY_WIRE_3DAYS : 0))
                                           | (icons ? 0 : DAILY_WIRE_ICONS_OFF)
-                                          | (wd ? 0 : DAILY_WIRE_WD_OFF) | (bold ? DAILY_WIRE_BOLD : 0);
+                                          | (wd ? 0 : DAILY_WIRE_WD_OFF) | ((bold & 1) ? DAILY_WIRE_BOLD : 0)
+                                          | (bold > 1 ? DAILY_WIRE_STACKED : 0);
                     const DailyLook set = daily_wire_look(wire, 0);
                     const int col_w = daily_summary_col_w(d, 200, d);
                     for (int join = DAILY_JOIN_OVER; join <= DAILY_JOIN_UNDER; ++join) {
@@ -910,7 +984,7 @@ static void test_weekdays_once(void) {
             }
         }
     }
-    CHECK(cases == 2 * 2 * 2 * 2 * 2 * 400, "every case: %d", cases);
+    CHECK(cases == 2 * 2 * 2 * 4 * 2 * 400, "every case: %d", cases);
     CHECK(dropped > 0, "no fit dropped the band's weekdays: the graph's own went untested");
 }
 
@@ -928,6 +1002,7 @@ int main(void) {
     test_x();
     test_past();
     test_wire();
+    test_stack();
     test_join();
     test_weekdays_once();
     if (s_failures) {

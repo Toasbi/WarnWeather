@@ -151,7 +151,8 @@ static ViewSpec unpack_slot_spec(uint8_t slot) {
 #if defined(PBL_PLATFORM_EMERY)
     // emery: Daily summary's place and look on this screen (CLAY_DAILY_SUMMARY, daily_summary.h
     // THE SETTING), fixed on the configured view before the folds below drop a band, at the
-    // height the settings page counted: its days, Weather icons, Weekdays and Bold values.
+    // height the settings page counted: its days, Weather icons, Weekdays, Bold values and Stack
+    // high and low.
     const uint32_t daily = config_get()->daily_summary;
     view_spec_place_daily(&spec, daily_wire_place(daily, slot), daily_wire_look(daily, slot));
 #endif

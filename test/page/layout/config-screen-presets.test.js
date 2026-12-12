@@ -185,6 +185,24 @@ test('a move with nowhere to go changes nothing', () => {
   assert.equal(JSON.stringify(S), kept);
 });
 
+test('Daily summary\'s values move with their screen: its days, Weather icons, Weekdays, Bold values and Stack high '
+  + 'and low', () => {
+  const KEYS = ['viewDaily', 'viewDailyDays', 'viewDailyIcons', 'viewDailyWeekdays', 'viewDailyBold', 'viewDailyStack'];
+  const daily = (S, i) => KEYS.map((k) => S[k + i]);
+  const stacked = [b('strip'), b('clock'), b('daily', { days: '3', icons: true, wd: false, bold: true, stack: true }),
+    b('fc', { size: 'fill' })];
+  const S = withScreens(EMERY, [M.screensOf(fresh(EMERY), EMERY)[0], HEALTH, stacked]);
+  const own = daily(S, 2), passed = daily(S, 1);
+  assert.deepEqual(own.slice(1), ['3', true, false, true, true], 'premise: the third screen\'s own values');
+  assert.notEqual(passed[5], true, 'premise: the second screen\'s not stacked');
+  assert.equal(SP.moveScreen(S, 2, 1, EMERY), '');
+  assert.deepEqual(daily(S, 1), own, 'a place up, its values with it');
+  assert.deepEqual(daily(S, 2), passed, 'and the screen it passed a place down, with its own');
+  assert.equal(SP.moveScreen(S, 1, 2, EMERY), '');
+  assert.equal(SP.deleteScreen(S, 1, EMERY), true);
+  assert.deepEqual(daily(S, 1), own, 'the screen before it deleted: up a place');
+});
+
 test('a delete and an insert carry the names with their screens', () => {
   const S = withScreens(BASALT, [M.screensOf(fresh(BASALT), BASALT)[0], HEALTH, RADAR],
     { viewName1: 'Steps', viewName2: 'Rain' });
@@ -407,8 +425,8 @@ test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its 
     b('fc', { size: 'fill' })]);
   // Daily summary above the clock (in the calendar's seat), over the graph (the Forecast bar at the
   // bottom: the owner's 5-day cards) or under it (the owner's 3-day cards); bold with 3 days, its
-  // icons and weekdays on.
-  const daily = (days) => b('daily', { days, icons: true, wd: true, bold: days === '3' });
+  // icons and weekdays on, its highs and lows side by side (Stack high and low off).
+  const daily = (days) => b('daily', { days, icons: true, wd: true, bold: days === '3', stack: false });
   assert.deepEqual(P.screenOf(P.byId('dayTop'), CAL.full), [b('strip'), daily('5'), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
   assert.deepEqual(P.screenOf(P.byId('days3Under'), ''), [b('strip'), b('clock'), b('fcbar'), b('fc', { size: 'fill' }), daily('3')]);
   assert.deepEqual(P.screenOf(P.byId('days3Top'), ''), [b('strip'), daily('3'), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
@@ -660,11 +678,12 @@ test('no card stores High and low On axis with Grid line values on the left: the
 test('adding a card with a graph of its own: its template graph stored with its values, named after its length', () => {
   const S = fresh(EMERY);
   assert.equal(SP.addChosen(S, EMERY, 'days5Over', ''), 1);
-  assert.deepEqual(M.screensOf(S, EMERY)[1], [b('strip'), b('clock'), b('daily', { days: '5', icons: true, wd: true, bold: false }),
+  assert.deepEqual(M.screensOf(S, EMERY)[1], [b('strip'), b('clock'),
+    b('daily', { days: '5', icons: true, wd: true, bold: false, stack: false }),
     b('fc', { size: 'fill', style: 't1', len: '120', ...SHOWN_5 }), b('fcbar')], 'Daily summary over the graph, the Forecast bar at the bottom');
   assert.equal(S.viewName1, '5-day forecast');
-  assert.deepEqual([S.viewDailyDays1, S.viewDailyIcons1, S.viewDailyWeekdays1, S.viewDailyBold1], ['5', true, true, false],
-    'Daily summary\'s own values for the screen');
+  assert.deepEqual([S.viewDailyDays1, S.viewDailyIcons1, S.viewDailyWeekdays1, S.viewDailyBold1, S.viewDailyStack1],
+    ['5', true, true, false, false], 'Daily summary\'s own values for the screen');
   const graph = GS.settingsFor(GSP.normalize(S), GS.MAX_STYLES);
   assert.deepEqual([graph.forecastHours, graph.rainBarColor], ['120', 'white']);
   assert.deepEqual(GD.ofScreen(S, 1), SHOWN_5, 'the display the screen\'s own (docs/adr/0017)');
@@ -768,7 +787,7 @@ test('Daily summary with its Weekdays off, or its Bold values off (the owner\'s,
     assert.equal(M.fits(c.list, 0, 'emery'), true, id + ' fits as the Default too');
   });
   assert.deepEqual(P.dailyListOf('under', '3', { wd: false }).find((x) => x.k === 'daily'),
-    b('daily', { days: '3', icons: true, wd: false, bold: true }), 'Daily summary\'s values over its days\'');
+    b('daily', { days: '3', icons: true, wd: false, bold: true, stack: false }), 'Daily summary\'s values over its days\'');
   // As the pictures draw them: with its Weekdays, the band names the days and the graph beside it
   // keeps its ticks alone; with them off, neither names them (the owner's, 11 Dec: "When weekdays are
   // disabled and it's sitting above/below the graph, then the weekdays of the graph should not be

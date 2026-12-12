@@ -1077,6 +1077,25 @@ test('dailySummaryH: the heights ADR 0015 names, in Gothic 24', () => {
   assert.equal(vc.dailyLook({}), 5 | icons, 'the default look: 5 days with icons and weekdays');
 });
 
+test('Stack high and low: a screen\'s own, on only when stored true, counted and written back with its look', () => {
+  const icons = vc.DAILY_LOOK_ICONS, stacked = vc.DAILY_LOOK_STACKED;
+  assert.equal(vc.dailyStackOf({}, 0), false, 'off on a new install');
+  assert.equal(vc.dailyStackOf(null, 0), false);
+  assert.equal(vc.dailyStackOf({ viewDailyStack2: true }, 2), true);
+  assert.equal(vc.dailyLookOf({ viewDailyStack0: true }, 0), 5 | icons | stacked);
+  assert.equal(vc.dailyLookOf({ viewDailyStack0: true }, 1), 5 | icons, 'each screen its own');
+  assert.equal(vc.dailyLookOf({ viewDailyStack1: true, viewDailyDays1: '3', viewDailyWeekdays1: false }, 1),
+    3 | icons | stacked | vc.DAILY_LOOK_NO_WD);
+  // The heights a stacked screen counts: 72 px at 5 days with the icons and the weekdays.
+  assert.deepEqual([5 | icons | stacked, 5 | icons | stacked | vc.DAILY_LOOK_NO_WD, 3 | icons | stacked, 5 | stacked]
+    .map(vc.dailySummaryH), [72, 55, 52, 52]);
+  // specToKeys writes it back with the screen's other Daily summary keys.
+  const S = { layoutPreset: 'custom', viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast', viewDaily0: '1',
+    viewTop1: 'none', viewBody1: 'forecast', viewDaily1: '0', viewDailyStack1: true };
+  const keys = vc.specToKeys(vc.buildCustomCycle(S, null, { platform: 'emery', graphStyles: true }));
+  assert.deepEqual([keys.viewDailyStack0, keys.viewDailyStack1], [false, true]);
+});
+
 test('Daily summary in the fit check: a band at its height, flush over the graph, its gap under it, emery only', () => {
   const s = vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 1, 13);
   const seats = vc.stackSeats(s, 1).seats.map((seat) => seat.band + seat.pitch);

@@ -656,17 +656,18 @@ test('Clay settings message keeps its recorded size (and headroom)', () => {
   assert.ok(inbox - size >= 10, `headroom ${inbox - size} B is below the 10 B floor`);
 });
 
-// The graph styles' records (CLAY_GRAPH_STYLE_1..3_UINT8, 3.0.0) ride a known emery's Clay
-// bundle alone, measured against its own 1536 B inbox: three empty tuples (3 x 7 B) while the
-// first style alone is shown, which clear the watch's records, and at their heaviest three
-// records of 7 B header + 42 B (HEAVIEST_STYLES). Beside them bars 4 to 6's On demand cells
-// (CLAY_OD_EXTRA_UINT8: 7 B header + 11 B, one per item), sent on every known emery. The grid
-// byte (ADR 0013) grew each record by 1 B: 683 B -> 686 B. CLAY_DAILY_SUMMARY (ADR 0015: 7 B
-// header + 4 B int), sent on every known emery: 686 B -> 697 B. Each screen's Weather icons and
-// Weekdays ride bits 13 to 18 of the same int: 0 B more. A lone first style with grid lines sends
-// one record (49 B) where it sent an empty tuple (7 B): lighter than three. Since the Forecast
-// length is each screen's (docs/adr/0016) a record is a graph at a length, so one graph on three
-// screens at three lengths sends three records too: the same three slots, never a fourth.
+// The graph styles' records (CLAY_GRAPH_STYLE_1..3_UINT8, 3.0.0) ride a known emery's Clay bundle
+// alone, measured against its own 1536 B inbox: three empty tuples (3 x 7 B) while the first style
+// alone is shown, which clear the watch's records, and at their heaviest three records of 7 B
+// header + 42 B (HEAVIEST_STYLES). Beside them bars 4 to 6's On demand cells (CLAY_OD_EXTRA_UINT8:
+// 7 B header + 11 B, one per item), sent on every known emery. The grid byte (ADR 0013) grew each
+// record by 1 B: 683 B -> 686 B. CLAY_DAILY_SUMMARY (ADR 0015: 7 B header + 4 B int), sent on every
+// known emery: 686 B -> 697 B. Each screen's Weather icons and Weekdays ride bits 13 to 18 of the
+// same int, its Bold values bits 19 to 21 and its Stack high and low bits 22 to 24 (0x1FFEFFF at
+// most, a positive int32): 0 B more. A lone first style with grid lines sends one record (49 B)
+// where it sent an empty tuple (7 B): lighter than three. Since the Forecast length is each
+// screen's (docs/adr/0016) a record is a graph at a length, so one graph on three screens at three
+// lengths sends three records too: the same three slots, never a fourth.
 test('the graph styles\' records ride emery\'s Clay bundle, at most 697 B of its 1536 B', () => {
   const inbox = readInboxSize('emery');
   const plain = buildHeaviestClayMessage({ platform: 'emery' });

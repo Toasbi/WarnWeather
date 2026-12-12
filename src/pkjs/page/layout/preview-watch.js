@@ -746,7 +746,7 @@
      * gap with it), and whether the days graph it joins keeps its ticks alone (daily-summary-look.js
      * ticksOnly, from the screen's look and the fitted one, as main_window.c reads it).
      * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons,
-     *     weekdays and Bold values).
+     *     weekdays, Bold values and Stack high and low, each high over its low).
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {Object} graphS The settings the view's forecast graph draws (its graph style's at the
      *     screen's Forecast length: graph-styles-page.js screenSettings, docs/adr/0016).

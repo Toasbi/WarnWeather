@@ -635,6 +635,55 @@ function bandTexts(svg) {
     x: Number(/x="(-?\d+)"/.exec(t)[1]), s: />([^<]*)</.exec(t)[1] }));
 }
 
+test('Daily summary with Stack high and low: each day\'s high over its low, under its icon at 5 days and beside it at 3, where the watch draws them', () => {
+  const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
+  const ICONS = DSL.LOOK.ICONS, STACKED = DSL.LOOK.STACKED;
+  const of = (over) => {
+    const s = dailyScreen('0', over);
+    return pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
+  };
+  assert.equal(of({}).look & STACKED, 0, 'off: the high|low on one line');
+  // 5 days: the weekday, the icon under it, the high under that and the low under the high, each
+  // centred in its column, no '|': 72 px, in Gothic 24 (regular: the screen's Bold values off).
+  const dp = of({ viewDailyStack0: true, statusBoldAll: false });
+  assert.equal(dp.look, 5 | ICONS | STACKED, 'every day stacked, no gap');
+  assert.equal(DSL.height(dp.look), 72);
+  assert.equal(dp.bold, false);
+  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 72 }, CX);
+  assert.equal(bandTexts(band).filter((t) => t.s === '|').length, 0, 'no \'|\'');
+  const rows = DSL.rows(dp.look);
+  assert.deepEqual(rows, { wd: 2, icon: 19, hi: 39, lo: 56 });
+  const yOf = (str, xx) => {
+    const m = new RegExp('<text x="' + xx + '" y="(\\d+)"[^>]*>' + str + '</text>').exec(band);
+    return m ? Number(m[1]) : null;
+  };
+  dp.shown.forEach((d, col) => {
+    const x = DSL.x(d.w, dp.look, col * 40, 40);
+    const wd = yOf(d.t.wd, x.wd), hi = yOf(d.t.hi, x.hi), lo = yOf(d.t.lo, x.lo);
+    assert.ok(wd !== null && hi !== null && lo !== null, 'day ' + col + ': its weekday, high and low where the rule puts them');
+    assert.equal(hi - wd, rows.hi - rows.wd, 'day ' + col + ': the high under the icon');
+    assert.equal(lo - hi, rows.lo - rows.hi, 'day ' + col + ': the low a line under the high');
+    assert.equal(x.iconPx, 17, 'day ' + col + ': the look\'s 17 px icon');
+    assert.ok(band.indexOf('translate(' + x.icon + ' ' + (30 + rows.icon + Math.trunc((17 - d.big.rows.length) / 2))
+      + ')" fill="#FFFFFF" d="' + PixelIcon.path(d.big) + '"') !== -1, 'day ' + col + ': its icon over its numbers');
+  });
+  // Bold values: the same rows, in Gothic 24 Bold.
+  const bold = of({ viewDailyStack0: true, viewDailyBold0: true });
+  assert.equal(bold.look, 5 | ICONS | STACKED);
+  assert.equal(bold.bold, true);
+  const boldBand = pw.dailyBand(bold, { x: 0, y: 30, w: 200, h: 72 }, CX);
+  assert.ok(/font-weight="bold"/.test(boldBand) || /font-weight="700"/.test(boldBand), 'bold');
+  // Weekdays off: 55 px. 3 days: the icon beside its high over its low, 52 px; without the
+  // icons, the weekday over the high over the low.
+  assert.equal(DSL.height(of({ viewDailyStack0: true, viewDailyWeekdays0: false }).look), 55);
+  const three = of({ viewDailyStack0: true, viewDailyDays0: '3' });
+  assert.equal(three.look, 3 | ICONS | STACKED);
+  assert.equal(DSL.height(three.look), 52);
+  const x3 = DSL.x(three.shown[0].w, three.look, 0, 66);
+  assert.ok(x3.icon + three.shown[0].w.icon < x3.hi, 'the icon left of its numbers');
+  assert.equal(of({ viewDailyStack0: true, viewDailyIcons0: false }).look, 5 | STACKED);
+});
+
 test('Daily summary\'s high over its low by their digits, a minus hanging to their left, where the watch draws them (the owner, 11 Dec)', (t) => {
   const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
   const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');

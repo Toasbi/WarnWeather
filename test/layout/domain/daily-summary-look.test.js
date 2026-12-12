@@ -174,7 +174,7 @@ test('a day across its column: each part centred, the high|low one block, beside
   assert.equal(L.x(pc, 3, 0, 64).iconPx, 0, 'no icons');
 });
 
-test('the setting: 4 bits a screen, its place and its 3 days, and each screen\'s Weather icons off, Weekdays off and Bold values on', () => {
+test('the setting: 4 bits a screen, its place and its 3 days, and each screen\'s Weather icons off, Weekdays off, Bold values on and Stack high and low on', () => {
   const wire = 0x40A03;   // screen 0 at place 3, 5 days; screen 1 none; screen 2 at place 2, 3 days, Weekdays off
   assert.deepEqual([0, 1, 2].map((i) => L.wirePlace(wire, i)), [3, 0, 2]);
   assert.deepEqual([0, 1, 2].map((i) => L.wireLook(wire, i)), [5 | ICONS, 5 | ICONS, 3 | ICONS | L.LOOK.NO_WD]);
@@ -185,7 +185,39 @@ test('the setting: 4 bits a screen, its place and its 3 days, and each screen\'s
   assert.equal(L.wireLook(wire | L.WIRE.BOLD, 0), 5 | ICONS | L.LOOK.BOLD, 'screen 0\'s Bold values on');
   assert.equal(L.wireLook(wire | (L.WIRE.BOLD << 2), 2), 3 | ICONS | L.LOOK.NO_WD | L.LOOK.BOLD);
   assert.equal(L.wireLook(wire | (L.WIRE.BOLD << 2), 0), 5 | ICONS);
-  assert.equal(L.WIRE.MASK, 0x3FEFFF);
+  // Stack high and low: bit 22 + i, every high over its low.
+  assert.equal(L.wireLook(wire | L.WIRE.STACKED, 0), 5 | ICONS | L.LOOK.STACKED, 'screen 0\'s Stack high and low on');
+  assert.equal(L.wireLook(wire | L.WIRE.STACKED, 2), 3 | ICONS | L.LOOK.NO_WD, 'screen 2\'s off');
+  assert.equal(L.wireLook(wire | (L.WIRE.STACKED << 2), 2), 3 | ICONS | L.LOOK.NO_WD | L.LOOK.STACKED);
+  assert.equal(L.wireLook(L.WIRE.STACKED << 1, 1), 5 | ICONS | L.LOOK.STACKED, 'screen 1\'s');
+  assert.equal(L.WIRE.STACKED, L.WIRE.BOLD << 3, 'right after the Bold values\' bits');
+  assert.equal(L.WIRE.MASK, 0x1FFEFFF);
+  assert.equal(L.WIRE.MASK, 0xFFF | 7 * L.WIRE.ICONS_OFF | 7 * L.WIRE.WD_OFF | 7 * L.WIRE.BOLD | 7 * L.WIRE.STACKED,
+    'the screens\' 4 bits each and their four 3-bit fields, nothing else');
+  assert.equal(L.LOOK.SET & L.LOOK.STACKED, L.LOOK.STACKED, 'the setting sets it');
+});
+
+test('Stack high and low: each high over its low under the icon at 5 days, beside it at 3, kept by every look the fit takes', () => {
+  const S = L.LOOK.STACKED, NO_WD = L.LOOK.NO_WD;
+  // The heights a screen counts (daily_summary_h): 72 px at 5 days with the icons and the
+  // weekdays, 55 without the weekdays; 52 and 35 at 3 days, and without the icons.
+  assert.deepEqual([5 | ICONS | S, 5 | ICONS | S | NO_WD, 5 | S, 5 | S | NO_WD].map(L.height), [72, 55, 52, 35]);
+  assert.deepEqual([3 | ICONS | S, 3 | ICONS | S | NO_WD, 3 | S, 3 | S | NO_WD].map(L.height), [52, 35, 52, 35]);
+  assert.equal(L.height(5 | ICONS | S | L.LOOK.BOLD), 72, 'Bold values adds nothing');
+  // 5 days: the weekday, the icon, the high, the low, each centred in the 40 px column.
+  const warm = day({ hi: 18, bar: 3, lo: 18, icon: 17, iconSmall: 15, iconSmallest: 13 });   // 45|37
+  const days = [warm, warm, warm, warm, warm];
+  assert.equal(L.fit(5 | ICONS | S, days, 40), 5 | ICONS | S);
+  assert.deepEqual(L.rows(5 | ICONS | S), { wd: 2, icon: 19, hi: 39, lo: 56 });
+  const x = L.x(warm, 5 | ICONS | S, 40, 40);
+  assert.deepEqual([x.icon, x.iconPx, x.hi, x.bar, x.lo], [52, 17, 51, -1, 51]);
+  // 3 days: the icon beside its high over its low, no gap.
+  assert.equal(L.fit(3 | ICONS | S, [warm, warm, warm], 66), 3 | ICONS | S);
+  // A day too wide beside even its 13 px icon (20 + 4 + 42 = 66 of 65): the icons go, every high
+  // still over its low, where the one line (54 px) would fit.
+  const wide = day({ hi: 42, bar: 3, lo: 9, icon: 26, iconSmall: 23, iconSmallest: 20 });
+  assert.equal(L.fit(3 | ICONS | S, [warm, wide, warm], 66), 3 | S);
+  assert.equal(L.fit(3 | ICONS, [warm, wide, warm], 66) & S, 0, 'off: one line');
 });
 
 test('Bold values: each screen\'s own, at 3 days and at 5', () => {

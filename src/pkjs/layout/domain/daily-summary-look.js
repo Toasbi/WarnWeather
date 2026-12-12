@@ -22,18 +22,19 @@
         : window.DaysGraph;
 
     // daily_summary.h DAILY_LOOK_*: the setting's bits for a screen (the days, Weather icons, no
-    // weekdays, Bold values) and the watch's own (the 15 px icons beside a short forecast graph,
-    // every high over its low, no weekdays where the numbers don't fit, the icon beside its high
-    // over its low at 5 days, and the band's gap, 0 to GAP_MAX px at GAP_SHIFT).
-    var LOOK = { DAYS: 0x07, ICONS: 0x08, SET: 0x14F, SMALL: 0x10, STACKED: 0x20, NO_WD: 0x40, BESIDE: 0x80,
+    // weekdays, Bold values, and Stack high and low: every high over its low) and the watch's own
+    // (the 15 px icons beside a short forecast graph, every high over its low, no weekdays where the
+    // numbers don't fit, the icon beside its high over its low at 5 days, and the band's gap, 0 to
+    // GAP_MAX px at GAP_SHIFT).
+    var LOOK = { DAYS: 0x07, ICONS: 0x08, SET: 0x16F, SMALL: 0x10, STACKED: 0x20, NO_WD: 0x40, BESIDE: 0x80,
                  BOLD: 0x100, GAP: 0x600 };
     var GAP_SHIFT = 9;     // DAILY_LOOK_GAP_SHIFT
     var GAP_MAX = 2;       // DAILY_GAP_MAX: the band's gap either side of the '|' (THE GAP)
     // daily_summary.h DAILY_WIRE_*: CLAY_DAILY_SUMMARY, 4 bits a screen (its place, its 3 days),
-    // and screen 0's Weather icons off, Weekdays off and Bold values on, screen i's i bits left of
-    // them (THE SETTING).
+    // and screen 0's Weather icons off, Weekdays off, Bold values on and Stack high and low on,
+    // screen i's i bits left of them (THE SETTING).
     var WIRE = { BITS: 4, PLACE: 0x07, THREE_DAYS: 0x08, ICONS_OFF: 0x2000, WD_OFF: 0x10000, BOLD: 0x80000,
-                 MASK: 0x3FEFFF };
+                 STACKED: 0x400000, MASK: 0x1FFEFFF };
     // daily_summary.h DailyJoin: how the band meets a forecast graph beside it (view-cycle.js
     // dailyJoin).
     var JOIN = { NONE: 0, OVER: 1, UNDER: 2 };
@@ -419,7 +420,8 @@
      * icon a box or two smaller where it must (dayIconPx); else the first that fits and is no taller
      * of the icon beside its high over its low, the look without the icons, each high over its low
      * in the weekday's row (the weekdays dropped), and without the icons each high over its low.
-     * When none fits, the last of them no taller, without a gap. The fitted look keeps no BOLD.
+     * When none fits, the last of them no taller, without a gap. Its STACKED (Stack high and low)
+     * stays in every look it tries; the fitted look keeps no BOLD.
      * @param {number} look LOOK bits (its SMALL and gap dropped first).
      * @param {!Array<Object>} ws The days' widths. @param {number} cw The column's width.
      * @returns {number}
@@ -537,15 +539,17 @@
 
     /**
      * A screen's look in CLAY_DAILY_SUMMARY (daily_wire_look), the height the fit check counts
-     * (view-cycle.js dailyLookOf): its days, Weather icons, Weekdays and Bold values.
+     * (view-cycle.js dailyLookOf): its days, Weather icons, Weekdays, Bold values and Stack high and
+     * low (STACKED).
      * @param {number} wire CLAY_DAILY_SUMMARY. @param {number} i The screen, 0..2.
      * @returns {number}
      */
     function wireLook(wire, i) {
         var three = Boolean((wire >> (WIRE.BITS * i)) & WIRE.THREE_DAYS);
         var icons = !(wire & (WIRE.ICONS_OFF << i)), wd = !(wire & (WIRE.WD_OFF << i));
-        var heavy = Boolean(wire & (WIRE.BOLD << i));
-        return (three ? 3 : 5) | (icons ? LOOK.ICONS : 0) | (wd ? 0 : LOOK.NO_WD) | (heavy ? LOOK.BOLD : 0);
+        var heavy = Boolean(wire & (WIRE.BOLD << i)), stacked = Boolean(wire & (WIRE.STACKED << i));
+        return (three ? 3 : 5) | (icons ? LOOK.ICONS : 0) | (wd ? 0 : LOOK.NO_WD) | (heavy ? LOOK.BOLD : 0)
+            | (stacked ? LOOK.STACKED : 0);
     }
 
     /**
