@@ -149,9 +149,9 @@ test('the bar pictures print Today\'s high and low\'s high alone where the watch
   // at the most), so its high alone.
   const unit = Object.assign({}, S, { statusTopLeft: 'aqi', highLowSlotUnit: true, highLowSlotSeparatorSpaced: true });
   assert.deepEqual(labels(unit), { left: '42', mid: HI + '21°', right: 'P.cldy' });
-  // With no icon, the default, the thermometer's room holds the pair without its spaces and the
-  // low's unit.
-  assert.equal(labels(Object.assign({}, unit, { highLowSlotIcon: '' })).mid, HI + '21°|' + LO + '11');
+  // With no icon, the default, the thermometer's room holds the pair without its spaces, the low's
+  // unit kept beside the partly cloudy icon's 19 px.
+  assert.equal(labels(Object.assign({}, unit, { highLowSlotIcon: '' })).mid, HI + '21°|' + LO + '11°');
   // With room for it, the pair shows whole.
   assert.equal(labels(Object.assign({}, unit, { statusTopLeft: 'empty' })).mid, HI + '21° | ' + LO + '11°');
 });
@@ -172,15 +172,15 @@ test('the bar pictures print the widest of Today\'s high and low\'s steps the ro
   const pair = HI + '21° | ' + LO + '11°', tight = HI + '21°|' + LO + '11°', unitless = HI + '21°|' + LO + '11';
   assert.deepEqual([pair, tight, unitless, HI + '21°'].map((t) => WT.width(24, false, t)), [87, 79, 70, 38]);
   // With the thermometer, as in the test above, and in regular weight, as measured.
-  const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'temp', highLowSlotUnit: true,
+  const S = { statusTopLeft: 'city', statusTopMid: 'highLow', statusTopRight: 'aqi', highLowSlotUnit: true,
     highLowSlotSeparatorSpaced: true, highLowSlotIcon: 'temperature', statusBoldAll: false };
-  assert.deepEqual(labels(S), { left: 'Berlin', mid: unitless, right: '18' },
-    'beside the city and the temperature: the pair without its spaces and the low\'s unit');
+  assert.deepEqual(labels(S), { left: 'Berlin', mid: unitless, right: '42' },
+    'beside the city and the air quality: the pair without its spaces and the low\'s unit');
   assert.equal(labels(Object.assign({}, S, { highLowSlotIcon: '' })).mid, tight,
     'with no icon, the default: the low keeps its unit');
   // The picture's Watch bar draws it so: its runs on the strip's line, the triangles between them.
   const strip = [...picture('emery', S).matchAll(/<text x="\d+" y="17"[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
-  assert.deepEqual(strip, ['Berlin', '21°|', '11', '18']);
+  assert.deepEqual(strip, ['Berlin', '21°|', '11', '42']);
   // Between two sides of n i's each, which leave the middle less room the wider they get: the
   // widest of its family that room holds, the whole pair first and its high alone last.
   const cw = watchRows()[1].cw;
