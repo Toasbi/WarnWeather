@@ -472,8 +472,8 @@ function dailyKeys(page) {
  */
 function dialogToggle(page, key) {
   const m = new RegExp('<div class="row( dis)?"><div class="lft"><div class="lbl">[^<]*</div>(?:<div class="hint" '
-    + 'data-hint-for="' + key + '">([^<]*)</div>)?</div><div class="rgt"><button class="sw( on)?" data-k="' + key + '"')
-    .exec(page.modal.innerHTML);
+    + 'data-hint-for="' + key + '">((?:[^<]|</?b>)*)</div>)?</div><div class="rgt"><button class="sw( on)?" data-k="'
+    + key + '"').exec(page.modal.innerHTML);
   assert.ok(m, key + ' is in the open dialog');
   return [Boolean(m[3]), Boolean(m[1]), m[2] || ''];
 }
@@ -767,6 +767,90 @@ test('Daily summary\'s editor greys out Bold values where the icon beside each h
   assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [true, false, '']);
   page.clickModalToggle('dailyEditBold');
   assert.equal(page.S.viewDailyBold0, false);
+  page.doneDialog();
+});
+
+test('Daily summary\'s editor: Stack high and low, off until the screen turns it on, stored at once, put back by ×; '
+  + 'greyed out where each high over its low has no room (5 days: 72 px), and never Stack high and low off', () => {
+  const page = bootGeneratedPage(THREE_REGULAR, 'emery');
+  const HINT = 'Shows each day\'s high above its low instead of <b>21|14</b>.';
+  page.tapAction('openScreen', 0);
+  // The Calendar makes room for 5 days (55 px of the 60 the screen leaves).
+  page.tapEditor({ se: 'add', k: 'daily' });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days',
+    'Forecast graph · 66 h · Fill']);
+  assert.equal(page.S.viewDailyStack0, undefined, 'a new screen\'s Daily summary stores none: off');
+  page.tapEditor({ se: 'editdaily', j: 3 });
+  let dlg = page.modal.innerHTML;
+  assert.ok(dlg.indexOf('data-k="dailyEditBold"') < dlg.indexOf('data-k="dailyEditStack"'), 'its last row');
+  assert.ok(dlg.indexOf('<div class="lbl">Stack high and low</div>') !== -1);
+  // 5 days with their weekdays stacked are 72 px: greyed out, saying why, and never taken.
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [false, true, 'Too tall for the watch']);
+  page.clickModalToggle('dailyEditStack');
+  assert.equal(page.S.viewDailyStack0, undefined, 'never taken');
+  // Weekdays off (55 px): room for it; on, it is stored at once and drawn.
+  page.clickModalToggle('dailyEditWeekdays');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [false, false, HINT]);
+  const picture = () => {
+    const at = page.modal.innerHTML.indexOf('<div class="ds-pin">');
+    return page.modal.innerHTML.slice(at, page.modal.innerHTML.indexOf('</span>', at));
+  };
+  const before = picture();
+  page.clickModalToggle('dailyEditStack');
+  assert.equal(page.S.viewDailyStack0, true, 'stored at once');
+  assert.notEqual(picture(), before, 'and drawn');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, false, HINT]);
+  // Stacked, the weekdays have no room now: greyed out; 3 days stacked fit with them (52 px).
+  assert.deepEqual(dialogToggle(page, 'dailyEditWeekdays'), [false, true, 'Too tall for the watch']);
+  page.openModalSelect('dailyEditDays');
+  assert.deepEqual(sheetOptions(page), ['5 days ✓', '3 days']);
+  page.pickOption('dailyEditDays', '3');
+  assert.deepEqual(dialogToggle(page, 'dailyEditWeekdays'), [false, false, '']);
+  page.clickModalToggle('dailyEditWeekdays');
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyStack0), ['2', '3', true, true, true]);
+  // Now 5 days stacked have no room: greyed out; Stack high and low off always fits.
+  page.openModalSelect('dailyEditDays');
+  assert.deepEqual(sheetOptions(page), ['5 days (off: Too tall for the watch)', '3 days ✓']);
+  page.pickOption('dailyEditDays', '3');
+  page.clickModalToggle('dailyEditStack');
+  assert.equal(page.S.viewDailyStack0, false);
+  page.clickModalToggle('dailyEditStack');
+  assert.equal(page.S.viewDailyStack0, true);
+  page.doneDialog();
+  // Opened again, it reads the screen's row; × puts back what it changed.
+  page.tapEditor({ se: 'editdaily', j: 3 });
+  dlg = page.modal.innerHTML;
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, false, HINT]);
+  page.clickModalToggle('dailyEditStack');
+  assert.equal(page.S.viewDailyStack0, false);
+  page.cancelDialog();
+  assert.equal(page.S.viewDailyStack0, true, '× puts it back');
+  // Save stores it, the screen's own.
+  assert.equal(page.stored().viewDailyStack0, true);
+});
+
+test('Daily summary\'s chip on a screen that stacks its numbers: 3 days, then Bold values off, then Stack high and low '
+  + 'off where only that fits, before the Calendar goes', () => {
+  // Under the calendar and the clock, 3 days fit over the graph (38 px), not stacked (52).
+  let page = bootGeneratedPage(Object.assign({ viewDailyStack0: true }, THREE_REGULAR), 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'rm', j: 3 });
+  page.tapEditor({ se: 'add', k: 'daily' });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Daily summary · 3 days',
+    'Forecast graph · 66 h · Fill']);
+  assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyStack0), ['2', '3', true, true, false], 'stacked off');
+  // Without the calendar 3 days stacked fit: it keeps the screen's own.
+  page = bootGeneratedPage(Object.assign({ viewDailyStack0: true }, THREE_REGULAR), 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'add', k: 'daily' });
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 3 days',
+    'Forecast graph · 66 h · Fill']);
+  assert.deepEqual([page.S.viewTop0].concat(dailyKeys(page), page.S.viewDailyStack0), ['none', '2', '3', true, true,
+    true]);
+  // Its editor opens on the screen's own Stack high and low: on.
+  page.tapEditor({ se: 'editdaily', j: 3 });
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, false,
+    'Shows each day\'s high above its low instead of <b>21|14</b>.']);
   page.doneDialog();
 });
 

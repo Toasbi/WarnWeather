@@ -59,17 +59,18 @@ function customViewItems(i) {
         {type: 'hidden', messageKey: 'viewShading' + i},
         // Daily summary (Pebble Time 2; layout/domain/daily-summary.js): how many of the screen's
         // rows stand above it, the Watch bar aside ('0' to '5', 'none' without it), its days
-        // ('3' | '5'), and its Weather icons, Weekdays and Bold values (booleans, set in its
-        // editor: dailySection). Those three have no default: absent, Weekdays reads on, Weather
-        // icons the first builds' one for every screen (dailySummaryIcons) and Bold values the
-        // Bold values switch (statusBoldAll), as the phone reads them (view-cycle.js dailyLookOf);
-        // the page stores each screen's Bold values at its first visit (screens-page.js
-        // keepDailyBold).
+        // ('3' | '5'), and its Weather icons, Weekdays, Bold values and Stack high and low
+        // (booleans, set in its editor: dailySection). Those four have no default: absent,
+        // Weekdays reads on, Weather icons the first builds' one for every screen
+        // (dailySummaryIcons), Bold values the Bold values switch (statusBoldAll) and Stack high
+        // and low off, as the phone reads them (view-cycle.js dailyLookOf); the page stores each
+        // screen's Bold values at its first visit (screens-page.js keepDailyBold).
         {type: 'hidden', messageKey: 'viewDaily' + i, defaultValue: 'none'},
         {type: 'hidden', messageKey: 'viewDailyDays' + i, defaultValue: '5'},
         {type: 'hidden', messageKey: 'viewDailyIcons' + i},
         {type: 'hidden', messageKey: 'viewDailyWeekdays' + i},
         {type: 'hidden', messageKey: 'viewDailyBold' + i},
+        {type: 'hidden', messageKey: 'viewDailyStack' + i},
         // The screen's name ('' = its place's: Default, Flick 1, Flick 2). The page's own:
         // never compiled, never sent to the watch, never in telemetry (screens.js nameOf).
         {type: 'hidden', messageKey: 'viewName' + i, defaultValue: ''}
@@ -128,12 +129,12 @@ var storageSection = {
 };
 
 // Daily summary's editor (Pebble Time 2, docs/adr/0015; screens-page.js openDaily, the owner's
-// asks of 2026-12-07): a dialog over the screen editor, opened by the Daily summary row's Edit, the
-// screen's picture pinned on top (block 'dailyPicture'), then the screen's Days, Weather icons,
-// Weekdays and Bold values. Page-only rows (uiOnly), which the editor sets from the screen's Daily
-// summary row as it opens: each change lands on the row (onChange 'dailyPicked'), and what the
-// watch has no room for is greyed out, saying why. schema.js gates it to the watches that draw
-// Daily summary.
+// asks of 2026-12-07 and 11 Dec): a dialog over the screen editor, opened by the Daily summary
+// row's Edit, the screen's picture pinned on top (block 'dailyPicture'), then the screen's Days,
+// Weather icons, Weekdays, Bold values and Stack high and low. Page-only rows (uiOnly), which the
+// editor sets from the screen's Daily summary row as it opens: each change lands on the row
+// (onChange 'dailyPicked'), and what the watch has no room for is greyed out, saying why.
+// schema.js gates it to the watches that draw Daily summary.
 var dailySection = {
     sheetOnly: true,
     sheetId: 'dailySummaryEdit',
@@ -182,6 +183,20 @@ var dailySection = {
         hintFrom: {resolver: 'dailyNoRoomHint', args: {key: 'bold'}},
         onChange: 'dailyPicked',
         onChangeArgs: {key: 'bold'}
+    }, {
+        // Each day's high over its low, at 3 days and at 5, in Gothic 24 (the owner, 11 Dec: "can
+        // we add an option to stack the high low number instead?!"): a line taller, so greyed out
+        // where the watch has no room for it. Off unless the screen turns it on.
+        type: 'toggle',
+        messageKey: 'dailyEditStack',
+        uiOnly: true,
+        label: 'Stack high and low',
+        defaultValue: false,
+        hint: 'Shows each day\'s high above its low instead of <b>21|14</b>.',
+        disabledWhen: {when: 'dailyNoRoom', args: {key: 'stack'}},
+        hintFrom: {resolver: 'dailyNoRoomHint', args: {key: 'stack'}},
+        onChange: 'dailyPicked',
+        onChangeArgs: {key: 'stack'}
     }]
 };
 

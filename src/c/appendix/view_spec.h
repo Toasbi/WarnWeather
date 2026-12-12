@@ -102,8 +102,9 @@ typedef struct {
     // it stands before (STACK_ORDER[order]'s four, then the body; 6: after the body), fixed on
     // the configured view by view_spec_place_daily (layout.h) so a data fold that drops a band
     // leaves it beside the same neighbours. It stacks at its own height, daily_summary_h of
-    // daily_look (daily_summary.h DailyLook): the setting's days, icons, weekdays and Bold values,
-    // which main_window fits to its days before the layout (the engine measures no text).
+    // daily_look (daily_summary.h DailyLook): the setting's days, icons, weekdays, Bold values and
+    // Stack high and low, which main_window fits to its days before the layout (the engine
+    // measures no text).
     uint8_t daily;
     uint16_t daily_look;
 #endif

@@ -298,8 +298,8 @@ build/host/daily_summary_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY test/c/daily_summary_color_test.c \
    src/c/appendix/theme.c -o build/host/daily_summary_color_test
 build/host/daily_summary_color_test
-# The font it prints in (layers/daily_summary_layer.h daily_summary_font_key): Gothic 24 at 3 days,
-# Gothic 18 at 5, the size daily_summary.h lays its rows out for.
+# The font it prints in (layers/daily_summary_layer.h daily_summary_font_key): Gothic 24 at 3 days
+# and at 5, the size daily_summary.h lays its rows out for.
 cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY test/c/daily_summary_font_test.c \
    -o build/host/daily_summary_font_test
 build/host/daily_summary_font_test

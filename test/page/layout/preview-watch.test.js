@@ -541,8 +541,8 @@ test('Daily summary first: its look from its screen, each day of the sample with
     && d.w.iconSmallest === d.smallest.w), 'the watch\'s drawings at 17, 15 and 13 px');
   // Standing alone, its lines 1 px in from its top and bottom, 40 px apart (W / 5 from the left),
   // and one icon a day.
-  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 49 }, CX);
-  assert.deepEqual(dayLines(band), [40, 80, 120, 160].map((x) => ({ x: x, y: 31, h: 47 })));
+  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 55 }, CX);
+  assert.deepEqual(dayLines(band), [40, 80, 120, 160].map((x) => ({ x: x, y: 31, h: 53 })));
   assert.equal((band.match(/shape-rendering="crispEdges"/g) || []).length, 5);
   assert.match(pw.screenSvg(s.spec, 0, s.S, s.env, {}, 1, NOW, 't').label, /^Watch bar, Daily summary, Clock, /);
   // 3 days and Weather icons off: its screen's days and icons.
@@ -567,7 +567,7 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
   };
   const G = (g) => g << DSL.GAP_SHIFT, ICONS = DSL.LOOK.ICONS;
   // The sample's one-digit days fit beside the '|' bold too: the icon over the high|low, 2 px either
-  // side of the '|'; the fitted look keeps no Bold (the band at its own 49 px).
+  // side of the '|'; the fitted look keeps no Bold (the band at its own 55 px).
   const dp5 = bold({ viewDailyBold0: true });
   assert.equal(dp5.bold, true);
   assert.equal(dp5.look, 5 | ICONS | G(2));
@@ -582,24 +582,16 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
   assert.equal(dp3.look, 3 | ICONS | DSL.LOOK.STACKED, 'the weekday over the icon beside its high over its low, every day');
   assert.equal(bold(Object.assign({ viewDailyDays0: '3' }, REGULAR)).look, 3 | ICONS | G(2),
     'regular: the weekday over the icon and the high|low');
-  // °F, 5 days in Gothic 18 (THE FONT, the owner, 11 Dec: "make it a notch smaller"): the sample's
-  // bold pairs of two digits (36 px) fit beside the '|' in a 40 px column, 1 px either side, each
-  // icon over them at 17 px; regular (31 px), 2 px either side. In Gothic 24 the bold pairs (44 px)
-  // took the icon beside each high over its low, the partly cloudy day's in its 13 px drawing.
+  // °F: a bold pair of two digits (44 px) doesn't fit beside the '|' in a 40 px column: each icon
+  // beside its high over its low, the sample's partly cloudy day in its 13 px drawing (17 + 20 =
+  // 37 of 39), the others at 17. Regular, 45|37 fills the column: no gap.
   const f5 = bold({ viewDailyBold0: true, temperatureUnits: 'f' });
-  assert.deepEqual(f5.shown.map((d) => d.w.hi + d.w.bar + d.w.lo), [36, 36, 36, 36, 36], 'Gothic 18 Bold');
-  assert.equal(f5.look, 5 | ICONS | G(1));
-  assert.deepEqual(f5.shown.map((d) => DSL.x(d.w, f5.look, 0, 40).iconPx), [17, 17, 17, 17, 17]);
-  const r5 = bold(Object.assign({ temperatureUnits: 'f' }, REGULAR));
-  assert.deepEqual(r5.shown.map((d) => d.w.hi + d.w.bar + d.w.lo), [31, 31, 31, 31, 31], 'Gothic 18');
-  assert.equal(r5.look, 5 | ICONS | G(2));
-  // Drawn: 5 days in Gothic 18 Bold, each '|' 2 px after its high and 2 px before its low; 3 days in
-  // Gothic 24.
-  const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 49 }, CX);
+  assert.equal(f5.look, 5 | ICONS | DSL.LOOK.STACKED | DSL.LOOK.BESIDE);
+  assert.deepEqual(f5.shown.map((d) => DSL.x(d.w, f5.look, 0, 40).iconPx), [17, 13, 17, 17, 17]);
+  assert.equal(bold(Object.assign({ temperatureUnits: 'f' }, REGULAR)).look, 5 | ICONS);
+  // Drawn: in Gothic 24 Bold, each '|' 2 px after its high and 2 px before its low.
+  const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 55 }, CX);
   assert.ok(/font-weight="bold"/.test(band) || /font-weight="700"/.test(band), 'bold');
-  assert.deepEqual([...new Set(band.match(/font-size="\d+"/g))], ['font-size="18"'], '5 days: Gothic 18');
-  assert.deepEqual([...new Set(pw.dailyBand(dp3, { x: 0, y: 30, w: 200, h: 52 }, CX).match(/font-size="\d+"/g))],
-    ['font-size="24"'], '3 days: Gothic 24');
   const texts = (band.match(/<text x="\d+"[^>]*>[^<]*<\/text>/g) || []).map((t) => ({
     x: Number(/x="(\d+)"/.exec(t)[1]), s: />([^<]*)</.exec(t)[1] }));
   const d0 = dp5.shown[0], at = (str, from) => texts.filter((t) => t.s === str && t.x >= from && t.x < from + 40)[0];
@@ -608,28 +600,18 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
   assert.equal(lo.x - (bar.x + d0.w.bar), 2, 'the gap before the low');
 });
 
-test('Daily summary at 5 days bold: the icon beside its high over its low, the two centred in the column, a day\'s icon a box smaller where it must', (t) => {
-  const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
+test('Daily summary at 5 days bold: the icon beside its high over its low, the two centred in the column, a day\'s icon a box smaller where it must', () => {
   const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
-  // °F past two digits (test/c/daily_summary_test.c test_icons): Gothic 18 Bold's 105|82 (44 px)
-  // doesn't fit its line in a 40 px column; beside the 24 px digit block the moon keeps 17 px, the
-  // sun, the sleet, the snow and the rain step down to their 13 px drawings.
-  const days = FS.days;
-  t.mock.method(FS, 'days', function (n, units, now) {
-    const out = days.call(FS, n, units, now);
-    out.daily = [[0, 105, 82], [1, 104, 81], [9, 103, 80], [10, 102, 79], [8, 101, 78]].map((d, i) => ({
-      weekday: out.daily[i].weekday, cond: d[0], high: d[1], low: d[2] }));
-    return out;
-  });
+  // The sample's °F days: the partly cloudy day's 23 px icon fits beside its high over its low in
+  // its 13 px drawing alone.
   const s = dailyScreen('0', { viewDailyBold0: true, temperatureUnits: 'f' });
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
   const tall5 = 5 | DSL.LOOK.ICONS | DSL.LOOK.STACKED | DSL.LOOK.BESIDE;
   assert.equal(dp.look & ~DSL.LOOK.GAP, tall5);
-  assert.equal(DSL.height(dp.look), 43);
-  assert.deepEqual(dp.shown.map((d, i) => DSL.x(d.w, dp.look, 40 * i, 40).iconPx), [13, 17, 13, 13, 13]);
-  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 43 }, CX);
-  // The sleet's 13 px drawing, at its place and centred on the look's 17 px icon row.
-  const pc = dp.shown[2], xp = DSL.x(pc.w, dp.look, 80, 40), rp = DSL.rows(dp.look);
+  assert.equal(DSL.height(dp.look), 52);
+  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 52 }, CX);
+  // The partly cloudy day's 13 px drawing, at its place and centred on the look's 17 px icon row.
+  const pc = dp.shown[1], xp = DSL.x(pc.w, dp.look, 40, 40), rp = DSL.rows(dp.look);
   assert.equal(xp.iconPx, 13);
   assert.ok(band.indexOf('translate(' + xp.icon + ' ' + (30 + rp.icon + Math.trunc((17 - pc.smallest.rows.length) / 2))
     + ')" fill="#FFFFFF" d="' + PixelIcon.path(pc.smallest) + '"') !== -1, 'the 13 px drawing in the 17 px row');
@@ -639,7 +621,7 @@ test('Daily summary at 5 days bold: the icon beside its high over its low, the t
   const hi = textAt(dp.shown[0].t.hi, x.hi), lo = textAt(dp.shown[0].t.lo, x.lo);
   assert.ok(hi && lo, 'the high and the low where the rule puts them');
   assert.equal(Number(lo[1]) - Number(hi[1]), rows.lo - rows.hi, 'the low a line under the high');
-  assert.ok(x.icon + DSL.iconWAt(dp.shown[0].w, x.iconPx) <= x.hi, 'the icon left of the numbers, in the box it takes');
+  assert.ok(x.icon + dp.shown[0].w.icon <= x.hi, 'the icon left of the numbers');
   assert.match(band, new RegExp('translate\\(' + x.icon + ' '), 'the icon at its place');
 });
 
@@ -652,6 +634,55 @@ function bandTexts(svg) {
   return (svg.match(/<text x="-?\d+"[^>]*>[^<]*<\/text>/g) || []).map((t) => ({
     x: Number(/x="(-?\d+)"/.exec(t)[1]), s: />([^<]*)</.exec(t)[1] }));
 }
+
+test('Daily summary with Stack high and low: each day\'s high over its low, under its icon at 5 days and beside it at 3, where the watch draws them', () => {
+  const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
+  const ICONS = DSL.LOOK.ICONS, STACKED = DSL.LOOK.STACKED;
+  const of = (over) => {
+    const s = dailyScreen('0', over);
+    return pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
+  };
+  assert.equal(of({}).look & STACKED, 0, 'off: the high|low on one line');
+  // 5 days: the weekday, the icon under it, the high under that and the low under the high, each
+  // centred in its column, no '|': 72 px, in Gothic 24 (regular: the screen's Bold values off).
+  const dp = of({ viewDailyStack0: true, statusBoldAll: false });
+  assert.equal(dp.look, 5 | ICONS | STACKED, 'every day stacked, no gap');
+  assert.equal(DSL.height(dp.look), 72);
+  assert.equal(dp.bold, false);
+  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 72 }, CX);
+  assert.equal(bandTexts(band).filter((t) => t.s === '|').length, 0, 'no \'|\'');
+  const rows = DSL.rows(dp.look);
+  assert.deepEqual(rows, { wd: 2, icon: 19, hi: 39, lo: 56 });
+  const yOf = (str, xx) => {
+    const m = new RegExp('<text x="' + xx + '" y="(\\d+)"[^>]*>' + str + '</text>').exec(band);
+    return m ? Number(m[1]) : null;
+  };
+  dp.shown.forEach((d, col) => {
+    const x = DSL.x(d.w, dp.look, col * 40, 40);
+    const wd = yOf(d.t.wd, x.wd), hi = yOf(d.t.hi, x.hi), lo = yOf(d.t.lo, x.lo);
+    assert.ok(wd !== null && hi !== null && lo !== null, 'day ' + col + ': its weekday, high and low where the rule puts them');
+    assert.equal(hi - wd, rows.hi - rows.wd, 'day ' + col + ': the high under the icon');
+    assert.equal(lo - hi, rows.lo - rows.hi, 'day ' + col + ': the low a line under the high');
+    assert.equal(x.iconPx, 17, 'day ' + col + ': the look\'s 17 px icon');
+    assert.ok(band.indexOf('translate(' + x.icon + ' ' + (30 + rows.icon + Math.trunc((17 - d.big.rows.length) / 2))
+      + ')" fill="#FFFFFF" d="' + PixelIcon.path(d.big) + '"') !== -1, 'day ' + col + ': its icon over its numbers');
+  });
+  // Bold values: the same rows, in Gothic 24 Bold.
+  const bold = of({ viewDailyStack0: true, viewDailyBold0: true });
+  assert.equal(bold.look, 5 | ICONS | STACKED);
+  assert.equal(bold.bold, true);
+  const boldBand = pw.dailyBand(bold, { x: 0, y: 30, w: 200, h: 72 }, CX);
+  assert.ok(/font-weight="bold"/.test(boldBand) || /font-weight="700"/.test(boldBand), 'bold');
+  // Weekdays off: 55 px. 3 days: the icon beside its high over its low, 52 px; without the
+  // icons, the weekday over the high over the low.
+  assert.equal(DSL.height(of({ viewDailyStack0: true, viewDailyWeekdays0: false }).look), 55);
+  const three = of({ viewDailyStack0: true, viewDailyDays0: '3' });
+  assert.equal(three.look, 3 | ICONS | STACKED);
+  assert.equal(DSL.height(three.look), 52);
+  const x3 = DSL.x(three.shown[0].w, three.look, 0, 66);
+  assert.ok(x3.icon + three.shown[0].w.icon < x3.hi, 'the icon left of its numbers');
+  assert.equal(of({ viewDailyStack0: true, viewDailyIcons0: false }).look, 5 | STACKED);
+});
 
 test('Daily summary\'s high over its low by their digits, a minus hanging to their left, where the watch draws them (the owner, 11 Dec)', (t) => {
   const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
@@ -671,31 +702,27 @@ test('Daily summary\'s high over its low by their digits, a minus hanging to the
     const hi = inCol(d.t.hi), lo = inCol(d.t.lo);
     assert.equal(lo.x + d.w.loMinus, hi.x + d.w.hiMinus, d.t.hi + ' over ' + d.t.lo + ': the digits one over the other');
   });
-  // A cold week at 5 days bold (test/c/daily_summary_test.c test_digits; the owner's own days fit
-  // their lines in Gothic 18): the sun steps to its 15 px drawing beside -5 over -12, the 5 centred
-  // on the 12's digits; 12 over -1 beside the rain, the 1 where a 1 stands under 12; 9 over -1 and
-  // 3 over -2 straight, each minus 7 px left of its digits.
+  // The owner's 5 days bold °C (test/c/daily_summary_test.c test_digits): the sun steps to its 15 px
+  // drawing beside 12 over -1 for the 1 to stand where a 1 stands under 12; 9 over -1 and 3 over -2
+  // straight.
   const days = FS.days;
   t.mock.method(FS, 'days', function (n, units, now) {
     const out = days.call(FS, n, units, now);
-    out.daily = [[0, -5, -12], [8, 12, -1], [4, 9, -1], [9, 3, -2], [2, 7, 2]].map((d, i) => ({
+    out.daily = [[0, 12, -1], [4, 9, -1], [2, 11, 4], [9, 3, -2], [8, 7, 2]].map((d, i) => ({
       weekday: out.daily[i].weekday, cond: d[0], high: d[1], low: d[2] }));
     return out;
   });
   const s5 = dailyScreen('0', { viewDailyBold0: true });
   const dp5 = pw.dailyOf(s5.spec, s5.S, s5.env, s5.S, NOW);
   assert.equal(dp5.look, 5 | ICONS | STACKED | DSL.LOOK.BESIDE);
-  assert.deepEqual(dp5.shown.map((d) => [d.w.hiMinus, d.w.loMinus]), [[7, 7], [0, 7], [0, 7], [0, 7], [0, 0]],
-    'Gothic 18 Bold\'s minus');
-  const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 43 }, CX), texts = bandTexts(band);
+  const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 52 }, CX), texts = bandTexts(band);
   const at = (str, col) => texts.filter((x) => x.s === str && x.x >= col * 40 && x.x < (col + 1) * 40)[0].x;
-  assert.deepEqual([at('-5', 0), at('-12', 0)], [21, 17], '-5 over -12: the 5 from 28, 4 px into the 12');
-  assert.deepEqual([at('12', 1), at('-1', 1)], [63, 60], '12 over -1: the 1 from 67, 4 px into the 12');
-  assert.deepEqual([at('9', 2), at('-1', 2)], [111, 104]);
-  assert.deepEqual([at('3', 3), at('-2', 3)], [150, 143]);
-  assert.deepEqual([at('7', 4), at('2', 4)], [188, 188], 'no minus: straight');
-  assert.ok(band.indexOf('translate(1 ') !== -1 && band.indexOf('d="' + PixelIcon.path(dp5.shown[0].small) + '"') !== -1,
-    'the sun\'s 15 px drawing at 1');
+  assert.deepEqual([at('12', 0), at('-1', 0)], [19, 18], '12 over -1: the 1 from 24, 5 px into the 12');
+  assert.deepEqual([at('9', 1), at('-1', 1)], [70, 64]);
+  assert.deepEqual([at('11', 2), at('4', 2)], [99, 104], 'no minus: as before');
+  assert.deepEqual([at('3', 3), at('-2', 3)], [148, 142]);
+  assert.ok(band.indexOf('translate(2 ') !== -1 && band.indexOf('d="' + PixelIcon.path(dp5.shown[0].small) + '"') !== -1,
+    'the sun\'s 15 px drawing at 2');
 });
 
 test('Daily summary right over or under a days graph of its days shares its columns, its lines joined into the graph\'s', () => {
@@ -703,8 +730,8 @@ test('Daily summary right over or under a days graph of its days shares its colu
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
   assert.deepEqual([dp.join, dp.graphDays], [DSL.JOIN.OVER, 5]);
   const cw = DSL.colW(5, 200, 5);
-  const band = pw.dailyBand(dp, { x: 0, y: 100, w: 200, h: 49 }, CX);
-  assert.deepEqual(dayLines(band), [1, 2, 3, 4].map((c) => ({ x: c * cw, y: 100, h: 49 })), 'the band\'s whole height');
+  const band = pw.dailyBand(dp, { x: 0, y: 100, w: 200, h: 55 }, CX);
+  assert.deepEqual(dayLines(band), [1, 2, 3, 4].map((c) => ({ x: c * cw, y: 100, h: 55 })), 'the band\'s whole height');
   assert.match(pw.screenSvg(s.spec, 0, s.S, s.env, {}, 1, NOW, 't').label, /Forecast bar, Daily summary, Forecast$/);
   // Right over it, with its weekdays, the graph drops its own and keeps its ticks.
   assert.doesNotMatch(pw.screenSvg(s.spec, 0, s.S, s.env, {}, 1, NOW, 't').svg, /class="days-labels"/);
@@ -748,14 +775,13 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
   // Beside a graph of other days, or standing alone, the graph names its own days.
   assert.equal(labels(dailyScreen('2', { forecastHours: '72', viewDailyWeekdays0: false })), true, 'a 3-day graph');
   assert.equal(labels(dailyScreen('1', { forecastHours: '120', viewDailyWeekdays0: false })), true, 'standing alone');
-  // The fit's own drop, the screen's Weekdays on: 5 days bold in °F past two digits with a partly
-  // cloudy day (test/c/daily_summary_test.c test_join) fit only with each high over its low in the
-  // weekdays' row, and the graph keeps its weekdays, so the days stay named. Daily summary's days
-  // from the sample's own, with these numbers.
+  // The fit's own drop, the screen's Weekdays on: 5 days bold in °F with a cloud (test/c/daily_summary_test.c
+  // test_join) fit only with each high over its low in the weekdays' row, and the graph keeps its
+  // weekdays, so the days stay named. Daily summary's days from the sample's own, with these numbers.
   const days = FS.days;
   t.mock.method(FS, 'days', function (n, units, now) {
     const out = days.call(FS, n, units, now);
-    out.daily = [[0, 105, 82], [9, 104, 81], [2, 103, 80], [3, 102, 79], [4, 101, 78]].map((d, i) => ({
+    out.daily = [[0, 45, 37], [9, 43, 30], [2, 41, 33], [3, 44, 36], [4, 40, 31]].map((d, i) => ({
       weekday: out.daily[i].weekday, cond: d[0], high: d[1], low: d[2] }));
     return out;
   });
@@ -774,7 +800,7 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
 test('Daily summary\'s low and its \'|\': light grey on the dark theme, black on the light one (the owner, 11 Dec), the ink on black and white; the weekday and the high in the ink, the day lines as they were', () => {
   const s = dailyScreen('0');
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
-  const box = { x: 0, y: 30, w: 200, h: 49 };
+  const box = { x: 0, y: 30, w: 200, h: 55 };
   const cw = DSL.colW(5, 200, 0);
   /**
    * The fill of each day's weekday, high, '|' and low, as the band draws them in a draw context.

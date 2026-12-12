@@ -52,12 +52,14 @@
 // emery: Daily summary's looks, one of each height a screen's setting gives its band: 5 days with
 // and without icons (55, 35), 3 days with icons (38), and Weekdays off: 3 days with icons (21), 5
 // days without them (18); with Bold values, 3 days with icons (52) and Weekdays off (35), and the
-// icon beside its high over its low the fit draws at 5 days (52).
+// icon beside its high over its low the fit draws at 5 days (52); with Stack high and low, 5 days
+// with icons, each day's icon over its high over its low (72).
 static const uint16_t LOOKS[] = {
     5 | DAILY_LOOK_ICONS, 5, 3 | DAILY_LOOK_ICONS, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD,
     5 | DAILY_LOOK_NO_WD, 3 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD,
     3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_BOLD,
     5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE,
+    5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED,
 };
 #define NLOOKS (sizeof(LOOKS) / sizeof(LOOKS[0]))
 #else

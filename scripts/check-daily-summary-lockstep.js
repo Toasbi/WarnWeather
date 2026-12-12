@@ -1,23 +1,23 @@
 #!/usr/bin/env node
 // Lockstep between the watch's Daily summary rules and the settings page's mirror. Reads the lines
 // test/c/daily_summary_dump.c prints (src/c/appendix/daily_summary.h's results: every look's rows,
-// heights, gap, bold, the look it starts at and its font (THE FONT: Gothic 24 at 3 days, Gothic 18
-// at 5) with its cap and the rows over it, the columns, each day's parts across and its icon's
+// heights, gap, bold and the look it starts at, the columns, each day's parts across and its icon's
 // box, the fit, its gap and each day's icon box in it, the days past,
 // the columns days stand in, each screen's place and look in the setting, when the graph beside it
 // keeps its ticks alone (from the screen's look and the fitted one), its 15 px icons beside a short
-// one, and the look a screen's setting is counted at, with its numbers bold or not, and a high over
-// its low by its digits: their block, how far a minus hangs past it, the day's need with them
-// aligned and whether they align) and recomputes each with
+// one, and the look a screen's setting is counted at, with its numbers bold or not and stacked or
+// not, and a high over its low by its digits: their block, how far a minus hangs past it, the day's
+// need with them aligned and whether they align) and recomputes each with
 // src/pkjs/layout/domain/daily-summary-look.js: the constants, every line's text and the cases'
 // counts must agree, so a shrunken loop cannot pass either. view-cycle.js dailySummaryH, which
 // sizes the band for the fit check, is held to the same heights, view-cycle.js dailyLookOf to the
 // counted look, and no fit may draw the band taller than the look it starts from, keep its Bold,
 // take a gap that leaves a day past its column or costs a day its icon's box or its digits'
-// alignment, draw 3 days bold with their icons on one line, or, beside a days graph of its days,
-// name the days twice or nowhere while the screen's Weekdays are on, or at all while they are off;
-// and no high over its low of a day that fits its column may leave the column, run into the icon
-// beside it, or, where its digits align, stand off its digit block (THE DIGITS).
+// alignment, draw 3 days bold with their icons on one line, print a stacked look's highs and lows
+// on one line (Stack high and low), or, beside a days graph of its days, name the days twice or
+// nowhere while the screen's Weekdays are on, or at all while they are off; and no high over its
+// low of a day that fits its column may leave the column, run into the icon beside it, or, where
+// its digits align, stand off its digit block (THE DIGITS).
 // Run by scripts/test-c.sh; any disagreement fails the build.
 'use strict';
 const fs = require('fs');
@@ -39,13 +39,14 @@ const CONST = [['LOOK.DAYS', L.DAYS], ['LOOK.ICONS', L.ICONS], ['LOOK.SET', L.SE
   ['LOOK.STACKED', L.STACKED], ['LOOK.NO_WD', L.NO_WD], ['LOOK.BESIDE', L.BESIDE], ['LOOK.BOLD', L.BOLD],
   ['LOOK.GAP', L.GAP], ['GAP_SHIFT', look.GAP_SHIFT], ['GAP_MAX', look.GAP_MAX], ['WIRE.BITS', W.BITS],
   ['WIRE.PLACE', W.PLACE], ['WIRE.THREE_DAYS', W.THREE_DAYS], ['WIRE.ICONS_OFF', W.ICONS_OFF],
-  ['WIRE.WD_OFF', W.WD_OFF], ['WIRE.BOLD', W.BOLD], ['WIRE.MASK', W.MASK], ['JOIN.NONE', J.NONE],
-  ['JOIN.OVER', J.OVER], ['JOIN.UNDER', J.UNDER], ['FONT_H', look.FONT_H], ['FONT_H_5DAYS', look.FONT_H_5DAYS],
-  ['PAD', look.PAD], ['GAP', look.GAP], ['ICON_GAP', look.ICON_GAP],
+  ['WIRE.WD_OFF', W.WD_OFF], ['WIRE.BOLD', W.BOLD], ['WIRE.STACKED', W.STACKED], ['WIRE.MASK', W.MASK],
+  ['JOIN.NONE', J.NONE],
+  ['JOIN.OVER', J.OVER], ['JOIN.UNDER', J.UNDER], ['FONT_H', look.FONT_H], ['PAD', look.PAD], ['GAP', look.GAP], ['ICON_GAP', look.ICON_GAP],
   ['ICON_PX', look.ICON_PX], ['ICON_SMALL_PX', look.ICON_SMALL_PX], ['ICON_SMALLEST_PX', look.ICON_SMALLEST_PX],
   ['ICON_STEP', look.ICON_STEP], ['FIT_PAD', look.FIT_PAD],
   ['GRAPH_GAP', look.GRAPH_GAP], ['GRAPH_FOOT', look.GRAPH_FOOT], ['GRAPH_TICKS', look.GRAPH_TICKS],
-  ['PLOT_MIN', look.PLOT_MIN], ['DAY_S', look.DAY_S], ['NOON_S', look.NOON_S]];
+  ['PLOT_MIN', look.PLOT_MIN], ['DAY_S', look.DAY_S], ['NOON_S', look.NOON_S], ['CAP', look.CAP],
+  ['INK_TOP', look.INK_TOP]];
 const head = lines.shift().split(' ');
 if (head[0] !== 'CONST' || head.length !== CONST.length + 1) {
   console.log('Daily summary lockstep: the dump has no CONST header');
@@ -118,8 +119,7 @@ function lineOf(kind, a) {
     if (vc.dailySummaryH(k) !== look.height(k)) { fail('view-cycle.js dailySummaryH(' + k + ') is ' + vc.dailySummaryH(k)); }
     return out + ' ' + [look.days(k), look.side(k) ? 1 : 0, look.iconPx(k), look.wdH(k), look.numH(k),
       look.lookH(k), look.height(k), look.gap(k), look.iconGap(k), look.gapped(k) ? 1 : 0, look.tall(k),
-      look.first(k), look.bold(k) ? 1 : 0, r.wd, r.icon, r.hi, r.lo, look.fontH(k), look.cap(k),
-      look.inkTop(k)].join(' ');
+      look.first(k), look.bold(k) ? 1 : 0, r.wd, r.icon, r.hi, r.lo].join(' ');
   }
   if (kind === 'C') { return out + ' ' + look.colW(a[0], a[1], a[2]); }
   if (kind === 'X') {
@@ -152,6 +152,8 @@ function lineOf(kind, a) {
     if (look.days(k) === 3 && (k & L.BOLD) && (k & L.ICONS) && (fit & L.ICONS) && !(fit & L.STACKED)) {
       fail('fit ' + fit + ' of look ' + k + ': 3 days bold on one line');
     }
+    // Stack high and low: every look the fit takes keeps each high over its low.
+    if ((k & L.STACKED) && !(fit & L.STACKED)) { fail('fit ' + fit + ' of look ' + k + ': a stacked look on one line'); }
     // Right over or right under a days graph of its days, the days are named once while the
     // screen's Weekdays are on, by the band while the fit keeps its weekdays, else by the graph,
     // and by neither while they are off (daily_summary_ticks_only; the owner, 11 Dec).
@@ -167,13 +169,15 @@ function lineOf(kind, a) {
       + ws.map((w) => ' ' + look.dayIconPx(w, fit, colW)).join('');
   }
   if (kind === 'S') {
-    // The settings page's counted look: a screen's days, icons, weekdays and Bold values, its own
-    // (stored) against the Bold values switch's opposite, which it overrides.
-    const [i, days, icons, wd, bold] = a, K = vc.DAILY_KEYS, S = {};
+    // The settings page's counted look: a screen's days, icons, weekdays, Bold values and Stack high
+    // and low, its own (stored) Bold values against the Bold values switch's opposite, which it
+    // overrides.
+    const [i, days, icons, wd, bold, stack] = a, K = vc.DAILY_KEYS, S = {};
     S[K.days + i] = String(days);
     S[K.icons + i] = icons === 1;
     S[K.weekdays + i] = wd === 1;
     S[K.bold + i] = bold === 1;
+    S[K.stack + i] = stack === 1;
     S[vc.BOLD_VALUES_KEY] = bold !== 1;
     const counted = vc.dailyLookOf(S, i);
     return out + ' ' + counted + ' ' + (look.bold(counted) ? 1 : 0);
@@ -210,7 +214,7 @@ if (!end || end.join(' ') !== read.join(' ')) {
   fail('the dump ends ' + JSON.stringify(end) + ', read ' + JSON.stringify(read));
 }
 if (counts.L !== 2048 || counts.X < 40000 || counts.F < 40000 || counts.W < 60000 || counts.P < 100000
-    || counts.S !== 48 || counts.B !== 2048 * 4 * 3 * 7) {
+    || counts.S !== 96 || counts.B !== 2048 * 4 * 3 * 7) {
   fail('only ' + counts.L + ' looks, ' + counts.X + ' days across, ' + counts.F + ' fits, ' + counts.W
     + ' words, ' + counts.P + ' graph heights and ' + counts.B + ' graphs beside');
 }

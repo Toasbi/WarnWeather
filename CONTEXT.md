@@ -138,27 +138,29 @@ _Avoid_: calling it a layout preset, or a template (a template is where a graph 
 On emery, a piece of the screen that shows each day's weekday, weather icon, and high and low, for 3
 or 5 days. Each screen holds it as a row of its own in its editor, dragged anywhere under the Watch
 bar; the row's Edit opens **Daily summary's editor** over it, the screen's picture over its Days,
-Weather icons, Weekdays and Bold values (`viewDaily<i>`, `viewDailyDays<i>`, `viewDailyIcons<i>`,
-`viewDailyWeekdays<i>`, `viewDailyBold<i>`; a screen without Weather icons of its own reads the
-first builds' one for every screen, `dailySummaryIcons`, and one without Bold values of its own
-reads **Bold values**, which the settings page stores for each screen at its first visit). Its
-**place** is 1 + how many of the screen's bands stand above it (0: none), four bits a screen in
-`CLAY_DAILY_SUMMARY`, its Weather icons off, Weekdays off and Bold values on a bit each beyond them;
-the watch stacks it as a band of its own (`STK_DAILY`) before that walk slot. Where a day doesn't
-fit its column beside its icon, that day's icon alone takes the next smaller box (15 px, then 13);
-where it doesn't fit at 13 either, the watch picks a look that keeps more (the icon beside its high
-over its low) before one that drops the icons or the weekdays. At 3 days with Bold values it always
-draws the icon beside its high over its low, so its band is as tall every day. A high over its low
-stands by its digits, one over the other, a minus hanging to their left (a day's icon takes a box
-smaller where that keeps them aligned beside it). Each band draws the most gap it has room for
-either side of its '|' (2 px, else 1, else none), never at the cost of a day's icon box or its
-digits' alignment. Right over or under a forecast graph it joins it; beside a days graph of as many
-days it takes the graph's columns, its day lines run on into the graph's, and the graph shows its
-ticks alone while the summary shows its weekdays or the screen's Weekdays are off; only where the
-watch drops the summary's weekdays for room does the graph keep its own. Beside it the screen's
-status bars take the size a 2-row calendar gives them (`status_tier_for`). Its data is
-`DAILY_SUMMARY_UINT8` (weather category `daily`). Being built:
-`docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
+Weather icons, Weekdays, Bold values and **Stack high and low** (`viewDaily<i>`, `viewDailyDays<i>`,
+`viewDailyIcons<i>`, `viewDailyWeekdays<i>`, `viewDailyBold<i>`, `viewDailyStack<i>`; a screen
+without Weather icons of its own reads the first builds' one for every screen, `dailySummaryIcons`,
+and one without Bold values of its own reads **Bold values**, which the settings page stores for
+each screen at its first visit; Stack high and low is off unless stored true). Its **place** is 1 +
+how many of the screen's bands stand above it (0: none), four bits a screen in `CLAY_DAILY_SUMMARY`,
+its Weather icons off, Weekdays off, Bold values on and Stack high and low on a bit each beyond
+them; the watch stacks it as a band of its own (`STK_DAILY`) before that walk slot. Where a day
+doesn't fit its column beside its icon, that day's icon alone takes the next smaller box (15 px,
+then 13); where it doesn't fit at 13 either, the watch picks a look that keeps more (the icon beside
+its high over its low) before one that drops the icons or the weekdays. At 3 days with Bold values
+it always draws the icon beside its high over its low, so its band is as tall every day. With Stack
+high and low every look stacks each high over its low: at 5 days under the icon (72 px with the
+icons and the weekdays), at 3 beside it, as 3 days bold. A high over its low stands by its digits,
+one over the other, a minus hanging to their left (a day's icon takes a box smaller where that keeps
+them aligned beside it). Each band draws the most gap it has room for either side of its '|' (2 px,
+else 1, else none), never at the cost of a day's icon box or its digits' alignment. Right over or
+under a forecast graph it joins it; beside a days graph of as many days it takes the graph's
+columns, its day lines run on into the graph's, and the graph shows its ticks alone while the
+summary shows its weekdays or the screen's Weekdays are off; only where the watch drops the
+summary's weekdays for room does the graph keep its own. Beside it the screen's status bars take the
+size a 2-row calendar gives them (`status_tier_for`). Its data is `DAILY_SUMMARY_UINT8` (weather
+category `daily`). Being built: `docs/adr/0015-daily-summary-is-a-piece-of-the-screen.md`.
 _Avoid_: daily forecast row, day strip, forecast summary.
 
 **Tier push**:

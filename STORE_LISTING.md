@@ -12,7 +12,7 @@ FORECAST
 - 12, 24 or 66 hours ahead, or 3 or 5 days*, with day/night shading
 - Fully customizable lines and colors*
 - Grid lines for the temperature*
-- Daily summary: each day's weather and high and low, lined up with the graph*
+- Daily summary: each day's weather and high and low, side by side or stacked, lined up with the graph*
 - Multiple weather providers and models, regional and worldwide
 - Pollen across Europe
 
