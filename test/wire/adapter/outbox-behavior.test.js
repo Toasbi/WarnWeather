@@ -306,3 +306,19 @@ test('a send waits for its answer until its ACK or NACK, counted once; one skipp
   }
   assert.equal(outbox.sendsInFlight(), before, 'a send that never left does not wait');
 });
+
+test('lastSentWeather: a weather category\'s keys as the watch last ACKed them, null while none is kept', () => {
+  reset();
+  assert.equal(outbox.lastSentWeather('daily'), null, 'never sent');
+  const daily = { DAILY_SUMMARY_UINT8: [1, 0, 0, 0, 0, 4, 43, 30] };
+  outbox.sendWeather(daily);
+  assert.equal(outbox.lastSentWeather('daily'), null, 'in flight: not yet');
+  sent[0].ack();
+  assert.deepEqual(outbox.lastSentWeather('daily'), daily);
+  assert.equal(outbox.lastSentWeather('forecast'), null, 'another category: its own cache');
+  assert.equal(outbox.lastSentWeather('nope'), null, 'no such category');
+  store[KEYS.LAST_SENT_DAILY_KEY] = '{oops';
+  assert.equal(outbox.lastSentWeather('daily'), null, 'unreadable');
+  outbox.clearWeatherCaches();
+  assert.equal(outbox.lastSentWeather('daily'), null, 'forgotten with the others');
+});

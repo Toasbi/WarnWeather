@@ -523,3 +523,23 @@ for the watch", where it doesn't, so a switch can be greyed out while it is on (
 A screen too tall already still takes whatever makes it no taller: it is how to make room. The
 Forecast length picker weighs a length the same way (none changes a screen's height), and the Rows
 and Size picker still takes only a size that fits. No wire, persist or watch change.
+
+## Amendment, 2026-12-12: the settings page draws the watch's days
+
+The settings page's pictures drew Daily summary with the sample's days (`forecast-sample.js`), and
+the fit takes its look from what the days measure: the watch fits its own days, the picture fitted
+the sample's. Where the two differ the picture showed another look than the watch. The owner: "the
+combinations of bold/stack/weekdays etc show something else than what the watch actually
+displays". On the owner's screen (5 days right over a 5-day graph, Bold values, Weather icons,
+Stack high and low and Weekdays), a cloudy day's two-digit pair doesn't fit beside its icon even at
+13 px (20 + 20 px of a 39 px column), so the watch dropped the band's weekdays and the graph named
+the days. The sample's one-digit days fit, so the picture kept the weekdays.
+
+Now the phone hands the page the days the watch last took (`userData.dailySummary`:
+`outbox.js` `lastSentWeather('daily')`, the ACKed DAILY_SUMMARY_UINT8, read by
+`daily-summary-wire.js` `decode` and `forPage`, with the stored settings' unit), and the pictures
+draw them as the watch does (`preview-watch.js` `sentDays`: none before today, each in its column,
+named by its noon, the other unit converted as the phone will bake it), so they fit the look the
+watch fits. The sample stands in where they don't fill the look's columns: none sent yet, a screen
+set to more days than the phone sends (until Save), or days gone by. Nothing new is sent or stored:
+the page reads what the phone keeps, at most 5 days (`settings-url-budget.test.js` counts them).

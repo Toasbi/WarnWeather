@@ -272,6 +272,29 @@ function sendCountdowns(payload, onSuccess, onFailure) {
 }
 
 /**
+ * What the watch last ACKed of a weather category: its keys as they were sent (the change
+ * detector's last-sent cache), or null where none is kept (never sent, forgotten while a send of it
+ * waits for its ACK, or cleared) or the cache can't be read. The settings page's pictures read Daily
+ * summary's days from it (index.js userData.dailySummary).
+ *
+ * @param {string} name The category's name (weather-categories.js).
+ * @returns {?Object}
+ */
+function lastSentWeather(name) {
+    var category = WEATHER_CATEGORIES.filter(function(c) { return c.name === name; })[0];
+    var cached = category ? localStorage.getItem(category.cacheKey) : null;
+    if (cached === null) {
+        return null;
+    }
+    try {
+        return JSON.parse(cached);
+    }
+    catch (e) {
+        return null;  // corrupt cache: as none
+    }
+}
+
+/**
  * Forget all last-sent weather categories so the next fetch resends
  * everything. Used when the watch reports it has no (or stale) forecast data.
  *
@@ -323,6 +346,7 @@ module.exports = {
     sendCountdowns: sendCountdowns,
     sendsInFlight: sendsInFlight,
     setRideAlong: setRideAlong,
+    lastSentWeather: lastSentWeather,
     clearWeatherCaches: clearWeatherCaches,
     clearClayCache: clearClayCache,
     clearCountdownCache: clearCountdownCache,

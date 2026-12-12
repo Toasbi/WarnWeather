@@ -808,6 +808,52 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
   assert.equal(labels(dropOff), false);
 });
 
+test('Daily summary draws the days the watch last took (userData.dailySummary), so it fits the look the watch fits: '
+  + 'the owner\'s 5 days bold over a 5-day graph drop their weekdays, which the sample\'s keep', () => {
+  const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
+  const COND_SUN = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js').ICONS.COND_SUN;
+  const labels = (s, ud) => /class="days-labels"/.test(pw.screenSvg(s.spec, 0, s.S, s.env, ud, 1, NOW, 't').svg);
+  const today = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate()).getTime() / 1000;
+  const sent = (start, celsius, days) => ({ dailySummary: { start: start, celsius: celsius,
+    days: days.map((d) => ({ cond: d[0], high: d[1], low: d[2] })) } });
+  // The owner's screen: 5 days right over a 5-day graph, with Bold values, Weather icons, Stack high
+  // and low and Weekdays on, in °F.
+  const s = dailyScreen('2', { forecastHours: '120', temperatureUnits: 'f', viewDailyBold0: true,
+    viewDailyStack0: true });
+  const STACKED = 5 | DSL.LOOK.ICONS | DSL.LOOK.STACKED;
+  // The sample's days fit with their weekdays, each high over its low beside its icon; the graph
+  // keeps its ticks.
+  const dpSample = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, {});
+  assert.deepEqual([dpSample.look & DSL.LOOK.SET, dpSample.ticks], [STACKED, true]);
+  assert.equal(labels(s, {}), false);
+  // The watch's days: a cloudy day's two-digit pair doesn't fit beside its icon even at 13 px (20 +
+  // 20 px of a 39 px column), so the watch drops the band's weekdays, and the graph names the days.
+  const owner = sent(today, false, [[4, 43, 30], [2, 45, 33], [8, 41, 35], [4, 39, 28], [0, 44, 31]]);
+  const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, owner);
+  assert.deepEqual(dp.shown.map((d) => [d.t.wd, d.t.hi, d.t.lo]), [['Mon', '43', '30'], ['Tue', '45', '33'],
+    ['Wed', '41', '35'], ['Thu', '39', '28'], ['Fri', '44', '31']], 'from today, as the watch took them');
+  assert.equal(dp.shown[0].big.w, PixelIcon.forBox(PixelIcon.keyOfIcon(COND_SUN + 4), 'emery', DSL.ICON_PX).w,
+    'each day\'s own icon');
+  assert.deepEqual([dp.look & DSL.LOOK.SET, dp.ticks], [STACKED | DSL.LOOK.NO_WD, false]);
+  assert.equal(labels(s, owner), true, 'the graph\'s weekdays name the days');
+  // In °C on the page the phone's °F days are drawn as it bakes them, the same days.
+  const c = dailyScreen('2', { forecastHours: '120', temperatureUnits: 'c', viewDailyBold0: true });
+  assert.deepEqual(pw.dailyOf(c.spec, c.S, c.env, c.S, NOW, owner).shown.map((d) => d.t.hi + '|' + d.t.lo),
+    ['6|-1', '7|1', '5|2', '4|-2', '7|-1']);
+  assert.deepEqual(pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, sent(today, true, [[4, 6, -1], [2, 7, 1], [8, 5, 2],
+    [4, 4, -2], [0, 7, -1]])).shown.map((d) => d.t.hi + '|' + d.t.lo), ['43|30', '45|34', '41|36', '39|28', '45|30']);
+  // Days gone by drop out: from yesterday, a 3-day screen draws today's three.
+  const yesterday = sent(today - 86400, false, [[3, 50, 40], [4, 43, 30], [2, 45, 33], [8, 41, 35], [4, 39, 28]]);
+  const s3 = dailyScreen('1', { temperatureUnits: 'f', viewDailyDays0: '3' });
+  assert.deepEqual(pw.dailyOf(s3.spec, s3.S, s3.env, s3.S, NOW, yesterday).shown.map((d) => d.t.wd + ' ' + d.t.hi),
+    ['Mon 43', 'Tue 45', 'Wed 41']);
+  // Where they don't fill the screen's columns the sample's stand in: 4 left for 5 days, none sent.
+  const sampleDays = (ud) => pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, ud).shown.map((d) => d.t.hi + '|' + d.t.lo);
+  assert.deepEqual(sampleDays(yesterday), sampleDays({}));
+  assert.deepEqual(sampleDays({ dailySummary: null }), sampleDays({}));
+  assert.notDeepEqual(sampleDays(owner), sampleDays({}));
+});
+
 test('Daily summary\'s low and its \'|\': light grey on the dark theme, black on the light one (the owner, 11 Dec), the ink on black and white; the weekday and the high in the ink, the day lines as they were', () => {
   // Regular, so each day draws its '|' (bold with the icons stacks them).
   const s = dailyScreen('0', { statusBoldAll: false });

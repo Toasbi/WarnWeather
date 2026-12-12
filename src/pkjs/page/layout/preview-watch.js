@@ -735,11 +735,55 @@
     var COND_SUN = catalog.ICONS.COND_SUN;
 
     /**
+     * A temperature the phone baked in one unit, in another: as daily-summary-wire.js tempByte
+     * rounds °F to °C, or the reverse.
+     * @param {number} v The temperature. @param {boolean} fromC Baked in °C.
+     * @param {boolean} toC Wanted in °C.
+     * @returns {number}
+     */
+    function unitOf(v, fromC, toC) {
+        if (fromC === toC) { return v; }
+        return Math.round(toC ? (v - 32) * 5 / 9 : v * 9 / 5 + 32);
+    }
+
+    /**
+     * Daily summary's days from the days the watch last took (userData.dailySummary:
+     * daily-summary-wire.js forPage), picked as daily_summary_layer.c days_shown picks them: none
+     * before today, each in its column, the first column's day today's beside a days graph of its
+     * days (as the graph draws it), else the first day shown's; each named by its noon
+     * (forecast_days.h forecast_days_weekday, in the sample's English), its high and low in the
+     * page's unit (a pick of the other unit converted as the phone will bake it). Null unless they
+     * fill every column of the look: the sample's days stand in then (none sent yet, a screen set to
+     * more days than the phone sends until Save, or days gone by).
+     * @param {?{start: number, celsius: boolean, days: !Array}} sent userData.dailySummary.
+     * @param {number} days The look's days, 3 or 5.
+     * @param {boolean} shared Right over or under a days graph of its days.
+     * @param {string} units The page's temperatureUnits: 'c' or 'f'.
+     * @param {Date} now Today.
+     * @returns {?Array<{weekday: string, cond: number, high: number, low: number}>}
+     */
+    function sentDays(sent, days, shared, units, now) {
+        if (!sent || typeof sent.start !== 'number' || !Array.isArray(sent.days)) { return null; }
+        var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+        var n = sent.days.length, past = DSL.past(sent.start, n, today), toC = units === 'c';
+        var origin = shared ? today : sent.start + past * DSL.DAY_S, out = [], i, d, noon;
+        for (i = past; i < n && out.length < days; i++) {
+            if (DSL.column(sent.start, i, origin) !== out.length) { continue; }
+            d = sent.days[i];
+            noon = new Date((sent.start + i * DSL.DAY_S + DSL.NOON_S) * 1000);
+            out.push({ weekday: forecastSample.WEEKDAYS[noon.getDay()], cond: d.cond,
+                high: unitOf(d.high, Boolean(sent.celsius), toC), low: unitOf(d.low, Boolean(sent.celsius), toC) });
+        }
+        return out.length === days ? out : null;
+    }
+
+    /**
      * Daily summary on a view as the watch sets it out (main_window.c render_active_view and
      * daily_summary_layer.c): how it meets the forecast graph (view-cycle.js dailyJoin), the days
      * of the graph it joins (0 for an hourly graph or none: it stands alone, in its own columns),
-     * the sample's days it shows (forecast-sample.js days: from today, so none is past and day i
-     * stands in column i) with their texts and what they measure in Gothic 24 (bold with the
+     * the days it shows, the watch's own where the phone has them for every column (sentDays),
+     * else the sample's (forecast-sample.js days: from today, so none is past and day i stands in
+     * column i), with their texts and what they measure in Gothic 24 (bold with the
      * screen's Bold values: daily-summary-look.js bold), a negative number's minus apart (its
      * digits stand over the other number's: daily_summary.h THE DIGITS), and their icons at 17, 15
      * and 13 px, and the look they fit in (daily-summary-look.js fit, over the screen's width: its
@@ -751,15 +795,18 @@
      * @param {Object} graphS The settings the view's forecast graph draws (its graph style's at the
      *     screen's Forecast length: graph-styles-page.js screenSettings, docs/adr/0016).
      * @param {Date} now Today.
+     * @param {Object} [userData] Page userData: dailySummary, the days the watch last took.
      * @returns {?{join: number, look: number, graphDays: number, bold: boolean, ticks: boolean,
      *     shown: !Array}} null for a view without it
      */
-    function dailyOf(spec, S, env, graphS, now) {
+    function dailyOf(spec, S, env, graphS, now, userData) {
         if (!spec.daily) { return null; }
         var set = VC.dailyLook(spec), days = DSL.days(set), join = VC.dailyJoin(spec);
         var graphDays = join !== DSL.JOIN.NONE ? spanHours.storedDays(graphS, env) : 0;
         var bold = DSL.bold(set), minus = WT.width(DSL.FONT_H, bold, '-');
-        var shown = forecastSample.days(days, S.temperatureUnits, now).daily.slice(0, days).map(function (d) {
+        var list = sentDays(userData && userData.dailySummary, days, graphDays === days, S.temperatureUnits, now)
+            || forecastSample.days(days, S.temperatureUnits, now).daily.slice(0, days);
+        var shown = list.map(function (d) {
             var key = PixelIcon.keyOfIcon(COND_SUN + d.cond);
             var big = PixelIcon.forBox(key, 'emery', DSL.ICON_PX), small = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALL_PX);
             var smallest = PixelIcon.forBox(key, 'emery', DSL.ICON_SMALLEST_PX);
@@ -948,7 +995,7 @@
         // lines take the graph style's midnight line's colour. Right over or right under a days
         // graph of its days the graph keeps its ticks alone while the band draws its weekdays or
         // the screen's Weekdays are off (dailyOf ticks), and its own where the fit dropped them.
-        var dp = f === 1 ? dailyOf(spec, S, env, graphS, now) : null, clock = clockInk(S, f, cx.bw);
+        var dp = f === 1 ? dailyOf(spec, S, env, graphS, now, userData) : null, clock = clockInk(S, f, cx.bw);
         if (dp) {
             cx.light = theme === 'light' || theme === 'bw-light';
             cx.dayLine = hex(lineStyle.resolveGraphColors(graphS, { color: true, themePolarity: true, lineStyles: true })
