@@ -55,3 +55,26 @@ test('every condition has a glyph from COND_SUN to COND_WIND', () => {
     assert.ok(b >= 0 && b <= 13, id);
   });
 });
+
+test('decode reads a tuple back as the watch reads it, and refuses one the watch refuses', () => {
+  const b = wire.build(DAYS, Object.assign({}, SCREEN, { temperatureUnits: 'c' }), EMERY);
+  assert.deepEqual(wire.decode(b), { start: MIDNIGHT, days: [{ cond: 0, high: 10, low: 0 },
+    { cond: catalog.ICONS.COND_SNOW - catalog.ICONS.COND_SUN, high: 5, low: -5 }, { cond: 12, high: -20, low: -29 },
+    { cond: catalog.ICONS.COND_CLOUD - catalog.ICONS.COND_SUN, high: 37, low: 27 }, { cond: 13, high: 16, low: 10 }] });
+  // A start past 2^31 s stays whole.
+  assert.equal(wire.decode([1, 0, 0, 0, 0x90, 0, 1, 2]).start, 0x90000000);
+  // daily_summary.h daily_summary_valid: 1 to 5 days, 3 bytes each, a condition 0..13.
+  [[], [0, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0, 1], [6].concat(new Array(4 + 18).fill(0)), [1, 0, 0, 0, 0, 14, 1, 2],
+    null, undefined, 'x'].forEach((t) => assert.equal(wire.decode(t), null, JSON.stringify(t)));
+});
+
+test('forPage: the days the watch last took, in the unit the stored settings bake them in, or null', () => {
+  const b = wire.build(DAYS, Object.assign({}, SCREEN, { temperatureUnits: 'c' }), EMERY);
+  const page = wire.forPage({ DAILY_SUMMARY_UINT8: b }, { temperatureUnits: 'c' });
+  assert.deepEqual(page, Object.assign({ celsius: true }, wire.decode(b)));
+  assert.equal(wire.forPage({ DAILY_SUMMARY_UINT8: b }, { temperatureUnits: 'f' }).celsius, false);
+  assert.equal(wire.forPage({ DAILY_SUMMARY_UINT8: b }, null).celsius, false, '°F unless \'c\'');
+  // None sent, cleared ([]: no screen shows it), or unreadable.
+  [null, {}, { DAILY_SUMMARY_UINT8: [] }, { DAILY_SUMMARY_UINT8: [9, 9] }].forEach((sent) =>
+    assert.equal(wire.forPage(sent, { temperatureUnits: 'c' }), null, JSON.stringify(sent)));
+});

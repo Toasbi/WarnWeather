@@ -65,12 +65,16 @@ try) and kept proposing the feature bump.
 Preview the copy locally with `forceShowReleaseNotificationOnBoot` in `src/pkjs/dev-config.js`
 ([DEV.md](DEV.md#debug-flags-srcpkjsdev-configjs)).
 
-### Feature tip (a feature the user has to switch on)
+### Feature tip (feature releases only)
 
 The settings page opens on a card, "New in this update", that names what is new and says how
 to switch it on, with a Show me button that opens the dialog or the tab it is set in. It is
 for a feature the user only gets by changing a setting, such as the watch battery's days
 left. What changes on its own needs no tip: the toast and the news row say that.
+
+The card is kept for feature releases (`x.y.0`). A patch release brings no tip, even for a
+switch it adds; its changelog and news row name it (the owner, 12 Dec 2026: "this is reserved
+for big features").
 
 Few tips, each a group (the owner, 5 Dec 2026: "less is more.. We don't want to spam them.. Bundle
 and group most things"): a release adds one tip per place the user goes to, such as its new

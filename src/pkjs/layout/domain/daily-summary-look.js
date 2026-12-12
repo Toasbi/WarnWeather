@@ -24,8 +24,8 @@
     // daily_summary.h DAILY_LOOK_*: the setting's bits for a screen (the days, Weather icons, no
     // weekdays, Bold values, and Stack high and low: every high over its low) and the watch's own
     // (the 15 px icons beside a short forecast graph, every high over its low, no weekdays where the
-    // numbers don't fit, the icon beside its high over its low at 5 days, and the band's gap, 0 to
-    // GAP_MAX px at GAP_SHIFT).
+    // numbers don't fit even without the icons, the icon beside its high over its low at 5 days, and
+    // the band's gap, 0 to GAP_MAX px at GAP_SHIFT).
     var LOOK = { DAYS: 0x07, ICONS: 0x08, SET: 0x16F, SMALL: 0x10, STACKED: 0x20, NO_WD: 0x40, BESIDE: 0x80,
                  BOLD: 0x100, GAP: 0x600 };
     var GAP_SHIFT = 9;     // DAILY_LOOK_GAP_SHIFT
@@ -430,12 +430,13 @@
      * is laid out at and the fit check counts, with its gap (withGap, picked after the look and each
      * day's icon box): the look the setting draws (first) while every day fits its column, a day's
      * icon a box or two smaller where it must (dayIconPx); else the first that fits and is no taller
-     * of the icon beside its high over its low, the look without the icons, each high over its low
-     * in the weekday's row (the weekdays dropped), and without the icons each high over its low.
-     * When none fits, the last of them no taller, without a gap. Its STACKED (Stack high and low)
-     * stays in every look it tries; with Bold values and the icons it has no say (own) and the fit
-     * takes only the looks with each high over its low, in the same order. The fitted look keeps no
-     * BOLD.
+     * of the icon beside its high over its low, the look without the icons, without the icons each
+     * high over its low, and each high over its low in the weekday's row (the weekdays dropped). So
+     * the icons go before the weekdays (the owner, 12 Dec); with the screen's Weekdays off the last
+     * two trade places, each high over its low keeping its icon before the icons go. When none fits,
+     * the last of them no taller, without a gap. Its STACKED (Stack high and low) stays in every
+     * look it tries; with Bold values and the icons it has no say (own) and the fit takes only the
+     * looks with each high over its low, in the same order. The fitted look keeps no BOLD.
      * @param {number} look LOOK bits (its SMALL and gap dropped first).
      * @param {!Array<Object>} ws The days' widths. @param {number} cw The column's width.
      * @returns {number}
@@ -447,7 +448,11 @@
         var stacks = Boolean(look & LOOK.BOLD) && Boolean(look & LOOK.ICONS);
         look = own(look);
         var base = look & ~LOOK.BOLD & 0xFFFF, bare = base & ~LOOK.ICONS & 0xFFFF, i;
-        var tries = [first(look), tall(base), bare, base | LOOK.NO_WD | LOOK.STACKED, bare | LOOK.STACKED];
+        // The icons go before the weekdays (the owner, 12 Dec): while the screen shows its weekdays,
+        // every look without the icons that keeps them comes before the one that drops them.
+        var wd = !(base & LOOK.NO_WD), bareStacked = bare | LOOK.STACKED;
+        var noWd = base | LOOK.NO_WD | LOOK.STACKED;
+        var tries = [first(look), tall(base), bare, wd ? bareStacked : noWd, wd ? noWd : bareStacked];
         var last = tries[0];
         for (i = 0; i < tries.length; i++) {
             // The icon beside its high over its low needs the icons, and is the first look already

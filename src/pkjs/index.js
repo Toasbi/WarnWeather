@@ -51,6 +51,7 @@ var complicationList = require('./status-bars/adapter/complication-list.js');
 var countdownSource = require('./alerts/adapter/countdown-source.js');
 var countdownPageRead = require('./alerts/adapter/countdown-page-read.js');
 var countdownWire = require('./alerts/domain/countdown-wire.js');
+var dailySummaryWire = require('./weather/domain/daily-summary-wire.js');
 var platformLib = require('./config-ui/lib/platform.js');
 var pluginReader = require('./status-bars/adapter/plugin-reader.js');
 var pluginReads = require('./status-bars/domain/plugin-reads.js');
@@ -242,6 +243,10 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // (nager-source.js forPage), or null: the Watchface tab's watch preview marks
         // them in its calendar while that country stays picked.
         holidays: nagerSource.forPage(effectiveHolidayCountry(values), new Date(nowMs)),
+        // Daily summary's days as the watch last took them (Pebble Time 2: daily-summary-wire.js
+        // forPage), or null: the screen pictures draw them, so they fit the look the watch fits
+        // for them (preview-watch.js sentDays), the sample's days standing in without them.
+        dailySummary: dailySummaryWire.forPage(outbox.lastSentWeather('daily'), values),
         newsEndpoint: (pkg.news && pkg.news.endpoint) || '',
         // The Rainbow proxy endpoint: the key Test button POSTs to its '/key-check' path ('' = no
         // endpoint in this build; the button then says the test isn't available).

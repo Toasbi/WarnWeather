@@ -100,6 +100,10 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     hourly: hourly, daily: daily, utcOffsetSec: 7200,
     meta: { provider: 'dwd', fetchedAt: now, lat: 52.52, lon: 13.405 } } });
   store.gpsCache = JSON.stringify({ lat: 52.52, lon: 13.405, time: now });
+  // Daily summary's days as the watch last took them, at their most (5 days, three-character
+  // numbers): the screen editor's pictures draw them (daily-summary-wire.js forPage).
+  store[KEYS.LAST_SENT_DAILY_KEY] = JSON.stringify({ DAILY_SUMMARY_UINT8: [5, 128, 142, 28, 107]
+    .concat([13, 156, 156, 13, 156, 156, 13, 156, 156, 13, 156, 156, 13, 156, 156]) });
 
   // What the phone holds for the Plugin value slots at its heaviest, none of which rides the URL:
   // the page asks for the plugins, the values read last and the entries over its line as it opens

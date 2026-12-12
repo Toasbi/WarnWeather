@@ -187,6 +187,7 @@
         MAX_POINTS: MAX_POINTS,
         SERIES: SERIES,
         DAYS_VALUES: DAYS_VALUES,
+        WEEKDAYS: WEEKDAYS,
         sample: sample,
         days: daysSample
     };

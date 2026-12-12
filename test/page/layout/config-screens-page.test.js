@@ -478,6 +478,26 @@ function dialogToggle(page, key) {
   return [Boolean(m[3]), Boolean(m[1]), m[2] || ''];
 }
 
+test('the editor on a Pebble Time 2: Daily summary\'s chip takes the days of the screen\'s 3-day or 5-day graph', () => {
+  // The owner, 12 Dec: "when adding a daily summary to a screen, it should match the existing graph
+  // lengths.. so if its 5 days, then the summary should be 5 days too and for 3 days the same".
+  [['72', '3'], ['120', '5']].forEach(([len, days]) => {
+    const page = bootGeneratedPage(THREE, 'emery');
+    page.tapAction('openScreen', 0);
+    page.tapEditor({ se: 'len', j: 4 });
+    page.pickOption('screenRowSize', len);
+    assert.equal(page.S.viewLength0, len, 'premise: the screen\'s graph at ' + days + ' days');
+    page.tapEditor({ se: 'add', k: 'daily' });
+    assert.equal(page.S.viewDailyDays0, days, len + ' hours: ' + days + ' days');
+    assert.equal(page.S.viewLength0, len, 'the graph keeps its length');
+  });
+  // Beside a 24-hour graph it starts at 5 days, as before.
+  const page = bootGeneratedPage(THREE_REGULAR, 'emery');
+  page.tapAction('openScreen', 0);
+  page.tapEditor({ se: 'add', k: 'daily' });
+  assert.equal(page.S.viewDailyDays0, '5');
+});
+
 test('the editor on a Pebble Time 2: Daily summary\'s chip takes the Calendar\'s place where it fits only without it, and says so', () => {
   assert.equal(SP.DAILY_FOR_CAL, 'Adding Daily summary removes the Calendar to make room.');
   const hint = '<span class="ui-d">' + SP.DAILY_FOR_CAL + '</span>';
@@ -910,6 +930,45 @@ test('Daily summary\'s editor: Stack high and low reads on and greyed out with B
   assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [false, false, HINT]);
   page.doneDialog();
   assert.equal(page.stored().viewDailyStack0, false);
+});
+
+test('Daily summary\'s editor weighs Bold values off too: at 5 days with the icons and the screen\'s own Stack high and '
+  + 'low it stacks each high under its icon, too tall beside two bars (72 px of 67), so it is greyed out and never taken',
+() => {
+  // Two bars leave 67 px, the forecast graph 2 rows tall: 5 days bold fit, each high over its low
+  // beside its icon (55 px); without Bold values the screen's own Stack high and low puts each pair
+  // under its icon (72).
+  const list = [b('strip'), b('clock'), b('fcbar'), b('radarbar'),
+    b('daily', { days: '5', icons: true, wd: true, bold: true, stack: true }), b('fc', { size: 'fill' })];
+  const page = bootGeneratedPage(Object.assign({}, THREE_REGULAR, { layoutPreset: 'custom', viewCount: '1' },
+    M.compileKeys(list, 0)), 'emery');
+  const ANYWAY = 'Always on with Bold values and Weather icons.';
+  page.tapAction('openScreen', 0);
+  assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar',
+    'Daily summary · 5 days', 'Forecast graph · 66 h · Fill']);
+  page.tapEditor({ se: 'editdaily', j: 4 });
+  assert.equal(page.modal.innerHTML.indexOf('ui-note'), -1, 'premise: the screen fits');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, true, ANYWAY]);
+  assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [true, true, 'Too tall for the watch']);
+  page.clickModalToggle('dailyEditBold');
+  assert.equal(page.S.viewDailyBold0, true, 'never taken');
+  assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [true, true, 'Too tall for the watch']);
+  assert.equal(page.modal.innerHTML.indexOf('ui-note'), -1, 'the screen still fits');
+  // What leaves the screen no taller stays free: the weekdays off (each pair beside its icon, 38 px).
+  assert.deepEqual(dialogToggle(page, 'dailyEditWeekdays'), [true, false, '']);
+  page.clickModalToggle('dailyEditWeekdays');
+  assert.equal(page.S.viewDailyWeekdays0, false);
+  // Without them, under its icon each pair has room (55 px): Bold values off is taken.
+  assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [true, false, '']);
+  page.clickModalToggle('dailyEditBold');
+  assert.equal(page.S.viewDailyBold0, false);
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, false,
+    'Shows each day\'s high above its low instead of <b>21|14</b>.']);
+  // Now the weekdays have no room (72 px), and Bold values on is free (each pair beside its icon, 38 px).
+  assert.deepEqual(dialogToggle(page, 'dailyEditWeekdays'), [false, true, 'Too tall for the watch']);
+  assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [false, false, '']);
+  page.doneDialog();
+  assert.equal(page.stored().viewDailyBold0, false);
 });
 
 test('Daily summary\'s chip on a screen that stacks its numbers: 3 days, then Bold values off, then Stack high and low '
