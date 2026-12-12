@@ -438,6 +438,9 @@ test('Daily summary counts in the fit check, at the height its days, Weather ico
   assert.equal(need() - need({ viewDailyWeekdays0: false }), 55 - 38, 'no weekdays: 38 px');
   assert.equal(need() - need({ viewDailyDays0: '3', viewDailyWeekdays0: false }), 55 - 21, '3 days without: 21 px');
   assert.equal(M.fits(list, 0, 'emery'), false, '5 days with icons');
+  // How far too tall, as the fit check counts it: what Daily summary's editor weighs a pick by.
+  assert.equal(M.overBy(list, 0, 'emery'), 8, '5 days with icons: 8 px too tall (the screen leaves 47)');
+  assert.equal(M.overBy(M.setOption(list, 1, 'days', '3'), 0, 'emery'), 0, 'fitting: 0');
   assert.equal(M.fits(M.setOption(list, 1, 'days', '3'), 0, 'emery'), true, '3 days: 38 px');
   assert.equal(M.fits(M.setOption(list, 1, 'wd', false), 0, 'emery'), true, 'Weekdays off: 38 px');
   assert.equal(M.fits(M.setOption(list, 1, 'icons', false), 0, 'emery'), true, 'no icons: 35 px');

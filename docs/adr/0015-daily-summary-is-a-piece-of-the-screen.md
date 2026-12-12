@@ -68,9 +68,11 @@ over the screen editor. Beside a days graph of as many days it takes the graph's
   owner, 7 Dec: "the daily summary should keep its drop down for the days in the screens settings").
 - What the watch has no room for is greyed out, saying "Too tall for the watch", as the screen
   editor's Rows and Size picker does: 5 days, Weather icons, Weekdays, Bold values or Stack high and
-  low turned on where the screen would stop fitting. What makes Daily summary shorter (3 days, a row
-  turned off) is never greyed out, even on a screen too tall already: it is how to make room. A
-  screen too tall says so under the editor's picture, in the screen editor's words.
+  low turned on where the screen would stop fitting, and a row turned off that makes it taller (Bold
+  values off, Amendment, 2026-12-12: each pick weighed by the height it gives). What leaves the
+  screen no taller (3 days, a row turned off, nearly always) is never greyed out, even on a screen
+  too tall already: it is how to make room. A screen too tall says so under the editor's picture,
+  in the screen editor's words.
 - Per screen: `viewDailyDays<i>` ('3' or '5'), `viewDailyIcons<i>` and `viewDailyWeekdays<i>`
   (booleans, on unless stored false), `viewDailyBold<i>` (a boolean), and `viewDailyStack<i>` (a
   boolean, off unless stored true: `view-cycle.js` `dailyStackOf`). A screen with no Bold values of
@@ -505,3 +507,19 @@ screens, which the tests hold to their 3 rows (`stackFits`' `fullGraph`; `screen
 chips, Daily summary's editor and the forecast graph sheet. `test/c/fit_lockstep_dump.c` prints
 both verdicts for every fill and `scripts/check-fit-lockstep.js` holds the phone to each. No message
 key, persist slot or inbox byte changes; the watch's code is the Pebble Time 2's alone.
+
+## Amendment, 2026-12-12: each pick weighed by the height it gives
+
+Daily summary's editor took 3 days or a row turned off without the fit check, as what makes Daily
+summary shorter. One doesn't: Bold values off at 5 days with the icons and the screen's own Stack
+high and low takes each high over its low from beside its icon (55 px; Amendment, 2026-12-12: Bold
+values always stack) to under it (72). Beside two bars the screen has room for 55 px and not 72
+(67 px), so it stopped fitting and nothing said so.
+
+Now every pick in Daily summary's editor, on or off, is weighed by the fit check's count
+(`screens.js` `overBy`, `screens-page.js` `noTaller`): it is taken where it leaves the screen no
+taller than it is (it fits after it, or misses by no more than before), and greyed out, "Too tall
+for the watch", where it doesn't, so a switch can be greyed out while it is on (Bold values there).
+A screen too tall already still takes whatever makes it no taller: it is how to make room. The
+Forecast length picker weighs a length the same way (none changes a screen's height), and the Rows
+and Size picker still takes only a size that fits. No wire, persist or watch change.

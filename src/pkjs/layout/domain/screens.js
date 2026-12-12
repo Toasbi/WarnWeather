@@ -631,6 +631,21 @@
    * @returns {boolean}
    */
   function fits(list, i, family, S, fullGraph) {
+    return overBy(list, i, family, S, fullGraph) <= 0;
+  }
+
+  /**
+   * How many pixels a screen is too tall for the watch it is edited for, as fits counts them (its
+   * tallest miss: view-cycle.js stackFits' over), 0 where it fits: what Daily summary's editor and
+   * the Forecast length picker weigh a pick by (screens-page.js noTaller).
+   * @param {Array<Object>} list A screen.
+   * @param {number} i Its view slot.
+   * @param {string} family Platform name ('emery', another, or '' for both screen sizes).
+   * @param {?Object} [S] Settings, as fits reads them.
+   * @param {boolean} [fullGraph] A filling forecast graph keeps its full 3 rows.
+   * @returns {number}
+   */
+  function overBy(list, i, family, S, fullGraph) {
     // This one view as slot i of a custom layout, as the screens show it (every seat kind on;
     // the slots before it read defaults; a bar 4 to 6 the list holds as made).
     var W = compileKeys(list, i);
@@ -643,7 +658,7 @@
         if (!(key in W)) { W[key] = S[key]; }
       });
     }
-    return VC.stackFits(VC.screensCycle(W, family === 'emery' ? FIT_EMERY : null)[i], family, fullGraph).fits;
+    return VC.stackFits(VC.screensCycle(W, family === 'emery' ? FIT_EMERY : null)[i], family, fullGraph).over;
   }
 
   /**
@@ -901,6 +916,7 @@
     screensOf: screensOf,
     placesWhere: placesWhere,
     fits: fits,
+    overBy: overBy,
     deriveModes: deriveModes,
     MAX_BARS: MAX_BARS,
     yourBars: yourBars,
