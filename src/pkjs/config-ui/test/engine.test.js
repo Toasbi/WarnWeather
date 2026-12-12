@@ -42,6 +42,16 @@ test('hydrate: defaultFrom resolves via the named defaults-resolver (env-aware);
   assert.equal(E.hydrate(SCH, { slot: 'H' }, { hr: false }).slot, 'H', 'injected still wins');
 });
 
+test('restoreState: S becomes the copy in place, the keys it lacks gone, its inherited ones not taken', () => {
+  const S = { a: 1, b: 2, c: 3 };
+  const same = S;
+  E.restoreState(S, Object.assign(Object.create({ inherited: true }), { b: 20, d: 4 }));
+  assert.equal(S, same, 'the same object');
+  assert.deepEqual(Object.keys(S), ['b', 'd']);
+  assert.deepEqual(S, { b: 20, d: 4 });
+  assert.equal(global.PConf.engine.restoreState, E.restoreState, 'on PConf.engine too');
+});
+
 test('serialize: every messageKey incl. showWhen-hidden; staticText skipped; colors stay hex', () => {
   const out = E.serialize(FIXTURE, E.hydrate(FIXTURE, {}));
   ['mode','flag','tint'].forEach((k) => assert.ok(Object.prototype.hasOwnProperty.call(out, k), 'dropped ' + k));

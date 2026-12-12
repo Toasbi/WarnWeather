@@ -20,7 +20,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { preferencesPlugin } = require('../../helpers/plugin-host.js');
 const { userDataOf } = require('../../helpers/settings-url.js');
-const { urlCost } = require('../../helpers/app-presets.js');
+const { urlCost, heaviestList } = require('../../helpers/app-presets.js');
 
 const URL_CAP = 2 * 1024 * 1024;  // Chromium url::kMaxURLChars
 // Margin for what the worst case below can't foresee (longer news bodies, a host
@@ -231,14 +231,7 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   // between them (sizeOf), each id and name at its longest and each value in the characters that
   // cost the URL the most.
   const presets = require('../../../src/pkjs/settings/domain/presets.js');
-  const saved = [];
-  for (let i = 0; i < presets.MAX_PRESETS; i += 1) {
-    const preset = { id: String.fromCharCode(97 + i) + '-'.repeat(presets.ID_MAX - 1),
-      name: costly(presets.NAME_MAX - 1) + i, watch: 'abcdefghijklmnop', version: '333.333.333', build: 'abcdefghijkl',
-      values: { graphStyles: '' } };
-    while (presets.sizeOf(preset) + 9 <= presets.ROOM / presets.MAX_PRESETS) { preset.values.graphStyles += costly(1); }
-    saved.push(preset);
-  }
+  const saved = heaviestList(costly(1));
   assert.ok(presets.usedRoom(saved) > presets.ROOM - 9 * presets.MAX_PRESETS, 'the presets fill ROOM');
   assert.deepEqual(presets.cleanList(saved).map((p) => p.id), saved.map((p) => p.id), 'the phone keeps every one, ids and all');
   store[KEYS.SETTINGS_PRESETS_KEY] = JSON.stringify(saved);

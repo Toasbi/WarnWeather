@@ -10,19 +10,53 @@ PConf.showWhen = (function () {
    */
   function has(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
   /**
-   * Evaluate a showWhen predicate against a context of current values/env.
-   * Supports all/any/not combinators, eq/ne/in/nin/truthy leaf tests and the `when`
-   * resolver leaf; an array is treated as { all: [...] }.
-   * @param {(Object|Array|null|undefined)} pred Predicate tree; null/undefined is treated as always-true.
-   * @param {Object} ctx Context with setting values by key and an optional .env map.
-   * @returns {boolean} Whether the predicate is satisfied.
+   * Walk a predicate's combinators over three answers: true, false, and null where a leaf
+   * can't tell. all fails at its first false part, else can't tell while a part can't; any
+   * holds at its first true part, else can't tell while a part can't; not turns true and
+   * false round and keeps null; an array is { all: [...] }; no predicate is true. Each leaf
+   * is `leaf`'s to answer (evaluate's always tells; the Presets card's leaves a setting's
+   * value open, page/settings/presets-page.js).
+   * @param {(Object|Array|null|undefined)} pred Predicate tree.
+   * @param {function(Object, Object): ?boolean} leaf Answers a leaf: (leaf, ctx).
+   * @param {Object} ctx What the leaves read, handed to `leaf`.
+   * @returns {?boolean} The predicate's answer; null only where a leaf answered null.
    */
-  function evaluate(pred, ctx) {
+  function decide(pred, leaf, ctx) {
+    var i, a, r;
     if (!pred) { return true; }
-    if (Object.prototype.toString.call(pred) === '[object Array]') { return evaluate({ all: pred }, ctx); }
-    if (pred.all) { for (var i = 0; i < pred.all.length; i += 1) { if (!evaluate(pred.all[i], ctx)) { return false; } } return true; }
-    if (pred.any) { for (var j = 0; j < pred.any.length; j += 1) { if (evaluate(pred.any[j], ctx)) { return true; } } return false; }
-    if (has(pred, 'not')) { return !evaluate(pred.not, ctx); }
+    if (Array.isArray(pred)) { return decide({ all: pred }, leaf, ctx); }
+    if (pred.all) {
+      r = true;
+      for (i = 0; i < pred.all.length; i += 1) {
+        a = decide(pred.all[i], leaf, ctx);
+        if (a === false) { return false; }
+        if (a === null) { r = null; }
+      }
+      return r;
+    }
+    if (pred.any) {
+      r = false;
+      for (i = 0; i < pred.any.length; i += 1) {
+        a = decide(pred.any[i], leaf, ctx);
+        if (a === true) { return true; }
+        if (a === null) { r = null; }
+      }
+      return r;
+    }
+    if (has(pred, 'not')) {
+      a = decide(pred.not, leaf, ctx);
+      return a === null ? null : !a;
+    }
+    return leaf(pred, ctx);
+  }
+  /**
+   * A leaf of a showWhen predicate against the current values/env: the `when` resolver,
+   * or an eq/ne/in/nin/truthy test of a setting (key) or an env fact (env).
+   * @param {Object} pred The leaf.
+   * @param {Object} ctx Context with setting values by key and an optional .env map.
+   * @returns {boolean} Whether the leaf holds.
+   */
+  function leafHolds(pred, ctx) {
     // `when` asks a named rule (PConf.whenResolvers, engine.js; the host app registers
     // them): { when: 'lineRow', args: { picker: 'thirdLine', metrics: ['uv'] } } holds while
     // fn(ctx, ctx.env, args) answers truthy. It is for a rule a module the page loads
@@ -49,6 +83,16 @@ PConf.showWhen = (function () {
     return Boolean(subject);
   }
   /**
+   * Evaluate a showWhen predicate against a context of current values/env: decide, with
+   * every leaf told (leafHolds).
+   * Supports all/any/not combinators, eq/ne/in/nin/truthy leaf tests and the `when`
+   * resolver leaf; an array is treated as { all: [...] }.
+   * @param {(Object|Array|null|undefined)} pred Predicate tree; null/undefined is treated as always-true.
+   * @param {Object} ctx Context with setting values by key and an optional .env map.
+   * @returns {boolean} Whether the predicate is satisfied.
+   */
+  function evaluate(pred, ctx) { return decide(pred, leafHolds, ctx); }
+  /**
    * Build the combined visibility predicate for a schema item from its
    * showWhen and a COLOR capability (which requires a color display).
    * @param {Object} item Schema item; may carry .showWhen and .capabilities.
@@ -69,6 +113,6 @@ PConf.showWhen = (function () {
    * @returns {boolean} True if the item is visible.
    */
   function isVisible(item, ctx) { var p = itemPredicate(item); return p === null ? true : evaluate(p, ctx); }
-  return { evaluate: evaluate, itemPredicate: itemPredicate, isVisible: isVisible };
+  return { evaluate: evaluate, decide: decide, itemPredicate: itemPredicate, isVisible: isVisible };
 })();
 if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.showWhen; }

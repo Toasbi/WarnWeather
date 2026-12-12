@@ -40,6 +40,23 @@ test('the app\'s own presets read back whole, each under an id and a name of its
   assert.deepEqual(presets.cleanList(all), all, 'a list keeps them all, within ROOM');
 });
 
+test('the entries are read once for each list of them, and every call hands out presets of its own', (t) => {
+  standIn(t, appPresets, [TEST_APP_PRESET, B]);
+  const reads = t.mock.method(presets, 'fromText');
+  const first = appPresets.all();
+  appPresets.startList();
+  appPresets.missing([]);
+  appPresets.restore([]);
+  assert.equal(reads.mock.callCount(), 2, 'each entry read once');
+  first[0].name = 'Changed';
+  first[0].values.timeFont = 'gothic';
+  assert.equal(appPresets.all()[0].name, 'Rain test', 'a caller\'s change stays the caller\'s');
+  assert.equal(appPresets.all()[0].values.timeFont, 'bitham', 'its values too');
+  standIn(t, appPresets, [B]);
+  assert.deepEqual(appPresets.all().map((p) => p.id), ['b'], 'a new list of entries is read anew');
+  assert.equal(reads.mock.callCount(), 3);
+});
+
 test('the app\'s own presets cost the settings page\'s URL no more than it keeps for them', () => {
   assert.ok(urlCost(appPresets.ENTRIES) <= appPresets.URL_RESERVE,
     urlCost(appPresets.ENTRIES) + ' URL characters of ' + appPresets.URL_RESERVE);

@@ -346,6 +346,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * Put every setting back as a copy holds it, IN PLACE: S is shared by reference (the
+   * date and range wiring, every block), so it must stay the same object. A key the copy
+   * lacks goes; every key it holds takes its value.
+   * @param {Object} S Settings (changed in place).
+   * @param {Object} snap What they become (a copy of S, Object.assign).
+   * @returns {void}
+   */
+  function restoreState(S, snap) {
+    var k;
+    for (k in S) {
+      if (Object.prototype.hasOwnProperty.call(S, k) && !Object.prototype.hasOwnProperty.call(snap, k)) { delete S[k]; }
+    }
+    for (k in snap) { if (Object.prototype.hasOwnProperty.call(snap, k)) { S[k] = snap[k]; } }
+  }
+
+  /**
    * A page-only item's value on open (item.uiOnly): its initFrom display resolver's
    * answer fn(S, env, args) over the hydrated settings, else its defaultValue. A page-only
    * item is a control the page keeps for its own sake (e.g. "Separate hours", whose
@@ -3339,19 +3355,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       if (close.onClose) { close.onClose(); }
     }
     /**
-     * Put every setting back as the snapshot holds it, IN PLACE: S is shared by
-     * reference with the date and range wiring, so it must stay the same object.
-     * @param {Object} snap A copy of S (Object.assign).
-     * @returns {void}
-     */
-    function restoreState(snap) {
-      var k;
-      for (k in S) {
-        if (Object.prototype.hasOwnProperty.call(S, k) && !Object.prototype.hasOwnProperty.call(snap, k)) { delete S[k]; }
-      }
-      for (k in snap) { if (Object.prototype.hasOwnProperty.call(snap, k)) { S[k] = snap[k]; } }
-    }
-    /**
      * The label a tab shows in the bar, for a dialog's kicker.
      * @param {string} id Tab id.
      * @returns {string} Its label, or ''.
@@ -3481,7 +3484,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     function cancelDialog() {
       dateWiring.flushPending();
       var root = editStack[0];
-      if (root && root.snap) { restoreState(root.snap); }
+      if (root && root.snap) { restoreState(S, root.snap); }
       closeModal();
     }
     /**
@@ -3769,7 +3772,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // A stamp keeps its newest value: it records what the page did, not a pick to undo.
       var stamps = {}, i;
       for (i = 0; i < stampKeys.length; i++) { stamps[stampKeys[i]] = S[stampKeys[i]]; }
-      restoreState(readySnap);
+      restoreState(S, readySnap);
       for (i = 0; i < stampKeys.length; i++) {
         if (stamps[stampKeys[i]] !== undefined) { S[stampKeys[i]] = stamps[stampKeys[i]]; }
       }
@@ -4581,7 +4584,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // S as Save stores it (PConf.hooks.onNormalize), in place: the submit hooks and the blob
       // read the stored settings, not what a pane holds for the screen.
       var settled = PConf.hooks.runNormalize(S, ENV);
-      if (settled !== S) { restoreState(settled); }
+      if (settled !== S) { restoreState(S, settled); }
       PConf.hooks.runSubmit(hookCtx);
       var blob = serialize(SCHEMA, S, ENV);
       var el = document.getElementById('toast');
@@ -4840,7 +4843,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // Defaults as stored (storedDefault), and as a theme converts them (moreBaseline: the
     // colours and bar mode a light theme starts on count as its defaults), for the setup
     // wizard's forecast looks.
-    storedDefault: storedDefault, themedDefaults: moreBaseline
+    storedDefault: storedDefault, themedDefaults: moreBaseline,
+    // Settings put back in place (the presets' Apply and its Undo, a graph style's settle).
+    restoreState: restoreState
   };
 })();
 if (typeof module !== 'undefined' && module.exports) {
@@ -4884,6 +4889,7 @@ if (typeof module !== 'undefined' && module.exports) {
     resolveStaticText: PConf.engine.resolveStaticText,
     resolveAttention: PConf.engine.resolveAttention,
     findAttention: PConf.engine.findAttention,
-    renderConfirmModal: PConf.engine.renderConfirmModal
+    renderConfirmModal: PConf.engine.renderConfirmModal,
+    restoreState: PConf.engine.restoreState
   };
 }

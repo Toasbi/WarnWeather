@@ -406,12 +406,13 @@ var APP_FILES = [
   // The Watchface tab's Presets card (block 'presetsCard', page/settings/presets-page.js). The
   // private settings (window.PrivateSettings) bind StatusLineCatalog, PluginValueSlots,
   // WeatherTabModel, CountdownPlugins and CountdownSettings while their body runs, so they follow
-  // all five; the presets' shape (window.Presets) binds PrivateSettings while its body runs; the
-  // app's presets (window.AppPresets, what a list starts with and Restore puts back) bind Presets;
-  // the watches' facts (PConf.platform, platform.js: the env of the watch a preset was saved on)
-  // and then the card, which binds all four while its body runs and reads window.ScreensPage when
-  // a preset is applied. Dropped, nothing throws: the block is unregistered and the card never
-  // shows — test/page/settings/presets-page.test.js pins all five into the page, in this order.
+  // all five; the presets' shape (window.Presets) binds PrivateSettings and PluginValues while
+  // its body runs; the app's presets (window.AppPresets, what a list starts with and Restore puts
+  // back) bind Presets; the watches' facts (PConf.platform, platform.js: the env of the watch a
+  // preset was saved on) and then the card, which binds all four while its body runs and reads
+  // window.ScreensPage when a preset is applied. Dropped, nothing throws: the block is
+  // unregistered and the card never shows — test/page/settings/presets-page.test.js pins all five
+  // into the page, in this order.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/presets.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/app-presets.js'),

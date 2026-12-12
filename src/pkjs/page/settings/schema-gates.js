@@ -223,11 +223,6 @@ var COUNTDOWNS_WHEN = bothWhen({env: 'countdowns'}, PLUGINS_WHEN);
 // alerts-answer-a-flick.md): After a flick (alertFlickRow), in the rain alert's dialog
 // (alerts-schema.js) and in a countdown's (countdown-schema.js).
 var ALERT_FLICK_WHEN = {env: 'alertFlick'};
-// The Watchface tab's Presets card (page/settings/presets-page.js) shows on every build and every
-// watch (the owner, 12 Dec: "lets enable the presets for all"). A gate here would keep it to the
-// builds it names: index.js hands the page the build profile (env.buildProfile, package.json's),
-// as {env: 'buildProfile', eq: 'dev'} kept it to the dev builds while it was tried out.
-var PRESETS_WHEN = null;
 
 /**
  * After a flick's row, in the rain alert's dialog and in a countdown's: Keep or Icon, on a watch
@@ -256,7 +251,6 @@ module.exports = {
     PLUGINS_WHEN: PLUGINS_WHEN,
     COUNTDOWNS_WHEN: COUNTDOWNS_WHEN,
     ALERT_FLICK_WHEN: ALERT_FLICK_WHEN,
-    PRESETS_WHEN: PRESETS_WHEN,
     alertFlickRow: alertFlickRow,
     HEALTH_SLOT_WHEN: HEALTH_SLOT_WHEN,
     HEALTH_ITEM_WHEN: HEALTH_ITEM_WHEN,

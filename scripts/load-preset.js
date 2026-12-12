@@ -22,7 +22,6 @@
 'use strict';
 const fs = require('fs');
 const path = require('path');
-const vm = require('vm');
 const os = require('os');
 
 const ROOT = path.join(__dirname, '..');
@@ -31,6 +30,9 @@ const presets = require(path.join(ROOT, 'src/pkjs/settings/domain/presets.js'));
 const configUi = require(path.join(ROOT, 'src/pkjs/config-ui'));
 const schema = require(path.join(ROOT, 'src/pkjs/page/settings/schema.js'));
 const { bootGeneratedPage } = require(path.join(ROOT, 'test/helpers/page-harness.js'));
+const { injectedIn } = require(path.join(ROOT, 'test/helpers/settings-url.js'));
+// The hidden setting the presets' list rides a Save in, which the phone takes out of the settings.
+const { PRESETS_KEY } = require(path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'));
 
 const OUT_SETTINGS = path.join(ROOT, 'build/preset-settings.json');
 const OUT_PAGE = path.join(ROOT, 'build/preset-preview.html');
@@ -98,9 +100,7 @@ async function load(text, opts) {
   const read = PP.fromText(ctx.schema, text, ctx.ENV);
   if (read.error) { throw new Error(errorText(read.error)); }
   const dropped = Object.keys(raw.preset.values).filter((k) => !(k in read.preset.values));
-  const plan = plain(PP.applyPlan(ctx.schema, page.window.PConf.hooks.runNormalize(ctx.S, ctx.ENV), read.preset,
-    ctx.ENV));
-  PP.applyToPage(ctx.S, read.preset, ctx.ENV, ctx.schema);
+  const plan = plain(PP.applyToPage(ctx.S, read.preset, ctx.ENV, ctx.schema));
   ctx.render();
   const blob = await page.save();
   const held = Object.keys(read.preset.values);
@@ -127,7 +127,7 @@ function errorText(code) {
  */
 function storedOf(blob) {
   const stored = configUi.createConfig({ schema: schema, page: '' }).parseResponse(JSON.stringify(blob));
-  delete stored.presets;
+  delete stored[PRESETS_KEY];
   return stored;
 }
 
@@ -148,10 +148,8 @@ function injectedOf(url) {
   } else {
     throw new Error('The settings page came at ' + url + ', which holds no page to read.');
   }
-  const line = html.split('\n').filter((l) => l.indexOf('INJECTED_SCHEMA=') === 0)[0];
-  if (!line) { throw new Error('The settings page holds no settings to read.'); }
-  const sandbox = {};
-  vm.runInNewContext(line, sandbox);
+  const sandbox = injectedIn(html);
+  if (!sandbox) { throw new Error('The settings page holds no settings to read.'); }
   return { cfg: plain(sandbox.INJECTED_CFG) || {}, env: plain(sandbox.INJECTED_ENV) || {},
     userData: plain(sandbox.INJECTED_USERDATA) || {} };
 }
@@ -347,7 +345,7 @@ async function main(argv) {
   fs.mkdirSync(path.dirname(OUT_SETTINGS), { recursive: true });
   fs.writeFileSync(OUT_SETTINGS, JSON.stringify(stored, null, 1) + '\n');
   const pageCfg = Object.assign({}, r.blob);
-  delete pageCfg.presets;
+  delete pageCfg[PRESETS_KEY];
   fs.writeFileSync(OUT_PAGE, preview.run({ platform: r.platform, cfg: pageCfg,
     userData: { presets: [r.preset] } }));
   console.log(report(r));

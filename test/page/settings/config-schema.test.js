@@ -664,7 +664,7 @@ test('the Theme & night card sits between the screens\' cards and Time, and open
   // The Presets card, on every build, with its Restore at the top while the app has a preset to put
   // back (presets-page.js presetRestore and its when resolver).
   const presetsCard = cards.find((c) => c.id === 'presets');
-  assert.equal(presetsCard.showWhen, null);
+  assert.equal(presetsCard.showWhen, undefined, 'no gate');
   assert.deepEqual(presetsCard.labelAction, { action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
     showWhen: { when: 'presetsToRestore' } });
   assert.equal(cards[nightIndex + 1].id, 'time', 'Time follows Theme & night');

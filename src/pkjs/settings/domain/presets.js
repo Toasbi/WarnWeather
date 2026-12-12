@@ -37,6 +37,8 @@
 (function () {
     var node = typeof require !== 'undefined';
     var privateSettings = node ? require('./private-settings.js') : window.PrivateSettings;
+    // A text on one line (plugin-values.js oneLine): a name's blanks and line breaks.
+    var pluginValues = node ? require('../../status-bars/domain/plugin-values.js') : window.PluginValues;
 
     /** The text's format: a text of a newer one is refused ('newer'). */
     var FORMAT = 1;
@@ -68,15 +70,7 @@
      * @returns {boolean} Whether it is a plain object (not an array, not null).
      */
     function isPlainObject(o) {
-        return Boolean(o) && typeof o === 'object' && Object.prototype.toString.call(o) === '[object Object]';
-    }
-
-    /**
-     * @param {Object} o An object. @param {string} k A key.
-     * @returns {boolean} Whether o holds k itself.
-     */
-    function has(o, k) {
-        return Object.prototype.hasOwnProperty.call(o, k);
+        return Object.prototype.toString.call(o) === '[object Object]';
     }
 
     /**
@@ -86,10 +80,7 @@
      * @returns {string} The name, '' for none.
      */
     function cleanName(name) {
-        if (typeof name !== 'string') { return ''; }
-        // Control characters and runs of blanks become one space.
-        return name.replace(/[\u0000-\u001f\u007f\s]+/g, ' ').replace(/^ +| +$/g, '').slice(0, NAME_MAX)
-            .replace(/ +$/, '');
+        return pluginValues.oneLine(name).slice(0, NAME_MAX).replace(/ +$/, '');
     }
 
     /**
@@ -188,6 +179,20 @@
     }
 
     /**
+     * Whether one more preset can join presets that number `count` and cost `used` between them
+     * (usedRoom), and if not, why (roomFor).
+     * @param {number} count How many presets there are.
+     * @param {number} used What they cost the URL between them.
+     * @param {{values: Object}} preset The one to add.
+     * @returns {string} As roomFor.
+     */
+    function roomBeside(count, used, preset) {
+        if (count >= MAX_PRESETS) { return 'full'; }
+        if (used + sizeOf(preset) > ROOM) { return 'room'; }
+        return '';
+    }
+
+    /**
      * Whether one more preset can join a list, and if not, why.
      * @param {Array<{values: Object}>} list The presets.
      * @param {{values: Object}} preset The one to add.
@@ -195,9 +200,7 @@
      *   would take the list past ROOM.
      */
     function roomFor(list, preset) {
-        if (list.length >= MAX_PRESETS) { return 'full'; }
-        if (usedRoom(list) + sizeOf(preset) > ROOM) { return 'room'; }
-        return '';
+        return roomBeside(list.length, usedRoom(list), preset);
     }
 
     /**
@@ -209,13 +212,15 @@
      * @returns {Array<Object>} The presets ([] for none).
      */
     function cleanList(list) {
-        var out = [];
-        if (Object.prototype.toString.call(list) !== '[object Array]') { return out; }
+        var out = [], used = 0;
+        if (!Array.isArray(list)) { return out; }
         list.forEach(function (p) {
             var preset = cleanPreset(p);
-            if (!preset || roomFor(out, preset)) { return; }
+            if (!preset || roomBeside(out.length, used, preset)) { return; }
             if (!preset.name) { preset.name = nextName(out); }
             if (preset.id && out.some(function (q) { return q.id === preset.id; })) { preset.id = ''; }
+            // What the kept presets cost between them (usedRoom(out)), counted as each joins.
+            used += sizeOf(preset);
             out.push(preset);
         });
         return out;
@@ -260,7 +265,7 @@
             return { preset: null, error: 'unreadable' };
         }
         if (format > FORMAT) { return { preset: null, error: 'newer' }; }
-        if (!isPlainObject(body.values) || !has(body, 'values')) { return { preset: null, error: 'unreadable' }; }
+        if (!isPlainObject(body.values)) { return { preset: null, error: 'unreadable' }; }
         preset = cleanPreset(body);
         preset.id = '';
         return { preset: preset, error: '' };
@@ -290,10 +295,8 @@
         NAME_MAX: NAME_MAX,
         ROOM: ROOM,
         ID_MAX: ID_MAX,
-        FIELDS_COST: FIELDS_COST,
         TEXT_MAX: TEXT_MAX,
         VALUE_MAX: VALUE_MAX,
-        HEADER: HEADER,
         cleanName: cleanName,
         cleanValues: cleanValues,
         cleanPreset: cleanPreset,

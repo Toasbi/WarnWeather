@@ -56,7 +56,6 @@ var LINE_STYLES_WHEN = gates.LINE_STYLES_WHEN;
 var EMERY_WHEN = gates.EMERY_WHEN;
 var GRAPH_STYLES_WHEN = gates.GRAPH_STYLES_WHEN;
 var DAILY_SUMMARY_WHEN = gates.DAILY_SUMMARY_WHEN;
-var PRESETS_WHEN = gates.PRESETS_WHEN;
 // The hidden item the saved presets ride a Save in (page/settings/presets-page.js), named once.
 var PRESETS_KEY = require('../../settings/domain/private-settings.js').PRESETS_KEY;
 // Every watch without graph styles (all but the Pebble Time 2, and one the page cannot name): its one
@@ -1694,8 +1693,8 @@ module.exports = {
         // Watchface — what decides how the face looks: the screens and how the watch switches
         // them, the theme and what changes at night, the time and the calendar. The page opens
         // here. The watch stays pinned at the top while the Screens and Screen switching cards
-        // scroll under it; past them it scrolls away with the page (owner, 2026-10-04). A dev
-        // build's Presets card sits between the two, so the pinned watch shows what an Apply did.
+        // scroll under it; past them it scrolls away with the page (owner, 2026-10-04). The
+        // Presets card sits between the two, so the pinned watch shows what an Apply did.
         id: 'watchface', label: 'Watchface', icon: 'tab-watchface', openDefault: true, pinBlock: 'watchPreview', pinBare: true,
         pinThrough: 'screenSwitching', sections: [{
             // The warnings' OK, Don't show again and Show (page/notices/warnings-panel.js: the
@@ -1776,11 +1775,10 @@ module.exports = {
             // the hidden presets item on Save (copy on write: '' while untouched); the phone takes
             // it out of the settings and stores it (settings/adapter/presets-store.js). A list
             // with nothing stored starts with the app's presets (settings/domain/app-presets.js).
-            // On every build and every watch (schema-gates.js PRESETS_WHEN is null).
+            // On every build and every watch (the owner, 12 Dec: "lets enable the presets for all").
             id: 'presets',
             title: 'Presets',
             block: 'presetsCard',
-            showWhen: PRESETS_WHEN,
             // Restore, at the card's top as the other cards' resets are: puts back the app's
             // presets the list lacks (presets-page.js presetRestore), shown only while one is
             // missing (its when resolver).

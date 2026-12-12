@@ -17,7 +17,6 @@ require('../../../src/pkjs/page/settings/blocks.js');
 const PP = require('../../../src/pkjs/page/settings/presets-page.js');
 const presets = require('../../../src/pkjs/settings/domain/presets.js');
 const privateSettings = require('../../../src/pkjs/settings/domain/private-settings.js');
-const gates = require('../../../src/pkjs/page/settings/schema-gates.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
@@ -174,7 +173,8 @@ test('the page loads the presets\' files after the modules they read', () => {
     'src/pkjs/alerts/domain/countdown-settings.js']
     .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/settings/domain/private-settings.js'),
       f + ' before private-settings.js'));
-  assert.ok(at('src/pkjs/settings/domain/private-settings.js') < at('src/pkjs/settings/domain/presets.js'));
+  ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/status-bars/domain/plugin-values.js']
+    .forEach((f) => assert.ok(at(f) < at('src/pkjs/settings/domain/presets.js'), f + ' before presets.js'));
   assert.ok(at('src/pkjs/settings/domain/presets.js') < at('src/pkjs/settings/domain/app-presets.js'));
   ['src/pkjs/settings/domain/app-presets.js', 'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/page/layout/screens-page.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/presets-page.js'), f + ' before presets-page.js'));
@@ -215,13 +215,10 @@ function type(h, field, value) {
 const RESTORE = '<button type="button" class="lbl-act" data-action="presetRestore" data-action-arg="" '
   + 'aria-label="Restore deleted presets">Restore</button>';
 /** @param {Object} h The harness. @returns {string[]} The presets' names, as the card lists them. */
-const namesOn = (h) => Array.from(h.PP.listOf(h.S, null), (p) => p.name);
+const namesOn = (h) => Array.from(h.PP.listOf(h.S), (p) => p.name);
 
+// The other tests boot a dev build (PHONE), this one a release build.
 test('the card shows on every build and every watch, and saves, applies and stores presets there', async (t) => {
-  assert.equal(gates.PRESETS_WHEN, null, 'no gate');
-  for (const build of ['release', 'dev', '']) {
-    assert.ok(page(t, { env: { buildProfile: build } }).html().indexOf('Save as preset') !== -1, 'build ' + build);
-  }
   for (const watch of ['aplite', 'basalt', 'chalk', 'diorite', 'flint', 'emery']) {
     const h = page(t, { platform: watch, env: { buildProfile: 'release' }, userData: { presets: null },
       apps: [TEST_APP_PRESET] });

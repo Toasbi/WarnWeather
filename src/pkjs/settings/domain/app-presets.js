@@ -29,7 +29,8 @@
 // test/settings/adapter/settings-url-budget.test.js keeps that much of the URL for them).
 //
 // Pure. ES5; dual context: the settings page loads it too (window.AppPresets). Every function
-// reads api.ENTRIES when it is called, so a test can stand its own presets in.
+// reads api.ENTRIES when it is called, so a test can stand its own presets in; the entries are
+// read once for each list of them (all), and a new list is read anew.
 (function () {
     var node = typeof require !== 'undefined';
     var presets = node ? require('./presets.js') : window.Presets;
@@ -44,33 +45,36 @@
 
     var api;
 
+    // The presets all read, and the list of entries they were read from: the Watchface tab asks
+    // for them at every render (presets-page.js, Restore's gate).
+    var read = { entries: null, presets: [] };
+
     /**
      * @param {Array<{id: string}>} list Presets.
      * @param {string} id An id.
      * @returns {number} The place of the preset with that id, -1 for none.
      */
     function indexOfId(list, id) {
-        var i;
-        for (i = 0; i < list.length; i++) {
-            if (list[i].id === id) { return i; }
-        }
-        return -1;
+        return list.findIndex(function (p) { return p.id === id; });
     }
 
     /**
      * The app's presets, in their order: each entry's text read as a text is (presets.js
      * fromText), with the entry's id. An entry that doesn't read as a preset is left out (the
-     * module's test keeps every one readable).
+     * module's test keeps every one readable). Read once for each list of entries.
      * @returns {Array<Object>} New presets (presets.js cleanPreset), the caller's to change.
      */
     function all() {
-        var out = [];
-        api.ENTRIES.forEach(function (entry) {
-            var read = presets.fromText(entry && entry.text);
-            var preset = read.preset ? presets.cleanPreset(Object.assign({}, read.preset, { id: entry.id })) : null;
-            if (preset && preset.id) { out.push(preset); }
-        });
-        return out;
+        if (read.entries !== api.ENTRIES) {
+            read.presets = [];
+            api.ENTRIES.forEach(function (entry) {
+                var r = presets.fromText(entry && entry.text);
+                var preset = r.preset ? presets.cleanPreset(Object.assign({}, r.preset, { id: entry.id })) : null;
+                if (preset && preset.id) { read.presets.push(preset); }
+            });
+            read.entries = api.ENTRIES;
+        }
+        return read.presets.map(function (p) { return Object.assign({}, p, { values: Object.assign({}, p.values) }); });
     }
 
     /**

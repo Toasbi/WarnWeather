@@ -5,23 +5,20 @@
 // carries them, stored only when the page edited the list, and never at the cost of the Save.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { installFakeStorage } = require('../../helpers/clay-harness.js');
+const { heaviestList } = require('../../helpers/app-presets.js');
 
 /**
  * presets-store.js over a fresh fake localStorage (installed before the module loads).
- * @param {Object} [store] What storage holds.
+ * @param {Object} [held] What storage holds.
  * @param {Object} [opts] {failWrites: true}: every write throws, as a full storage does.
  * @returns {{store: Object, ps: Object, KEY: string}} The storage, the module and its key.
  */
-function load(store, opts) {
-  store = store || {};
-  global.localStorage = {
-    getItem: (k) => (Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null),
-    setItem: (k, v) => {
-      if (opts && opts.failWrites) { throw new Error('QuotaExceededError'); }
-      store[k] = String(v);
-    },
-    removeItem: (k) => { delete store[k]; }
-  };
+function load(held, opts) {
+  const store = Object.assign(installFakeStorage(), held || {});
+  if (opts && opts.failWrites) {
+    global.localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+  }
   const ps = require('../../../src/pkjs/settings/adapter/presets-store.js');
   const KEY = require('../../../src/pkjs/settings/domain/storage-keys.js').SETTINGS_PRESETS_KEY;
   return { store, ps, KEY };
@@ -35,7 +32,6 @@ const APP = { id: 'rain-focus', name: 'Renamed', watch: 'emery', version: '3.6.1
 test('the stored list is read as untrusted; nothing stored, or nothing readable, reads as none', () => {
   const { store, ps, KEY } = load();
   assert.equal(KEY, 'settingsPresets');
-  assert.equal(ps.read(), null);
   assert.equal(ps.forPage(), null, 'nothing stored: the page starts with the app\'s presets');
   store[KEY] = '{not json';
   assert.equal(ps.forPage(), null);
@@ -84,14 +80,9 @@ test('the heaviest list the phone stores holds MAX_PRESETS presets in less than 
   // a character's URL cost (presets.js sizeOf), and each preset's fields at their longest.
   const { store, ps, KEY } = load();
   const presets = require('../../../src/pkjs/settings/domain/presets.js');
-  const list = [];
-  for (let i = 0; i < presets.MAX_PRESETS; i += 1) {
-    const p = { id: 'a'.repeat(presets.ID_MAX), name: 'n'.repeat(presets.NAME_MAX), watch: 'abcdefghijklmnop',
-      version: '333.333.333', build: 'abcdefghijkl', values: { graphStyles: '' } };
-    while (presets.sizeOf(p) + 1 <= presets.ROOM / presets.MAX_PRESETS) { p.values.graphStyles += 'x'; }
-    list.push(p);
-  }
+  const list = heaviestList('x');
+  assert.equal(presets.usedRoom(list), presets.ROOM, 'the presets fill ROOM');
   ps.takeFrom({ presets: list });
-  assert.equal(JSON.parse(store[KEY]).length, presets.MAX_PRESETS);
+  assert.deepEqual(JSON.parse(store[KEY]).map((p) => p.id), list.map((p) => p.id), 'every one, ids and all');
   assert.ok(store[KEY].length <= presets.ROOM, store[KEY].length + ' characters stored');
 });

@@ -19,11 +19,11 @@ var presets = require('../domain/presets.js');
 var PRESETS_KEY = require('../domain/private-settings.js').PRESETS_KEY;
 
 /**
- * The stored presets.
+ * The stored presets, for the settings page's userData.
  * @returns {?Array<Object>} The list (presets.js cleanList; [] for an emptied one), or null when
- *   none is stored, or what is stored isn't a list.
+ *   none is stored, or what is stored isn't a list: the page then starts with the app's presets.
  */
-function read() {
+function forPage() {
     var raw = localStorage.getItem(KEYS.SETTINGS_PRESETS_KEY);
     var list = null;
     if (!raw) { return null; }
@@ -32,16 +32,7 @@ function read() {
     } catch (e) {
         list = null;
     }
-    return Object.prototype.toString.call(list) === '[object Array]' ? presets.cleanList(list) : null;
-}
-
-/**
- * The presets for the settings page's userData.
- * @returns {?Array<Object>} The stored list, or null when none is stored: the page then starts
- *   with the app's presets.
- */
-function forPage() {
-    return read();
+    return Array.isArray(list) ? presets.cleanList(list) : null;
 }
 
 /**
@@ -56,7 +47,7 @@ function takeFrom(blob) {
     if (!blob || typeof blob !== 'object' || !Object.prototype.hasOwnProperty.call(blob, PRESETS_KEY)) { return blob; }
     list = blob[PRESETS_KEY];
     delete blob[PRESETS_KEY];
-    if (Object.prototype.toString.call(list) !== '[object Array]') { return blob; }
+    if (!Array.isArray(list)) { return blob; }
     try {
         localStorage.setItem(KEYS.SETTINGS_PRESETS_KEY, JSON.stringify(presets.cleanList(list)));
     } catch (e) {
@@ -67,7 +58,6 @@ function takeFrom(blob) {
 }
 
 module.exports = {
-    read: read,
     forPage: forPage,
     takeFrom: takeFrom
 };

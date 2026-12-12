@@ -46,7 +46,7 @@
 // the ones that fit, in the app's order. Like every change on the card, it reaches the phone
 // with Save, and Back discards it.
 //
-// The card shows on every build and every watch (schema-gates.js PRESETS_WHEN is null).
+// The card shows on every build and every watch.
 /* global INJECTED_USERDATA */
 (function () {
     var node = typeof require !== 'undefined';
@@ -116,11 +116,11 @@
      * What the card shows beside the list: mode '' (just the list), 'save' (a new preset's name
      * being typed), 'rename' (preset `at`'s), 'import' (a text being pasted); the preset whose text
      * shows (copyAt, -1 for none); what's typed (name, text); the last error's code ('restore':
-     * the names of the app's presets Restore found no room for, in `left`); the Undo of the last
-     * Apply, Delete or Restore (toast); the engine's ready context (ctx); the list the page opened
-     * on, worked out once (initial).
+     * Restore found no room for some of the app's presets, those the list still lacks); the Undo
+     * of the last Apply, Delete or Restore (toast); the engine's ready context (ctx); the list the
+     * page opened on, worked out once (initial).
      */
-    var UI = { ctx: null, mode: '', at: -1, copyAt: -1, name: '', text: '', error: '', left: [],
+    var UI = { ctx: null, mode: '', at: -1, copyAt: -1, name: '', text: '', error: '',
         toast: { v: null, t: null }, initial: null, listening: false };
 
     /**
@@ -148,40 +148,14 @@
     // ── What a preset holds ────────────────────────────────────────────────
 
     /**
-     * Answer a gate (a showWhen predicate) for a watch alone: its env facts as the page reads
-     * them (show-when.js), a setting's value or a named rule as maybe (null).
-     * @param {*} pred The predicate (null for none).
+     * A gate's leaf for a watch alone (show-when.js decide): an env fact as the page reads it
+     * (show-when.js evaluate), a setting's value or a named rule as maybe (null).
+     * @param {Object} pred The leaf.
      * @param {Object} env The watch's env.
      * @returns {?boolean} true or false where the watch decides it, null where a setting may.
      */
-    function answer(pred, env) {
-        var i, a, r;
-        if (!pred) { return true; }
-        if (Object.prototype.toString.call(pred) === '[object Array]') { return answer({ all: pred }, env); }
-        if (pred.all) {
-            r = true;
-            for (i = 0; i < pred.all.length; i++) {
-                a = answer(pred.all[i], env);
-                if (a === false) { return false; }
-                if (a === null) { r = null; }
-            }
-            return r;
-        }
-        if (pred.any) {
-            r = false;
-            for (i = 0; i < pred.any.length; i++) {
-                a = answer(pred.any[i], env);
-                if (a === true) { return true; }
-                if (a === null) { r = null; }
-            }
-            return r;
-        }
-        if (has(pred, 'not')) {
-            a = answer(pred.not, env);
-            return a === null ? null : !a;
-        }
-        if (has(pred, 'env')) { return showWhen.evaluate(pred, { env: env }); }
-        return null;
+    function envLeaf(pred, env) {
+        return has(pred, 'env') ? showWhen.evaluate(pred, { env: env }) : null;
     }
 
     var itemsCache = { schema: null, map: null };
@@ -195,19 +169,14 @@
     function lookItems(schema) {
         if (itemsCache.schema === schema) { return itemsCache.map; }
         var map = {};
-        schema.tabs.forEach(function (tab) {
-            walk.sectionsOf(tab).forEach(function (sec) {
-                if (LOOK_TABS.indexOf(tab.id) === -1 && LOOK_SHEETS.indexOf(sec.sheetId) === -1) { return; }
-                var pane = null;
-                (tab.panes || []).forEach(function (p) { if (p.id === sec.pane) { pane = p; } });
-                (sec.items || []).forEach(function (it) {
-                    var k = it.messageKey;
-                    if (!k || it.uiOnly || it.type === 'staticText' || privateSettings.isHidden(k)
-                        || NOT_LOOK.indexOf(k) !== -1) { return; }
-                    if (!has(map, k)) { map[k] = []; }
-                    map[k].push({ item: it, gates: [tab, pane, sec, it].filter(Boolean) });
-                });
-            });
+        walk.eachItem(schema, function (it, sec, tab) {
+            var k = it.messageKey, pane = null;
+            if (LOOK_TABS.indexOf(tab.id) === -1 && LOOK_SHEETS.indexOf(sec.sheetId) === -1) { return; }
+            if (!k || it.uiOnly || it.type === 'staticText' || privateSettings.isHidden(k)
+                || NOT_LOOK.indexOf(k) !== -1) { return; }
+            (tab.panes || []).forEach(function (p) { if (p.id === sec.pane) { pane = p; } });
+            if (!has(map, k)) { map[k] = []; }
+            map[k].push({ item: it, gates: [tab, pane, sec, it].filter(Boolean) });
         });
         itemsCache.schema = schema;
         itemsCache.map = map;
@@ -222,7 +191,9 @@
      * @returns {boolean}
      */
     function watchHas(row, env) {
-        return row.gates.every(function (o) { return answer(showWhen.itemPredicate(o), env) !== false; });
+        return row.gates.every(function (o) {
+            return showWhen.decide(showWhen.itemPredicate(o), envLeaf, env) !== false;
+        });
     }
 
     /**
@@ -438,16 +409,8 @@
     // ── The list ───────────────────────────────────────────────────────────
 
     /**
-     * @param {*} v A value.
-     * @returns {boolean} Whether it is an array.
-     */
-    function isArray(v) {
-        return Object.prototype.toString.call(v) === '[object Array]';
-    }
-
-    /**
      * @returns {?Object} The page's userData (INJECTED_USERDATA, a page global set before the
-     *   scripts run), read when needed: the when resolver below has no other way to it.
+     *   scripts run), read when the list is first asked for.
      */
     function pageUserData() {
         return (typeof INJECTED_USERDATA !== 'undefined' && INJECTED_USERDATA) || null;
@@ -457,15 +420,15 @@
      * The presets the page shows: the list as edited (the presets setting), else the list the
      * page opened on: userData's (the stored list, [] for an emptied one), or with none stored the
      * app's presets (app-presets.js startList).
-     * @param {Object} S Settings. @param {?Object} userData Page userData.
+     * @param {Object} S Settings.
      * @returns {Array<Object>}
      */
-    function listOf(S, userData) {
+    function listOf(S) {
         var stored;
-        if (S && isArray(S[PRESETS_KEY])) { return S[PRESETS_KEY]; }
+        if (S && Array.isArray(S[PRESETS_KEY])) { return S[PRESETS_KEY]; }
         if (!UI.initial) {
-            stored = (userData || pageUserData() || {}).presets;
-            UI.initial = isArray(stored) ? presets.cleanList(stored) : appPresets.startList();
+            stored = (pageUserData() || {}).presets;
+            UI.initial = Array.isArray(stored) ? presets.cleanList(stored) : appPresets.startList();
         }
         return UI.initial;
     }
@@ -477,7 +440,7 @@
      * @returns {boolean}
      */
     function toRestore(S) {
-        return appPresets.missing(listOf(S, null)).length > 0;
+        return appPresets.missing(listOf(S)).length > 0;
     }
 
     /**
@@ -497,12 +460,23 @@
     // ── The card ───────────────────────────────────────────────────────────
 
     /**
+     * @param {Array<Object>} list Presets.
+     * @returns {string[]} Their names.
+     */
+    function namesOf(list) {
+        return list.map(function (p) { return p.name; });
+    }
+
+    /**
      * An error under what it is about.
-     * @param {string} code The error's code (ERRORS).
+     * @param {string} code The error's code (ERRORS, or 'restore': only ever with no form open,
+     *   closeForms).
+     * @param {Array<Object>} [list] The presets on the card: 'restore' names the app's presets it
+     *   lacks.
      * @returns {string} HTML, '' for none.
      */
-    function errorHtml(code) {
-        var text = code === 'restore' ? restoreError(UI.left) : ERRORS[code];
+    function errorHtml(code, list) {
+        var text = code === 'restore' ? restoreError(namesOf(appPresets.missing(list))) : ERRORS[code];
         return code && text ? '<div class="pr-err" role="alert">' + esc(text) + '</div>' : '';
     }
 
@@ -551,16 +525,16 @@
      * The Presets card (block 'presetsCard'): what a preset saves, a row per preset, Save as preset
      * with how many there are (its name field while it is named), Import preset (its box while a
      * text is pasted), or why neither can add one, and the Undo of the last Apply or Delete.
-     * @param {Object} S Settings. @param {?Object} env Platform env. @param {?Object} userData userData.
+     * @param {Object} S Settings.
      * @returns {string} HTML
      */
-    function card(S, env, userData) {
+    function card(S) {
         if (!S) { return ''; }
         ensureStyle();
-        var list = listOf(S, userData);
+        var list = listOf(S);
         var h = '<div class="pr-lead">' + esc(LEAD) + '</div>';
         // What Restore (the card's head) couldn't put back, under the lead and in line with it.
-        if (!UI.mode && UI.error) { h += '<div class="pr-note">' + errorHtml(UI.error) + '</div>'; }
+        if (!UI.mode && UI.error) { h += '<div class="pr-note">' + errorHtml(UI.error, list) + '</div>'; }
         if (list.length) {
             h += '<div role="list" aria-label="Presets">' + list.map(rowHtml).join('') + '</div>';
         }
@@ -640,7 +614,6 @@
         UI.mode = '';
         UI.at = -1;
         UI.error = '';
-        UI.left = [];
     }
 
     /**
@@ -650,16 +623,6 @@
      */
     function writeList(S, list) {
         S[PRESETS_KEY] = list.slice();
-    }
-
-    /**
-     * Put a state's settings back (the Undo of an Apply): S becomes the copy.
-     * @param {Object} S Settings. @param {Object} copy What they were.
-     * @returns {void}
-     */
-    function restore(S, copy) {
-        Object.keys(S).forEach(function (k) { if (!has(copy, k)) { delete S[k]; } });
-        Object.keys(copy).forEach(function (k) { S[k] = copy[k]; });
     }
 
     /**
@@ -680,7 +643,7 @@
         walk.eachItem(schema, function (it) {
             if (it.uiOnly && it.initFrom && it.messageKey) { plan.next[it.messageKey] = fresh[it.messageKey]; }
         });
-        restore(S, plan.next);
+        engine().restoreState(S, plan.next);
         var sp = screensPage();
         if (sp && sp.hasScreens(env)) { sp.applyModes(S, env); }
         PConf.hooks.runRevert({ S: S, env: env });
@@ -702,12 +665,12 @@
         presetSave: function (arg, S) {
             closeForms();
             UI.mode = 'save';
-            UI.name = presets.nextName(listOf(S, UI.ctx && UI.ctx.USERDATA));
+            UI.name = presets.nextName(listOf(S));
             return { focus: ['[data-preset-field="name"]'] };
         },
         /** OK in the name field: save the new preset, or rename one. */
         presetNameOk: function (arg, S, env) {
-            var list = listOf(S, UI.ctx && UI.ctx.USERDATA), name = presets.cleanName(UI.name), preset, why, next;
+            var list = listOf(S), name = presets.cleanName(UI.name), preset, why, next;
             if (UI.mode === 'rename' && UI.at >= 0 && UI.at < list.length) {
                 next = list.slice();
                 next[UI.at] = Object.assign({}, list[UI.at],
@@ -732,7 +695,7 @@
         },
         /** A row's pencil: its name field. */
         presetRename: function (arg, S) {
-            var list = listOf(S, UI.ctx && UI.ctx.USERDATA), i = indexOf(arg, list);
+            var list = listOf(S), i = indexOf(arg, list);
             closeForms();
             if (i < 0) { return true; }
             UI.mode = 'rename';
@@ -742,7 +705,7 @@
         },
         /** A row's ×: the preset goes, with an Undo. */
         presetDelete: function (arg, S) {
-            var list = listOf(S, UI.ctx && UI.ctx.USERDATA), i = indexOf(arg, list), before = S[PRESETS_KEY];
+            var list = listOf(S), i = indexOf(arg, list), before = S[PRESETS_KEY];
             if (i < 0) { return true; }
             closeForms();
             UI.copyAt = -1;
@@ -752,20 +715,20 @@
         },
         /** A row's Apply: the preset's look on the page, with an Undo. */
         presetApply: function (arg, S, env) {
-            var list = listOf(S, UI.ctx && UI.ctx.USERDATA), i = indexOf(arg, list), before;
+            var list = listOf(S), i = indexOf(arg, list), before;
             if (i < 0 || !UI.ctx) { return true; }
             before = Object.assign({}, S);
             closeForms();
             applyToPage(S, list[i], env, UI.ctx.schema);
             toast('Applied ' + list[i].name + '. To keep it, tap Save.', function () {
-                restore(S, before);
+                engine().restoreState(S, before);
                 PConf.hooks.runRevert({ S: S, env: env });
             });
             return true;
         },
         /** A row's Copy: its text to the clipboard, and in a box to select. */
         presetCopy: function (arg, S) {
-            var list = listOf(S, UI.ctx && UI.ctx.USERDATA), i = indexOf(arg, list);
+            var list = listOf(S), i = indexOf(arg, list);
             if (i < 0) { return true; }
             closeForms();
             UI.copyAt = i;
@@ -786,7 +749,7 @@
         },
         /** Add in the import box: the text's preset joins the list, or the box says why not. */
         presetImportAdd: function (arg, S, env) {
-            var list = listOf(S, UI.ctx && UI.ctx.USERDATA), read, preset, why;
+            var list = listOf(S), read, preset, why;
             if (!UI.ctx) { return true; }
             read = fromText(UI.ctx.schema, UI.text, env);
             if (read.error) { UI.error = read.error; return true; }
@@ -804,18 +767,15 @@
          * with an Undo; the card names any that found no room.
          */
         presetRestore: function (arg, S) {
-            var list = listOf(S, UI.ctx && UI.ctx.USERDATA), before = S[PRESETS_KEY], r = appPresets.restore(list);
-            var names = function (ps) { return ps.map(function (p) { return p.name; }); };
+            var list = listOf(S), before = S[PRESETS_KEY], r = appPresets.restore(list);
             closeForms();
             UI.copyAt = -1;
             if (r.restored.length) {
                 writeList(S, r.list);
-                toast(html.andList(names(r.restored)) + ' restored.', function () { S[PRESETS_KEY] = before; });
+                toast(html.andList(namesOf(r.restored)) + ' restored.', function () { S[PRESETS_KEY] = before; });
             }
-            if (r.left.length) {
-                UI.error = 'restore';
-                UI.left = names(r.left);
-            }
+            // The card names those the list still lacks (errorHtml): r.left.
+            if (r.left.length) { UI.error = 'restore'; }
             return true;
         },
         /** The toast's Undo. */
@@ -872,26 +832,16 @@
     }
 
     var api = {
-        LOOK_TABS: LOOK_TABS,
-        LOOK_SHEETS: LOOK_SHEETS,
-        NOT_LOOK: NOT_LOOK,
-        EVERY_WATCH: EVERY_WATCH,
         ERRORS: ERRORS,
         UI: UI,
-        ACTIONS: ACTIONS,
-        lookItems: lookItems,
         lookKeys: lookKeys,
-        sourceEnv: sourceEnv,
-        fits: fits,
         snapshot: snapshot,
         makePreset: makePreset,
         fromText: fromText,
         applyPlan: applyPlan,
         applyToPage: applyToPage,
         listOf: listOf,
-        toRestore: toRestore,
-        lineOf: lineOf,
-        card: card
+        lineOf: lineOf
     };
 
     if (typeof module !== 'undefined' && module.exports) {

@@ -297,8 +297,8 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // needsPhoneBattery gate omits the phone-battery slot items wherever this is
         // false. Merged over the derived env by createConfig, so this stays a single key.
         // The build's profile ('dev' or 'release', package.json) is a fact about the app: a
-        // preset's text names the build that saved it, and a gate may name it (schema-gates.js
-        // PRESETS_WHEN kept the Presets card to the dev builds while it was tried out).
+        // preset's text names the build that saved it, and a gate may name it
+        // ({env: 'buildProfile', eq: 'dev'} keeps an item to the dev builds).
         env: { phoneBattery: phoneBatteryEnv, plugins: pluginsEnv, buildProfile: pkg.buildProfile || '' },
         userData: userData
     }));

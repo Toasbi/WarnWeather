@@ -213,17 +213,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Put S into its stored shape in place (normalize): the swap undone. S stays the same
-     * object (the engine and every block share it).
+     * object (the engine and every block share it: engine.js restoreState).
      * @param {Object} S Settings.
      * @returns {void}
      */
     function settle(S) {
         var n = normalize(S);
-        if (n === S) { return; }
-        Object.keys(S).forEach(function (k) {
-            if (!has(n, k)) { delete S[k]; }
-        });
-        Object.assign(S, n);
+        if (n !== S) { PConf.engine.restoreState(S, n); }
     }
 
     /**

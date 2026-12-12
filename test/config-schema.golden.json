@@ -154,7 +154,6 @@
             "id": "presets",
             "title": "Presets",
             "block": "presetsCard",
-            "showWhen": null,
             "labelAction": {
               "action": "presetRestore",
               "text": "Restore",
