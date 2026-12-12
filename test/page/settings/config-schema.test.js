@@ -2022,13 +2022,13 @@ test('the Rain radar pane: why it draws nothing, then the look rows a screen sho
   const radarCard = graphsTab().sections.find((sec) => sec.id === 'radar');
   // While the radar is off: a note with the way to Setup › Data sources.
   assert.deepEqual(radarCard.items[0], { type: 'staticText', style: 'info',
-    text: 'The rain radar is off. Turn it on in <button type="button" class="txt-link" data-goto-tab="setup">'
-      + 'Setup › Data sources</button>.', showWhen: { key: 'radarEnabled', eq: false } });
+    text: 'The rain radar is off. Turn it on in <button type="button" class="txt-link" data-goto-tab="setup"'
+      + ' data-goto-section="dataSources">Setup › Data sources</button>.', showWhen: { key: 'radarEnabled', eq: false } });
   // While it runs but no screen shows the radar graph (the worked-out mode is not Graph): a
-  // note with the way to the screens.
+  // note with the way to the screens, the Screens card.
   assert.equal(radarCard.items[1].type, 'staticText');
   assert.equal(radarCard.items[1].text, 'No screen shows the rain radar. Add it to a screen on the <button type="button"'
-    + ' class="txt-link" data-goto-tab="watchface">Watchface tab</button>.');
+    + ' class="txt-link" data-goto-tab="watchface" data-goto-section="screens">Watchface tab</button>.');
   assert.deepEqual(radarCard.items[1].showWhen, { all: [{ key: 'radarEnabled', ne: false }, { key: 'radarMode', ne: 'graph' }] });
   // The preview is no row's block: it is the radar pane's pinned header, which draws
   // whatever the mode shows (a "Radar off" frame included).
@@ -2475,8 +2475,9 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
     + ' disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose'
     + ' which status bars show it, on the left or the right.'
     + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV'
-    + ' line to Alert (<button type="button" class="txt-link" data-goto-tab="graphs" data-goto-pane="forecast">'
-    + 'Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>');
+    + ' line to Alert (<button type="button" class="txt-link" data-goto-tab="graphs" data-goto-pane="forecast"'
+    + ' data-goto-section="graphStyle">Graphs › Forecast › a graph</button>), and the line shows only in the hours'
+    + ' that reach the warn level.</p>');
   assert.equal(sec.intro.indexOf('data-action'), -1, 'no inline reset in the intro any more');
   const ctx = (p) => ({ env: platform.computeEnv({ platform: p }) });
   const rowsSec = onDemandItemsSection();

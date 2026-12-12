@@ -699,8 +699,9 @@ function alertLevelsRow(keyStem) {
 // comes from with the settings), and the high and low's rows (highLowRows). The phone bakes each
 // from the forecast (status-lines.js formatValue).
 // The link to Setup › Data sources: its Weather dialog takes a source for a reading a slot or the
-// graph's bars go without, and its Rain radar row turns the radar back on.
-var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
+// graph's bars go without, and its Rain radar row turns the radar back on. It brings the Data
+// sources card into view.
+var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources', null, 'dataSources');
 /**
  * @param {string} code The item's code, e.g. 'humidity'.
  * @param {string} intro What the slot shows (HTML).
@@ -1667,6 +1668,7 @@ module.exports = {
             // Chips + graphs render as ONE card: two untitled sections sharing
             // a groupCard, each contributing its block (hidden items draw
             // nothing but still hydrate/serialize the tab's blob-only keys).
+            id: 'weatherLocations',
             groupCard: 'weatherMain',
             block: 'weatherLocations',
             items: [{
@@ -1679,6 +1681,7 @@ module.exports = {
                 type: 'hidden', messageKey: 'savedLocation3', defaultValue: ''
             }]
         }, {
+            id: 'weatherGraphs',
             groupCard: 'weatherMain',
             block: 'weatherGraphs',
             items: [{
@@ -1713,6 +1716,7 @@ module.exports = {
             // What is new to try on this watch (feature-tips-panel.js), the tab's first card,
             // above the pinned preview: the card draws only while the phone hands over
             // tips this install has not seen, and until its Got it. Its card is an info note.
+            id: 'featureTips',
             title: 'New in this update',
             block: 'featureTips',
             style: 'info',
@@ -2719,11 +2723,12 @@ module.exports = {
                 text: 'The rain radar is off. Turn it on in ' + DATA_SOURCES_LINK + '.',
                 showWhen: {key: 'radarEnabled', eq: false}
             }, {
-                // On, but no screen shows the rain radar: its look has nothing to show yet.
+                // On, but no screen shows the rain radar: its look has nothing to show yet. The
+                // link brings the Screens card into view, where a screen is picked to add it to.
                 type: 'staticText',
                 style: 'info',
                 text: 'No screen shows the rain radar. Add it to a screen on the '
-                    + tabLink('watchface', 'Watchface tab') + '.',
+                    + tabLink('watchface', 'Watchface tab', null, 'screens') + '.',
                 showWhen: {all: [{key: 'radarEnabled', ne: false}, {key: 'radarMode', ne: 'graph'}]}
             }, {
                 // The rain radar's Off, kept apart from its source (2.6): off, the phone fetches
@@ -2838,10 +2843,11 @@ module.exports = {
                 // is permanently absent, so a scale for it would be inert.
                 showWhen: {all: [{env: 'hr'}, {key: 'healthMode', eq: 'all'}]}
             }, {
+                // Its link brings the Screens card into view, as the radar pane's note's does.
                 type: 'staticText',
                 style: 'info',
                 text: 'The heart-rate line is part of the health graph. Add the Health graph to a screen on the '
-                    + tabLink('watchface', 'Watchface tab') + '.',
+                    + tabLink('watchface', 'Watchface tab', null, 'screens') + '.',
                 showWhen: {all: [{env: 'hr'}, {key: 'healthMode', ne: 'all'}]}
             }]
         }])
@@ -3098,6 +3104,7 @@ module.exports = {
                 hint: ICONS_TEXT
             }]
         }, {
+            id: 'advanced',
             title: 'Advanced', collapsible: true, items: [{
                 type: 'select',
                 messageKey: 'configTheme',
@@ -3126,6 +3133,7 @@ module.exports = {
                 hint: 'When you save, this erases all settings and cached data and re-runs first-time setup. Your API keys are kept. This cannot be undone.'
             }]
         }, {
+            id: 'connectionStats',
             title: 'Connection stats', collapsible: true, block: 'devStats', items: [{
                 type: 'toggle',
                 messageKey: 'devStatsClear',

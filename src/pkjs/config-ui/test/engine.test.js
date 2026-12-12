@@ -3887,6 +3887,37 @@ test('boot(): each tab keeps its scroll offset, and a switch scrolls an off-scre
   }
 });
 
+// A link to a section (data-goto-section) brings the section's pane and opens its fold; one the
+// watch hides (its showWhen, or its pane's) is a link to the tab: no pane moves, the page stays.
+const onB = (key) => ({ type: 'toggle', messageKey: key, label: key, defaultValue: false });
+const SECTION_LINK_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
+  { id: 'a', label: 'A', sections: [{ id: 'sa', title: 'Sa', items: [onB('ta')] }] },
+  { id: 'b', label: 'B', panes: [{ id: 'p1', label: 'P1' }, { id: 'p2', label: 'P2' },
+    { id: 'p3', label: 'P3', showWhen: { env: 'nope' } }], sections: [
+    { id: 'one', pane: 'p1', title: 'One', items: [onB('t1')] },
+    { id: 'shut', pane: 'p2', title: 'Shut', collapsible: true, items: [onB('t2')] },
+    { id: 'hid', pane: 'p2', title: 'Hid', showWhen: { env: 'nope' }, items: [onB('t3')] },
+    { id: 'off', pane: 'p3', title: 'Off', items: [onB('t4')] }
+  ] }
+] };
+
+test('boot(): a section link shows its pane and opens its fold; one the watch hides moves no pane', () => {
+  const r = bootWithCapturedListeners(SECTION_LINK_SCHEMA, {});
+  const link = (tab, section) => clickMatching(r.listeners.click, '[data-goto-tab]',
+    { 'data-goto-tab': tab, 'data-goto-section': section });
+  const pane = () => (/class="on" aria-selected="true" data-pane="b:(\w+)"/.exec(r.scroll.innerHTML) || [])[1];
+  link('b', 'hid');
+  assert.equal(r.activeTab(), 'b', 'a hidden section\'s tab comes to the front');
+  assert.equal(pane(), 'p1', 'on the pane it shows first, not the hidden section\'s');
+  r.scroll.scrollTop = 40;
+  link('b', 'off');
+  assert.equal(pane(), 'p1', 'a section on a hidden pane: no pane moves');
+  assert.equal(r.scroll.scrollTop, 40, 'and the page stays where it was');
+  link('b', 'shut');
+  assert.equal(pane(), 'p2', 'its pane');
+  assert.match(r.scroll.innerHTML, /data-coll="shut" aria-expanded="true"/, 'its fold open');
+});
+
 test('readout: label, icon and live hint, no control, no Edit, nothing serialized', () => {
   global.PConf.hintResolvers.register('readoutHint', (S) => 'Now ' + S.level);
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [

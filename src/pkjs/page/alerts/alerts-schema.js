@@ -121,7 +121,8 @@ function rainRadarOffNote() {
     return {
         type: 'staticText',
         style: 'info',
-        text: 'The rain alert needs the rain radar. Turn it on in ' + tabLink('setup', 'Setup › Data sources') + '.',
+        text: 'The rain alert needs the rain radar. Turn it on in '
+            + tabLink('setup', 'Setup › Data sources', null, 'dataSources') + '.',
         showWhen: {key: 'radarEnabled', eq: false}
     };
 }
@@ -784,14 +785,14 @@ function onDemandCardItems() {
 // settings and where each shows; blocks.js resetOnDemand). Its second paragraph (the
 // owner, 2026-10-04) carries the warn level onto the graph: a wind, gust or UV line's
 // Visible values: Alert (forecast-lines-schema.js), set in a graph's metric dialogs (Graphs ›
-// Forecast lists the graphs; a tap opens one).
+// Forecast lists the graphs; a tap opens one). Its link brings that list's card into view.
 var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it reaches its warn level or is '
     + 'active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is '
     + 'disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose '
     + 'which status bars show it, on the left or the right.'
     + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV '
-    + 'line to Alert (' + tabLink('graphs', 'Graphs › Forecast › a graph', 'forecast') + '), and the line shows only in the '
-    + 'hours that reach the warn level.</p>';
+    + 'line to Alert (' + tabLink('graphs', 'Graphs › Forecast › a graph', 'forecast', 'graphStyle')
+    + '), and the line shows only in the hours that reach the warn level.</p>';
 /**
  * The Alerts tab's cards: About alerts (the intro behind its '?', Double flick to dismiss on a
  * watch whose big alerts answer a flick, the card's reset — the items' settings and where each

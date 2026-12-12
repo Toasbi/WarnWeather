@@ -68,9 +68,10 @@ Preview the copy locally with `forceShowReleaseNotificationOnBoot` in `src/pkjs/
 ### Feature tip (feature releases only)
 
 The settings page opens on a card, "New in this update", that names what is new and says how
-to switch it on, with a Show me button that opens the dialog or the tab it is set in. It is
-for a feature the user only gets by changing a setting, such as the watch battery's days
-left. What changes on its own needs no tip: the toast and the news row say that.
+to switch it on, with a Show me button that opens the dialog it is set in, or its tab with the
+card it is set in brought into view. It is for a feature the user only gets by changing a
+setting, such as the watch battery's days left. What changes on its own needs no tip: the toast
+and the news row say that.
 
 The card is kept for feature releases (`x.y.0`). A patch release brings no tip, even for a
 switch it adds; its changelog and news row name it (the owner, 12 Dec 2026: "this is reserved
@@ -89,14 +90,18 @@ on top of the list:
 - `title` fits one line. `html` says in two or three sentences where the setting is and what
   to pick, in the page's own words for its tabs, rows and options: each feature of a group gets
   its step.
-- `open` is the dialog (`sheet`) or the tab (`tab`) Show me opens.
+- `open` is the dialog (`sheet`) or the tab (`tab`) Show me opens. On a tab, `section` names the
+  card the feature sits in, by its section's `id` in `src/pkjs/page/settings/schema.js`: Show me
+  brings that card into view and opens it where it folds. Leave it out where the feature spreads
+  over the tab.
 - `when(env)` limits the tip to the watches and phones that can use the feature.
 
 An install sees the tips it has not seen yet, three at most at a time, until its Got it is
 saved. A fresh install sees none. `test/notices/domain/feature-tips.test.js` fails on a tip
-whose dialog or tab the page does not have, or whose text runs long. `PREVIEW_TIPS=1 mise
-preview-config` shows the card on a desktop. Drop a tip a few feature releases after its
-own, or fold it into a newer one that says the same (3.5.0's Plugin value tip took in 3.4.0's).
+whose dialog, tab or card the page does not have or does not show on a watch the tip is for, or
+whose text runs long. `PREVIEW_TIPS=1 mise preview-config` shows the card on a desktop. Drop a
+tip a few feature releases after its own, or fold it into a newer one that says the same (3.5.0's
+Plugin value tip took in 3.4.0's).
 A dropped tip that a release shipped goes into `RETIRED_IDS`, so its `id` is never used again.
 
 ### News row (every release)

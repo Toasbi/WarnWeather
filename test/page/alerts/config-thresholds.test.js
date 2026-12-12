@@ -1762,7 +1762,7 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
       + ' room, the alerts lower in the Alerts tab’s list are hidden first.' });
   assert.deepEqual(s.items[1], { type: 'staticText', style: 'info',
     text: 'The rain alert needs the rain radar. Turn it on in <button type="button" class="txt-link"'
-      + ' data-goto-tab="setup">Setup › Data sources</button>.',
+      + ' data-goto-tab="setup" data-goto-section="dataSources">Setup › Data sources</button>.',
     showWhen: { key: 'radarEnabled', eq: false } });
   assert.equal(s.items[2].text, 'Rain isn’t on any status bar yet, so the rain icon won’t show. Tick a side below.');
   const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');

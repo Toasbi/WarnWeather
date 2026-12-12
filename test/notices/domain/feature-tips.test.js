@@ -54,11 +54,61 @@ test('every tip has what the card prints, and a place the page can open', () => 
     assert.ok(tip.title && tip.title.length <= 40, tip.id + ': a title that fits one line');
     assert.ok(tip.html && tip.html.replace(/<[^>]+>/g, '').length <= 260, tip.id + ': a how-to short enough to read at a glance');
     assert.equal(/<script|onerror=|javascript:/i.test(tip.html), false, tip.id);
-    // Show me opens a dialog or a tab that exists.
+    // Show me opens a dialog or a tab that exists, and on the tab the card it names.
     const open = tip.open;
     assert.equal(Boolean(open.sheet) !== Boolean(open.tab), true, tip.id + ': a dialog or a tab, one of them');
     if (open.sheet) { assert.ok(targets.sheets.indexOf(open.sheet) !== -1, tip.id + ': no dialog ' + open.sheet); }
     if (open.tab) { assert.ok(targets.tabs.indexOf(open.tab) !== -1, tip.id + ': no tab ' + open.tab); }
+    if (open.section) {
+      assert.ok(open.tab, tip.id + ': a card is on a tab');
+      assert.ok(cardOf(open), tip.id + ': no card ' + open.section + ' on the ' + open.tab + ' tab');
+    }
+  });
+});
+
+/**
+ * The card a tip's Show me names: the tab's own section by that id, not a dialog's.
+ * @param {{tab: string, section: string}} open The tip's open.
+ * @returns {?Object} The section.
+ */
+function cardOf(open) {
+  const tab = schema.tabs.find((t) => t.id === open.tab);
+  return (tab && tab.sections.find((sec) => sec.id === open.section && !sec.sheetOnly)) || null;
+}
+
+test('Show me lands where its tip shows: the tab, the card it names and the card\'s pane show on every watch and '
+  + 'phone the tip is for', () => {
+  const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
+  const { computeEnv } = require('../../../src/pkjs/config-ui/lib/platform.js');
+  let checked = 0;
+  featureTips.TIPS.filter((tip) => tip.open.tab).forEach((tip) => {
+    const tab = schema.tabs.find((t) => t.id === tip.open.tab);
+    const card = tip.open.section ? cardOf(tip.open) : null;
+    const pane = card && card.pane ? tab.panes.find((p) => p.id === card.pane) : null;
+    ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', ''].forEach((platform) => {
+      [true, false, undefined].forEach((plugins) => {
+        if (tip.when && !tip.when({ platform, plugins })) { return; }
+        // The page's env, as its gates read it (the tips' env names only the platform and the plugins).
+        const ctx = { env: Object.assign(computeEnv({ platform }), { plugins }) };
+        const where = tip.id + ' on ' + (platform || 'a watch the page cannot name') + ', plugins ' + plugins;
+        assert.ok(showWhen.isVisible(tab, ctx), where + ': the ' + tab.id + ' tab');
+        if (card) { assert.ok(showWhen.isVisible(card, ctx), where + ': its ' + card.id + ' card'); }
+        if (pane) { assert.ok(showWhen.isVisible(pane, ctx), where + ': its ' + pane.id + ' pane'); }
+        checked += 1;
+      });
+    });
+  });
+  assert.ok(checked > 0);
+  // Each tip whose feature sits in one card of its tab names that card.
+  const cards = {};
+  featureTips.TIPS.filter((tip) => tip.open.section).forEach((tip) => { cards[tip.id] = tip.open.tab + ' › ' + tip.open.section; });
+  assert.deepEqual(cards, {
+    presets: 'watchface › presets',
+    dailySummary: 'watchface › screens',
+    countdowns: 'alerts › countdowns',
+    skySlots: 'watch › yourBars',
+    pluginValueSlots: 'watch › yourBars',
+    blackTheme: 'setup › advanced'
   });
 });
 
@@ -189,19 +239,23 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   const forPage = featureTips.forPage(featureTips.TIPS);
   assert.deepEqual(JSON.parse(JSON.stringify(forPage)), forPage, 'no functions: it rides the page\'s URL as it is');
   forPage.forEach((tip) => {
-    assert.deepEqual(Object.keys(tip), ['id', 'title', 'html', 'sheet', 'tab']);
+    assert.deepEqual(Object.keys(tip), ['id', 'title', 'html', 'sheet', 'tab', 'section']);
     assert.equal(tip.sheet === null || tip.tab === null, true);
+    assert.equal(tip.section === null || tip.tab !== null, true, tip.id + ': a card is on a tab');
   });
   const days = forPage.find((tip) => tip.id === 'batteryDays');
   assert.equal(days.sheet, 'bar-top', 'the Watch bar\'s dialog, where its right slot is set');
   assert.ok(days.html.indexOf('<a href=\'' + batteryDays.MUNINN_URL + '\'>Muninn app</a>') !== -1);
   assert.equal(forPage.find((tip) => tip.id === 'batteryIconText').sheet, 'bar-top', 'the same dialog');
-  assert.equal(forPage.find((tip) => tip.id === 'blackTheme').tab, 'setup');
+  const black = forPage.find((tip) => tip.id === 'blackTheme');
+  assert.deepEqual([black.tab, black.section], ['setup', 'advanced'], 'the Setup tab\'s Advanced card');
   assert.equal(forPage.find((tip) => tip.id === 'weatherFrom').sheet, 'weatherSources', 'the Weather dialog');
+  assert.equal(forPage.find((tip) => tip.id === 'weatherFrom').section, null, 'a dialog names no card');
   assert.equal(forPage.find((tip) => tip.id === 'pluginValueSlots').tab, 'watch', 'the Status bars tab: any bar');
   assert.equal(forPage.find((tip) => tip.id === 'skySlots').tab, 'watch', 'the same tab');
   assert.equal(forPage.find((tip) => tip.id === 'pollenAndModels').sheet, 'weatherSources', 'the Weather dialog');
-  assert.equal(forPage.find((tip) => tip.id === 'countdowns').tab, 'alerts', 'the Alerts tab, its Countdowns card');
+  const countdowns = forPage.find((tip) => tip.id === 'countdowns');
+  assert.deepEqual([countdowns.tab, countdowns.section], ['alerts', 'countdowns'], 'the Alerts tab, its Countdowns card');
 });
 
 test('3.5.0\'s tips, in the card\'s order: few, each a group of features', () => {
@@ -229,7 +283,7 @@ test('the apps tip names the page\'s own words: each app slot and no other, the 
     'the slots it lists are the app slots, every one and no other (the Next event went before 3.5.0)');
   assert.ok(tip.html.indexOf('For any other app, set a slot to ' + catalog.byCode('pluginValue').label
     + ', tap Edit, and then tap ' + addLabel() + '.') !== -1, tip.html);
-  assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
+  assert.deepEqual(tip.open, { tab: 'watch', section: 'yourBars' }, 'Show me brings the Your status bars card into view');
   assert.equal(tip.since, '3.5.0');
 });
 
@@ -257,7 +311,7 @@ test('the countdowns tip names the Alerts tab, its Countdowns card, Show in and 
   const dialog = openDialog(p, 'calendar');
   assert.ok(dialog.includes('<span class="ttl">' + showIn + '</span>'), 'a countdown\'s dialog');
   assert.ok(dialog.includes('Select the slots in the order'), 'Show in\'s own verb for its slots');
-  assert.deepEqual(tip.open, { tab: 'alerts' }, 'Show me opens the Alerts tab');
+  assert.deepEqual(tip.open, { tab: 'alerts', section: card.id }, 'Show me brings the Countdowns card into view');
   assert.equal(featureTips.TIPS.filter((x) => x.since === '3.5.0')[0].id, 'countdowns', 'on top of 3.5.0\'s');
   assert.equal(tip.since, '3.5.0');
 });
@@ -419,7 +473,7 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.when({ platform: 'aplite' }), false);
   assert.equal(isSlotIconPlatform(''), false);
   assert.equal(tip.when({}), false, 'a watch the page cannot name has the slots but no Icon rows');
-  assert.deepEqual(tip.open, { tab: 'watch' }, 'Show me opens the Status bars tab');
+  assert.deepEqual(tip.open, { tab: 'watch', section: 'yourBars' }, 'Show me brings the Your status bars card into view');
   assert.equal(tip.since, '3.5.0');
 });
 
@@ -441,7 +495,7 @@ test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card sh
     + 'keep your look, then tap Apply on one of mine.') !== -1, tip.html);
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
-  assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
+  assert.deepEqual(tip.open, { tab: 'watchface', section: card.id }, 'Show me brings the Presets card into view');
   // Presets show on every watch (presets-page.js EVERY_WATCH; the card has no showWhen).
   assert.equal(tip.when, undefined, 'every watch');
 });
@@ -474,7 +528,7 @@ test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place,
   assert.equal(tip.title, '3 and 5 days, Daily summary, grid lines');
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
-  assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
+  assert.deepEqual(tip.open, { tab: 'watchface', section: 'screens' }, 'Show me brings the Screens card into view: Add screen and the screens');
   ['aplite', 'basalt', 'diorite', 'flint', 'chalk'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
   assert.equal(tip.when({}), false, 'a watch the page cannot name');
   assert.equal(tip.when(null), false);
