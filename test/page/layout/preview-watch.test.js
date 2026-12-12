@@ -730,7 +730,7 @@ test('Daily summary\'s high over its low by their digits, a minus hanging to the
   const at = (str, col) => texts.filter((x) => x.s === str && x.x >= col * 40 && x.x < (col + 1) * 40)[0].x;
   assert.deepEqual([at('12', 0), at('-1', 0)], [19, 18], '12 over -1: the 1 from 24, 5 px into the 12');
   assert.deepEqual([at('9', 1), at('-1', 1)], [68, 62]);
-  assert.deepEqual([at('11', 2), at('4', 2)], [100, 105], 'no minus: as before');
+  assert.deepEqual([at('11', 2), at('4', 2)], [100, 105], 'no minus: the 4 under the 11\'s last digit');
   assert.deepEqual([at('3', 3), at('-2', 3)], [148, 142]);
   assert.ok(band.indexOf('translate(2 ') !== -1 && band.indexOf('d="' + PixelIcon.path(dp5.shown[0].small) + '"') !== -1,
     'the sun\'s 15 px drawing at 2');

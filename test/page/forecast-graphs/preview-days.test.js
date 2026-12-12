@@ -19,6 +19,7 @@ const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js')
 const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
 const days = require('../../../src/pkjs/forecast-graphs/domain/days-graph.js');
 const WT = require('../../../src/pkjs/page/layout/watch-text.js');
+const { splitGapStrips } = require('../../helpers/page-rows.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
 const BASALT = platform.computeEnv({ platform: 'basalt' });
@@ -89,8 +90,7 @@ test('5 days: a rain bar 2 px wide each 5 px step, past its tick and pad, from t
   const had = new Set(plain.match(/<rect [^>]*><\/rect>/g));
   const added = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r));
   // Over the fill, each multicoloured bar's gap: a strip of the background a pixel each side of it.
-  const strips = added.filter((r) => /fill="#000000"/.test(r));
-  const bars = added.filter((r) => !/fill="#000000"/.test(r));
+  const { strips, others: bars } = splitGapStrips(added);
   assert.ok(bars.length > 0, 'premise: the rainy steps\' bars');
   const s = days.span(5, 41, 200);
   const xs = new Set();
@@ -119,8 +119,9 @@ test('every tick and every midnight line stands in the middle column of its gap,
     const added = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r));
     const xw = (r) => [Number(/ x="([\d.]+)"/.exec(r)[1]), Number(/width="([\d.]+)"/.exec(r)[1])];
     // The gaps over the fill (the background's), which fill the pads beside the bars.
-    const strips = added.filter((r) => /fill="#000000"/.test(r)).map(xw);
-    const bars = added.filter((r) => !/fill="#000000"/.test(r)).map(xw);
+    const split = splitGapStrips(added);
+    const strips = split.strips.map(xw);
+    const bars = split.others.map(xw);
     assert.ok(bars.length > 0, d + ' days: premise, the bars');
     const t = ticks(svg, 100).map((k) => k[0]);
     const midnights = [...svg.matchAll(/<line x1="([\d.]+)" y1="0" x2="\1" y2="[\d.]+" stroke="[^"]+" stroke-width="0.7">/g)]

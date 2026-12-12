@@ -92,7 +92,7 @@ test('a fresh install starts on the Default screen alone, the rain alert on, and
   assert.strictEqual(read.statusBoldAll, true, 'a new install prints its values bold');
   assert.equal(read.radarBarFrom, 'top', 'a new install\'s rain radar hangs its bars from the top (the owner, 11 Dec)');
   assert.deepEqual([read.gcPrecipLineDark, read.gcPrecipFillDark, read.gcPrecipNightDark], [0x00FFFF, 0x0000AA, 0x000055],
-    'a new install\'s Chance of rain on the dark theme: Cyan over Duke blue, Oxford blue at night (the owner, 12 Dec)');
+    'a new install\'s Chance of rain on the dark theme: Cyan over Duke blue, Oxford blue at night');
   const env = { platform: 'basalt', radar: true, health: true, onDemand: true };
   assert.equal(VC.resolveViewCycle(read, env).length, 1, 'the Default screen alone');
   assert.deepEqual(M.screensOf(read, env), [[{ k: 'strip' }, { k: 'cal', rows: '2' }, { k: 'clock' }, { k: 'fcbar' },

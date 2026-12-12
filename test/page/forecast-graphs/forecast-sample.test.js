@@ -16,6 +16,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
 const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+const { splitGapStrips } = require('../../helpers/page-rows.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
 // 24 hours under emery's left axis, its high and low regular, as an upgraded install keeps them
@@ -130,9 +131,9 @@ test('a longer sample draws narrower bars, never wider than the 12-point scenari
   const barWidths = (S, sample) => {
     const rects = (svg) => svg.match(/<rect [^>]*><\/rect>/g) || [];
     const off = new Set(rects(FC.forecastPreview(Object.assign({}, S, { barSource: 'off' }), EMERY, {}, sample && { sample })));
-    const bars = rects(FC.forecastPreview(Object.assign({}, S, { barSource: 'rain' }), EMERY, {}, sample && { sample }))
-      .filter((r) => !off.has(r) && !/fill="url/.test(r) && !/fill="#000000"/.test(r)
-        && Number(/ y="([\d.-]+)"/.exec(r)[1]) < 94);
+    const bars = splitGapStrips(rects(FC.forecastPreview(Object.assign({}, S, { barSource: 'rain' }), EMERY, {},
+      sample && { sample }))).others
+      .filter((r) => !off.has(r) && !/fill="url/.test(r) && Number(/ y="([\d.-]+)"/.exec(r)[1]) < 94);
     return Array.from(new Set(bars.map((r) => Number(/width="([\d.]+)"/.exec(r)[1]))));
   };
   // Inside the plot: the legend under the hour axis (y 94 on) draws a Rain swatch of its own.

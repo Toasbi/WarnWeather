@@ -14,6 +14,7 @@ require('../../../src/pkjs/config-ui/lib/engine.js');
 const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const PS = require('../../../src/pkjs/page/forecast-graphs/preview-stripe.js');
 const radarSky = require('../../../src/pkjs/weather/domain/radar/radar-sky.js');
+const { svgRects } = require('../../helpers/page-rows.js');
 
 /**
  * The level the watch draws for a sky percentage sent the way radar-sky.js and
@@ -46,9 +47,6 @@ test('the preview\'s sky rows draw the level the watch draws, for every percenta
 const PX0 = 11;
 const STEP = (196 - 11) / 24;
 const near = (a, b) => Math.abs(a - b) < 1e-6;
-const svgRects = (svg) => [...svg.matchAll(
-  /<rect x="([-0-9.e]+)" y="([-0-9.e]+)" width="([-0-9.e]+)" height="([-0-9.e]+)" fill="([^"]+)"><\/rect>/g)]
-  .map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], fill: m[5] }));
 
 /**
  * The sample's drawn level per quarter hour and row, read back from the dark

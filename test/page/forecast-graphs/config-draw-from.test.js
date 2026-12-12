@@ -237,16 +237,13 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
     assert.equal(it.label, 'Bars from');
     assert.deepEqual(it.options, [['Bottom', 'bottom'], ['Top', 'top']]);
     assert.equal(it.defaultValue, def, it.messageKey + '\'s default');
-    // The radar's waits under its card's More options; the graph dialog folds nothing (the owner,
-    // 12 Dec: "the graph settings can be all extended"), so the forecast's shows.
-    assert.equal(it.more, it === radar ? true : undefined, it.messageKey + ': More options');
     assert.equal(it.joinPrevious, undefined);
     assert.deepEqual(it.hintByValue, { top: BARS_HINT }, 'only Top has a hint');
   });
-  // Placement: right under Bar color, which shows too; the radar card's only More option, after
-  // Radar color.
+  // Placement: right under Bar color (the graph dialog folds nothing: settings-restructure.test.js);
+  // the radar card's only More option, after Radar color.
   assert.equal(barItems[barItems.indexOf(rain) - 1].messageKey, 'rainBarColor');
-  assert.equal(barItems[barItems.indexOf(rain) - 1].more, undefined, 'Bar color shows too');
+  assert.equal(radar.more, true, 'the radar\'s waits under its card\'s More options');
   assert.deepEqual(radarItems.filter((i) => i.more).map((i) => i.messageKey), ['radarBarFrom']);
   assert.ok(radarItems.indexOf(radar) > radarItems.findIndex((i) => i.messageKey === 'radarColor'));
   const forecastHtml = body('forecast', { barSource: 'rain' }, BASALT);

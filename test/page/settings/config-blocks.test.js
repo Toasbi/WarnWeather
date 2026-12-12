@@ -10,6 +10,7 @@ const B = require('../../../src/pkjs/page/settings/blocks.js');
 // machinery + small resolvers, and requiring it registers every block.
 // The watch preview has its own files — test/page/layout/preview-watch.test.js and test/page/layout/watch-preview-cycle.test.js.
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
+const { svgRects } = require('../../helpers/page-rows.js');
 const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const DG = require('../../../src/pkjs/page/telemetry/preview-diagnostics.js');
 const RAIN = require('../../../src/pkjs/page/forecast-graphs/preview-rain.js');
@@ -1191,7 +1192,7 @@ test('forecastPreview: a dark wind fill at night shows the hatch inside the fill
   assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud' }), '#FFFFFF',
     'the light theme\'s cloud: Baby blue eyes over Baby blue eyes, so its derived hatch');
   assert.equal(areaHatch({ theme: 'light' }), null, 'the light theme\'s wind: Rajah under Yellow, none');
-  assert.equal(areaHatch({}, { color: false }), null, 'a black and white watch: none, as before');
+  assert.equal(areaHatch({}, { color: false }), null, 'a black and white watch: none');
 });
 
 // The night tint cascades from the fill at RESOLVE time (line-style.js' graphNightTint),
@@ -1393,23 +1394,17 @@ test('forecastPreview: the Main metric\'s line without its fill draws behind the
 
 // The owner, 2026-12-12: "The 1 px gap beside the multicoloured rain bars, in black (the theme
 // background)". Over the Main metric's fill on the dark colour theme, the watch draws each
-// multicoloured bar's halo side columns alone (chart.c, ChartBarsLayer gaps): a pixel of the
-// background on each side, as tall as the bar, under its tier bands. Every other look keeps what
-// it drew: the light colour theme its outline, black and white its silhouette, Solid bars and
-// bars without a fill no gap.
+// multicoloured bar's halo alone (chart.c, ChartBarsLayer gaps): a pixel of the background on
+// each side and a row past its free end, under its tier bands. Every other look keeps what it
+// drew: the light colour theme its outline, black and white its silhouette, Solid bars and bars
+// without a fill no gap.
 test('forecastPreview: over a fill, the dark theme\'s multicoloured rain bars cut a 1 px gap on each side and past their free end', () => {
   const base = { barSource: 'rain', rainBarColor: 'multicolor', windScale: 'mid', dayNightShading: true,
     secondaryLine: 'precip_prob', thirdLine: 'off', secondaryLineFill: true };
-  const RECT = /<rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)" fill="([^"]+)"><\/rect>/g;
   // Each gap strip (the background, a bar's width and a watch pixel each side: here 1 unit)
   // with the tier bands drawn right after it in its bar's columns: their top and their foot.
   const bars = (over, env) => {
-    const svg = FC.forecastPreview(Object.assign({}, base, over), env || { color: true });
-    const rects = [];
-    let m;
-    while ((m = RECT.exec(svg))) {
-      rects.push({ x: Number(m[1]), y: Number(m[2]), w: Number(m[3]), h: Number(m[4]), fill: m[5] });
-    }
+    const rects = svgRects(FC.forecastPreview(Object.assign({}, base, over), env || { color: true }));
     const out = [];
     rects.forEach((r, i) => {
       if (r.fill !== '#000000' || r.w !== 11) return;
@@ -2037,9 +2032,6 @@ test('radarPreview: the sky rows show with the toggle in graph mode, never on ap
 const PS = require('../../../src/pkjs/page/forecast-graphs/preview-stripe.js');
 const RADAR_PX0 = 11;
 const RADAR_STEP = (196 - 11) / 24;
-const svgRects = (svg) => [...svg.matchAll(
-  /<rect x="([-0-9.e]+)" y="([-0-9.e]+)" width="([-0-9.e]+)" height="([-0-9.e]+)" fill="([^"]+)"><\/rect>/g)]
-  .map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], fill: m[5] }));
 const near = (a, b) => Math.abs(a - b) < 1e-6;
 
 [['basalt', 6], ['emery', 8]].forEach(([platform, pitch]) => {

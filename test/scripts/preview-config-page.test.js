@@ -87,11 +87,10 @@ test('the preview\'s Plugin value dialog shows the value read last for a slot on
 });
 
 test('the preview hands the page the build\'s profile, and PREVIEW_PRESETS=1 two saved presets', (t) => {
-  const keep = { profile: process.env.PREVIEW_BUILD_PROFILE, presets: process.env.PREVIEW_PRESETS };
+  const keep = { PREVIEW_BUILD_PROFILE: process.env.PREVIEW_BUILD_PROFILE, PREVIEW_PRESETS: process.env.PREVIEW_PRESETS };
   t.after(() => {
-    ['PREVIEW_BUILD_PROFILE', 'PREVIEW_PRESETS'].forEach((k, i) => {
-      const v = i ? keep.presets : keep.profile;
-      if (v === undefined) { delete process.env[k]; } else { process.env[k] = v; }
+    Object.keys(keep).forEach((k) => {
+      if (keep[k] === undefined) { delete process.env[k]; } else { process.env[k] = keep[k]; }
     });
   });
   delete process.env.PREVIEW_BUILD_PROFILE;
@@ -101,7 +100,7 @@ test('the preview hands the page the build\'s profile, and PREVIEW_PRESETS=1 two
   process.env.PREVIEW_BUILD_PROFILE = 'dev';
   assert.equal(preview.envFor('emery').buildProfile, 'dev');
   delete process.env.PREVIEW_PRESETS;
-  assert.equal(preview.run({ platform: 'emery' }).indexOf("presets:[{name:'Rain focus'"), -1, 'no presets by default');
+  assert.deepEqual(preview.previewPresets(), {}, 'no presets by default');
   process.env.PREVIEW_PRESETS = '1';
   const html = preview.run({ platform: 'emery', cfg: { onboardingDone: true } });
   assert.ok(html.indexOf("presets:[{name:'Rain focus'") !== -1, 'the presets ride userData');

@@ -120,7 +120,7 @@ test('Bold values: the fit keeps no Bold, the icon beside its high over its low 
   assert.deepEqual([rain, sleet, rain].map((d) => L.dayIconPx(d, tall5 | gap(1), 40)), [17, 15, 17], 'that day alone');
   const cloud = day({ wd: 30, hi: 20, bar: 4, lo: 20, icon: 26, iconSmall: 23, iconSmallest: 20 });
   assert.equal(L.fit(5 | ICONS | B, [rain, cloud, rain], 40), 5 | S,
-    'a 26 px icon (the cloud\'s until 12 Dec) even at 13 px (20 + 20 = 40 of 39): the icons go, each high over its low under its weekday');
+    'a 26 px icon even at 13 px (20 + 20 = 40 of 39): the icons go, each high over its low under its weekday');
   assert.equal(L.fit(5 | ICONS | B | NO_WD, [rain, cloud, rain], 40), 5 | NO_WD | S, 'Weekdays off: as without them');
   const one = day({ wd: 30, hi: 10, bar: 4, lo: 16, icon: 26, iconSmall: 23, iconSmallest: 20 });
   // One digit would fit under the icon on one line (5|-5, 30 px): beside it still, every day as tall

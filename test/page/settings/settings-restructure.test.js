@@ -347,11 +347,6 @@ test('More options stays folded for colours the light theme set and alert colour
   const r = bootGeneratedPage(twice, 'basalt');
   r.clickTab('watchface');
   assert.ok(r.scroll.innerHTML.indexOf('data-more="watchface:time/0#more" aria-expanded="false"') !== -1, 'Time');
-  // The graph dialog has no More options to fold since its rows all show (the owner, 12 Dec).
-  r.clickTab('graphs');
-  r.tapAction('openGraph', 1);
-  assert.ok(!/data-more="dlg:graph\//.test(r.modal.innerHTML), 'the graph dialog shows every row');
-  r.doneDialog();
   r.clickTab('alerts');
   r.openEditSheet('alertGust');
   assert.ok(/data-more="dlg:alertGust\/\d+#more" aria-expanded="false"/.test(r.modal.innerHTML), 'the gust alert');
