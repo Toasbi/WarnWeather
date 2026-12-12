@@ -434,3 +434,24 @@ takes the open-ended int as is (4148 of 4608 B at the heaviest). `scripts/check-
 holds the phone's reading of the bit, its looks, rows and fits to the watch's (its `S` lines: every
 screen's days, icons, weekdays, Bold values and Stack high and low), and `scripts/check-fit-lockstep.js`
 lays every shape out with the 72 px band too.
+
+## Amendment, 2026-12-12: Bold values always stack, at 5 days too
+
+In the settings, Stack high and low read off at 3 days with Bold values and Weather icons, where
+every day already stands beside its icon with its high over its low; turning it on changed
+nothing. The owner: "the checkbox doesn't match watch on the screen". At 5 days bold, the watch
+did the same whenever a bold pair was too wide for its column (nearly always: 45|37 is 44 px of
+39), while the switch read off and "Too tall for the watch". The owner, 12 Dec: "lock stack on
+with bold at 5 days too".
+
+So with Bold values and Weather icons, every day's high is over its low beside the icon, at 3 days
+and at 5, whatever the days measure (`daily_look_first`): the one-digit weeks that printed 5|-5
+under the icon now stand as tall as the others, as 3 days have done since the start (nothing
+jumps). The screen's Stack high and low has no say there (`daily_look_own`): it counts no room
+for the icon over the pair (55 px with the weekdays, as before; a stored Stack with Bold values
+counted 72), and the fit takes only the looks with each high over its low, in the same order, so
+a week too wide beside its icons still drops the weekdays before the icons. The switch reads on
+and greyed out there, "Always on with Bold values and Weather icons.", and keeps the screen's own
+value for when Bold values or Weather icons go off. Without Bold values, or without the icons,
+Stack high and low works as above. No wire, persist or inbox change: the watch reads the same
+bits.

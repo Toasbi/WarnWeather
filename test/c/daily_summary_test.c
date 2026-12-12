@@ -72,14 +72,21 @@ static void test_height(void) {
     CHECK(daily_summary_h(5 | icons | DAILY_LOOK_SMALL) == 53, "15 px icons");
     CHECK(daily_summary_h(5 | icons | DAILY_LOOK_STACKED) == 72, "stacked");
     // Stack high and low, the setting's STACKED (THE ROWS): at 5 days under the icon 72 px with the
-    // weekdays and 55 without; without the icons 52 and 35, at 3 days too; Bold values adds nothing.
+    // weekdays and 55 without; without the icons 52 and 35, at 3 days too. With Bold values and the
+    // icons it has no say: each high is over its low beside the icon anyway (the owner, 12 Dec).
     CHECK(daily_summary_h(5 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_NO_WD) == 55, "stacked, Weekdays off");
     CHECK(daily_summary_h(5 | DAILY_LOOK_STACKED) == 52 && daily_summary_h(3 | DAILY_LOOK_STACKED) == 52,
           "stacked without the icons");
     CHECK(daily_summary_h(5 | DAILY_LOOK_STACKED | DAILY_LOOK_NO_WD) == 35
           && daily_summary_h(3 | DAILY_LOOK_STACKED | DAILY_LOOK_NO_WD) == 35, "stacked, neither");
-    CHECK(daily_summary_h(5 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_BOLD) == 72
+    CHECK(daily_summary_h(5 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_BOLD) == 55
+          && daily_summary_h(5 | icons | DAILY_LOOK_BOLD) == 55
           && daily_summary_h(3 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_BOLD) == 52, "stacked, bold");
+    CHECK(daily_summary_h(5 | DAILY_LOOK_STACKED | DAILY_LOOK_BOLD) == 52, "stacked, bold, no icons: its own");
+    CHECK(daily_look_first(5 | icons | DAILY_LOOK_BOLD)
+          == (5 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE), "5 days bold: beside the icon");
+    CHECK(daily_look_first(5 | icons | DAILY_LOOK_BOLD | DAILY_LOOK_STACKED)
+          == (5 | icons | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE), "...with Stack high and low too");
     // 3 days: the weekday over the icon beside the high|low (2 + 14 + 3 + 17 + 2).
     CHECK(daily_summary_h(3 | icons) == 38, "3 days: %d", daily_summary_h(3 | icons));
     CHECK(daily_summary_h(3 | icons | DAILY_LOOK_SMALL) == 36, "3 days, 15 px icons");
@@ -142,7 +149,8 @@ static void test_rows(void) {
     r = daily_summary_rows(5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE
                            | DAILY_LOOK_SMALL | DAILY_LOOK_NO_WD);
     CHECK(r.wd == -1 && r.icon == 10 && r.hi == 2 && r.lo == 19, "...15 px, no weekdays: %d", r.icon);
-    // Every look's last row ends its pad above the bottom, and no look draws taller than it counts.
+    // Every look's last row ends its pad above the bottom, and no setting draws taller than it counts
+    // (its first look: a setting with Bold values draws none of its own).
     for (int look = 0; look < 0x800; ++look) {
         const DailyRows q = daily_summary_rows((DailyLook) look);
         const int last = (q.lo >= 0 ? q.lo : q.hi) + status_cap_h(DAILY_FONT_H);
@@ -151,7 +159,8 @@ static void test_rows(void) {
         if (q.icon >= 0) {
             CHECK(q.icon + daily_look_icon_px((DailyLook) look) <= h - DAILY_PAD, "look %d icon", look);
         }
-        CHECK(h <= daily_summary_h((DailyLook) look), "look %d counts less than it draws", look);
+        CHECK(daily_look_h(daily_look_first((DailyLook) look)) <= daily_summary_h((DailyLook) look),
+              "look %d counts less than it draws", look);
     }
 }
 
@@ -337,10 +346,12 @@ static void test_bold(void) {
     w[2].icon_smallest = 20;
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, w, 5, 40)
           == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "a cloud");
-    // One digit fits beside the icon's high|low bold: 10 + 4 + 16 (5|-5) = 30, 2 px either side.
+    // Where one digit would fit under the icon on one line (10 + 4 + 16, 5|-5, is 30) 5 days bold
+    // still take the icon beside each high over its low: every day as tall, as at 3 days (the owner,
+    // 12 Dec: "lock stack on with bold at 5 days too").
     const DailyWidths cold = { 30, 10, 4, 16, 26, 23, 20, 0, 6 };   // 5|-5
     DailyWidths c[5] = { cold, cold, cold, cold, cold };
-    CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, c, 5, 40) == (5 | DAILY_LOOK_ICONS | GAP(2)),
+    CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD, c, 5, 40) == tall5,
           "5 days bold, one digit");
     // 3 days bold: the icon beside its high over its low, every day: beside a bold 43|30 the 23 px
     // partly cloudy icon at 17 px, 23 + 4 + 20 = 47 of 65, 52 px of the 52 counted.
@@ -364,8 +375,9 @@ static void test_bold(void) {
     CHECK(daily_look_first(3 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD) == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED)
           && daily_look_first(3 | DAILY_LOOK_ICONS) == (3 | DAILY_LOOK_ICONS)
           && daily_look_first(3 | DAILY_LOOK_BOLD) == 3
-          && daily_look_first(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD) == (5 | DAILY_LOOK_ICONS),
-          "the look a setting draws first: 3 days bold with the icons beside each high over its low");
+          && daily_look_first(5 | DAILY_LOOK_ICONS | DAILY_LOOK_BOLD) == tall5
+          && daily_look_first(5 | DAILY_LOOK_ICONS) == (5 | DAILY_LOOK_ICONS),
+          "the look a setting draws first: bold with the icons beside each high over its low");
     // Weekdays off at 3 days bold (35 counted): the tall look without its weekday row.
     CHECK(daily_summary_fit(3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_BOLD, p3, 3, 66)
           == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "3 days bold, Weekdays off");
@@ -843,8 +855,10 @@ static void test_stack(void) {
           "5 days stacked: across %d %d %d %d", x.icon, x.icon_px, x.hi, x.lo);
     // Its one-line look draws the same days on one line, 55 px: Stack high and low alone stacks them.
     CHECK(daily_summary_fit(5 | DAILY_LOOK_ICONS, days, 5, 40) == (5 | DAILY_LOOK_ICONS), "5 days, one line");
-    // Bold values: the same rows.
-    CHECK(daily_summary_fit(stack5 | DAILY_LOOK_BOLD, days, 5, 40) == stack5, "5 days stacked, bold");
+    // Bold values: Stack high and low has no say, the icon beside each high over its low (52 of the
+    // 55 px counted, the owner, 12 Dec); without the icons it stacks them as before.
+    CHECK(daily_summary_fit(stack5 | DAILY_LOOK_BOLD, days, 5, 40)
+          == (5 | DAILY_LOOK_ICONS | DAILY_LOOK_STACKED | DAILY_LOOK_BESIDE | GAP(2)), "5 days stacked, bold");
     // Numbers past the column under the icon (40 px of 39): every look it falls back to still
     // stacks them; none fits, so the last no taller, without the icons.
     const DailyWidths huge = { 36, 40, 3, 9, 17, 15, 13, 0, 0 };

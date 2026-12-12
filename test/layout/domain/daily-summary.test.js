@@ -205,17 +205,24 @@ test('the look the fit check counts: the screen\'s days, icons, weekdays and Bol
   S.viewDailyBold1 = false;
   assert.equal(vc.dailyLookOf(S, 1), 3 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_NO_WD);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 21);
-  // Stack high and low: each high over its low, 55 px at 5 days under the icon without the
-  // weekdays (72 with them), 35 at 3 days beside it (52 with them).
+  // Stack high and low: each high over its low, 35 at 3 days beside the icon (52 with the
+  // weekdays). On screen 0, bold with the icons, it has no say: the 38 px (55 with the weekdays)
+  // Bold values counts (the owner, 12 Dec: "lock stack on with bold at 5 days too"); its Bold
+  // values off, 55 px at 5 days under the icon without the weekdays (72 with them).
   S.viewDailyStack0 = true;
   S.viewDailyStack1 = true;
   assert.equal(vc.dailyLookOf(S, 1), 3 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_NO_WD | vc.DAILY_LOOK_STACKED);
-  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 38);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 35);
   S.viewDailyWeekdays0 = true;
   S.viewDailyWeekdays1 = true;
-  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 72);
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 52);
+  S.viewDailyBold0 = false;
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 72);
+  S.viewDailyWeekdays0 = false;
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
+  S.viewDailyWeekdays0 = true;
 });
 
 test('telemetry: each screen\'s Daily summary, 10000 more with its Bold values, 100000 with its Stack high and low', () => {

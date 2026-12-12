@@ -142,7 +142,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var FC_TOO_SMALL = 'Too small for the high and low temperatures';
     var NO_ROOM = 'Too tall for the watch';
     // Stack high and low where the watch stacks them anyway (dailyStackedAnyway).
-    var STACKED_ANYWAY = 'Always on at 3 days with Bold values and Weather icons.';
+    var STACKED_ANYWAY = 'Always on with Bold values and Weather icons.';
     var FILL = 'All the room the other rows leave';
     var BARS_FULL = 'That’s the most status bars there can be: the Watch bar and ' + M.MAX_BARS
         + ' more. To make another, delete one you made.';
@@ -1629,8 +1629,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Whether the watch draws each high over its low whatever the screen's Stack high and low says
-     * (daily-summary-look.js first): at 3 days with Bold values and Weather icons, the icon beside
-     * its high over its low.
+     * (daily-summary-look.js first): with Bold values and Weather icons, the icon beside its high
+     * over its low, at 3 days and at 5.
      * @param {Object} b The screen's Daily summary block.
      * @returns {boolean}
      */
@@ -1663,8 +1663,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Why Stack high and low is greyed out (hint resolver 'dailyStackHint'): always on at 3 days with
-     * Bold values and Weather icons, or too tall for the watch; else none, and the row's own hint.
+     * Why Stack high and low is greyed out (hint resolver 'dailyStackHint'): always on with Bold
+     * values and Weather icons, or too tall for the watch; else none, and the row's own hint.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {(string|undefined)}

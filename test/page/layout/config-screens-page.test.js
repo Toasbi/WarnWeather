@@ -829,11 +829,11 @@ test('Daily summary\'s editor: Stack high and low, off until the screen turns it
   assert.equal(page.stored().viewDailyStack0, true);
 });
 
-test('Daily summary\'s editor: Stack high and low reads on and greyed out at 3 days with Bold values and Weather icons, '
-  + 'where the watch stacks them anyway, and follows Days, Bold values and Weather icons as they change', () => {
+test('Daily summary\'s editor: Stack high and low reads on and greyed out with Bold values and Weather icons, at 3 days '
+  + 'and at 5, where the watch stacks them anyway, and follows Days, Bold values and Weather icons as they change', () => {
   const page = bootGeneratedPage(Object.assign({ viewLength0: '72' }, THREE), 'emery');
   const HINT = 'Shows each day\'s high above its low instead of <b>21|14</b>.';
-  const ANYWAY = 'Always on at 3 days with Bold values and Weather icons.';
+  const ANYWAY = 'Always on with Bold values and Weather icons.';
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
   page.tapEditor({ se: 'editdaily', j: 3 });
@@ -859,11 +859,15 @@ test('Daily summary\'s editor: Stack high and low reads on and greyed out at 3 d
   assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, false, HINT]);
   page.clickModalToggle('dailyEditStack');
   assert.equal(page.S.viewDailyStack0, false);
-  // Icons on again, then 5 days: the watch has room for it beside the icon at 5 days only off.
+  // Icons on again, then 5 days: bold, each high over its low beside the icon there too (the owner,
+  // 12 Dec: "lock stack on with bold at 5 days too").
   page.clickModalToggle('dailyEditIcons');
   assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, true, ANYWAY]);
   page.openModalSelect('dailyEditDays');
   page.pickOption('dailyEditDays', '5');
+  assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, true, ANYWAY]);
+  // Bold values off at 5 days: the screen's own, off, and too tall stacked under the icon (72 px).
+  page.clickModalToggle('dailyEditBold');
   assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [false, true, 'Too tall for the watch']);
   page.doneDialog();
   assert.equal(page.stored().viewDailyStack0, false);

@@ -534,7 +534,8 @@ test('Daily summary first: its look from its screen, each day of the sample with
   assert.equal(VC.dailyPlace(s.spec), 1, 'no band above it');
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
   assert.equal(dp.join, DSL.JOIN.NONE);
-  assert.equal(dp.look & DSL.LOOK.SET, 5 | DSL.LOOK.ICONS);
+  // Bold values on (a new install's): the icon beside each high over its low.
+  assert.equal(dp.look & DSL.LOOK.SET, 5 | DSL.LOOK.ICONS | DSL.LOOK.STACKED);
   assert.equal(dp.graphDays, 0, 'standing alone');
   assert.deepEqual(dp.shown.map((d) => d.t.wd), ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'], 'from today');
   assert.ok(dp.shown.every((d) => d.big && d.small && d.smallest && d.w.icon === d.big.w && d.w.iconSmall === d.small.w
@@ -557,7 +558,8 @@ test('Daily summary first: its look from its screen, each day of the sample with
   assert.equal(pw.dailyOf(old.spec, old.S, old.env, old.S, NOW).look & DSL.LOOK.SET, 3);
   // Weekdays off: none drawn.
   const noWd = dailyScreen('0', { viewDailyWeekdays0: false });
-  assert.equal(pw.dailyOf(noWd.spec, noWd.S, noWd.env, noWd.S, NOW).look & DSL.LOOK.SET, 5 | DSL.LOOK.ICONS | DSL.LOOK.NO_WD);
+  assert.equal(pw.dailyOf(noWd.spec, noWd.S, noWd.env, noWd.S, NOW).look & DSL.LOOK.SET,
+    5 | DSL.LOOK.ICONS | DSL.LOOK.NO_WD | DSL.LOOK.STACKED);
 });
 
 test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days and at 3, the band\'s gap either side of the \'|\'', () => {
@@ -566,11 +568,16 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
     return pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
   };
   const G = (g) => g << DSL.GAP_SHIFT, ICONS = DSL.LOOK.ICONS;
-  // The sample's one-digit days fit beside the '|' bold too: the icon over the high|low, 2 px either
-  // side of the '|'; the fitted look keeps no Bold (the band at its own 55 px).
+  // The sample's one-digit days would fit beside the '|' bold too, yet bold with the icons takes the
+  // icon beside each high over its low, every day as tall (the owner, 12 Dec: "lock stack on with
+  // bold at 5 days too"); the fitted look keeps no Bold.
   const dp5 = bold({ viewDailyBold0: true });
   assert.equal(dp5.bold, true);
-  assert.equal(dp5.look, 5 | ICONS | G(2));
+  assert.equal(dp5.look, 5 | ICONS | DSL.LOOK.STACKED | DSL.LOOK.BESIDE);
+  // Without the icons, the bold high|low on one line, 2 px either side of the '|'.
+  const bare5 = bold({ viewDailyBold0: true, viewDailyIcons0: false });
+  assert.equal(bare5.bold, true);
+  assert.equal(bare5.look, 5 | G(2));
   assert.equal(bold({ statusBoldAll: true }).bold, true, 'the Bold values switch where the screen has none');
   assert.equal(bold({ statusBoldAll: true, viewDailyBold0: false }).bold, false, 'the screen\'s own wins');
   // Regular: the switch off and no Bold values of the screen's own.
@@ -590,11 +597,11 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
   assert.deepEqual(f5.shown.map((d) => DSL.x(d.w, f5.look, 0, 40).iconPx), [17, 13, 17, 17, 17]);
   assert.equal(bold(Object.assign({ temperatureUnits: 'f' }, REGULAR)).look, 5 | ICONS);
   // Drawn: in Gothic 24 Bold, each '|' 2 px after its high and 2 px before its low.
-  const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 55 }, CX);
+  const band = pw.dailyBand(bare5, { x: 0, y: 30, w: 200, h: 35 }, CX);
   assert.ok(/font-weight="bold"/.test(band) || /font-weight="700"/.test(band), 'bold');
   const texts = (band.match(/<text x="\d+"[^>]*>[^<]*<\/text>/g) || []).map((t) => ({
     x: Number(/x="(\d+)"/.exec(t)[1]), s: />([^<]*)</.exec(t)[1] }));
-  const d0 = dp5.shown[0], at = (str, from) => texts.filter((t) => t.s === str && t.x >= from && t.x < from + 40)[0];
+  const d0 = bare5.shown[0], at = (str, from) => texts.filter((t) => t.s === str && t.x >= from && t.x < from + 40)[0];
   const hi = at(d0.t.hi, 0), bar = at('|', 0), lo = at(d0.t.lo, 0);
   assert.equal(bar.x - (hi.x + d0.w.hi), 2, 'the gap after the high');
   assert.equal(lo.x - (bar.x + d0.w.bar), 2, 'the gap before the low');
@@ -642,7 +649,7 @@ test('Daily summary with Stack high and low: each day\'s high over its low, unde
     const s = dailyScreen('0', over);
     return pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
   };
-  assert.equal(of({}).look & STACKED, 0, 'off: the high|low on one line');
+  assert.equal(of({ statusBoldAll: false }).look & STACKED, 0, 'off: the high|low on one line');
   // 5 days: the weekday, the icon under it, the high under that and the low under the high, each
   // centred in its column, no '|': 72 px, in Gothic 24 (regular: the screen's Bold values off).
   const dp = of({ viewDailyStack0: true, statusBoldAll: false });
@@ -667,21 +674,25 @@ test('Daily summary with Stack high and low: each day\'s high over its low, unde
     assert.ok(band.indexOf('translate(' + x.icon + ' ' + (30 + rows.icon + Math.trunc((17 - d.big.rows.length) / 2))
       + ')" fill="#FFFFFF" d="' + PixelIcon.path(d.big) + '"') !== -1, 'day ' + col + ': its icon over its numbers');
   });
-  // Bold values: the same rows, in Gothic 24 Bold.
+  // Bold values with the icons: Stack high and low has no say, the icon beside each high over its
+  // low (the owner, 12 Dec), in Gothic 24 Bold; without the icons the same rows, bold.
   const bold = of({ viewDailyStack0: true, viewDailyBold0: true });
-  assert.equal(bold.look, 5 | ICONS | STACKED);
+  assert.equal(bold.look & ~DSL.LOOK.GAP, 5 | ICONS | STACKED | DSL.LOOK.BESIDE);
   assert.equal(bold.bold, true);
-  const boldBand = pw.dailyBand(bold, { x: 0, y: 30, w: 200, h: 72 }, CX);
+  const boldBare = of({ viewDailyStack0: true, viewDailyBold0: true, viewDailyIcons0: false });
+  assert.equal(boldBare.look, 5 | STACKED);
+  const boldBand = pw.dailyBand(boldBare, { x: 0, y: 30, w: 200, h: 52 }, CX);
   assert.ok(/font-weight="bold"/.test(boldBand) || /font-weight="700"/.test(boldBand), 'bold');
   // Weekdays off: 55 px. 3 days: the icon beside its high over its low, 52 px; without the
   // icons, the weekday over the high over the low.
-  assert.equal(DSL.height(of({ viewDailyStack0: true, viewDailyWeekdays0: false }).look), 55);
-  const three = of({ viewDailyStack0: true, viewDailyDays0: '3' });
+  const REG = { viewDailyStack0: true, statusBoldAll: false };
+  assert.equal(DSL.height(of(Object.assign({ viewDailyWeekdays0: false }, REG)).look), 55);
+  const three = of(Object.assign({ viewDailyDays0: '3' }, REG));
   assert.equal(three.look, 3 | ICONS | STACKED);
   assert.equal(DSL.height(three.look), 52);
   const x3 = DSL.x(three.shown[0].w, three.look, 0, 66);
   assert.ok(x3.icon + three.shown[0].w.icon < x3.hi, 'the icon left of its numbers');
-  assert.equal(of({ viewDailyStack0: true, viewDailyIcons0: false }).look, 5 | STACKED);
+  assert.equal(of(Object.assign({ viewDailyIcons0: false }, REG)).look, 5 | STACKED);
 });
 
 test('Daily summary\'s high over its low by their digits, a minus hanging to their left, where the watch draws them (the owner, 11 Dec)', (t) => {
@@ -798,7 +809,8 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
 });
 
 test('Daily summary\'s low and its \'|\': light grey on the dark theme, black on the light one (the owner, 11 Dec), the ink on black and white; the weekday and the high in the ink, the day lines as they were', () => {
-  const s = dailyScreen('0');
+  // Regular, so each day draws its '|' (bold with the icons stacks them).
+  const s = dailyScreen('0', { statusBoldAll: false });
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
   const box = { x: 0, y: 30, w: 200, h: 55 };
   const cw = DSL.colW(5, 200, 0);
@@ -838,7 +850,7 @@ test('Daily summary\'s low and its \'|\': light grey on the dark theme, black on
   // shows (preview-svg.js displayColors: its light grey shows as #ABABAB, its black as black).
   const svgLib = require('../../../src/pkjs/page/settings/preview-svg.js');
   const bars = (over) => {
-    const sc = dailyScreen('0', over);
+    const sc = dailyScreen('0', Object.assign({ statusBoldAll: false }, over));
     return (pw.screenSvg(sc.spec, 0, sc.S, sc.env, {}, 1, NOW, 't').svg.match(/fill="(#[0-9A-F]{6})"[^>]*>\|<\/text>/g) || [])
       .map((m) => m.slice(6, 13));
   };
