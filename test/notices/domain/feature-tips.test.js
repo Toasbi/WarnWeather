@@ -421,28 +421,6 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.since, '3.5.0');
 });
 
-test('3.6.1\'s tip: Stack high and low, named as Daily summary\'s editor shows it, on a Pebble Time 2', () => {
-  assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.6.1').map((x) => x.id), ['dailyStack']);
-  assert.equal(featureTips.allIds()[0], 'dailyStack', 'on top: the newest');
-  const tip = featureTips.TIPS.find((x) => x.id === 'dailyStack');
-  const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
-  const screens = require('../../../src/pkjs/layout/domain/screens.js');
-  const daily = require('../../../src/pkjs/page/layout/custom-layout-schema.js').dailySection;
-  const stack = daily.items.find((it) => it.label === 'Stack high and low');
-  assert.ok(stack, 'Daily summary\'s editor has the switch');
-  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, tap a screen, then Edit on its '
-    + screens.KINDS.daily.name + ' row, and turn on ' + stack.label + '.') !== -1, tip.html);
-  const bold = daily.items.find((it) => it.label === 'Bold values');
-  const icons = daily.items.find((it) => it.label === 'Weather icons');
-  assert.ok(bold && icons, 'the switches the tip names');
-  assert.ok(tip.html.indexOf('With ' + bold.label + ' and ' + icons.label + ', it\'s always on.') !== -1, tip.html);
-  assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
-  assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
-  assert.deepEqual(tip.open, { tab: 'watchface' }, 'Show me opens the Watchface tab');
-  ['aplite', 'basalt', 'diorite', 'flint', 'chalk'].forEach((p) => assert.equal(tip.when({ platform: p }), false, p));
-  assert.equal(tip.when({ platform: 'emery' }), true, 'emery');
-});
-
 test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place, named as the page shows them, on a '
   + 'Pebble Time 2', () => {
   // The three are the Pebble Time 2's, each a screen's in its editor on the Watchface tab: grid lines
@@ -451,7 +429,7 @@ test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place,
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.6.0').map((x) => x.id), ['dailySummary']);
   assert.equal(featureTips.allIds().indexOf('gridLines'), -1);
   const tip = featureTips.TIPS.find((x) => x.id === 'dailySummary');
-  assert.equal(featureTips.allIds()[1], 'dailySummary', 'right under 3.6.1\'s tip');
+  assert.equal(featureTips.allIds()[0], 'dailySummary', 'on top: the newest');
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const screens = require('../../../src/pkjs/layout/domain/screens.js');
   // Worded as 3.6.0's changelog (the owner, 11 Dec): what is new first, then where. Add screen is the

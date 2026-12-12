@@ -95,22 +95,6 @@ function dailySummaryOffered(env) {
 /** @type {FeatureTip[]} */
 var TIPS = [
     {
-        id: 'dailyStack',
-        // A patch release that brings a switch (the owner, 12 Dec: "release this as version 3.6.1").
-        since: '3.6.1',
-        // Worded as 3.6.1's changelog is.
-        title: 'Stack high and low in Daily summary',
-        // The switch is in Daily summary's editor (custom-layout-schema.js DAILY_ED.stack), opened by
-        // the Edit on a screen's Daily summary row (screens-page.js). With Bold values and Weather icons
-        // the watch stacks anyway and the switch reads on, greyed out (daily_summary.h
-        // daily_look_first). Show me opens the Watchface tab.
-        html: 'Daily summary can show each day\'s high over its low. On the Watchface tab, tap a screen, ' +
-            'then Edit on its Daily summary row, and turn on Stack high and low. With Bold values and ' +
-            'Weather icons, it\'s always on.',
-        open: { tab: 'watchface' },
-        when: dailySummaryOffered
-    },
-    {
         id: 'dailySummary',
         // The release after 3.5.0 (the version the package names): a feature release, so 3.6.0;
         // the release's commit confirms it.
