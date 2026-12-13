@@ -37,9 +37,10 @@
 // copied: Blank's Watch bar and clock; a second graph under the clock and the Forecast bar, two
 // rows over the forecast graph (UNDER_SIZE), or above the clock without the Watch bar, three rows
 // in the calendar's seat (UPPER_SIZE; screens.js: one row sits there), the Health graph's over its
-// bar, or two rows under its bar in the Watch bar's place, the Rain radar's; Daily summary above
-// the clock without the Watch bar; the health graph over its bar; and the 5-day screens with the
-// Health bar in the Watch bar's place. A screen whose rows leave no seat for a calendar has none
+// bar, or two rows under its bar in the Watch bar's place (UNDER_SIZE), the Rain radar's; Daily
+// summary above the clock without the Watch bar; the health graph over its bar; and the 5-day
+// screens of Daily summary over the graph with the Health bar in the Watch bar's place
+// (healthBarOver). A screen whose rows leave no seat for a calendar has none
 // (calendars). Dense (the owner's ask, 2026-11-10: more status bars at once) is the compact
 // calendar with the radar bar right under it and the graph's own bar under the clock (the forecast
 // bar under the Rain radar's), on a watch with the rain radar. Every card fits on every watch that
@@ -116,7 +117,7 @@
     var NO_WEEKDAYS = { wd: false };
     var NO_BOLD = { bold: false };
     // Daily summary as the app's presets show it over a 5-day graph (THE APP'S PRESETS' SCREENS): its
-    // Weather icons off and its Bold values and Stack high and low on.
+    // Weather icons off and its Bold values and Stack high and low on (healthBarOver turns the icons on).
     var NO_ICONS_STACKED = { icons: false, bold: true, stack: true };
     // The display of the app's presets' 24-hour screen with Daily summary above the clock: Grid
     // lines on without their values, High and low On graph.
@@ -126,10 +127,13 @@
     var RADAR_FROM_TOP = { radarBarFrom: 'top' };
     // A screen with nothing but the Watch bar and the clock: Blank.
     var BLANK = [{ k: 'strip' }, { k: 'clock' }];
-    // A second graph's rows: three above the clock, two under it, the forecast filling the rest
-    // under it on every watch (the fit test).
+    // A second graph's rows, the forecast filling the rest under the clock on every watch (the fit
+    // test): three at the top, in the calendar's seat; two under a bar, the Forecast bar under the
+    // clock or its own in the Watch bar's place.
     var UPPER_SIZE = '3';
     var UNDER_SIZE = '2';
+    // Each graph's bar, the row over it.
+    var BAR_OF = { fc: 'fcbar', health: 'healthbar', radar: 'radarbar' };
     // Daily summary's places, as their cards are named.
     var ABOVE = 'Daily summary above the clock';
     var OVER = 'Daily summary over the graph';
@@ -142,6 +146,9 @@
     var DAYS5 = { graph: 'fc', needs: OWN_GRAPH, group: 'days5', look: 'clean', len: '120', display: GRID };
     var UNDER3 = like(DAYS3, { name: UNDER, daily: 'under', days: '3' });
     var OVER5 = like(DAYS5, { name: OVER, daily: 'over', days: '5' });
+    // OVER5's screens of the app's presets with the Health bar at the top, in rows of their own
+    // (healthBarOver).
+    var OVER5_HEALTH_BAR = like(DAYS5, { name: OVER, needs: OWN_GRAPH.concat(['health']), note: 'Health bar at the top' });
     // In the order Add a screen lists them, but for a layout's cards, which go around the others of
     // their group by their calendar (cards, CARD_RANK). `graph` is the graph the screen shows (screens.js
     // kinds; none on Blank), the forecast graph on a screen of two graphs; `daily` Daily summary's place
@@ -188,14 +195,9 @@
         // Three screens of the app's presets (THE APP'S PRESETS' SCREENS), the second and third with the Health bar in
         // the Watch bar's place, the third with the Weather icons.
         like(OVER5, { id: 'days5OverStacked', summary: NO_ICONS_STACKED, note: 'no icons, stacked bold values' }),
-        like(DAYS5, { id: 'days5OverHealthBar', name: OVER, needs: OWN_GRAPH.concat(['health']),
-            note: 'Health bar at the top', rows: [{ k: 'healthbar' }, { k: 'clock' },
-                { k: 'daily', days: '5', icons: false, wd: true, bold: true, stack: true }, { k: 'fc', size: 'fill' },
-                { k: 'fcbar' }] }),
-        like(DAYS5, { id: 'days5OverHealthBarIcons', name: OVER, needs: OWN_GRAPH.concat(['health']),
-            note: 'Health bar at the top, weather icons', rows: [{ k: 'healthbar' }, { k: 'clock' },
-                { k: 'daily', days: '5', icons: true, wd: true, bold: true, stack: true }, { k: 'fc', size: 'fill' },
-                { k: 'fcbar' }] }),
+        like(OVER5_HEALTH_BAR, { id: 'days5OverHealthBar', rows: healthBarOver(false) }),
+        like(OVER5_HEALTH_BAR, { id: 'days5OverHealthBarIcons', note: 'Health bar at the top, weather icons',
+            rows: healthBarOver(true) }),
         like(DAYS5, { id: 'days5Top', name: ABOVE, daily: 'top', days: '5' }),
         like(DAYS5, { id: 'days5Cal', name: '5-day forecast', layouts: true, cals: ['2', '3'] }),
         // The Rain radar row as the Health one (the owner's, 11 Dec: "i want a compact calendar rain
@@ -211,7 +213,7 @@
         // in the Watch bar's place.
         { id: 'radarfcBar', name: 'Rain radar and its bar above the clock', graph: 'fc', needs: ['radar'], group: 'radar',
             sets: RADAR_FROM_TOP,
-            rows: [{ k: 'radarbar' }, { k: 'radar', size: '2' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }] },
+            rows: [{ k: 'radarbar' }, { k: 'radar', size: UNDER_SIZE }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }] },
         // In the owner's order (11 Dec: "the layout for health should show first: a compact calender layout, where
         // instead of the forecast graph the health graph is shown.. then the no calender view with health, then
         // health graph above the clock WITHOUT watch bar and the forecast graph below the clock"), then a screen of
@@ -231,8 +233,6 @@
     // the graphs' (THE GROUPS).
     var GROUPS = [{ id: 'start', name: '' }, { id: 'day', name: '24-hour forecast' }, { id: 'days3', name: '3-day forecast' },
         { id: 'days5', name: '5-day forecast' }, { id: 'radar', name: 'Rain radar' }, { id: 'health', name: 'Health' }];
-    // Each graph's bar, the row over it.
-    var BAR_OF = { fc: 'fcbar', health: 'healthbar', radar: 'radarbar' };
     // Where Daily summary goes beside a days graph: under a 3-day one, over a 5-day one (the
     // owner's cards, 11 Dec), and setup's Daily summary layout with it.
     var NEAR = { '3': 'under', '5': 'over' };
@@ -333,6 +333,19 @@
         if (place === 'top') { return [{ k: 'strip' }, daily, { k: 'clock' }, { k: BAR_OF.fc }, fc]; }
         if (place === 'over') { return [{ k: 'strip' }, { k: 'clock' }, daily, fc, { k: BAR_OF.fc }]; }
         return [{ k: 'strip' }, { k: 'clock' }, { k: BAR_OF.fc }, fc, daily];
+    }
+
+    /**
+     * A 5-day screen of the app's presets (THE APP'S PRESETS' SCREENS): Daily summary over the graph
+     * with its Bold values and Stack high and low on (dailyListOf), the Health bar in the Watch bar's
+     * place.
+     * @param {boolean} icons Its Weather icons.
+     * @returns {Array<Object>} a new list
+     */
+    function healthBarOver(icons) {
+        var rows = dailyListOf('over', '5', like(NO_ICONS_STACKED, { icons: icons }));
+        rows[0] = { k: BAR_OF.health };
+        return rows;
     }
 
     /**
