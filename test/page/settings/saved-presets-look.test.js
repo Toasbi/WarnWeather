@@ -204,6 +204,18 @@ test('what Apply writes is worked out once a preset: a renamed one is the same, 
   });
 });
 
+test('the plans kept are the last 24 asked for: a full list\'s, with room for those it replaced', () => {
+  const day = () => ({ name: 'Day', watch: 'emery', version: '3.7.0', values: { theme: 'light' } });
+  const first = day();
+  const plan = look.planParts(schema, first, EMERY);
+  for (let i = 0; i < 23; i += 1) { look.planParts(schema, day(), EMERY); }
+  assert.equal(look.planParts(schema, first, EMERY), plan, 'kept beside 23 others');
+  look.planParts(schema, day(), EMERY);
+  const again = look.planParts(schema, first, EMERY);
+  assert.notEqual(again, plan, 'the 25th pushes it out: worked out anew');
+  assert.deepEqual(again, plan, 'to the same plan');
+});
+
 test('a preset saved on emery and applied on basalt keeps only the settings basalt has, as basalt takes them', () => {
   // Larger graph fonts is on by default: a preset holds it off.
   const S = stateOf(EMERY, { theme: 'light', largeGraphFont: false, statusBar4Left: 'uv', statusTopLeft: 'hr', timeFont: 'leco' });

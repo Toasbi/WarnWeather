@@ -175,6 +175,26 @@
     }
 
     /**
+     * An answer kept in a small cache, the newest first: the entry isHit finds, else make's, put
+     * first, the cache cut to max entries.
+     * @param {Array<Object>} cache The cache (changed in place).
+     * @param {number} max How many entries it keeps.
+     * @param {function(Object): boolean} isHit Whether an entry is the one asked for.
+     * @param {function(): Object} make The entry, made when the cache holds none.
+     * @returns {Object} The entry.
+     */
+    function kept(cache, max, isHit, make) {
+        var i, hit;
+        for (i = 0; i < cache.length; i++) {
+            if (isHit(cache[i])) { return cache[i]; }
+        }
+        hit = make();
+        cache.unshift(hit);
+        if (cache.length > max) { cache.length = max; }
+        return hit;
+    }
+
+    /**
      * How many watches' answers lookOf and sourceEnv keep: this watch's, and those of the watches the
      * presets were saved on.
      */
@@ -192,20 +212,16 @@
      *   key -> true. Shared: read them, never change them.
      */
     function lookOf(schema, env) {
-        var i, hit, map, keys, set = {};
-        for (i = 0; i < keysCache.length; i++) {
-            hit = keysCache[i];
-            if (hit.schema === schema && hit.env === env) { return hit; }
-        }
-        map = lookItems(schema);
-        keys = Object.keys(map).filter(function (k) {
-            return EVERY_WATCH.indexOf(k) !== -1 || map[k].some(function (row) { return watchHas(row, env); });
+        return kept(keysCache, WATCHES_KEPT, function (hit) {
+            return hit.schema === schema && hit.env === env;
+        }, function () {
+            var map = lookItems(schema), set = {};
+            var keys = Object.keys(map).filter(function (k) {
+                return EVERY_WATCH.indexOf(k) !== -1 || map[k].some(function (row) { return watchHas(row, env); });
+            });
+            keys.forEach(function (k) { set[k] = true; });
+            return { schema: schema, env: env, keys: keys, set: set };
         });
-        keys.forEach(function (k) { set[k] = true; });
-        hit = { schema: schema, env: env, keys: keys, set: set };
-        keysCache.unshift(hit);
-        if (keysCache.length > WATCHES_KEPT) { keysCache.length = WATCHES_KEPT; }
-        return hit;
     }
 
     /**
@@ -227,17 +243,13 @@
      * @returns {Object} Shared: read it, never change it.
      */
     function sourceEnv(preset, env) {
-        var i, hit;
         if (!preset.watch) { return env; }
-        for (i = 0; i < envCache.length; i++) {
-            hit = envCache[i];
-            if (hit.env === env && hit.watch === preset.watch) { return hit.from; }
-        }
-        hit = { env: env, watch: preset.watch,
-            from: Object.assign({}, env, platform.computeEnv({ platform: preset.watch })) };
-        envCache.unshift(hit);
-        if (envCache.length > WATCHES_KEPT) { envCache.length = WATCHES_KEPT; }
-        return hit.from;
+        return kept(envCache, WATCHES_KEPT, function (hit) {
+            return hit.env === env && hit.watch === preset.watch;
+        }, function () {
+            return { env: env, watch: preset.watch,
+                from: Object.assign({}, env, platform.computeEnv({ platform: preset.watch })) };
+        }).from;
     }
 
     var rowsCache = { schema: null, map: null };
@@ -440,22 +452,18 @@
      *   (key -> value, undefined for a setting Apply takes out). Shared: read them, never change them.
      */
     function planParts(schema, preset, env) {
-        var i, hit, theirs, keys, given, defaults = {};
-        for (i = 0; i < partsCache.length; i++) {
-            hit = partsCache[i];
-            if (hit.schema === schema && hit.env === env && samePreset(hit, preset)) { return hit.parts; }
-        }
-        theirs = lookOf(schema, sourceEnv(preset, env)).set;
-        keys = lookKeys(schema, env).filter(function (k) { return has(theirs, k); });
-        given = givenValues(schema, preset, env);
-        keys.forEach(function (k) {
-            if (!has(given, k)) { defaults[k] = settingDefault(schema, k, env); }
-        });
-        hit = { schema: schema, env: env, values: preset.values, watch: preset.watch, version: preset.version,
-            parts: { keys: keys, given: given, defaults: defaults } };
-        partsCache.unshift(hit);
-        if (partsCache.length > PARTS_KEPT) { partsCache.length = PARTS_KEPT; }
-        return hit.parts;
+        return kept(partsCache, PARTS_KEPT, function (hit) {
+            return hit.schema === schema && hit.env === env && samePreset(hit, preset);
+        }, function () {
+            var theirs = lookOf(schema, sourceEnv(preset, env)).set, defaults = {};
+            var keys = lookKeys(schema, env).filter(function (k) { return has(theirs, k); });
+            var given = givenValues(schema, preset, env);
+            keys.forEach(function (k) {
+                if (!has(given, k)) { defaults[k] = settingDefault(schema, k, env); }
+            });
+            return { schema: schema, env: env, values: preset.values, watch: preset.watch, version: preset.version,
+                parts: { keys: keys, given: given, defaults: defaults } };
+        }).parts;
     }
 
     /**
