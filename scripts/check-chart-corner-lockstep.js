@@ -45,7 +45,7 @@ for (const line of lines) {
   if (before !== null) { pts.unshift([-pitch, before]); }
   if (after !== null) { pts.push([ys.length * pitch, after]); }
   const first = before === null ? 0 : 1;
-  const yAt = pathYs(curve.path(pts, first, first + ys.length - 1));
+  const yAt = pathYs(curve.path(pts, first, first + ys.length - 1, curve.R));
   rows.split(' ').forEach((row, x) => {
     // The page's y within its precision of the column: the row's gap to the nearest of them, or
     // none where the row lies between them.

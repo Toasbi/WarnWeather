@@ -73,29 +73,28 @@
      * @param {Array.<Array.<number>>} pts [x, y] vertices, left to right.
      * @param {number} [i0] The first vertex drawn (0).
      * @param {number} [i1] The last vertex drawn (the last of pts).
-     * @param {number} [size] The corners' size, the preview's units (R: a unit a px).
+     * @param {number} size The corners' size, the preview's units (cornerSize: R watch px, or 0).
      * @returns {string} SVG path data ('' for fewer than two vertices).
      */
     function path(pts, i0, i1, size) {
         var a = typeof i0 === 'number' ? i0 : 0;
         var b = typeof i1 === 'number' ? i1 : pts.length - 1;
-        var s = typeof size === 'number' ? size : R;
         if (b - a < 1) { return ''; }
         var d, c, k;
-        if (s <= 0) {
+        if (size <= 0) {
             d = 'M' + at(pts[a]);
             for (k = a + 1; k <= b; k += 1) { d += ' L' + at(pts[k]); }
             return d;
         }
-        c = corner(pts, a, s);
+        c = corner(pts, a, size);
         // The first vertex's corner from its column on: the quadratic's second part, from the
         // point over the column to the corner's end.
         d = c ? 'M' + at(c.m) + ' Q' + at(lerp(c.v, c.b, c.t)) + ' ' + at(c.b) : 'M' + at(pts[a]);
         for (k = a + 1; k < b; k += 1) {
-            c = corner(pts, k, s);
+            c = corner(pts, k, size);
             d += ' L' + at(c.a) + ' Q' + at(c.v) + ' ' + at(c.b);
         }
-        c = corner(pts, b, s);
+        c = corner(pts, b, size);
         // The last vertex's corner up to its column: the quadratic's first part.
         d += c ? ' L' + at(c.a) + ' Q' + at(lerp(c.a, c.v, c.t)) + ' ' + at(c.m) : ' L' + at(pts[b]);
         return d;

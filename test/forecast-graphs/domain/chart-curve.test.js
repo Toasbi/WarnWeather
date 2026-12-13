@@ -17,6 +17,9 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { readC, cDefine } = require('../../helpers/c-source.js');
 const { commands, lineVertices, near, pathY, pathYs } = require('../../helpers/line-path.js');
 
+// The corners' size the paths below take: the watch's (chart_corner.h CHART_CORNER_R).
+const R = curve.R;
+
 /**
  * Vertices one pitch apart.
  * @param {Array.<number>} rows Their rows.
@@ -54,26 +57,26 @@ test('the path draws the rows the watch\'s raster test pins, within the watch\'s
   // level to (13, 4), rising to (19, 10); the underlay's top row in its columns 3 to 10 and 15
   // to 19 (CONTOUR_UNDERLAY; past its last vertex it keeps that vertex's row), each vertex's
   // column a row inside it.
-  const contour = curve.path([[1, 10], [7, 4], [13, 4], [19, 10]]);
+  const contour = curve.path([[1, 10], [7, 4], [13, 4], [19, 10]], 0, 3, R);
   assertRows(contour, 3, [8, 7, 6, 5, 5, 4, 4, 4], 'the contour');
   assertRows(contour, 15, [6, 7, 8, 9, 10], 'the contour');
   // Its JOIN line: the peak (13, 2) cut a row, its zeros at the layer's ends without corners.
-  const join = curve.path([[1, 11], [7, 8], [13, 2], [19, 11]]);
+  const join = curve.path([[1, 11], [7, 8], [13, 2], [19, 11]], 0, 3, R);
   assertRows(join, 13, [3], 'the JOIN line\'s peak');
   assert.equal(pathY(join, 1), 11, 'the JOIN line\'s first vertex: no corner');
   // emery's line in two parts: the samples past its ends (rows 6 and 5, a pitch past them) give
   // its end vertices their corners, a row inside each; without them, none.
-  const parts = curve.path([[-5, 6], [1, 9], [7, 3], [13, 7], [19, 5]], 1, 3);
+  const parts = curve.path([[-5, 6], [1, 9], [7, 3], [13, 7], [19, 5]], 1, 3, R);
   assertRows(parts, 1, [8], 'the two parts\' first vertex');
   assertRows(parts, 13, [6], 'the two parts\' last vertex');
-  const one = curve.path([[1, 9], [7, 3], [13, 7]]);
+  const one = curve.path([[1, 9], [7, 3], [13, 7]], 0, 2, R);
   assert.equal(pathY(one, 1), 9, 'one part: its first vertex\'s own row');
   assert.equal(pathY(one, 13), 7, 'and its last\'s');
 });
 
 test('the path: a straight piece to each corner and a quadratic through it, the vertex its control point', () => {
   const pts = vertices([30, 10, 20, 20, 5], 6, 20);
-  const d = curve.path(pts);
+  const d = curve.path(pts, 0, 4, R);
   const cmds = commands(d);
   assert.deepEqual(cmds.map((c) => c.op).join(''), 'MLQLQLQL', 'M, a corner at each inner vertex, L to the last');
   assert.deepEqual(cmds[0].pts[0], pts[0], 'the first vertex takes no corner: nothing before it');
@@ -96,22 +99,22 @@ test('the path: a straight piece to each corner and a quadratic through it, the 
       'vertex ' + k + ': on its pieces');
   }
   // A short piece: its two corners meet at its middle.
-  const short = commands(curve.path([[0, 0], [2, 1], [4, 0]].concat([[6, 1]])));
+  const short = commands(curve.path([[0, 0], [2, 1], [4, 0]].concat([[6, 1]]), 0, 3, R));
   assert.deepEqual(short[2].pts[1], short[3].pts[0], 'the corners meet: the straight piece between them is empty');
   // The size: a picture of the watch takes R of its own px; 0 draws straight segments.
   assert.equal(curve.path(pts, 0, 4, 0), 'M20,30 L26,10 L32,20 L38,20 L44,5');
   const big = commands(curve.path(pts, 0, 4, 6));
   assert.ok(Math.hypot(big[1].pts[0][0] - 26, big[1].pts[0][1] - 10) > 3, 'a bigger size: longer arms');
-  assert.equal(curve.path(pts, 2, 2), '', 'one vertex draws nothing');
-  assert.equal(curve.path([[0, 0]]), '');
+  assert.equal(curve.path(pts, 2, 2, R), '', 'one vertex draws nothing');
+  assert.equal(curve.path([[0, 0]], 0, 0, R), '');
 });
 
 test('a run that starts or ends on a vertex with neighbours does so on its corner, where the next run meets it', () => {
   // A days graph's past up to now and its present from now (forecast_layer.c's two parts), or the
   // runs on each side of a line's gap: every vertex reads the points beside it (THE NEIGHBOURS).
   const pts = vertices([40, 10, 30, 12, 35, 20], 7, 0);
-  const whole = curve.path(pts);
-  const past = curve.path(pts, 0, 2), present = curve.path(pts, 2);
+  const whole = curve.path(pts, 0, 5, R);
+  const past = curve.path(pts, 0, 2, R), present = curve.path(pts, 2, 5, R);
   const end = commands(past).pop().pts[1], start = commands(present)[0].pts[0];
   assert.deepEqual(end, start, 'the two parts meet');
   assert.equal(start[0], pts[2][0], 'on the vertex\'s column');
@@ -122,7 +125,7 @@ test('a run that starts or ends on a vertex with neighbours does so on its corne
     assert.ok(near(pathY(part, x), pathY(whole, x)), 'x ' + x + ': the whole line\'s point');
   }
   // A run inside the line: both ends on their corners.
-  const inner = commands(curve.path(pts, 1, 4));
+  const inner = commands(curve.path(pts, 1, 4, R));
   assert.equal(inner.map((c) => c.op).join(''), 'MQLQLQLQ');
   assert.equal(inner[0].pts[0][0], 7);
   assert.equal(inner[inner.length - 1].pts[1][0], 28);
@@ -136,22 +139,23 @@ test('linePaths: a path per run through its own vertices, beside a missing readi
   const pts = vertices([4, 2, 10, 3, 5, 8], 6);
   const absent = [false, false, true, false, false, false];
   const parts = curve.linePaths(pts, absent, false, 3);
-  assert.deepEqual(parts, [{ d: curve.path(pts.slice(0, 2)) }, { d: curve.path(pts.slice(3)) }]);
+  assert.deepEqual(parts, [{ d: curve.path(pts.slice(0, 2), 0, 1, R) },
+    { d: curve.path(pts.slice(3), 0, 2, R) }]);
   assert.equal(parts[0].d, 'M0,4 L6,2', 'the first run: straight to its last vertex');
   assert.deepEqual(commands(parts[1].d)[0].pts[0], [18, 3], 'the second: from its first vertex');
-  assert.notEqual(curve.path(pts, 0, 1), parts[0].d, 'premise: the missing hour\'s point would bend it');
+  assert.notEqual(curve.path(pts, 0, 1, R), parts[0].d, 'premise: the missing hour\'s point would bend it');
   // A joining line's zero is a reading of zero, on the zero row (10 here): a run's end takes its
   // corner from the zero past it, as the fill under the line does, and ends on that corner, inside
   // the zero row.
   const join = vertices([4, 10, 10, 3], 6);
   const runs = curve.linePaths(join, [false, true, true, false], true, 3);
-  assert.deepEqual(runs, [{ d: curve.path(join, 0, 1) }, { d: curve.path(join, 2, 3) }]);
+  assert.deepEqual(runs, [{ d: curve.path(join, 0, 1, R) }, { d: curve.path(join, 2, 3, R) }]);
   const end = commands(runs[0].d).pop();
   assert.equal(end.op, 'Q', 'the first run ends on its zero\'s corner');
   assert.ok(end.pts[1][0] === 6 && end.pts[1][1] < 10, 'at the zero\'s column, inside the zero row: ' + end.pts[1]);
   // A lone reading: its point, which the picture marks with a square.
   assert.deepEqual(curve.linePaths(pts, [true, false, true, false, false, true], false, 3),
-    [{ lone: [6, 2] }, { d: curve.path(pts.slice(3, 5)) }]);
+    [{ lone: [6, 2] }, { d: curve.path(pts.slice(3, 5), 0, 1, R) }]);
   // No corners: straight segments.
   assert.deepEqual(curve.linePaths(join, [false, true, true, false], true, 0),
     [{ d: 'M0,4 L6,10' }, { d: 'M12,10 L18,3' }]);
