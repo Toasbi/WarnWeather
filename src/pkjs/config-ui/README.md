@@ -474,6 +474,7 @@ Section fields:
 | `rename` | `{key, label, placeholder?, placeholderBy?, maxlength?, showWhen?}` | `sheetOnly` only: a pencil beside the dialog's title turns it into a text field for the setting `key` (`label` its accessible name, `placeholder` the name an empty field stands for, `maxlength` 40 unless given), with an OK button in Done's place. OK or Enter stores the text and fires the key's item `onChange`; Escape or × puts the title back. `placeholderBy` (`{resolver, args?}`, a `PConf.displayResolvers` id) answers the placeholder from the settings as `titleBy` answers the title (a graph's default name); `showWhen` gates the pencil (a predicate, as on an item). See [Dialogs](#dialogs). |
 | `labelAction` | `{action, arg?, label?, text?, showWhen?}` | An action at the right of the card's header (a dialog's: beside its title), a dim line of text that dispatches the `PConf.actions` id `action` with `arg`: "Reset" unless `text` says otherwise, `label` naming it for a screen reader (a reset to defaults, the Presets card's Restore). `showWhen` (a predicate, as on an item) shows it only while it holds, and the header stays. A `subheader` and a row take a `labelAction` too. |
 | `kickerBy` | `{resolver, args?}` | `sheetOnly` only: the dialog's kicker, over its title, follows the settings, as `titleBy` the title (a value's screen names its slot's dialog and its plugin); no answer keeps where the dialog opened from. |
+| `closeKeeps` | boolean | `sheetOnly` only: the dialog keeps what it changed however it closes. It has no Done, and its × closes it as ‹ and Done do, keeping the changes, never putting the settings back. For a dialog where each tap is a change made at once (All presets: Apply, which closes it, Delete with its Undo). See [Dialogs](#dialogs). |
 | `onDone` | string | `sheetOnly` only: a `PConf.actions` id that runs as the dialog closes keeping its changes (Done, ‹, Escape, the phone's Back), never on ×, handed `onDoneArg` (bound to the dialog's argument) and what every action is handed. A dialog whose ticks wait until it closes applies them so (a Plugin value slot's Add values). |
 | `groupCard` | string | Consecutive sections sharing a `groupCard` id render into one card: titles become in-card sub-headers, and each section's intro, items and `block` stack inside it. Empty sub-sections drop out. |
 | `items` | Item[] | The items to render |
@@ -580,7 +581,8 @@ under the header, and its items render as cards like a tab's. Edits reach the wa
 the main Save. Select pickers, the date wheel and the Save confirm stay bottom sheets. A dialog
 whose section renders nothing (its `showWhen` turned false, e.g. after a Delete inside it)
 closes itself, and the focus goes to the Undo the Delete left in the tab body (`kit.undoToast`),
-if one shows.
+if one shows. A section with `closeKeeps` (All presets, where every tap is a change made at once)
+has no Done, and its × closes it keeping the changes, as ‹, Done and Escape do.
 
 A dialog that several things open, each for itself (a status slot's dialog, for each slot), is
 one `sheetOnly` section with `sheetArgs`, the arguments it opens with. Each opens it under its

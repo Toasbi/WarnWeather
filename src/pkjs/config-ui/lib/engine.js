@@ -1542,7 +1542,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // The kicker: where the dialog opened from, or its kickerBy answer, which names what it is
     // part of (a value's screen: its slot's dialog and its plugin).
     return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
-        introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec, cx.evalCtx), rename)
+        introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec, cx.evalCtx), rename,
+        Boolean(sec.closeKeeps))
       + '<div class="ssel-list esheet">' + pin + top
       + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
       + body + '</div>' + renderPickSheet(schema, cx);
@@ -1616,7 +1617,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * out — × (close and discard what was changed since the dialog opened) on a dialog opened
    * from a tab, ‹ (back to the dialog it was opened from, keeping the changes) on a nested
    * one — then the kicker (where it was opened from) over the title, with the title's '?' and
-   * reset beside it, and Done (keep the changes) on the right.
+   * reset beside it, and Done (keep the changes) on the right. A dialog whose section keeps
+   * what it changed as it closes (closeKeeps: a list that applies each change as it is made,
+   * All presets) has no Done, and its × closes it keeping the changes, as ‹ and Done do.
    * @param {string} titleId DOM id of the title.
    * @param {string} title The dialog's title (plain text).
    * @param {string} kicker Where it opened from (plain text, '' for none).
@@ -1627,16 +1630,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    *   value: string, editing: boolean}} [rename] A title that renames (renderEditModal): a pencil after it,
    *   or while it is renamed a field holding the name and OK in Done's place (the title stays
    *   for assistive tech, as the dialog's label).
+   * @param {boolean} [keeps] The section's closeKeeps: no Done, and a × that keeps the changes.
    * @returns {string} Header HTML.
    */
-  function dialogHeader(titleId, title, kicker, nested, info, afterTitle, rename) {
+  function dialogHeader(titleId, title, kicker, nested, info, afterTitle, rename, keeps) {
     return ui.header({
       titleId: titleId, title: title, titleHtml: labelWithInfo(title, info || ''), kicker: kicker,
       way: nested ? { glyph: '&#8249;', label: 'Back', at: { 'data-dlg-back': true } }
+        : keeps ? { glyph: '&#215;', label: 'Close', at: { 'data-dlg-back': true } }
         : { glyph: '&#215;', label: 'Close and discard changes', at: { 'data-dlg-close': true } },
       pen: rename ? { 'data-dlg-rename': true } : null,
       afterTitle: afterTitle || '',
-      done: { 'data-dlg-done': true },
+      done: keeps ? null : { 'data-dlg-done': true },
       rename: rename && rename.editing ? { at: { 'data-dlg-rename-in': true }, okAt: { 'data-dlg-rename-ok': true },
         label: rename.label, maxlength: rename.maxlength, placeholder: rename.placeholder, value: rename.value } : null
     });

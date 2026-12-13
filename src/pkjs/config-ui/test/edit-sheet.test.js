@@ -176,6 +176,21 @@ test('renderEditModal: header + intro + fields for the open sheet; \'\' otherwis
   assert.equal(E.renderEditModal(SCHEMA, cxFor(S, { openEdit: 'nope' })), '', 'unknown sheet -> empty');
 });
 
+test('a dialog that keeps what it changed (closeKeeps): its × closes keeping, as ‹ does, and it has no Done', () => {
+  const KEEPS = JSON.parse(JSON.stringify(SCHEMA));
+  KEEPS.tabs[0].sections[1].closeKeeps = true;
+  const S = E.hydrate(KEEPS, {});
+  const html = E.renderEditModal(KEEPS, cxFor(S, { openEdit: 'sheetWind' }));
+  const hdr = html.slice(0, html.indexOf('<div class="ssel-list esheet">'));
+  assert.match(hdr, /^<div class="dlg-hdr"><button type="button" class="dlg-x" data-dlg-back aria-label="Close">&#215;<\/button>/,
+    'a × that keeps the changes (the engine\'s ‹: popDialog)');
+  assert.equal(hdr.indexOf('data-dlg-close'), -1, 'no × that puts the settings back');
+  assert.equal(hdr.indexOf('data-dlg-done'), -1, 'no Done');
+  // Nested under another dialog it is ‹ Back, as any nested one.
+  const nested = E.renderEditModal(KEEPS, cxFor(S, { openEdit: 'sheetWind', editNested: true }));
+  assert.ok(nested.indexOf('data-dlg-back aria-label="Back">&#8249;</button>') !== -1);
+});
+
 // A sheet whose reset covers everything in it hangs the button off the TITLE rather than
 // off a group sub-header, so the sheet needs no chrome row of its own. The graph-colour
 // sheets are the case: a 'Colors' sub-header sat directly under a title already reading
