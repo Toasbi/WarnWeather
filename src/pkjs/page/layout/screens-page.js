@@ -2855,6 +2855,34 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
+     * The graph Change layout's roll starts on for a screen (startRelayout): the one its forecast
+     * graph draws, with its Forecast length (graphValueOf); null for a screen without one.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {Array<Object>} list The screen.
+     * @returns {?{v: string, span: string}}
+     */
+    function relayoutGraph(S, env, list) {
+        var at = M.idxOf(list, 'fc');
+        return at >= 0 ? graphValueOf(GSP.asStored(S), env, list[at]) : null;
+    }
+
+    /**
+     * What a card of Add a screen picks (its tap, onClick's 'pick'): the kind on the card's
+     * calendar, and where the kind takes its graph from the roll (screen-presets.js rolls) the one
+     * the roll starts on: `graph`, the one picked last or the screen's own on Change layout
+     * (relayoutGraph), else your first; none where the kind brings its own.
+     * @param {Object} kind A kind (screen-presets.js KINDS).
+     * @param {?string} cal The card's calendar ('' or none for none).
+     * @param {?{v: string, span: string}} graph The roll's graph so far (ED.graph), null for none.
+     * @returns {{id: string, cal: string, v: string, span: string}} addChosen's id, cal, v and span.
+     */
+    function pickOf(kind, cal, graph) {
+        var g = PRESETS.rolls(kind) ? graph || { v: '1', span: '' } : null;
+        return { id: kind.id, cal: cal || '', v: g ? g.v : '', span: g ? g.span : '' };
+    }
+
+    /**
      * Change layout (the owner's pick, 2026-11-10: a screen takes a layout and a graph the way a
      * new one does): Add a screen's cards for the screen being edited, the roll starting on the
      * graph it draws; the screen picked takes its place (addNow).
@@ -2864,11 +2892,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {void}
      */
     function startRelayout(S, env, list) {
-        var at = M.idxOf(list, 'fc');
         ED.mode = 'add';
         ED.into = ED.i;
         ED.pick = null;
-        ED.graph = at >= 0 ? graphValueOf(GSP.asStored(S), env, list[at]) : null;
+        ED.graph = relayoutGraph(S, env, list);
         ED.drawn = false;
         ED.frame = null;
         ED.items = null;
@@ -2931,10 +2958,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             var kind = PRESETS.byId(t.getAttribute('data-id'));
             if (!kind) { return; }
             if (!kind.graph) { addNow(kind.id, '', '', ''); return; }
-            var g = PRESETS.rolls(kind) ? ED.graph || { v: '1', span: '' } : null;
             var body = ED.overlay.querySelector('[data-se-body]');
-            ED.pick = { id: kind.id, cal: t.getAttribute('data-cal') || '', v: g ? g.v : '', span: g ? g.span : '',
-                cardsAt: body.scrollTop || 0 };
+            ED.pick = pickOf(kind, t.getAttribute('data-cal'), ED.graph);
+            ED.pick.cardsAt = body.scrollTop || 0;
             body.scrollTop = 0;
             renderEditor();
             return;
@@ -3362,6 +3388,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         addChoices: addChoices,
         addPreview: addPreview,
         addChosen: addChosen,
+        pickOf: pickOf,
+        relayoutGraph: relayoutGraph,
         rollItems: rollItems,
         contents: contents,
         drawnView: drawnView,

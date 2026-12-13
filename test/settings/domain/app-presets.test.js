@@ -236,7 +236,7 @@ test('the app\'s presets read out in their order, each with its id and of its ow
         bad.id);
     });
     // The owner, 13 Dec: "the all becomes my presets", the user's own; a new install's starts empty.
-    assert.deepEqual(Object.keys(appPresets).sort(), ['ENTRIES', 'MADE', 'all', 'forWatch', 'offeredOn'],
+    assert.deepEqual(Object.keys(appPresets).sort(), ['ENTRIES', 'MADE', 'all', 'forWatch', 'offeredOn', 'withId'],
       'nothing hands them out as a list to start');
   });
 

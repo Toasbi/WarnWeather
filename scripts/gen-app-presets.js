@@ -6,11 +6,17 @@
 //
 // Each preset is what the settings page itself saves (the owner, 13 Dec: "Most users are not heavy
 // users and it's better if I cam give the a good preset"): the real page, built from source and
-// booted in Node on a new install's settings for the watch (test/helpers/page-harness.js), with
-// the owner's Keep it simple applied from Discover presets (its colors, status bars and graphs, as
-// far as the watch has them: saved-presets-look.js applyPlan), the Default's Change layout picked
-// to a card of Add a screen, each flick screen added from its card, and then New preset, whose
-// preset the module holds as its Copy gives it (saved-presets.js toText).
+// booted in Node on a new install's settings for the watch (test/helpers/page-harness.js), and
+// worked by the functions its taps call: the owner's Keep it simple applied as Discover presets'
+// Apply does (saved-presets-page.js applyToPage: its colors, status bars and graphs, as far as the
+// watch has them), the Default's Change layout and each flick screen's Add a screen as their cards
+// add them (screens-page.js pickOf, relayoutGraph, addChosen), an elegant one's look set as the
+// Watchface tab's controls set it (the engine's setValue), and the preset taken as New preset makes
+// it (saved-presets-look.js makePreset), which the module holds as its Copy gives it
+// (saved-presets.js toText). One page makes a watch's presets: its settings go back to where a
+// preset starts from as the engine's Revert puts them back (restoreState), a Default's after Keep
+// it simple and its Change layout for each set of flick screens, and an elegant one is the preset
+// it is made from with its look set over it.
 //
 // WHICH PRESETS. A watch with screens (screens-page.js hasScreens: every one but aplite, whose
 // Watchface tab keeps a plain Layout choice and gets none) gets a Default of each forecast length
@@ -36,7 +42,9 @@ const presets = require(path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.
 const appPresets = require(path.join(ROOT, 'src/pkjs/settings/domain/app-presets.js'));
 const migrations = require(path.join(ROOT, 'src/pkjs/settings/domain/migrations/saved-presets.js'));
 const platformLib = require(path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'));
-const { PRESETS_KEY } = require(path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'));
+// Add a screen's cards, and which watches have screens, as the page reads them (both load in Node).
+const cardsLib = require(path.join(ROOT, 'src/pkjs/page/layout/screen-presets.js'));
+const screensPage = require(path.join(ROOT, 'src/pkjs/page/layout/screens-page.js'));
 const { bootGeneratedPage } = require(path.join(ROOT, 'test/helpers/page-harness.js'));
 
 const OUT = path.join(ROOT, 'src/pkjs/settings/domain/app-presets.generated.js');
@@ -107,45 +115,52 @@ function envOf(watch) {
 }
 
 /**
+ * Keep it simple, the only one of the app's presets a page is handed (bootFor), packed as the phone
+ * hands them over (userData.appPresets).
+ * @returns {string}
+ */
+function lookText() {
+  const look = appPresets.all().filter((p) => p.id === LOOK);
+  if (look.length !== 1) { throw new Error('The app\'s presets hold no ' + LOOK); }
+  return presets.packList(look);
+}
+
+/**
  * A new install's settings page for a watch, Keep it simple its only app's preset (Discover
  * presets' first).
  * @param {string} watch The watch.
  * @returns {Object} The page (page-harness.js bootGeneratedPage).
  */
 function bootFor(watch) {
-  const look = appPresets.all().filter((p) => p.id === LOOK);
-  if (look.length !== 1) { throw new Error('The app\'s presets hold no ' + LOOK); }
   // A watch the page doesn't know boots with its own env (the harness takes basalt's for none).
   return bootGeneratedPage({}, watch || 'basalt', { env: envOf(watch),
-    userData: { appVersion: presetVersion(), presets: presets.listText([]), appPresets: presets.packList(look) } });
+    userData: { appVersion: presetVersion(), presets: presets.listText([]), appPresets: lookText() } });
 }
 
 /**
  * The card a Default or a flick screen takes, as Add a screen names it: its kind's group, then its
  * name (screen-presets.js cardName).
- * @param {Object} P The page's screen-presets.js (window.ScreenPresets).
  * @param {{kind: string, cal: string}} card The card.
  * @returns {string}
  */
-function cardLabel(P, card) {
-  const kind = P.KINDS.filter((k) => k.id === card.kind)[0];
-  const group = P.GROUPS.filter((g) => g.id === kind.group)[0];
-  return (group && group.name ? group.name + ', ' : '') + P.cardName(kind, card.cal);
+function cardLabel(card) {
+  const kind = cardsLib.byId(card.kind);
+  const group = cardsLib.GROUPS.filter((g) => g.id === kind.group)[0];
+  return (group && group.name ? group.name + ', ' : '') + cardsLib.cardName(kind, card.cal);
 }
 
 /**
  * The presets a watch gets (WHICH PRESETS), each as its parts: the Default's card and the flick
- * screens' cards, and their names in Add a screen.
+ * screens' cards, and their names in Add a screen. Read off the cards as Add a screen offers them
+ * on the watch (screen-presets.js cards, on the env the phone hands its page: envOf), with no page.
  * @param {string} watch The watch.
- * @returns {Array<{id: string, name: string, def: Object, flicks: Array<Object>, cards: string[], elegant: ?boolean}>}
- *   The elegant ones (ELEGANT) last, each with its preset's parts.
+ * @returns {Array<{id: string, name: string, def: Object, flicks: Array<Object>, cards: string[], elegant: ?boolean,
+ *   of: ?string}>} The elegant ones (ELEGANT) last, each with its preset's parts and that preset's id (`of`).
  */
 function planFor(watch) {
-  const page = bootFor(watch);
-  const env = page.ctx.ENV;
-  if (!page.window.ScreensPage.hasScreens(env)) { return []; }
-  const P = page.window.ScreenPresets;
-  const cards = P.cards(env);
+  const env = envOf(watch);
+  if (!screensPage.hasScreens(env)) { return []; }
+  const cards = cardsLib.cards(env);
   const offered = (c) => cards.some((card) => card.kind.id === c.kind && card.cal === c.cal);
   const lengths = DEFAULTS.filter((d) => !d.alone && offered(d));
   const defs = DEFAULTS.filter((d) => offered(d) && (!d.alone || lengths.length === 1));
@@ -154,75 +169,102 @@ function planFor(watch) {
   defs.forEach((def) => sets.forEach((flicks) => {
     out.push({ id: [def.id].concat(flicks.map((f) => f.id)).join('-'),
       name: [def.name].concat(flicks.map((f) => f.name)).join(' + '), def, flicks,
-      cards: [def].concat(flicks).map((c) => cardLabel(P, c)) });
+      cards: [def].concat(flicks).map(cardLabel) });
   }));
   // The elegant ones last, each where the watch has the preset it is made from.
   const elegant = ELEGANT.map((e) => {
     const of = out.filter((plan) => plan.id === e.of)[0];
-    return of ? Object.assign({}, of, { id: e.id, name: e.name, elegant: true }) : null;
+    return of ? Object.assign({}, of, { id: e.id, name: e.name, elegant: true, of: e.of }) : null;
   }).filter(Boolean);
   return out.concat(elegant);
 }
 
 /**
- * A plan's preset, made on the page as a user makes it: Keep it simple applied from Discover
- * presets, the Default's Change layout, each flick screen's Add a screen, an elegant one's Clock font
- * and Bold values (ELEGANT_LOOK) on the Watchface tab, then New preset.
- * @param {string} watch The watch.
- * @param {{name: string, def: Object, flicks: Array<Object>, elegant: ?boolean}} plan The preset's parts
- *   (planFor).
- * @returns {{preset: Object, screens: Array<Array<Object>>}} The preset as New preset saved it
- *   (plain data), and its screens' rows (screens.js screensOf).
+ * The page's screens now, as Save would store them (screens.js screensOf, on the normalized
+ * settings).
+ * @param {Object} page The page (bootFor).
+ * @returns {Array<Array<Object>>}
  */
-function make(watch, plan) {
-  const page = bootFor(watch);
-  const pick = (card) => {
-    page.tapEditor({ se: 'pick', id: card.kind, cal: card.cal });
-    page.tapEditor({ se: 'addnow' });
-    page.tapEditor({ se: 'close' });
-  };
-  page.tapAction('presetTry', 'app/0');
-  if (page.scroll.innerHTML.indexOf('class="prs-name">Keep it simple<') === -1) {
-    throw new Error('The switcher names no Keep it simple: it wasn\'t tried');
-  }
-  page.tapAction('openScreen', 0);
-  page.tapEditor({ se: 'relayout' });
-  pick(plan.def);
-  plan.flicks.forEach((card) => {
-    page.tapAction('addScreen');
-    pick(card);
-  });
-  if (plan.elegant) { elegantOn(page); }
-  page.tapAction('presetSave', 'card');
-  page.docDispatch('input', { target: { getAttribute: (n) => (n === 'data-preset-field' ? 'name' : null),
-    value: plan.name } });
-  page.tapAction('presetNameOk');
-  const list = page.S[PRESETS_KEY];
-  const preset = JSON.parse(JSON.stringify(list[list.length - 1]));
-  if (list.length !== 1 || preset.name !== plan.name) { throw new Error('New preset made no ' + plan.name); }
-  const env = page.ctx.ENV;
-  const screens = page.window.Screens.screensOf(page.window.PConf.hooks.runNormalize(page.S, env), env);
-  const want = 1 + plan.flicks.length;
-  if (screens.length !== want) { throw new Error(plan.name + ' made ' + screens.length + ' screens, not ' + want); }
-  return { preset, screens: JSON.parse(JSON.stringify(screens)) };
+function screensNow(page) {
+  const w = page.window, env = page.ctx.ENV;
+  return w.Screens.screensOf(w.PConf.hooks.runNormalize(page.S, env), env);
 }
 
 /**
- * An elegant preset's look over the page's (ELEGANT_LOOK), set as a user sets it on the Watchface
- * tab: Bitham picked as the Clock font, and Bold values switched off. A screen with Daily summary
- * would show its own Bold values, which none of them has (the generator stops at one).
- * @param {Object} page The page (bootFor), its screens made.
+ * The page's settings as they are now, to come back to (restore): a copy, as the engine keeps the
+ * settings Revert goes back to.
+ * @param {Object} page The page.
+ * @returns {Object}
+ */
+function keep(page) {
+  return Object.assign({}, page.S);
+}
+
+/**
+ * The page's settings put back as kept (keep), as the engine's Revert puts them back: in place
+ * (restoreState), then the onReplaced hooks.
+ * @param {Object} page The page.
+ * @param {Object} kept keep's.
+ * @returns {void}
+ */
+function restore(page, kept) {
+  const w = page.window;
+  w.PConf.engine.restoreState(page.S, Object.assign({}, kept));
+  w.PConf.hooks.runReplaced({ S: page.S, env: page.ctx.ENV });
+}
+
+/**
+ * Keep it simple applied as Discover presets' Apply applies it (saved-presets-page.js applyToPage),
+ * held as the page holds the presets it is handed (saved-presets-look.js holdList).
+ * @param {Object} page The page (bootFor).
+ * @returns {void}
+ * @throws {Error} Where the watch had no room for one of its values.
+ */
+function applyLook(page) {
+  const w = page.window, env = page.ctx.ENV, schema = page.ctx.schema;
+  const look = w.SavedPresetsLook.holdList(schema, w.SavedPresets.unpackList(lookText()), env)[0];
+  const done = w.SavedPresetsPage.applyToPage(page.S, look, env, schema);
+  if (!done.set.length || done.skipped.length) {
+    throw new Error(look.name + ' set ' + done.set.length + ' values, and skipped ' + done.skipped.join(', '));
+  }
+}
+
+/**
+ * A card's screen added as its card in Add a screen adds it (screens-page.js pickOf, addChosen):
+ * after the others, or with `into` in that screen's place, as Change layout does, the roll starting
+ * on the graph the screen draws (relayoutGraph).
+ * @param {Object} page The page.
+ * @param {{kind: string, cal: string}} card The card.
+ * @param {number} into The screen it replaces, -1 for none.
+ * @returns {void}
+ * @throws {Error} Where the card adds no screen.
+ */
+function addCard(page, card, into) {
+  const w = page.window, S = page.S, env = page.ctx.ENV, SP = w.ScreensPage;
+  const graph = into >= 0 ? SP.relayoutGraph(S, env, w.Screens.screensOf(S, env)[into] || []) : null;
+  const pick = SP.pickOf(w.ScreenPresets.byId(card.kind), card.cal, graph);
+  if (SP.addChosen(S, env, pick.id, pick.cal, pick.v, pick.span, into) < 0) {
+    throw new Error('Add a screen added no ' + cardLabel(card));
+  }
+}
+
+/**
+ * An elegant preset's look over the page's (ELEGANT_LOOK), set as the Watchface tab's controls set
+ * it (the engine's setValue: the setting, then its onChange hooks): Bitham as the Clock font, and Bold
+ * values off. A screen with Daily summary would show its own Bold values, which none of them has (the
+ * generator stops at one).
+ * @param {Object} page The page, its screens made.
  * @returns {void}
  * @throws {Error} Where the page didn't take them, or a screen shows Daily summary.
  */
 function elegantOn(page) {
-  page.tapSegment('timeFont', ELEGANT_LOOK.timeFont);
-  if (page.S.statusBoldAll !== ELEGANT_LOOK.statusBoldAll) { page.clickToggle('statusBoldAll'); }
+  Object.keys(ELEGANT_LOOK).forEach((k) => {
+    if (page.S[k] !== ELEGANT_LOOK[k]) { page.ctx.setValue(k, ELEGANT_LOOK[k]); }
+  });
   Object.keys(ELEGANT_LOOK).forEach((k) => {
     if (page.S[k] !== ELEGANT_LOOK[k]) { throw new Error('The page didn\'t take ' + k + ' ' + ELEGANT_LOOK[k]); }
   });
-  const env = page.ctx.ENV;
-  page.window.Screens.screensOf(page.window.PConf.hooks.runNormalize(page.S, env), env).forEach((rows, i) => {
+  screensNow(page).forEach((rows, i) => {
     if (rows.some((r) => r.k === 'daily')) {
       throw new Error('Screen ' + i + ' shows Daily summary: switch its own Bold values off too');
     }
@@ -230,13 +272,58 @@ function elegantOn(page) {
 }
 
 /**
- * Every watch's presets (WHICH PRESETS), made (make).
- * @returns {Array<{watch: string, made: Array<{id: string, name: string, def: Object,
- *   flicks: Array<Object>, preset: Object, screens: Array<Array<Object>>}>}>}
+ * A plan's preset taken off the page as New preset makes it (saved-presets-look.js makePreset, on the
+ * normalized settings, under the plan's name and the release the presets name), with the page's
+ * screens.
+ * @param {Object} page The page, the plan's look and screens on it.
+ * @param {{name: string, flicks: Array<Object>}} plan The plan (planFor).
+ * @returns {{preset: Object, screens: Array<Array<Object>>}} Plain data.
+ * @throws {Error} Where the page shows another number of screens than the plan's.
+ */
+function take(page, plan) {
+  const w = page.window, env = page.ctx.ENV;
+  const preset = w.SavedPresetsLook.makePreset(page.ctx.schema, w.PConf.hooks.runNormalize(page.S, env), env,
+    plan.name, presetVersion());
+  const screens = screensNow(page);
+  const want = 1 + plan.flicks.length;
+  if (screens.length !== want) { throw new Error(plan.name + ' made ' + screens.length + ' screens, not ' + want); }
+  return { preset: JSON.parse(JSON.stringify(preset)), screens: JSON.parse(JSON.stringify(screens)) };
+}
+
+/**
+ * A watch's presets (planFor), made on one page for the watch (bootFor), each as a user makes it
+ * there: from a new install's settings, Keep it simple applied, its Default's Change layout picked,
+ * its flick screens added; an elegant one with its look set over the preset it is made from.
+ * @param {string} watch The watch.
+ * @returns {Array<{id: string, name: string, def: Object, flicks: Array<Object>, cards: string[],
+ *   preset: Object, screens: Array<Array<Object>>}>} In the plan's order.
+ */
+function makeFor(watch) {
+  const plans = planFor(watch);
+  if (!plans.length) { return []; }
+  const page = bootFor(watch);
+  const fresh = keep(page);
+  const made = {};
+  plans.filter((plan) => !plan.elegant).forEach((plan) => {
+    restore(page, fresh);
+    applyLook(page);
+    addCard(page, plan.def, 0);
+    plan.flicks.forEach((card) => addCard(page, card, -1));
+    made[plan.id] = take(page, plan);
+    plans.filter((e) => e.of === plan.id).forEach((e) => {
+      elegantOn(page);
+      made[e.id] = take(page, e);
+    });
+  });
+  return plans.map((plan) => Object.assign({}, plan, made[plan.id]));
+}
+
+/**
+ * Every watch's presets (WHICH PRESETS), made (makeFor).
+ * @returns {Array<{watch: string, made: Array<Object>}>}
  */
 function makeAll() {
-  return WATCHES.map((watch) => ({ watch, made: planFor(watch).map((plan) => Object.assign({}, plan,
-    make(watch, plan))) }));
+  return WATCHES.map((watch) => ({ watch, made: makeFor(watch) }));
 }
 
 /**
@@ -261,8 +348,7 @@ function literal(text, indent, width) {
  * @returns {string}
  */
 function packedOf(made) {
-  return made.length ? presets.packList(made.map((m) => presets.cleanPreset(Object.assign({}, m.preset, { id: m.id }))))
-    : '';
+  return made.length ? presets.packList(made.map((m) => appPresets.withId(m.preset, m.id))) : '';
 }
 
 /**
@@ -316,5 +402,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { OUT, WATCHES, DEFAULTS, FLICKS, ELEGANT, ELEGANT_LOOK, presetVersion, envOf, planFor, make,
-  makeAll, packedOf, moduleText, build };
+module.exports = { OUT, WATCHES, ELEGANT, ELEGANT_LOOK, presetVersion, planFor, build };

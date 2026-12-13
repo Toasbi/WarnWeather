@@ -744,7 +744,9 @@
         MADE: MADE,
         all: all,
         forWatch: forWatch,
-        offeredOn: offeredOn
+        offeredOn: offeredOn,
+        // The generator holds each preset it makes with its id so (scripts/gen-app-presets.js).
+        withId: withId
     };
 
     module.exports = api;
