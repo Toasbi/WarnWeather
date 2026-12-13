@@ -219,7 +219,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     PConf.hooks.onLoad(onLoad);
-    if (PConf.hooks.onHeal) { PConf.hooks.onHeal(HEAL_KEYS, onHeal); }
+    PConf.hooks.onHeal(HEAL_KEYS, onHeal);
     PConf.hooks.onSubmit(onSubmit);
 
     if (typeof module !== 'undefined' && module.exports) {

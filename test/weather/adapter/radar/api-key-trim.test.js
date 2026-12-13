@@ -139,7 +139,7 @@ test('settings Weather tab: OWM and Tomorrow.io graphs send the trimmed key', ()
 });
 
 test('Save stores the API keys trimmed, and a key that only lost whitespace refetches', () => {
-  global.PConf = { hooks: { onLoad: function () {}, onSubmit: function () {} } };
+  global.PConf = { hooks: { onLoad: function () {}, onHeal: function () {}, onSubmit: function () {} } };
   const OB = require('../../../../src/pkjs/page/settings/onbuild.js');
   const store = { provider: 'openweathermap', owmApiKey: KEY + ' ', yandexApiKey: '\tY',
     tomorrowioApiKey: PASTED, rainbowApiKey: PASTED, location: 'Berlin', fetch: false };

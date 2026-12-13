@@ -63,6 +63,7 @@
     var VC = node ? require('../../layout/domain/view-cycle.js') : window.VIEW_CYCLE;
     var M = node ? require('../../layout/domain/screens.js') : window.Screens;
     var SF = node ? require('../layout/screen-frame.js') : window.ScreenFrame;
+    var SP = node ? require('../layout/screens-page.js') : window.ScreensPage;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var esc = html.esc;
@@ -129,15 +130,6 @@
     }
 
     /**
-     * @returns {?Object} The screens' page module (window.ScreensPage), read when needed: it
-     *   loads before this one on the page.
-     */
-    function screensPage() {
-        if (node) { return require('../layout/screens-page.js'); }
-        return typeof window !== 'undefined' ? window.ScreensPage || null : null;
-    }
-
-    /**
      * @param {Object} o An object. @param {string} k A key.
      * @returns {boolean} Whether o holds k itself.
      */
@@ -172,13 +164,13 @@
     }
 
     /**
-     * The list the page opened on, as the page holds presets (saved-presets-look.js holdList).
+     * A list the phone handed over, as the page holds presets (saved-presets-look.js holdList), on
+     * this watch (INJECTED_ENV, set before the page's scripts run, as the schema is).
      * @param {Array<Object>} list The presets.
      * @returns {Array<Object>}
      */
     function heldList(list) {
-        var env = (typeof INJECTED_ENV !== 'undefined' && INJECTED_ENV) || null;
-        return pageSchema() && env ? look.holdList(pageSchema(), list, env) : list;
+        return look.holdList(pageSchema(), list, INJECTED_ENV);
     }
 
     /**
@@ -291,7 +283,7 @@
     function settles(k) {
         if (!settledKeys) {
             settledKeys = {};
-            screensPage().MODE_KEYS.concat(PConf.hooks.healKeys()).forEach(function (h) { settledKeys[h] = true; });
+            SP.MODE_KEYS.concat(PConf.hooks.healKeys()).forEach(function (h) { settledKeys[h] = true; });
         }
         return has(settledKeys, k);
     }
@@ -308,8 +300,7 @@
      * @returns {void}
      */
     function settle(state, env, schema) {
-        var sp = screensPage();
-        if (sp) { sp.applyModes(state, env); }
+        SP.applyModes(state, env);
         engine().heal(schema, state, env);
     }
 
@@ -646,11 +637,11 @@
      * @returns {string} HTML
      */
     function drawPictures(entry, preset, st, env, userData) {
-        var sp = screensPage(), out = '', i, pic;
+        var out = '', i, pic;
         var next = preset ? appliedOf(st, preset, env, schemaOf()) : st.base;
         var cycle = VC.screensCycle(next, env);
         for (i = 0; i < cycle.length && i < ROW_SCREENS; i++) {
-            pic = sp.screenPicture(next, i, env, userData || {}, entry.tag + 's' + i + '-', cycle);
+            pic = SP.screenPicture(next, i, env, userData || {}, entry.tag + 's' + i + '-', cycle);
             if (!entry.ground) { entry.ground = SF.ground(pic.svg); }
             out += '<span class="pr-pic"><span class="pr-card">' + pic.svg + '</span><span class="pr-cap">'
                 + esc(M.NAMES[i] || '') + '</span></span>';

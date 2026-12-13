@@ -428,9 +428,8 @@ var APP_FILES = [
   // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
   // bars' catalog, the goals' kinds and the graphs' forms, window.StatusLineCatalog, StatusThresholds and
   // GraphStyleForms, from further up); and then the presets' page, which binds SavedPresetsLook,
-  // SavedPresets and PrivateSettings, and the screens' VIEW_CYCLE, Screens and
-  // ScreenFrame from further up, while its body runs, and reads window.ScreensPage when a preset is
-  // applied or drawn.
+  // SavedPresets and PrivateSettings, and the screens' VIEW_CYCLE, Screens, ScreenFrame and
+  // ScreensPage from further up, while its body runs.
   // Without one of the presets' own files nothing throws: the blocks are unregistered and the
   // switcher never shows. Without a migration's, Apply and Import throw, or the page does as it
   // loads.
