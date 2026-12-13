@@ -1255,22 +1255,8 @@ test('a 48-hour payload bakes 48-byte wire trends on every line, stripes and ale
 // ---- The left axis's 'High/low includes feels-like & dew point' (emery) -----------------------
 // On a KNOWN emery with forecastAxisScale on, TEMP_MIN/TEMP_MAX name the temperature scale's
 // ends: the air and every drawn feels-like / capped dew point value (forecast-axis.js
-// bakesScale, forecast-series.js tempScaleRange). The trend bytes never change.
-const { tempScaleRange } = require('../../../src/pkjs/weather/domain/forecast-series');
-
-test('tempScaleRange: the ends over the air and the drawn series widened to whole degrees, missing readings skipped', () => {
-  assert.deepEqual(tempScaleRange([10, 20, 30], []), { min: 10, max: 30 });
-  assert.deepEqual(tempScaleRange([10, 20, 30], [5.4, null, 38.6]), { min: 5, max: 39 });
-  assert.deepEqual(tempScaleRange([10, 20, 30], [5.6, 38.4]), { min: 5, max: 39 },
-    'widened outward (floor / ceil), never rounded inward');
-  assert.deepEqual(tempScaleRange([-3, 2], [-7.5, NaN, undefined]), { min: -8, max: 2 },
-    'negatives floor away from zero');
-  assert.deepEqual(tempScaleRange([], [12.2]), { min: 12, max: 13 });
-  assert.equal(tempScaleRange([], []), null);
-  assert.equal(tempScaleRange([null], [NaN]), null);
-  assert.equal(tempScaleRange(undefined, undefined), null);
-});
-
+// bakesScale), the joint band the bytes are scaled against (forecast-series.js
+// applyForecastSeries, jointTempAxisBand). The trend bytes never change.
 test('scale option: a dew trough under the air low and a feels peak over its high name the ends', () => {
   const settings = { secondaryLine: 'feels', thirdLine: 'dew', barSource: 'off', forecastAxisScale: true };
   const payload = () => feelsPayload({ FEELS_TREND: [12, 22, 36.6], DEW_TREND: [4.4, 8, 12] });

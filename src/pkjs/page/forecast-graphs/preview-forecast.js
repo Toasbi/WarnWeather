@@ -636,7 +636,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var tLabelMin = Math.min.apply(null, temps), tLabelMax = Math.max.apply(null, temps);
         var axisRange = tempAxisRange(temps, axisLines.map(function (a) { return a.samples; }));
         // 'High/low includes feels-like & dew point' (left axis): the numbers name the scale's ends,
-        // as the bake puts them in TEMP_MIN / TEMP_MAX (forecast-series.js tempScaleRange).
+        // as the bake puts them in TEMP_MIN / TEMP_MAX (forecast-series.js applyForecastSeries: the
+        // joint band the bytes are scaled against, jointTempAxisBand).
         // ax.scale already asks for such a line (forecast-axis.js tempAxisLineDrawn); where none
         // is drawn here, the range is the temperature's own whole degrees, the labels' anyway.
         if (ax.scale) {

@@ -103,7 +103,7 @@ of its own for the span. On emery the graph styles' records (a wire byte and per
   - The scale and the hi/lo labels cover the hours on screen (`forecast_span_drawn`, a cut bar
     counting; `forecast_layer.c` fit_entries, `forecast_numbers.h` forecast_numbers_relabel).
     The watch reads the labels back from the trend bytes (`temp_axis_byte_temp`, exact up to a
-    joint span of about 127 °F), and `tempScaleRange` floors and ceils the joint band so the
+    joint span of about 127 °F), and `jointTempAxisBand` floors and ceils the joint band so the
     readback lands on the drawn extremes.
   - The stripe bands and the temperature curve's anchored edges read the hours whose bar starts
     on screen (`forecast_span_laid_out`). An hour whose tick lands on the plot's last column

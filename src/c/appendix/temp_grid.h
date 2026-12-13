@@ -12,9 +12,9 @@
 // TEMP_MAX as whole °F, and the curve's bytes on a band through them: the air's lowest and
 // highest byte over every hour sent are TEMP_MIN and TEMP_MAX, or, with the high and low
 // naming the scale (config.h GRAPH_OPT_SCALE_NUMS), bytes 0 and 250 are (forecast-series.js
-// tempScaleRange). fit_temp_axis then puts byte b on row off + b * d / span above the plot's
-// zero row (temp_axis_pad.h TempAxisFit), which the curve takes floored. So a temperature t in
-// the display unit stands on screen row
+// applyForecastSeries, jointTempAxisBand). fit_temp_axis then puts byte b on row
+// off + b * d / span above the plot's zero row (temp_axis_pad.h TempAxisFit), which the curve
+// takes floored. So a temperature t in the display unit stands on screen row
 //     y(t) = y0 - floor((p * t + q) / r)
 // with y0 = zero_y - off and p, q, r from the two (temp_grid_scale): a value exactly on a
 // byte lands on the curve's own row for that byte.

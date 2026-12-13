@@ -514,23 +514,6 @@ function buildForecastSeries(raw, settings) {
 }
 
 /**
- * The temperature scale's ends (the left axis's 'High/low includes feels-like & dew point'):
- * the lowest and highest finite value over the air temps and the drawn temperature-axis
- * series, widened outward to whole degrees (TEMP_MIN / TEMP_MAX are whole °F int32s) --
- * jointTempAxisBand's own rule, so the ends are exactly the band the bytes were scaled
- * against and the watch's label readback (temp_axis_pad.h temp_axis_byte_temp, emery's
- * 12 h and long spans) maps them onto whole degrees exactly. A missing reading (null, NaN)
- * is skipped.
- * @param {number[]} temps The air temps on the temperature axis (°F; tempAxisOf).
- * @param {Array} series The drawn feels-like / capped dew point values on it, concatenated.
- * @returns {?{min: number, max: number}} The whole-degree ends, or null when no value is finite.
- */
-function tempScaleRange(temps, series) {
-    var range = rangeOf((temps || []).concat(series || []));
-    return range ? { min: Math.floor(range.min), max: Math.ceil(range.max) } : null;
-}
-
-/**
  * Replace a payload's raw precip/rain/wind/gust/uv trend keys with the render-ready
  * secondary + third + bar wire series. Mutates and returns the payload. Both the
  * live-fetch and fixture send paths call this so the two can't drift.
@@ -624,14 +607,14 @@ function applyForecastSeries(payload, settings, watchInfo) {
     raw.lineStyles = env.lineStyles;
     // emery's left axis (forecast-axis.js): the numbers name the temperature scale's
     // ends -- the air and every drawn feels-like / capped dew point value, over the window
-    // the watch fits (getPayload's payloadEntries hours). tempBand read the air pair above,
-    // so no byte changes; with no line drawn the ends are the air's own.
-    if (forecastAxis.bakesScale(settings, env) && axis) {
-        var ends = tempScaleRange(temps, drawnAxis);
-        if (ends) {
-            payload.TEMP_MIN = ends.min;
-            payload.TEMP_MAX = ends.max;
-        }
+    // the watch fits (getPayload's payloadEntries hours): tempBand, the very band the bytes
+    // are scaled against, widened outward to whole degrees (jointTempAxisBand), so the
+    // watch's label readback (temp_axis_pad.h temp_axis_byte_temp, emery's 12 h and long
+    // spans) maps the bytes onto these ends exactly. Only the labels' values change, no
+    // byte; with no line drawn the band is the air's own.
+    if (forecastAxis.bakesScale(settings, env) && tempBand) {
+        payload.TEMP_MIN = tempBand.min;
+        payload.TEMP_MAX = tempBand.max;
     }
     payload.TEMP_TREND_UINT8 = tempTrendToBytes(temps, tempBand || undefined).bytes;
     var series = buildForecastSeries(raw, settings);
@@ -758,8 +741,6 @@ module.exports = {
     permilleToByte: permilleToByte,
     tempTrendToBytes: tempTrendToBytes,
     tempAxisOf: tempAxisOf,
-    // The left axis's scale bake, for the tests.
-    tempScaleRange: tempScaleRange,
     // Re-exported from line-style.js, which owns them now: theme/domain/preview-palette.js
     // and the colour tests read them through this module.
     PRESSURE_SCALE_CURVE_HPA: PRESSURE_SCALE_CURVE_HPA,

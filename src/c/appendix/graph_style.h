@@ -25,7 +25,7 @@
 //   [2]      the trends on the temperature's scale, one bit per map value (bits 1-4: SECOND
 //            to FIFTH, bit 5: the spare trend): the feels-like and dew point lines of every
 //            shown style, which the phone baked TEMP_MIN / TEMP_MAX over (forecast-series.js
-//            tempScaleRange). The same byte in every record.
+//            applyForecastSeries, jointTempAxisBand). The same byte in every record.
 //   [3..6]   the trend each line SECOND..FIFTH reads: 1-4 a SeriesId SECOND..FIFTH,
 //            GS_TREND_SPARE the spare trend (forecast_layer.c graph_style_series); 0 = off
 //   [7..11]  the curve insets, CLAY_CURVE_INSET_UINT8's five bytes
