@@ -1939,6 +1939,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return html ? '<div class="blockrow' + (sticky ? ' sticky' : '') + '">' + html + '</div>' : '';
   }
 
+  /**
+   * A block's markup as it comes, with no row around it: a tab's pinned block (renderPin) and a
+   * bare section's (renderSection). '' without a block or a render context, for a block nobody
+   * registered, and where it draws nothing.
+   * @param {?string} id A block id.
+   * @param {?Object} cx Render context ({S, ENV, USERDATA}).
+   * @returns {string} HTML.
+   */
+  function drawnBlock(id, cx) {
+    var fn = id && cx ? PConf.blocks.get(id) : null;
+    return fn ? fn(cx.S, cx.ENV, cx.USERDATA) || '' : '';
+  }
+
   // The single-value pickers an optionsFrom list can feed: the value is one of the options,
   // so a derived list that drops it snaps it (resolveRowItem, snapShownOptions). A checklist
   // is not one: its rows are its options and it has no value of its own.
@@ -2851,6 +2864,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @returns {string} Card HTML, or '' when every card is empty.
    */
   function renderSection(sec, cx, tab) {
+    // sec.bare: the section's block as it comes, with no card, title or row around it, in a plain
+    // box that names the section for a link; nothing where it draws nothing (the presets' switcher
+    // over the Watchface tab's pinned watch).
+    if (sec.bare) {
+      var html = sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx) ? '' : drawnBlock(sec.block, cx);
+      return html ? '<div' + secMark([sec.id]) + '>' + html + '</div>' : '';
+    }
     return buildCards(sec, cx, tab.id + ':' + sec.id).map(function (c) { return c.html; }).join('');
   }
 
@@ -2970,8 +2990,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // and including that one share a .pin-scope box, and a sticky element never leaves its
       // parent, so past that section the header scrolls away with the page.
       // A section with beforePin renders into `lead` instead: above all of that, first in
-      // the tab, scrolling away with the page (the fetch-error notices: the news the page
-      // opens on).
+      // the tab, scrolling away with the page (the Watchface tab's feature tips, then its
+      // presets' switcher, a bare section, over the pinned watch).
       var pane = activePaneOf(t, cx);
       var scoped = Boolean(t.pinThrough), passedPin = false;
       var lead = '', pin = renderPin(t, pane, cx), body = '';
@@ -3043,9 +3063,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * A tab's header: its pane switcher (more than one shown pane), which scrolls with the
-   * page, then the tab's abovePin block (the Watchface tab's presets switcher), which scrolls
-   * with the page too, then the sticky pinned preview block (the active pane's pinBlock, else
-   * the tab's). '' when it has none.
+   * page, then the sticky pinned preview block (the active pane's pinBlock, else the tab's).
+   * '' when it has none.
    * @param {Object} tab Schema tab.
    * @param {?Object} pane The active pane (activePaneOf).
    * @param {Object} cx Render context.
@@ -3065,25 +3084,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       seg += '</div>';
     }
-    var blockId = (pane && pane.pinBlock) || tab.pinBlock;
-    var block = '', above = '';
-    if (blockId && cx) {
-      var fn = PConf.blocks.get(blockId);
-      block = fn ? (fn(cx.S, cx.ENV, cx.USERDATA) || '') : '';
-    }
-    // tab.abovePin: a block drawn as it comes (no card, no row around it) between the pane
-    // switcher and the pinned header, which scrolls away with the page as the pane switcher
-    // does (the presets' switcher over the Watchface tab's watch: the owner, 13 Dec). Nothing
-    // drawn: nothing there.
-    if (tab.abovePin && cx) {
-      var aboveFn = PConf.blocks.get(tab.abovePin);
-      above = aboveFn ? (aboveFn(cx.S, cx.ENV, cx.USERDATA) || '') : '';
-    }
-    // The pane switcher and the abovePin block ride above the pinned header, not in it, so they
-    // scroll away and the pinned preview alone keeps the top of the screen (owner, 2026-10-04).
+    var block = drawnBlock((pane && pane.pinBlock) || tab.pinBlock, cx);
+    // The pane switcher rides above the pinned header, not in it, so it scrolls away and the
+    // pinned preview alone keeps the top of the screen (owner, 2026-10-04).
     // tab.pinBare: the block draws its own cards (the Watchface tab's watch, one card per view),
     // so the pin gives it no card of its own.
-    return seg + above + (block ? '<div class="' + pinClass(cx) + '"><div class="pin-blk' + (tab.pinBare ? ' bare' : '') + '">'
+    return seg + (block ? '<div class="' + pinClass(cx) + '"><div class="pin-blk' + (tab.pinBare ? ' bare' : '') + '">'
       + block + '</div></div>' : '');
   }
 

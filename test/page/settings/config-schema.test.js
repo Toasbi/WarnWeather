@@ -658,11 +658,12 @@ test('the Theme & night card sits between the screens\' cards and Time, and open
   assert.deepEqual(cards.slice(0, 1).map((c) => [c.block, c.beforePin]), [['featureTips', true]]);
   assert.deepEqual(wf.sections[0], { sheetOnly: true, sheetId: 'warningsAck',
     items: [{ type: 'hidden', messageKey: 'warningsAck', defaultValue: '' }] });
-  assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['screens', 'layout', 'presets', 'screenSwitching'],
+  assert.deepEqual(cards.slice(2, nightIndex).map((c) => c.id), ['screens', 'layout', 'presets', 'screenSwitching'],
     'the Screens card (Layout on aplite) first under the watch, then Presets and Screen switching');
   // The presets' switcher draws over the pinned watch and scrolls away with the page (the owner, 13 Dec:
-  // "moving it above the screens"): a block of the tab's, no card (saved-presets-page.js).
-  assert.deepEqual([wf.pinBlock, wf.abovePin, wf.pinThrough], ['watchPreview', 'presetSwitcher', 'screenSwitching']);
+  // "moving it above the screens"): a bare section, no card (saved-presets-page.js), under the tips.
+  assert.deepEqual([wf.pinBlock, wf.pinThrough], ['watchPreview', 'screenSwitching']);
+  assert.deepEqual(cards[1], { id: 'presetSwitcher', block: 'presetSwitcher', bare: true, beforePin: true, items: [] });
   // The Presets card, on every build and every watch: My presets with how many there are, Discover
   // presets, and New preset; the list rides its hidden item.
   const card = cards.find((c) => c.id === 'presets');

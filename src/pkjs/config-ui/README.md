@@ -253,7 +253,6 @@ Schema
        ├─ showWhen      Predicate (false: no tab button, no body, no tab link lands there)
        ├─ pinBlock      string  (block id pinned at the top of the tab while its cards scroll)
        ├─ pinBare       boolean (the pinned block draws its own cards: no card around it)
-       ├─ abovePin      string  (block id drawn as it comes right above the pinned block; scrolls away)
        ├─ panes         [{id, label, showWhen?, pinBlock?}] (a segmented switcher; see Panes)
        └─ sections[]
             ├─ id           string  (every section but a sheetOnly one; unique on the page; the card a section link brings into view)
@@ -267,6 +266,7 @@ Schema
             ├─ groupCard    string  (consecutive sections sharing an id merge into one card)
             ├─ pane         string  (renders only while its tab shows that pane)
             ├─ beforePin    boolean (renders first in the tab, above its pinned header; scrolls away)
+            ├─ bare         boolean (its block alone, with no card around it; see Section fields)
             ├─ sheetOnly / sheetId  (a full-screen dialog, not a card; see Dialogs)
             ├─ sheetArgs    string[] (sheetOnly only: the arguments one dialog opens with; see Dialogs)
             ├─ pinBlock     string  (sheetOnly only: block pinned under the dialog's header)
@@ -480,6 +480,7 @@ Section fields:
 | `closeKeeps` | boolean | `sheetOnly` only: the dialog keeps what it changed however it closes. It has no Done, and its × closes it as ‹ and Done do, keeping the changes, never putting the settings back. For a dialog where each tap is a change made at once (My presets: Apply, which closes it, Delete with its Undo). See [Dialogs](#dialogs). |
 | `onDone` | string | `sheetOnly` only: a `PConf.actions` id that runs as the dialog closes keeping its changes (Done, ‹, Escape, the phone's Back), never on ×, handed `onDoneArg` (bound to the dialog's argument) and what every action is handed. A dialog whose ticks wait until it closes applies them so (a Plugin value slot's Add values). |
 | `groupCard` | string | Consecutive sections sharing a `groupCard` id render into one card: titles become in-card sub-headers, and each section's intro, items and `block` stack inside it. Empty sub-sections drop out. |
+| `bare` | boolean | The section draws its `block` as it comes, with no card, title or row around it, in a plain box that carries its `id` (`data-sec`) for a section link; a block that draws nothing leaves nothing there. With `beforePin`, it sits over the tab's pinned header and scrolls away with the page (the Watchface tab's presets switcher over its watch). Not with `sheetOnly` or `groupCard`. |
 | `items` | Item[] | The items to render |
 
 Item fields:
@@ -569,11 +570,6 @@ as the user left it for the page's life.
 A tab with `panes` shows a segmented switcher at its top. A section with `pane` renders only
 while that pane is picked (the first shown pane by default). The switcher and the active pane's
 `pinBlock` (else the tab's `pinBlock`) form one sticky header (`.pin`) the cards scroll under.
-
-A tab's `abovePin` block draws between the switcher and the pinned header, as it comes (no card,
-no row around it), inside a `pinThrough` tab's scope: it scrolls away with the page while the
-pinned block stays (the Watchface tab's presets switcher over its watch). A block that draws
-nothing leaves nothing there.
 
 ### Dialogs
 

@@ -6,7 +6,7 @@
 // saved-presets-look.js's; which preset is on saved-presets-on.js's. This keeps the list, draws the
 // switcher and the card's New preset, and takes the taps of all of them.
 //
-// THE SWITCHER (block 'presetSwitcher', the tab's abovePin: over the pinned watch, scrolling away
+// THE SWITCHER (block 'presetSwitcher', a bare section over the pinned watch, scrolling away
 // with the page, on every watch; the owner's pick, 13 Dec): the name of the preset the page's
 // settings are, on one line, and under it where it is in My presets ("2 of 6"), between ‹ and ›. A
 // preset is on when an Apply of it would change none of the page's settings (saved-presets-on.js).
@@ -405,8 +405,8 @@
     }
 
     /**
-     * The switcher (block 'presetSwitcher', the Watchface tab's abovePin): the preset on, or the
-     * one tried, or Your settings, on one line between ‹ and ›, and under it where it is in My
+     * The switcher (block 'presetSwitcher', the Watchface tab's bare section): the preset on, or
+     * the one tried, or Your settings, on one line between ‹ and ›, and under it where it is in My
      * presets ("2 of 6"), that it isn't in My presets, or that Your settings aren't saved as a
      * preset. Nothing while My presets is empty and nothing is tried.
      * @param {Object} S Settings.

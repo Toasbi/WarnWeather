@@ -1700,11 +1700,11 @@ module.exports = {
         // them, the presets, the theme and what changes at night, the time and the calendar. The
         // page opens here. The watch stays pinned at the top while the Screens, Presets and Screen
         // switching cards scroll under it; past them it scrolls away with the page (owner,
-        // 2026-10-04). Over the watch, the presets' switcher (abovePin, saved-presets-page.js:
-        // the preset's name between ‹ and ›) scrolls away with the page, so the pinned watch shows
-        // what its arrows did (the owner, 13 Dec: "moving it above the screens").
+        // 2026-10-04). Over the watch, the presets' switcher (section presetSwitcher) scrolls away
+        // with the page, so the pinned watch shows what its arrows did (the owner, 13 Dec: "moving it
+        // above the screens").
         id: 'watchface', label: 'Watchface', icon: 'tab-watchface', openDefault: true, pinBlock: 'watchPreview', pinBare: true,
-        abovePin: 'presetSwitcher', pinThrough: 'screenSwitching', sections: [{
+        pinThrough: 'screenSwitching', sections: [{
             // The warnings' OK, Don't show again and Show (page/notices/warnings-panel.js: the
             // list under the header's warnings icon, which replaced the notices panel here), as
             // warning-texts.js formatAck writes them. They ride the Save return, and the phone
@@ -1731,6 +1731,15 @@ module.exports = {
                 messageKey: 'featureTipsAck',
                 defaultValue: false
             }]
+        }, {
+            // The presets' switcher (saved-presets-page.js, block presetSwitcher): the preset's name
+            // between ‹ and ›, as it comes, with no card around it (bare), under the tips and over
+            // the pinned watch, scrolling away with the page (beforePin).
+            id: 'presetSwitcher',
+            block: 'presetSwitcher',
+            bare: true,
+            beforePin: true,
+            items: []
         }, {
             // My presets (saved-presets-window.js, block myPresets), from the Presets card: the
             // user's own presets in a column, the one on first, each with the screens it makes,

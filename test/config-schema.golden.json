@@ -87,7 +87,6 @@
         "openDefault": true,
         "pinBlock": "watchPreview",
         "pinBare": true,
-        "abovePin": "presetSwitcher",
         "pinThrough": "screenSwitching",
         "sections": [
           {
@@ -114,6 +113,13 @@
                 "defaultValue": false
               }
             ]
+          },
+          {
+            "id": "presetSwitcher",
+            "block": "presetSwitcher",
+            "bare": true,
+            "beforePin": true,
+            "items": []
           },
           {
             "sheetOnly": true,

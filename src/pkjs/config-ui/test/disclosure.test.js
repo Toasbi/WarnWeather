@@ -355,30 +355,35 @@ test('a beforePin section renders first in the tab, above the pinned header, and
   assert.ok(pin < body.indexOf('data-k="ka"'), 'the other cards stay under the pin');
 });
 
-test('a tab\'s abovePin block draws over the pinned header, inside its scope, scrolling away; nothing drawn, nothing there',
-  () => {
-    let drawn = '<b>switcher</b>';
-    const asked = [];
-    global.PConf.blocks.register('discAbovePin', (S, env, userData) => { asked.push([S.k, userData.u]); return drawn; });
-    global.PConf.blocks.register('discAbovePreview', () => '<b>preview</b>');
-    const panes = [{ id: 'p1', label: 'One' }, { id: 'p2', label: 'Two' }];
-    const tab = (extra) => ({ tabs: [Object.assign({ id: 't', label: 'T', pinBlock: 'discAbovePreview', pinThrough: 'a',
-      abovePin: 'discAbovePin', sections: [{ id: 'a', title: 'A', items: [{ type: 'toggle', messageKey: 'k', label: 'K' }] }]
-    }, extra || {})] });
-    const body = E.renderBody(tab(), 't', cxFor({ k: true }, { USERDATA: { u: 1 } }));
-    // In the scope, so the pinned header under it stays a sticky child of the same box; not in the pin.
-    assert.equal(body.indexOf('<div class="pin-scope"><b>switcher</b><div class="pin"><div class="pin-blk"><b>preview</b>'), 0, body);
-    assert.deepEqual(asked, [[true, 1]], 'drawn once, on the page\'s settings and userData');
-    // Under a pane switcher, which scrolls away too: the switcher first.
-    const seg = E.renderBody(tab({ panes: panes }), 't', cxFor({ k: true }));
-    assert.ok(seg.indexOf('</div><b>switcher</b><div class="pin">') !== -1
-      && seg.indexOf('pane-seg') < seg.indexOf('<b>switcher</b>'), seg);
-    drawn = '';
-    assert.equal(E.renderBody(tab(), 't', cxFor({ k: true })).indexOf('<div class="pin-scope"><div class="pin">'), 0,
-      'a block that draws nothing leaves nothing');
-    assert.equal(E.renderBody(tab({ abovePin: undefined }), 't', cxFor({ k: true }))
-      .indexOf('<div class="pin-scope"><div class="pin">'), 0, 'no abovePin: the pinned header alone');
-  });
+test('a bare section draws its block as it comes, in a box that names it; with beforePin, over the pinned header, '
+  + 'scrolling away; nothing drawn, nothing there', () => {
+  let drawn = '<b>switcher</b>';
+  const asked = [];
+  global.PConf.blocks.register('discBareSec', (S, env, userData) => { asked.push([S.k, userData.u]); return drawn; });
+  global.PConf.blocks.register('discBarePreview', () => '<b>preview</b>');
+  const bare = (extra) => Object.assign({ id: 'sw', block: 'discBareSec', bare: true, items: [] }, extra || {});
+  const card = { id: 'a', title: 'A', items: [{ type: 'toggle', messageKey: 'k', label: 'K' }] };
+  const tab = (sections) => ({ tabs: [{ id: 't', label: 'T', pinBlock: 'discBarePreview', pinThrough: 'a',
+    sections: sections }] });
+  const body = E.renderBody(tab([bare({ beforePin: true }), card]), 't', cxFor({ k: true }, { USERDATA: { u: 1 } }));
+  // No card, title or row around it: a plain box a section link finds it by (data-sec), before the
+  // scope the pinned header keeps to, so it scrolls away with the page.
+  assert.equal(body.indexOf('<div data-sec="sw"><b>switcher</b></div><div class="pin-scope"><div class="pin">'
+    + '<div class="pin-blk"><b>preview</b>'), 0, body);
+  assert.deepEqual(asked, [[true, 1]], 'drawn once, on the page\'s settings and userData');
+  // Without beforePin, in its place among the cards.
+  const inPlace = E.renderBody(tab([card, bare()]), 't', cxFor({ k: true }));
+  assert.ok(inPlace.indexOf('<div data-sec="sw"><b>switcher</b></div>') > inPlace.indexOf('data-sec="a"'), inPlace);
+  // Hidden by its showWhen: not drawn at all.
+  asked.length = 0;
+  const hidden = E.renderBody(tab([bare({ beforePin: true, showWhen: { key: 'k', eq: false } }), card]), 't',
+    cxFor({ k: true }));
+  assert.equal(hidden.indexOf('<div class="pin-scope"><div class="pin">'), 0, hidden);
+  assert.deepEqual(asked, [], 'a hidden section\'s block is not asked');
+  drawn = '';
+  assert.equal(E.renderBody(tab([bare({ beforePin: true }), card]), 't', cxFor({ k: true }))
+    .indexOf('<div class="pin-scope"><div class="pin">'), 0, 'a block that draws nothing leaves nothing');
+});
 
 test('a nav row\'s navNoteFrom reads its note off the settings, else its static navNote', () => {
   global.PConf.hintResolvers.register('discCount', (S, env, args) => (S.n === undefined ? '' : S.n + args.unit));
