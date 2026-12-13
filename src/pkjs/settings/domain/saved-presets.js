@@ -451,6 +451,7 @@
         usedRoom: usedRoom,
         nextName: nextName,
         freeName: freeName,
+        roomBeside: roomBeside,
         roomFor: roomFor,
         missing: missing,
         restore: restore,

@@ -594,6 +594,24 @@ test('the window\'s first render, on the heaviest list of presets there can be',
   assert.ok(again < first, 'the pictures kept');
 });
 
+test('the window draws a preset from the Apply its on check worked out, and the switcher sizes a list once', (t) => {
+  const h = page(t);
+  const applies = t.mock.method(h.window.SavedPresetsLook, 'applyPlan');
+  const sized = t.mock.method(h.window.SavedPresets, 'usedRoom');
+  openWindow(h);
+  h.fill();
+  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus', 'Daylight'], 'premise: no preset on');
+  assert.equal(applies.mock.callCount(), 0, 'the on check worked out both as the page opened');
+  h.backDialog();
+  h.tapAction('presetNext');
+  h.tapAction('presetNext');
+  assert.equal(sized.mock.callCount(), 0, 'a look of its own each, beside the same list');
+  h.tapAction('presetSave', 'switcher');
+  h.tapAction('presetNameOk');
+  assert.equal(switcher(h).name, 'Preset 3', 'premise: saved');
+  assert.equal(sized.mock.callCount(), 1, 'the list with the new preset, once');
+});
+
 test('a list with nothing stored starts with the app\'s presets; a stored list, even an empty one, doesn\'t', async (t) => {
   const fresh = page(t, { userData: { presets: null }, apps: [TEST_APP_PRESET] });
   openWindow(fresh);

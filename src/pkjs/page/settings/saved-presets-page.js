@@ -338,26 +338,63 @@
     }
 
     // What the on check worked out for one state of the settings (sig): the settings as Save
-    // stores them, those settled as an Apply leaves them (base), each preset's answer (of), and
-    // whether the look has room in the list (room).
+    // stores them, those settled as an Apply leaves them (base), each preset's entry (of: entryOf),
+    // and whether the look has room in the list (room).
     var ON = { sig: null, stored: null, base: null, of: [], room: null };
 
     /**
-     * The on check's state for the settings now (ON), worked out anew when they changed.
+     * The on check's state for the settings now (ON), worked out anew when they changed: what a
+     * render or a tap works out once and hands on (currentOf, roomNow, the window's pictures).
      * @param {Object} S Settings.
      * @param {Object} env This watch's env.
-     * @returns {Object} ON
+     * @returns {?Object} ON; null while the page has no schema or env.
      */
     function onState(S, env) {
-        var sig = sigOf(S);
+        var schema = schemaOf(), sig;
+        if (!schema || !env) { return null; }
+        sig = sigOf(S);
         if (ON.sig === sig) { return ON; }
         ON.sig = sig;
         ON.stored = Object.assign({}, PConf.hooks.runNormalize(S, env));
         ON.base = Object.assign({}, ON.stored);
-        settle(ON.base, env, schemaOf());
+        settle(ON.base, env, schema);
         ON.of = [];
         ON.room = null;
         return ON;
+    }
+
+    /**
+     * A preset's entry for the settings' state, made on first ask: the preset's values, watch and
+     * version (saved-presets-look.js samePreset: a renamed preset is the same), whether it is on
+     * (on, null until asked) and the settings its Apply leaves (next, null until worked out).
+     * @param {Object} st onState's.
+     * @param {Object} preset The preset.
+     * @returns {{values: Object, watch: string, version: string, on: ?boolean, next: ?Object}}
+     */
+    function entryOf(st, preset) {
+        var i, e;
+        for (i = 0; i < st.of.length; i++) {
+            if (look.samePreset(st.of[i], preset)) { return st.of[i]; }
+        }
+        e = { values: preset.values, watch: preset.watch, version: preset.version, on: null, next: null };
+        st.of.push(e);
+        return e;
+    }
+
+    /**
+     * The settings a preset's Apply leaves on the settings now (appliedSettings), worked out once
+     * for their state (entryOf): the on check's and the window's pictures'. Shared: read them, never
+     * change them.
+     * @param {Object} st onState's.
+     * @param {Object} preset The preset.
+     * @param {Object} env This watch's env.
+     * @param {Object} schema The schema.
+     * @returns {Object}
+     */
+    function appliedOf(st, preset, env, schema) {
+        var e = entryOf(st, preset);
+        if (!e.next) { e.next = appliedSettings(st.stored, preset, env, schema).next; }
+        return e.next;
     }
 
     /**
@@ -372,34 +409,25 @@
      * @returns {boolean}
      */
     function presetIsOn(st, preset, env, schema) {
-        var parts = look.planParts(schema, preset, env), i, k, d, next;
+        var parts = look.planParts(schema, preset, env), i, k, d;
         for (i = 0; i < parts.keys.length; i++) {
             k = parts.keys[i];
             if (has(parts.given, k) || settles(k)) { continue; }
             d = parts.defaults[k];
             if (d === undefined ? st.base[k] !== undefined : st.base[k] !== d) { return false; }
         }
-        next = look.applyPlan(schema, st.stored, preset, env).next;
-        settle(next, env, schema);
-        return sameSettings(next, st.base);
+        return sameSettings(appliedOf(st, preset, env, schema), st.base);
     }
 
     /**
-     * presetIsOn, kept for the settings' state: once a preset (saved-presets-look.js samePreset: a
-     * renamed preset is the same).
+     * presetIsOn, kept for the settings' state: once a preset (entryOf).
      * @param {Object} st onState's. @param {Object} preset The preset.
      * @param {Object} env This watch's env. @param {Object} schema The schema.
      * @returns {boolean}
      */
     function onFlag(st, preset, env, schema) {
-        var i, e;
-        for (i = 0; i < st.of.length; i++) {
-            e = st.of[i];
-            if (look.samePreset(e, preset)) { return e.on; }
-        }
-        e = { values: preset.values, watch: preset.watch, version: preset.version,
-            on: presetIsOn(st, preset, env, schema) };
-        st.of.push(e);
+        var e = entryOf(st, preset);
+        if (e.on === null) { e.on = presetIsOn(st, preset, env, schema); }
         return e.on;
     }
 
@@ -407,15 +435,14 @@
      * Where the switcher is: the preset an arrow, an Apply or New preset went to (UI.went) while the
      * settings are as it left them or it is on, else the first preset on, in the list's order, else
      * -1, Your settings.
-     * @param {Object} S Settings.
+     * @param {?Object} st onState's (null: Your settings).
      * @param {Object} env This watch's env.
      * @param {Array<Object>} list The presets.
      * @returns {number} The preset's place, -1 for Your settings.
      */
-    function currentOf(S, env, list) {
-        var schema = schemaOf(), st, at, i;
-        if (!schema || !env) { return -1; }
-        st = onState(S, env);
+    function currentOf(st, env, list) {
+        var schema = schemaOf(), at, i;
+        if (!st) { return -1; }
         at = UI.went ? list.indexOf(UI.went.preset) : -1;
         if (at !== -1 && (UI.went.sig === st.sig || onFlag(st, UI.went.preset, env, schema))) { return at; }
         for (i = 0; i < list.length; i++) {
@@ -448,20 +475,24 @@
         UI.went = preset ? { sig: sigOf(S), preset: preset } : null;
     }
 
+    // What the presets cost the URL between them (saved-presets.js usedRoom), kept for the list
+    // (each edit of it is a new array: writeList).
+    var USED = { list: null, used: 0 };
+
     /**
      * Whether New preset can add the look now, and if not why (saved-presets-look.js roomToSave),
-     * kept for the settings' state and the list.
-     * @param {Object} S Settings. @param {Object} env This watch's env.
+     * kept for the settings' state and the list; the list sized once (USED).
+     * @param {?Object} st onState's (null: it can, as far as the page knows yet).
+     * @param {Object} env This watch's env.
      * @param {Array<Object>} list The presets.
      * @returns {string} '', 'full' or 'room'.
      */
-    function roomNow(S, env, list) {
-        var schema = schemaOf(), st;
+    function roomNow(st, env, list) {
         if (list.length >= presets.MAX_PRESETS) { return 'full'; }
-        if (!schema || !env) { return ''; }
-        st = onState(S, env);
+        if (!st) { return ''; }
+        if (USED.list !== list) { USED.list = list; USED.used = presets.usedRoom(list); }
         if (!st.room || st.room.list !== list) {
-            st.room = { list: list, why: look.roomToSave(schema, st.stored, env, list) };
+            st.room = { list: list, why: look.roomToSave(schemaOf(), st.stored, env, list.length, USED.used) };
         }
         return st.room.why;
     }
@@ -564,14 +595,14 @@
     function switcher(S, ENV) {
         if (!S) { return ''; }
         ensureStyle();
-        var list = listOf(S), cur = currentOf(S, ENV, list), stops = stopsOf(list, cur), yours = cur === -1;
-        var name = yours ? YOURS : list[cur].name, live = stops.length > 1;
+        var list = listOf(S), st = onState(S, ENV), cur = currentOf(st, ENV, list), stops = stopsOf(list, cur);
+        var yours = cur === -1, name = yours ? YOURS : list[cur].name, live = stops.length > 1;
         announce(yours ? YOURS + ', not saved as a preset' : name + ', preset ' + (cur + 1) + ' of ' + list.length);
         var dots = stops.map(function (s) {
             return '<span class="prs-dot' + (s === -1 ? ' yours' : '') + (s === cur ? ' on' : '') + '"></span>';
         }).join('');
         var acts = UI.mode === 'save' && UI.from === 'switcher' ? newPreset('switcher', '', list)
-            : newPreset('switcher', roomNow(S, ENV, list), list)
+            : newPreset('switcher', roomNow(st, ENV, list), list)
                 + kit.chip('All presets', { 'data-action': 'presetsAll' }, { nav: true });
         return '<div class="prs" role="group" aria-label="Presets"><div class="prs-top">'
             + arrow('presetPrev', 'Previous preset', 'prev', live)
@@ -623,8 +654,8 @@
      * @returns {string} HTML
      */
     function drawPictures(entry, preset, st, env, userData) {
-        var schema = schemaOf(), sp = screensPage(), out = '', i, pic;
-        var next = preset ? appliedSettings(st.stored, preset, env, schema).next : st.base;
+        var sp = screensPage(), out = '', i, pic;
+        var next = preset ? appliedOf(st, preset, env, schemaOf()) : st.base;
         var cycle = VC.screensCycle(next, env);
         for (i = 0; i < cycle.length && i < ROW_SCREENS; i++) {
             pic = sp.screenPicture(next, i, env, userData || {}, entry.tag + 's' + i + '-', cycle);
@@ -768,8 +799,8 @@
     function windowHtml(S, ENV, USERDATA) {
         if (!S || !schemaOf() || !ENV) { return ''; }
         ensureStyle();
-        var list = listOf(S), cur = currentOf(S, ENV, list), why = roomNow(S, ENV, list);
-        var cx = { st: onState(S, ENV), env: ENV, userData: USERDATA, later: [], ground: '' };
+        var list = listOf(S), st = onState(S, ENV), cur = currentOf(st, ENV, list), why = roomNow(st, ENV, list);
+        var cx = { st: st, env: ENV, userData: USERDATA, later: [], ground: '' };
         var order = [cur], rows = [], h = '', i;
         for (i = 0; i < list.length; i++) { if (i !== cur) { order.push(i); } }
         PICS.gen += 1;
@@ -948,7 +979,7 @@
      * @returns {(boolean|Object)} The engine's answer: render, with focus on the arrow.
      */
     function stepBy(dir, S, env) {
-        var list = listOf(S), cur = currentOf(S, env, list), stops = stopsOf(list, cur), at;
+        var list = listOf(S), cur = currentOf(onState(S, env), env, list), stops = stopsOf(list, cur), at;
         if (stops.length < 2 || !schemaOf()) { return true; }
         at = stops.indexOf(cur);
         goTo(S, env, cur, stops[(at + dir + stops.length) % stops.length]);
@@ -1038,7 +1069,7 @@
         presetDelete: function (arg, S, env) {
             var list = listOf(S), i = indexOf(arg, list), before = S[PRESETS_KEY], cur;
             if (i < 0) { return true; }
-            cur = currentOf(S, env, list);
+            cur = currentOf(onState(S, env), env, list);
             closeForms();
             UI.copyAt = -1;
             writeList(S, list.slice(0, i).concat(list.slice(i + 1)));
@@ -1051,7 +1082,7 @@
         presetApply: function (arg, S, env) {
             var list = listOf(S), i = indexOf(arg, list);
             if (i < 0 || !schemaOf()) { return true; }
-            goTo(S, env, currentOf(S, env, list), i);
+            goTo(S, env, currentOf(onState(S, env), env, list), i);
             return UI.open ? { back: true } : true;
         },
         /** A row's Copy: its text to the clipboard, and in a box to select. */

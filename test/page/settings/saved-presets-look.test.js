@@ -132,6 +132,17 @@ test('each watch\'s presets hold the settings it has, and every watch the layout
   [emery, basalt, aplite].forEach((keys) => assert.ok(keys.indexOf('layoutPreset') !== -1));
 });
 
+test('what a preset holds on a watch is worked out once a schema and an env, the env of a preset\'s watch too', (t) => {
+  const env = envOf('emery');
+  assert.equal(look.lookKeys(schema, env), look.lookKeys(schema, env), 'one list');
+  assert.deepEqual(look.lookKeys(schema, envOf('emery')), look.lookKeys(schema, env), 'another env alike: the same keys');
+  const computed = t.mock.method(platform, 'computeEnv');
+  const list = [{ name: 'A', watch: 'basalt', values: { theme: 'light' } }, { name: 'B', watch: 'basalt', values: {} }];
+  look.holdList(schema, list, env);
+  look.holdList(schema, list, env);
+  assert.equal(computed.mock.callCount(), 1, 'basalt\'s, once beside this watch\'s');
+});
+
 test('a setting on a pane a watch doesn\'t have is in no preset there: the pane\'s gate is its row\'s too', () => {
   const graphs = { id: 'graphs', panes: [{ id: 'radar', label: 'Rain radar', showWhen: { env: 'radar' } }],
     sections: [{ id: 'radarLook', pane: 'radar', items: [{ messageKey: 'radarOnly', type: 'toggle' }] },
@@ -412,16 +423,18 @@ test('a list stored before is held as presets are now: each graph\'s values off 
 test('New preset knows before the tap whether the list has room for the look', () => {
   const { stored } = fiveGraphs();
   const preset = look.makePreset(schema, stored, EMERY, '', '');
-  assert.equal(look.roomToSave(schema, stored, EMERY, []), '');
+  // Beside a list, as the page asks: how many presets it holds and what they cost between them.
+  const roomBeside = (settings, list) => look.roomToSave(schema, settings, EMERY, list.length, presets.usedRoom(list));
+  assert.equal(roomBeside(stored, []), '');
   // A list that leaves less room than the look costs: one big preset, from a text, filling the rest
   // ('€' costs the URL nine).
   const fill = Math.ceil((presets.ROOM - presets.sizeOf(preset) + 1 - presets.sizeOf({ values: { radarNoRainText: '' } })) / 9);
   const big = { name: 'Big', watch: 'emery', values: { radarNoRainText: '€'.repeat(fill) } };
   assert.ok(presets.usedRoom([big]) <= presets.ROOM, 'premise: the big one fits');
   assert.ok(presets.ROOM - presets.usedRoom([big]) < presets.sizeOf(preset), 'premise: room for less than the look');
-  assert.equal(look.roomToSave(schema, stored, EMERY, [big]), 'room');
-  assert.equal(look.roomToSave(schema, stateOf(EMERY), EMERY, [big]), '', 'a look that costs less fits');
+  assert.equal(roomBeside(stored, [big]), 'room');
+  assert.equal(roomBeside(stateOf(EMERY), [big]), '', 'a look that costs less fits');
   const ten = [];
   for (let i = 0; i < presets.MAX_PRESETS; i += 1) { ten.push({ name: 'P' + i, values: {} }); }
-  assert.equal(look.roomToSave(schema, stored, EMERY, ten), 'full');
+  assert.equal(roomBeside(stored, ten), 'full');
 });

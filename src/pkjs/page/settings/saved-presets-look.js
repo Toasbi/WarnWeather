@@ -175,30 +175,69 @@
     }
 
     /**
+     * How many watches' answers lookOf and sourceEnv keep: this watch's, and those of the watches the
+     * presets were saved on.
+     */
+    var WATCHES_KEPT = 8;
+    var keysCache = [];
+    var envCache = [];
+
+    /**
      * The settings a preset holds on a watch: every setting of lookItems a row of which the watch
-     * has, and EVERY_WATCH's.
+     * has, and EVERY_WATCH's. Worked out once a schema and an env (an env is never changed in
+     * place), as a list and as a map.
      * @param {Object} schema The settings page's schema.
      * @param {Object} env The watch's env.
-     * @returns {string[]} The keys, in the schema's order.
+     * @returns {{keys: string[], set: Object<string, boolean>}} The keys, in the schema's order, and
+     *   key -> true. Shared: read them, never change them.
      */
-    function lookKeys(schema, env) {
-        var map = lookItems(schema);
-        return Object.keys(map).filter(function (k) {
+    function lookOf(schema, env) {
+        var i, hit, map, keys, set = {};
+        for (i = 0; i < keysCache.length; i++) {
+            hit = keysCache[i];
+            if (hit.schema === schema && hit.env === env) { return hit; }
+        }
+        map = lookItems(schema);
+        keys = Object.keys(map).filter(function (k) {
             return EVERY_WATCH.indexOf(k) !== -1 || map[k].some(function (row) { return watchHas(row, env); });
         });
+        keys.forEach(function (k) { set[k] = true; });
+        hit = { schema: schema, env: env, keys: keys, set: set };
+        keysCache.unshift(hit);
+        if (keysCache.length > WATCHES_KEPT) { keysCache.length = WATCHES_KEPT; }
+        return hit;
+    }
+
+    /**
+     * The settings a preset holds on a watch (lookOf).
+     * @param {Object} schema The settings page's schema.
+     * @param {Object} env The watch's env.
+     * @returns {string[]} The keys, in the schema's order. Shared: read them, never change them.
+     */
+    function lookKeys(schema, env) {
+        return lookOf(schema, env).keys;
     }
 
     /**
      * The env of the watch a preset was saved on: its platform's facts (platform.js computeEnv)
      * over this phone's (whether it reads plugins, the build), or this watch's for a preset that
-     * names none.
+     * names none. One env a watch and this one (envCache), so lookOf keeps its answer for it.
      * @param {{watch: string}} preset The preset.
      * @param {Object} env This watch's env.
-     * @returns {Object}
+     * @returns {Object} Shared: read it, never change it.
      */
     function sourceEnv(preset, env) {
+        var i, hit;
         if (!preset.watch) { return env; }
-        return Object.assign({}, env, platform.computeEnv({ platform: preset.watch }));
+        for (i = 0; i < envCache.length; i++) {
+            hit = envCache[i];
+            if (hit.env === env && hit.watch === preset.watch) { return hit.from; }
+        }
+        hit = { env: env, watch: preset.watch,
+            from: Object.assign({}, env, platform.computeEnv({ platform: preset.watch })) };
+        envCache.unshift(hit);
+        if (envCache.length > WATCHES_KEPT) { envCache.length = WATCHES_KEPT; }
+        return hit.from;
     }
 
     var rowsCache = { schema: null, map: null };
@@ -334,14 +373,16 @@
 
     /**
      * Whether New preset can add the preset of these settings to a list, and if not, why
-     * (saved-presets.js roomFor): what a page can tell before the tap.
+     * (saved-presets.js roomBeside): what a page can tell before the tap.
      * @param {Object} schema The schema. @param {Object} stored The settings as Save stores them.
-     * @param {Object} env The watch's env. @param {Array<Object>} list The presets.
+     * @param {Object} env The watch's env.
+     * @param {number} count How many presets the list holds.
+     * @param {number} used What they cost the URL between them (saved-presets.js usedRoom).
      * @returns {string} '' when it can; 'full' or 'room' as roomFor.
      */
-    function roomToSave(schema, stored, env, list) {
+    function roomToSave(schema, stored, env, count, used) {
         // Its name and version cost what any would: sizeOf counts them at their longest.
-        return presets.roomFor(list, makePreset(schema, stored, env, '', ''));
+        return presets.roomBeside(count, used, makePreset(schema, stored, env, '', ''));
     }
 
     /**
@@ -356,14 +397,14 @@
         var preset = read.preset, from, keys, given, state, values = {};
         if (!preset) { return read; }
         from = sourceEnv(preset, env);
-        keys = lookKeys(schema, from);
+        keys = lookOf(schema, from).set;
         given = givenValues(schema, preset, from);
         // The settings as the preset's watch would hold them: a row's choices may follow another
         // setting the preset sets.
         state = engine().hydrate(schema, given, from);
         Object.keys(given).forEach(function (k) {
             var v = given[k];
-            if (keys.indexOf(k) !== -1 && fits(schema, k, v, state, from)) { values[k] = v; }
+            if (has(keys, k) && fits(schema, k, v, state, from)) { values[k] = v; }
         });
         preset.values = holdValues(schema, values, from);
         return { preset: preset, error: '' };
@@ -404,8 +445,8 @@
             hit = partsCache[i];
             if (hit.schema === schema && hit.env === env && samePreset(hit, preset)) { return hit.parts; }
         }
-        theirs = lookKeys(schema, sourceEnv(preset, env));
-        keys = lookKeys(schema, env).filter(function (k) { return theirs.indexOf(k) !== -1; });
+        theirs = lookOf(schema, sourceEnv(preset, env)).set;
+        keys = lookKeys(schema, env).filter(function (k) { return has(theirs, k); });
         given = givenValues(schema, preset, env);
         keys.forEach(function (k) {
             if (!has(given, k)) { defaults[k] = settingDefault(schema, k, env); }
