@@ -601,7 +601,7 @@
         var dots = stops.map(function (s) {
             return '<span class="prs-dot' + (s === -1 ? ' yours' : '') + (s === cur ? ' on' : '') + '"></span>';
         }).join('');
-        var acts = UI.mode === 'save' && UI.from === 'switcher' ? newPreset('switcher', '', list)
+        var acts = UI.mode === 'save' && UI.from === 'switcher' ? nameForm('Preset name', presets.nextName(list))
             : newPreset('switcher', roomNow(st, ENV, list), list)
                 + kit.chip('All presets', { 'data-action': 'presetsAll' }, { nav: true });
         return '<div class="prs" role="group" aria-label="Presets"><div class="prs-top">'
@@ -1148,24 +1148,9 @@
     };
 
     /**
-     * Focus the first of what a re-render drew anew, as the engine's refocus does: in the window
-     * while it is open, else in the tab.
-     * @param {string[]} selectors Most wanted first.
-     * @returns {void}
-     */
-    function focusFirst(selectors) {
-        var hosts = [UI.open ? document.getElementById('modal') : null, document.getElementById('scroll')], i, j, el;
-        for (i = 0; i < hosts.length; i++) {
-            for (j = 0; hosts[i] && hosts[i].querySelector && j < selectors.length; j++) {
-                el = hosts[i].querySelector(selectors[j]);
-                if (el && el.focus) { el.focus(); return; }
-            }
-        }
-    }
-
-    /**
      * Keep what's typed in the fields (the engine's own inputs carry a setting, these don't), and
-     * take Enter in the name field as OK.
+     * take Enter in the name field as a tap on its OK (ui.js renameField), as the engine takes Enter
+     * on a nav row (navRowKey): the engine runs it, draws the page again and moves the focus.
      * @returns {void}
      */
     function listen() {
@@ -1177,12 +1162,14 @@
             if (f === 'text') { UI.text = e.target.value; }
         }, true);
         document.addEventListener('keydown', function (e) {
-            var f = e.target && e.target.getAttribute ? e.target.getAttribute('data-preset-field') : null, done;
-            if (f !== 'name' || !(e.key === 'Enter' || e.keyCode === 13) || !UI.ctx) { return; }
+            var t = e.target, ok;
+            if (!t || !t.getAttribute || t.getAttribute('data-preset-field') !== 'name'
+                || !(e.key === 'Enter' || e.keyCode === 13)) { return; }
+            ok = t.parentNode && t.parentNode.querySelector
+                ? t.parentNode.querySelector('[data-action="presetNameOk"]') : null;
+            if (!ok) { return; }
             e.preventDefault();
-            done = ACTIONS.presetNameOk(null, UI.ctx.S, UI.ctx.ENV);
-            UI.ctx.render();
-            if (done && done.focus) { focusFirst(done.focus); }
+            ok.click();
         }, true);
     }
 

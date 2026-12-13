@@ -739,6 +739,37 @@ test('New preset keeps the page\'s look under a name, from the window too, and S
   assert.equal(JSON.stringify(blob.presets).indexOf('OWM_SECRET'), -1, 'no API key in a preset');
 });
 
+/**
+ * Enter in one of the presets' fields, as the document hears it: the field sits beside its OK
+ * (ui.js renameField), whose click the engine takes as a tap on it in the host it is in.
+ * @param {Object} h The harness. @param {string} field data-preset-field. @param {string} host 'scroll' or 'modal'.
+ * @returns {boolean} Whether the page kept the key from the field (preventDefault).
+ */
+function pressEnter(h, field, host) {
+  const ok = { click: () => h.tapAction('presetNameOk', undefined, host) };
+  const target = { getAttribute: (n) => (n === 'data-preset-field' ? field : null),
+    parentNode: { querySelector: (sel) => (sel === '[data-action="presetNameOk"]' ? ok : null) } };
+  let kept = false;
+  h.docDispatch('keydown', { key: 'Enter', target: target, preventDefault: () => { kept = true; } });
+  return kept;
+}
+
+test('Enter in the name field is OK: in the switcher, in the window, and as a preset is renamed', (t) => {
+  const h = page(t, { cfg: { provider: 'dwd', theme: 'light' } });
+  h.tapAction('presetSave', 'switcher');
+  type(h, 'name', 'Day');
+  assert.equal(pressEnter(h, 'name', 'scroll'), true);
+  assert.equal(switcher(h).name, 'Day', 'saved, the one on');
+  openWindow(h);
+  h.tapAction('presetRename', 0, 'modal');
+  type(h, 'name', 'Rain');
+  assert.equal(pressEnter(h, 'name', 'modal'), true);
+  assert.deepEqual(namesIn(h), ['Day', 'Rain', 'Daylight']);
+  h.tapAction('presetImport', null, 'modal');
+  assert.equal(pressEnter(h, 'text', 'modal'), false, 'Enter in the import box is a line break');
+  assert.ok(h.win().indexOf('data-preset-field="text"') !== -1, 'the box stays open');
+});
+
 test('a preset saved on settings saved on an earlier day holds no countdown date', async (t) => {
   // Each slot's Countdown date starts on the day the page opens (its default), and a Save stores
   // it: settings saved on an earlier day hold that day in every slot.
