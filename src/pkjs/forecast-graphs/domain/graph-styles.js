@@ -330,21 +330,34 @@
     }
 
     /**
+     * A copy of an object's own keys, but a key '__proto__' JSON.parse made a property: a copy
+     * written key by key would take that one as its prototype.
+     * @param {Object} o An object.
+     * @returns {Object}
+     */
+    function ownCopy(o) {
+        var out = {};
+        Object.keys(o).forEach(function (k) {
+            if (k !== '__proto__') { out[k] = o[k]; }
+        });
+        return out;
+    }
+
+    /**
      * A copy of the graphStyles item (its JSON, parsed) with fn's copy of each style it holds: the
-     * names, the template graphs' looks and anything else it holds stay as they are. A key
-     * '__proto__' JSON.parse made a property is left out, so no copy takes it as its prototype.
+     * names, the template graphs' looks and anything else it holds stay as they are. The item and
+     * each style fn gets are copies without a key '__proto__' (ownCopy), so fn may copy a style key
+     * by key.
      * @param {*} item The item, parsed: anything but an object holding a styles list comes back
      *   as it is.
-     * @param {function(Object): Object} fn Copies one style (an object).
+     * @param {function(Object): Object} fn Copies one style (an object, the caller's own).
      * @returns {*}
      */
     function mapStyles(item, fn) {
-        var out = {};
+        var out;
         if (!isRecord(item) || !Array.isArray(item.styles)) { return item; }
-        Object.keys(item).forEach(function (k) {
-            if (k !== '__proto__') { out[k] = item[k]; }
-        });
-        out.styles = item.styles.map(function (st) { return isRecord(st) ? fn(st) : st; });
+        out = ownCopy(item);
+        out.styles = item.styles.map(function (st) { return isRecord(st) ? fn(ownCopy(st)) : st; });
         return out;
     }
 
@@ -361,7 +374,7 @@
         return mapStyles(item, function (st) {
             var out = {};
             Object.keys(st).forEach(function (key) {
-                if (key === '__proto__' || (GOVERNED.indexOf(key) !== -1 && isDefault(key, st[key]))) { return; }
+                if (GOVERNED.indexOf(key) !== -1 && isDefault(key, st[key])) { return; }
                 out[key] = st[key];
             });
             return out;
@@ -385,7 +398,7 @@
                 if (d !== undefined) { out[key] = d; }
             });
             Object.keys(st).forEach(function (key) {
-                if (key !== '__proto__' && !has(out, key)) { out[key] = st[key]; }
+                if (!has(out, key)) { out[key] = st[key]; }
             });
             return out;
         });

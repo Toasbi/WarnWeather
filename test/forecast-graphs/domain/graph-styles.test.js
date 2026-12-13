@@ -567,3 +567,20 @@ test('rowsNeeded: the distinct series the styles draw between them', () => {
   assert.equal(GS.rowsNeeded([a, Object.assign({}, a, { uvLineShow: 'alert' })], EMERY), 3,
     'UV with all values and with alerts only: two');
 });
+
+test('leanItem and fullItem copy a style with a key \'__proto__\' JSON made a property, and no copy takes it as its prototype', () => {
+  const item = JSON.parse('{"names": ["", "Week"], "__proto__": {"polluted": true}, "styles": [null, '
+    + '{"secondaryLine": "feels", "gridLines": false, "__proto__": {"polluted": true}}]}');
+  const copies = [GS.leanItem(item, (key, v) => v === false), GS.fullItem(item, () => undefined)];
+  copies.forEach((copy, i) => {
+    assert.equal(Object.getPrototypeOf(copy), Object.prototype, i + ': the item');
+    assert.equal(Object.getPrototypeOf(copy.styles[1]), Object.prototype, i + ': its style');
+    assert.equal(copy.polluted, undefined);
+    assert.equal(copy.styles[1].polluted, undefined);
+    assert.equal(Object.prototype.hasOwnProperty.call(copy.styles[1], '__proto__'), false, i + ': the key left out');
+  });
+  assert.deepEqual(copies[0].styles[1], { secondaryLine: 'feels' }, 'lean: a value at its default left out');
+  assert.deepEqual(copies[1].styles[1], { secondaryLine: 'feels', gridLines: false }, 'full: every value it holds');
+  assert.deepEqual(copies[0].names, ['', 'Week']);
+  assert.equal(({}).polluted, undefined, 'nothing reached Object.prototype');
+});
