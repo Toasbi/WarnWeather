@@ -22,8 +22,7 @@ var pluginValueList = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugi
 var pluginReads = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-reads.js'));
 var pluginValues = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-values.js'));
 var statusLineCatalog = require(path.join(ROOT, 'src/pkjs/status-bars/domain/status-line-catalog.js'));
-var presetsDomain = require(path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'));
-var appPresets = require(path.join(ROOT, 'src/pkjs/settings/domain/app-presets.js'));
+var presetsStore = require(path.join(ROOT, 'src/pkjs/settings/adapter/saved-presets-store.js'));
 // The bundle IS the build's bundle: same files, same order. It used to be a
 // second copy of the list, which is exactly how the preview came to load the
 // Weather tab's stylesheet before the module whose settle curve it bakes in.
@@ -87,20 +86,18 @@ function buildProfile() {
 }
 
 // PREVIEW_PRESETS=1: two saved presets in the presets (the switcher under the Watchface tab's watch
-// and All presets), as a phone that holds them hands them over: cleaned, with the app's presets for
-// Restore (userData.presets and userData.appPresets; settings/adapter/saved-presets-store.js
-// forPage). Without it the presets are what a new install sees: the app's presets
-// (settings/domain/app-presets.js).
+// and All presets), as a phone that holds them hands them over (userData.presets and
+// userData.appPresets: settings/adapter/saved-presets-store.js pageData, cleaned, with the app's
+// presets for Restore). Without it the presets are what a new install sees: the app's presets.
 function previewPresets() {
   var version = process.env.NEWS_PREVIEW_VERSION || '9.9.9';
-  var list = process.env.PREVIEW_PRESETS !== '1' ? appPresets.startList() : presetsDomain.cleanList([
+  return presetsStore.pageData(process.env.PREVIEW_PRESETS !== '1' ? null : [
     { name: 'Rain focus', watch: 'emery', version: version, build: 'dev', values: {
       layoutPreset: 'custom', viewCount: '2', viewUpper0: 'weather', viewLower0: 'radar', viewBody1: 'radar',
       radarColor: 'white', statusTopLeft: 'uv' } },
     { name: 'Daylight', watch: 'basalt', version: version, build: 'dev', values: {
       layoutPreset: 'custom', theme: 'light', timeFont: 'bitham', colorTime: '#0000AA' } }
   ]);
-  return { presets: list, appPresets: appPresets.forRestore(list) };
 }
 
 // PREVIEW_TIPS=1: the card of new features to try (Watchface tab), as an install from

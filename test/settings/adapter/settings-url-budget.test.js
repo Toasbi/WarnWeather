@@ -230,9 +230,9 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   // The saved presets at their heaviest (settings/domain/saved-presets.js): MAX_PRESETS of them, which
   // cost the URL ROOM between them (sizeOf), each id and name at its longest and each value in the
   // characters that cost the URL the most; and beside them, for Restore, every one of the app's
-  // presets, none of which the list holds (app-presets.js forRestore), five as heavy as users'
-  // heaviest standing in for the owner's (test/settings/domain/app-presets.test.js holds the owner's
-  // to them).
+  // presets, whole (saved-presets-store.js pageData), none of which the list holds, five as heavy
+  // as users' heaviest standing in for the owner's (test/settings/domain/app-presets.test.js holds
+  // the owner's to them).
   const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
   const saved = heaviestList(costly(1));
   assert.ok(presets.usedRoom(saved) > presets.ROOM - 9 * presets.MAX_PRESETS, 'the presets fill ROOM');

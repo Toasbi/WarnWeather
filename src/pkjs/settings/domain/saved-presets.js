@@ -37,8 +37,8 @@
 // preset may hold, and whether its value is one that setting takes, is the page's to say (it
 // has the schema): saved-presets-look.js lookKeys and fits.
 //
-// SIZE. The page gets the presets in its data: URL (userData.presets, and the app's presets the
-// list lacks, userData.appPresets), whose every character counts against Android's 2 MiB cap
+// SIZE. The page gets the presets in its data: URL (userData.presets, and every one of the app's
+// presets, userData.appPresets), whose every character counts against Android's 2 MiB cap
 // (test/settings/adapter/settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets
 // filling ROOM, beside every one of the app's presets). So there are at most MAX_PRESETS presets, and
 // between them they cost the URL ROOM characters at most: sizeOf counts what the page's script

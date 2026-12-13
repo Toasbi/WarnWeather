@@ -49,9 +49,8 @@
 // missing (the when resolver presetsToRestore). Where the list has no room for one (MAX_PRESETS, or
 // ROOM), it stays missing and the window says so, naming it: Restore puts back the ones that fit,
 // in the app's order. Like every change in the window, it reaches the phone with Save. The phone
-// hands the page the app's presets the list lacks, and those it holds by id and name
-// (userData.appPresets, app-presets.js forRestore): the page puts one of those back from the copy it
-// opened with (appList).
+// hands the page every one of the app's presets, whole (userData.appPresets, saved-presets-store.js
+// pageData); one the list the page opened on held comes back as the page opened it (appList).
 /* global INJECTED_USERDATA, INJECTED_SCHEMA, INJECTED_ENV */
 (function () {
     var node = typeof require !== 'undefined';
@@ -206,22 +205,18 @@
 
     /**
      * The app's presets for Restore, in their order, worked out once (UI.app) from what the phone
-     * handed over (userData.appPresets: app-presets.js forRestore): each the list lacked as the
-     * page holds presets (heldList), and each it held, which came by its id and name alone, as the
-     * copy the page opened with, under that name: so one deleted during the visit can be restored.
+     * handed over (userData.appPresets: every one, whole), as the page holds presets (heldList); one
+     * the list the page opened on held by its id as the copy the page opened with, under the app's
+     * name: so one deleted during the visit comes back as it was.
      * @returns {Array<Object>}
      */
     function appList() {
-        var handed, opened;
+        var opened;
         if (!UI.app) {
-            handed = (pageUserData() || {}).appPresets;
             opened = listOf(null);
-            UI.app = [];
-            (Array.isArray(handed) ? handed : []).forEach(function (p) {
-                var copy;
-                if (!p) { return; }
-                copy = p.values ? heldList([p])[0] : opened.filter(function (q) { return q.id === p.id; })[0];
-                if (copy) { UI.app.push(p.values ? copy : Object.assign({}, copy, { name: p.name })); }
+            UI.app = pageUserData().appPresets.map(function (p) {
+                var copy = opened.filter(function (q) { return q.id === p.id; })[0];
+                return copy ? Object.assign({}, copy, { name: p.name }) : heldList([p])[0];
             });
         }
         return UI.app;

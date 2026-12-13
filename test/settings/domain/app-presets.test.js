@@ -1,10 +1,10 @@
 // test/settings/domain/app-presets.test.js
 // The app's presets (settings/domain/app-presets.js): the module's own list, read back whole, no
 // heavier than the presets the URL budget test stands in for them, and holding no colour re-tuned
-// since its texts were made (settings/domain/migrations/saved-presets.js); the list a page starts
-// with when nothing is stored; and the app's presets the phone hands a page for Restore. Restore's
-// rules are test/settings/domain/saved-presets.test.js's, the page's
-// test/page/settings/saved-presets-page.test.js's.
+// since its texts were made (settings/domain/migrations/saved-presets.js); and the list a page starts
+// with when nothing is stored. What the phone hands a page for Restore is
+// test/settings/adapter/saved-presets-store.test.js's; Restore's rules are
+// test/settings/domain/saved-presets.test.js's, the page's test/page/settings/saved-presets-page.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
@@ -27,7 +27,6 @@ function entry(id, name, values) {
 
 const A = entry('a', 'Alpha');
 const B = entry('b', 'Bravo');
-const C = entry('c', 'Charlie');
 
 test('the app\'s own presets read back whole, each under an id and a name of its own, and fit a list', () => {
   const ids = appPresets.ENTRIES.map((e) => e.id);
@@ -93,16 +92,4 @@ test('a list with nothing stored starts with the app\'s presets, each with its i
     assert.throws(() => appPresets.startList(), { message: 'The app\'s preset ' + bad.id + ' doesn\'t read as one' },
       bad.id);
   });
-});
-
-test('for Restore, a page gets each of the app\'s presets its list lacks whole, and those it holds by id and name', (t) => {
-  standIn(t, [A, B, C]);
-  const [a, b, c] = appPresets.startList();
-  const renamed = Object.assign({}, b, { name: 'B, renamed' });
-  assert.deepEqual(appPresets.forRestore([renamed, { id: '', name: 'Charlie', watch: '', version: '', build: '',
-    values: {} }]), [a, { id: 'b', name: 'Bravo' }, c], 'in the app\'s order; a renamed one by the app\'s name; a '
-    + 'preset of the user\'s own under one\'s name isn\'t it');
-  assert.deepEqual(appPresets.forRestore([a, b, c]), [{ id: 'a', name: 'Alpha' }, { id: 'b', name: 'Bravo' },
-    { id: 'c', name: 'Charlie' }], 'the start list: each once, in the list');
-  assert.deepEqual(appPresets.forRestore([]), [a, b, c], 'an emptied list: each whole');
 });

@@ -1,7 +1,7 @@
 // test/settings/adapter/saved-presets-store.test.js
 // The phone's copy of the saved presets (settings/adapter/saved-presets-store.js): read as untrusted,
 // handed to the page as stored (the app's presets when nothing is; [] for a list the user emptied),
-// with the app's presets the list lacks for Restore, and taken out of a Save's settings whenever the
+// with every one of the app's presets for Restore, and taken out of a Save's settings whenever the
 // Save carries them, stored only when the page edited the list, and never at the cost of the Save.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -33,9 +33,10 @@ test('the stored list is read as untrusted; nothing stored, or nothing readable,
   standIn(t, [TEST_APP_PRESET]);
   const { store, ps, KEY } = load();
   const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
-  const start = { presets: appPresets.startList(), appPresets: [{ id: 'test-rain', name: 'Rain test' }] };
+  const start = { presets: appPresets.startList(), appPresets: appPresets.all() };
   assert.equal(KEY, 'settingsPresets');
-  assert.deepEqual(ps.forPage(), start, 'nothing stored: the app\'s presets, Restore\'s each by its id and name');
+  assert.deepEqual(ps.forPage(), start, 'nothing stored: the app\'s presets, and Restore\'s, each whole');
+  assert.deepEqual(ps.pageData(null), start, 'as pageData hands a page them, with no list');
   store[KEY] = '{not json';
   assert.deepEqual(ps.forPage(), start);
   store[KEY] = JSON.stringify({ name: 'not a list' });
@@ -43,10 +44,10 @@ test('the stored list is read as untrusted; nothing stored, or nothing readable,
   store[KEY] = JSON.stringify([RAIN, APP, 'junk', null, { name: 'Leaky', values: { owmApiKey: 'SECRET', location: '1,2', theme: 'light' } }]);
   assert.deepEqual(ps.forPage().presets, [RAIN, APP, { id: '', name: 'Leaky', watch: '', version: '',
     build: '', values: { theme: 'light' } }], 'each with its id, a renamed one of the app\'s too');
-  assert.deepEqual(ps.forPage().appPresets, appPresets.startList(), 'Restore\'s: the app\'s preset the list lacks, whole');
+  assert.deepEqual(ps.forPage().appPresets, appPresets.all(), 'Restore\'s: every one of the app\'s, whole');
+  assert.deepEqual(ps.forPage(), ps.pageData(JSON.parse(store[KEY])), 'as pageData hands a page the list');
   store[KEY] = '[]';
-  assert.deepEqual(ps.forPage(), { presets: [], appPresets: appPresets.startList() },
-    'a list the user emptied stays empty');
+  assert.deepEqual(ps.forPage(), { presets: [], appPresets: appPresets.all() }, 'a list the user emptied stays empty');
 });
 
 test('a Save\'s presets are taken out of its settings and stored apart', () => {

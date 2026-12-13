@@ -672,11 +672,11 @@ test('a renamed preset of the app\'s still counts: Restore adds nothing', async 
 });
 
 test('one of the app\'s deleted during the visit comes back as the page opened it, under the app\'s name', async (t) => {
-  // Renamed at an earlier visit: the phone hands the app's presets the list holds by their id and
-  // name alone, and the page keeps the copy it opened with.
-  const mine = Object.assign({}, handOver([TEST_APP_PRESET], null).presets[0], { name: 'My rain' });
-  const handed = handOver([TEST_APP_PRESET], [mine]);
-  assert.deepEqual(handed.appPresets, [{ id: 'test-rain', name: 'Rain test' }], 'premise: by its id and name');
+  // Renamed at an earlier visit, and stored from an earlier text of the app's: the phone hands the
+  // page the app's copy as it is now, and the page keeps the copy it opened with.
+  const app = handOver([TEST_APP_PRESET], null).presets[0];
+  const mine = Object.assign({}, app, { name: 'My rain', values: Object.assign({}, app.values, { timeFont: 'leco' }) });
+  assert.deepEqual(handOver([TEST_APP_PRESET], [mine]).appPresets, [app], 'premise: the app\'s copy, whole');
   const h = page(t, { userData: { presets: [mine] }, apps: [TEST_APP_PRESET] });
   openWindow(h);
   assert.deepEqual(namesIn(h), ['Your settings', 'My rain']);

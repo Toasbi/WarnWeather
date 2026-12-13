@@ -6,7 +6,8 @@
 // Copy, rename and delete, each counting towards saved-presets.js MAX_PRESETS and ROOM. Each carries
 // its id in the list (saved-presets.js), so one renamed still counts as there. The All presets
 // window's Restore puts back each one the list lacks (saved-presets.js restore), and shows while one
-// is missing (saved-presets.js missing): the phone hands the page those the list lacks (forRestore).
+// is missing (saved-presets.js missing): the phone hands the page every one of them
+// (settings/adapter/saved-presets-store.js pageData).
 // The page shows them with no heading or label of their own.
 //
 // ENTRIES holds them, in the order a list starts with them. Each is:
@@ -783,24 +784,10 @@
         return all();
     }
 
-    /**
-     * The app's presets for the settings page's Restore (saved-presets.js restore), in their order:
-     * each a list lacks whole (saved-presets.js missing), and each it holds by its id and name
-     * alone, which the page puts back from the copy it opened with, under that name: a page's
-     * data: URL then carries a preset of the app's once, in the list or here.
-     * @param {Array<{id: string}>} list The presets the page opens with.
-     * @returns {Array<Object>} The app's presets ({id, name} for one the list holds).
-     */
-    function forRestore(list) {
-        var app = all(), lacks = presets.missing(list, app);
-        return app.map(function (p) { return lacks.indexOf(p) !== -1 ? p : { id: p.id, name: p.name }; });
-    }
-
     api = {
         ENTRIES: ENTRIES,
         all: all,
-        startList: startList,
-        forRestore: forRestore
+        startList: startList
     };
 
     module.exports = api;

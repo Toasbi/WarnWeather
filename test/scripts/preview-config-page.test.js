@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const preview = require('../../scripts/preview-config-page.js');
 const build = require('../../scripts/build-config-page.js');
+const { installFakeStorage } = require('../helpers/clay-harness.js');
 
 test('dev preview page injects the preview palette into userData', () => {
   const html = preview.run({ platform: 'basalt' });
@@ -100,11 +101,13 @@ test('the preview hands the page the build\'s profile, the app\'s presets, and P
   process.env.PREVIEW_BUILD_PROFILE = 'dev';
   assert.equal(preview.envFor('emery').buildProfile, 'dev');
   delete process.env.PREVIEW_PRESETS;
-  const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
-  assert.deepEqual(preview.previewPresets(), { presets: appPresets.startList(),
-    appPresets: appPresets.forRestore(appPresets.startList()) }, 'by default what a new install gets: the app\'s presets');
+  // What the phone hands over (saved-presets-store.js forPage), with nothing stored: a new install's.
+  installFakeStorage();
+  t.after(() => { delete global.localStorage; });
+  const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
+  assert.deepEqual(preview.previewPresets(), store.forPage(), 'by default what a new install gets: the app\'s presets');
   process.env.PREVIEW_PRESETS = '1';
-  assert.deepEqual(preview.previewPresets().appPresets, appPresets.all(), 'with them for Restore');
+  assert.deepEqual(preview.previewPresets().appPresets, store.forPage().appPresets, 'with them for Restore');
   const html = preview.run({ platform: 'emery', cfg: { onboardingDone: true } });
   assert.ok(html.indexOf("presets:[{id:'',name:'Rain focus'") !== -1, 'the presets ride userData, cleaned as the phone '
     + 'hands them over');

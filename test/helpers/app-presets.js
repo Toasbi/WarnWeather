@@ -6,6 +6,7 @@
 'use strict';
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
 const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
+const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
 
 /**
  * One of the app's presets as the module holds one: an id and the text Copy gives. An emery
@@ -32,9 +33,7 @@ function standIn(t, entries) {
 
 /**
  * What the phone hands the settings page for its presets (settings/adapter/saved-presets-store.js
- * forPage), with entries standing in for the app's presets: the stored list, cleaned, or with none
- * stored the app's presets (app-presets.js startList); and the app's presets for Restore
- * (app-presets.js forRestore).
+ * pageData), with entries standing in for the app's presets.
  * @param {Array<{id: string, text: string}>} entries The app's presets.
  * @param {?Array<Object>} stored The stored list, null for none.
  * @returns {{presets: Array<Object>, appPresets: Array<Object>}} userData.presets and userData.appPresets.
@@ -43,8 +42,7 @@ function handOver(entries, stored) {
   const keep = appPresets.ENTRIES;
   appPresets.ENTRIES = entries;
   try {
-    const list = Array.isArray(stored) ? presets.cleanList(stored) : appPresets.startList();
-    return { presets: list, appPresets: appPresets.forRestore(list) };
+    return store.pageData(stored);
   } finally {
     appPresets.ENTRIES = keep;
   }

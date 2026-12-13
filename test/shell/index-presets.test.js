@@ -45,8 +45,7 @@ test('with no presets stored, the page gets the app\'s presets; an emptied list 
   h.ready();
   const fresh = JSON.parse(JSON.stringify(openSettings(h).INJECTED_USERDATA));
   assert.deepEqual(fresh.presets, appPresets.startList(), 'the list starts with the app\'s presets');
-  assert.deepEqual(fresh.appPresets, appPresets.all().map((p) => ({ id: p.id, name: p.name })),
-    'Restore\'s: each by its id and name, as the list holds it');
+  assert.deepEqual(fresh.appPresets, appPresets.all(), 'Restore\'s: each whole');
   h.saveSettings({ theme: 'light', presets: [] });
   const emptied = JSON.parse(JSON.stringify(openSettings(h).INJECTED_USERDATA));
   assert.deepEqual(emptied.presets, [], 'emptied: the app\'s presets don\'t come back by themselves');
