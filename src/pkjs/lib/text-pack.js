@@ -227,9 +227,10 @@
      */
     function pack(text) {
         var size = text.length, w = writer();
-        var mask = (1 << HASH_BITS) - 1, head = [], prev = [], hashed = 0;
+        // Each hash's last place, and each place's one before it with the same hash: a hash with no
+        // place yet reads undefined, which ends a chain as a place before 0 would (find: q >= 0).
+        var mask = (1 << HASH_BITS) - 1, head = new Array(mask + 1), prev = [], hashed = 0;
         var i = 0, rep = 0, rl, found, next = null, c;
-        for (c = 0; c <= mask; c++) { head.push(-1); }
 
         /** @param {number} p A place with two more characters after it. @returns {number} Its hash. */
         function hashAt(p) {
