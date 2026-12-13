@@ -93,12 +93,19 @@
         + '.pr-cap{display:block;margin-top:5px;font:700 10.5px/1.3 Inter,-apple-system,system-ui,sans-serif;color:var(--muted)}'
         + '.pr-line{margin-top:8px}'
         + '.pr-acts{display:flex;align-items:center;margin-top:6px}'
-        + '.pr-chips{display:flex;flex-wrap:wrap;align-items:center;flex:1 1 auto;min-width:0}'
-        + '.pr-chips>*{margin:2px 6px 2px 0}'
-        + '.pr-acts .ui-x{margin-right:-10px}'
-        // New preset and Import preset keep to one line: the count goes under them where they leave no room.
+        // Buttons side by side are 8px apart, as everywhere on the page (the switcher's above, the
+        // forms' below): the chips 4px round each, a wrapped one 8px under the one above, the box
+        // taking those 4px back at its edges, and keeping 8px before what follows it.
+        + '.pr-chips{display:flex;flex-wrap:wrap;align-items:center;flex:1 1 auto;min-width:0;margin:-4px 4px -4px -4px}'
+        + '.pr-chips>*{margin:4px}'
+        // The pencil and the × are lines with no box to see: their drawings 8px apart, the ×'s at the
+        // row's edge, where the count's text ends; each one's tap area on its outer side.
+        + '.pr-acts .ui-pen{margin-left:0;justify-content:flex-end}'
+        + '.pr-acts .ui-x{width:32px;margin-right:-15px;padding:0 0 0 1px;justify-content:flex-start}'
+        // New preset and Import preset keep to one line, with 2px of room over and under them: the count
+        // goes under them where they leave no room.
         + '.pr-adds{display:flex;flex-wrap:wrap;align-items:center;padding:12px 16px}'
-        + '.pr-adds .pr-chips{flex:0 1 auto}'
+        + '.pr-adds .pr-chips{flex:0 1 auto;margin-top:-2px;margin-bottom:-2px}'
         + '.pr-count{flex:none;margin-left:auto;padding-left:10px}'
         + '.pr-copy{margin-top:10px;display:grid;gap:8px}'
         + '.pr-box{box-sizing:border-box;width:100%;min-height:96px;padding:8px 10px;border:1px solid var(--line-strong);'

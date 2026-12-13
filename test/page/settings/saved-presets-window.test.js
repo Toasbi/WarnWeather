@@ -4,26 +4,129 @@
 // in their order, the one on first and marked On, each row's pictures (drawn as the screen editor
 // draws them, the first rows at once and a row a frame after, kept for the settings they were drawn
 // over), its top (New preset, Import preset and how many there are), and Copy, Delete and Import in
-// it; and the presets' one stylesheet. The taps' rules and the list are
+// it; and the presets' one stylesheet, its buttons 8 px apart. The taps' rules and the list are
 // test/page/settings/saved-presets-page.test.js's, which preset is on saved-presets-on.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
+const kit = require('../../../src/pkjs/config-ui/lib/ui.js');
+const { rulesAt, declOf } = require('../../helpers/css-rules.js');
 const { TEST_APP_PRESET } = require('../../helpers/app-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 const { SAVED, page, type, switcher, openWindow, rows, namesIn } = require('../../helpers/presets-page.js');
 
-test('the presets put their styles in the document\'s head once, as every page module does (ui.js style)', (t) => {
+/**
+ * The real page with a document's head that keeps what the presets put in it (ui.js style).
+ * @param {Object} t The test.
+ * @returns {{h: Object, added: Array<Object>}} The harness, and the elements put in the head.
+ */
+function withHead(t) {
   const added = [];
   const h = page(t, { beforeBoot: (w) => {
     const own = w.document.getElementById;
     w.document.head = { appendChild: (el) => { added.push(el); } };
     w.document.getElementById = (id) => (id === 'pr-style' ? added.find((el) => el.id === id) || null : own(id));
   } });
+  return { h, added };
+}
+
+test('the presets put their styles in the document\'s head once, as every page module does (ui.js style)', (t) => {
+  const { h, added } = withHead(t);
   h.tapAction('presetNext');
   openWindow(h);
   assert.deepEqual(added.map((el) => el.id), ['pr-style'], 'the switcher\'s and the window\'s, once');
   assert.match(added[0].textContent, /^\.prs\{/);
+});
+
+/**
+ * The presets' one stylesheet, as the page puts it in the document's head.
+ * @param {Object} t The test.
+ * @returns {string}
+ */
+function presetsCss(t) {
+  const { h, added } = withHead(t);
+  openWindow(h);
+  return added.find((el) => el.id === 'pr-style').textContent;
+}
+
+/**
+ * A rule's margin, side by side: its shorthand, then the sides it sets on their own.
+ * @param {Array<Object>} rules css-rules.js rulesAt's. @param {string} sel The rule's selector.
+ * @returns {{top: number, right: number, bottom: number, left: number}} In px.
+ */
+function marginOf(rules, sel) {
+  const [top, right = top, bottom = top, left = right] = (declOf(rules, sel, 'margin') || '0').split(/\s+/).map(parseFloat);
+  const out = { top, right, bottom, left };
+  Object.keys(out).forEach((side) => {
+    const own = declOf(rules, sel, 'margin-' + side);
+    if (own !== null) { out[side] = parseFloat(own); }
+  });
+  return out;
+}
+
+/**
+ * Where a line icon's ink is in its 24-unit box (ui.js ICONS): its path's points (M, L, l, h, v and
+ * z, as the icons draw), and half its 2-unit stroke beyond them (round caps and joins).
+ * @param {string} name The icon.
+ * @returns {{left: number, right: number}} How far in from each side, in units.
+ */
+function inkOf(name) {
+  const d = /<path d="([^"]+)"/.exec(kit.icon(name))[1];
+  let x = 0, y = 0, start = [0, 0], min = Infinity, max = -Infinity;
+  for (const [, cmd, args] of d.matchAll(/([MLlhvz])([^MLlhvz]*)/g)) {
+    const n = (args.match(/-?[\d.]+/g) || []).map(Number);
+    if (cmd === 'M' || cmd === 'L') { [x, y] = n; }
+    if (cmd === 'l') { x += n[0]; y += n[1]; }
+    if (cmd === 'h') { x += n[0]; }
+    if (cmd === 'v') { y += n[0]; }
+    if (cmd === 'z') { [x, y] = start; }
+    if (cmd === 'M') { start = [x, y]; }
+    min = Math.min(min, x);
+    max = Math.max(max, x);
+  }
+  return { left: min - 1, right: 24 - (max + 1) };
+}
+
+test('the presets\' buttons are 8 px apart, as the page\'s others are; the pencil\'s and the ×\'s drawings too, the × at the row\'s edge', (t) => {
+  // The owner, 13 Dec: "Spacing between buttons is not equal for the presets." 8 px is the page's
+  // (warnings-panel.js .warn-acts, ui.js .txt-act, the presets' own forms).
+  const own = rulesAt(presetsCss(t), 390);
+  const shell = rulesAt(/<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(__dirname,
+    '../../../src/pkjs/config-ui/lib/shell.html'), 'utf8'))[1], 390);
+  const FOUR = { top: 4, right: 4, bottom: 4, left: 4 };
+  // The switcher's New preset and All presets, and the window's chips (New preset and Import preset,
+  // a row's Apply and Copy): 4 px round each, so 8 px apart on a line and from a line to the one it
+  // wraps to.
+  assert.deepEqual(marginOf(own, '.prs-acts>*'), FOUR, 'the switcher\'s');
+  assert.deepEqual(marginOf(own, '.pr-chips>*'), FOUR, 'the window\'s');
+  const chips = marginOf(own, '.pr-chips');
+  assert.equal(chips.left + 4, 0, 'the first chip at the row\'s edge');
+  assert.equal(chips.right + 4, 8, 'the last 8 px from what follows it');
+  assert.equal(marginOf(own, '.pr-acts .ui-pen').left, 0, 'the pencil adds nothing to them');
+  // The forms' buttons, side by side or under each other, and the Copy box's.
+  ['.pr-name>*+*', '.pr-btns>*+*'].forEach((sel) => assert.equal(declOf(own, sel, 'margin-left'), '8px', sel));
+  ['.pr-form', '.pr-copy'].forEach((sel) => assert.equal(declOf(own, sel, 'gap'), '8px', sel));
+  // The pencil and the × are lines with no box to see: their drawings 8 px apart, the pencil's at
+  // its box's right and the ×'s past its left padding, the boxes side by side.
+  const pen = inkOf('pen'), x = inkOf('x');
+  const penSvg = parseFloat(declOf(shell, '.ui-pen .ui-ic', 'width'));
+  const xSvg = parseFloat(declOf(shell, '.ui-x .ui-ic', 'width'));
+  assert.equal(declOf(own, '.pr-acts .ui-pen', 'justify-content'), 'flex-end');
+  assert.equal(declOf(shell, '.ui-pen', 'padding'), '0');
+  assert.equal(declOf(own, '.pr-acts .ui-x', 'justify-content'), 'flex-start');
+  const xPad = marginOf([{ sel: ['p'], decls: { margin: declOf(own, '.pr-acts .ui-x', 'padding') } }], 'p');
+  const gap = pen.right / 24 * penSvg + xPad.left + x.left / 24 * xSvg;
+  assert.ok(Math.abs(gap - 8) < 0.5, 'the drawings ' + gap.toFixed(2) + ' px apart');
+  // The ×'s drawing ends at the row's edge, where the count's text ends over the rows.
+  const xWidth = parseFloat(declOf(own, '.pr-acts .ui-x', 'width'));
+  const xRight = -marginOf(own, '.pr-acts .ui-x').right;
+  const inkEnd = xRight - xWidth + xPad.left + xSvg - x.right / 24 * xSvg;
+  assert.ok(Math.abs(inkEnd) < 0.5, 'the ×\'s drawing ' + inkEnd.toFixed(2) + ' px from the row\'s edge');
+  assert.equal(declOf(own, '.pr-row', 'padding'), declOf(own, '.pr-adds', 'padding'), 'the count\'s edge is the rows\'');
+  // Each keeps a tap area of its own, no smaller than the pencil's.
+  assert.ok(xWidth >= parseFloat(declOf(shell, '.ui-pen', 'width')), 'the ×: ' + xWidth + ' px wide');
 });
 
 test('the window lists the preset on first, marked On, then the rest in the list\'s order', (t) => {
