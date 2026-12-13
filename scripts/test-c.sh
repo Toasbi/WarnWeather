@@ -486,8 +486,9 @@ build/host/chart_flip_test
 # describes against a floating point one, never past a peak or a trough, within R px and half of
 # each piece, over every pitch the watch draws; then the settings page's path
 # (src/pkjs/forecast-graphs/domain/chart-curve.js) against the rows the header's walk draws, over
-# test/c/chart_corner_dump.c (scripts/check-chart-corner-lockstep.js).
-cc $CFLAGS test/c/chart_corner_test.c -lm -o build/host/chart_corner_test
+# test/c/chart_corner_dump.c (scripts/check-chart-corner-lockstep.js). The corner suite is built
+# with -O2: its floating point corners, 2.6 million columns, take a second unoptimised.
+cc $CFLAGS -O2 test/c/chart_corner_test.c -lm -o build/host/chart_corner_test
 build/host/chart_corner_test
 cc $CFLAGS test/c/chart_corner_dump.c -o build/host/chart_corner_dump
 build/host/chart_corner_dump > build/host/chart_corner.txt

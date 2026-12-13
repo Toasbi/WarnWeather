@@ -463,25 +463,33 @@ static void test_contour_hatch(void) {
 _Static_assert(CHART_CORNER_R == 3, "the curved pictures are drawn for CHART_CORNER_R 3");
 static const int16_t AREA_VALUES[] = { 20, 80, 80, 90 };
 
+// The picture of a fill under the curve through v[0 .. n), its last `tail` points joined straight
+// and no corner past its ends: columns x0 to x1 in `ink`, each from the walk's row down to the
+// zero row 11, over a canvas of UNDER. `rows` holds it, row by row, and `want` points at them.
+static void fill_picture(char rows[CANVAS_H][CANVAS_W + 1], const char *want[CANVAS_H],
+                         const GPoint *v, int n, int tail, int x0, int x1, char ink) {
+    for (int y = 0; y < CANVAS_H; ++y) {
+        memset(rows[y], '.', CANVAS_W);
+        rows[y][CANVAS_W] = '\0';
+        want[y] = rows[y];
+    }
+    for (int x = x0; x <= x1; ++x) {
+        const int top = chart_corner_row(v, n, tail, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x);
+        for (int y = top; y < 11; ++y) { rows[y][x] = ink; }
+    }
+}
+
 static void test_curved_area(void) {
     GPoint pts[6];
     ChartLayer l = (ChartLayer){ CHART_LAYER_AREA, .area = {
         .values = AREA_VALUES, .points = pts, .count = 4, .lo = 0, .hi = 100,
         .fill_color = { .argb = TIER1 } } };
     draw(THEME_DARK, &l);
+    // Its tail, from (19, 2) to the closing vertex (25, 11): straight, no corner at its ends.
     const GPoint v[] = { GPoint(1, 9), GPoint(7, 3), GPoint(13, 3), GPoint(19, 2), GPoint(25, 11) };
     char rows[CANVAS_H][CANVAS_W + 1];
     const char *want[CANVAS_H];
-    for (int y = 0; y < CANVAS_H; ++y) {
-        memset(rows[y], '.', CANVAS_W);
-        rows[y][CANVAS_W] = '\0';
-        want[y] = rows[y];
-    }
-    for (int x = 1; x <= 25; ++x) {
-        // Its tail, from (19, 2) to the closing vertex (25, 11): straight, no corner at its ends.
-        const int top = chart_corner_row(v, 5, 1, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x);
-        for (int y = top; y < 11; ++y) { rows[y][x] = '1'; }
-    }
+    fill_picture(rows, want, v, 5, 1, 1, 25, '1');
     expect_picture("a curved area", want);
     // Its corner cuts inside its vertex: the steep rise into the plateau rounds the plateau's
     // first vertex (7, 3) down to row 4, and the plateau's row 3 starts a column on, at x 8.
@@ -513,16 +521,7 @@ static void test_contour_tail(void) {
     draw(THEME_DARK, &l);
     char rows[CANVAS_H][CANVAS_W + 1];
     const char *want[CANVAS_H];
-    for (int y = 0; y < CANVAS_H; ++y) {
-        memset(rows[y], '.', CANVAS_W);
-        rows[y][CANVAS_W] = '\0';
-        want[y] = rows[y];
-    }
-    for (int x = 11; x <= 14; ++x) {
-        const int top = chart_corner_row(s_contour, 4, 1, CHART_CURVE_NO_END,
-                                         CHART_CURVE_NO_END, x);
-        for (int y = top; y < 11; ++y) { rows[y][x] = 'u'; }
-    }
+    fill_picture(rows, want, s_contour, 4, 1, 11, 14, 'u');
     expect_picture("a contour's closing points", want);
     if (rows[4][13] != 'u' || rows[3][13] != '.') {
         printf("FAIL a contour's closing points: the vertex before them takes a corner\n");

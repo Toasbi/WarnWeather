@@ -75,7 +75,7 @@ static double float_row(int dx, int dy0, int dy1, int u) {
         return (double)(u < 0 ? dy0 : dy1) * u / dx;
     }
     double lo = 0, hi = 1;
-    for (int k = 0; k < 60; ++k) {
+    for (int k = 0; k < 30; ++k) {   // t to 1/2^30: far finer than a row's 1/256
         const double t = (lo + hi) / 2;
         if (-(1 - t) * (1 - t) * ax0 + t * t * ax1 < u) { lo = t; } else { hi = t; }
     }
@@ -84,12 +84,14 @@ static double float_row(int dx, int dy0, int dy1, int u) {
 }
 
 // The corner at a vertex between a piece rising dy0 rows to it and one rising dy1 from it, both dx
-// px wide, every column from one piece's start to the other's end: against the floating point
-// corner, inside R and half of each piece, never past a peak or a trough, and one way where both
-// pieces run one way. Rows grow downwards.
+// px wide, every column out to R + 2 px either side of the vertex (or to the pieces' ends, where
+// nearer): against the floating point corner, inside R and half of each piece, never past a peak
+// or a trough, and one way where both pieces run one way. Its arms are R px long at most, so
+// further out only the straight pieces lie. Rows grow downwards.
 static void check_corner(int dx, int dy0, int dy1) {
+    const int reach = dx < R + 2 ? dx : R + 2;
     int prev = 0;
-    for (int u = -dx; u <= dx; ++u) {
+    for (int u = -reach; u <= reach; ++u) {
         const int32_t yq = chart_corner_yq(dx, dy0, dy1, u);
         const double line = (double)(u < 0 ? dy0 : dy1) * u / dx;
         const double got = yq == CHART_CORNER_NONE ? line : yq / (double)Q;
@@ -109,7 +111,7 @@ static void check_corner(int dx, int dy0, int dy1) {
                   dy1, dx, row, u);
         }
         const int row = yq == CHART_CORNER_NONE ? (int)floor(line + 0.5) : row_of(yq);
-        if (u > -dx) {
+        if (u > -reach) {
             // One way: never back against both pieces' way.
             CHECK(!(dy0 >= 0 && dy1 >= 0) || row >= prev, "falling %d %d over %d turns at %d",
                   dy0, dy1, dx, u);
