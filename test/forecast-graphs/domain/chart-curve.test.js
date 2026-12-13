@@ -134,9 +134,9 @@ test('a run that starts or ends on a vertex with neighbours does so on its corne
 
 test('linePaths: a path per run through its own vertices, beside a missing reading no corner', () => {
   // A floating line (pressure, feels-like, dew point: the watch's GAP lines) with a missing hour at
-  // slot 2: two runs, each through its own vertices alone (chart_runs.h chart_sample_missing). The
-  // first ends on its last vertex and the second starts on its first, where corners towards the
-  // missing hour's point would bend them.
+  // slot 2: two runs, each through its own vertices alone (a GAP run breaks only at an absent
+  // sample, chart_runs.h chart_sample_absent, no vertex). The first ends on its last vertex and
+  // the second starts on its first, where corners towards the missing hour's point would bend them.
   const pts = vertices([4, 2, 10, 3, 5, 8], 6);
   const absent = [false, false, true, false, false, false];
   const parts = curve.linePaths(pts, absent, false, 3);

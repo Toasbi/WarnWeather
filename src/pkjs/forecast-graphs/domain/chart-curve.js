@@ -146,8 +146,8 @@
      * lineRuns through its vertices, and a lone reading's point, which the picture marks with a
      * square the line's width. A joining line's run reads the zero past each of its ends for that
      * end's corner, as the fill under the line does; past any other line's run lies a missing
-     * reading (chart_runs.h chart_sample_missing), no vertex, and that end takes no corner
-     * (chart_corner.h THE NEIGHBOURS).
+     * reading (an absent sample, chart_runs.h chart_sample_absent), no vertex, and that end takes
+     * no corner (chart_corner.h THE NEIGHBOURS).
      * @param {Array.<?Array.<number>>} pts [x, y] per sample, left to right: a joining line's zero
      *     on the zero row; a missing reading's is never read.
      * @param {Array.<boolean>} absent Per sample: draws nothing on its own.

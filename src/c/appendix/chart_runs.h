@@ -33,15 +33,6 @@ static inline bool chart_sample_absent(int16_t v, int lo, int zero_absent) {
     return v == CHART_ABSENT || (zero_absent && v <= lo);
 }
 
-// A missing reading: no sample at all, so no vertex past a run's end that gives the end its
-// corner (chart.c, chart_corner.h THE NEIGHBOURS). The CHART_ABSENT sentinel on any line, and a
-// GAP line's floor (a floating line's byte 0). A JOIN line's zero is a reading of zero, which
-// the line comes down to, and a DATA line's floor is data. One comparison: the sentinel is the
-// least int16_t, at or below any floor.
-static inline bool chart_sample_missing(int16_t v, int lo, int zero_absent) {
-    return v <= (zero_absent == CHART_ZERO_GAP ? lo : CHART_ABSENT);
-}
-
 // Whether the polyline draws the segment from sample k to k + 1: between two readings
 // always; on a JOIN line also between a reading and a zero, so the line comes down to
 // the zero row next to a reading instead of starting or ending in mid-air. Two zeros

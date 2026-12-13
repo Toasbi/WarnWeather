@@ -594,9 +594,9 @@ static void test_curved_lines(void) {
         s_failures++;
     }
     // A GAP line (pressure) with a missing reading: two vertices, a gap, a lone reading (its small
-    // square, no stroke). A missing reading is no vertex (chart_runs.h chart_sample_missing): the
-    // run before it takes no corner there and ends on its last vertex's own row, at (7, 5), where
-    // a corner towards the zero row would end it a row under, on row 6.
+    // square, no stroke). A missing reading is no vertex (a GAP line's absent sample, chart_runs.h
+    // chart_sample_absent): the run before it takes no corner there and ends on its last vertex's
+    // own row, at (7, 5), where a corner towards the zero row would end it a row under, on row 6.
     static const int16_t GAP[] = { 50, 60, 0, 40 };
     draw_line(GAP, 4, CHART_ZERO_GAP);
     const GPoint gap[] = { GPoint(1, 6), GPoint(7, 5) };
@@ -629,6 +629,17 @@ static void test_curved_lines(void) {
     if (s_strokes < 1 || s_strokes > MAX_STROKES
             || !same_point(s_stroke_to[s_strokes - 1], GPoint(7, 10))) {
         printf("FAIL a JOIN run before a dry spell: the zero past it gives its end no corner\n");
+        s_failures++;
+    }
+    // And the zero before a run after a dry spell gives its start its corner: a dry spell, then a
+    // zero and 80: the run starts on its zero's (13, 11) corner, a row over it, at (13, 10).
+    static const int16_t JOIN_AFTER_SPELL[] = { 0, 0, 0, 80 };
+    draw_line(JOIN_AFTER_SPELL, 4, CHART_ZERO_JOIN);
+    const GPoint after_spell[] = { GPoint(7, 11), GPoint(13, 11), GPoint(19, 3) };
+    expect_strokes("a JOIN run after a dry spell", after_spell, 3, CHART_CURVE_NO_END,
+                   CHART_CURVE_NO_END, 13, 19);
+    if (s_strokes < 1 || !same_point(s_stroke_from[0], GPoint(13, 10))) {
+        printf("FAIL a JOIN run after a dry spell: the zero before it gives its start no corner\n");
         s_failures++;
     }
     // A sentinel (CHART_ABSENT: the HR line's hour without a reading, or off its scale) is no

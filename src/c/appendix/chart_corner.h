@@ -27,12 +27,14 @@
 //
 // THE NEIGHBOURS. Every vertex of a layer takes its corner from the vertices beside it, as the
 // area under a line reads its samples: a JOIN line's zero on the zero row too, so a line rides the
-// fill under it down to its zeros. A run's breaks only stop the stroke (chart_runs.h). A missing
-// reading (chart_runs.h chart_sample_missing: the CHART_ABSENT sentinel, the HR line's hour
-// without a reading or off its scale, and a floating line's byte 0) is no vertex, and no fill
-// runs under it: the end of a run beside one takes no corner there. A layer's first and last
-// vertices take none, but where a layer is drawn in two parts (emery: a days graph's past and
-// present temperature, forecast_layer.c) each takes its end's corner from the sample past it
+// fill under it down to its zeros. A missing reading (any other line's absent sample, chart_runs.h
+// chart_sample_absent: the CHART_ABSENT sentinel, the HR line's hour without a reading or off its
+// scale, and a floating line's byte 0) is no vertex, and no fill runs under it. So the line's kind
+// answers at the end of a run (chart_runs.h chart_next_run, chart.c): a JOIN run breaks only at a
+// zero after a zero, which gives that end its corner, the break only stopping the stroke; any
+// other run only at a missing reading, so that end takes none. A layer's first and last vertices
+// take none, but where a layer is drawn in two parts (emery: a days graph's past and present
+// temperature, forecast_layer.c) each takes its end's corner from the sample past it
 // (CHART_CURVE_BEFORE / CHART_CURVE_AFTER), so the two parts meet on one corner.
 //
 // THE NUMBERS. A piece's length is an integer square root, in 1/16 px; the arms along x in
