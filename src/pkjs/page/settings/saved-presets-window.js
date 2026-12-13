@@ -147,10 +147,9 @@
      * The windows of one page, over its state (saved-presets-page.js).
      * @param {Object} page What the windows read of the page: its state (ui: saved-presets-page.js
      *   UI), its on check (onCheck: saved-presets-on.js create's) and the state of the settings now
-     *   (stateOf), the list (listOf), Discover presets' sections (sections) and whether the list
-     *   holds one of theirs (inMine), whether New preset has room (roomNow), a preset's text as Copy
-     *   gave it (textOf), the parts the Presets card and the windows share (errorHtml, nameForm) and
-     *   the words they share (FULL_FOOT, ROOM_FOOT).
+     *   (stateOf), the list (listOf), Discover presets' sections (sections), whether New preset has
+     *   room (roomNow), a preset's text as Copy gave it (textOf), the parts the Presets card and the
+     *   windows share (errorHtml, nameForm) and the words they share (FULL_FOOT, ROOM_FOOT).
      * @returns {{myHtml: function(Object, Object, Object): string,
      *   discoverHtml: function(Object, Object, Object): string}}
      */
@@ -498,8 +497,8 @@
             var out = page.sections().map(function (sec) {
                 var rows = sec.presets.map(function (preset, i) {
                     var arg = sec.id + '/' + i;
-                    var row = discoverRowHtml(preset, arg, onCheck().onFlag(cx.st, preset), page.inMine(list, preset),
-                        rowPictures(preset, d, cx));
+                    var row = discoverRowHtml(preset, arg, onCheck().onFlag(cx.st, preset),
+                        presets.holdsCopy(list, preset), rowPictures(preset, d, cx));
                     d += 1;
                     return row;
                 });

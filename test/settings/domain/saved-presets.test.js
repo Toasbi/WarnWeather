@@ -315,6 +315,13 @@ test('one id per watch: the same id saved on another watch is that watch\'s copy
     copy('emery', 'Time 2 again'), copy('', 'Unknown again')]).map((p) => [p.name, p.id]),
   [['Time', 'hours-24'], ['Time 2', 'hours-24'], ['Unknown', 'hours-24'], ['Time 2 again', ''], ['Unknown again', '']],
   'a later one on the same watch is the user\'s own');
+  // What Discover presets asks to say one is in My presets: the same rule.
+  const list = [copy('emery', 'Time 2'), copy(undefined, 'Unknown')];
+  assert.deepEqual([['emery', true], ['basalt', false], ['', true], [undefined, true]].map(([watch]) =>
+    presets.holdsCopy(list, { id: 'hours-24', watch: watch })), [true, false, true, true],
+  'a copy saved on the watch it was made for, none counting as none');
+  assert.equal(presets.holdsCopy([Object.assign({}, RAIN, { id: '' })], { id: '', watch: 'emery' }), false,
+    'the user\'s own: no copy of it');
 });
 
 test('a free name is the name, or the name with the next number no other preset has', () => {

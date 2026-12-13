@@ -436,12 +436,26 @@
     }
 
     /**
+     * Whether a list holds a copy of one of the app's presets: one with its id, saved on the same
+     * watch (Add to My presets keeps both). The same idea has the same id on every watch
+     * (app-presets.js), so a copy saved on another watch holds that watch's preset, not this one. A
+     * preset with no id is the user's own, and no list holds a copy of it.
+     * @param {Array<{id: string, watch: string}>} list The presets.
+     * @param {{id: string, watch: string}} preset The preset.
+     * @returns {boolean}
+     */
+    function holdsCopy(list, preset) {
+        return Boolean(preset.id) && list.some(function (p) {
+            return p.id === preset.id && (p.watch || '') === (preset.watch || '');
+        });
+    }
+
+    /**
      * A list of presets as every side keeps it, from whatever it was given: each one cleaned
      * (cleanPreset), one without a name named as a new one would be (nextName), at most
-     * MAX_PRESETS of them, in their order. An id the list already holds on the same watch is the
-     * first one's: a later preset with both is the user's own. The same id saved on another watch is
-     * a copy of that watch's app's preset (app-presets.js: the same idea has the same id on every
-     * watch), and keeps it.
+     * MAX_PRESETS of them, in their order. A preset of an id the list already holds on the same watch
+     * (holdsCopy) loses it: the first one's is the copy, a later one the user's own. The same id saved
+     * on another watch is a copy of that watch's app's preset, and keeps it.
      * @param {*} list A list, or anything.
      * @returns {Array<Object>} The presets ([] for none).
      */
@@ -452,9 +466,7 @@
             var preset = cleanPreset(p);
             if (!preset || out.length >= MAX_PRESETS) { return; }
             if (!preset.name) { preset.name = nextName(out); }
-            if (preset.id && out.some(function (q) { return q.id === preset.id && q.watch === preset.watch; })) {
-                preset.id = '';
-            }
+            if (holdsCopy(out, preset)) { preset.id = ''; }
             out.push(preset);
         });
         return out;
@@ -654,6 +666,7 @@
         editFits: editFits,
         nextName: nextName,
         freeName: freeName,
+        holdsCopy: holdsCopy,
         withPreset: withPreset,
         roomFor: roomFor,
         roomBeside: roomBeside,
