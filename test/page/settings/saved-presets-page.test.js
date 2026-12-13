@@ -248,6 +248,19 @@ test('with one stop the arrows have nowhere to go', (t) => {
   assert.match(h.html(), /data-action="presetNext" aria-label="Next preset" disabled/);
 });
 
+test('the presets put their styles in the document\'s head once, as every page module does (ui.js style)', (t) => {
+  const added = [];
+  const h = page(t, { beforeBoot: (w) => {
+    const own = w.document.getElementById;
+    w.document.head = { appendChild: (el) => { added.push(el); } };
+    w.document.getElementById = (id) => (id === 'pr-style' ? added.find((el) => el.id === id) || null : own(id));
+  } });
+  h.tapAction('presetNext');
+  openWindow(h);
+  assert.deepEqual(added.map((el) => el.id), ['pr-style'], 'the switcher\'s and the window\'s, once');
+  assert.match(added[0].textContent, /^\.prs\{/);
+});
+
 test('Your settings stay a stop once an arrow leaves them, and the next look left that is no preset takes their place', (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light', statusTopLeft: 'uv' } });
   h.tapAction('presetNext');

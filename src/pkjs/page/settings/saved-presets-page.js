@@ -848,13 +848,9 @@
         + '.pr-note{padding:12px 16px 0}'
         + '.pr-note .pr-err{margin-top:0}'
         + '.pr-row .txt-act-btn,.prs .txt-act-btn{padding:6px 14px;font-size:13px}';
-    /** Inject the styles once (the webview). @returns {void} */
+    /** Put the styles on the page once (ui.js style). @returns {void} */
     function ensureStyle() {
-        if (typeof document === 'undefined' || !document.getElementById || document.getElementById('pr-style')) { return; }
-        var el = document.createElement('style');
-        el.id = 'pr-style';
-        el.textContent = CSS;
-        document.head.appendChild(el);
+        kit.style('pr-style', CSS);
     }
 
     // ── The taps ───────────────────────────────────────────────────────────
