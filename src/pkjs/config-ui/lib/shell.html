@@ -83,8 +83,10 @@
   .hdr { flex: none; padding: 8px 18px 10px; display: flex; align-items: center; justify-content: space-between; }
   .hdr h1 { font-size: 21px; font-weight: 800; letter-spacing: -.025em; margin: 0; color: #FA4A35; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   /* Room for the warnings icon's count (warnings-panel.js), which reaches past the icon's right
-     edge, before Revert. */
-  .hdr-acts { flex: none; display: flex; align-items: center; margin-left: 8px; }
+     edge, before Revert. The actions sit in a row of a fixed height that holds Save, so the header
+     keeps its height whatever Save's font and whether Revert shows or not, and the page under it
+     stays put: Revert, 38 px tall, draws over the row's edges, inside the header's padding. */
+  .hdr-acts { flex: none; display: flex; align-items: center; height: 35px; margin-left: 8px; }
   /* The title's group with the header icons beside it (news.js, support.js, warnings-panel.js):
      the icons keep their size, and on a screen too narrow for them all the title gives way last,
      with an ellipsis. The narrower screens' rules below keep it whole down to 320 px with Revert
@@ -97,9 +99,7 @@
   .saveBtn { padding: 9px 20px; border: none; border-radius: 11px; background: linear-gradient(135deg, #FA4A35, #D93A24); color: #FFFFFF; font: 700 14px 'Inter', sans-serif; cursor: pointer; box-shadow: 0 4px 14px rgba(250,74,53,0.35); transition: transform .12s, box-shadow .15s, background .15s, color .15s; }
   .saveBtn:active { transform: translateY(1px); box-shadow: 0 2px 8px rgba(250,74,53,0.3); }
   .saveBtn.idle { background: var(--ctl); color: var(--lbl); box-shadow: inset 0 0 0 1px var(--ctl-line); }
-  /* Revert is 38 px tall and Save about 35: Revert gives the difference back in its margins, so the
-     header keeps its height when Revert shows or hides, and the page under it stays put. */
-  .revertBtn { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-top: -2px; margin-bottom: -2px; margin-right: 8px; padding: 0; border: none; border-radius: 11px; background: var(--ctl); color: var(--lbl); box-shadow: inset 0 0 0 1px var(--ctl-line); cursor: pointer; }
+  .revertBtn { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin-right: 8px; padding: 0; border: none; border-radius: 11px; background: var(--ctl); color: var(--lbl); box-shadow: inset 0 0 0 1px var(--ctl-line); cursor: pointer; }
   .revertBtn[hidden] { display: none; }
   .revertBtn svg { width: 17px; height: 17px; }
   .revertBtn:active { transform: translateY(1px); }

@@ -265,7 +265,9 @@ test('the switcher and what is over it keep their height through every stop: one
 
 test('Revert, which shows as the arrows leave the look the page opened on, adds no height to the header', () => {
   // The page under the header moves by what the header grows: Revert beside Save at the arrows'
-  // first step, and gone at their step back, would move the switcher with it.
+  // first step, and gone at their step back, would move the switcher with it. The header's actions
+  // sit in a row of a fixed height that holds Save; Revert, a little taller, draws over its edges
+  // inside the header's padding, with no margins that make up for Save's height.
   const css = shellCss();
   // Save: its padding over and under a line of its 14 px Inter, the page's own font, at Inter's
   // normal line height (its ascender and descender: 1.21 em).
@@ -273,10 +275,14 @@ test('Revert, which shows as the arrows leave the look the page opened on, adds 
   [320, 360, 390, 430].forEach((width) => {
     const rules = rulesAt(css, width);
     const px = (sel, prop) => parseFloat(declOf(rules, sel, prop)) || 0;
-    const revert = px('.revertBtn', 'height') + px('.revertBtn', 'margin-top') + px('.revertBtn', 'margin-bottom');
-    const save = 2 * px('.saveBtn', 'padding') + LINE;
+    const row = px('.hdr-acts', 'height');
+    const [padTop] = declOf(rules, '.hdr', 'padding').split(/\s+/).map(parseFloat);
+    assert.ok(row > 0, width + ' px: the actions\' row has a height of its own');
+    assert.ok(2 * px('.saveBtn', 'padding') + LINE <= row, width + ' px: Save fits it');
     assert.equal(px('.revertBtn', 'height'), 38, width + ' px: Revert keeps its look');
-    assert.ok(revert <= save, width + ' px: Revert takes ' + revert + ' px of the header\'s line, Save ' + save.toFixed(1));
+    assert.deepEqual([declOf(rules, '.revertBtn', 'margin-top'), declOf(rules, '.revertBtn', 'margin-bottom'),
+      declOf(rules, '.revertBtn', 'margin')], [null, null, null], width + ' px: and takes no room over or under it');
+    assert.ok((px('.revertBtn', 'height') - row) / 2 <= padTop, width + ' px: over the row\'s edges, inside the header');
   });
 });
 
