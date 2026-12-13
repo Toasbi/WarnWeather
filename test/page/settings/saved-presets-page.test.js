@@ -16,6 +16,7 @@ const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
+const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
 
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
 const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
@@ -350,6 +351,29 @@ test('a preset the settings are reads on as the page opens; New preset of a look
   h.tapAction('presetCancel');
   assert.equal(h.html().indexOf('data-preset-field="name"'), -1, 'Cancel closes the field');
   assert.ok(h.html().indexOf('data-action="presetsAll"') !== -1);
+});
+
+test('a graph stored before Grid lines joined it keeps them as it draws them in a preset of it, which reads on', async (t) => {
+  // Graph 2 from before Grid lines and Grid line values rode a graph (4ce2ee15): it holds neither,
+  // so it draws the first graph's (graph-styles.js settingsFor), here off their default.
+  const graphs = { names: ['', 'Week'], styles: [null, { secondaryLine: 'feels', forecastHours: '72' }] };
+  const cfg = { provider: 'dwd', layoutPreset: 'custom', viewCount: '2', viewBody1: 'forecast', viewStyle1: '2',
+    gridLines: true, gridValues: 'right', graphStyles: JSON.stringify(graphs) };
+  const grid = (S) => [GS.valuesOf(S, 1).gridLines, GS.valuesOf(S, 1).gridValues];
+  const plain = { name: 'Plain', watch: 'emery', values: {} };
+  const h = page(t, { cfg: cfg, userData: { presets: [plain] } });
+  assert.deepEqual(grid(h.S), [true, 'right'], 'premise: graph 2 draws the first graph\'s');
+  h.tapAction('presetSave', 'switcher');
+  h.tapAction('presetNameOk');
+  h.tapAction('presetPrev');
+  assert.equal(switcher(h).name, 'Plain');
+  h.tapAction('presetNext');
+  assert.equal(switcher(h).name, 'Preset 2');
+  assert.deepEqual(grid(h.S), [true, 'right'], 'Apply draws graph 2 as it drew');
+  // The settings and the list as Save hands them over: the preset reads on as the page opens again.
+  const saved = await h.save();
+  const again = page(t, { cfg: Object.assign({}, saved, { presets: undefined }), userData: { presets: saved.presets } });
+  assert.equal(switcher(again).name, 'Preset 2', 'on');
 });
 
 test('a preset of a new install\'s look reads on as a new install opens, on every watch', (t) => {
