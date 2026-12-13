@@ -1,17 +1,12 @@
 // src/pkjs/forecast-graphs/domain/chart-curve.js — ES5. Every line's rounded corners, the
-// forecast's and the Health graph's heart rate (page/health/preview-health.js): the settings page's
-// mirror of the watch's src/c/appendix/chart_corner.h (its comment states the rules: THE CORNERS,
-// INSIDE THE POINT, THE NEIGHBOURS, THE NUMBERS). Straight pieces from vertex to vertex, and at each
-// vertex a quadratic Bezier with the vertex as its control point, its arms R px back along the piece
-// before and on along the piece after, or half the shorter piece.
-//
-// isqrt, len16 and cornerYq are the header's chart_corner_isqrt, chart_corner_len16 and
-// chart_corner_yq in the watch's own integer arithmetic, and rowAt is chart.c's
-// chart_curve_y_for_x over them: the rows the watch draws. scripts/check-chart-corner-lockstep.js
-// holds cornerYq to the header over test/c/chart_corner_dump.c. path draws the same corners in the
-// preview's own units, without rounding: a straight piece to each corner and an SVG quadratic
-// through it (Q, the vertex its control point), so a picture of the watch turns where the watch
-// turns (test/forecast-graphs/domain/chart-curve.test.js holds the two within a row of each other).
+// forecast's and the Health graph's heart rate (page/health/preview-health.js), as the watch draws
+// them (src/c/appendix/chart_corner.h; its comment states the rules: THE CORNERS, INSIDE THE POINT,
+// THE NEIGHBOURS). Straight pieces from vertex to vertex, and at each vertex a quadratic Bezier with
+// the vertex as its control point, its arms R px back along the piece before and on along the piece
+// after, or half the shorter piece. path draws them in the preview's own units, without rounding: a
+// straight piece to each corner and an SVG quadratic through it (Q, the vertex its control point),
+// so a picture of the watch turns where the watch turns. scripts/check-chart-corner-lockstep.js
+// holds it to the rows the watch draws (test/c/chart_corner_dump.c), within the watch's rounding.
 // Pebble Time and the Classic draw straight lines (no WW_LINE_CURVE: platform.js
 // NO_ROUNDED_CORNER_PLATFORMS), and their pictures draw this file's straight path.
 //
@@ -19,92 +14,6 @@
 // the settings-page webview (window.ChartCurve), which has no require(). A leaf: it reads nothing.
 (function () {
     var R = 3;              // CHART_CORNER_R: the corners' size, px
-    var Q = 256;            // CHART_CORNER_Q: rows, and t
-    var XQ = 4096;          // CHART_CORNER_XQ: the arms along x
-    var NO_END = -32768;    // CHART_CURVE_NO_END: no sample past a line's end
-
-    /**
-     * chart_corner_isqrt: the integer square root of n, rounded down.
-     * @param {number} n A whole number, 0 to 2^32 - 1.
-     * @returns {number}
-     */
-    function isqrt(n) {
-        var root = 0;
-        for (var bit = 1073741824; bit !== 0; bit = Math.floor(bit / 4)) {
-            if (n >= root + bit) {
-                n -= root + bit;
-                root = Math.floor(root / 2) + bit;
-            } else {
-                root = Math.floor(root / 2);
-            }
-        }
-        return root;
-    }
-
-    /**
-     * chart_corner_len16: the length of a piece dx by dy px, in 1/16 px, rounded down.
-     * @param {number} dx Its width, px.
-     * @param {number} dy Its rise, rows.
-     * @returns {number}
-     */
-    function len16(dx, dy) {
-        return isqrt((dx * dx + dy * dy) * 256);
-    }
-
-    /**
-     * chart_corner_yq: the corner at a vertex between a piece that reaches it rising dy0 rows and a
-     * piece that leaves it rising dy1, both dx px wide: column u px from the vertex, its row from
-     * the vertex's in 1/Q rows, or null where the column lies outside the corner (the straight
-     * piece holds it). Each division truncates and each shift is arithmetic, as on the watch.
-     * @param {number} dx The pieces' width, px (a whole number, at least 1).
-     * @param {number} dy0 The piece before's rise, rows (whole).
-     * @param {number} dy1 The piece after's rise, rows (whole).
-     * @param {number} u The column, px from the vertex (whole).
-     * @returns {?number} 1/Q rows, an integer, or null.
-     */
-    function cornerYq(dx, dy0, dy1, u) {
-        var l0 = len16(dx, dy0), l1 = len16(dx, dy1);
-        var r = l0 < l1 ? l0 : l1;
-        if (r > 32 * R) { r = 32 * R; }
-        r >>= 1;
-        var f0 = (r * 65536 / l0) | 0, f1 = (r * 65536 / l1) | 0;
-        var ax0 = (dx * f0) >> 4, ax1 = (dx * f1) >> 4;
-        var x = u * XQ;
-        if (x < -ax0 || x > ax1) { return null; }
-        var w = ax0 + x;
-        var t = (w * Q / (ax0 + isqrt(ax0 * ax0 + (ax1 - ax0) * w))) | 0;
-        var ay0 = (dy0 * f0) >> 8, ay1 = (dy1 * f1) >> 8;
-        return ((((ay1 - ay0) * t + 2 * Q * ay0) * t) >> 16) - ay0;
-    }
-
-    /**
-     * chart.c chart_curve_y_for_x: the row the watch draws at column x through pts[0 .. count):
-     * the corner of the nearer vertex of the piece holding x, else that piece, rounded to the
-     * nearest row. An end vertex of the first count - tail points takes its corner only from the
-     * row before or after a pitch past it (NO_END: none); the tail's points join straight.
-     * @param {Array.<Array.<number>>} pts [x, y] vertices in whole px, one pitch apart.
-     * @param {number} count The vertices read.
-     * @param {number} tail The last ones joined straight (the area's closing vertex).
-     * @param {number} before The row a pitch before the first vertex, or NO_END.
-     * @param {number} after The row a pitch after the last of the first count - tail, or NO_END.
-     * @param {number} x The column (whole).
-     * @returns {number} The row, an integer.
-     */
-    function rowAt(pts, count, tail, before, after, x) {
-        if (count < 2 || x < pts[0][0]) { return pts[0][1]; }
-        if (x > pts[count - 1][0]) { return pts[count - 1][1]; }
-        var i = 0;
-        while (x > pts[i + 1][0]) { i += 1; }
-        var dx = pts[i + 1][0] - pts[i][0];
-        var k = 2 * x <= pts[i][0] + pts[i + 1][0] ? i : i + 1;
-        var vy = pts[k][1], u = x - pts[k][0];
-        var yPrev = k > 0 ? pts[k - 1][1] : before;
-        var yNext = k + 1 < count - tail ? pts[k + 1][1] : after;
-        var yq = null;
-        if (yPrev !== NO_END && yNext !== NO_END) { yq = cornerYq(dx, vy - yPrev, yNext - vy, u); }
-        if (yq === null) { yq = ((pts[i + 1][1] - pts[i][1]) * Q * u / dx) | 0; }
-        return (vy * Q + yq + Q / 2) >> 8;
-    }
 
     /**
      * The corner at vertex k of pts in the preview's units, or null at an end of pts (THE
@@ -192,14 +101,6 @@
 
     var api = {
         R: R,
-        Q: Q,
-        XQ: XQ,
-        NO_END: NO_END,
-        isqrt: isqrt,
-        len16: len16,
-        cornerYq: cornerYq,
-        rowAt: rowAt,
-        corner: corner,
         path: path
     };
 

@@ -1,6 +1,6 @@
-// Host-side pin of the forecast lines' rounded corners (chart_corner.h), in the watch's fixed
-// point. chart.c draws them column by column (SDK-bound; its walk over the pieces is pinned by
-// test/c/chart_raster_test.c), so the corners' own promises are pinned here:
+// Host-side pin of every line's rounded corners (chart_corner.h), in the watch's fixed point. The
+// walk that draws them column by column (chart_corner_row) is pinned through chart.c by
+// test/c/chart_raster_test.c, so the corners' own promises are pinned here:
 //   - the integer square root is the true one, rounded down;
 //   - a corner is the quadratic Bezier its rule describes: every column on it lies within a
 //     twelfth of a row of the same corner worked out in floating point (arms of r = R or half the

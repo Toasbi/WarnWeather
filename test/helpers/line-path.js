@@ -47,36 +47,49 @@ function lineVertices(d) {
 }
 
 /**
- * The path's y at column x: on a straight piece its line, on a corner the quadratic's point over
- * x (its x rises with t, so one t); null where the path doesn't reach x.
+ * The path's y at each column, as a function of the column: on a straight piece its line, on a
+ * corner the quadratic's point over x (its x rises with t, so one t); null where the path doesn't
+ * reach x. It reads the path once, for a caller that asks at many columns.
+ * @param {string} d SVG path data.
+ * @returns {function(number): ?number}
+ */
+function pathYs(d) {
+  const cmds = commands(d);
+  return (x) => {
+    let at = null;
+    for (const c of cmds) {
+      if (c.op === 'Z') { break; }
+      if (c.op === 'M') { at = c.pts[0]; continue; }
+      const end = c.pts[c.pts.length - 1];
+      if (x >= at[0] && x <= end[0]) {
+        if (c.op === 'L') {
+          return end[0] === at[0] ? end[1] : at[1] + (end[1] - at[1]) * (x - at[0]) / (end[0] - at[0]);
+        }
+        const ctl = c.pts[0];
+        // x(t) = (1 - t)^2 x0 + 2 (1 - t) t cx + t^2 x1, solved for t by bisection.
+        const bx = (t) => (1 - t) * (1 - t) * at[0] + 2 * (1 - t) * t * ctl[0] + t * t * end[0];
+        let lo = 0, hi = 1;
+        for (let k = 0; k < 60; k++) {
+          const mid = (lo + hi) / 2;
+          if (bx(mid) < x) { lo = mid; } else { hi = mid; }
+        }
+        const t = (lo + hi) / 2;
+        return (1 - t) * (1 - t) * at[1] + 2 * (1 - t) * t * ctl[1] + t * t * end[1];
+      }
+      at = end;
+    }
+    return null;
+  };
+}
+
+/**
+ * The path's y at column x (pathYs).
  * @param {string} d SVG path data.
  * @param {number} x The column.
  * @returns {?number}
  */
 function pathY(d, x) {
-  let at = null;
-  for (const c of commands(d)) {
-    if (c.op === 'Z') { break; }
-    if (c.op === 'M') { at = c.pts[0]; continue; }
-    const end = c.pts[c.pts.length - 1];
-    if (x >= at[0] && x <= end[0]) {
-      if (c.op === 'L') {
-        return end[0] === at[0] ? end[1] : at[1] + (end[1] - at[1]) * (x - at[0]) / (end[0] - at[0]);
-      }
-      const ctl = c.pts[0];
-      // x(t) = (1 - t)^2 x0 + 2 (1 - t) t cx + t^2 x1, solved for t by bisection.
-      const bx = (t) => (1 - t) * (1 - t) * at[0] + 2 * (1 - t) * t * ctl[0] + t * t * end[0];
-      let lo = 0, hi = 1;
-      for (let k = 0; k < 60; k++) {
-        const mid = (lo + hi) / 2;
-        if (bx(mid) < x) { lo = mid; } else { hi = mid; }
-      }
-      const t = (lo + hi) / 2;
-      return (1 - t) * (1 - t) * at[1] + 2 * (1 - t) * t * ctl[1] + t * t * end[1];
-    }
-    at = end;
-  }
-  return null;
+  return pathYs(d)(x);
 }
 
-module.exports = { commands, lineVertices, pathY };
+module.exports = { commands, lineVertices, pathY, pathYs };

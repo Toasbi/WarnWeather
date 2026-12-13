@@ -1,11 +1,13 @@
 #pragma once
 // Every line's rounded corners, the forecast's and the Health graph's heart rate (WW_LINE_CURVE:
-// Pebble 2, Pebble 2 Duo and Pebble Time 2; wscript) — pure, SDK-free, so the host suite pins them
-// (test/c/chart_corner_test.c; the chart_runs.h / chart_flip.h pattern), and the settings page's
-// pictures draw the same corners (src/pkjs/forecast-graphs/domain/chart-curve.js, held to this
-// header by scripts/check-chart-corner-lockstep.js over test/c/chart_corner_dump.c). chart.c draws
-// every curved line, the area under it and that area's night re-shade with them, column by column
-// (chart_curve_y_for_x), so a line rides the very rows its fill fills.
+// Pebble 2, Pebble 2 Duo and Pebble Time 2; wscript), and THE WALK that draws them column by
+// column (chart_corner_row): chart.c draws every line, the area under it and that area's night
+// re-shade by it, so a line rides the very rows its fill fills. Pure: it calls nothing of the SDK
+// and reads only its GPoint, which the host suite takes from test/c/stub/pebble.h, so the host
+// suite pins it (test/c/chart_corner_test.c, and through chart.c test/c/chart_raster_test.c). The
+// settings page's pictures draw the same corners (src/pkjs/forecast-graphs/domain/chart-curve.js
+// path), held to the walk's rows by scripts/check-chart-corner-lockstep.js over
+// test/c/chart_corner_dump.c.
 //
 // THE CORNERS. One rule for every line: straight pieces from vertex to vertex, and at each vertex a
 // rounded corner, as a button rounds its own. CHART_CORNER_R px before the vertex the line leaves
@@ -36,8 +38,12 @@
 // THE NUMBERS. A piece's length is an integer square root, in 1/16 px; the arms along x in
 // 1/CHART_CORNER_XQ px, the rows and t in 1/CHART_CORNER_Q. A column's t comes from its x by the
 // corner's x(t), a quadratic too, solved in the form that never divides by the arms' difference;
-// its row from t. Each division truncates; the caller rounds to the nearest row.
+// its row from t. Each division truncates; the walk rounds to the nearest row.
+//
+// THE WALK. A column's row: the piece that holds it, the nearer of that piece's two vertices, and
+// that vertex's corner where the column lies on it, else the straight piece; then the nearest row.
 #include <stdint.h>
+#include <pebble.h>   // GPoint, the vertices the walk reads: on the host, test/c/stub/pebble.h's
 
 #define CHART_CORNER_Q 256       // rows, and t: 1/256
 #define CHART_CORNER_XQ 4096     // the arms along x: 1/4096 px
@@ -110,3 +116,40 @@ _Static_assert(CHART_CORNER_Q == 1 << 8 && CHART_CORNER_XQ == 1 << 12,
                "chart_corner_yq takes the arms from shares in 1/65536");
 // The root's argument, ax0^2 + (ax1 - ax0)(ax0 + x), stays under 2^31 up to 6 px arms.
 _Static_assert(CHART_CORNER_R >= 1 && CHART_CORNER_R <= 6, "a corner's size is 1 to 6 px");
+
+/**
+ * THE WALK: the row the curve through pts[0 .. count) draws at column x, rounded to the nearest
+ * row. A vertex takes its corner from the vertices beside it (THE NEIGHBOURS): the first from the
+ * row `before` a pitch ahead of it, the last of pts[0 .. count - tail) from the row `after` past
+ * it (either CHART_CURVE_NO_END: none), and the `tail` points after that one, which close an area
+ * (its closing vertex), join straight. A column outside the vertices takes the nearer end's row.
+ */
+static inline int16_t chart_corner_row(const GPoint *pts, int count, int tail, int before,
+                                       int after, int16_t x) {
+    if (count < 2 || x < pts[0].x) {
+        return pts[0].y;
+    }
+    if (x > pts[count - 1].x) {
+        return pts[count - 1].y;
+    }
+    int i = 0;
+    while (x > pts[i + 1].x) {   // the piece holding x: pts[i].x < x <= pts[i + 1].x
+        ++i;
+    }
+    // Its nearer vertex's corner: a corner reaches half way along a piece at most. A vertex's
+    // pieces are one pitch wide, as this one (chart.h chart_slot_tick_x), where it takes a corner.
+    const int dx = pts[i + 1].x - pts[i].x;
+    const int k = 2 * x <= pts[i].x + pts[i + 1].x ? i : i + 1;
+    const int vy = pts[k].y, u = x - pts[k].x;
+    const int y_prev = k > 0 ? pts[k - 1].y : before;
+    const int y_next = k + 1 < count - tail ? pts[k + 1].y : after;
+    int32_t yq = CHART_CORNER_NONE;
+    if (y_prev != CHART_CURVE_NO_END && y_next != CHART_CURVE_NO_END) {
+        yq = chart_corner_yq(dx, vy - y_prev, y_next - vy, u);
+    }
+    if (yq == CHART_CORNER_NONE) {   // the straight piece, from that vertex
+        yq = (int32_t)(pts[i + 1].y - pts[i].y) * CHART_CORNER_Q * u / dx;
+    }
+    // Rounded to the nearest row: an arithmetic shift, as GCC shifts a negative int.
+    return (int16_t)((vy * CHART_CORNER_Q + yq + CHART_CORNER_Q / 2) >> 8);
+}

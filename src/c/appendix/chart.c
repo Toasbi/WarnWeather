@@ -416,42 +416,13 @@ static void chart_draw_bar_marks(const ChartRender *r, const ChartLineLayer *l) 
 }
 
 #if defined(WW_LINE_CURVE)
-// The curve's row at absolute pixel x: straight pieces through pts[0 .. count), and at each vertex
-// a rounded corner (chart_corner.h) but at the ends of the first count - tail points: there a
-// vertex takes one only from the row of the sample past it, `before` or `after` (emery; a pitch
-// on), unless that is CHART_CURVE_NO_END. The `tail` points that close it (the area's closing
-// vertex) join straight. Its callers: a curved line, the area's column fill, its night re-shade
-// and its bw-theme dither, so the line over the area rides the area's very rows. One copy for its
-// two callers (the stroke's columns and the fill's).
+// The curve's row at absolute pixel x (chart_corner.h THE WALK), one copy for its callers: a curved
+// line's columns, and a contour's (the area's fill, its night re-shade and its bw-theme dither), so
+// the line over the area rides the area's very rows.
 __attribute__((noinline)) static int16_t chart_curve_y_for_x(const GPoint *pts, int count,
                                                              int tail, int before, int after,
                                                              int16_t x) {
-    if (count < 2 || x < pts[0].x) {
-        return pts[0].y;
-    }
-    if (x > pts[count - 1].x) {
-        return pts[count - 1].y;
-    }
-    int i = 0;
-    while (x > pts[i + 1].x) {   // the piece holding x: pts[i].x < x <= pts[i + 1].x
-        ++i;
-    }
-    // Its nearer vertex's corner: a corner reaches half way along a piece at most. A vertex's
-    // pieces are one pitch wide, as this one (chart.h chart_slot_tick_x), where it takes a corner.
-    const int dx = pts[i + 1].x - pts[i].x;
-    const int k = 2 * x <= pts[i].x + pts[i + 1].x ? i : i + 1;
-    const int vy = pts[k].y, u = x - pts[k].x;
-    const int y_prev = k > 0 ? pts[k - 1].y : before;
-    const int y_next = k + 1 < count - tail ? pts[k + 1].y : after;
-    int32_t yq = CHART_CORNER_NONE;
-    if (y_prev != CHART_CURVE_NO_END && y_next != CHART_CURVE_NO_END) {
-        yq = chart_corner_yq(dx, vy - y_prev, y_next - vy, u);
-    }
-    if (yq == CHART_CORNER_NONE) {   // the straight piece, from that vertex
-        yq = (int32_t)(pts[i + 1].y - pts[i].y) * CHART_CORNER_Q * u / dx;
-    }
-    // Rounded to the nearest row: an arithmetic shift, as GCC shifts a negative int.
-    return (int16_t)((vy * CHART_CORNER_Q + yq + CHART_CORNER_Q / 2) >> 8);
+    return chart_corner_row(pts, count, tail, before, after, x);
 }
 #endif
 

@@ -482,10 +482,10 @@ build/host/chart_stripe_test
 # the palette's Top flag. Mirrored by the previews (test/page/forecast-graphs/config-draw-from.test.js).
 cc $CFLAGS test/c/chart_flip_test.c -o build/host/chart_flip_test
 build/host/chart_flip_test
-# The forecast lines' rounded corners (chart_corner.h, header-only): the quadratic corner its rule
+# Every line's rounded corners (chart_corner.h, header-only): the quadratic corner its rule
 # describes against a floating point one, never past a peak or a trough, within R px and half of
-# each piece, over every pitch the watch draws; then the settings page's mirror
-# (src/pkjs/forecast-graphs/domain/chart-curve.js) against the header's numbers, over
+# each piece, over every pitch the watch draws; then the settings page's path
+# (src/pkjs/forecast-graphs/domain/chart-curve.js) against the rows the header's walk draws, over
 # test/c/chart_corner_dump.c (scripts/check-chart-corner-lockstep.js).
 cc $CFLAGS test/c/chart_corner_test.c -lm -o build/host/chart_corner_test
 build/host/chart_corner_test

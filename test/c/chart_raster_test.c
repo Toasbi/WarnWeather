@@ -335,7 +335,7 @@ static ChartLayer contour_hatch(int spacing, bool from_top) {
 // The contour takes 3 px corners at (7, 4) and (13, 4) (chart_corner.h), each cutting inside its
 // vertex: both vertices' columns lie a row inside them, on row 5. The fall reaches the level's row
 // 4 a column past its vertex (rows 6, 5 and 5 at x 5 to 7, then 4), and the two corners meet at
-// x 10, halfway along the level. curve_row below draws the same rows.
+// x 10, halfway along the level. The header's walk (chart_corner_row) draws the same rows.
 static const char *const CONTOUR_UNDERLAY[CANVAS_H] = {
     "...........................",
     "...........................",
@@ -452,29 +452,10 @@ static void test_contour_hatch(void) {
 
 #if defined(WW_LINE_CURVE)
 // --- Curves (chart_corner.h) -----------------------------------------------------------------
-// The row the header's corners put the line through pts[0 .. count) at column x: the corner at the
-// nearer vertex of the piece holding x, where x lies on it, else the straight piece from that
-// vertex, rounded to the nearest row. An end vertex of the first count - tail points takes its
-// corner only from the row `before` / `after` a pitch past it (CHART_CURVE_NO_END: none), and the
-// `tail` points after them none. The pictures and strokes below are drawn from it, so they hold
-// the engine's walk (chart.c chart_curve_y_for_x: the piece, its nearer vertex, the closing tail)
-// to the header's numbers.
-static int curve_row(const GPoint *pts, int count, int tail, int before, int after, int x) {
-    int i = 0;
-    while (i + 2 < count && x > pts[i + 1].x) { i++; }
-    const int dx = pts[i + 1].x - pts[i].x;
-    const int k = x - pts[i].x <= pts[i + 1].x - x ? i : i + 1;
-    const int y_prev = k > 0 ? pts[k - 1].y : before;
-    const int y_next = k + 1 < count - tail ? pts[k + 1].y : after;
-    int32_t yq = CHART_CORNER_NONE;
-    if (y_prev != CHART_CURVE_NO_END && y_next != CHART_CURVE_NO_END) {
-        yq = chart_corner_yq(dx, pts[k].y - y_prev, y_next - pts[k].y, x - pts[k].x);
-    }
-    if (yq == CHART_CORNER_NONE) {
-        yq = (pts[i + 1].y - pts[i].y) * CHART_CORNER_Q * (x - pts[k].x) / dx;
-    }
-    return (pts[k].y * CHART_CORNER_Q + yq + CHART_CORNER_Q / 2) >> 8;
-}
+// The pictures and strokes below are drawn by the header's walk (chart_corner_row), so they hold
+// what chart.c walks: each run's and each contour's own vertices, the samples past their ends and
+// the closing tail. The walk's rows themselves are pinned where the checks below name them, and
+// held to the settings page's by scripts/check-chart-corner-lockstep.js.
 
 // The area under 20, 80, 80 and 90 of 100 (rows 9, 3, 3 and 2), filled per column from the curve
 // down to the zero row, then straight down to the closing vertex on slot 4's tick (25, 11), as the
@@ -498,7 +479,7 @@ static void test_curved_area(void) {
     }
     for (int x = 1; x <= 25; ++x) {
         // Its tail, from (19, 2) to the closing vertex (25, 11): straight, no corner at its ends.
-        const int top = curve_row(v, 5, 1, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x);
+        const int top = chart_corner_row(v, 5, 1, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x);
         for (int y = top; y < 11; ++y) { rows[y][x] = '1'; }
     }
     expect_picture("a curved area", want);
@@ -538,7 +519,8 @@ static void test_contour_tail(void) {
         want[y] = rows[y];
     }
     for (int x = 11; x <= 14; ++x) {
-        const int top = curve_row(s_contour, 4, 1, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x);
+        const int top = chart_corner_row(s_contour, 4, 1, CHART_CURVE_NO_END,
+                                         CHART_CURVE_NO_END, x);
         for (int y = top; y < 11; ++y) { rows[y][x] = 'u'; }
     }
     expect_picture("a contour's closing points", want);
@@ -558,9 +540,9 @@ static bool same_point(GPoint a, GPoint b) {
 static void expect_strokes(const char *name, const GPoint *v, int n, int before, int after,
                            int x0, int x1) {
     int k = 0;
-    GPoint at = GPoint(x0, curve_row(v, n, 0, before, after, x0));
+    GPoint at = GPoint(x0, chart_corner_row(v, n, 0, before, after, x0));
     for (int x = x0 + 1; x <= x1; ++x, ++k) {
-        const GPoint to = GPoint(x, curve_row(v, n, 0, before, after, x));
+        const GPoint to = GPoint(x, chart_corner_row(v, n, 0, before, after, x));
         if (k >= s_strokes || k >= MAX_STROKES || !same_point(s_stroke_from[k], at)
                 || !same_point(s_stroke_to[k], to)) {
             printf("FAIL %s: stroke %d of %d is not (%d, %d) -> (%d, %d)\n", name, k, s_strokes,
@@ -607,8 +589,8 @@ static void test_curved_lines(void) {
     draw_line(JOIN, 4, CHART_ZERO_JOIN);
     const GPoint join[] = { GPoint(1, 11), GPoint(7, 8), GPoint(13, 2), GPoint(19, 11) };
     expect_strokes("a curved JOIN line", join, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 19);
-    if (curve_row(join, 4, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 13) != 3
-            || curve_row(join, 4, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1) != 11) {
+    if (chart_corner_row(join, 4, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 13) != 3
+            || chart_corner_row(join, 4, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1) != 11) {
         printf("FAIL a curved JOIN line: its peak is not cut a row, or its end has a corner\n");
         s_failures++;
     }
@@ -643,7 +625,8 @@ static void test_curved_lines(void) {
                    CHART_CURVE_NO_END, 1, 13);
     if (s_strokes < 1 || s_strokes > MAX_STROKES
             || !same_point(s_stroke_to[s_strokes - 1], GPoint(13, 4))
-            || curve_row(sentinel_end, 3, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 7) != 5) {
+            || chart_corner_row(sentinel_end, 3, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END,
+                                7) != 5) {
         printf("FAIL a run before a sentinel: it ends off its last vertex, or its dip is sharp\n");
         s_failures++;
     }
@@ -667,7 +650,8 @@ static void test_curved_lines(void) {
     draw_recorded(&l);
     const GPoint parts[] = { GPoint(1, 9), GPoint(7, 3), GPoint(13, 7) };
     expect_strokes("a line in two parts", parts, 3, 6, 5, 1, 13);
-    if (curve_row(parts, 3, 0, 6, 5, 1) != 8 || curve_row(parts, 3, 0, 6, 5, 13) != 6) {
+    if (chart_corner_row(parts, 3, 0, 6, 5, 1) != 8
+            || chart_corner_row(parts, 3, 0, 6, 5, 13) != 6) {
         printf("FAIL a line in two parts: its ends take no corners\n");
         s_failures++;
     }
