@@ -1337,9 +1337,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         selectOption(group, to, true);
     }
 
-    // A sideways swipe across the picker's preview steps to the neighbouring option (no wrap).
-    // Mostly-vertical drags are scrolls, and left alone.
-    var SWIPE_MIN_PX = 40;
+    // A sideways swipe across the picker's preview steps to the neighbouring option (no wrap): the
+    // kit's swipe (ui.js swipeStep). Mostly-vertical drags are scrolls, and left alone.
     function onTouchStart(e) {
         var t = e.target.closest('[data-wiz-preview]');
         run.touch = (t && e.touches && e.touches.length === 1)
@@ -1348,10 +1347,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function onTouchEnd(e) {
         var start = run.touch;
         run.touch = null;
-        if (!start || !e.changedTouches || !e.changedTouches.length) { return; }
-        var dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
-        if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) { return; }
-        var to = indexOfCode(optsFor(start.group), highlighted(start.group)) + (dx < 0 ? 1 : -1);
+        var step = kit.swipeStep(start, e.changedTouches && e.changedTouches[0]);
+        if (!step) { return; }
+        var to = indexOfCode(optsFor(start.group), highlighted(start.group)) + step;
         if (to < 0 || to >= optsFor(start.group).length) { return; }
         selectOption(start.group, to, false);
     }

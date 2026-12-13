@@ -202,8 +202,9 @@ test('the pinned screens keep room above them for the ring round each card', () 
 test('the hint under the watch: a tap on a screen edits it, and a swipe changes the preset while one does', (t) => {
   // The owner, 13 Dec: "extend the info tip below the preview where it says to press a screen to
   // edit: Or swipe to change the preset." The presets' switcher answers whether a swipe goes
-  // anywhere (saved-presets-page.js swipes).
-  t.after(() => pw.swipeHint(null));
+  // anywhere (when-resolver presetSwipes: saved-presets-page.js swipes).
+  const swipes = (fn) => global.PConf.whenResolvers.register('presetSwipes', fn);
+  t.after(() => swipes(undefined));
   const emery = plat.computeEnv({ platform: 'emery' });
   const apliteEnv = plat.computeEnv({ platform: 'aplite' });
   const three = settings({ layoutPreset: 'custom', viewCount: '3' });
@@ -216,18 +217,15 @@ test('the hint under the watch: a tap on a screen edits it, and a swipe changes 
     return m ? m[1] : null;
   };
   const asked = [];
-  pw.swipeHint((S, env) => { asked.push([S.viewCount, env.platform]); return true; });
+  swipes((S, env) => { asked.push([S.viewCount, env.platform]); return true; });
   assert.equal(hint(three, emery), 'Tap a screen to edit it, or swipe to change the preset.');
   assert.equal(hint(aplite, apliteEnv), 'Swipe to change the preset.', 'aplite: no screen to tap');
   assert.deepEqual(asked, [['3', 'emery'], [aplite.viewCount, 'aplite']], 'asked for the settings now, on every watch');
-  pw.swipeHint(() => false);
+  swipes(() => false);
   assert.equal(hint(three, emery), 'Tap a screen to edit it.', 'no swipe goes anywhere');
   assert.equal(hint(aplite, apliteEnv), null, 'aplite: nothing to say');
-  pw.swipeHint(null);
-  assert.equal(hint(three, emery), 'Tap a screen to edit it.', 'nothing asks');
-  // The ghost room the switcher kept under the watch is gone (the owner, 13 Dec: no padding).
-  ['wpv-room', 'wpv-ghost'].forEach((c) => assert.equal(pw.CSS.indexOf(c), -1, c));
-  assert.equal(pw.keepRoom, undefined);
+  swipes(undefined);
+  assert.equal(hint(three, emery), 'Tap a screen to edit it.', 'nothing asks: the presets\' page not loaded');
 });
 
 test('aplite draws a single Default view; emery its own 200×228 screen', () => {

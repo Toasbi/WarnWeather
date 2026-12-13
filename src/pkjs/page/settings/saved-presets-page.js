@@ -25,7 +25,7 @@
 //
 // A SWIPE to the left on the pinned watch or on the switcher steps as › does, one to the right as ‹
 // does (swipeEnd; the owner, 13 Dec). The hint under the watch says so while a swipe goes somewhere
-// (preview-watch.js swipeHint).
+// (when-resolver presetSwipes, which preview-watch.js asks).
 //
 // THE PRESETS CARD (schema.js, section 'presets'): My presets with how many there are and Discover
 // presets, which open their windows, and New preset (block 'presetsNew'), which keeps how the watch
@@ -71,7 +71,6 @@
     var presetsOn = node ? require('./saved-presets-on.js') : window.SavedPresetsOn;
     var presetsWindow = node ? require('./saved-presets-window.js') : window.SavedPresetsWindow;
     var SP = node ? require('../layout/screens-page.js') : window.ScreensPage;
-    var PW = node ? require('../layout/preview-watch.js') : window.PreviewWatch;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var esc = html.esc;
@@ -337,14 +336,14 @@
     }
 
     /**
-     * Whether a swipe on the pinned watch changes the preset (preview-watch.js swipeHint): the
-     * switcher shows, and its arrows go somewhere.
+     * Whether a swipe on the pinned watch changes the preset (when-resolver presetSwipes, which the
+     * hint under it asks: preview-watch.js): the switcher's arrows go somewhere, which they do only
+     * where it shows.
      * @param {Object} S Settings. @param {Object} env This watch's env.
      * @returns {boolean}
      */
     function swipes(S, env) {
-        var w = whereNow(S, env);
-        return (w.list.length > 0 || Boolean(w.tried)) && w.live;
+        return whereNow(S, env).live;
     }
 
     // ── The parts the card and the windows share ───────────────────────────
@@ -818,11 +817,9 @@
 
     // A sideways swipe on the pinned watch's pictures or on the switcher steps as the arrows do (the
     // owner, 13 Dec: "I also want to be able to swipe through the presets"): to the left the next
-    // stop, to the right the one before. A swipe is the setup's (wizard.js): 40 px at least, and half
-    // again as far sideways as up or down. An up or down move scrolls the page (pan-y,
-    // saved-presets-window.js); a shorter move or a tap is no swipe, so a tap on a screen opens its
-    // editor. A touch in a field is none either.
-    var SWIPE_PX = 40;
+    // stop, to the right the one before. A swipe is the kit's, as the setup's (ui.js swipeStep). An up
+    // or down move scrolls the page (pan-y, saved-presets-window.js); a shorter move or a tap is no
+    // swipe, so a tap on a screen opens its editor. A touch in a field is none either.
     /** Where a swipe starts: the pinned watch's pictures (preview-watch.js) and the switcher. */
     var SWIPE_ON = ['.wpv', '.prs'];
     /** Where the touch that may be a swipe went down ({x, y}), null while none may be. */
@@ -844,20 +841,16 @@
     }
 
     /**
-     * The touch lifts: a swipe is a tap on › or ‹ (ACTIONS), the page drawn again with the focus where
+     * The touch lifts: a swipe steps as › or ‹ does (stepBy), the page drawn again with the focus where
      * it was (a tap puts it on the arrow). With nowhere to go the arrows are off, and nothing happens.
      * @param {Object} e The touchend.
      * @returns {void}
      */
     function swipeEnd(e) {
-        var from = swipeFrom, to = e.changedTouches && e.changedTouches[0], dx, dy, step;
+        var dir = kit.swipeStep(swipeFrom, e.changedTouches && e.changedTouches[0]);
         swipeFrom = null;
-        if (!from || !to || !UI.ctx) { return; }
-        dx = to.clientX - from.x;
-        dy = to.clientY - from.y;
-        if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 1.5 * Math.abs(dy)) { return; }
-        step = dx < 0 ? ACTIONS.presetNext : ACTIONS.presetPrev;
-        if (step(null, UI.ctx.S, UI.ctx.ENV) !== true) { UI.ctx.render(); }
+        if (!dir || !UI.ctx) { return; }
+        if (stepBy(dir, UI.ctx.S, UI.ctx.ENV) !== true) { UI.ctx.render(); }
     }
 
     /**
@@ -895,13 +888,13 @@
     }
     if (PConf && PConf.whenResolvers) {
         PConf.whenResolvers.register('discoverHas', discoverHas);
+        PConf.whenResolvers.register('presetSwipes', swipes);
     }
     if (PConf && PConf.blocks && typeof PConf.blocks.register === 'function') {
         PConf.blocks.register('presetSwitcher', switcher);
         PConf.blocks.register('presetsNew', cardNew);
         PConf.blocks.register('myPresets', win.myHtml);
         PConf.blocks.register('discoverPresets', win.discoverHtml);
-        PW.swipeHint(swipes);
         PConf.actions = PConf.actions || {};
         Object.keys(ACTIONS).forEach(function (id) { PConf.actions[id] = ACTIONS[id]; });
         if (PConf.hooks) {

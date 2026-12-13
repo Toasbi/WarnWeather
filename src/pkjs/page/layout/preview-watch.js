@@ -1055,24 +1055,22 @@
         + '.wpv-btn:focus-visible .wpv-card{box-shadow:0 0 0 2px var(--link)}'
         + '.wpv-tap{display:block;margin-top:8px;text-align:center;font:500 11px Inter,-apple-system,system-ui,sans-serif;color:var(--faint)}';
 
-    // Whether a swipe on the watch changes the preset (swipeHint): what a page module answers for
-    // the settings now (the presets' switcher, saved-presets-page.js), null while none asks.
-    var SWIPE = { on: null };
-
     /**
-     * Have the hint under the watch say that a swipe on it changes the preset, while fn says one does
-     * (the presets' switcher has somewhere to go: saved-presets-page.js).
-     * @param {?function(Object, Object): boolean} fn fn(S, env): whether a swipe changes the preset
-     *   for the settings now; null for never.
-     * @returns {void}
+     * Whether a swipe on the watch changes the preset for the settings now: the presets' switcher has
+     * somewhere to go (when-resolver 'presetSwipes', saved-presets-page.js; never where it isn't
+     * loaded).
+     * @param {Object} S Live settings.
+     * @param {Object} env Platform env.
+     * @returns {boolean}
      */
-    function swipeHint(fn) {
-        SWIPE.on = fn;
+    function presetSwipes(S, env) {
+        var swipes = PConf && PConf.whenResolvers ? PConf.whenResolvers.get('presetSwipes') : null;
+        return Boolean(swipes && swipes(S, env));
     }
 
     /**
      * The hint under the watch: a tap on a screen opens its editor (every watch but aplite), and a
-     * swipe changes the preset (swipeHint), each where it does.
+     * swipe changes the preset (presetSwipes), each where it does.
      * @param {boolean} editable Whether a tap on a screen opens its editor.
      * @param {boolean} swipes Whether a swipe changes the preset.
      * @returns {string} The hint, '' for none.
@@ -1115,7 +1113,7 @@
         });
         if (!figs) { return ''; }
         kit.style('wpv-style', CSS);
-        hint = hintText(editable, Boolean(SWIPE.on && SWIPE.on(st, env)));
+        hint = hintText(editable, presetSwipes(st, env));
         return '<div class="wpv n' + n + '" role="group" aria-label="Your watch">' + figs + '</div>'
             + (hint ? '<span class="wpv-tap">' + hint + '</span>' : '');
     }
@@ -1165,7 +1163,7 @@
     if (PConf && PConf.blocks) { PConf.blocks.register('watchPreview', watchPreview); }
     if (PConf && PConf.pictureResolvers) { PConf.pictureResolvers.register('timeFontPicture', fontPicture); }
     var api = { watchPreview: watchPreview, layoutView: layoutView, clockInk: clockInk, screenSvg: screenSvg,
-        swipeHint: swipeHint, barLabels: barLabels, swapShortForms: swapShortForms, ROW_STEPS: ROW_STEPS,
+        barLabels: barLabels, swapShortForms: swapShortForms, ROW_STEPS: ROW_STEPS,
         graphKinds: graphKinds, dailyOf: dailyOf, dailyBand: dailyBand,
                 fontPicture: fontPicture, viewScreen: viewScreen, SCREEN: SCREEN, CSS: CSS,
         _drawingAt: drawingAt, _drawingOnRow: drawingOnRow, _barRowBox: barRowBox, ROW_MARGIN: ROW_MARGIN };

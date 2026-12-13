@@ -116,6 +116,18 @@ test('flash keeps a message for a while, then repaints without it; a new one rep
   assert.equal(paints, 1, 'taken early: no repaint left');
 });
 
+test('swipeStep: a touch 40 px across at least, and half again as far across as up or down, steps on (left) or back '
+  + '(right); a shorter one, a scroll or none is no swipe', () => {
+  const from = { x: 100, y: 200 };
+  const to = (dx, dy) => ({ clientX: 100 + dx, clientY: 200 + dy });
+  assert.equal(ui.swipeStep(from, to(-40, 0)), 1, 'to the left: on to the next');
+  assert.equal(ui.swipeStep(from, to(60, -40)), -1, 'to the right, as far again across as up: back');
+  assert.equal(ui.swipeStep(from, to(-39, 0)), 0, 'shorter: a tap');
+  assert.equal(ui.swipeStep(from, to(60, 41)), 0, 'more up or down than half again across: a scroll');
+  assert.equal(ui.swipeStep(null, to(-80, 0)), 0, 'no touch that may be one');
+  assert.equal(ui.swipeStep(from, undefined), 0, 'no lift');
+});
+
 test('style puts a page module\'s styles in the head once, under its id; without a document or its head, nothing', (t) => {
   const added = [];
   t.after(() => { delete global.document; });

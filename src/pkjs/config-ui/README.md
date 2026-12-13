@@ -1175,6 +1175,12 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 `at` is always a tag's attributes as a map (what a tap does, `aria-*`), escaped by `attrs`.
 `true` gives a bare attribute, and `null`, `undefined` and `false` leave it out.
 
+`swipeStep(from, to)` says whether a touch was a sideways swipe: 40 px across at least, and half
+again as far across as up or down. It answers 1 for a swipe to the left (on to the next), -1 for
+one to the right (back) and 0 for none, from where the touch went down (`{x, y}`) and where it
+lifted (the `touchend`'s `changedTouches[0]`). WarnWeather's setup and its presets' switcher
+both read swipes with it.
+
 ## Whether a row takes a value (PConf.acceptsValue)
 
 `acceptsValue(item, value, S, env)` (`lib/accepts-value.js`) says whether a row takes a value

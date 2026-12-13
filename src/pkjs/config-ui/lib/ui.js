@@ -6,8 +6,8 @@
 // that takes it away, a list's New row, a list's row that opens something and its ×, a chip, a
 // dropdown, an Edit button, the pencil that renames, the name field with its OK, a note, the line
 // icons, the header of a full-screen view (a dialog's, the screen editor's) and the header of a
-// popup over the page (News, Support); and the one way a page module puts its own styles on the
-// page (style).
+// popup over the page (News, Support); the one way a page module puts its own styles on the
+// page (style); and what a sideways swipe is (swipeStep).
 // Markup here, the look in shell.html (the .ui-* rules, and the engine's .chev and .dlg-* rules
 // these parts share). A leaf over html.js (esc): loaded after it and before engine.js in the
 // page concat (build-page.js LIB_PAGE_FILES); engine.js draws its nav rows, its folding cards,
@@ -332,12 +332,34 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return true;
   }
 
+  /** The shortest swipe, in px across (swipeStep). */
+  var SWIPE_PX = 40;
+
+  /**
+   * Whether a touch was a sideways swipe, and which way (the setup's picker, the presets' switcher):
+   * one that moved SWIPE_PX across at least, and half again as far across as up or down. A shorter
+   * move is a tap, and one more up or down than across scrolls the page.
+   * @param {?{x: number, y: number}} from Where the touch went down (its clientX and clientY), null
+   *   for a touch that may be no swipe (two fingers, in a field).
+   * @param {?{clientX: number, clientY: number}} to Where it lifted (the touchend's changedTouches[0]).
+   * @returns {number} 1 for a swipe to the left (on to the next), -1 for one to the right (back to the
+   *   one before), 0 for none.
+   */
+  function swipeStep(from, to) {
+    var dx, dy;
+    if (!from || !to) { return 0; }
+    dx = to.clientX - from.x;
+    dy = to.clientY - from.y;
+    if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 1.5 * Math.abs(dy)) { return 0; }
+    return dx < 0 ? 1 : -1;
+  }
+
   PConf.ui = {
     attrs: attrs, icon: icon, navArrow: navArrow, foldChev: foldChev, deleteButton: deleteButton,
     undoToast: undoToast, newRow: newRow, listRow: listRow, xButton: xButton, chip: chip, dropdown: dropdown, editButton: editButton,
     spinner: spinner, waitButton: waitButton, penButton: penButton,
     renameField: renameField, note: note, header: header, popupHeader: popupHeader, flash: flash, unflash: unflash,
-    style: style
+    style: style, swipeStep: swipeStep
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.ui; }
 })();
