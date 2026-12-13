@@ -315,6 +315,22 @@ test('a look two presets share shows the one the arrows went to, while it is on'
   assert.deepEqual([switcher(h).name, switcher(h).dots], ['Light too', '◇○●'], 'on again: still the one picked');
 });
 
+test('a preset renamed while the switcher is on it stays the one shown, though another holds the same look', (t) => {
+  const twins = [{ name: 'Light', watch: 'emery', values: { theme: 'light' } },
+    { name: 'Light too', watch: 'emery', values: { theme: 'light' } }];
+  const h = page(t, { userData: { presets: twins } });
+  h.tapAction('presetNext');
+  h.tapAction('presetNext');
+  assert.deepEqual([switcher(h).name, switcher(h).dots], ['Light too', '◇○●'], 'premise: the second of two alike');
+  openWindow(h);
+  h.tapAction('presetRename', 1, 'modal');
+  type(h, 'name', 'Bright');
+  h.tapAction('presetNameOk', null, 'modal');
+  assert.deepEqual(rows(h).map((r) => [r.name, r.on]), [['Bright', true], ['Light', false]], 'the window: on, first');
+  h.backDialog();
+  assert.deepEqual([switcher(h).name, switcher(h).dots], ['Bright', '◇○●'], 'the switcher stays on it');
+});
+
 test('Your settings\' look shows as a preset once one holds it, and New preset of it leaves no Your settings', (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light' } });
   h.tapAction('presetNext');

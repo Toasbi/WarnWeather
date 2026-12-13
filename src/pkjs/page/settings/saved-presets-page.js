@@ -1012,6 +1012,9 @@
                 next = list.slice();
                 next[UI.at] = Object.assign({}, list[UI.at],
                     { name: presets.freeName(list, name || list[UI.at].name, UI.at) });
+                // The switcher's preset, renamed, is the one it shows still: currentOf finds it by
+                // itself, as a look two presets share tells them apart by nothing else.
+                if (UI.went && UI.went.preset === list[UI.at]) { UI.went.preset = next[UI.at]; }
                 writeList(S, next);
                 closeForms();
                 return true;
