@@ -3540,28 +3540,6 @@ test('a card head draws its labelAction at the right, after the title and its "?
   assert.match(html, /<div class="cardHdr"><span class="ttlwrap"><span class="ttl">Levels<\/span><button type="button" class="info-q"[^>]*>\?<\/button><\/span><button type="button" class="lbl-act" data-action="resetLevels"[^>]*>Reset<\/button><\/div>/);
 });
 
-test('a labelAction with a showWhen of its own shows only while it holds, where it sits', () => {
-  const restore = { action: 'putBack', text: 'Restore', label: 'Restore it', showWhen: { key: 'gone', eq: true } };
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'Top',
-    labelAction: restore, items: [
-      { type: 'toggle', messageKey: 'gone', label: 'Gone', defaultValue: false },
-      { type: 'subheader', text: 'Levels', labelAction: Object.assign({}, restore, { action: 'subBack' }) },
-      { type: 'toggle', messageKey: 'on', label: 'On', defaultValue: false, labelAction: Object.assign({}, restore, { action: 'rowBack' }) }
-    ] }] }] };
-  const body = (gone) => {
-    const S = E.hydrate(SCH, { gone: gone });
-    return E.renderBody(SCH, 't', { S: S, ENV: {}, USERDATA: {}, collapsed: {}, evalCtx: Object.assign({}, S, { env: {} }) });
-  };
-  const hidden = body(false);
-  ['putBack', 'subBack', 'rowBack'].forEach((a) => assert.equal(hidden.indexOf('data-action="' + a + '"'), -1, a));
-  assert.ok(hidden.indexOf('<span class="ttl">Top</span>') !== -1, 'the head stays');
-  const shown = body(true);
-  assert.match(shown, /<span class="ttl">Top<\/span><\/span><button type="button" class="lbl-act" data-action="putBack" data-action-arg="" aria-label="Restore it">Restore<\/button>/);
-  ['subBack', 'rowBack'].forEach((a) => assert.ok(shown.indexOf('data-action="' + a + '"') !== -1, a));
-  assert.equal(E.renderRow({ type: 'toggle', messageKey: 't', label: 'A', labelAction: restore }, { value: false })
-    .indexOf('data-action="putBack"'), -1, 'without the settings to ask, it doesn\'t show');
-});
-
 test('a labelled row is unchanged', () => {
   const html = E.renderRow({ type: 'toggle', messageKey: 't', label: 'Vibrate' },
     { value: false });

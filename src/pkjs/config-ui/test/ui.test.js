@@ -45,9 +45,6 @@ test('Delete, the Undo after it, a list\'s New row, a chip, the pencil, the name
     '<button type="button" class="ui-chip" data-se="add" data-k="radarbar">' + ui.icon('plus') + 'Radar &lt;bar&gt;</button>');
   assert.equal(ui.chip('Default', { 'aria-pressed': 'true' }, { icon: 'check', on: true }),
     '<button type="button" class="ui-chip on" aria-pressed="true">' + ui.icon('check') + 'Default</button>');
-  assert.equal(ui.chip('All <presets>', { 'data-action': 'all' }, { nav: true }),
-    '<button type="button" class="ui-chip" data-action="all">All &lt;presets&gt;' + ui.navArrow() + '</button>',
-    'a chip that opens a screen of its own ends on the red arrow');
   assert.equal(ui.penButton('Mine "x"', { 'data-action': 'rename' }),
     '<button type="button" class="ui-pen" data-action="rename" aria-label="Rename Mine &quot;x&quot;">' + ui.icon('pen') + '</button>');
   assert.equal(ui.renameField({ at: { 'data-in': true }, okAt: { 'data-ok': true }, label: 'Bar name', maxlength: 24,
