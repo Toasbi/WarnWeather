@@ -15,19 +15,20 @@ var inlineScriptShared = inlineScript.inlineScriptShared;
  * A page with its injected line filled in: the five variables the shell declares
  * (shell.html INJECTED_*), assigned where its marker stands. The one writer of that line,
  * for the page a phone opens (generateUrl) and for the desktop preview (build-page.js
- * previewPage). The return target stays JSON text: the emulator helper finds its
+ * fillPreview). The return target stays JSON text: the emulator helper finds its
  * placeholder there, and it is a few characters either way.
  *
  * @param {string} pageStr The built page, with its marker.
- * @param {{schema: *, cfg: *, env: *, userData: *, returnTo: string, schemaText: (string|undefined)}} parts
- *   What each variable holds. schemaText, where given, is the schema as inlineScriptShared wrote
- *   it before (createConfig keeps it), so it is not written again.
+ * @param {{schemaText: string, cfg: *, env: *, userData: *, returnTo: string}} parts What each
+ *   variable holds: the schema as inlineScriptShared writes it, which its caller writes once and
+ *   keeps (createConfig for its instance, the tests' page harness for every boot), and the values
+ *   of the others.
  * @returns {string} The page.
  */
 function injectPage(pageStr, parts) {
-  var schemaText = typeof parts.schemaText === 'string' ? parts.schemaText : inlineScriptShared(parts.schema);
+  if (typeof parts.schemaText !== 'string') { throw new Error('injectPage: no schemaText (inlineScriptShared(schema))'); }
   var snippet =
-    'INJECTED_SCHEMA='   + schemaText                          + ';' +
+    'INJECTED_SCHEMA='   + parts.schemaText                    + ';' +
     'INJECTED_CFG='      + inlineScriptLiteral(parts.cfg)      + ';' +
     'INJECTED_ENV='      + inlineScriptLiteral(parts.env)      + ';' +
     'INJECTED_USERDATA=' + inlineScriptLiteral(parts.userData) + ';' +
@@ -74,7 +75,7 @@ function createConfig(cfg) {
     for (i = 0; i < colorKeys.length; i += 1) { ck = colorKeys[i];
       if (typeof valuesHex[ck] === 'number') { valuesHex[ck] = color.intToHex(valuesHex[ck]); } }
     if (schemaText === null) { schemaText = inlineScriptShared(schema); }
-    return injectPage(pageStr, { schema: schema, schemaText: schemaText, cfg: valuesHex, env: opts.env || null,
+    return injectPage(pageStr, { schemaText: schemaText, cfg: valuesHex, env: opts.env || null,
       userData: opts.userData || null, returnTo: opts.returnTo || 'pebblejs://close#' });
   }
 
@@ -139,7 +140,7 @@ module.exports = {                                        // factory + reusable 
   isLineStylePlatform: platform.isLineStylePlatform,
   intToHex: color.intToHex, hexToInt: color.hexToInt,
   deriveDefaults: defaults.deriveDefaults, deriveColorKeys: defaults.deriveColorKeys,
-  // scripts/build-page.js previewPage fills the same marker for the dev preview.
+  // scripts/build-page.js fillPreview fills the same marker for the dev preview.
   injectPage: injectPage,
   inlineScriptJson: inlineScriptJson, inlineScriptLiteral: inlineScriptLiteral,
   inlineScriptShared: inlineScriptShared

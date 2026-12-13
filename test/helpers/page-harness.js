@@ -29,7 +29,8 @@ const { APP_FILES } = require('../../scripts/build-config-page.js');
 // Every boot starts from the same page and the same schema, so each is made once per test file:
 // the page as build-page.js builds it, before a boot's settings go in, for each list of app files
 // and each way of building (PCONF_MINIFY); and the schema as the page's injected line writes it
-// (config-ui/index.js, as createConfig keeps it for the phone).
+// (config-ui/index.js inlineScriptShared, as createConfig keeps it for the phone). Each boot fills
+// them in through build-page.js fillPreview, as the dev preview's page is.
 const builtPages = {};
 let schemaText = null;
 
@@ -368,14 +369,13 @@ function makeNode(tag) {
 function bootGeneratedPage(cfg, platformName, opts) {
   opts = opts || {};
   if (schemaText === null) { schemaText = configUi.inlineScriptShared(schema); }
-  // What build-page.js previewPage makes of the page, from the page built once (builtPage).
-  const html = configUi.injectPage(builtPage(APP_FILES), {
-    schema, schemaText, env: Object.assign(platformLib.computeEnv({ platform: platformName || 'basalt' }), opts.env || {}),
+  const html = build.fillPreview(builtPage(APP_FILES), {
+    schemaText, env: Object.assign(platformLib.computeEnv({ platform: platformName || 'basalt' }), opts.env || {}),
     // An installed, already-onboarded config: the real boot injects a seeded blob,
     // and without onboardingDone the first-run wizard would auto-open over the page
     // (wizard.js shouldShow). A caller can still pass onboardingDone: false.
     cfg: Object.assign({ onboardingDone: true }, cfg || { provider: 'dwd' }),
-    userData: opts.userData || {}, returnTo: '#'
+    userData: opts.userData
   });
   const src = html.match(/<script>([\s\S]*)<\/script>/)[1]
     .replace(/PConf\.engine\.boot\(\);\s*$/, '');   // boot explicitly, after wiring onReady

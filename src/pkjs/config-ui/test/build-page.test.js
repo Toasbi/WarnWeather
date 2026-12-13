@@ -16,6 +16,19 @@ test('buildPage concatenates lib + app files, boot last, markers handled', () =>
   assert.ok(html.indexOf('PConf.engine.boot();') > html.indexOf("PConf.blocks.register('demo'"), 'boot after app registration');
 });
 
+// The dev preview's page, and the tests' page harness's, which keeps one build and one schema text for
+// every boot: a built page with its injected line, by the writer of the page a phone opens.
+test('fillPreview fills a built page\'s injected line, with the preview\'s values where none are given', () => {
+  const page = 'A/*__PCONF_INJECT__*/B';
+  assert.equal(build.fillPreview(page, { schemaText: '{s:1}' }),
+    'AINJECTED_SCHEMA={s:1};INJECTED_CFG={};INJECTED_ENV=null;INJECTED_USERDATA={};INJECTED_RETURN="#";B');
+  assert.equal(build.fillPreview(page, { schemaText: 'null', cfg: { a: 'x' }, env: { color: true }, userData: { u: 1 },
+    returnTo: 'r' }), 'AINJECTED_SCHEMA=null;INJECTED_CFG={a:\'x\'};INJECTED_ENV={color:true};INJECTED_USERDATA={u:1};'
+    + 'INJECTED_RETURN="r";B');
+  assert.throws(() => build.fillPreview('AB', { schemaText: '{s:1}' }), /missing \/\*__PCONF_INJECT__\*\//,
+    'a page without its marker');
+});
+
 // The style sheets reach the phone compacted (build-page.js compactCss): a blank costs the page's
 // data: URL three characters.
 test('compactCss drops the comments and the blanks the CSS does not need, and nothing else', () => {

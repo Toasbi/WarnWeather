@@ -206,7 +206,7 @@ configUi.inlineScriptLiteral(value)  // the value as a JavaScript literal: JSON.
                                      // page's data: URL three characters, so a schema costs
                                      // about a fifth less this way), and '<', U+2028/2029
                                      // escaped. generateUrl and scripts/build-page.js
-                                     // previewPage write the stored values, the env and
+                                     // fillPreview write the stored values, the env and
                                      // userData with it
 configUi.inlineScriptShared(value)   // the same literal with each string it repeats written
                                      // once: the source calls a function with those strings,

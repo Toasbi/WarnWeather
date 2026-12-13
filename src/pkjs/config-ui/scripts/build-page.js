@@ -418,16 +418,37 @@ function writeGenerated(opts) {
   return opts.out;
 }
 
-// Build the page and fill the INJECTED_* runtime marker, yielding a standalone HTML page that
-// renders itself in a browser (no watch / Clay host needed). schema/cfg/env/userData are
-// written by the same writer the page a phone opens gets (config-ui/index.js injectPage).
-// For dev preview, not shipping.
+/**
+ * A built page (buildPage) with its INJECTED_* runtime marker filled in: a standalone HTML page
+ * that renders itself in a browser (no watch / Clay host needed), its line written by the same
+ * writer the page a phone opens gets (config-ui/index.js injectPage). For the dev preview
+ * (previewPage) and the tests' page harness (test/helpers/page-harness.js), which keeps one build
+ * and one schema text for every boot; not shipping.
+ * @param {string} page The built page, with its marker.
+ * @param {{schemaText: string, cfg: (Object|undefined), env: (Object|undefined),
+ *   userData: (Object|undefined), returnTo: (string|undefined)}} parts The schema as
+ *   inlineScriptShared writes it; the stored values ({} without), the env (null), userData ({})
+ *   and the return target ('#').
+ * @returns {string} The page.
+ */
+function fillPreview(page, parts) {
+  if (page.indexOf('/*__PCONF_INJECT__*/') === -1) { throw new Error('shell.html missing /*__PCONF_INJECT__*/'); }
+  return configUi.injectPage(page, { schemaText: parts.schemaText, cfg: parts.cfg || {}, env: parts.env || null,
+    userData: parts.userData || {}, returnTo: parts.returnTo || '#' });
+}
+
+/**
+ * The dev preview: the page built (buildPage) and filled in (fillPreview), its schema written as
+ * the page a phone opens writes it. For dev preview, not shipping.
+ * @param {{appFiles: (string[]|undefined), schema: *, cfg: (Object|undefined), env: (Object|undefined),
+ *   userData: (Object|undefined), returnTo: (string|undefined)}} [opts] The app's page files and
+ *   the schema (null without); the rest as fillPreview takes them.
+ * @returns {string} The page.
+ */
 function previewPage(opts) {
   opts = opts || {};
-  var page = buildPage({ appFiles: opts.appFiles });
-  if (page.indexOf('/*__PCONF_INJECT__*/') === -1) { throw new Error('shell.html missing /*__PCONF_INJECT__*/'); }
-  return configUi.injectPage(page, { schema: opts.schema || null, cfg: opts.cfg || {},
-    env: opts.env || null, userData: opts.userData || {}, returnTo: opts.returnTo || '#' });
+  return fillPreview(buildPage({ appFiles: opts.appFiles }), { schemaText: configUi.inlineScriptShared(opts.schema || null),
+    cfg: opts.cfg, env: opts.env, userData: opts.userData, returnTo: opts.returnTo });
 }
 
 if (require.main === module) {
@@ -435,5 +456,5 @@ if (require.main === module) {
   var out = process.argv[2], appFiles = process.argv.slice(3);
   console.log('wrote ' + writeGenerated({ out: out, appFiles: appFiles }));
 }
-module.exports = { buildPage: buildPage, writeGenerated: writeGenerated, previewPage: previewPage,
+module.exports = { buildPage: buildPage, writeGenerated: writeGenerated, fillPreview: fillPreview, previewPage: previewPage,
   stripJs: stripJs, compactCss: compactCss, minifyJs: minifyJs, minifies: minifies, LIB_PAGE_FILES: LIB_PAGE_FILES };
