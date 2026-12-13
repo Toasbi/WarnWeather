@@ -687,6 +687,32 @@ static void test_curved_lines(void) {
     // Without the ends' samples the same vertices take no corners at the ends: other strokes.
     draw_line(TWO_PARTS + 1, 3, CHART_ZERO_DATA);
     expect_strokes("a line in one part", parts, 3, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 13);
+    // A sample past an end gives that end its corner only where the line's kind has a vertex
+    // there, as past a run's end: a JOIN line's zero, on the zero row; never a sentinel or a GAP
+    // line's byte 0 (chart_runs.h chart_sample_absent), where that end joins straight. 70, 50 and
+    // 70 between two such start on (1, 4) and end on (13, 4), where corners towards the floor's
+    // row would bend both ends a row down, to row 5, as between a JOIN line's zeros.
+    static const int16_t SEAM_ZEROS[] = { 0, 70, 50, 70, 0 };
+    static const int16_t SEAM_SENTINELS[] = { CHART_ABSENT, 70, 50, 70, CHART_ABSENT };
+    static const struct { const char *name; const int16_t *vals; int zero; int row; } SEAMS[] = {
+        { "a line in two parts between sentinels", SEAM_SENTINELS, CHART_ZERO_DATA, 4 },
+        { "a GAP line in two parts between its bytes 0", SEAM_ZEROS, CHART_ZERO_GAP, 4 },
+        { "a JOIN line in two parts between its zeros", SEAM_ZEROS, CHART_ZERO_JOIN, 5 },
+    };
+    const GPoint seam[] = { GPoint(1, 4), GPoint(7, 6), GPoint(13, 4) };
+    for (size_t k = 0; k < sizeof(SEAMS) / sizeof(SEAMS[0]); ++k) {
+        l = line_layer(SEAMS[k].vals + 1, 3, SEAMS[k].zero);
+        l.line.ends = CHART_CURVE_BEFORE | CHART_CURVE_AFTER;
+        draw_recorded(&l);
+        const int past = SEAMS[k].zero == CHART_ZERO_JOIN ? 11 : CHART_CURVE_NO_END;
+        expect_strokes(SEAMS[k].name, seam, 3, past, past, 1, 13);
+        if (s_strokes < 1 || s_strokes > MAX_STROKES
+                || !same_point(s_stroke_from[0], GPoint(1, SEAMS[k].row))
+                || !same_point(s_stroke_to[s_strokes - 1], GPoint(13, SEAMS[k].row))) {
+            printf("FAIL %s: its ends are not on row %d\n", SEAMS[k].name, SEAMS[k].row);
+            s_failures++;
+        }
+    }
 #endif
 }
 #else

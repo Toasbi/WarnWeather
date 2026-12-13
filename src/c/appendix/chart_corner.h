@@ -35,7 +35,8 @@
 // other run only at a missing reading, so that end takes none. A layer's first and last vertices
 // take none, but where a layer is drawn in two parts (emery: a days graph's past and present
 // temperature, forecast_layer.c) each takes its end's corner from the sample past it
-// (CHART_CURVE_BEFORE / CHART_CURVE_AFTER), so the two parts meet on one corner.
+// (CHART_CURVE_BEFORE / CHART_CURVE_AFTER), so the two parts meet on one corner; beside a missing
+// reading, none, as at a run's end.
 //
 // THE NUMBERS. A piece's length is an integer square root, in 1/16 px; the arms along x in
 // 1/CHART_CORNER_XQ px, the rows and t in 1/CHART_CORNER_Q. A column's t comes from its x by the

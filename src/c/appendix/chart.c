@@ -472,12 +472,19 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
     int before = CHART_CURVE_NO_END, after = CHART_CURVE_NO_END;
 #endif
 #if defined(PBL_PLATFORM_EMERY) && defined(WW_LINE_CURVE)
-    // emery: a days graph's temperature drawn in two parts, its past and its present.
-    if (l->ends & CHART_CURVE_BEFORE) {
-        before = chart_line_row(l, vals[-1], range, inner_h, zero, CHART_DIR(r));
-    }
-    if (l->ends & CHART_CURVE_AFTER) {
-        after = chart_line_row(l, vals[count], range, inner_h, zero, CHART_DIR(r));
+    // emery: a days graph's temperature drawn in two parts, its past and its present. Each end
+    // takes its corner from the sample past it (values[-1] before, values[count] after) where the
+    // line's kind has a vertex there, as past a run's end below: a JOIN line's zero, on the zero
+    // row, but no absent sample of any other line. One pass per end, so the row's arithmetic is
+    // built once.
+    for (int e = 0; e < 2; ++e) {
+        const int k = e ? count : -1;
+        if ((l->ends & (e ? CHART_CURVE_AFTER : CHART_CURVE_BEFORE))
+                && (l->zero_absent == CHART_ZERO_JOIN
+                    || !chart_sample_absent(vals[k], l->lo, l->zero_absent))) {
+            const int row = chart_line_row(l, vals[k], range, inner_h, zero, CHART_DIR(r));
+            if (e) { after = row; } else { before = row; }
+        }
     }
 #endif
 
