@@ -11,7 +11,7 @@ const B = require('../../../src/pkjs/page/settings/blocks.js');
 // The watch preview has its own files — test/page/layout/preview-watch.test.js and test/page/layout/watch-preview-cycle.test.js.
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const { svgRects } = require('../../helpers/page-rows.js');
-const { commands, lineVertices, pathY } = require('../../helpers/line-path.js');
+const { commands, lineVertices, near: pathNear, pathY } = require('../../helpers/line-path.js');
 const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const DG = require('../../../src/pkjs/page/telemetry/preview-diagnostics.js');
 const RAIN = require('../../../src/pkjs/page/forecast-graphs/preview-rain.js');
@@ -543,10 +543,10 @@ test('UV line comes down to the zero row next to its zero stretch and skips the 
     assert.equal(paths.length, 2, from + ': two runs around the zero stretch; got ' + paths.length);
     assert.equal(paths[0].length, 6, from + ': slots 0-5');
     assert.equal(paths[0][0][0], 20, from + ': the first run starts on slot 0');
-    assert.ok(Math.abs(paths[0][5][0] - tick(5)) < 1e-9 && paths[0][5][1] === zeroY,
+    assert.ok(pathNear(paths[0][5][0], tick(5)) && paths[0][5][1] === zeroY,
       from + ': it comes down to the zero row on slot 5; got ' + paths[0][5]);
     assert.equal(paths[1].length, 3, from + ': slots 9-11');
-    assert.ok(Math.abs(paths[1][0][0] - tick(9)) < 1e-9 && paths[1][0][1] === zeroY,
+    assert.ok(pathNear(paths[1][0][0], tick(9)) && paths[1][0][1] === zeroY,
       from + ': the second run rises from the zero row on slot 9; got ' + paths[1][0]);
     paths.forEach((p) => p.slice(1, -1).forEach((v) => assert.notEqual(v[1], zeroY,
       from + ': only a run\'s ends sit on the zero row here')));
@@ -1839,10 +1839,10 @@ test('each pressure curve places the same reading at its own pinned height', () 
   // PB=94. (The narrowest curve reads highest for a core-upper value; the wide
   // curve's y for THIS value happens to land between them — curve geometry, not a bug.)
   // Pinned as the same float expressions the preview computes, so the assert is
-  // exact without hand-copied rounded literals.
-  assert.equal(yFor('low'), 94 - (570 / 1000) * 87);
-  assert.equal(yFor('mid'), 94 - (535 / 1000) * 87);
-  assert.equal(yFor('high'), 94 - (568 / 1000) * 87);
+  // exact, to the path's hundredth (line-path.js near), without hand-copied rounded literals.
+  assert.ok(pathNear(yFor('low'), 94 - (570 / 1000) * 87), 'low: ' + yFor('low'));
+  assert.ok(pathNear(yFor('mid'), 94 - (535 / 1000) * 87), 'mid: ' + yFor('mid'));
+  assert.ok(pathNear(yFor('high'), 94 - (568 / 1000) * 87), 'high: ' + yFor('high'));
 });
 
 // --- the Graph-colors sheet reset (blocks.js resetGraphColors) ---------------
@@ -2021,11 +2021,10 @@ test('forecastPreview: a feels line on any metric line fits the temperature and 
   // margin rows 19..82; with the feels-like line the joint 13..24 does, so the air's high stays
   // on 19 and its low, 14, sits a degree (63 / 11 units) over the floor row.
   const rowsOf = (path) => lineVertices(path).map((p) => p[1]);
-  const near = (a, b) => Math.abs(a - b) < 1e-9;
   const plainRows = rowsOf(plain), thirdRows = rowsOf(tempCurvePath(onThird));
-  assert.ok(near(Math.min.apply(null, plainRows), 19) && near(Math.max.apply(null, plainRows), 82),
+  assert.ok(pathNear(Math.min.apply(null, plainRows), 19) && pathNear(Math.max.apply(null, plainRows), 82),
     'premise: alone the air fills the margins');
-  assert.ok(near(Math.min.apply(null, thirdRows), 19) && near(Math.max.apply(null, thirdRows), 82 - 63 / 11),
+  assert.ok(pathNear(Math.min.apply(null, thirdRows), 19) && pathNear(Math.max.apply(null, thirdRows), 82 - 63 / 11),
     'the second metric line: the feels low lifts the air\'s off the floor');
   [{ fourthLine: 'feels', fourthLineStyle: 'line' }, { fifthLine: 'feels', fifthLineStyle: 'line' }].forEach((over) => {
     const svg = FC.forecastPreview(Object.assign({}, base, over), env);

@@ -4,13 +4,13 @@
 // CORNERS, INSIDE THE POINT, THE NEIGHBOURS). Straight pieces from vertex to vertex, and at each
 // vertex a quadratic Bezier with the vertex as its control point, its arms R px back along the piece
 // before and on along the piece after, or half the shorter piece. path draws them in the preview's
-// own units, without rounding: a straight piece to each corner and an SVG quadratic through it (Q,
-// the vertex its control point), so a picture of the watch turns where the watch turns.
-// scripts/check-chart-corner-lockstep.js holds it to the rows the watch draws
-// (test/c/chart_corner_dump.c), within the watch's rounding. Pebble Time and the Classic draw
-// straight lines (no WW_LINE_CURVE: platform.js NO_ROUNDED_CORNER_PLATFORMS), and their pictures
-// draw this file's straight path (cornerSize 0). linePaths cuts a line into the runs the watch
-// strokes (lineRuns) and draws each.
+// own units, not rounded to rows: a straight piece to each corner and an SVG quadratic through it
+// (Q, the vertex its control point), each point to a hundredth of a unit, so a picture of the watch
+// turns where the watch turns. scripts/check-chart-corner-lockstep.js holds it to the rows the
+// watch draws (test/c/chart_corner_dump.c), within the watch's rounding. Pebble Time and the
+// Classic draw straight lines (no WW_LINE_CURVE: platform.js NO_ROUNDED_CORNER_PLATFORMS), and
+// their pictures draw this file's straight path (cornerSize 0). linePaths cuts a line into the
+// runs the watch strokes (lineRuns) and draws each.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script> in
 // the settings-page webview (window.ChartCurve), which has no require(). A leaf: it reads nothing.
@@ -55,12 +55,12 @@
     }
 
     /**
-     * An SVG point.
+     * An SVG point, to a hundredth of a unit: finer than any picture shows, and a short path.
      * @param {Array.<number>} p [x, y].
      * @returns {string}
      */
     function at(p) {
-        return p[0] + ',' + p[1];
+        return Math.round(p[0] * 100) / 100 + ',' + Math.round(p[1] * 100) / 100;
     }
 
     /**

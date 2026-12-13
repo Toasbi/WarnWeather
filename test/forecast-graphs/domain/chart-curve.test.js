@@ -15,7 +15,7 @@ const path = require('node:path');
 const curve = require('../../../src/pkjs/forecast-graphs/domain/chart-curve.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { readC, cDefine } = require('../../helpers/c-source.js');
-const { commands, lineVertices, pathY, pathYs } = require('../../helpers/line-path.js');
+const { commands, lineVertices, near, pathY, pathYs } = require('../../helpers/line-path.js');
 
 /**
  * Vertices one pitch apart.
@@ -91,11 +91,12 @@ test('the path: a straight piece to each corner and a quadratic through it, the 
     const l0 = Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
     const l1 = Math.hypot(pts[k + 1][0] - pts[k][0], pts[k + 1][1] - pts[k][1]);
     const r = Math.min(3, l0 / 2, l1 / 2);
-    assert.ok(Math.abs(Math.hypot(into[0] - ctl[0], into[1] - ctl[1]) - r) < 1e-9, 'vertex ' + k + ': its arm in');
-    assert.ok(Math.abs(Math.hypot(out[0] - ctl[0], out[1] - ctl[1]) - r) < 1e-9, 'vertex ' + k + ': its arm out');
-    // Each arm along its piece.
-    const cross = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
-    assert.ok(Math.abs(cross(pts[k - 1], pts[k], into)) < 1e-9 && Math.abs(cross(pts[k], pts[k + 1], out)) < 1e-9,
+    assert.ok(near(Math.hypot(into[0] - ctl[0], into[1] - ctl[1]), r, 2), 'vertex ' + k + ': its arm in');
+    assert.ok(near(Math.hypot(out[0] - ctl[0], out[1] - ctl[1]), r, 2), 'vertex ' + k + ': its arm out');
+    // Each arm along its piece: its end off the piece's line by no more than the path's precision.
+    const off = (a, b, c) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]))
+      / Math.hypot(b[0] - a[0], b[1] - a[1]);
+    assert.ok(near(off(pts[k - 1], pts[k], into), 0) && near(off(pts[k], pts[k + 1], out), 0),
       'vertex ' + k + ': on its pieces');
   }
   // A short piece: its two corners meet at its middle.
@@ -118,11 +119,11 @@ test('a run that starts or ends on a vertex with neighbours does so on its corne
   const end = commands(past).pop().pts[1], start = commands(present)[0].pts[0];
   assert.deepEqual(end, start, 'the two parts meet');
   assert.equal(start[0], pts[2][0], 'on the vertex\'s column');
-  assert.ok(Math.abs(start[1] - pathY(whole, pts[2][0])) < 1e-9, 'on the whole line\'s corner there');
+  assert.ok(near(start[1], pathY(whole, pts[2][0])), 'on the whole line\'s corner there');
   assert.ok(start[1] < pts[2][1], 'inside the trough, not on its vertex');
   for (let x = 0; x <= 35; x += 0.5) {
     const part = x <= 14 ? past : present;
-    assert.ok(Math.abs(pathY(part, x) - pathY(whole, x)) < 1e-6, 'x ' + x + ': the whole line\'s point');
+    assert.ok(near(pathY(part, x), pathY(whole, x)), 'x ' + x + ': the whole line\'s point');
   }
   // A run inside the line: both ends on their corners.
   const inner = commands(curve.path(pts, 1, 4));

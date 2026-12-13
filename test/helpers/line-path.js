@@ -4,8 +4,25 @@
 // vertex), or ' L' to its corner's start and ' Q' through the corner, its control point the
 // vertex. A run that starts or ends on a vertex's corner (a days graph's two parts, a run after a
 // gap) starts or ends on the corner at the vertex's column. One reader for every test, so a test
-// reads a line's vertices or its rows the way the page draws them.
+// reads a line's vertices or its rows the way the page draws them. The page writes each point to a
+// hundredth of a unit (chart-curve.js at), so a test compares what it reads back at that precision
+// (near).
 'use strict';
+
+const PRECISION = 0.01;   // a path's points, in the picture's units
+
+/**
+ * Whether a number read back from a path is the one drawn, at the path's precision: a point
+ * lies within half a hundredth of the one drawn, and a number worked out from two of them (a
+ * length, a y between them) within a hundredth for each.
+ * @param {number} got Read back from the path.
+ * @param {number} want The number drawn.
+ * @param {number} [points] How many of the path's points it is worked out from (1).
+ * @returns {boolean}
+ */
+function near(got, want, points) {
+  return Math.abs(got - want) <= PRECISION * (points || 1);
+}
 
 /**
  * The path's commands in order, each with its points.
@@ -92,4 +109,4 @@ function pathY(d, x) {
   return pathYs(d)(x);
 }
 
-module.exports = { commands, lineVertices, pathY, pathYs };
+module.exports = { PRECISION, commands, lineVertices, near, pathY, pathYs };

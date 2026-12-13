@@ -12,7 +12,7 @@ require('../../../src/pkjs/lib/color.js');
 require('../../../src/pkjs/config-ui/lib/engine.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const curve = require('../../../src/pkjs/forecast-graphs/domain/chart-curve.js');
-const { commands, lineVertices } = require('../../helpers/line-path.js');
+const { commands, lineVertices, near } = require('../../helpers/line-path.js');
 
 const PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
 // The Main metric a filled wind line, the temperature over it.
@@ -71,7 +71,7 @@ test('a picture of the watch takes the watch\'s 3 px a corner, in its own units'
       const k = v.findIndex((p) => p[0] === c.pts[0][0] && p[1] === c.pts[0][1]);
       const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
       const r = Math.min(curve.R * u, len(v[k - 1], v[k]) / 2, len(v[k], v[k + 1]) / 2);
-      assert.ok(Math.abs(len(cmds[i - 1].pts[0], v[k]) - r) < 1e-9 && Math.abs(len(c.pts[1], v[k]) - r) < 1e-9,
+      assert.ok(near(len(cmds[i - 1].pts[0], v[k]), r, 2) && near(len(c.pts[1], v[k]), r, 2),
         'u ' + u + ', vertex ' + k + ': arms of ' + r);
       corners += 1;
     });
