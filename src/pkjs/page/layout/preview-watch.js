@@ -38,6 +38,8 @@
     var PixelIcon = NODE ? require('../weather/pixel-icon.js') : window.PixelIcon;
     var dateFormat = NODE ? require('../../calendar/domain/date-format.js') : window.DateFormat;
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
+    // The page's shared parts (config-ui/lib/ui.js): the block's styles go on the page through it.
+    var kit = NODE ? require('../../config-ui/lib/ui.js') : PConf.ui;
     // The frame every screen picture sits in: the screen on its own ground, with a margin of it.
     var screenFrame = NODE ? require('./screen-frame.js') : window.ScreenFrame;
     // Daily summary (Pebble Time 2): the watch's rules for its look (daily_summary.h, mirrored),
@@ -1054,18 +1056,6 @@
         + '.wpv-tap{display:block;margin-top:8px;text-align:center;font:500 11px Inter,-apple-system,system-ui,sans-serif;color:var(--faint)}';
 
     /**
-     * Put the block's styles on the page once.
-     * @returns {void}
-     */
-    function ensureStyle() {
-        if (typeof document === 'undefined' || !document.getElementById || document.getElementById('wpv-style')) { return; }
-        var el = document.createElement('style');
-        el.id = 'wpv-style';
-        el.textContent = CSS;
-        document.head.appendChild(el);
-    }
-
-    /**
      * The block: every screen as the watch draws it, side by side and named. On every watch
      * but aplite each is a button that opens its editor (screens-page.js openScreen), a
      * screen with nothing on it too (its bare screen: the watch skips it); aplite draws its
@@ -1095,7 +1085,7 @@
                 : '<div class="wpv-v" role="img" aria-label="' + esc(name + ': ' + scr.label) + '">' + inner + '</div>';
         });
         if (!figs) { return ''; }
-        ensureStyle();
+        kit.style('wpv-style', CSS);
         return '<div class="wpv n' + n + '" role="group" aria-label="Your watch">' + figs + '</div>'
             + (editable ? '<span class="wpv-tap">Tap a screen to edit it</span>' : '');
     }

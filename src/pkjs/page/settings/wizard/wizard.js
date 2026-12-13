@@ -45,6 +45,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var UPSELL = node ? require('./wizard-upsell.js') : window.WizardUpsell;
     // The page's history entries, one per layer open: the phone's Back steps back through setup.
     var BACK = node ? require('../../../config-ui/lib/back-steps.js') : PConf.backSteps;
+    // The page's shared parts (config-ui/lib/ui.js): the overlay's styles go on the page through it.
+    var kit = node ? require('../../../config-ui/lib/ui.js') : PConf.ui;
 
     /**
      * The steps. `when` names the env fact a step needs: the Screens step where the watch has a
@@ -1402,14 +1404,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return CD.countryFromLocale(lang);
     }
 
-    function ensureStyle() {
-        if (document.getElementById('wiz-style')) { return; }
-        var st = document.createElement('style');
-        st.id = 'wiz-style';
-        st.textContent = CSS.CSS;
-        document.head.appendChild(st);
-    }
-
     /**
      * Open setup: a new run over the page's ctx, replacing one already up ("Run setup again" while it
      * shows never stacks two).
@@ -1451,7 +1445,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 }
             }
         }
-        ensureStyle();
+        kit.style('wiz-style', CSS.CSS);
         var overlay = document.createElement('div');
         overlay.id = 'wizard';
         // emery's screen is 200 px wide, the others 144: the CSS sizes each by its own width.

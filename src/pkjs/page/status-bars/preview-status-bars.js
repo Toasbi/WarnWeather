@@ -32,6 +32,8 @@
     var screens = NODE ? require('../../layout/domain/screens.js') : window.Screens;
     var onDemand = NODE ? require('../../status-bars/domain/on-demand.js') : window.OnDemand;
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
+    // The page's shared parts (config-ui/lib/ui.js): the preview's styles go on the page through it.
+    var kit = NODE ? require('../../config-ui/lib/ui.js') : PConf.ui;
     var previewInk = (NODE ? require('../settings/preview-svg.js') : window.PreviewSvg).previewInk;
     var slotText = NODE ? require('../../status-bars/domain/slot-text.js') : window.SlotText;
     // Today's high and low's short form, its high alone (status-pair.js highAloneForm), and its
@@ -623,7 +625,7 @@
      */
     function frame(S, env, cls, label, inner) {
         var ink = previewInk(env && env.themePolarity === false ? 'dark' : S.theme);
-        ensureStyle();
+        kit.style('sbp-style', CSS);
         return '<span class="' + cls + '" role="img" aria-label="' + esc(label)
             + '" style="--sbp-bg:' + ink.bg + ';--sbp-fg:' + ink.fg + ';--sbp-dim:' + ink.rgba('0.5') + ';--sbp-line:'
             + ink.rgba('0.12') + '">' + inner + '</span>';
@@ -737,18 +739,6 @@
         + '.sbp.big .sbp-ico{width:15px;height:15px}'
         + '.sbp.big .sbp-ico.sbp-wx{width:20px;height:20px;vertical-align:-4px}'
         + '.sbp.dim{opacity:.55}';
-    /**
-     * Inject the preview's stylesheet (id 'sbp-style') once; nothing outside a DOM or when
-     * it is already there.
-     * @returns {void}
-     */
-    function ensureStyle() {
-        if (typeof document === 'undefined' || !document.getElementById || document.getElementById('sbp-style')) { return; }
-        var el = document.createElement('style');
-        el.id = 'sbp-style';
-        el.textContent = CSS;
-        document.head.appendChild(el);
-    }
 
     if (PConf && PConf.blocks) { PConf.blocks.register('statusBarsPreview', statusBarsPreview); }
     var api = {statusBarsPreview: statusBarsPreview, barPicture: barPicture, sample: sample, arrowDue: arrowDue,

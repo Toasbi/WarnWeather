@@ -126,9 +126,7 @@
                 + '.bmc-body a { color: #FA4A35; text-decoration: underline;'
                 +   ' overflow-wrap: break-word; }'
                 + '.bmc-signoff { color: var(--muted); }';
-            var style = document.createElement('style');
-            style.appendChild(document.createTextNode(css));
-            document.head.appendChild(style);
+            kit.style('bmc-style', css);
         };
 
         var closeSupportPopup = function () {

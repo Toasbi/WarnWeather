@@ -1141,11 +1141,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {void}
      */
     function ensureStyle() {
-        if (typeof document === 'undefined' || !document.getElementById || document.getElementById('scr-style')) { return; }
-        var el = document.createElement('style');
-        el.id = 'scr-style';
-        el.textContent = CSS + LEGEND.CSS;
-        document.head.appendChild(el);
+        kit.style('scr-style', CSS + LEGEND.CSS);
     }
 
     // ── The Screens card ────────────────────────────────────────────────────
