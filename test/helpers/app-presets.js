@@ -2,9 +2,12 @@
 // The app's presets in tests (src/pkjs/settings/domain/app-presets.js). A test stands in
 // TEST_APP_PRESET (or its own) for the owner's, and its own for those made for each watch, in Node
 // (standIn), or hands a page the presets the phone would with them as the watch's app's presets
-// (handOver). Also the heaviest list of saved presets (heaviestList), which the phone's storage and
-// the URL budget test hold, and a list that leaves the room a test asks for (listLeaving).
+// (handOver), and reads those made for a watch (madeOf). Also the heaviest list of saved presets
+// (heaviestList), which the phone's storage and the URL budget test hold, a list that leaves the
+// room a test asks for (listLeaving) or too little for a preset (listShortOf), and a preset's text
+// as the dev builds' Copy gave it (formatOne).
 'use strict';
+const assert = require('node:assert/strict');
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
 const { seeded, below, randomText, LOWER, KEY_CHARS, WIDE } = require('./random-text.js');
 const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
@@ -59,6 +62,29 @@ function handOver(entries, stored) {
   } finally {
     appPresets.ENTRIES = keep;
   }
+}
+
+/**
+ * The presets made for a watch, as the module holds them (app-presets.js MADE): its list unpacked.
+ * @param {string} watch The watch, '' for one the page doesn't know.
+ * @returns {Array<Object>}
+ */
+function madeOf(watch) {
+  return appPresets.MADE[watch] ? presets.unpackList(appPresets.MADE[watch]) : [];
+}
+
+/**
+ * A preset's text as the dev builds' Copy gave it (format 1): the header line, then the JSON, one
+ * setting a line: the format, then the preset's fields, its id only where it has one (a preset read
+ * back has an empty one, which no text held).
+ * @param {Object} preset The preset.
+ * @returns {string}
+ */
+function formatOne(preset) {
+  const fields = Object.assign({ format: 1 }, preset);
+  if (!fields.id) { delete fields.id; }
+  return 'WarnWeather preset, format 1' + (preset.version ? ', v' + preset.version + (preset.build ? ' ' + preset.build : '')
+    : '') + (preset.watch ? ', watch ' + preset.watch : '') + '\n' + JSON.stringify(fields, null, 1) + '\n';
 }
 
 /**
@@ -118,6 +144,21 @@ function heaviestList() {
 }
 
 /**
+ * A list that fits, but leaves room for less than a preset that costs `cost` beside it: one big
+ * preset (listLeaving) leaving SPARE, which an addition leaves free, and half of the cost. Asserts
+ * both, a test's premises.
+ * @param {number} cost What the preset costs, in characters of ROOM (saved-presets.js packedSize).
+ * @returns {Array<Object>} The list.
+ */
+function listShortOf(cost) {
+  const big = listLeaving(presets.SPARE + Math.floor(cost / 2));
+  assert.ok(presets.fits(big), 'premise: the list fits');
+  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big) < cost,
+    'premise: it leaves room for less than ' + cost + ' characters');
+  return big;
+}
+
+/**
  * A list that ends in one big preset and leaves about `left` characters of ROOM (as the page counts
  * them: saved-presets.js packedSize), a few more at most: values of random wide characters, which no
  * packer shortens, each within VALUE_MAX.
@@ -143,4 +184,4 @@ function listLeaving(left, before) {
   return make(fit);
 }
 
-module.exports = { TEST_APP_PRESET, standIn, handOver, heaviestPreset, heaviestList, listLeaving };
+module.exports = { TEST_APP_PRESET, standIn, handOver, madeOf, formatOne, heaviestList, listLeaving, listShortOf };

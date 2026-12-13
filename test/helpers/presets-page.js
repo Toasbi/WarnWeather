@@ -5,16 +5,26 @@
 // a watch with the presets the phone hands over (page, on emery and two saved presets unless asked),
 // what is typed in their fields (type), the switcher as it shows (switcher), the Presets card
 // (presetsCard), the My presets and Discover presets windows opened (openMine, openDiscover) and their
-// rows (rows, namesIn), and the list a Save hands the phone (savedList).
+// rows (rows, namesIn), and the list a Save hands the phone (savedList). Also a watch's env as the
+// phone hands it to the page (envOf).
 'use strict';
 const assert = require('node:assert/strict');
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
 const { bootGeneratedPage, unescHtml } = require('./page-harness.js');
 const { handOver } = require('./app-presets.js');
 const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
+const platform = require('../../src/pkjs/config-ui/lib/platform.js');
 
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
 const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
+
+/**
+ * A watch's env as the phone hands it to the page: its platform's facts (platform.js computeEnv)
+ * and the phone's (PHONE).
+ * @param {string} watch The watch's platform.
+ * @returns {Object}
+ */
+const envOf = (watch) => Object.assign(platform.computeEnv({ platform: watch }), PHONE);
 
 /** The presets the phone hands the page unless a test asks for others: the stored list. */
 const SAVED = [
@@ -155,19 +165,22 @@ function savedList(blob) {
   return presets.unpackList(blob.presets);
 }
 
-/** @param {Object} h The harness. Opens the My presets window, as its row of the Presets card does. */
-function openMine(h) {
-  assert.ok(h.html().indexOf('data-edit-sheet="myPresets"') !== -1, 'My presets is on the page');
-  h.tapLink({ 'data-edit-sheet': 'myPresets' });
-  assert.ok(h.win().indexOf('id="esheet-ttl-myPresets"') !== -1, 'the window is open');
+/**
+ * Open a presets window, as its row of the Presets card does.
+ * @param {Object} h The harness. @param {string} id The window: 'myPresets' or 'discoverPresets'.
+ * @returns {void}
+ */
+function openWindow(h, id) {
+  assert.ok(h.html().indexOf('data-edit-sheet="' + id + '"') !== -1, id + ': its row is on the page');
+  h.tapLink({ 'data-edit-sheet': id });
+  assert.ok(h.win().indexOf('id="esheet-ttl-' + id + '"') !== -1, id + ': the window is open');
 }
 
-/** @param {Object} h The harness. Opens the Discover presets window, as its row of the Presets card does. */
-function openDiscover(h) {
-  assert.ok(h.html().indexOf('data-edit-sheet="discoverPresets"') !== -1, 'Discover presets is on the page');
-  h.tapLink({ 'data-edit-sheet': 'discoverPresets' });
-  assert.ok(h.win().indexOf('id="esheet-ttl-discoverPresets"') !== -1, 'the window is open');
-}
+/** @param {Object} h The harness. Opens the My presets window (openWindow). */
+const openMine = (h) => openWindow(h, 'myPresets');
+
+/** @param {Object} h The harness. Opens the Discover presets window (openWindow). */
+const openDiscover = (h) => openWindow(h, 'discoverPresets');
 
 /**
  * The open window's rows, in its order: each one's name (null while renamed), whether it is marked
@@ -189,5 +202,5 @@ function rows(h) {
 /** @param {Object} h The harness. @returns {string[]} The window's rows' names, in its order. */
 const namesIn = (h) => rows(h).map((r) => r.name);
 
-module.exports = { PHONE, SAVED, page, type, switcher, said, presetsCard, openMine, openDiscover, rows, namesIn,
-  savedList };
+module.exports = { PHONE, SAVED, envOf, page, type, switcher, said, presetsCard, openWindow, openMine, openDiscover,
+  rows, namesIn, savedList };

@@ -13,20 +13,11 @@ const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const { isDeepStrictEqual } = require('node:util');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
-const { TEST_APP_PRESET, standIn } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, standIn, madeOf, formatOne } = require('../../helpers/app-presets.js');
 const { rainPreset } = require('../../helpers/precip-presets.js');
 const fs = require('node:fs');
 const path = require('node:path');
 const gen = require('../../../scripts/gen-app-presets.js');
-
-/**
- * The presets made for a watch, as the module holds them (app-presets.js MADE): its list unpacked.
- * @param {string} watch The watch, '' for one the page doesn't know.
- * @returns {Array<Object>}
- */
-function madeOf(watch) {
-  return appPresets.MADE[watch] ? presets.unpackList(appPresets.MADE[watch]) : [];
-}
 
 /**
  * One of the app's presets for a test, as the module holds one.
@@ -40,17 +31,6 @@ function entry(id, name, values) {
 
 const A = entry('a', 'Alpha');
 const B = entry('b', 'Bravo');
-
-/**
- * A preset's text as the dev builds' Copy gave it (format 1): the header line, then the JSON, one
- * setting a line.
- * @param {Object} preset The preset. @returns {string}
- */
-function formatOne(preset) {
-  return 'WarnWeather preset, format 1' + (preset.version ? ', v' + preset.version + (preset.build ? ' ' + preset.build : '')
-    : '') + (preset.watch ? ', watch ' + preset.watch : '') + '\n' + JSON.stringify({ format: 1, name: preset.name,
-    watch: preset.watch, version: preset.version, build: preset.build, values: preset.values }, null, 1) + '\n';
-}
 
 test('the app\'s own presets read back whole, each under an id and a name of its own, and fit a list', () => {
   const ids = appPresets.ENTRIES.map((e) => e.id);

@@ -20,16 +20,15 @@ const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
 const WF = require('../../../src/pkjs/page/settings/wizard/wizard-forecast.js');
 const savedPresetsPage = require('../../../src/pkjs/page/settings/saved-presets-page.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
-const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const gen = require('../../../scripts/gen-app-presets.js');
+// A watch's env on a phone with plugins and a readable battery, on a dev build.
+const { envOf } = require('../../helpers/presets-page.js');
+const { madeOf } = require('../../helpers/app-presets.js');
 
 const engine = global.PConf.engine;
-// What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
-const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
-const envOf = (watch) => Object.assign(platform.computeEnv({ platform: watch }), PHONE);
 const EMERY = envOf('emery');
 
 /**
@@ -125,7 +124,7 @@ test('every screen of the app\'s presets is one of Add a screen\'s cards on its 
 
 test('every screen of the presets made for each watch is the card of Add a screen it was made from, on that watch', () => {
   gen.WATCHES.forEach((w) => {
-    const list = appPresets.MADE[w] ? presets.unpackList(appPresets.MADE[w]) : [];
+    const list = madeOf(w);
     // The cards each was made from, as the generator plans it (scripts/gen-app-presets.js planFor): its
     // Default's, then its flick screens'.
     const plans = gen.planFor(w);

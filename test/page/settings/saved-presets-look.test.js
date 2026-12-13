@@ -22,17 +22,16 @@ const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
-const { TEST_APP_PRESET, listLeaving } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, listShortOf, formatOne, madeOf } = require('../../helpers/app-presets.js');
 const lookGolden = require('../../helpers/saved-presets-look-golden.js');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
 const { GRAPH_PICKS, heavySettings } = require('../../helpers/heavy-look.js');
+// A watch's env on a phone with plugins and a readable battery, on a dev build.
+const { envOf } = require('../../helpers/presets-page.js');
 
 const engine = global.PConf.engine;
-// What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
-const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
-const envOf = (watch) => Object.assign(platform.computeEnv({ platform: watch }), PHONE);
 const EMERY = envOf('emery');
 const BASALT = envOf('basalt');
 const APLITE = envOf('aplite');
@@ -366,9 +365,8 @@ test('Import and Apply refuse a day the calendar doesn\'t have, as the date row 
 test('each of the app\'s presets keeps every value on the watch it was saved on, as Import reads it', () => {
   // Those made for each watch (app-presets.js MADE), on a release build as they were made, the one
   // made for a watch the page doesn't know on such a page; then the owner's.
-  const made = Object.keys(appPresets.MADE).reduce((out, w) => out.concat(appPresets.MADE[w]
-    ? presets.unpackList(appPresets.MADE[w]).map((p) => ({ id: w + ':' + p.id, text: presets.toText(p), build: 'release' }))
-    : []), []);
+  const made = Object.keys(appPresets.MADE).reduce((out, w) => out.concat(madeOf(w)
+    .map((p) => ({ id: w + ':' + p.id, text: presets.toText(p), build: 'release' }))), []);
   assert.ok(made.length > 40, 'premise: every watch\'s');
   made.concat(appPresets.ENTRIES, [TEST_APP_PRESET]).forEach((e) => {
     const raw = presets.fromText(e.text).preset;
@@ -478,9 +476,7 @@ test('a preset holds each graph\'s values off their default, and Apply puts the 
 test('a preset from before holding the graphs as JSON, every value of each, imports and applies as it was', () => {
   // The text and the stored preset 3.6.1 made: the graphs' JSON text, every value of each.
   const { stored, picks, asStored: old } = heavyLook();
-  const oldText = 'WarnWeather preset, format 1, v3.7.0 dev, watch emery\n'
-    + JSON.stringify({ format: 1, name: old.name, watch: old.watch, version: old.version, build: old.build,
-      values: old.values }, null, 1) + '\n';
+  const oldText = formatOne(old);
   const read = look.fromText(schema, oldText, EMERY);
   assert.equal(read.error, '');
   assert.deepEqual(read.preset.values.graphStyles.styles, [null].concat(picks), 'Import holds each graph\'s picks alone');
@@ -515,10 +511,7 @@ test('New preset knows before the tap whether the list has room for the look', (
   assert.equal(roomBeside(stored, []), '');
   // A list that leaves less room than the look packs to: one big preset of characters no packer
   // shortens, filling the rest.
-  const cost = presets.packList([look.makePreset(schema, stored, EMERY, 'Preset 2', '3.7.0')]).length;
-  const big = listLeaving(presets.SPARE + Math.floor(cost / 2));
-  assert.ok(presets.fits(big), 'premise: the big one fits');
-  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big) < cost, 'premise: room for less than the look');
+  const big = listShortOf(presets.packList([look.makePreset(schema, stored, EMERY, 'Preset 2', '3.7.0')]).length);
   assert.equal(roomBeside(stored, big), 'room');
   assert.equal(roomBeside(stateOf(EMERY), big), '', 'a look that costs less fits');
   const full = [];

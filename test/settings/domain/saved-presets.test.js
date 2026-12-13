@@ -10,23 +10,12 @@ const privateSettings = require('../../../src/pkjs/settings/domain/private-setti
 const textPack = require('../../../src/pkjs/lib/text-pack.js');
 const { inlineScriptLiteral } = require('../../../src/pkjs/config-ui/index.js');
 const { seeded, randomText, WIDE } = require('../../helpers/random-text.js');
-const { listLeaving } = require('../../helpers/app-presets.js');
+const { listLeaving, formatOne } = require('../../helpers/app-presets.js');
 
 const RAIN = { name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev',
   values: { layoutPreset: 'custom', viewCount: '2', statusBar4Name: 'Rain', radarColor: 'white', boldTime: true, n: 3 } };
 // RAIN as a text reads: the user's own (no id).
 const RAIN_READ = Object.assign({ id: '' }, RAIN);
-
-/**
- * A preset's text as the dev builds' Copy gave it (format 1): the header line, then the JSON, one
- * setting a line.
- * @param {Object} preset The preset. @returns {string}
- */
-function formatOne(preset) {
-  return 'WarnWeather preset, format 1' + (preset.version ? ', v' + preset.version + (preset.build ? ' ' + preset.build : '')
-    : '') + (preset.watch ? ', watch ' + preset.watch : '') + '\n' + JSON.stringify(Object.assign({ format: 1 }, preset), null, 1)
-    + '\n';
-}
 
 /**
  * The letters a text's packed part holds as JSON reads them (what toText packed).
@@ -298,9 +287,9 @@ test('an id says which of the app\'s presets one is: kept when well formed, neve
   assert.equal(presets.cleanPreset(RAIN).id, '', 'the user\'s own');
   const text = presets.toText(app);
   assert.equal(text.indexOf('rain-focus'), -1, 'the text leaves the id out');
-  const json = JSON.stringify(Object.assign({ format: 1 }, app));
-  assert.equal(presets.fromText(json).preset.id, '', 'a text that gives one is read as the user\'s own');
-  const packed = 'WarnWeather preset, format 2\n' + textPack.toLetters(textPack.pack(json.replace('"format":1', '"format":2')));
+  assert.ok(formatOne(app).indexOf('"id": "rain-focus"') !== -1, 'premise: the text gives one');
+  assert.equal(presets.fromText(formatOne(app)).preset.id, '', 'a text that gives one is read as the user\'s own');
+  const packed = 'WarnWeather preset, format 2\n' + textPack.toLetters(textPack.pack(JSON.stringify(Object.assign({ format: 2 }, app))));
   assert.equal(presets.fromText(packed).preset.id, '', 'a packed one too');
   assert.deepEqual(presets.cleanList([app, Object.assign({}, app, { name: 'Copy' }), Object.assign({}, app, { id: 'other' })])
     .map((p) => [p.name, p.id]), [['Rain focus', 'rain-focus'], ['Copy', ''], ['Rain focus', 'other']],

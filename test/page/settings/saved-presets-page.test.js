@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
-const { TEST_APP_PRESET, listLeaving } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, listLeaving, listShortOf } = require('../../helpers/app-presets.js');
 const { page, type, switcher, said, presetsCard, openMine, openDiscover, rows, namesIn, savedList } =
   require('../../helpers/presets-page.js');
 const { unescHtml } = require('../../helpers/page-harness.js');
@@ -504,10 +504,7 @@ test('New preset says in its place when the list is full, or has no room for the
   // addition leaves free).
   const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
   const { stored, schema, env } = heavySettings();
-  const cost = presets.packList([look.makePreset(schema, stored, env, 'Preset 2', '3.6.0')]).length;
-  const big = listLeaving(presets.SPARE + Math.floor(cost / 2));
-  assert.ok(presets.fits(big), 'premise: it fits');
-  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big) < cost, 'premise: room for less than the look');
+  const big = listShortOf(presets.packList([look.makePreset(schema, stored, env, 'Preset 2', '3.6.0')]).length);
   const h = page(t, { cfg: stored, userData: { presets: big } });
   assert.equal(h.html().indexOf('data-action="presetSave"'), -1, 'no New preset that would fail');
   assert.equal(presetsCard(h).foot, 'There\'s no room to save how the watch looks as a preset. To make room, delete a preset.');

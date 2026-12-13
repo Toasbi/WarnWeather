@@ -13,7 +13,7 @@ const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const kit = require('../../../src/pkjs/config-ui/lib/ui.js');
 const { rulesAt, declOf, shellCss } = require('../../helpers/css-rules.js');
-const { TEST_APP_PRESET, handOver, listLeaving } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, handOver, listLeaving, listShortOf } = require('../../helpers/app-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 const { unescHtml } = require('../../helpers/page-harness.js');
 const { SAVED, page, type, switcher, presetsCard, openMine, openDiscover, rows, namesIn, savedList } =
@@ -756,8 +756,7 @@ test('Add to My presets says in its row why it can\'t: the list full, or no room
   const app = asHeld(TEST_APP_PRESET);
   const probe = listLeaving(presets.SPARE);
   const cost = presets.packedSize(probe.concat([app])) - presets.packedSize(probe);
-  const big = listLeaving(presets.SPARE + Math.floor(cost / 2));
-  assert.ok(presets.fits(big), 'premise: it fits');
+  const big = listShortOf(cost);
   assert.ok(!presets.fits(big.concat([app])), 'premise: the copy costs ' + cost + ' characters, more than the room');
   const h = page(t, { userData: { presets: big }, apps: [TEST_APP_PRESET] });
   openDiscover(h);
