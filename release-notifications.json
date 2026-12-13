@@ -230,5 +230,9 @@
   "3.6.0": {
     "title": "3 and 5 days, Daily summary, grid lines",
     "body": "Pebble Time 2: 3-day and 5-day forecast graphs, Daily summary, and grid lines. Many more ready-made screens in Add screen. Open the settings to see what's new."
+  },
+  "3.7.0": {
+    "title": "Presets and rounder lines",
+    "body": "Try presets made for your watch without losing your own look. Rounder graph lines on Pebble 2, 2 Duo and Time 2. Open the settings to see what's new."
   }
 }

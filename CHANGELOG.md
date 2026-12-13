@@ -5,6 +5,33 @@ release's `public.news` row body (the settings page's News popup) and, with plai
 headings, its appstore release notes. Write the next entry like these (RELEASE.md, Changelog
 style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.md`).
 
+## 3.7.0 (2026-12-13)
+
+```
+**Added**
+- Presets: save your watch's look, switch between looks, and share them
+- Presets made for your watch, in Discover presets*
+
+**Changed**
+- Rounded corners on the forecast and heart rate lines (Pebble 2, Pebble 2 Duo and Pebble Time 2)
+- Smoother temperature line
+- Rain bars easier to read over a filled graph
+- Black ring around rain, radar and step bars on the dark theme (color watches)
+- Brighter Chance of rain colors on the dark theme (color watches)
+- Screens are called Default, Flick 1 and Flick 2*
+- More screens in Add screen*
+- Every graph setting in view, rain bar colors included
+- Settings links and Show me go straight to their section
+- Narrower cloud icons in Daily summary**
+
+**Fixed**
+- Daily summary weekdays shown twice under a 3-day graph**
+- Minor fixes
+
+* Not on Pebble Classic or Steel
+** Pebble Time 2 only
+```
+
 ## 3.6.1 (2026-12-12)
 
 ```
