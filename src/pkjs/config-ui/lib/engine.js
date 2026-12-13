@@ -4693,12 +4693,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       legacyCopy(text);
     }
-    // The textarea goes into the open dialog when there is one: showModal() makes everything
-    // outside it inert, so a textarea on the body can't be selected and copies nothing (My presets'
-    // Copy, a sheet's [data-copy]).
+    // The textarea goes into the open dialog when there is one (ui.js layer): showModal() makes
+    // everything outside it inert, so a textarea on the body can't be selected and copies nothing
+    // (My presets' Copy, a sheet's [data-copy]).
     function legacyCopy(text) {
-      var dlg = document.getElementById('modal');
-      var host = dlg && dlg.open ? dlg : document.body;
+      var host = ui.layer() || document.body;
       var before = document.activeElement;
       try {
         var ta = document.createElement('textarea');

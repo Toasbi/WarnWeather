@@ -128,6 +128,51 @@ test('swipeStep: a touch 40 px across at least, and half again as far across as 
   assert.equal(ui.swipeStep(from, undefined), 0, 'no lift');
 });
 
+test('layer: the open dialog, else the body; announce speaks from it once the page is drawn, a moment after its region '
+  + 'is put there', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const node = (tag) => {
+    const n = { tagName: tag, id: '', className: '', children: [], parentNode: null, textContent: '', attrs: {},
+      setAttribute(k, v) { n.attrs[k] = v; },
+      appendChild(c) {
+        if (c.parentNode) { c.parentNode.children = c.parentNode.children.filter((x) => x !== c); }
+        c.parentNode = n;
+        n.children.push(c);
+        return c;
+      } };
+    return n;
+  };
+  const body = node('BODY'), modal = node('DIALOG');
+  let live = null;
+  global.document = { body, getElementById: (id) => (id === 'modal' ? modal : id === 'ui-live' ? live : null),
+    createElement: (tag) => (live = node(tag.toUpperCase())) };
+  t.after(() => { delete global.document; });
+  assert.equal(ui.layer(), body, 'no dialog open: the body');
+  modal.open = true;
+  assert.equal(ui.layer(), modal, 'the open dialog: showModal() leaves the rest inert');
+  modal.open = false;
+  ui.announce('One');
+  ui.announce('Two');
+  assert.equal(live, null, 'nothing while the page is drawn');
+  t.mock.timers.tick(0);
+  assert.deepEqual([live.parentNode, live.id, live.className, live.attrs.role, live.attrs['aria-live'], live.textContent],
+    [body, 'ui-live', 'sr-only', 'status', 'polite', ''], 'the region, put in the body');
+  t.mock.timers.tick(ui.LIVE_GAP);
+  assert.equal(live.textContent, 'Two', 'then the last words asked for');
+  ui.announce('Three');
+  t.mock.timers.tick(0);
+  assert.equal(live.textContent, 'Three', 'a region in place speaks at once');
+  modal.open = true;
+  ui.announce('Four');
+  t.mock.timers.tick(0);
+  assert.deepEqual([live.parentNode, live.textContent, body.children.length], [modal, '', 0], 'moved into the dialog');
+  t.mock.timers.tick(ui.LIVE_GAP);
+  assert.equal(live.textContent, 'Four');
+  delete global.document;
+  assert.doesNotThrow(() => ui.announce('Five'), 'without a document: nothing');
+  assert.equal(ui.layer(), null);
+});
+
 test('style puts a page module\'s styles in the head once, under its id; without a document or its head, nothing', (t) => {
   const added = [];
   t.after(() => { delete global.document; });

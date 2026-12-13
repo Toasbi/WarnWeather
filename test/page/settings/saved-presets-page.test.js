@@ -608,6 +608,18 @@ test('an edit packs the list it makes once: the tap counts it, and the page keep
   assert.deepEqual([3, 4, 5].map(listsOf), [2, 1, 1], 'nor at a change of the look');
 });
 
+test('a screen reader hears where New preset in My presets took the switcher from inside the window, the rest of the '
+  + 'page inert under it', (t) => {
+  const h = page(t);
+  openMine(h);
+  h.modal.open = true;   // the native <dialog> after showModal()
+  h.modal.appendChild = (c) => { c.parentNode = h.modal; return c; };
+  h.tapAction('presetSave', 'window', 'modal');
+  h.tapAction('presetNameOk', null, 'modal');
+  assert.equal(said(h), 'Preset 3, preset 3 of 3');
+  assert.equal(h.window.document.getElementById('ui-live').parentNode, h.modal, 'said from the window');
+});
+
 test('a rename is held to the room an addition leaves, as New preset is: a longer name past it keeps the old one; a shorter one is taken',
   async (t) => {
     const small = { name: 'Small', watch: 'emery', version: '3.7.0', build: 'dev', values: {} };

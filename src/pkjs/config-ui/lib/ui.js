@@ -7,7 +7,9 @@
 // dropdown, an Edit button, the pencil that renames, the name field with its OK, a note, the line
 // icons, the header of a full-screen view (a dialog's, the screen editor's) and the header of a
 // popup over the page (News, Support); the one way a page module puts its own styles on the
-// page (style); and what a sideways swipe is (swipeStep).
+// page (style); what a sideways swipe is (swipeStep); the part of the page that can be read now
+// (layer), and the page's one live region in it, which tells a screen reader what a tap did
+// (announce).
 // Markup here, the look in shell.html (the .ui-* rules, and the engine's .chev and .dlg-* rules
 // these parts share). A leaf over html.js (esc): loaded after it and before engine.js in the
 // page concat (build-page.js LIB_PAGE_FILES); engine.js draws its nav rows, its folding cards,
@@ -354,12 +356,78 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return dx < 0 ? 1 : -1;
   }
 
+  /**
+   * The part of the page that can be read and reached now: the open dialog (#modal), which
+   * showModal() leaves the only one (everything outside it is inert), else the body. Where the page
+   * puts what must be: a textarea to copy from (engine.js legacyCopy), the live region (announce).
+   * @returns {?Object} The element, null without a document.
+   */
+  function layer() {
+    var dlg;
+    if (typeof document === 'undefined' || !document.getElementById) { return null; }
+    dlg = document.getElementById('modal');
+    return dlg && dlg.open ? dlg : document.body || null;
+  }
+
+  /** How long the live region waits once put in a layer before it speaks (announce), in ms. */
+  var LIVE_GAP = 100;
+  // What the live region says next, and the timer that says it.
+  var LIVE = { text: '', timer: null };
+
+  /** @returns {Object} The page's live region (role status: said once the reader is free), made once. */
+  function liveRegion() {
+    var el = document.getElementById('ui-live');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'ui-live';
+      el.className = 'sr-only';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+    }
+    return el;
+  }
+
+  /**
+   * Say what announce keeps, from the live region in the layer that can be read now (layer). A
+   * region put in a layer (the first time, or a dialog's render drew its markup anew, the region
+   * with it) speaks LIVE_GAP after: a screen reader hears what changes in a region it knows.
+   * @returns {void}
+   */
+  function speak() {
+    var host = layer(), el;
+    LIVE.timer = null;
+    if (!host || !host.appendChild) { return; }
+    el = liveRegion();
+    if (el.parentNode !== host) {
+      el.textContent = '';
+      host.appendChild(el);
+      LIVE.timer = setTimeout(speak, LIVE_GAP);
+      return;
+    }
+    el.textContent = LIVE.text;
+  }
+
+  /**
+   * Tell a screen reader what a tap did where the page draws it anew, which says nothing by itself
+   * (where the presets' switcher went). Said once the page is drawn, from the layer that can be read
+   * then: a tap that closes a dialog closes it after its render, and one in a dialog leaves the rest
+   * of the page inert. The last words asked for win. Nothing without a document.
+   * @param {string} text What to say.
+   * @returns {void}
+   */
+  function announce(text) {
+    if (typeof document === 'undefined' || !document.createElement) { return; }
+    LIVE.text = text;
+    if (LIVE.timer) { clearTimeout(LIVE.timer); }
+    LIVE.timer = setTimeout(speak, 0);
+  }
+
   PConf.ui = {
     attrs: attrs, icon: icon, navArrow: navArrow, foldChev: foldChev, deleteButton: deleteButton,
     undoToast: undoToast, newRow: newRow, listRow: listRow, xButton: xButton, chip: chip, dropdown: dropdown, editButton: editButton,
     spinner: spinner, waitButton: waitButton, penButton: penButton,
     renameField: renameField, note: note, header: header, popupHeader: popupHeader, flash: flash, unflash: unflash,
-    style: style, swipeStep: swipeStep
+    style: style, swipeStep: swipeStep, layer: layer, announce: announce, LIVE_GAP: LIVE_GAP
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.ui; }
 })();

@@ -1181,6 +1181,13 @@ one to the right (back) and 0 for none, from where the touch went down (`{x, y}`
 lifted (the `touchend`'s `changedTouches[0]`). WarnWeather's setup and its presets' switcher
 both read swipes with it.
 
+`layer()` is the part of the page that can be read and reached now: the open dialog, which
+`showModal()` leaves the only one, else the body. The engine's copy fallback puts its textarea
+there. `announce(text)` tells a screen reader what a tap did where the page draws it anew (where
+WarnWeather's presets' switcher went): the page's one live region (`#ui-live`, role `status`)
+speaks from `layer()` once the render is done, `LIVE_GAP` ms after it is put there the first time
+or again (a dialog's render draws its markup anew, the region with it).
+
 ## Whether a row takes a value (PConf.acceptsValue)
 
 `acceptsValue(item, value, S, env)` (`lib/accepts-value.js`) says whether a row takes a value

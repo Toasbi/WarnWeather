@@ -60,6 +60,7 @@ function page(t, opts) {
   h.html = () => h.scroll.innerHTML;
   h.win = () => h.modal.innerHTML;
   h.fill = () => { for (let i = 0; i < 2 * presets.MAX_PRESETS; i += 1) { t.mock.timers.tick(16); } };
+  h.tick = (ms) => t.mock.timers.tick(ms);
   landPictures(h.modal);
   return h;
 }
@@ -107,22 +108,22 @@ function switcher(h) {
   const m = /<div class="prs" role="group" aria-label="Presets">([\s\S]*?)<div class="pin/.exec(h.html());
   if (!m) { return null; }
   const live = (part) => new RegExp('data-action="' + part + '" aria-label="[^"]*">').test(m[1]);
-  const said = h.window.document.getElementById('pr-live');
   const name = /<div class="prs-name">([^<]*)<\/div>/.exec(m[1]);
   const sub = /<div class="prs-sub">([^<]*)<\/div>/.exec(m[1]);
   assert.equal(live('presetPrev'), live('presetNext'), 'both arrows on, or both off');
-  return { name: unescHtml(name[1]), sub: unescHtml(sub[1]), live: live('presetNext'),
-    said: said ? said.textContent : '' };
+  return { name: unescHtml(name[1]), sub: unescHtml(sub[1]), live: live('presetNext'), said: said(h) };
 }
 
 /**
- * What a screen reader was told last of where the switcher went ('' for nothing yet).
+ * What a screen reader was told last of where the switcher went ('' for nothing yet): the page's live
+ * region, once it spoke (ui.js announce: after the render, and a moment after it was put in place).
  * @param {Object} h The harness.
  * @returns {string}
  */
 function said(h) {
-  const el = h.window.document.getElementById('pr-live');
-  return el ? el.textContent : '';
+  h.tick(0);
+  h.tick(h.window.PConf.ui.LIVE_GAP);
+  return h.window.document.getElementById('ui-live').textContent;
 }
 
 /**

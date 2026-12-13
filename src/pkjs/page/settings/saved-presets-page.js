@@ -21,7 +21,7 @@
 // as a preset once one holds it. A preset Discover presets' Apply tried (UI.tried) shows its name and
 // that it isn't in My presets while no preset of the list is on; it is no stop: the next arrow goes
 // on from Your settings' place. With My presets empty and nothing tried, the switcher draws nothing.
-// A screen reader hears where the switcher went (the live region, announce).
+// A screen reader hears where the switcher went (the page's live region: announce).
 //
 // A SWIPE to the left on the pinned watch or on the switcher steps as › does, one to the right as ‹
 // does (swipeEnd; the owner, 13 Dec). The hint under the watch says so while a swipe goes somewhere
@@ -376,27 +376,17 @@
     }
 
     /**
-     * Say where the switcher went to a screen reader, once an arrow or an Apply moved it
-     * (UI.say): the page's live region, made once outside the parts a render draws anew (a
-     * region drawn anew is not read out).
+     * Say where the switcher went to a screen reader, once an arrow, an Apply or New preset moved it
+     * (UI.say): the page's live region (ui.js announce), which speaks from the open window while one
+     * is (the rest of the page is inert then) and once the page is drawn (a window an Apply closes
+     * closes after its render).
      * @param {string} text What to say.
      * @returns {void}
      */
     function announce(text) {
-        var el;
         if (!UI.say) { return; }
         UI.say = false;
-        if (typeof document === 'undefined' || !document.getElementById) { return; }
-        el = document.getElementById('pr-live');
-        if (!el && document.body && document.createElement) {
-            el = document.createElement('div');
-            el.id = 'pr-live';
-            el.className = 'sr-only';
-            el.setAttribute('role', 'status');
-            el.setAttribute('aria-live', 'polite');
-            document.body.appendChild(el);
-        }
-        if (el) { el.textContent = text; }
+        kit.announce(text);
     }
 
     // ── The switcher ───────────────────────────────────────────────────────
