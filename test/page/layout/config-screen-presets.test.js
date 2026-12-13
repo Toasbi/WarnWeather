@@ -287,10 +287,12 @@ test('the kinds: Blank, then a group for each graph; each watch the ones it can 
   assert.deepEqual(P.calendars(P.byId('days5Cal'), EMERY), [['Compact', '2'], ['Full', '3']]);
   // Dense (the owner's ask, 2026-11-10: more status bars at once) needs the rain radar for its bar.
   assert.deepEqual(P.calendars(P.byId('forecast'), { radar: false }), P.CALENDARS.slice(0, 3), 'no radar: no Dense');
-  assert.deepEqual(P.KINDS.filter((k) => P.showsRadar(k, '')).map((k) => k.id), ['radar', 'radarfc', 'radarUnder'],
-    'the screens that turn the radar on');
-  assert.deepEqual(P.KINDS.filter((k) => P.showsRadar(k, P.DENSE)).map((k) => k.id), ['forecast', 'radar', 'radarfc',
-    'radarUnder', 'health'], 'Dense turns it on for its bar: every kind that can have it');
+  // The screens that turn the radar on, whatever calendar is asked (or none): the Rain radar's, its graph among their
+  // rows; on Dense every kind that can have it too, for its bar.
+  [undefined].concat(Object.values(CAL)).forEach((cal) => {
+    assert.deepEqual(P.KINDS.filter((k) => P.showsRadar(k, cal)).map((k) => k.id), cal === P.DENSE
+      ? ['forecast', 'radar', 'radarfc', 'radarUnder', 'health'] : ['radar', 'radarfc', 'radarUnder'], 'calendar ' + cal);
+  });
   assert.equal(P.byId('nope'), null);
   assert.equal(P.byId('clean'), null, 'a template is a graph, not a screen');
   // Add a screen's cards: Blank, the forecast screen on Compact, Full, Dense and None, Daily summary
@@ -364,7 +366,6 @@ test('the Health row in the owner\'s order: on the compact calendar, on none, ab
     // in the calendar's seat, so it has no Calendar to pick.
     ['Health bar under the graph', [b('strip'), b('clock'), b('health', { size: 'fill' }), b('healthbar')]]]);
   assert.deepEqual(P.calendars(P.byId('healthBarUnder'), BASALT), [], 'no calendar');
-  assert.equal(P.screenOf(P.byId('radarfc'), '')[0].k, 'radar', 'the Rain radar above the clock has no Watch bar either');
   // Added, the screen above the clock tells the watch it has no Watch bar.
   const S = fresh(BASALT);
   assert.equal(SP.addChosen(S, BASALT, 'healthfc'), 1);
@@ -395,16 +396,22 @@ test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its 
   assert.deepEqual(P.listOf('radar', CAL.none), RADAR, 'setup\'s Rain radar screen as it was');
   assert.deepEqual(P.listOf('health', CAL.compact), [b('strip'), b('cal', { rows: '2' }), b('clock'), b('healthbar'),
     b('health', { size: 'fill' })], 'Health + calendar as it was');
-  // Two graphs: the upper one three rows high in the calendar's seat, whatever calendar is asked;
-  // Health's without the Watch bar (the owner's, 11 Dec: "health graph above the clock WITHOUT watch
-  // bar and the forecast graph below the clock"), its Health bar between it and the clock (the
-  // owner's, 11 Dec: "health graph above the clock should also show the health bar between health
-  // graph and clock").
-  assert.deepEqual(P.screenOf(P.byId('healthfc'), CAL.full), [b('health', { size: '3' }), b('healthbar'), b('clock'), b('fcbar'),
-    b('fc', { size: 'fill' })]);
+  // A kind's own rows (screen-presets.js A SCREEN'S ROWS): its screen whatever calendar is asked, as they leave no
+  // seat for one.
+  const own = (id, list) => Object.values(CAL).forEach((cal) => {
+    assert.deepEqual(P.screenOf(P.byId(id), cal), list, id + ' on calendar ' + cal);
+  });
+  // Two graphs: the upper one three rows high in the calendar's seat; Health's without the Watch bar
+  // (the owner's, 11 Dec: "health graph above the clock WITHOUT watch bar and the forecast graph below
+  // the clock"), its Health bar between it and the clock (the owner's, 11 Dec: "health graph above the
+  // clock should also show the health bar between health graph and clock").
+  own('healthfc', [b('health', { size: '3' }), b('healthbar'), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
   // The Rain radar's without it too (the owner's, 11 Dec: "yes remove it there too").
-  assert.deepEqual(P.screenOf(P.byId('radarfc'), CAL.none), [b('radar', { size: '3' }), b('clock'), b('fcbar'),
-    b('fc', { size: 'fill' })]);
+  own('radarfc', [b('radar', { size: '3' }), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
+  // A second graph under the clock and the Forecast bar: two rows over the forecast graph (the owner's,
+  // 11 Dec: the Watch bar, the clock, the Forecast bar, 2 rows of radar, the forecast).
+  own('radarUnder', [b('strip'), b('clock'), b('fcbar'), b('radar', { size: '2' }), b('fc', { size: 'fill' })]);
+  own('healthUnder', [b('strip'), b('clock'), b('fcbar'), b('health', { size: '2' }), b('fc', { size: 'fill' })]);
   assert.deepEqual(P.screenOf(P.byId('forecast'), CAL.compact), P.listOf('fc', CAL.compact));
   // Blank: the Watch bar and the clock, whatever calendar is asked, a copy of its own.
   const blank = P.screenOf(P.byId('blank'), CAL.full);
@@ -419,17 +426,14 @@ test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its 
     b('healthbar'), b('health', { size: 'fill' })]);
   assert.deepEqual(P.listOf('radar', CAL.dense), [b('strip'), b('cal', { rows: '2' }), b('radarbar'), b('clock'), b('fcbar'),
     b('radar', { size: 'fill' })], 'the radar bar once');
-  assert.deepEqual(P.screenOf(P.byId('radarfc'), CAL.dense), P.screenOf(P.byId('radarfc'), CAL.none), 'two graphs: no calendar');
-  // A second graph under the clock and the Forecast bar: two rows over the forecast graph.
-  assert.deepEqual(P.screenOf(P.byId('radarUnder'), CAL.full), [b('strip'), b('clock'), b('fcbar'), b('radar', { size: '2' }),
-    b('fc', { size: 'fill' })], 'the owner\'s, 11 Dec: the Watch bar, the clock, the Forecast bar, 2 rows of radar, the forecast');
-  assert.deepEqual(P.screenOf(P.byId('healthUnder'), CAL.none), [b('strip'), b('clock'), b('fcbar'), b('health', { size: '2' }),
-    b('fc', { size: 'fill' })]);
   // Daily summary above the clock (in the calendar's seat), over the graph (the Forecast bar at the
   // bottom: the owner's 5-day cards) or under it (the owner's 3-day cards); bold with 3 days, its
   // icons and weekdays on, its highs and lows side by side (Stack high and low off).
   const daily = (days) => b('daily', { days, icons: true, wd: true, bold: days === '3', stack: false });
   assert.deepEqual(P.screenOf(P.byId('dayTop'), CAL.full), [b('strip'), daily('5'), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
+  // The app's presets' (screen-presets.js THE APP'S PRESETS' SCREENS): bold and stacked, without the Watch bar.
+  own('dayTopNoStrip', [b('daily', { days: '5', icons: true, wd: true, bold: true, stack: true }), b('clock'), b('fcbar'),
+    b('fc', { size: 'fill' })]);
   assert.deepEqual(P.screenOf(P.byId('days3Under'), ''), [b('strip'), b('clock'), b('fcbar'), b('fc', { size: 'fill' }), daily('3')]);
   assert.deepEqual(P.screenOf(P.byId('days3Top'), ''), [b('strip'), daily('3'), b('clock'), b('fcbar'), b('fc', { size: 'fill' })]);
   assert.deepEqual(P.screenOf(P.byId('days5Over'), ''), [b('strip'), b('clock'), daily('5'), b('fc', { size: 'fill' }), b('fcbar')]);
