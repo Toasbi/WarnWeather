@@ -200,8 +200,9 @@ _Avoid_: a new message key per graph option.
 
 **Saved preset**:
 A named snapshot of how the watch looks, which the settings page saves, applies, copies as text
-and adds from text: the switcher under the Watchface tab's watch, whose arrows and swipes apply
-each preset, and its All presets window (`src/pkjs/page/settings/saved-presets-page.js` and
+and adds from text: the switcher over the Watchface tab's watch, whose arrows and swipes apply
+each preset of My presets, and the Presets card under the Screens card, with My presets, Discover
+presets and New preset (`src/pkjs/page/settings/saved-presets-page.js` and
 `saved-presets-window.js`; its shape and its text, a header line and the preset packed in letters
 and digits, `src/pkjs/settings/domain/saved-presets.js`, where the dev builds' text, the JSON itself,
 still reads). There are at most 100, which the phone hands the settings page packed together with
@@ -227,15 +228,30 @@ it keeps the API keys. `scripts/load-preset.js` loads a preset's text for a deve
 _Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset); export, for its text
 (its Copy).
 
+**My presets**:
+The user's own Saved presets, the list the phone stores: those New preset saved, Import preset
+added and Add to My presets copied from Discover presets, in the window of that name, which lists
+the one on first, each with its pictures, Apply, Copy, its pencil and its ×. A new install's is
+empty, and with it empty the switcher shows nothing. The switcher's stops are My presets' and Your
+settings'.
+_Avoid_: All presets, the window's name in the dev builds before 3.7.0.
+
+**Discover presets**:
+The window of presets to try, in sections, each under its heading: From WarnWeather, the App's
+presets, for now (`saved-presets-page.js` sections). Its Apply tries a preset: it puts the preset's
+look on the page as an arrow does, saves nothing to My presets, and the switcher names it with "Not
+in My presets" until the look changes or an arrow goes on, from Your settings' place; a preset
+tried is no stop. Add to My presets copies one into My presets.
+
 **App's presets**:
 The Saved presets WarnWeather comes with, which its owner made
 (`src/pkjs/settings/domain/app-presets.js`: each one's text as its Copy gives it, or as the dev
-builds' Copy gave it, and an id that never changes, even when it is renamed). A list with nothing
-stored (a new install, or one that never saved its list) starts with them; from then on they are
-Saved presets like any other: applied, copied, renamed and deleted as the user's own, counted
-towards the list's hundred, and shown with no label of their own. Each keeps its id in the stored
-list, so one renamed is still there, and All presets' Restore puts back the ones a list lacks,
-while there is room for them.
+builds' Copy gave it, and an id that never changes, even when it is renamed), shown in Discover
+presets under From WarnWeather. They are never in My presets by themselves: Add to My presets
+copies one there, under its name (with a number where My presets has it already), where it is the
+user's own to apply, copy, rename and delete, counted towards the hundred. The copy keeps the id, so
+Discover presets says it is in My presets, renamed or not. A list a dev build stored keeps the
+App's presets it started with.
 _Avoid_: ready-made (the owner, 12 Dec: "keep it real"); built-in or default presets (a built-in
 preset is a layout's, Preset (layout); a default is a setting's value).
 

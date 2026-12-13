@@ -1,24 +1,40 @@
 // src/pkjs/page/settings/saved-presets-window.js — config UI (phone webview) + Node-testable. ES5.
 //
-// The presets' All presets window (the dialog 'presetsAll', block 'presetsWindow', which
-// saved-presets-page.js registers; All presets opens it): New preset, Import preset (a pasted text)
-// and how many there are, then a row per preset, the one on first and marked On, or with none on a
-// row of Your settings that offers only New preset; the rest in the list's order. Each row shows the
-// screens the preset makes (up to 3, as the screen editor draws them, drawn over the page's
-// settings), its name and where it was saved, Apply (a tap on its pictures too), Copy (its text to
-// the clipboard and in a box to select), a pencil and a × with an Undo. Apply closes the window. Its
-// × closes it keeping what it changed, as Done does elsewhere (schema.js closeKeeps). What the taps
-// do is saved-presets-page.js's, which preset is on saved-presets-on.js's.
+// The presets' two windows, which saved-presets-page.js registers and the Presets card opens:
 //
-// The pictures are drawn only while the window is open: those of the first ROWS_NOW rows as it
+// MY PRESETS (the dialog 'myPresets', block 'myPresets'): New preset (with how many there are) and
+// Import preset (a pasted text) at the top, then a row per preset of the user's, the one on first
+// and marked On, the rest in the list's order. Each row shows its name with the pencil that renames
+// it, the screens the preset makes (up to 3, as the screen editor draws them, drawn over the page's
+// settings), where it was saved, Apply (a tap on its pictures too) and Copy (its text to the
+// clipboard and in a box to select), and the × that deletes it, with an Undo where its row was.
+//
+// DISCOVER PRESETS (the dialog 'discoverPresets', block 'discoverPresets'): presets to try, in
+// sections of their own, each under its heading (saved-presets-page.js sections: From WarnWeather,
+// the app's presets, now; others may join it). Each row shows the preset as My presets' rows do,
+// with Apply, which tries it on the page, and Add to My presets, which adds a copy to the list;
+// once it is there, the chip says so.
+//
+// Apply closes either window, and its × closes it keeping what it changed, as Done does elsewhere
+// (schema.js closeKeeps). What the taps do is saved-presets-page.js's, which preset is on
+// saved-presets-on.js's.
+//
+// Each part follows the page's own: a row's name with the pencil after it as a dialog's title
+// (ui.js header, penButton), the × at the end of the row's buttons as the screen editor's rows
+// (kit xButton, 44 px square), Apply, Copy and Add to My presets as a row of chips (.ui-chips, as
+// the screen editor's Add row), New preset and Import preset as a list's New row (ui.js newRow,
+// as Your status bars), a section's heading as a card's sub-header (.subhdr), and the name field
+// as a dialog's while it is renamed (ui.js renameField).
+//
+// The pictures are drawn only while a window is open: those of the first ROWS_NOW rows as it
 // opens, the others a row a frame after it, once the row comes near the view (fillLater: a scroll
 // brings more), each kept in the on check's entry for the settings it was drawn over
-// (saved-presets-on.js entryOf), so the window opens at once and opens again at once. A render puts
+// (saved-presets-on.js entryOf), so a window opens at once and opens again at once. A render puts
 // in the pictures kept for the rows near the view and the first rows (ROWS_AT_ONCE) alone, the rest
 // a frame after as they come near: a hundred rows of three screens each would be megabytes of
 // markup on every tap.
 //
-// The presets' one stylesheet is here too: the switcher's, the forms' and the window's (ensureStyle).
+// The presets' one stylesheet is here too: the switcher's, the forms' and the windows' (ensureStyle).
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
@@ -36,10 +52,10 @@
     /** The watches' names, as a preset's row says where it was saved. */
     var WATCH_NAMES = { aplite: 'Pebble Classic', basalt: 'Pebble Time', chalk: 'Pebble Time Round',
         diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo' };
-    /** How many screens a row of the window shows: every screen a watch can have (screens.js). */
+    /** How many screens a row of a window shows: every screen a watch can have (screens.js). */
     var ROW_SCREENS = 3;
     /**
-     * The window's rows whose pictures draw as it opens (ROWS_NOW; the others draw a row a frame
+     * A window's rows whose pictures draw as it opens (ROWS_NOW; the others draw a row a frame
      * after, near the view), and those whose kept pictures every render puts in (ROWS_AT_ONCE: as
      * many as a view shows).
      */
@@ -47,9 +63,11 @@
     var COPY_NOTE = 'The preset is copied. To share it, paste it where you want it. If it didn\'t copy, '
         + 'select the text in the box and copy it.';
     var IMPORT_HINT = 'Paste the text of a preset that you copied, and then tap Add.';
+    /** Discover presets' chip on a preset the list holds a copy of. */
+    var IN_MINE = 'In My presets';
 
     /**
-     * The line under a preset's name: the watch it was saved on, and its screens where it holds
+     * The line under a preset's pictures: the watch it was saved on, and its screens where it holds
      * the screens' own layout (custom; a built-in layout's flicks follow other settings).
      * @param {Object} preset The preset.
      * @returns {string}
@@ -62,45 +80,37 @@
         return [watch, screens].filter(Boolean).join(' · ');
     }
 
-    // The presets' one stylesheet: the switcher's (.prs), then the window's and the forms' (.pr).
-    var CSS = '.prs{text-align:center}'
+    // The presets' one stylesheet: the switcher's (.prs), then the windows', the Presets card's and
+    // the forms' (.pr). Flex boxes are spaced with margins: gap in a flex box is lost on WebViews
+    // before Chrome 84 and iOS 14.5 (test/repo/config-css-compat.test.js); the chips' row is the
+    // page's own (.ui-chips).
+    var CSS = ''
+        // The switcher over the pinned watch (saved-presets-page.js switcher; the owner's pick, 13 Dec):
+        // the name on one line and where it is under it, between two grey arrows; no frame.
+        + '.prs{display:flex;align-items:center;margin:2px -10px 6px}'
+        + '.prs-arrow{flex:none;display:flex;align-items:center;justify-content:center;width:40px;height:40px;'
+        + 'margin:0;padding:0;border:none;background:none;color:var(--muted);cursor:pointer;'
+        + '-webkit-appearance:none;appearance:none}'
+        + '.prs-arrow .ui-ic{width:20px;height:20px}'
+        + '.prs-arrow[disabled]{color:var(--faint);cursor:default}'
+        + '.prs-mid{flex:1 1 auto;min-width:0;text-align:center}'
+        // One line each, whatever the name: the arrows beside them never move.
+        + '.prs-name{font:700 15px/1.3 Inter,-apple-system,system-ui,sans-serif;color:var(--lbl);white-space:nowrap;'
+        + 'overflow:hidden;text-overflow:ellipsis}'
+        + '.prs-sub{font:500 11.5px/1.35 Inter,-apple-system,system-ui,sans-serif;color:var(--hint);white-space:nowrap;'
+        + 'overflow:hidden;text-overflow:ellipsis}'
         // A sideways swipe on the pinned watch or on the switcher is the page's (saved-presets-page.js
         // swipeEnd); an up or down one scrolls it.
-        + '.wpv-room,.wpv,[data-sec="presets"]{touch-action:pan-y}'
-        // Flex boxes are spaced with margins: gap in a flex box is lost on WebViews before Chrome 84
-        // and iOS 14.5 (test/repo/config-css-compat.test.js).
-        + '.prs-top{display:flex;align-items:center}'
-        + '.prs-arrow{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;'
-        + 'margin:0;padding:0;border:none;border-radius:12px;background:none;color:var(--link);cursor:pointer;'
-        + '-webkit-appearance:none;appearance:none}'
-        + '.prs-arrow .ui-ic{width:26px;height:26px;stroke-width:2.6}'
-        + '.prs-arrow[disabled]{color:var(--faint);cursor:default}'
-        + '.prs-mid{flex:1 1 auto;min-width:0;padding:0 4px}'
-        // The stop shown and every other one, hidden, in one cell, which keeps the tallest's height
-        // (saved-presets-page.js switcher): the shown one at its top.
-        + '.prs-head{display:grid;grid-template-columns:minmax(0,1fr)}'
-        + '.prs-head>*{grid-row:1;grid-column:1}'
-        + '.prs-ghost{visibility:hidden}'
-        + '.prs-name,.prs-gn{font:800 17px/1.25 Inter,-apple-system,system-ui,sans-serif;color:var(--lbl);word-wrap:break-word;'
-        + 'overflow-wrap:anywhere}'
-        + '.prs-sub,.prs-gs{margin-top:2px;font:700 12.5px/1.35 Inter,-apple-system,system-ui,sans-serif;color:var(--link)}'
-        + '.prs-dots{margin-top:9px;line-height:7px}'
-        + '.prs-dot{display:inline-block;box-sizing:border-box;width:7px;height:7px;margin:0 3px;border:1.5px solid var(--hint);'
-        + 'border-radius:50%;vertical-align:top}'
-        + '.prs-dot.yours{border-radius:1px;-webkit-transform:rotate(45deg);transform:rotate(45deg)}'
-        + '.prs-dot.on{border-color:var(--link);background:var(--link)}'
-        // Where the switcher is in words, past its dots' count: as high as the dots.
-        + '.prs-at{display:inline-block;font:700 11px/7px Inter,-apple-system,system-ui,sans-serif;color:var(--hint);'
-        + 'vertical-align:top}'
-        + '.prs-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;margin:8px -4px -4px}'
-        + '.prs-acts>*{margin:4px}'
-        + '.prs-acts .ui-chip{padding:8px 14px;font-size:13.5px}'
-        + '.prs-acts .ui-chip .chev{margin-left:2px;font-size:19px;line-height:14px}'
-        + '.prs-note{flex:1 1 100%;font-size:12.5px;line-height:1.45;color:var(--hint)}'
-        + '.prs-acts .pr-form{flex:1 1 100%;text-align:left}'
+        + '.wpv,.prs{touch-action:pan-y}'
+        // A row of a window: its name with the pencil after it (as a dialog's title, .dlg-ttlline), On
+        // at the right; its pictures; the line under them; its chips, and the × at the end.
         + '.pr-row{padding:12px 16px}'
-        + '.pr-head{display:flex;align-items:center;min-height:24px}'
-        + '.pr-head .ui-n{flex:1 1 auto;min-width:0}'
+        // The list's line over its first row, under the window's top, and over each row that follows
+        // something (a Delete's Undo too), as the kit's list draws them (.ui-list > * + .ui-row).
+        + '.pr-list>.ui-row+[role="list"]:not(:empty),.pr-list [role="list"]>*+.ui-row{border-top:1px solid var(--row-line)}'
+        + '.pr-head{display:flex;align-items:center;min-height:32px}'
+        + '.pr-ttl{flex:1 1 auto;display:flex;align-items:center;min-width:0}'
+        + '.pr-ttl .ui-n{min-width:0}'
         + '.pr-on{flex:none;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(250,74,53,.14);'
         + 'color:var(--link);font:800 11px/1.4 Inter,-apple-system,system-ui,sans-serif}'
         + '.pr-pics{display:flex;align-items:flex-start;margin-top:10px;cursor:pointer}'
@@ -111,63 +121,54 @@
         + '.pr-cap{display:block;margin-top:5px;font:700 10.5px/1.3 Inter,-apple-system,system-ui,sans-serif;color:var(--muted)}'
         + '.pr-line{margin-top:8px}'
         + '.pr-acts{display:flex;align-items:center;margin-top:6px}'
-        // Buttons side by side are 8px apart, as everywhere on the page (the switcher's above, the
-        // forms' below): the chips 4px round each, a wrapped one 8px under the one above, the box
-        // taking those 4px back at its edges, and keeping 8px before what follows it.
-        + '.pr-chips{display:flex;flex-wrap:wrap;align-items:center;flex:1 1 auto;min-width:0;margin:-4px 4px -4px -4px}'
-        + '.pr-chips>*{margin:4px}'
-        // The pencil and the × are lines with no box to see: their drawings 8px apart, the ×'s at the
-        // row's edge, where the count's text ends; each one's tap area on its outer side.
-        + '.pr-acts .ui-pen{margin-left:0;justify-content:flex-end}'
-        + '.pr-acts .ui-x{width:32px;margin-right:-15px;padding:0 0 0 1px;justify-content:flex-start}'
-        // New preset and Import preset keep to one line, with 2px of room over and under them: the count
-        // goes under them where they leave no room.
-        + '.pr-adds{display:flex;flex-wrap:wrap;align-items:center;padding:12px 16px}'
-        + '.pr-adds .pr-chips{flex:0 1 auto;margin-top:-2px;margin-bottom:-2px}'
-        + '.pr-count{flex:none;margin-left:auto;padding-left:10px}'
+        + '.pr-acts .ui-chips{flex:1 1 auto;min-width:0}'
+        // The ×: its 44 px square out to the row's edge, so its drawing ends where the row's text does.
+        + '.pr-acts .ui-x{margin:0 -16px 0 8px}'
+        // A form in a row (a name being typed, a pasted text), and the Presets card's.
+        + '.pr-form-row{padding:12px 16px 14px}'
         + '.pr-copy{margin-top:10px;display:grid;gap:8px}'
         + '.pr-box{box-sizing:border-box;width:100%;min-height:96px;padding:8px 10px;border:1px solid var(--line-strong);'
         + 'border-radius:10px;background:var(--bg);color:var(--lbl);font:500 12px/1.4 ui-monospace,Menlo,monospace;resize:vertical}'
-        + '.pr-row .pr-box{margin-top:8px}'
-        + '.pr-form{display:grid;gap:8px}'
+        + '.pr-row .pr-box,.pr-form-row .pr-box{margin-top:8px}'
+        + '.pr-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}'
         + '.pr-name{display:flex;align-items:center}'
         + '.pr-name>*+*{margin-left:8px}'
         + '.pr-cancel{justify-self:start}'
         + '.pr-btns{display:flex;margin-top:10px}'
         + '.pr-btns>*+*{margin-left:8px}'
         + '.pr-err{margin-top:8px;border-left:3px solid var(--link);padding:6px 10px;font-size:12.5px;line-height:1.45;color:var(--lbl)}'
-        + '.pr-note{padding:12px 16px 0}'
-        + '.pr-note .pr-err{margin-top:0}'
-        + '.pr-row .txt-act-btn,.prs .txt-act-btn{padding:6px 14px;font-size:13px}';
+        + '.pr-row .txt-act-btn,.pr-form-row .txt-act-btn{padding:6px 14px;font-size:13px}';
     /** Put the styles on the page once (ui.js style). @returns {void} */
     function ensureStyle() {
         kit.style('pr-style', CSS);
     }
 
     /**
-     * The window of one page, over its state (saved-presets-page.js).
-     * @param {Object} page What the window reads of the page: its state (ui: saved-presets-page.js
+     * The windows of one page, over its state (saved-presets-page.js).
+     * @param {Object} page What the windows read of the page: its state (ui: saved-presets-page.js
      *   UI), its on check (onCheck: saved-presets-on.js create's) and the state of the settings now
-     *   (stateOf), the list (listOf), the parts the switcher and the window share (errorHtml,
-     *   nameForm, newPreset) and the words they share (YOURS, NOT_SAVED, FULL_FOOT, ROOM_FOOT).
-     * @returns {{windowHtml: function(Object, Object, Object): string}}
+     *   (stateOf), the list (listOf), Discover presets' sections (sections) and whether the list
+     *   holds one of theirs (inMine), the parts the Presets card and the windows share (errorHtml,
+     *   nameForm) and the words they share (FULL_FOOT, ROOM_FOOT).
+     * @returns {{myHtml: function(Object, Object, Object): string,
+     *   discoverHtml: function(Object, Object, Object): string}}
      */
     function create(page) {
         var UI = page.ui, onCheck = page.onCheck;
-        var errorHtml = page.errorHtml, nameForm = page.nameForm, newPreset = page.newPreset;
-        var YOURS = page.YOURS, NOT_SAVED = page.NOT_SAVED, FULL_FOOT = page.FULL_FOOT, ROOM_FOOT = page.ROOM_FOOT;
-        // The window's pictures: a new tag for each row's entry that has none (serial); the rows left
-        // to draw or put in, of the window's last render (jobs); the next step's timer (timer); the
-        // scrolling box a scroll of which asks for a step (view).
+        var errorHtml = page.errorHtml, nameForm = page.nameForm;
+        var FULL_FOOT = page.FULL_FOOT, ROOM_FOOT = page.ROOM_FOOT;
+        // The windows' pictures: a new tag for each row's entry that has none (serial); the rows left
+        // to draw or put in, of the open window's last render (jobs); the next step's timer (timer);
+        // the scrolling box a scroll of which asks for a step (view).
         var PICS = { serial: 0, jobs: [], timer: null, view: null };
 
         /**
-         * A row's pictures: each screen of the settings a preset's Apply leaves (Your settings': the
-         * page's), as the screen editor draws it (screens-page.js screenPicture), up to ROW_SCREENS,
-         * over its place's name (screens.js nameOf).
+         * A row's pictures: each screen of the settings the preset's Apply leaves, as the screen
+         * editor draws it (screens-page.js screenPicture), up to ROW_SCREENS, over its place's name
+         * (screens.js nameOf).
          * @param {{tag: string, ground: string}} entry The row's entry (saved-presets-on.js entryOf): its
          *   pictures' ids start with its tag.
-         * @param {?Object} preset The preset, null for Your settings.
+         * @param {Object} preset The preset.
          * @param {Object} st The on check's state (saved-presets-on.js onState).
          * @param {Object} env This watch's env.
          * @param {Object} userData The page's userData (the palette).
@@ -175,7 +176,7 @@
          */
         function drawPictures(entry, preset, st, env, userData) {
             var out = '', i, pic;
-            var next = preset ? onCheck().appliedOf(st, preset) : st.base;
+            var next = onCheck().appliedOf(st, preset);
             var cycle = VC.screensCycle(next, env);
             for (i = 0; i < cycle.length && i < ROW_SCREENS; i++) {
                 pic = SP.screenPicture(next, i, env, userData || {}, entry.tag + 's' + i + '-', cycle);
@@ -187,7 +188,8 @@
         }
 
         /**
-         * @returns {?Object} The window's markup on the page (#modal), null where there is none (Node).
+         * @returns {?Object} The open window's markup on the page (#modal), null where there is none
+         *   (Node).
          */
         function modalEl() {
             return typeof document !== 'undefined' && document.getElementById ? document.getElementById('modal') : null;
@@ -222,7 +224,7 @@
         }
 
         /**
-         * @returns {?{top: number, bottom: number, height: number}} The window's scrolling box on
+         * @returns {?{top: number, bottom: number, height: number}} The open window's scrolling box on
          *   screen (the dialog's list, a new one at every render), a scroll of which asks for a step
          *   (later); null where the page has none.
          */
@@ -298,7 +300,7 @@
          * A row's pictures for the window's render: drawn now for one of its first ROWS_NOW rows (or
          * until one gave the ground), kept ones where they go in now (putNow), else the ground of a
          * picture drawn already in their place until fillLater draws them or puts them in.
-         * @param {?Object} preset The preset, null for Your settings.
+         * @param {Object} preset The preset.
          * @param {number} d The row's place in the window.
          * @param {Object} cx {st, env, userData, later, ground, box}: the render's.
          * @returns {{tag: string, html: string}}
@@ -319,68 +321,86 @@
         }
 
         /**
-         * One preset's row: its name (or its name field while renamed) and On when it is on, the
-         * screens it makes (a tap applies it), the line under them, Apply and Copy, its pencil and ×,
-         * and its text while Copy shows it.
+         * @param {Object} S Settings. @param {Object} ENV The watch's env.
+         * @param {Object} USERDATA The page's userData (the palette).
+         * @returns {Object} A render's {st, env, userData, later, ground, box} (rowPictures).
+         */
+        function renderOf(S, ENV, USERDATA) {
+            return { st: page.stateOf(S, ENV), env: ENV, userData: USERDATA, later: [], ground: '', box: undefined };
+        }
+
+        /**
+         * What a row shows of its preset under its head: the screens it makes (a tap tries or applies
+         * it, as the row's Apply: `at` names it), and the line under them.
+         * @param {Object} preset The preset.
+         * @param {Object} at The pictures' action (data-action, data-action-arg).
+         * @param {{tag: string, html: string}} pics Its pictures.
+         * @returns {string} HTML
+         */
+        function bodyHtml(preset, at, pics) {
+            var line = lineOf(preset);
+            // The pictures are a shortcut for Apply, which says the same to a screen reader.
+            return '<div class="pr-pics" data-action="' + esc(at['data-action']) + '" data-action-arg="'
+                + esc(at['data-action-arg']) + '" data-pr-pics="' + pics.tag + '" aria-hidden="true">' + pics.html + '</div>'
+                + (line ? '<div class="ui-d pr-line">' + esc(line) + '</div>' : '');
+        }
+
+        /**
+         * A row's head: the preset's name with the pencil that renames it after it (none in Discover
+         * presets), and On when it is on.
+         * @param {Object} preset The preset. @param {?Object} pen The pencil's attributes, null for none.
+         * @param {boolean} on Whether it is on.
+         * @returns {string} HTML
+         */
+        function headHtml(preset, pen, on) {
+            return '<div class="pr-head"><span class="pr-ttl"><span class="ui-n">' + esc(preset.name) + '</span>'
+                + (pen ? kit.penButton(preset.name, pen) : '') + '</span>'
+                + (on ? '<span class="pr-on">On</span>' : '') + '</div>';
+        }
+
+        // ── My presets ─────────────────────────────────────────────────────
+
+        /**
+         * One of My presets' rows: its head (or its name field while renamed), the screens it makes
+         * and the line under them, Apply and Copy and the × that deletes it, and its text while Copy
+         * shows it.
          * @param {Object} preset The preset. @param {number} i Its place in the list.
          * @param {boolean} on Whether it is on. @param {{tag: string, html: string}} pics Its pictures.
          * @returns {string} HTML
          */
-        function rowHtml(preset, i, on, pics) {
-            var line = lineOf(preset);
+        function myRowHtml(preset, i, on, pics) {
             var head = UI.mode === 'rename' && UI.at === i ? nameForm('Rename ' + preset.name, preset.name)
-                : '<div class="pr-head"><span class="ui-n">' + esc(preset.name) + '</span>'
-                    + (on ? '<span class="pr-on">On</span>' : '') + '</div>';
+                : headHtml(preset, { 'data-action': 'presetRename', 'data-action-arg': i }, on);
             var box = UI.copyAt === i
                 ? '<div class="pr-copy"><textarea class="pr-box" readonly rows="6" aria-label="Text of ' + esc(preset.name)
                     + '">' + esc(presets.toText(preset)) + '</textarea><div class="ui-d">' + esc(COPY_NOTE) + '</div>'
                     + '<button type="button" class="txt-act-btn" data-action="presetCopyClose">Close</button></div>'
                 : '';
-            // The pictures are a shortcut for Apply, which says the same to a screen reader.
             return '<div class="ui-row pr-row' + (on ? ' on' : '') + '" role="listitem">' + head
-                + '<div class="pr-pics" data-action="presetApply" data-action-arg="' + i + '" data-pr-pics="' + pics.tag
-                + '" aria-hidden="true">' + pics.html + '</div>'
-                + (line ? '<div class="ui-d pr-line">' + esc(line) + '</div>' : '')
-                + '<div class="pr-acts"><span class="pr-chips">'
-                + kit.chip('Apply', { 'data-action': 'presetApply', 'data-action-arg': i,
-                    'aria-label': 'Apply ' + preset.name })
-                + kit.chip('Copy', { 'data-action': 'presetCopy', 'data-action-arg': i,
-                    'aria-label': 'Copy ' + preset.name })
-                + '</span>' + kit.penButton(preset.name, { 'data-action': 'presetRename', 'data-action-arg': i })
-                + kit.xButton({ 'data-action': 'presetDelete', 'data-action-arg': i, 'aria-label': 'Delete ' + preset.name })
+                + bodyHtml(preset, { 'data-action': 'presetApply', 'data-action-arg': i }, pics)
+                + '<div class="pr-acts"><div class="ui-chips">'
+                + kit.chip('Apply', { 'data-action': 'presetApply', 'data-action-arg': i, 'aria-label': 'Apply ' + preset.name })
+                + kit.chip('Copy', { 'data-action': 'presetCopy', 'data-action-arg': i, 'aria-label': 'Copy ' + preset.name })
+                + '</div>' + kit.xButton({ 'data-action': 'presetDelete', 'data-action-arg': i,
+                    'aria-label': 'Delete ' + preset.name })
                 + '</div>' + box + '</div>';
         }
 
         /**
-         * The row of Your settings, with no preset on: its pictures, that they aren't saved as a
-         * preset, and New preset (its name field while it is named).
-         * @param {{tag: string, html: string}} pics Its pictures.
-         * @param {string} why roomNow's answer.
-         * @param {Array<Object>} list The presets.
-         * @returns {string} HTML
-         */
-        function yoursHtml(pics, why, list) {
-            var add = newPreset('yours', why, list);
-            return '<div class="ui-row pr-row" role="listitem"><div class="pr-head"><span class="ui-n">' + YOURS
-                + '</span></div><div class="pr-pics" data-pr-pics="' + pics.tag + '" aria-hidden="true">' + pics.html
-                + '</div>'
-                + '<div class="ui-d pr-line">' + NOT_SAVED + '</div>' + (add ? '<div class="pr-acts">' + add + '</div>' : '')
-                + '</div>';
-        }
-
-        /**
-         * The window's top: New preset and Import preset with how many there are, or the name field or
+         * My presets' top: New preset with how many there are and Import preset, or the name field or
          * the import box in their place, or why the list takes no more.
          * @param {string} why roomNow's answer.
          * @param {Array<Object>} list The presets.
          * @returns {string} HTML
          */
-        function addsHtml(why, list) {
+        function topHtml(why, list) {
+            var count = list.length + ' of ' + presets.MAX_PRESETS + ' presets';
+            var importRow = kit.newRow('Import preset', why ? count : '', { 'data-action': 'presetImport' });
             if (UI.mode === 'save' && UI.from === 'window') {
-                return '<div class="ui-row pr-row">' + nameForm('Preset name', presets.nextName(list)) + '</div>';
+                return '<div class="ui-row pr-form-row">' + nameForm('Preset name', presets.nextName(list)) + '</div>';
             }
             if (UI.mode === 'import') {
-                return '<div class="ui-row pr-row"><label class="ui-n" for="pr-import">Preset text</label>'
+                return '<div class="ui-row pr-form-row"><label class="ui-n" for="pr-import">Preset text</label>'
                     + '<div class="ui-d">' + esc(IMPORT_HINT) + '</div>'
                     + '<textarea id="pr-import" class="pr-box" rows="6" data-preset-field="text" autocomplete="off" '
                     + 'spellcheck="false" placeholder="WarnWeather preset, format ' + presets.FORMAT + ' …">'
@@ -390,51 +410,86 @@
                     + 'data-action="presetCancel">Cancel</button></div></div>';
             }
             if (why === 'full') { return '<div class="ui-row ui-foot">' + esc(FULL_FOOT) + '</div>'; }
-            return '<div class="ui-row pr-adds"><span class="pr-chips">' + (why ? '' : newPreset('window', '', list))
-                + kit.chip('Import preset', { 'data-action': 'presetImport' }, { icon: 'plus' }) + '</span>'
-                + '<span class="ui-d pr-count">' + list.length + ' of ' + presets.MAX_PRESETS + ' presets</span></div>'
-                + (why ? '<div class="ui-row ui-foot">' + esc(ROOM_FOOT) + '</div>' : '');
+            if (why) { return '<div class="ui-row ui-foot">' + esc(ROOM_FOOT) + '</div>' + importRow; }
+            return kit.newRow('New preset', count, { 'data-action': 'presetSave', 'data-action-arg': 'window' }) + importRow;
         }
 
         /**
-         * The window (block 'presetsWindow'): what Restore couldn't put back, its top (addsHtml), then
-         * a row for the preset on, or for Your settings with none on, and one for each other preset, in
-         * the list's order; the Undo of the last Delete where its row was, of the last Restore at the
-         * top.
+         * My presets (block 'myPresets'): its top (topHtml), then a row for the preset on and one for
+         * each other preset, in the list's order; the Undo of the last Delete where its row was.
          * @param {Object} S Settings.
          * @param {Object} ENV The watch's env.
          * @param {Object} USERDATA The page's userData (the palette).
          * @returns {string} HTML
          */
-        function windowHtml(S, ENV, USERDATA) {
+        function myHtml(S, ENV, USERDATA) {
             if (!S) { return ''; }
             ensureStyle();
-            var list = page.listOf(S), st = page.stateOf(S, ENV), cur = onCheck().currentOf(st, list);
-            var why = onCheck().roomNow(st, list);
-            var cx = { st: st, env: ENV, userData: USERDATA, later: [], ground: '', box: undefined };
-            var order = [cur], rows = [], h = '', i;
+            var list = page.listOf(S), cx = renderOf(S, ENV, USERDATA), cur = onCheck().currentOf(cx.st, list);
+            var order = cur === -1 ? [] : [cur], rows, i;
             for (i = 0; i < list.length; i++) { if (i !== cur) { order.push(i); } }
-            order.forEach(function (at, d) {
-                var pics = rowPictures(at === -1 ? null : list[at], d, cx);
-                rows.push(at === -1 ? yoursHtml(pics, why, list) : rowHtml(list[at], at, at === cur, pics));
-            });
-            // What Restore couldn't put back, at the top, in line with the rows.
-            if (!UI.mode && UI.error) { h += '<div class="pr-note">' + errorHtml(UI.error, list) + '</div>'; }
-            h += addsHtml(why, list);
-            if (UI.toast.v && UI.toast.v.at === -1) { h += kit.undoToast(UI.toast.v.text, { 'data-action': 'presetUndo' }); }
-            if (UI.toast.v && UI.toast.v.at >= 0) {
-                rows.splice(Math.min(UI.toast.v.at, rows.length), 0,
-                    kit.undoToast(UI.toast.v.text, { 'data-action': 'presetUndo' }));
+            rows = order.map(function (at, d) { return myRowHtml(list[at], at, at === cur, rowPictures(list[at], d, cx)); });
+            if (UI.toast.v) {
+                rows.splice(Math.min(UI.toast.v.at, rows.length), 0, kit.undoToast(UI.toast.v.text, { 'data-action': 'presetUndo' }));
             }
             fillLater(cx.later);
-            return '<div class="ui-list pr-list">' + h + '<div role="list" aria-label="Presets">' + rows.join('')
-                + '</div></div>';
+            return '<div class="ui-list pr-list">' + topHtml(onCheck().roomNow(cx.st, list), list)
+                + '<div role="list" aria-label="My presets">' + rows.join('') + '</div></div>';
         }
 
-        return { windowHtml: windowHtml };
+        // ── Discover presets ───────────────────────────────────────────────
+
+        /**
+         * One of Discover presets' rows: its head, the screens it makes and the line under them, Apply
+         * and Add to My presets (In My presets once the list holds a copy), and why it couldn't add it.
+         * @param {Object} preset The preset. @param {string} arg Its place (section id/place).
+         * @param {boolean} on Whether it is on. @param {boolean} mine Whether the list holds a copy.
+         * @param {{tag: string, html: string}} pics Its pictures.
+         * @returns {string} HTML
+         */
+        function discoverRowHtml(preset, arg, on, mine, pics) {
+            var add = mine ? kit.chip(IN_MINE, { 'aria-disabled': 'true', 'data-pr-in': arg }, { icon: 'check', on: true })
+                : kit.chip('Add to My presets', { 'data-action': 'presetAdd', 'data-action-arg': arg,
+                    'aria-label': 'Add ' + preset.name + ' to My presets' }, { icon: 'plus' });
+            return '<div class="ui-row pr-row' + (on ? ' on' : '') + '" role="listitem">' + headHtml(preset, null, on)
+                + bodyHtml(preset, { 'data-action': 'presetTry', 'data-action-arg': arg }, pics)
+                + '<div class="pr-acts"><div class="ui-chips">'
+                + kit.chip('Apply', { 'data-action': 'presetTry', 'data-action-arg': arg, 'aria-label': 'Apply ' + preset.name })
+                + add + '</div></div>' + errorHtml(UI.mode === 'add' && UI.at === arg ? UI.error : '') + '</div>';
+        }
+
+        /**
+         * Discover presets (block 'discoverPresets'): each section's heading, then a row for each of
+         * its presets, in their order.
+         * @param {Object} S Settings.
+         * @param {Object} ENV The watch's env.
+         * @param {Object} USERDATA The page's userData (the palette).
+         * @returns {string} HTML
+         */
+        function discoverHtml(S, ENV, USERDATA) {
+            if (!S) { return ''; }
+            ensureStyle();
+            var list = page.listOf(S), cx = renderOf(S, ENV, USERDATA), d = 0;
+            var out = page.sections().map(function (sec) {
+                var rows = sec.presets.map(function (preset, i) {
+                    var arg = sec.id + '/' + i;
+                    var row = discoverRowHtml(preset, arg, onCheck().onFlag(cx.st, preset), page.inMine(list, preset),
+                        rowPictures(preset, d, cx));
+                    d += 1;
+                    return row;
+                });
+                return '<div class="subhdr" id="pr-sec-' + esc(sec.id) + '">' + esc(sec.heading) + '</div>'
+                    + '<div role="list" aria-labelledby="pr-sec-' + esc(sec.id) + '">' + rows.join('') + '</div>';
+            }).join('');
+            fillLater(cx.later);
+            return '<div class="ui-list pr-list">' + out + '</div>';
+        }
+
+        return { myHtml: myHtml, discoverHtml: discoverHtml };
     }
 
     var api = {
+        IN_MINE: IN_MINE,
         ensureStyle: ensureStyle,
         create: create
     };

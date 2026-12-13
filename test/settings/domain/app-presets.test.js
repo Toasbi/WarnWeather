@@ -1,10 +1,10 @@
 // test/settings/domain/app-presets.test.js
 // The app's presets (settings/domain/app-presets.js): the module's own list, read back whole, packed
 // into a small share of the room the page's URL leaves the presets, and holding no colour re-tuned
-// since its texts were made (settings/domain/migrations/saved-presets.js); and the list a page starts
-// with when nothing is stored. What the phone hands a page for Restore is
-// test/settings/adapter/saved-presets-store.test.js's; Restore's rules are
-// test/settings/domain/saved-presets.test.js's, the page's test/page/settings/saved-presets-page.test.js's.
+// since its texts were made (settings/domain/migrations/saved-presets.js); and how they are read out,
+// each with its id. What the phone hands a page beside the list is
+// test/settings/adapter/saved-presets-store.test.js's; Discover presets on the page is
+// test/page/settings/saved-presets-page.test.js's and saved-presets-window.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
@@ -89,18 +89,21 @@ test('the app\'s own presets pack into a small share of the room the page\'s URL
   assert.ok(size <= presets.ROOM / 20, size + ' of ' + presets.ROOM + ' characters');
 });
 
-test('a list with nothing stored starts with the app\'s presets, each with its id', (t) => {
-  standIn(t, [TEST_APP_PRESET, B]);
-  const list = appPresets.startList();
-  assert.deepEqual(list.map((p) => [p.id, p.name]), [['test-rain', 'Rain test'], ['b', 'Bravo']]);
-  assert.equal(list[0].watch, 'emery');
-  assert.equal(list[0].values.viewBody1, 'radar');
-  list[0].name = 'Changed';
-  assert.equal(appPresets.startList()[0].name, 'Rain test', 'each call hands out presets of its own');
-  // An entry that doesn't read, or whose id a list doesn't keep, is a bug in the module: it throws.
-  [{ id: 'Not an id!', text: B.text }, { id: 'broken', text: 'no preset' }].forEach((bad) => {
-    standIn(t, [A, bad]);
-    assert.throws(() => appPresets.startList(), { message: 'The app\'s preset ' + bad.id + ' doesn\'t read as one' },
-      bad.id);
+test('the app\'s presets read out in their order, each with its id and of its own at every call; a new list holds none',
+  (t) => {
+    standIn(t, [TEST_APP_PRESET, B]);
+    const list = appPresets.all();
+    assert.deepEqual(list.map((p) => [p.id, p.name]), [['test-rain', 'Rain test'], ['b', 'Bravo']]);
+    assert.equal(list[0].watch, 'emery');
+    assert.equal(list[0].values.viewBody1, 'radar');
+    list[0].name = 'Changed';
+    assert.equal(appPresets.all()[0].name, 'Rain test', 'each call hands out presets of its own');
+    // An entry that doesn't read, or whose id a list doesn't keep, is a bug in the module: it throws.
+    [{ id: 'Not an id!', text: B.text }, { id: 'broken', text: 'no preset' }].forEach((bad) => {
+      standIn(t, [A, bad]);
+      assert.throws(() => appPresets.all(), { message: 'The app\'s preset ' + bad.id + ' doesn\'t read as one' },
+        bad.id);
+    });
+    // The owner, 13 Dec: "the all becomes my presets", the user's own; a new install's starts empty.
+    assert.deepEqual(Object.keys(appPresets).sort(), ['ENTRIES', 'all'], 'nothing hands them out as a list to start');
   });
-});

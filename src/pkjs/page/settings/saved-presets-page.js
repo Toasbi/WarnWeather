@@ -1,32 +1,42 @@
 // src/pkjs/page/settings/saved-presets-page.js — config UI (phone webview) + Node-testable. ES5.
 //
-// Presets (CONTEXT.md, Saved preset) on the Watchface tab: the switcher under the pinned watch,
-// and the All presets window (saved-presets-window.js). What a preset holds, and what New preset,
-// Apply and Import make of the settings, is saved-presets-look.js's; which preset is on
-// saved-presets-on.js's. This keeps the list, draws the switcher and takes the taps of both.
+// Presets (CONTEXT.md, Saved preset) on the Watchface tab: the switcher over the pinned watch, the
+// Presets card, and the My presets and Discover presets windows (saved-presets-window.js). What a
+// preset holds, and what New preset, Apply and Import make of the settings, is
+// saved-presets-look.js's; which preset is on saved-presets-on.js's. This keeps the list, draws the
+// switcher and the card's New preset, and takes the taps of all of them.
 //
-// THE SWITCHER (block 'presetSwitcher', the section 'presets': the first card under the watch,
-// scrolling with the page, on every watch; the owner, 13 Dec): the name of the preset the page's
-// settings are, ‹ and › on either side, a dot for each preset under it, the one on filled, or where
-// more stops than DOTS_MAX would make the dots run past a line, where it is in words ("7 of 22") in
-// the dots' place, as high; New preset and All presets under them. A preset is on when an Apply of it would change none of the
-// page's settings (saved-presets-on.js). The arrows step through the list, round from the last to
-// the first, and apply each preset at once, as its Apply does: the watch above shows it, and
-// nothing reaches the watch until Save; Back discards it all, as any change. With no preset on, the
-// switcher says Your settings and that they aren't saved as a preset, and Your settings (◇) is the
-// first stop before the dots. An arrow away from them keeps the settings (UI.kept), so the arrows
-// come back to their look for as long as the page is open (restoreKept); the next arrow away from a
-// look that is no preset replaces them. The preset an arrow, an Apply or New preset went to stays
-// the one shown while the settings are as it left them or it is on (UI.went), so a look two presets
-// share shows the one picked; Your settings' look shows as a preset once one holds it. A screen
-// reader hears where the switcher went (the live region, announce).
+// THE SWITCHER (block 'presetSwitcher', the tab's abovePin: over the pinned watch, scrolling away
+// with the page, on every watch; the owner's pick, 13 Dec): the name of the preset the page's
+// settings are, on one line, and under it where it is in My presets ("2 of 6"), between ‹ and ›. A
+// preset is on when an Apply of it would change none of the page's settings (saved-presets-on.js).
+// The arrows step through the list, round from the last to the first, and apply each preset at
+// once, as its Apply does: the watch under them shows it, and nothing reaches the watch until Save;
+// Back discards it all, as any change. With no preset on, the switcher says Your settings and that
+// they aren't saved as a preset, and Your settings is the first stop. An arrow away from them keeps
+// the settings (UI.kept), so the arrows come back to their look for as long as the page is open
+// (restoreKept); the next arrow away from a look that is no preset replaces them. The preset an
+// arrow, an Apply or New preset went to stays the one shown while the settings are as it left them
+// or it is on (UI.went), so a look two presets share shows the one picked; Your settings' look shows
+// as a preset once one holds it. A preset Discover presets' Apply tried (UI.tried) shows its name and
+// that it isn't in My presets while no preset of the list is on; it is no stop: the next arrow goes
+// on from Your settings' place. With My presets empty and nothing tried, the switcher draws nothing.
+// A screen reader hears where the switcher went (the live region, announce).
 //
 // A SWIPE to the left on the pinned watch or on the switcher steps as › does, one to the right as ‹
-// does (swipeEnd; the owner, 13 Dec).
+// does (swipeEnd; the owner, 13 Dec). The hint under the watch says so while a swipe goes somewhere
+// (preview-watch.js swipeHint).
 //
-// NEW PRESET keeps how the watch looks under a name: its name field takes the button's place, on
-// the next free "Preset <n>". Where the list is full, or has no room for the look, the switcher
-// says so in its place (saved-presets-on.js roomNow).
+// THE PRESETS CARD (schema.js, section 'presets'): My presets with how many there are and Discover
+// presets, which open their windows, and New preset (block 'presetsNew'), which keeps how the watch
+// looks under a name: its name field takes the row's place, on the next free "Preset <n>". Where the
+// list is full, or has no room for the look, the card says so in its place (saved-presets-on.js
+// roomNow). My presets' top has New preset too.
+//
+// DISCOVER PRESETS shows presets to try in sections (sections: From WarnWeather, the app's presets,
+// settings/domain/app-presets.js). Its Apply tries one (UI.tried) as an arrow does, nothing saved;
+// Add to My presets adds a copy under the same name (one no preset has: saved-presets.js freeName),
+// which keeps the app's preset's id, so Discover presets says it is in My presets (inMine).
 //
 // The list rides the hidden setting presets (private-settings.js PRESETS_KEY): '' while untouched,
 // the list as the page edited it after (copy on write, so Revert puts it back), packed as Save
@@ -35,23 +45,13 @@
 // userData.presets, cleaned as it read it (saved-presets-store.js forPage: the stored list is
 // untrusted), packed with the app's presets into one text (saved-presets.js pageText), which the page
 // unpacks once, before anything reads the list (handed), and takes as it comes. On the page the list
-// is that setting's, or else userData's: the stored list, or with none stored (a new install, or one
-// that never saved its list) the app's presets (settings/domain/app-presets.js startList), which are
-// presets like any other from then on, shown with no label of their own.
+// is that setting's, or else userData's: the stored list, or with none stored (a new install) none.
 //
-// ROOM: New preset, Import, Restore and a rename each count the list as the phone would hand it
-// next time, beside the app's presets as it handed them, packed (saved-presets.js roomFor, restore,
+// ROOM: New preset, Import, Add to My presets and a rename each count the list as the phone would
+// hand it next time, beside the app's presets as it handed them, packed (saved-presets.js roomFor,
 // fits), and say no where it wouldn't fit saved-presets.js ROOM (an addition leaving SPARE of it
 // free), so no list the page saves can take the page's URL past Android's cap, or lose a preset to
 // the phone's cut.
-//
-// RESTORE, in the window's header (the section's labelAction), puts back each of the app's presets
-// the list lacks by id (saved-presets.js restore): one renamed is still there. It shows while one is
-// missing (the when resolver presetsToRestore). Where the list has no room for one (MAX_PRESETS, or
-// ROOM), it stays missing and the window says so, naming it: Restore puts back the ones that fit,
-// in the app's order. Like every change in the window, it reaches the phone with Save. The phone
-// hands the page every one of the app's presets, whole, beside the list (handed); one the list the
-// page opened on held comes back as the page opened it (appList).
 /* global INJECTED_USERDATA, INJECTED_SCHEMA, INJECTED_ENV */
 (function () {
     var node = typeof require !== 'undefined';
@@ -70,16 +70,14 @@
     var esc = html.esc;
 
     var PRESETS_KEY = privateSettings.PRESETS_KEY;
-    /** The All presets window's dialog (schema.js sheetId). */
-    var WINDOW = 'presetsAll';
-    /**
-     * The most stops the switcher shows a dot for: more would run past a line on a narrow phone
-     * (the dots of 13 px each beside the arrows), so it says where it is in words instead.
-     */
-    var DOTS_MAX = 12;
+    /** The windows' dialogs (schema.js sheetId). */
+    var MINE = 'myPresets', DISCOVER = 'discoverPresets';
 
     var YOURS = 'Your settings';
     var NOT_SAVED = 'Not saved as a preset';
+    var NOT_MINE = 'Not in My presets';
+    /** Discover presets' section of the app's presets: its heading. */
+    var FROM_APP = 'From WarnWeather';
     var ERRORS = {
         empty: 'There\'s no text to add. Paste the text of a preset, and then tap Add.',
         unreadable: 'WarnWeather couldn\'t read this preset. Copy the whole text of the preset, '
@@ -91,37 +89,28 @@
         room: 'There\'s no room for this preset. To make room, delete a preset first.',
         renameRoom: 'There\'s no room for this name. To make room, delete a preset, or enter a shorter name.'
     };
-    /**
-     * What the window says when Restore found no room for some of the app's presets.
-     * @param {string[]} names Their names.
-     * @returns {string}
-     */
-    function restoreError(names) {
-        return 'There\'s no room to restore ' + html.andList(names) + '. To make room, delete a preset, and then tap '
-            + 'Restore.';
-    }
     var FULL_FOOT = 'You have ' + presets.MAX_PRESETS + ' presets, the most there can be. To save or add '
         + 'another, delete one first.';
     var ROOM_FOOT = 'There\'s no room to save how the watch looks as a preset. To make room, delete a preset.';
 
     /**
-     * What the switcher and the window show beside the list: mode '' (just the list), 'save' (a
-     * new preset's name being typed, in the place `from` names: 'switcher', 'window' or 'yours', the
-     * window's row of Your settings), 'rename' (preset `at`'s), 'import' (a text being pasted); the
-     * preset whose text shows (copyAt, -1 for none); what's typed (name, text); the last error's
-     * code ('restore': Restore found no room for some of the app's presets, those the list still
-     * lacks); the Undo of the last Delete or Restore (toast: `at`, the window's row it shows at, -1
-     * for its top); the engine's ready context (ctx); the list the page opened on, worked out once
-     * (initial); the settings Your settings' look comes back from (kept); the preset an arrow, an
-     * Apply or New preset went to, with the settings it left (went: saved-presets-on.js wentTo);
-     * whether the switcher's next words are for a screen reader (say: it moved); whether the window
-     * is open (open); the app's presets for Restore, worked out once (app); what the phone handed
+     * What the switcher, the card and the windows show beside the list: mode '' (just the list),
+     * 'save' (a new preset's name being typed, in the place `from` names: 'card' or 'window'),
+     * 'rename' (preset `at`'s), 'import' (a text being pasted), 'add' (Add to My presets of Discover
+     * presets' row `at` found no room); the preset whose text shows (copyAt, -1 for none); what's
+     * typed (name, text); the last error's code; the Undo of the last Delete (toast: `at`, the
+     * window's row it shows at); the engine's ready context (ctx); the list the page opened on, worked
+     * out once (initial); the settings Your settings' look comes back from (kept); the preset an
+     * arrow, an Apply or New preset went to, with the settings it left (went), and the one Discover
+     * presets' Apply tried (tried: saved-presets-on.js wentTo, triedTo); whether the switcher's next
+     * words are for a screen reader (say: it moved); which window is open (open: its dialog, '' for
+     * none); the app's presets as the page holds them, worked out once (app); what the phone handed
      * over, unpacked once (handed); what a list costs the phone's text, kept for the list it was
      * counted for (used).
      */
     var UI = { ctx: null, mode: '', from: '', at: -1, copyAt: -1, name: '', text: '', error: '',
-        toast: { v: null, t: null }, initial: null, listening: false, kept: null, went: null, say: false,
-        open: false, app: null, handed: null, used: { list: null, size: 0 } };
+        toast: { v: null, t: null }, initial: null, listening: false, kept: null, went: null, tried: null,
+        say: false, open: '', app: null, handed: null, used: { list: null, size: 0 } };
 
     /** @returns {Object} The engine's functions (PConf.engine), read when needed. */
     function engine() {
@@ -173,10 +162,10 @@
     /**
      * What the phone handed over (userData.presets: the list and every one of the app's presets,
      * whole, packed together, saved-presets.js pageText), unpacked once, at the first ask: the list
-     * the page opened on, as the phone cleaned it ([] for an emptied one), or with none stored the
-     * app's presets (saved-presets-store.js forPage); the app's presets, as the room counts them
-     * beside the list (saved-presets.js fits); and the text's length, what that list costs. A page
-     * handed none (a desktop tool's) has none.
+     * the page opened on, as the phone cleaned it ([] with none stored, or an emptied one); the app's
+     * presets, which Discover presets shows and the room counts beside the list (saved-presets.js
+     * fits); and the text's length, what that list costs. A page handed none (a desktop tool's) has
+     * none.
      * @returns {{list: Array<Object>, app: Array<Object>, size: number}}
      */
     function handed() {
@@ -202,22 +191,44 @@
     }
 
     /**
-     * The app's presets for Restore, in their order, worked out once (UI.app) from what the phone
-     * handed over (handed: every one, whole), as the page holds presets (heldList); one the list the
-     * page opened on held by its id as the copy the page opened with, under the app's name: so one
-     * deleted during the visit comes back as it was.
+     * The app's presets as the page holds presets (heldList), in their order, worked out once
+     * (UI.app) from what the phone handed over (handed).
      * @returns {Array<Object>}
      */
     function appList() {
-        var opened;
-        if (!UI.app) {
-            opened = listOf(null);
-            UI.app = handed().app.map(function (p) {
-                var copy = opened.filter(function (q) { return q.id === p.id; })[0];
-                return copy ? Object.assign({}, copy, { name: p.name }) : heldList([p])[0];
-            });
-        }
+        if (!UI.app) { UI.app = heldList(handed().app); }
         return UI.app;
+    }
+
+    /**
+     * Discover presets' sections, each a heading over presets to try, with an id their rows' taps
+     * name them by: the app's presets (From WarnWeather) now; others may join them.
+     * @returns {Array<{id: string, heading: string, presets: Array<Object>}>}
+     */
+    function sections() {
+        return [{ id: 'app', heading: FROM_APP, presets: appList() }];
+    }
+
+    /**
+     * A preset of Discover presets by the place its row's tap names ('<section id>/<place>').
+     * @param {*} arg The row's action argument.
+     * @returns {?Object} The preset, null for none.
+     */
+    function discoverOf(arg) {
+        var m = /^([a-z]+)\/(\d+)$/.exec(String(arg)), sec;
+        if (!m) { return null; }
+        sec = sections().filter(function (s) { return s.id === m[1]; })[0];
+        return sec && sec.presets[Number(m[2])] || null;
+    }
+
+    /**
+     * Whether My presets holds a copy of one of Discover presets' (Add to My presets keeps its id).
+     * @param {Array<Object>} list The presets.
+     * @param {Object} preset One of Discover presets'.
+     * @returns {boolean}
+     */
+    function inMine(list, preset) {
+        return Boolean(preset.id) && list.some(function (p) { return p.id === preset.id; });
     }
 
     /**
@@ -243,24 +254,6 @@
             UI.used.size = list === UI.initial ? handed().size : presets.packedSize(list, handed().app);
         }
         return presets.roomBeside(list, UI.used.size, preset, handed().app);
-    }
-
-    /**
-     * Whether the window's Restore has something to put back: one of the app's presets the list
-     * lacks (the when resolver presetsToRestore, the section's labelAction gate).
-     * @param {Object} S The settings (the showWhen context).
-     * @returns {boolean}
-     */
-    function toRestore(S) {
-        return presets.missing(listOf(S), appList()).length > 0;
-    }
-
-    /**
-     * @param {Array<Object>} list Presets.
-     * @returns {string[]} Their names.
-     */
-    function namesOf(list) {
-        return list.map(function (p) { return p.name; });
     }
 
     // ── Which preset is on (saved-presets-on.js) ───────────────────────────
@@ -291,31 +284,42 @@
     }
 
     /**
-     * Where the switcher is for the settings now (saved-presets-on.js currentOf).
+     * Where the switcher is for the settings now: the preset of the list (saved-presets-on.js
+     * currentOf: -1 for none), the preset tried while none of the list is on (triedOf), the stops its
+     * arrows go to (stopsOf), and whether an arrow goes anywhere (live: from a tried preset, which is
+     * no stop, any stop will do).
      * @param {Object} S Settings. @param {Object} env This watch's env.
-     * @param {Array<Object>} list The presets.
-     * @returns {number} The preset's place, -1 for Your settings.
+     * @returns {{list: Array<Object>, cur: number, tried: ?Object, stops: number[], live: boolean}}
      */
-    function currentNow(S, env, list) {
-        return onCheck().currentOf(stateOf(S, env), list);
+    function whereNow(S, env) {
+        var list = listOf(S), st = stateOf(S, env), cur = onCheck().currentOf(st, list);
+        var tried = cur === -1 ? onCheck().triedOf(st) : null, stops = onCheck().stopsOf(list, cur, tried);
+        return { list: list, cur: cur, tried: tried, stops: stops, live: tried ? stops.length > 0 : stops.length > 1 };
     }
 
-    // ── The parts the switcher and the window share ────────────────────────
+    /**
+     * Whether a swipe on the pinned watch changes the preset (preview-watch.js swipeHint): the
+     * switcher shows, and its arrows go somewhere.
+     * @param {Object} S Settings. @param {Object} env This watch's env.
+     * @returns {boolean}
+     */
+    function swipes(S, env) {
+        var w = whereNow(S, env);
+        return (w.list.length > 0 || Boolean(w.tried)) && w.live;
+    }
+
+    // ── The parts the card and the windows share ───────────────────────────
 
     /**
      * An error under what it is about.
-     * @param {string} code The error's code (ERRORS, or 'restore': only ever with no form open,
-     *   closeForms), '' for none.
-     * @param {Array<Object>} [list] The presets: 'restore' names the app's presets it lacks.
+     * @param {string} code The error's code (ERRORS), '' for none.
      * @returns {string} HTML, '' for none.
      * @throws {Error} For a code the page has no words for: an error it would say nothing about.
      */
-    function errorHtml(code, list) {
-        var text;
+    function errorHtml(code) {
         if (!code) { return ''; }
-        text = code === 'restore' ? restoreError(namesOf(presets.missing(list, appList()))) : ERRORS[code];
-        if (!text) { throw new Error('The presets have no words for the error ' + code); }
-        return '<div class="pr-err" role="alert">' + esc(text) + '</div>';
+        if (!ERRORS[code]) { throw new Error('The presets have no words for the error ' + code); }
+        return '<div class="pr-err" role="alert">' + esc(ERRORS[code]) + '</div>';
     }
 
     /**
@@ -331,21 +335,6 @@
             label: label, maxlength: presets.NAME_MAX, placeholder: placeholder, value: UI.name
         }) + '</div><button type="button" class="txt-act-btn pr-cancel" data-action="presetCancel">Cancel</button>'
             + errorHtml(UI.mode === 'save' || UI.mode === 'rename' ? UI.error : '') + '</div>';
-    }
-
-    /**
-     * New preset, its name field while it is named in the place it was tapped (UI.from), or why it
-     * can't save the look.
-     * @param {string} from Where it is: 'switcher', 'window' or 'yours'.
-     * @param {string} why roomNow's answer.
-     * @param {Array<Object>} list The presets.
-     * @returns {string} HTML ('' where it can't: the window says why at its top)
-     */
-    function newPreset(from, why, list) {
-        if (UI.mode === 'save' && UI.from === from) { return nameForm('Preset name', presets.nextName(list)); }
-        if (why) { return from === 'switcher' ? '<div class="prs-note">' + esc(why === 'full' ? FULL_FOOT : ROOM_FOOT)
-            + '</div>' : ''; }
-        return kit.chip('New preset', { 'data-action': 'presetSave', 'data-action-arg': from }, { icon: 'plus' });
     }
 
     /**
@@ -388,29 +377,10 @@
     }
 
     /**
-     * Where the switcher is, under its name: a dot for each stop (Your settings' a diamond), the one
-     * on filled; past DOTS_MAX stops, in words in the dots' place ("7 of 22", or how many presets
-     * there are on Your settings). A screen reader hears it from the name's line (switcher).
-     * @param {Array<number>} stops The stops (saved-presets-on.js stopsOf).
-     * @param {number} cur Where the switcher is. @param {number} count How many presets there are.
-     * @returns {string} HTML
-     */
-    function stopMarks(stops, cur, count) {
-        if (stops.length > DOTS_MAX) {
-            return '<span class="prs-at">' + (cur === -1 ? count + ' presets' : (cur + 1) + ' of ' + count) + '</span>';
-        }
-        return stops.map(function (s) {
-            return '<span class="prs-dot' + (s === -1 ? ' yours' : '') + (s === cur ? ' on' : '') + '"></span>';
-        }).join('');
-    }
-
-    /**
-     * The switcher (block 'presetSwitcher'): the preset on, or Your settings and that they aren't
-     * saved as one, between ‹ and ›; where it is under them (stopMarks); New preset (its name field
-     * while it is named, or why it can't) and All presets. Every other stop's name, and Your settings'
-     * line under theirs, sit hidden in the place of the one shown, which keeps the tallest's height: a
-     * name of two lines, or a stop without that line, moves neither the arrows nor what is under them
-     * as the arrows step.
+     * The switcher (block 'presetSwitcher', the Watchface tab's abovePin): the preset on, or the
+     * one tried, or Your settings, on one line between ‹ and ›, and under it where it is in My
+     * presets ("2 of 6"), that it isn't in My presets, or that Your settings aren't saved as a
+     * preset. Nothing while My presets is empty and nothing is tried.
      * @param {Object} S Settings.
      * @param {Object} ENV The watch's env.
      * @returns {string} HTML
@@ -418,46 +388,64 @@
     function switcher(S, ENV) {
         if (!S) { return ''; }
         presetsWindow.ensureStyle();
-        var list = listOf(S), st = stateOf(S, ENV), cur = onCheck().currentOf(st, list);
-        var stops = onCheck().stopsOf(list, cur);
-        var yours = cur === -1, name = yours ? YOURS : list[cur].name, live = stops.length > 1;
-        announce(yours ? YOURS + ', not saved as a preset' : name + ', preset ' + (cur + 1) + ' of ' + list.length);
-        var others = stops.filter(function (s) { return s !== cur; }).map(function (s) {
-            return '<div class="prs-ghost" aria-hidden="true"><div class="prs-gn">' + esc(s === -1 ? YOURS : list[s].name)
-                + '</div>' + (s === -1 ? '<div class="prs-gs">' + NOT_SAVED + '</div>' : '') + '</div>';
-        }).join('');
-        var acts = UI.mode === 'save' && UI.from === 'switcher' ? nameForm('Preset name', presets.nextName(list))
-            : newPreset('switcher', onCheck().roomNow(st, list), list)
-                + kit.chip('All presets', { 'data-action': 'presetsAll' }, { nav: true });
-        return '<div class="prs" role="group" aria-label="Presets"><div class="prs-top">'
-            + arrow('presetPrev', 'Previous preset', 'prev', live)
-            + '<div class="prs-mid"><div class="prs-head"><div class="prs-now"><div class="prs-name">' + esc(name) + '</div>'
-            + (yours ? '<div class="prs-sub">' + NOT_SAVED + '</div>'
-                : '<span class="sr-only">Preset ' + (cur + 1) + ' of ' + list.length + '</span>')
-            + '</div>' + others + '</div><div class="prs-dots" aria-hidden="true">' + stopMarks(stops, cur, list.length)
-            + '</div></div>'
-            + arrow('presetNext', 'Next preset', 'next', live)
-            + '</div><div class="prs-acts">' + acts + '</div></div>';
+        var w = whereNow(S, ENV), name, sub;
+        if (w.tried) {
+            name = w.tried.name;
+            sub = NOT_MINE;
+        } else if (w.cur === -1) {
+            name = YOURS;
+            sub = NOT_SAVED;
+        } else {
+            name = w.list[w.cur].name;
+            sub = (w.cur + 1) + ' of ' + w.list.length;
+        }
+        announce(name + ', ' + (w.tried ? 'not in My presets' : w.cur === -1 ? 'not saved as a preset'
+            : 'preset ' + sub));
+        if (!w.list.length && !w.tried) { return ''; }
+        return '<div class="prs" role="group" aria-label="Presets">'
+            + arrow('presetPrev', 'Previous preset', 'prev', w.live)
+            + '<div class="prs-mid"><div class="prs-name">' + esc(name) + '</div><div class="prs-sub">' + esc(sub)
+            + '</div></div>' + arrow('presetNext', 'Next preset', 'next', w.live) + '</div>';
+    }
+
+    // ── The Presets card's New preset ──────────────────────────────────────
+
+    /**
+     * The Presets card's New preset (block 'presetsNew'): a list's New row, its name field while it is
+     * named, or why the list takes no more, in a list of the card's own (as the Screens card's Add
+     * screen).
+     * @param {Object} S Settings.
+     * @param {Object} ENV The watch's env.
+     * @returns {string} HTML
+     */
+    function cardNew(S, ENV) {
+        if (!S) { return ''; }
+        presetsWindow.ensureStyle();
+        var list = listOf(S), why = onCheck().roomNow(stateOf(S, ENV), list), row;
+        if (UI.mode === 'save' && UI.from === 'card') {
+            row = '<div class="ui-row pr-form-row">' + nameForm('Preset name', presets.nextName(list)) + '</div>';
+        } else if (why) {
+            row = '<div class="ui-row ui-foot">' + esc(why === 'full' ? FULL_FOOT : ROOM_FOOT) + '</div>';
+        } else {
+            row = kit.newRow('New preset', '', { 'data-action': 'presetSave', 'data-action-arg': 'card' });
+        }
+        return '<div class="blockrow"><div class="ui-list">' + row + '</div></div>';
     }
 
     /**
-     * The fewest screens the watch draws at a stop of the switcher (saved-presets-on.js
-     * fewestScreens): the pinned watch keeps room for them (preview-watch.js keepRoom), so a step
-     * of the arrows never moves the switcher under it.
+     * My presets' count, on its row of the Presets card (hint resolver presetsCount).
      * @param {Object} S Settings.
-     * @param {Object} env This watch's env.
-     * @returns {number}
+     * @returns {string}
      */
-    function roomOf(S, env) {
-        var list = listOf(S), st = stateOf(S, env);
-        return onCheck().fewestScreens(st, list, onCheck().currentOf(st, list));
+    function countOf(S) {
+        return String(listOf(S).length);
     }
 
-    // ── The window (saved-presets-window.js) ───────────────────────────────
+    // ── The windows (saved-presets-window.js) ──────────────────────────────
 
     var win = presetsWindow.create({ ui: UI, onCheck: onCheck, stateOf: stateOf, listOf: listOf,
-        errorHtml: errorHtml, nameForm: nameForm, newPreset: newPreset,
-        YOURS: YOURS, NOT_SAVED: NOT_SAVED, FULL_FOOT: FULL_FOOT, ROOM_FOOT: ROOM_FOOT });
+        sections: sections, inMine: inMine, errorHtml: errorHtml, nameForm: nameForm,
+        FULL_FOOT: FULL_FOOT, ROOM_FOOT: ROOM_FOOT });
 
     // ── The taps ───────────────────────────────────────────────────────────
 
@@ -469,7 +457,7 @@
     /**
      * Show what a tap did, with an Undo for as long as it shows.
      * @param {string} text What happened. @param {function(): void} undo Puts it back.
-     * @param {number} at The window's row it shows at, -1 for its top.
+     * @param {number} at The window's row it shows at.
      * @returns {void}
      */
     function toast(text, undo, at) {
@@ -532,32 +520,49 @@
     }
 
     /**
-     * Go to a stop: its look on the page (applyToPage, or restoreKept for Your settings), and the stop
-     * kept as the one shown. Going from a look that is no preset keeps the settings first (UI.kept).
+     * Keep the settings as Your settings' look (UI.kept), as an arrow or an Apply leaves them for a
+     * preset: only from Your settings, so a look that is a preset, or one tried, is never kept.
      * @param {Object} S Settings. @param {Object} env This watch's env.
-     * @param {number} from Where the switcher is (currentNow). @param {number} to The stop.
+     * @param {Object} w Where the switcher is (whereNow).
      * @returns {void}
      */
-    function goTo(S, env, from, to) {
-        var schema = pageSchema(), list = listOf(S);
-        if (from === -1 && to !== -1) { UI.kept = Object.assign({}, PConf.hooks.runNormalize(S, env)); }
+    function keepYours(S, env, w) {
+        if (w.cur === -1 && !w.tried) { UI.kept = Object.assign({}, PConf.hooks.runNormalize(S, env)); }
+    }
+
+    /**
+     * Go to a stop: its look on the page (applyToPage, or restoreKept for Your settings), and the stop
+     * kept as the one shown. Going from Your settings keeps them first (keepYours).
+     * @param {Object} S Settings. @param {Object} env This watch's env.
+     * @param {Object} w Where the switcher is (whereNow). @param {number} to The stop.
+     * @returns {void}
+     */
+    function goTo(S, env, w, to) {
+        var schema = pageSchema();
+        if (to !== -1) { keepYours(S, env, w); }
         closeForms();
-        if (to === -1) { restoreKept(S, env, schema); } else { applyToPage(S, list[to], env, schema); }
-        onCheck().wentTo(S, to === -1 ? null : list[to]);
+        if (to === -1) { restoreKept(S, env, schema); } else { applyToPage(S, w.list[to], env, schema); }
+        onCheck().wentTo(S, to === -1 ? null : w.list[to]);
         UI.say = true;
     }
 
     /**
-     * An arrow: the next stop (or the one before), round from the last to the first.
+     * An arrow: the next stop (or the one before), round from the last to the first. From a preset
+     * tried, which is no stop, it goes on from Your settings' place: › to the stop after it, ‹ to the
+     * last.
      * @param {number} dir 1 for ›, -1 for ‹.
      * @param {Object} S Settings. @param {Object} env This watch's env.
      * @returns {(boolean|Object)} The engine's answer: render, with focus on the arrow.
      */
     function stepBy(dir, S, env) {
-        var list = listOf(S), cur = currentNow(S, env, list), stops = onCheck().stopsOf(list, cur), at;
-        if (stops.length < 2) { return true; }
-        at = stops.indexOf(cur);
-        goTo(S, env, cur, stops[(at + dir + stops.length) % stops.length]);
+        var w = whereNow(S, env), n = w.stops.length, to;
+        if (!w.live) { return true; }
+        if (w.tried) {
+            to = dir > 0 ? w.stops[w.stops[0] === -1 && n > 1 ? 1 : 0] : w.stops[n - 1];
+        } else {
+            to = w.stops[(w.stops.indexOf(w.cur) + dir + n) % n];
+        }
+        goTo(S, env, w, to);
         return { focus: ['[data-action="' + (dir < 0 ? 'presetPrev' : 'presetNext') + '"]'] };
     }
 
@@ -572,7 +577,7 @@
     }
 
     /** Where focus goes once a name field or the import box closes: what opened it, else the way on. */
-    var AFTER_FORM = ['[data-action="presetSave"]', '[data-action="presetImport"]', '[data-action="presetsAll"]'];
+    var AFTER_FORM = ['[data-action="presetSave"]', '[data-action="presetImport"]', '[data-edit-sheet="' + MINE + '"]'];
 
     var ACTIONS = {
         /** ‹: the stop before. */
@@ -583,19 +588,11 @@
         presetNext: function (arg, S, env) {
             return stepBy(1, S, env);
         },
-        /** All presets: the window, focus back on All presets once it closes. */
-        presetsAll: function () {
-            if (!UI.ctx) { return true; }
-            closeForms();
-            UI.copyAt = -1;
-            UI.ctx.openDialog(WINDOW, { focusBack: '[data-action="presetsAll"]' });
-            return false;
-        },
         /** New preset: its name field where it was tapped, on the next free "Preset <n>". */
         presetSave: function (arg, S) {
             closeForms();
             UI.mode = 'save';
-            UI.from = arg === 'window' || arg === 'yours' ? arg : 'switcher';
+            UI.from = arg === 'window' ? 'window' : 'card';
             UI.name = presets.nextName(listOf(S));
             return { focus: ['[data-preset-field="name"]'] };
         },
@@ -653,21 +650,51 @@
         presetDelete: function (arg, S, env) {
             var list = listOf(S), i = indexOf(arg, list), before = S[PRESETS_KEY], cur;
             if (i < 0) { return true; }
-            cur = currentNow(S, env, list);
+            cur = whereNow(S, env).cur;
             closeForms();
             UI.copyAt = -1;
             writeList(S, list.slice(0, i).concat(list.slice(i + 1)));
             // Its row's place in the window: the preset on is first.
-            toast(list[i].name + ' deleted.', function () { S[PRESETS_KEY] = before; },
-                i === cur ? 0 : (cur > i || cur === -1 ? i + 1 : i));
+            toast(list[i].name + ' deleted.', function () { S[PRESETS_KEY] = before; }, i === cur ? 0 : (cur > i ? i + 1 : i));
             return { focus: ['.ui-undo'] };
         },
-        /** A row's Apply (or a tap on its pictures): the preset's look on the page; the window closes. */
+        /** My presets' Apply (or a tap on a row's pictures): the preset's look on the page; the window closes. */
         presetApply: function (arg, S, env) {
-            var list = listOf(S), i = indexOf(arg, list);
+            var w = whereNow(S, env), i = indexOf(arg, w.list);
             if (i < 0) { return true; }
-            goTo(S, env, currentNow(S, env, list), i);
+            goTo(S, env, w, i);
             return UI.open ? { back: true } : true;
+        },
+        /**
+         * Discover presets' Apply (or a tap on a row's pictures): the preset tried on the page, as an
+         * arrow puts one there, nothing saved; the window closes.
+         */
+        presetTry: function (arg, S, env) {
+            var preset = discoverOf(arg), w;
+            if (!preset) { return true; }
+            w = whereNow(S, env);
+            keepYours(S, env, w);
+            closeForms();
+            applyToPage(S, preset, env, pageSchema());
+            onCheck().triedTo(S, preset);
+            UI.say = true;
+            return UI.open ? { back: true } : true;
+        },
+        /** Discover presets' Add to My presets: a copy at the list's end, or the row says why not. */
+        presetAdd: function (arg, S) {
+            var list = listOf(S), preset = discoverOf(arg), copy, why;
+            closeForms();
+            if (!preset || inMine(list, preset)) { return true; }
+            copy = Object.assign({}, preset, { name: presets.freeName(list, preset.name) });
+            why = roomFor(list, copy);
+            if (why) {
+                UI.mode = 'add';
+                UI.at = String(arg);
+                UI.error = why;
+                return true;
+            }
+            writeList(S, list.concat([copy]));
+            return { focus: ['[data-pr-in="' + String(arg) + '"]'] };
         },
         /** A row's Copy: its text to the clipboard, and in a box to select. */
         presetCopy: function (arg, S) {
@@ -703,22 +730,6 @@
             UI.text = '';
             return { focus: AFTER_FORM };
         },
-        /**
-         * Restore (the window's header): the app's presets the list lacks back in it, those that
-         * fit, with an Undo; the window names any that found no room.
-         */
-        presetRestore: function (arg, S) {
-            var list = listOf(S), before = S[PRESETS_KEY], r = presets.restore(list, appList(), handed().app);
-            closeForms();
-            UI.copyAt = -1;
-            if (r.restored.length) {
-                writeList(S, r.list);
-                toast(html.andList(namesOf(r.restored)) + ' restored.', function () { S[PRESETS_KEY] = before; }, -1);
-            }
-            // Those that found no room: the window names them (errorHtml).
-            if (presets.missing(r.list, appList()).length) { UI.error = 'restore'; }
-            return true;
-        },
         /** The toast's Undo. */
         presetUndo: function () {
             var v = UI.toast.v;
@@ -731,15 +742,15 @@
 
     // ── Swiping ────────────────────────────────────────────────────────────
 
-    // A sideways swipe on the pinned watch's pictures or on the switcher's card steps as the arrows
-    // do (the owner, 13 Dec: "I also want to be able to swipe through the presets"): to the left the
-    // next stop, to the right the one before. A swipe is the setup's (wizard.js): 40 px at least, and
-    // half again as far sideways as up or down. An up or down move scrolls the page (pan-y,
+    // A sideways swipe on the pinned watch's pictures or on the switcher steps as the arrows do (the
+    // owner, 13 Dec: "I also want to be able to swipe through the presets"): to the left the next
+    // stop, to the right the one before. A swipe is the setup's (wizard.js): 40 px at least, and half
+    // again as far sideways as up or down. An up or down move scrolls the page (pan-y,
     // saved-presets-window.js); a shorter move or a tap is no swipe, so a tap on a screen opens its
-    // editor. A touch in a field (the name field) is none either.
+    // editor. A touch in a field is none either.
     var SWIPE_PX = 40;
-    /** Where a swipe starts: the pinned watch's pictures (preview-watch.js) and the switcher's card. */
-    var SWIPE_ON = ['.wpv-room', '.wpv', '[data-sec="presets"]'];
+    /** Where a swipe starts: the pinned watch's pictures (preview-watch.js) and the switcher. */
+    var SWIPE_ON = ['.wpv', '.prs'];
     /** Where the touch that may be a swipe went down ({x, y}), null while none may be. */
     var swipeFrom = null;
 
@@ -760,7 +771,7 @@
 
     /**
      * The touch lifts: a swipe is a tap on › or ‹ (ACTIONS), the page drawn again with the focus where
-     * it was (a tap puts it on the arrow). With one stop the arrows are off, and nothing happens.
+     * it was (a tap puts it on the arrow). With nowhere to go the arrows are off, and nothing happens.
      * @param {Object} e The touchend.
      * @returns {void}
      */
@@ -805,13 +816,15 @@
         document.addEventListener('touchend', swipeEnd, { passive: true });
     }
 
-    if (PConf && PConf.whenResolvers) {
-        PConf.whenResolvers.register('presetsToRestore', toRestore);
+    if (PConf && PConf.hintResolvers) {
+        PConf.hintResolvers.register('presetsCount', countOf);
     }
     if (PConf && PConf.blocks && typeof PConf.blocks.register === 'function') {
         PConf.blocks.register('presetSwitcher', switcher);
-        PConf.blocks.register('presetsWindow', win.windowHtml);
-        PW.keepRoom(roomOf);
+        PConf.blocks.register('presetsNew', cardNew);
+        PConf.blocks.register('myPresets', win.myHtml);
+        PConf.blocks.register('discoverPresets', win.discoverHtml);
+        PW.swipeHint(swipes);
         PConf.actions = PConf.actions || {};
         Object.keys(ACTIONS).forEach(function (id) { PConf.actions[id] = ACTIONS[id]; });
         if (PConf.hooks) {
@@ -824,11 +837,17 @@
                 if (Array.isArray(list)) { ctx.set(PRESETS_KEY, presets.packList(list)); }
             });
             PConf.hooks.onReady(function (ctx) { UI.ctx = ctx; listen(); });
-            // Whether the window is open, before anything draws (its pictures draw only while it
-            // is: saved-presets-window.js fillLater). The Undo of what was done in it goes with it.
+            // Which window is open, before anything draws (its pictures draw only while it is:
+            // saved-presets-window.js fillLater). One that opens does so with no form open and no
+            // text shown; the Undo of what was done in one goes as it closes.
             PConf.hooks.onRender(function (c) {
-                var open = Boolean(c && c.dialogs && c.dialogs.indexOf(WINDOW) !== -1);
-                if (UI.open && !open) { kit.unflash(UI.toast); }
+                var dialogs = (c && c.dialogs) || [];
+                var open = dialogs.indexOf(MINE) !== -1 ? MINE : dialogs.indexOf(DISCOVER) !== -1 ? DISCOVER : '';
+                if (open && open !== UI.open) {
+                    closeForms();
+                    UI.copyAt = -1;
+                }
+                if (UI.open && open !== UI.open) { kit.unflash(UI.toast); }
                 UI.open = open;
             });
             // Revert put every setting back (and so does an Apply, applyToPage): an Undo would
@@ -843,7 +862,6 @@
 
     var api = {
         ERRORS: ERRORS,
-        DOTS_MAX: DOTS_MAX,
         applyToPage: applyToPage
     };
 

@@ -3,8 +3,8 @@
 // Which preset is on (page/settings/saved-presets-on.js): in Node, with no page, over the engine,
 // the screens' page and the hooks the page hands it (saved-presets-page.js onCheck): what an Apply
 // leaves, settled; which presets are on, and the work kept for a state of the settings; where the
-// switcher is and its stops, and how many screens each draws; whether New preset has room. Then on
-// the real page, that the check agrees with the page as it opens. The switcher and the window that
+// switcher is, its stops and the preset Discover presets tried; whether New preset has room. Then on
+// the real page, that the check agrees with the page as it opens. The switcher and the windows that
 // show it are test/page/settings/saved-presets-page.test.js's and saved-presets-window.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -20,8 +20,6 @@ const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const { PRESETS_KEY } = require('../../../src/pkjs/settings/domain/private-settings.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
-const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
-const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 const { page, switcher } = require('../../helpers/presets-page.js');
 
@@ -43,10 +41,10 @@ function fresh(env, over) {
  * The check as the page makes it (saved-presets-page.js onCheck), over a state of the switcher of its
  * own.
  * @param {Object} [deps] What to stand in for the engine, the screens' page or the hooks.
- * @returns {{ui: {went: ?Object, kept: ?Object}, on: Object}}
+ * @returns {{ui: {went: ?Object, tried: ?Object, kept: ?Object}, on: Object}}
  */
 function check(deps) {
-  const ui = { went: null, kept: null };
+  const ui = { went: null, tried: null, kept: null };
   return { ui, on: presetsOn.create(Object.assign({ engine, screens: SP, hooks, ui }, deps || {})) };
 }
 
@@ -149,61 +147,42 @@ test('the switcher is where an arrow went while the settings are as it left them
   assert.equal(ui.went, null, 'Your settings keep none');
 });
 
-test('the switcher\'s stops: Your settings first while no preset is on or their look is kept, then every preset', () => {
+test('the switcher\'s stops: Your settings first while no preset is on and none is tried, or their look is kept, then '
+  + 'every preset', () => {
   const { ui, on } = check();
   const list = [preset('One', {}), preset('Two', { theme: 'light' })];
-  assert.deepEqual(on.stopsOf(list, -1), [-1, 0, 1]);
-  assert.deepEqual(on.stopsOf(list, 1), [0, 1], 'a preset on');
+  const tried = preset('Tried', { timeFont: 'bitham' });
+  assert.deepEqual(on.stopsOf(list, -1, null), [-1, 0, 1]);
+  assert.deepEqual(on.stopsOf(list, 1, null), [0, 1], 'a preset on');
+  assert.deepEqual(on.stopsOf(list, -1, tried), [0, 1], 'a preset tried is no stop, and Your settings aren\'t on');
   ui.kept = fresh(EMERY);
-  assert.deepEqual(on.stopsOf(list, 1), [-1, 0, 1], 'their look kept');
+  assert.deepEqual(on.stopsOf(list, 1, null), [-1, 0, 1], 'their look kept');
+  assert.deepEqual(on.stopsOf(list, -1, tried), [-1, 0, 1], 'their look kept, a preset tried');
+  assert.deepEqual(on.stopsOf([], -1, tried), [-1], 'My presets empty: their look alone');
 });
 
-test('the screens each stop draws, and the fewest of them: a preset\'s as its Apply leaves them, worked out once a state', (t) => {
-  const applies = t.mock.method(look, 'applyPlan');
+test('a preset tried shows while the settings are as its Apply left them or it is on; going to a stop forgets it', () => {
   const { ui, on } = check();
-  const custom = (n) => ({ layoutPreset: 'custom', viewCount: String(n) });
-  const list = [preset('Two', custom(2)), preset('Three', custom(3)), preset('One', custom(1))];
-  const st = on.onState(fresh(EMERY, custom(2)), EMERY, schema);
-  assert.deepEqual([-1, 0, 1, 2].map((s) => on.screensAt(st, s, list, -1)), [2, 2, 3, 1],
-    'Your settings\', then each preset\'s');
-  assert.equal(on.fewestScreens(st, list, -1), 1);
-  assert.equal(applies.mock.callCount(), 3, 'an Apply of each preset');
-  applies.mock.calls.forEach((c) => assert.ok(c.arguments[4] && c.arguments[4].indexOf('viewCount') !== -1
-    && c.arguments[4].indexOf('timeFont') === -1, 'of the settings the count follows alone'));
-  on.fewestScreens(st, list, -1);
-  assert.equal(applies.mock.callCount(), 3, 'kept for the state');
-  // Its whole Apply worked out already (whether it is on, the window's pictures): the count read there.
-  const whole = check().on;
-  const st2 = whole.onState(fresh(EMERY, custom(2)), EMERY, schema);
-  whole.appliedOf(st2, list[1]);
-  const after = applies.mock.callCount();
-  assert.equal(whole.screensAt(st2, 1, list, -1), 3);
-  assert.equal(applies.mock.callCount(), after, 'with no Apply of its own');
-  // A preset on: the presets alone are stops, unless Your settings' look is kept, which then counts.
-  const pair = list.slice(0, 2);
-  const three = on.onState(fresh(EMERY, custom(3)), EMERY, schema);
-  const cur = on.currentOf(three, pair);
-  assert.equal(cur, 1, 'premise: Three is on');
-  assert.equal(on.fewestScreens(three, pair, cur), 2);
-  ui.kept = fresh(EMERY, custom(1));
-  assert.equal(on.screensAt(three, -1, pair, cur), 1, 'Your settings: the look the arrows keep');
-  assert.equal(on.fewestScreens(three, pair, cur), 1);
-});
-
-test('the screens a preset\'s Apply leaves, read from the settings the count follows, are those its whole Apply '
-  + 'leaves: the app\'s presets on every watch', () => {
-  const list = appPresets.all();
-  WATCHES.forEach((watch) => {
-    const env = platform.computeEnv({ platform: watch });
-    const { on } = check();
-    const st = on.onState(fresh(env), env, schema);
-    const counts = list.map((p, i) => {
-      const n = on.screensAt(st, i, list, -1);
-      assert.equal(n, VC.resolveViewCycle(on.appliedOf(st, p), env).length, watch + ': ' + p.name);
-      return n;
-    });
-    if (watch === 'emery') { assert.deepEqual(counts.slice().sort(), [1, 2, 2, 3, 3], 'premise: 1, 2 and 3 screens'); }
-  });
+  const S = fresh(EMERY, { theme: 'light' });
+  const light = preset('Light', { theme: 'light' });
+  on.wentTo(S, light);
+  on.triedTo(S, light);
+  assert.equal(ui.went, null, 'the preset the switcher went to before shows no more');
+  assert.equal(on.triedOf(on.onState(S, EMERY, schema)), light);
+  assert.equal(on.triedOf(on.onState(Object.assign({}, S, { location: '52.52,13.40' }), EMERY, schema)), light,
+    'a change outside the look: on still');
+  assert.equal(on.triedOf(on.onState(Object.assign({}, S, { theme: 'dark' }), EMERY, schema)), null,
+    'a look of its own: none');
+  // As its Apply left the settings, though it isn't on there (one saved on another watch may not be).
+  const bitham = preset('Bitham', { timeFont: 'bitham' });
+  on.triedTo(S, bitham);
+  assert.equal(on.onFlag(on.onState(S, EMERY, schema), bitham), false, 'premise: not on');
+  assert.equal(on.triedOf(on.onState(S, EMERY, schema)), bitham, 'the settings as it left them');
+  on.wentTo(S, null);
+  assert.equal(on.triedOf(on.onState(S, EMERY, schema)), null, 'going to Your settings forgets it');
+  on.triedTo(S, bitham);
+  on.wentTo(S, light);
+  assert.deepEqual([ui.tried, ui.went.preset], [null, light], 'and so does going to a preset');
 });
 
 test('New preset\'s room: none at the most presets, else what the page says of the look beside the list, asked once',
@@ -248,7 +227,7 @@ test('a preset of a new install\'s look reads on as a new install opens, on ever
   // Classic's modes) is what an Apply of it leaves too.
   for (const watch of WATCHES) {
     const h = page(t, { platform: watch, userData: { presets: [{ name: 'Fresh', watch: watch, values: {} }] } });
-    assert.deepEqual(switcher(h), { name: 'Fresh', sub: '', dots: '●', said: '' }, watch);
+    assert.deepEqual(switcher(h), { name: 'Fresh', sub: '1 of 1', live: false, said: '' }, watch);
   }
 });
 
@@ -284,7 +263,7 @@ test('a preset of the page\'s own look reads on, five graphs and all, in whateve
   const { stored, schema: heavySchema, env } = heavySettings();
   const list = [look.makePreset(heavySchema, stored, env, 'Heavy', '3.7.0')];
   const h = page(t, { cfg: stored, userData: { presets: list } });
-  assert.deepEqual(switcher(h), { name: 'Heavy', sub: '', dots: '●', said: '' });
+  assert.deepEqual(switcher(h), { name: 'Heavy', sub: '1 of 1', live: false, said: '' });
   // The graphs as settings stored before may hold them: the same, each object's keys the other way round.
   const turned = (v) => (Array.isArray(v) ? v.map(turned) : v && typeof v === 'object'
     ? Object.keys(v).reverse().reduce((o, k) => { o[k] = turned(v[k]); return o; }, {}) : v);

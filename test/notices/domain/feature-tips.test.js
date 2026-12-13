@@ -455,36 +455,42 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.since, '3.5.0');
 });
 
-test('3.7.0\'s tip: presets, in the owner\'s words, named as the switcher under the watch shows them, on every watch', () => {
+test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card and the switcher over the watch show '
+  + 'them, on every watch', () => {
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['presets']);
   assert.equal(featureTips.allIds()[0], 'presets', 'on top: the newest');
   const tip = featureTips.TIPS.find((x) => x.id === 'presets');
   // The owner's words, 12 Dec.
   assert.ok(tip.html.indexOf('I added some presets so you can easily try out my favorite settings without '
     + 'losing your own.') === 0, tip.html);
-  // Where and what, as the page labels them: the Watchface tab, the switcher under its watch, New
-  // preset and the arrows.
+  // Where and what, as the page labels them: the Presets card on the Watchface tab, its New preset and
+  // Discover presets, and the switcher's arrows over the watch.
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const card = watchface.sections.find((sec) => sec.id === 'presets');
-  assert.ok(card, 'the Watchface tab has the switcher');
-  // The switcher as the page draws it, with one of the app's presets in its list: the first card
-  // under the pinned watch.
+  assert.ok(card, 'the Watchface tab has the Presets card');
+  // The page as it draws them, with one of the app's presets in Discover presets and one of the user's
+  // own in My presets (an empty one draws no switcher).
+  const mine = { name: 'Mine', watch: 'basalt', values: { theme: 'light' } };
   const html = bootGeneratedPage({ provider: 'dwd' }, 'basalt',
-    { userData: handOver([TEST_APP_PRESET], null) }).scroll.innerHTML;
-  const from = html.indexOf(' data-sec="' + card.id + '"');
-  assert.ok(from !== -1, 'the page draws the switcher');
-  assert.ok(from > html.indexOf('class="pin') && html.indexOf(' data-sec="', html.indexOf('class="pin')) === from,
-    'the first card under the watch');
-  const end = html.indexOf(' data-sec="', from + 1);
+    { userData: handOver([TEST_APP_PRESET], [mine]) }).scroll.innerHTML;
+  const head = '<div class="card" data-sec="' + card.id + '">';
+  const from = html.indexOf(head);
+  assert.ok(from !== -1, 'the page draws the Presets card');
+  const end = html.indexOf(' data-sec="', from + head.length);
   const drawn = html.slice(from, end === -1 ? html.length : end);
-  assert.ok(drawn.indexOf('>New preset<') !== -1, 'the switcher has New preset');
-  assert.ok(drawn.indexOf('aria-label="Previous preset"') !== -1 && drawn.indexOf('aria-label="Next preset"') !== -1,
-    'and the arrows');
-  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, under the watch, tap New preset to keep your look, '
-    + 'then tap the arrows or swipe to try one of mine.') !== -1, tip.html);
+  [card.title, 'New preset', 'Discover presets'].forEach((label) =>
+    assert.ok(new RegExp('>' + label + '<').test(drawn), 'the card shows ' + label));
+  const over = html.slice(0, html.indexOf('<div class="pin">'));
+  assert.ok(over.indexOf('aria-label="Previous preset"') !== -1 && over.indexOf('aria-label="Next preset"') !== -1,
+    'the arrows over the watch');
+  assert.ok(tip.html.indexOf('Under ' + card.title + ' on the ' + watchface.label + ' tab, tap New preset to keep your '
+    + 'look, then Discover presets to try mine.') !== -1, tip.html);
+  assert.ok(tip.html.indexOf('To change the preset, swipe or tap the arrows above the watch.') !== -1, tip.html);
+  // The owner, 13 Dec: "the info text which says to swipe across the watch? Is weird".
+  assert.ok(!/across/.test(tip.html), 'nothing of swiping across the watch');
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
-  assert.deepEqual(tip.open, { section: card.id }, 'Show me brings the switcher into view');
+  assert.deepEqual(tip.open, { section: card.id }, 'Show me brings the Presets card into view');
   // Presets show on every watch (saved-presets-look.js EVERY_WATCH; the card has no showWhen).
   assert.equal(tip.when, undefined, 'every watch');
 });

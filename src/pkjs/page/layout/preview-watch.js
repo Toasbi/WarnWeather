@@ -1053,53 +1053,42 @@
         // A screen is a button that opens its editor (screens-page.js), on every watch but aplite.
         + '.wpv-btn{border:none;background:none;padding:0;margin:0;cursor:pointer;font:inherit;color:inherit}'
         + '.wpv-btn:focus-visible .wpv-card{box-shadow:0 0 0 2px var(--link)}'
-        + '.wpv-tap{display:block;margin-top:8px;text-align:center;font:500 11px Inter,-apple-system,system-ui,sans-serif;color:var(--faint)}'
-        // The room the row keeps (keepRoom): its pictures and an empty row of the room's, hidden,
-        // in one cell, which takes the taller's height; the pictures centred in it.
-        + '.wpv-room{display:grid;grid-template-columns:minmax(0,1fr)}'
-        + '.wpv-room>.wpv{grid-row:1;grid-column:1}'
-        + '.wpv-room>.wpv:first-child{align-self:center}'
-        + '.wpv-ghost{visibility:hidden}';
+        + '.wpv-tap{display:block;margin-top:8px;text-align:center;font:500 11px Inter,-apple-system,system-ui,sans-serif;color:var(--faint)}';
 
-    // The room the row keeps (keepRoom): what a page module answers for the fewest screens the
-    // watch may come to draw while the page is open (the presets' switcher's stops,
-    // saved-presets-page.js), so stepping between them never moves what is under the watch.
-    var ROOM = { of: null };
+    // Whether a swipe on the watch changes the preset (swipeHint): what a page module answers for
+    // the settings now (the presets' switcher, saved-presets-page.js), null while none asks.
+    var SWIPE = { on: null };
 
     /**
-     * Keep the row as tall as a row of the fewest screens the watch may come to draw while the
-     * page is open (ROOM): the fewer the screens, the wider their pictures, so the taller their
-     * row. Aplite, with its one screen, keeps none.
-     * @param {?function(Object, Object): number} fn fn(S, env): how many for the settings now, 0
-     *   for none; null to keep none.
+     * Have the hint under the watch say that a swipe on it changes the preset, while fn says one does
+     * (the presets' switcher has somewhere to go: saved-presets-page.js).
+     * @param {?function(Object, Object): boolean} fn fn(S, env): whether a swipe changes the preset
+     *   for the settings now; null for never.
      * @returns {void}
      */
-    function keepRoom(fn) {
-        ROOM.of = fn;
+    function swipeHint(fn) {
+        SWIPE.on = fn;
     }
 
     /**
-     * The row's room: as many empty pictures, each with its name's line, as the row keeps room for,
-     * hidden from sight and from a screen reader.
-     * @param {number} count How many.
-     * @param {number} f Screen family.
-     * @param {string} bg The watch's background.
-     * @returns {string} HTML.
+     * The hint under the watch: a tap on a screen opens its editor (every watch but aplite), and a
+     * swipe changes the preset (swipeHint), each where it does.
+     * @param {boolean} editable Whether a tap on a screen opens its editor.
+     * @param {boolean} swipes Whether a swipe changes the preset.
+     * @returns {string} The hint, '' for none.
      */
-    function roomRow(count, f, bg) {
-        var box = '<div class="wpv-v"><div class="wpv-card">' + framedSvg(SCREEN[f].w, SCREEN[f].h, bg, '')
-            + '</div><span class="wpv-cap">&#160;</span></div>';
-        var out = '', i;
-        for (i = 0; i < count; i++) { out += box; }
-        return '<div class="wpv wpv-ghost" aria-hidden="true">' + out + '</div>';
+    function hintText(editable, swipes) {
+        if (editable) {
+            return swipes ? 'Tap a screen to edit it, or swipe to change the preset.' : 'Tap a screen to edit it.';
+        }
+        return swipes ? 'Swipe to change the preset.' : '';
     }
 
     /**
-     * The block: every screen as the watch draws it, side by side and named. On every watch
-     * but aplite each is a button that opens its editor (screens-page.js openScreen), a
-     * screen with nothing on it too (its bare screen: the watch skips it); aplite draws its
-     * one screen. A row of more screens than the room it keeps (keepRoom) takes that room's
-     * height, its pictures centred in it.
+     * The block: every screen as the watch draws it, side by side and named, and the hint under
+     * them (hintText). On every watch but aplite each is a button that opens its editor
+     * (screens-page.js openScreen), a screen with nothing on it too (its bare screen: the watch
+     * skips it); aplite draws its one screen.
      * @param {Object} S Live settings.
      * @param {Object} env Platform env.
      * @param {Object} [userData] Page userData.
@@ -1111,7 +1100,7 @@
         var editable = !(env && env.platform === 'aplite');
         var f = env && env.platform === 'emery' ? 1 : 0, now = new Date();
         var bg = svgLib.previewInk(themeOf(st, env)).bg;
-        var n = 0, figs = '', room, row;
+        var n = 0, figs = '', hint;
         views.forEach(function (spec, i) {
             if (!spec && !editable) { return; }
             var name = screens.nameOf(i);
@@ -1126,10 +1115,9 @@
         });
         if (!figs) { return ''; }
         kit.style('wpv-style', CSS);
-        room = editable && ROOM.of ? ROOM.of(st, env) : 0;
-        row = '<div class="wpv n' + n + '" role="group" aria-label="Your watch">' + figs + '</div>';
-        if (room > 0 && room < n) { row = '<div class="wpv-room">' + row + roomRow(room, f, bg) + '</div>'; }
-        return row + (editable ? '<span class="wpv-tap">Tap a screen to edit it</span>' : '');
+        hint = hintText(editable, Boolean(SWIPE.on && SWIPE.on(st, env)));
+        return '<div class="wpv n' + n + '" role="group" aria-label="Your watch">' + figs + '</div>'
+            + (hint ? '<span class="wpv-tap">' + hint + '</span>' : '');
     }
 
     /**
@@ -1177,7 +1165,7 @@
     if (PConf && PConf.blocks) { PConf.blocks.register('watchPreview', watchPreview); }
     if (PConf && PConf.pictureResolvers) { PConf.pictureResolvers.register('timeFontPicture', fontPicture); }
     var api = { watchPreview: watchPreview, layoutView: layoutView, clockInk: clockInk, screenSvg: screenSvg,
-        keepRoom: keepRoom, barLabels: barLabels, swapShortForms: swapShortForms, ROW_STEPS: ROW_STEPS,
+        swipeHint: swipeHint, barLabels: barLabels, swapShortForms: swapShortForms, ROW_STEPS: ROW_STEPS,
         graphKinds: graphKinds, dailyOf: dailyOf, dailyBand: dailyBand,
                 fontPicture: fontPicture, viewScreen: viewScreen, SCREEN: SCREEN, CSS: CSS,
         _drawingAt: drawingAt, _drawingOnRow: drawingOnRow, _barRowBox: barRowBox, ROW_MARGIN: ROW_MARGIN };

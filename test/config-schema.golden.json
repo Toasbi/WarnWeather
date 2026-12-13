@@ -87,6 +87,7 @@
         "openDefault": true,
         "pinBlock": "watchPreview",
         "pinBare": true,
+        "abovePin": "presetSwitcher",
         "pinThrough": "screenSwitching",
         "sections": [
           {
@@ -115,33 +116,23 @@
             ]
           },
           {
-            "id": "presets",
-            "block": "presetSwitcher",
-            "items": [
-              {
-                "type": "hidden",
-                "messageKey": "presets",
-                "defaultValue": "",
-                "sticky": false
-              }
-            ]
+            "sheetOnly": true,
+            "sheetId": "myPresets",
+            "id": "myPresets",
+            "title": "My presets",
+            "closeKeeps": true,
+            "intro": "A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.",
+            "block": "myPresets",
+            "items": []
           },
           {
             "sheetOnly": true,
-            "sheetId": "presetsAll",
-            "id": "presetsAll",
-            "title": "Presets",
+            "sheetId": "discoverPresets",
+            "id": "discoverPresets",
+            "title": "Discover presets",
             "closeKeeps": true,
             "intro": "A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.",
-            "block": "presetsWindow",
-            "labelAction": {
-              "action": "presetRestore",
-              "text": "Restore",
-              "label": "Restore deleted presets",
-              "showWhen": {
-                "when": "presetsToRestore"
-              }
-            },
+            "block": "discoverPresets",
             "items": []
           },
           {
@@ -224,6 +215,35 @@
                     "noCal"
                   ]
                 }
+              }
+            ]
+          },
+          {
+            "id": "presets",
+            "title": "Presets",
+            "items": [
+              {
+                "type": "sheet",
+                "sheetId": "myPresets",
+                "label": "My presets",
+                "navNoteFrom": {
+                  "resolver": "presetsCount"
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "discoverPresets",
+                "label": "Discover presets"
+              },
+              {
+                "type": "block",
+                "block": "presetsNew"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "presets",
+                "defaultValue": "",
+                "sticky": false
               }
             ]
           },

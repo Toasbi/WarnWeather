@@ -133,11 +133,12 @@ function showMeOf(page, title) {
   return attrs;
 }
 
-test('Show me on the presets tip, with the Watchface tab in front, brings the switcher into view and puts focus '
-  + 'on it', () => {
+test('Show me on the presets tip, with the Watchface tab in front, brings the Presets card into view and puts focus '
+  + 'on its title', () => {
   const tips = featureTips.forPage(featureTips.pending([], { platform: 'basalt', plugins: true }));
-  // The Watchface tab: the tips' card, then the pinned watch over the switcher, the first card under it.
-  const PIN = [212, 432], PRESETS = [656, 180];
+  // The Watchface tab: the tips' card, then the pinned watch, with the Presets card under the Screens
+  // card (the switcher over the watch scrolls away with the page).
+  const PIN = [212, 432], PRESETS = [1060, 160];
   const page = bootGeneratedPage(null, 'basalt', { header: true, userData: { featureTips: tips },
     layout: { at: { '.pin': PIN, '[data-sec~="presets"]': PRESETS } } });
   assert.equal(activeTab(page), 'watchface', 'the page opens on the Watchface tab');
@@ -147,8 +148,8 @@ test('Show me on the presets tip, with the Watchface tab in front, brings the sw
   assert.deepEqual(showMe, { 'data-goto-section': 'presets' });
   page.tapLink(showMe);
   assert.equal(activeTab(page), 'watchface');
-  assert.equal(page.scroll.scrollTop, PRESETS[0] - PIN[1], 'the switcher\'s top right under the pinned watch');
-  assert.deepEqual(page.focused(), { sec: 'presets', part: 'card', text: null, tabindex: '-1' },
-    'focus on the card, which has no title, for a screen reader');
+  assert.equal(page.scroll.scrollTop, PRESETS[0] - PIN[1], 'the card\'s top right under the pinned watch');
+  assert.deepEqual(page.focused(), { sec: 'presets', part: 'title', text: 'Presets', tabindex: '-1' },
+    'focus on its title, for a screen reader');
   assert.deepEqual(page.rings(), [{ sec: 'presets', cls: 'sec-hit' }], 'the card lights up once');
 });

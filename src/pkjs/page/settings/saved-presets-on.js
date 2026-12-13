@@ -1,19 +1,21 @@
 // src/pkjs/page/settings/saved-presets-on.js — config UI (phone webview) + Node-testable. ES5.
 //
-// Which preset is on, for the presets' switcher and window (saved-presets-page.js,
+// Which preset is on, for the presets' switcher and windows (saved-presets-page.js,
 // saved-presets-window.js; CONTEXT.md, Saved preset). A preset is on when an Apply of it would
 // change none of the page's settings, each side settled as an Apply leaves the page (settle). The
 // check is worked out once for each state of the settings (onState, kept for their string with the
 // list left out, sigOf): the settings as Save stores them, those settled, and an entry for each
-// preset, found again by its look (saved-presets-look.js samePreset: a renamed preset is the same),
-// and one for Your settings (entryOf). An entry holds whether the preset is on, the settings its
-// Apply leaves, and the window's pictures of them, which the window draws into it.
+// preset, found again by its look (saved-presets-look.js samePreset: a renamed preset is the same, and
+// so is the copy Add to My presets makes of one of the app's), and one for Your settings (entryOf).
+// An entry holds whether the preset is on, the settings its Apply leaves, and the windows' pictures
+// of them, which the windows draw into it.
 //
 // Where the switcher is (currentOf): the preset an arrow, an Apply or New preset went to (wentTo)
 // while the settings are as it left them or it is on, so a look two presets share shows the one
-// picked; else the first preset on, in the list's order; else Your settings, the first stop while
-// no preset is on or their look is kept (stopsOf). How many screens the watch draws at each stop
-// (screensAt), and the fewest of them (fewestScreens), which the pinned watch keeps room for.
+// picked; else the first preset on, in the list's order; else Your settings, the first stop while no
+// preset is on and none is tried, or while their look is kept (stopsOf). A preset tried from Discover
+// presets (triedTo) shows while no preset of the list is on and the settings are as its Apply left
+// them or it is on (triedOf); it is no stop.
 //
 // create takes what the check reads (the engine, the screens' page, the hooks, the page's state of the
 // switcher and its count of the list's room), so a test runs it in Node with no page
@@ -23,15 +25,8 @@
     var presets = node ? require('../../settings/domain/saved-presets.js') : window.SavedPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
     var look = node ? require('./saved-presets-look.js') : window.SavedPresetsLook;
-    var VC = node ? require('../../layout/domain/view-cycle.js') : window.VIEW_CYCLE;
 
     var PRESETS_KEY = privateSettings.PRESETS_KEY;
-    /**
-     * The settings the number of screens follows (view-cycle.js resolveViewCycle: a custom layout's
-     * count, or a built-in layout's cycle, which its modes decide); the rest of the look only fills
-     * them.
-     */
-    var COUNT_KEYS = ['layoutPreset', 'viewCount', 'topViewMode', 'healthMode', 'radarMode'];
 
     /**
      * @param {Object} o An object. @param {string} k A key.
@@ -77,7 +72,7 @@
      */
     function newEntry(preset) {
         return { values: preset ? preset.values : null, watch: preset ? preset.watch : '',
-            version: preset ? preset.version : '', on: null, next: null, screens: 0, tag: '', html: null, ground: '' };
+            version: preset ? preset.version : '', on: null, next: null, tag: '', html: null, ground: '' };
     }
 
     /**
@@ -87,9 +82,10 @@
      *   reads: the engine's functions (PConf.engine: heal), the screens' page (screens-page.js:
      *   applyModes and MODE_KEYS), the page's hooks (PConf.hooks: runNormalize and healKeys), where the
      *   switcher is (saved-presets-page.js UI: went, the preset an arrow, an Apply or New preset went
-     *   to with the settings it left, which wentTo writes; kept, the settings Your settings' look comes
-     *   back from), whether a preset fits the list (saved-presets-page.js roomToAdd: '', 'full' or
-     *   'room') and the app's version a new preset is saved by.
+     *   to with the settings it left, which wentTo writes; tried, the preset an Apply in Discover
+     *   presets tried with the settings it left, which triedTo writes; kept, the settings Your
+     *   settings' look comes back from), whether a preset fits the list (saved-presets-page.js
+     *   roomToAdd: '', 'full' or 'room') and the app's version a new preset is saved by.
      * @returns {Object} The check's functions, each below.
      */
     function create(deps) {
@@ -176,14 +172,13 @@
          * A row's entry for the settings' state, made on first ask: a preset's, found again by its
          * look (saved-presets-look.js samePreset: a renamed preset is the same), or Your settings'.
          * It holds whether the preset is on (on, null until asked: onFlag), the settings its Apply
-         * leaves (next, null until worked out: appliedOf), how many screens they make (screens, 0
-         * until asked: screensAt), and the window's pictures of them (saved-presets-window.js
-         * rowPictures): their tag on the page ('' until the window gives it one), their HTML once
-         * drawn (null till then) and the ground they are drawn on.
+         * leaves (next, null until worked out: appliedOf), and the windows' pictures of them
+         * (saved-presets-window.js rowPictures): their tag on the page ('' until a window gives it
+         * one), their HTML once drawn (null till then) and the ground they are drawn on.
          * @param {Object} st onState's.
          * @param {?Object} preset The preset, null for Your settings.
          * @returns {{values: ?Object, watch: string, version: string, on: ?boolean, next: ?Object,
-         *   screens: number, tag: string, html: ?string, ground: string}}
+         *   tag: string, html: ?string, ground: string}}
          */
         function entryOf(st, preset) {
             var i, e;
@@ -201,7 +196,7 @@
 
         /**
          * The settings a preset's Apply leaves on the settings now (appliedSettings), worked out once
-         * for their state (entryOf): the on check's and the window's pictures'. Shared: read them,
+         * for their state (entryOf): the on check's and the windows' pictures'. Shared: read them,
          * never change them.
          * @param {Object} st onState's.
          * @param {Object} preset The preset.
@@ -262,69 +257,53 @@
         }
 
         /**
-         * The switcher's stops: Your settings (-1) first while no preset is on or their look is kept
-         * (ui.kept), then every preset's place.
+         * The preset a Discover presets' Apply tried (ui.tried), while the settings are as it left them
+         * or it is on: what the switcher shows where currentOf finds no preset of the list.
+         * @param {Object} st onState's.
+         * @returns {?Object} The preset, null for none.
+         */
+        function triedOf(st) {
+            var t = ui.tried;
+            return t && (t.sig === st.sig || onFlag(st, t.preset)) ? t.preset : null;
+        }
+
+        /**
+         * The switcher's stops: Your settings (-1) first while no preset is on and none is tried, or
+         * while their look is kept (ui.kept), then every preset's place. A tried preset is no stop.
          * @param {Array<Object>} list The presets.
          * @param {number} cur Where the switcher is (currentOf).
+         * @param {?Object} tried The preset tried (triedOf), null for none.
          * @returns {number[]}
          */
-        function stopsOf(list, cur) {
-            var out = cur === -1 || ui.kept ? [-1] : [], i;
+        function stopsOf(list, cur, tried) {
+            var out = (cur === -1 && !tried) || ui.kept ? [-1] : [], i;
             for (i = 0; i < list.length; i++) { out.push(i); }
             return out;
         }
 
         /**
-         * How many screens the watch draws at a stop of the switcher (view-cycle.js
-         * resolveViewCycle, as the pinned watch reads it): at a preset, those its Apply leaves (the
-         * settings the count follows as Apply writes them, COUNT_KEYS: a screen edit and the heals
-         * after it keep the count), kept in its entry for the settings' state (entryOf); at Your
-         * settings, the page's while the switcher is there, else those of the look the arrows keep
-         * (ui.kept).
-         * @param {Object} st onState's.
-         * @param {number} stop The stop: a preset's place, -1 for Your settings.
-         * @param {Array<Object>} list The presets.
-         * @param {number} cur Where the switcher is (currentOf).
-         * @returns {number}
-         */
-        function screensAt(st, stop, list, cur) {
-            var e;
-            if (stop === -1) { return VC.resolveViewCycle(cur === -1 || !ui.kept ? st.stored : ui.kept, st.env).length; }
-            e = entryOf(st, list[stop]);
-            if (!e.screens) {
-                e.screens = VC.resolveViewCycle(e.next
-                    || look.applyPlan(st.schema, st.stored, list[stop], st.env, COUNT_KEYS).next, st.env).length;
-            }
-            return e.screens;
-        }
-
-        /**
-         * The fewest screens the watch draws at a stop of the switcher (screensAt): the widest
-         * pictures, so the tallest row, which the pinned watch keeps room for while the arrows step
-         * (saved-presets-page.js, preview-watch.js keepRoom).
-         * @param {Object} st onState's.
-         * @param {Array<Object>} list The presets.
-         * @param {number} cur Where the switcher is (currentOf).
-         * @returns {number}
-         */
-        function fewestScreens(st, list, cur) {
-            var fewest = 0;
-            stopsOf(list, cur).forEach(function (stop) {
-                var n = screensAt(st, stop, list, cur);
-                if (!fewest || n < fewest) { fewest = n; }
-            });
-            return fewest;
-        }
-
-        /**
          * Keep the preset an arrow, an Apply or New preset went to, with the settings it left
-         * (ui.went). Your settings keep none: their look shows as a preset once one holds it.
+         * (ui.went); a preset tried before shows no more. Your settings keep none: their look shows as
+         * a preset once one holds it.
          * @param {Object} S Settings (as it left them).
          * @param {?Object} preset The preset, null for Your settings.
          * @returns {void}
          */
         function wentTo(S, preset) {
             ui.went = preset ? { sig: sigOf(S), preset: preset } : null;
+            ui.tried = null;
+        }
+
+        /**
+         * Keep the preset a Discover presets' Apply tried, with the settings it left (ui.tried); the
+         * preset the switcher went to before shows no more.
+         * @param {Object} S Settings (as it left them).
+         * @param {Object} preset The preset.
+         * @returns {void}
+         */
+        function triedTo(S, preset) {
+            ui.went = null;
+            ui.tried = { sig: sigOf(S), preset: preset };
         }
 
         /**
@@ -351,10 +330,10 @@
             appliedOf: appliedOf,
             onFlag: onFlag,
             currentOf: currentOf,
+            triedOf: triedOf,
             stopsOf: stopsOf,
-            screensAt: screensAt,
-            fewestScreens: fewestScreens,
             wentTo: wentTo,
+            triedTo: triedTo,
             roomNow: roomNow
         };
     }

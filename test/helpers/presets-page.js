@@ -3,9 +3,9 @@
 // The real settings page (test/helpers/page-harness.js) for the tests of the Watchface tab's presets
 // (page/settings/saved-presets-page.js, saved-presets-window.js and saved-presets-on.js): the page on
 // a watch with the presets the phone hands over (page, on emery and two saved presets unless asked),
-// what is typed in their fields (type), the switcher as it shows (switcher), the All presets window
-// opened (openWindow) and its rows (rows, namesIn), the Restore link in its header (RESTORE), and the
-// list a Save hands the phone (savedList).
+// what is typed in their fields (type), the switcher as it shows (switcher), the Presets card
+// (presetsCard), the My presets and Discover presets windows opened (openMine, openDiscover) and their
+// rows (rows, namesIn), and the list a Save hands the phone (savedList).
 'use strict';
 const assert = require('node:assert/strict');
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
@@ -42,7 +42,7 @@ function page(t, opts) {
     MOCKED.add(t);
   }
   // The presets as the phone hands them over (saved-presets-store.js forPage): the stored list
-  // cleaned, or with none stored the app's presets, packed together with the app's presets.
+  // cleaned (none with none stored), packed together with the app's presets.
   const given = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
   const stored = typeof given.presets === 'string' ? presets.unpackList(given.presets) : given.presets;
   const userData = Object.assign({}, given, handOver(opts.apps || [], stored));
@@ -91,21 +91,49 @@ function type(h, field, value) {
 }
 
 /**
- * The switcher as it shows: the name, the line under it ('' for none), where it is under them (its
- * dots in order, '◇' Your settings, '○' a preset, '◆' and '●' where it is; or its words in their
- * place past saved-presets-page.js DOTS_MAX stops, "7 of 22"), and what a screen reader was told last.
+ * The switcher as it shows over the watch: the name, the line under it, whether its arrows go
+ * anywhere, and what a screen reader was told last. null for no switcher.
  * @param {Object} h The harness.
- * @returns {{name: string, sub: string, dots: string, said: string}}
+ * @returns {?{name: string, sub: string, live: boolean, said: string}}
  */
 function switcher(h) {
+  const m = /<div class="prs" role="group" aria-label="Presets">([\s\S]*?)<div class="pin/.exec(h.html());
+  if (!m) { return null; }
+  const live = (part) => new RegExp('data-action="' + part + '" aria-label="[^"]*">').test(m[1]);
+  const said = h.window.document.getElementById('pr-live');
+  const name = /<div class="prs-name">([^<]*)<\/div>/.exec(m[1]);
+  const sub = /<div class="prs-sub">([^<]*)<\/div>/.exec(m[1]);
+  assert.equal(live('presetPrev'), live('presetNext'), 'both arrows on, or both off');
+  return { name: unescHtml(name[1]), sub: unescHtml(sub[1]), live: live('presetNext'),
+    said: said ? said.textContent : '' };
+}
+
+/**
+ * What a screen reader was told last of where the switcher went ('' for nothing yet).
+ * @param {Object} h The harness.
+ * @returns {string}
+ */
+function said(h) {
+  const el = h.window.document.getElementById('pr-live');
+  return el ? el.textContent : '';
+}
+
+/**
+ * The Presets card as the page draws it: its markup, My presets' count, whether it offers New preset,
+ * and what it says in New preset's place ('' for nothing).
+ * @param {Object} h The harness.
+ * @returns {{html: string, count: string, add: boolean, foot: string}}
+ */
+function presetsCard(h) {
   const html = h.html();
-  const name = /<div class="prs-name">([^<]*)<\/div>/.exec(html);
-  const sub = /<div class="prs-sub">([^<]*)<\/div>/.exec(html);
-  const words = /<div class="prs-dots" aria-hidden="true"><span class="prs-at">([^<]*)<\/span><\/div>/.exec(html);
-  const dots = words ? unescHtml(words[1]) : Array.from(html.matchAll(/<span class="prs-dot( yours)?( on)?"><\/span>/g),
-    (m) => (m[1] ? (m[2] ? '◆' : '◇') : (m[2] ? '●' : '○'))).join('');
-  return { name: name ? unescHtml(name[1]) : null, sub: sub ? unescHtml(sub[1]) : '', dots: dots,
-    said: h.window.document.getElementById('pr-live').textContent };
+  const from = html.indexOf('<div class="card" data-sec="presets">');
+  assert.ok(from !== -1, 'the Presets card is on the page');
+  const end = html.indexOf('<div class="card"', from + 1);
+  const card = html.slice(from, end === -1 ? html.length : end);
+  const count = /data-edit-sheet="myPresets"[\s\S]*?<span class="nav-note">([^<]*)<\/span>/.exec(card);
+  const foot = /<div class="ui-row ui-foot">([^<]*)<\/div>/.exec(card);
+  return { html: card, count: count ? count[1] : '', add: card.indexOf('data-action="presetSave" data-action-arg="card"') !== -1,
+    foot: foot ? unescHtml(foot[1]) : '' };
 }
 
 /**
@@ -119,34 +147,39 @@ function savedList(blob) {
   return presets.unpackList(blob.presets);
 }
 
-/** @param {Object} h The harness. Opens the All presets window, as its button does. */
-function openWindow(h) {
-  assert.ok(h.html().indexOf('data-action="presetsAll"') !== -1, 'All presets is on the page');
-  h.tapAction('presetsAll');
-  assert.ok(h.win().indexOf('id="esheet-ttl-presetsAll"') !== -1, 'the window is open');
+/** @param {Object} h The harness. Opens the My presets window, as its row of the Presets card does. */
+function openMine(h) {
+  assert.ok(h.html().indexOf('data-edit-sheet="myPresets"') !== -1, 'My presets is on the page');
+  h.tapLink({ 'data-edit-sheet': 'myPresets' });
+  assert.ok(h.win().indexOf('id="esheet-ttl-myPresets"') !== -1, 'the window is open');
+}
+
+/** @param {Object} h The harness. Opens the Discover presets window, as its row of the Presets card does. */
+function openDiscover(h) {
+  assert.ok(h.html().indexOf('data-edit-sheet="discoverPresets"') !== -1, 'Discover presets is on the page');
+  h.tapLink({ 'data-edit-sheet': 'discoverPresets' });
+  assert.ok(h.win().indexOf('id="esheet-ttl-discoverPresets"') !== -1, 'the window is open');
 }
 
 /**
- * The window's rows, in its order: each one's name (null while renamed), whether it is marked On,
- * the line under its pictures, its pictures' captions, and whether it offers Apply.
+ * The open window's rows, in its order: each one's name (null while renamed), whether it is marked
+ * On, the line under its pictures, its pictures' captions, whether it offers Apply, and, in Discover
+ * presets, whether it says the list holds it (mine).
  * @param {Object} h The harness.
- * @returns {Array<{name: ?string, on: boolean, line: string, caps: string[], apply: boolean}>}
+ * @returns {Array<{name: ?string, on: boolean, line: string, caps: string[], apply: boolean, mine: boolean}>}
  */
 function rows(h) {
   return h.win().split('role="listitem"').slice(1).map((r) => {
-    const name = /<div class="pr-head"><span class="ui-n">([^<]*)<\/span>(<span class="pr-on">On<\/span>)?/.exec(r);
+    const name = /<div class="pr-head"><span class="pr-ttl"><span class="ui-n">([^<]*)<\/span>(?:<button[^>]*class="ui-pen"[\s\S]*?<\/button>)?<\/span>(<span class="pr-on">On<\/span>)?/.exec(r);
     const line = /<div class="ui-d pr-line">([^<]*)<\/div>/.exec(r);
     return { name: name ? unescHtml(name[1]) : null, on: Boolean(name && name[2]), line: line ? unescHtml(line[1]) : '',
       caps: Array.from(r.matchAll(/<span class="pr-cap">([^<]*)<\/span>/g), (m) => m[1]),
-      apply: r.indexOf('aria-label="Apply ') !== -1 };
+      apply: r.indexOf('aria-label="Apply ') !== -1, mine: r.indexOf('>In My presets</button>') !== -1 };
   });
 }
 
 /** @param {Object} h The harness. @returns {string[]} The window's rows' names, in its order. */
 const namesIn = (h) => rows(h).map((r) => r.name);
 
-/** The Restore link in the window's header, as the engine draws a dialog's labelAction. */
-const RESTORE = '<button type="button" class="lbl-act" data-action="presetRestore" data-action-arg="" '
-  + 'aria-label="Restore deleted presets">Restore</button>';
-
-module.exports = { PHONE, SAVED, page, type, switcher, openWindow, rows, namesIn, RESTORE, savedList };
+module.exports = { PHONE, SAVED, page, type, switcher, said, presetsCard, openMine, openDiscover, rows, namesIn,
+  savedList };

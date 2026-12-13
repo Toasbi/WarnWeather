@@ -658,18 +658,26 @@ test('the Theme & night card sits between the screens\' cards and Time, and open
   assert.deepEqual(cards.slice(0, 1).map((c) => [c.block, c.beforePin]), [['featureTips', true]]);
   assert.deepEqual(wf.sections[0], { sheetOnly: true, sheetId: 'warningsAck',
     items: [{ type: 'hidden', messageKey: 'warningsAck', defaultValue: '' }] });
-  assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['presets', 'screens', 'layout', 'screenSwitching'],
-    'the presets\' switcher first under the watch, then the Screens card (Layout on aplite) and Screen switching');
-  // The switcher, on every build and every watch: a card with no title of its own.
-  const switcher = cards.find((c) => c.id === 'presets');
-  assert.deepEqual([switcher.block, switcher.title, switcher.showWhen, switcher.labelAction],
-    ['presetSwitcher', undefined, undefined, undefined]);
-  // All presets, its window: Restore in its header while the app has a preset to put back
-  // (saved-presets-page.js presetRestore and its when resolver), and a × that keeps what it changed.
-  const all = wf.sections.find((s) => s.sheetId === 'presetsAll');
-  assert.deepEqual([all.sheetOnly, all.title, all.block, all.closeKeeps], [true, 'Presets', 'presetsWindow', true]);
-  assert.deepEqual(all.labelAction, { action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
-    showWhen: { when: 'presetsToRestore' } });
+  assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['screens', 'layout', 'presets', 'screenSwitching'],
+    'the Screens card (Layout on aplite) first under the watch, then Presets and Screen switching');
+  // The presets' switcher draws over the pinned watch and scrolls away with the page (the owner, 13 Dec:
+  // "moving it above the screens"): a block of the tab's, no card (saved-presets-page.js).
+  assert.deepEqual([wf.pinBlock, wf.abovePin, wf.pinThrough], ['watchPreview', 'presetSwitcher', 'screenSwitching']);
+  // The Presets card, on every build and every watch: My presets with how many there are, Discover
+  // presets, and New preset; the list rides its hidden item.
+  const card = cards.find((c) => c.id === 'presets');
+  assert.deepEqual([card.title, card.block, card.showWhen, card.labelAction], ['Presets', undefined, undefined, undefined]);
+  assert.deepEqual(card.items.map((i) => [i.type, i.sheetId || i.block || i.messageKey, i.label]), [
+    ['sheet', 'myPresets', 'My presets'], ['sheet', 'discoverPresets', 'Discover presets'],
+    ['block', 'presetsNew', undefined], ['hidden', 'presets', undefined]]);
+  assert.deepEqual([card.items[0].navNoteFrom, card.items[1].navNoteFrom], [{ resolver: 'presetsCount' }, undefined]);
+  // Their windows: what a preset holds under the title, and a × that keeps what was changed in them.
+  [['myPresets', 'My presets'], ['discoverPresets', 'Discover presets']].forEach(([id, title]) => {
+    const w = wf.sections.find((s) => s.sheetId === id);
+    assert.deepEqual([w.sheetOnly, w.title, w.block, w.closeKeeps, w.labelAction], [true, title, id, true, undefined], id);
+    assert.match(w.intro, /^A preset saves how the watch looks: /, id);
+  });
+  assert.equal(wf.sections.find((s) => s.sheetId === 'presetsAll'), undefined, 'All presets is My presets now');
   assert.equal(cards[nightIndex + 1].id, 'time', 'Time follows Theme & night');
   // The theme pickers moved here from General's top card; the location rows did not.
   assert.deepEqual(night.items.slice(0, 2).map((i) => i.messageKey), ['theme', 'theme']);

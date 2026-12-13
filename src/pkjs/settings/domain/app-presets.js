@@ -1,19 +1,17 @@
 // src/pkjs/settings/domain/app-presets.js
 //
 // The app's presets (CONTEXT.md, App's presets): the presets WarnWeather comes with, which its
-// owner made. A list of presets with nothing stored (a new install, or one that never saved its
-// list) starts with them (startList), and from then on they are presets like any other: Apply,
-// Copy, rename and delete, each counting towards saved-presets.js MAX_PRESETS. Each carries
-// its id in the list (saved-presets.js), so one renamed still counts as there. The All presets
-// window's Restore puts back each one the list lacks (saved-presets.js restore), and shows while one
-// is missing (saved-presets.js missing): the phone hands the page every one of them
-// (settings/adapter/saved-presets-store.js pageData).
-// The page shows them with no heading or label of their own.
+// owner made. The settings page's Discover presets shows them under From WarnWeather, to try (Apply)
+// and to add to My presets (Add to My presets: a copy, which counts towards saved-presets.js
+// MAX_PRESETS and is the user's to rename and delete). The phone hands the page every one of them,
+// beside the user's list (settings/adapter/saved-presets-store.js pageData). A new install's list
+// starts empty.
 //
-// ENTRIES holds them, in the order a list starts with them. Each is:
-//  - id: a name for it that never changes, even when the preset is renamed here later. A stored
-//    copy keeps its id, and Restore goes by it, so a new id would bring the preset back beside
-//    the stored copy. Lower case letters, digits and '-', at most saved-presets.js ID_MAX characters.
+// ENTRIES holds them, in the order Discover presets shows them. Each is:
+//  - id: a name for it that never changes, even when the preset is renamed here later. A copy in a
+//    list keeps its id, and Discover presets goes by it to say the list holds it, so a new id would
+//    offer the preset again beside the copy. Lower case letters, digits and '-', at most
+//    saved-presets.js ID_MAX characters.
 //  - text: the preset's text as its Copy gives it (saved-presets.js toText: the header line, then
 //    the preset packed in letters), or as the dev builds' Copy gave it (format 1: the header line,
 //    then the JSON, which reads as people can), pasted as is. In ES5 it is one string, a line of the
@@ -777,19 +775,9 @@
         });
     }
 
-    /**
-     * The list a page starts with when nothing is stored: the app's presets (all), which the
-     * module's test holds to what a list keeps (saved-presets.js cleanList).
-     * @returns {Array<Object>}
-     */
-    function startList() {
-        return all();
-    }
-
     api = {
         ENTRIES: ENTRIES,
-        all: all,
-        startList: startList
+        all: all
     };
 
     module.exports = api;

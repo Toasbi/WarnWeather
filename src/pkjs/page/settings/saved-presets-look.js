@@ -1,10 +1,10 @@
 // src/pkjs/page/settings/saved-presets-look.js — config UI (phone webview) + Node-testable. ES5.
 //
 // What a saved preset holds, and what it makes of the settings (CONTEXT.md, Saved preset): the
-// model the Watchface tab's presets (page/settings/saved-presets-page.js: the switcher under the
-// watch, and the All presets window, saved-presets-window.js) save, apply and add presets through,
-// and which preset is on is worked out from (saved-presets-on.js). It reads the page's schema
-// and settings, and draws nothing.
+// model the Watchface tab's presets (page/settings/saved-presets-page.js: the switcher over the
+// watch, the Presets card, and the My presets and Discover presets windows, saved-presets-window.js)
+// save, apply and add presets through, and which preset is on is worked out from
+// (saved-presets-on.js). It reads the page's schema and settings, and draws nothing.
 //
 // WHAT A PRESET HOLDS (lookKeys, the one place that says it): how the watch looks, and nothing
 // else (the owner, 12 Dec: "just the looks"). That is the settings of the rows on the Watchface,
@@ -422,8 +422,8 @@
     }
 
     /**
-     * How many presets' plans planParts keeps: the list's at its longest, with room for those it
-     * replaced (an edit, the app's for Restore).
+     * How many presets' plans planParts keeps: the list's at its longest and the app's (Discover
+     * presets), with room for those an edit replaced.
      */
     var PARTS_KEPT = presets.MAX_PRESETS + 24;
     var partsCache = [];
@@ -466,16 +466,12 @@
      * @param {Object} stored The settings as Save stores them.
      * @param {{watch: string, version: string, values: Object}} preset The preset.
      * @param {Object} env This watch's env.
-     * @param {string[]} [only] Only these of the settings Apply writes, the others left as they are:
-     *   what a part of the settings reads of an Apply (the screens it leaves, saved-presets-on.js
-     *   screensAt). Every one by default.
      * @returns {{next: Object, set: string[], skipped: string[]}} The settings after (a copy), the
      *   settings Apply wrote, and the preset's values that didn't fit and were left as they were.
      */
-    function applyPlan(schema, stored, preset, env, only) {
+    function applyPlan(schema, stored, preset, env) {
         var parts = planParts(schema, preset, env);
-        var keys = only ? parts.keys.filter(function (k) { return only.indexOf(k) !== -1; }) : parts.keys;
-        var given = parts.given;
+        var keys = parts.keys, given = parts.given;
         var next = Object.assign({}, stored), set = [], skipped = [];
         keys.forEach(function (k) {
             var d;

@@ -1,6 +1,6 @@
 // scripts/load-preset.js — loads a preset's export text (the text a preset's Copy gives, settings
-// page › Watchface tab › All presets) the way the settings page applies it, so you can see what the
-// sender's watch shows:
+// page › Watchface tab › Presets › My presets) the way the settings page applies it, so you can see
+// what the sender's watch shows:
 //   build/preset-settings.json  the settings as the phone would store them after Apply and Save
 //                               (clay-settings' form: colors as ints), on a fresh install's
 //                               settings for everything the preset leaves out;

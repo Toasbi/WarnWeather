@@ -108,7 +108,7 @@ test('each screen is named and spoken band by band, and a tap opens its editor',
   // Each is a button that opens its screen's editor (screens-page.js openScreen).
   assert.deepEqual((html.match(/<button type="button" class="wpv-v wpv-btn" data-action="openScreen" data-action-arg="\d"/g)
     || []).map((b) => b.slice(-2, -1)), ['0', '1', '2']);
-  assert.match(html, /<\/div><span class="wpv-tap">Tap a screen to edit it<\/span>$/, 'and the pin says so');
+  assert.match(html, /<\/div><span class="wpv-tap">Tap a screen to edit it\.<\/span>$/, 'and the pin says so');
   assert.deepEqual(labels(pw.watchPreview(settings({ layoutPreset: 'fullCal', radarMode: 'off', healthMode: 'off' }), env, {})),
     ['Edit Default: Watch bar, Calendar (3 rows), Clock, Forecast bar, Forecast'], 'one view, one screen');
   assert.match(html, /^<div class="wpv n3" role="group" aria-label="Your watch">/);
@@ -199,41 +199,35 @@ test('the pinned screens keep room above them for the ring round each card', () 
   assert.ok(room >= ring, room + ' px above the cards for a ' + ring + ' px ring');
 });
 
-test('a row of more screens than the room it keeps takes that room\'s height: an empty row of it in the same place, hidden', (t) => {
-  // The presets' switcher asks for the fewest screens its stops draw (saved-presets-page.js roomOf),
-  // so a step of its arrows moves nothing under the watch.
-  t.after(() => pw.keepRoom(null));
-  const env = plat.computeEnv({ platform: 'emery' });
-  const three = settings({ layoutPreset: 'custom', viewCount: '3' });
-  const asked = [];
-  pw.keepRoom((S, e) => { asked.push(e.platform); return 1; });
-  const html = pw.watchPreview(three, env, {});
-  const room = new RegExp('^<div class="wpv-room"><div class="wpv n3" role="group" aria-label="Your watch">[\\s\\S]*?'
-    + '</button></div>(<div class="wpv wpv-ghost" aria-hidden="true">[\\s\\S]*</div>)</div><span class="wpv-tap">').exec(html);
-  assert.ok(room, 'the row and the room it keeps, in one block');
-  assert.equal(labels(html).length, 3, 'the three screens, and nothing of the room, to a screen reader');
-  const frame = /<svg[^>]*viewBox="-12 -12 224 252"[\s\S]*?<\/svg>/.exec(room[1]);
-  assert.ok(frame, 'framed as the pictures are');
-  assert.equal(room[1], '<div class="wpv wpv-ghost" aria-hidden="true"><div class="wpv-v"><div class="wpv-card">' + frame[0]
-    + '</div><span class="wpv-cap">&#160;</span></div></div>', 'one empty screen, with its name\'s line');
-  assert.deepEqual(asked, ['emery']);
-  // The rules stack the two in one cell, which takes the taller's height: the pictures in its middle.
-  assert.match(ruleOf(pw.CSS, '.wpv-room'), /display:grid/);
-  assert.match(ruleOf(pw.CSS, '.wpv-room>.wpv'), /grid-row:1;grid-column:1/);
-  assert.match(ruleOf(pw.CSS, '.wpv-room>.wpv:first-child'), /align-self:center/);
-  assert.match(ruleOf(pw.CSS, '.wpv-ghost'), /visibility:hidden/);
-  // As many screens as the room, or no room asked: the row alone.
-  [3, 0].forEach((n) => {
-    pw.keepRoom(() => n);
-    assert.match(pw.watchPreview(three, env, {}), /^<div class="wpv n3" role="group"/, 'room for ' + n);
-  });
-  // Aplite draws its one screen, and is asked for no room.
-  pw.keepRoom((S, e) => { asked.push(e.platform); return 1; });
+test('the hint under the watch: a tap on a screen edits it, and a swipe changes the preset while one does', (t) => {
+  // The owner, 13 Dec: "extend the info tip below the preview where it says to press a screen to
+  // edit: Or swipe to change the preset." The presets' switcher answers whether a swipe goes
+  // anywhere (saved-presets-page.js swipes).
+  t.after(() => pw.swipeHint(null));
+  const emery = plat.computeEnv({ platform: 'emery' });
   const apliteEnv = plat.computeEnv({ platform: 'aplite' });
+  const three = settings({ layoutPreset: 'custom', viewCount: '3' });
   const aplite = Object.assign({}, three);
   onbuild.onHeal(aplite, apliteEnv);
-  assert.match(pw.watchPreview(aplite, apliteEnv, {}), /^<div class="wpv n1" role="group"/);
-  assert.deepEqual(asked, ['emery'], 'aplite: not asked');
+  const hint = (S, env) => {
+    const html = pw.watchPreview(S, env, {});
+    assert.ok((html.match(/class="wpv-tap"/g) || []).length <= 1, 'one hint at most');
+    const m = /<\/div><span class="wpv-tap">([^<]*)<\/span>$/.exec(html);
+    return m ? m[1] : null;
+  };
+  const asked = [];
+  pw.swipeHint((S, env) => { asked.push([S.viewCount, env.platform]); return true; });
+  assert.equal(hint(three, emery), 'Tap a screen to edit it, or swipe to change the preset.');
+  assert.equal(hint(aplite, apliteEnv), 'Swipe to change the preset.', 'aplite: no screen to tap');
+  assert.deepEqual(asked, [['3', 'emery'], [aplite.viewCount, 'aplite']], 'asked for the settings now, on every watch');
+  pw.swipeHint(() => false);
+  assert.equal(hint(three, emery), 'Tap a screen to edit it.', 'no swipe goes anywhere');
+  assert.equal(hint(aplite, apliteEnv), null, 'aplite: nothing to say');
+  pw.swipeHint(null);
+  assert.equal(hint(three, emery), 'Tap a screen to edit it.', 'nothing asks');
+  // The ghost room the switcher kept under the watch is gone (the owner, 13 Dec: no padding).
+  ['wpv-room', 'wpv-ghost'].forEach((c) => assert.equal(pw.CSS.indexOf(c), -1, c));
+  assert.equal(pw.keepRoom, undefined);
 });
 
 test('aplite draws a single Default view; emery its own 200×228 screen', () => {

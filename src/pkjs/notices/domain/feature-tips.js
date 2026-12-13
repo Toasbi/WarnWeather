@@ -103,14 +103,14 @@ var TIPS = [
         since: '3.7.0',
         title: 'Try my favorite settings with presets',
         // In the owner's own words (12 Dec: "the whats new should say something: i added some presets
-        // so you can easily try out my favorite settings without losing your own"). The switcher under
-        // the Watchface tab's watch (page/settings/saved-presets-page.js), on every watch: New preset
-        // keeps the user's look first, its arrows (or a swipe) put each preset's look on the page, and
-        // nothing reaches the watch before Save. The owner's own presets start every list
-        // (settings/domain/app-presets.js). Show me brings the switcher into view, under the watch.
+        // so you can easily try out my favorite settings without losing your own"). The Presets card on
+        // the Watchface tab (page/settings/saved-presets-page.js), on every watch: New preset keeps the
+        // user's look first, Discover presets holds the owner's own (settings/domain/app-presets.js),
+        // and the switcher over the watch (its arrows, or a swipe) changes the preset; nothing reaches
+        // the watch before Save. Show me brings the Presets card into view, under the watch.
         html: 'I added some presets so you can easily try out my favorite settings without losing your ' +
-            'own. On the Watchface tab, under the watch, tap New preset to keep your look, then tap the ' +
-            'arrows or swipe to try one of mine. To go back, keep going until you see yours.',
+            'own. Under Presets on the Watchface tab, tap New preset to keep your look, then Discover presets ' +
+            'to try mine. To change the preset, swipe or tap the arrows above the watch.',
         open: { section: 'presets' }
     },
     {

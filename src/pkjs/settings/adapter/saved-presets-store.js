@@ -9,11 +9,10 @@
 // untrusted (saved-presets.js cleanList), and so is the list a Save hands back. A list the dev builds
 // stored before it was packed, its JSON, reads too.
 //
-// Nothing stored and an empty list are two things: with nothing stored (a new install, or one
-// whose page never saved its list) the page's list starts with the app's presets
-// (settings/domain/app-presets.js startList); a list the user emptied stays empty, and All presets'
-// Restore brings the app's presets back: the page gets every one of them, whole, packed with the
-// list (saved-presets.js pageText).
+// With nothing stored (a new install, or one whose page never saved its list) the list is empty.
+// Beside it the page gets every one of the app's presets (settings/domain/app-presets.js), whole,
+// packed with the list (saved-presets.js pageText): Discover presets shows them. A list the dev
+// builds stored keeps what it holds, the app's presets they started it with among them.
 //
 // localStorage is the ambient PKJS global; tests inject a fake before require.
 
@@ -43,14 +42,13 @@ function storedList() {
 /**
  * The presets for the settings page's userData from a stored list, as the phone hands them over
  * (forPage; the desktop preview and the tests hand a page theirs through it too): the list, read as
- * untrusted (saved-presets.js cleanList), or with none stored the app's presets (app-presets.js
- * startList), and every one of the app's presets, whole, for Restore (app-presets.js all), packed
- * together (saved-presets.js pageText).
+ * untrusted (saved-presets.js cleanList; none with none stored), and every one of the app's presets,
+ * whole, for Discover presets (app-presets.js all), packed together (saved-presets.js pageText).
  * @param {?Array} list The stored list as JSON reads it, null for none.
  * @returns {{presets: string}} userData.presets.
  */
 function pageData(list) {
-    return { presets: presets.pageText(list === null ? appPresets.startList() : list, appPresets.all()) };
+    return { presets: presets.pageText(list, appPresets.all()) };
 }
 
 /**

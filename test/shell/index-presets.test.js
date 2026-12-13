@@ -1,6 +1,6 @@
 // test/shell/index-presets.test.js
-// The saved presets on a real phone: index.js hands the stored list (or the app's presets, when none
-// is) with the app's presets for Restore, packed together, and the build's profile to the settings
+// The saved presets on a real phone: index.js hands the stored list (none, when none is stored) with
+// the app's presets for Discover presets, packed together, and the build's profile to the settings
 // page, and takes the list, packed, out of the page's Save, storing it packed apart from the settings,
 // where Reset watchface leaves it. A list a dev build stored as JSON still reads. A dropped line would
 // leave the presets empty, or a preset in the settings, the Clay message or the "Closing clay" log,
@@ -65,18 +65,22 @@ test('the page gets the stored presets, cleaned, and the build\'s profile; a lis
   });
 });
 
-test('with no presets stored, the page gets the app\'s presets; an emptied list rides as one, with them for Restore', (t) => {
-  const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
-  const h = bootIndex(t);
-  h.ready();
-  const fresh = handedTo(h);
-  assert.deepEqual(fresh.list, appPresets.startList(), 'the list starts with the app\'s presets');
-  assert.deepEqual(fresh.app, appPresets.all(), 'Restore\'s: each whole');
-  h.saveSettings({ theme: 'light', presets: presets.packList([]) });
-  const emptied = handedTo(h);
-  assert.deepEqual(emptied.list, [], 'emptied: the app\'s presets don\'t come back by themselves');
-  assert.deepEqual(emptied.app, appPresets.all(), 'Restore puts them back: each whole');
-});
+test('with no presets stored, the page gets an empty list and the app\'s presets beside it; an emptied list rides as one',
+  (t) => {
+    const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
+    const h = bootIndex(t);
+    h.ready();
+    const fresh = handedTo(h);
+    assert.deepEqual(fresh.list, [], 'a new install\'s list starts empty');
+    assert.deepEqual(fresh.app, appPresets.all(), 'Discover presets\': each whole');
+    assert.ok(fresh.app.length > 0, 'premise: the app has presets');
+    h.saveSettings({ theme: 'light', presets: presets.packList([fresh.app[0]]) });
+    assert.deepEqual(handedTo(h).list, [fresh.app[0]], 'one added to My presets keeps its id');
+    h.saveSettings({ theme: 'light', presets: presets.packList([]) });
+    const emptied = handedTo(h);
+    assert.deepEqual(emptied.list, [], 'emptied');
+    assert.deepEqual(emptied.app, appPresets.all(), 'the app\'s presets beside it still, each whole');
+  });
 
 test('Reset watchface keeps the saved presets, as it keeps the API keys: the next settings page gets them', (t) => {
   const h = bootIndex(t, { store: { settingsPresets: presets.packList([RAIN]) } });

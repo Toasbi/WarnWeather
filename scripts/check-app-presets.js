@@ -12,9 +12,9 @@ const fs = require('fs');
 const path = require('path');
 const { compareSemver } = require('../src/pkjs/notices/domain/release-notifications.js');
 
-// The words that promise the app's presets: the tip's "tap the arrows to try one of mine", and the feature
-// lists' "a few come with the app".
-const TIP_WORDS = /\bone of mine\b/;
+// The words that promise the app's presets: the tip's "then Discover presets to try mine", and the
+// feature lists' "a few come with the app".
+const TIP_WORDS = /\btry mine\b/;
 const LIST_WORDS = /\bcome with the app\b/;
 const LISTS = ['README.md', 'STORE_LISTING.md'];
 

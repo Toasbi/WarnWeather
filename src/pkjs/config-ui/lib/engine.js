@@ -1691,7 +1691,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * one — then the kicker (where it was opened from) over the title, with the title's '?' and
    * reset beside it, and Done (keep the changes) on the right. A dialog whose section keeps
    * what it changed as it closes (closeKeeps: a list that applies each change as it is made,
-   * All presets) has no Done, and its × closes it keeping the changes, as ‹ and Done do.
+   * My presets) has no Done, and its × closes it keeping the changes, as ‹ and Done do.
    * @param {string} titleId DOM id of the title.
    * @param {string} title The dialog's title (plain text).
    * @param {string} kicker Where it opened from (plain text, '' for none).

@@ -413,7 +413,8 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-css.js'),
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab.js'),
   // The Watchface tab's presets (page/settings/saved-presets-page.js: the switcher, block
-  // 'presetSwitcher', and the All presets window, block 'presetsWindow', saved-presets-window.js).
+  // 'presetSwitcher', the Presets card's New preset, block 'presetsNew', and the My presets and
+  // Discover presets windows, blocks 'myPresets' and 'discoverPresets', saved-presets-window.js).
   // The private settings (window.PrivateSettings) bind StatusLineCatalog, PluginValueSlots,
   // WeatherTabModel, CountdownPlugins and CountdownSettings while their body runs, so they follow
   // all five; the packer the presets come in and leave in (window.TextPack, lib/text-pack.js),

@@ -85,10 +85,10 @@ function buildProfile() {
   }
 }
 
-// PREVIEW_PRESETS=1: two saved presets in the presets (the switcher under the Watchface tab's watch
-// and All presets), as a phone that holds them hands them over (userData.presets:
-// settings/adapter/saved-presets-store.js pageData, cleaned, packed with the app's presets for
-// Restore). Without it the presets are what a new install sees: the app's presets.
+// PREVIEW_PRESETS=1: two saved presets in My presets (the switcher over the Watchface tab's watch,
+// and the My presets window), as a phone that holds them hands them over (userData.presets:
+// settings/adapter/saved-presets-store.js pageData, cleaned, packed with the app's presets, which
+// Discover presets shows). Without it the presets are what a new install sees: none of its own.
 function previewPresets() {
   var version = process.env.NEWS_PREVIEW_VERSION || '9.9.9';
   return presetsStore.pageData(process.env.PREVIEW_PRESETS !== '1' ? null : [

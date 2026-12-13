@@ -1,11 +1,12 @@
 'use strict';
 // test/page/settings/saved-presets-window.test.js
-// The All presets window (page/settings/saved-presets-window.js) on the real generated page: its rows
-// in their order, the one on first and marked On, each row's pictures (drawn as the screen editor
-// draws them, the first rows at once and a row a frame after as it comes near the view, kept for the
-// settings they were drawn over), its top (New preset, Import preset and how many there are), and
-// Copy, Delete and Import in it; and the presets' one stylesheet, its buttons 8 px apart and the
-// switcher's words as high as its dots. The taps' rules and the list are
+// The presets' windows (page/settings/saved-presets-window.js) on the real generated page. My presets:
+// its rows in their order, the one on first and marked On, each row's pictures (drawn as the screen
+// editor draws them, the first rows at once and a row a frame after as it comes near the view, kept
+// for the settings they were drawn over), its top (New preset with how many there are, and Import
+// preset), and Copy, Delete and Import in it. Discover presets: its sections, each under its heading,
+// and Add to My presets. And the presets' one stylesheet: the switcher's lines and arrows, and each
+// button as the page's own, spaced as the page spaces it. The taps' rules and the list are
 // test/page/settings/saved-presets-page.test.js's, which preset is on saved-presets-on.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -14,9 +15,23 @@ const path = require('node:path');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const kit = require('../../../src/pkjs/config-ui/lib/ui.js');
 const { rulesAt, declOf } = require('../../helpers/css-rules.js');
-const { TEST_APP_PRESET } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, handOver, listLeaving } = require('../../helpers/app-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
-const { SAVED, page, type, switcher, openWindow, rows, namesIn, savedList } = require('../../helpers/presets-page.js');
+const { SAVED, page, type, switcher, presetsCard, openMine, openDiscover, rows, namesIn, savedList } =
+  require('../../helpers/presets-page.js');
+
+/** One more of the app's presets for a test: a Pebble Time preset of one screen. */
+const CALM = { id: 'test-calm', text: presets.toText({ name: 'Calm test', watch: 'basalt', values: { theme: 'light' } }) };
+/** And one of three screens on the Pebble Time 2. */
+const THREE = { id: 'test-three', text: presets.toText({ name: 'Three', watch: 'emery', values: { layoutPreset: 'custom',
+  viewCount: '3', viewBody1: 'radar', viewBody2: 'forecast' } }) };
+
+/**
+ * A preset of the app's as the page holds it (what the phone hands over: saved-presets.js pageLists).
+ * @param {{id: string, text: string}} entry The app's entry.
+ * @returns {Object} The preset.
+ */
+const asHeld = (entry) => presets.pageLists(handOver([entry], null).presets).app[0];
 
 /**
  * The real page with a document's head that keeps what the presets put in it (ui.js style).
@@ -25,7 +40,7 @@ const { SAVED, page, type, switcher, openWindow, rows, namesIn, savedList } = re
  */
 function withHead(t) {
   const added = [];
-  const h = page(t, { beforeBoot: (w) => {
+  const h = page(t, { apps: [TEST_APP_PRESET], beforeBoot: (w) => {
     const own = w.document.getElementById;
     w.document.head = { appendChild: (el) => { added.push(el); } };
     w.document.getElementById = (id) => (id === 'pr-style' ? added.find((el) => el.id === id) || null : own(id));
@@ -36,8 +51,10 @@ function withHead(t) {
 test('the presets put their styles in the document\'s head once, as every page module does (ui.js style)', (t) => {
   const { h, added } = withHead(t);
   h.tapAction('presetNext');
-  openWindow(h);
-  assert.deepEqual(added.map((el) => el.id), ['pr-style'], 'the switcher\'s and the window\'s, once');
+  openMine(h);
+  h.backDialog();
+  openDiscover(h);
+  assert.deepEqual(added.map((el) => el.id), ['pr-style'], 'the switcher\'s, the card\'s and the windows\', once');
   assert.match(added[0].textContent, /^\.prs\{/);
 });
 
@@ -48,8 +65,14 @@ test('the presets put their styles in the document\'s head once, as every page m
  */
 function presetsCss(t) {
   const { h, added } = withHead(t);
-  openWindow(h);
+  openMine(h);
   return added.find((el) => el.id === 'pr-style').textContent;
+}
+
+/** @returns {string} The page's own stylesheet (config-ui/lib/shell.html): the kit's parts' looks. */
+function shellCss() {
+  return /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(__dirname,
+    '../../../src/pkjs/config-ui/lib/shell.html'), 'utf8'))[1];
 }
 
 /**
@@ -90,66 +113,86 @@ function inkOf(name) {
   return { left: min - 1, right: 24 - (max + 1) };
 }
 
-test('the presets\' buttons are 8 px apart, as the page\'s others are; the pencil\'s and the ×\'s drawings too, the × at the row\'s edge', (t) => {
-  // The owner, 13 Dec: "Spacing between buttons is not equal for the presets." 8 px is the page's
-  // (warnings-panel.js .warn-acts, ui.js .txt-act, the presets' own forms).
+test('each of the presets\' buttons is the page\'s own, at its own size, spaced as the page spaces it; the pencil and '
+  + 'the × far apart, the × at the row\'s edge', (t) => {
+  // The owner, 13 Dec: "x and edit icon are way too close to each other", and "Just align it with the
+  // rest of the ui". The pencil follows the name, as in a dialog's title (ui.js penButton); the ×
+  // ends the row's line of buttons, as in the screen editor's rows (xButton, a 44 px square); Apply,
+  // Copy and Add to My presets are a row of chips (.ui-chips); the forms' text buttons are 8 px
+  // apart, as the page's are (.txt-act).
+  [320, 390].forEach((width) => {
+    const own = rulesAt(presetsCss(t), width);
+    const shell = rulesAt(shellCss(), width);
+    // The kit's parts keep the kit's look: the presets set no size, padding or gap of theirs.
+    own.filter((r) => r.sel.some((s) => /\.ui-(x|pen|chip|chips|new|n)\b/.test(s))).forEach((r) => {
+      Object.keys(r.decls).forEach((prop) => assert.ok(['margin', 'flex', 'min-width'].indexOf(prop) !== -1,
+        width + ' px: ' + r.sel.join(',') + ' sets ' + prop));
+    });
+    assert.deepEqual([declOf(shell, '.ui-x', 'width'), declOf(shell, '.ui-x', 'height')], ['44px', '44px'],
+      width + ' px: the × a 44 px square');
+    assert.equal(declOf(shell, '.ui-chips', 'gap'), '6px', width + ' px: chips 6 px apart, as every row of chips');
+    // A row's name and its pencil as a dialog's title line (.dlg-ttlline).
+    ['display', 'align-items', 'min-width'].forEach((prop) => assert.equal(declOf(own, '.pr-ttl', prop),
+      declOf(shell, '.dlg-ttlline', prop), width + ' px: the name\'s line, ' + prop));
+    // The ×'s drawing ends where the row's text does: its square out to the row's edge.
+    const pad = parseFloat(declOf(own, '.pr-row', 'padding').split(/\s+/)[1]);
+    const x = inkOf('x');
+    const xSvg = parseFloat(declOf(shell, '.ui-x .ui-ic', 'width'));
+    const xMargin = marginOf(own, '.pr-acts .ui-x');
+    const inkEnd = pad + xMargin.right + (44 - xSvg) / 2 + x.right / 24 * xSvg;
+    assert.ok(Math.abs(inkEnd - pad) < 0.5, width + ' px: the ×\'s drawing ' + inkEnd.toFixed(2) + ' px from the row\'s '
+      + 'edge, its text ' + pad + ' px');
+    assert.equal(xMargin.left, 8, width + ' px: and 8 px at least from the chips before it');
+    // The forms' text buttons, side by side or under each other, and the Copy box's: 8 px apart.
+    ['.pr-name>*+*', '.pr-btns>*+*'].forEach((sel) => assert.equal(declOf(own, sel, 'margin-left'), '8px', sel));
+    ['.pr-form', '.pr-copy'].forEach((sel) => assert.equal(declOf(own, sel, 'gap'), '8px', sel));
+    assert.equal(declOf(shell, '.txt-act', 'gap'), '8px', 'as the page\'s text buttons');
+  });
+  // In a row of My presets the pencil is in the head, after the name, and the × in the line of chips:
+  // never side by side.
+  const h = page(t);
+  openMine(h);
+  h.win().split('role="listitem"').slice(1).forEach((row) => {
+    const head = /<div class="pr-head">[\s\S]*?<\/div>/.exec(row)[0];
+    const acts = /<div class="pr-acts">[\s\S]*$/.exec(row)[0];
+    assert.match(head, /<span class="ui-n">[^<]*<\/span><button type="button" class="ui-pen"/, 'the pencil after the name');
+    assert.match(acts, /^<div class="pr-acts"><div class="ui-chips"><button type="button" class="ui-chip"[^>]*>Apply<\/button><button type="button" class="ui-chip"[^>]*>Copy<\/button><\/div><button type="button" class="ui-x"/,
+      'Apply and Copy as chips, then the ×');
+    assert.equal(head.indexOf('ui-x'), -1);
+    assert.equal(acts.indexOf('ui-pen'), -1);
+  });
+});
+
+test('the switcher: one line for the name, cut to fit, and one under it, between two grey arrows of 40 px, with no '
+  + 'frame', (t) => {
+  // The owner's pick, 13 Dec (layout A): the name 15 px bold, the line under it 11.5 px in the hint's
+  // colour; whatever the name, the line under it and the arrows beside them never move.
   const own = rulesAt(presetsCss(t), 390);
-  const shell = rulesAt(/<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(__dirname,
-    '../../../src/pkjs/config-ui/lib/shell.html'), 'utf8'))[1], 390);
-  const FOUR = { top: 4, right: 4, bottom: 4, left: 4 };
-  // The switcher's New preset and All presets, and the window's chips (New preset and Import preset,
-  // a row's Apply and Copy): 4 px round each, so 8 px apart on a line and from a line to the one it
-  // wraps to.
-  assert.deepEqual(marginOf(own, '.prs-acts>*'), FOUR, 'the switcher\'s');
-  assert.deepEqual(marginOf(own, '.pr-chips>*'), FOUR, 'the window\'s');
-  const chips = marginOf(own, '.pr-chips');
-  assert.equal(chips.left + 4, 0, 'the first chip at the row\'s edge');
-  assert.equal(chips.right + 4, 8, 'the last 8 px from what follows it');
-  assert.equal(marginOf(own, '.pr-acts .ui-pen').left, 0, 'the pencil adds nothing to them');
-  // The forms' buttons, side by side or under each other, and the Copy box's.
-  ['.pr-name>*+*', '.pr-btns>*+*'].forEach((sel) => assert.equal(declOf(own, sel, 'margin-left'), '8px', sel));
-  ['.pr-form', '.pr-copy'].forEach((sel) => assert.equal(declOf(own, sel, 'gap'), '8px', sel));
-  // The pencil and the × are lines with no box to see: their drawings 8 px apart, the pencil's at
-  // its box's right and the ×'s past its left padding, the boxes side by side.
-  const pen = inkOf('pen'), x = inkOf('x');
-  const penSvg = parseFloat(declOf(shell, '.ui-pen .ui-ic', 'width'));
-  const xSvg = parseFloat(declOf(shell, '.ui-x .ui-ic', 'width'));
-  assert.equal(declOf(own, '.pr-acts .ui-pen', 'justify-content'), 'flex-end');
-  assert.equal(declOf(shell, '.ui-pen', 'padding'), '0');
-  assert.equal(declOf(own, '.pr-acts .ui-x', 'justify-content'), 'flex-start');
-  const xPad = marginOf([{ sel: ['p'], decls: { margin: declOf(own, '.pr-acts .ui-x', 'padding') } }], 'p');
-  const gap = pen.right / 24 * penSvg + xPad.left + x.left / 24 * xSvg;
-  assert.ok(Math.abs(gap - 8) < 0.5, 'the drawings ' + gap.toFixed(2) + ' px apart');
-  // The ×'s drawing ends at the row's edge, where the count's text ends over the rows.
-  const xWidth = parseFloat(declOf(own, '.pr-acts .ui-x', 'width'));
-  const xRight = -marginOf(own, '.pr-acts .ui-x').right;
-  const inkEnd = xRight - xWidth + xPad.left + xSvg - x.right / 24 * xSvg;
-  assert.ok(Math.abs(inkEnd) < 0.5, 'the ×\'s drawing ' + inkEnd.toFixed(2) + ' px from the row\'s edge');
-  assert.equal(declOf(own, '.pr-row', 'padding'), declOf(own, '.pr-adds', 'padding'), 'the count\'s edge is the rows\'');
-  // Each keeps a tap area of its own, no smaller than the pencil's.
-  assert.ok(xWidth >= parseFloat(declOf(shell, '.ui-pen', 'width')), 'the ×: ' + xWidth + ' px wide');
+  ['.prs-name', '.prs-sub'].forEach((sel) => {
+    assert.deepEqual(['white-space', 'overflow', 'text-overflow'].map((p) => declOf(own, sel, p)),
+      ['nowrap', 'hidden', 'ellipsis'], sel + ': one line');
+  });
+  assert.match(declOf(own, '.prs-name', 'font'), /^700 15px\/1\.3 /);
+  assert.match(declOf(own, '.prs-sub', 'font'), /^500 11\.5px\/1\.35 /);
+  assert.equal(declOf(own, '.prs-sub', 'color'), 'var(--hint)');
+  assert.deepEqual(['width', 'height', 'color', 'background', 'border'].map((p) => declOf(own, '.prs-arrow', p)),
+    ['40px', '40px', 'var(--muted)', 'none', 'none'], 'grey arrows with no box to see');
+  assert.equal(declOf(own, '.prs-arrow .ui-ic', 'width'), '20px');
+  assert.equal(declOf(own, '.prs', 'border'), null, 'no frame');
+  assert.equal(declOf(own, '.prs', 'background'), null, 'no card');
 });
 
 test('the pinned watch and the switcher leave a sideways swipe to the page, and scroll on an up or down one', (t) => {
   // saved-presets-page.js swipeEnd.
   const own = rulesAt(presetsCss(t), 390);
-  ['.wpv-room', '.wpv', '[data-sec="presets"]'].forEach((sel) => assert.equal(declOf(own, sel, 'touch-action'), 'pan-y', sel));
+  ['.wpv', '.prs'].forEach((sel) => assert.equal(declOf(own, sel, 'touch-action'), 'pan-y', sel));
 });
 
-test('the switcher\'s words stand in its dots\' line, as high: the arrows stay put as the stops pass DOTS_MAX', (t) => {
-  // saved-presets-page.js stopMarks: "7 of 22" in the dots' place. The line is the dots' (7 px), and
-  // the words take no more of it: their text overhangs it, as a dot's border does none.
-  const own = rulesAt(presetsCss(t), 390);
-  assert.equal(declOf(own, '.prs-dots', 'line-height'), '7px');
-  assert.equal(declOf(own, '.prs-dot', 'height'), '7px');
-  assert.match(declOf(own, '.prs-at', 'font'), /^700 11px\/7px /, 'a line as high as a dot');
-  assert.equal(declOf(own, '.prs-at', 'display'), 'inline-block');
-  assert.equal(declOf(own, '.prs-at', 'vertical-align'), 'top');
-});
+// ── My presets ─────────────────────────────────────────────────────────────
 
-test('the window lists the preset on first, marked On, then the rest in the list\'s order', (t) => {
+test('My presets lists the preset on first, marked On, then the rest in the list\'s order; Apply closes it', (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light', timeFont: 'bitham' } });
-  openWindow(h);
+  openMine(h);
   assert.ok(h.win().indexOf('A preset saves how the watch looks: its screens, graphs, status bars, and colors. '
     + 'It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.') !== -1);
   assert.deepEqual(rows(h).map((r) => [r.name, r.on, r.line]),
@@ -157,26 +200,26 @@ test('the window lists the preset on first, marked On, then the rest in the list
     'a preset of a built-in layout: the watch alone');
   assert.ok(h.win().indexOf('2 of ' + presets.MAX_PRESETS + ' presets') !== -1);
   assert.ok(h.win().indexOf('aria-label="Apply Rain focus"') !== -1 && h.win().indexOf('aria-label="Copy Daylight"') !== -1);
+  assert.ok(h.win().indexOf('aria-label="Delete Rain focus"') !== -1 && h.win().indexOf('aria-label="Rename Daylight"') !== -1);
   h.tapAction('presetApply', 0, 'modal');
-  assert.equal(h.win().indexOf('presetsAll'), -1, 'Apply closes the window');
-  assert.deepEqual(switcher(h), { name: 'Rain focus', sub: '', dots: '●○', said: 'Rain focus, preset 1 of 2' },
+  assert.equal(h.win().indexOf('esheet-ttl-myPresets'), -1, 'Apply closes the window');
+  assert.deepEqual(switcher(h), { name: 'Rain focus', sub: '1 of 2', live: true, said: 'Rain focus, preset 1 of 2' },
     'on the page, and no Your settings: the look it left was a preset');
-  openWindow(h);
+  openMine(h);
   assert.deepEqual(namesIn(h), ['Rain focus', 'Daylight'], 'the one on now first');
   const more = page(t, { userData: { presets: [{ name: 'Flicks', watch: 'emery', values: { theme: 'light' } },
     { name: 'Classic', watch: 'aplite', values: { layoutPreset: 'custom' } }, { name: 'Anywhere', watch: '', values: { timeFont: 'bitham' } }] } });
-  openWindow(more);
+  openMine(more);
   assert.deepEqual(rows(more).map((r) => [r.name, r.line, r.apply]),
-    [['Your settings', 'Not saved as a preset', false], ['Flicks', 'Pebble Time 2', true],
-      ['Classic', 'Pebble Classic', true], ['Anywhere', '', true]],
-    'none on: Your settings first; a built-in layout\'s flicks follow other settings, the Classic\'s are its layout\'s');
-  assert.ok(more.win().indexOf('data-action="presetSave" data-action-arg="yours"') !== -1,
-    'Your settings offer New preset, and nothing else');
+    [['Flicks', 'Pebble Time 2', true], ['Classic', 'Pebble Classic', true], ['Anywhere', '', true]],
+    'none on: the user\'s own alone, Your settings are the switcher\'s; a built-in layout\'s flicks follow other '
+    + 'settings, the Classic\'s are its layout\'s');
+  assert.equal(more.win().indexOf('Not saved as a preset'), -1);
 });
 
 test('a tap on a row\'s pictures applies it too; the window\'s × keeps what was changed in it, and it has no Done', (t) => {
   const h = page(t);
-  openWindow(h);
+  openMine(h);
   assert.match(h.win(), /<div class="pr-pics" data-action="presetApply" data-action-arg="1" data-pr-pics="pr\d+" aria-hidden="true">/,
     'Daylight\'s pictures apply it (Apply says the same to a screen reader)');
   assert.ok(h.win().indexOf('<button type="button" class="dlg-x" data-dlg-back aria-label="Close">&#215;</button>') !== -1);
@@ -186,48 +229,50 @@ test('a tap on a row\'s pictures applies it too; the window\'s × keeps what was
   type(h, 'name', 'Bright');
   h.tapAction('presetNameOk', null, 'modal');
   h.backDialog();
-  assert.equal(h.win().indexOf('presetsAll'), -1, '× closes the window');
-  openWindow(h);
-  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus', 'Bright'], 'the rename kept');
+  assert.equal(h.win().indexOf('esheet-ttl-myPresets'), -1, '× closes the window');
+  openMine(h);
+  assert.deepEqual(namesIn(h), ['Rain focus', 'Bright'], 'the rename kept');
 });
 
 test('a Delete\'s Undo goes with the window', (t) => {
   const h = page(t);
-  openWindow(h);
+  openMine(h);
   h.tapAction('presetDelete', 1, 'modal');
   assert.ok(h.win().indexOf('data-action="presetUndo"') !== -1, 'the Undo');
   h.backDialog();
-  openWindow(h);
-  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus']);
+  openMine(h);
+  assert.deepEqual(namesIn(h), ['Rain focus']);
   assert.equal(h.win().indexOf('data-action="presetUndo"'), -1, 'no Undo of a Delete from before');
 });
 
-test('the window draws each row\'s screens as the editor does, named by their place: the first rows at once, a row a frame after', (t) => {
-  const h = page(t, { userData: { presets: null }, apps: [TEST_APP_PRESET,
-    { id: 'test-calm', text: presets.toText({ name: 'Calm test', watch: 'basalt', values: { theme: 'light' } }) },
-    { id: 'test-three', text: presets.toText({ name: 'Three', watch: 'emery', values: { layoutPreset: 'custom',
-      viewCount: '3', viewBody1: 'radar', viewBody2: 'forecast' } }) }] });
-  openWindow(h);
+test('each window draws each row\'s screens as the editor does, named by their place: the first rows at once, a row a '
+  + 'frame after', (t) => {
   const blank = ['&#160;'];
-  assert.deepEqual(rows(h).map((r) => [r.name, r.caps]),
-    [['Your settings', ['Default']], ['Rain test', ['Default', 'Flick 1']], ['Calm test', blank], ['Three', blank]],
-    'the rows after the first two hold a place for theirs');
-  h.fill();
-  assert.deepEqual(rows(h).map((r) => [r.name, r.caps]),
-    [['Your settings', ['Default']], ['Rain test', ['Default', 'Flick 1']], ['Calm test', ['Default']],
-      ['Three', ['Default', 'Flick 1', 'Flick 2']]], 'up to 3 a row');
-  h.backDialog();
-  openWindow(h);
-  assert.equal(h.win().indexOf('&#160;</span>'), -1, 'open again: every picture at once');
-  assert.equal((h.win().match(/class="pr-pic"/g) || []).length, 7);
-  // The Classic draws the screens its watch runs, as the watch above does.
-  const classic = page(t, { platform: 'aplite', userData: { presets: null }, apps: [TEST_APP_PRESET] });
-  openWindow(classic);
+  const list = [TEST_APP_PRESET, CALM, THREE].map(asHeld);
+  const mine = page(t, { userData: { presets: list } });
+  const discover = page(t, { userData: { presets: [] }, apps: [TEST_APP_PRESET, CALM, THREE] });
+  [[mine, openMine], [discover, openDiscover]].forEach(([h, open], w) => {
+    open(h);
+    assert.deepEqual(rows(h).map((r) => [r.name, r.caps]),
+      [['Rain test', ['Default', 'Flick 1']], ['Calm test', ['Default']], ['Three', blank]],
+      w + ': the rows after the first two hold a place for theirs');
+    h.fill();
+    assert.deepEqual(rows(h).map((r) => [r.name, r.caps]),
+      [['Rain test', ['Default', 'Flick 1']], ['Calm test', ['Default']], ['Three', ['Default', 'Flick 1', 'Flick 2']]],
+      w + ': up to 3 a row');
+    h.backDialog();
+    open(h);
+    assert.equal(h.win().indexOf('&#160;</span>'), -1, w + ': open again, every picture at once');
+    assert.equal((h.win().match(/class="pr-pic"/g) || []).length, 6);
+  });
+  // The Classic draws the screens its watch runs, as the watch over the card does.
+  const classic = page(t, { platform: 'aplite', userData: { presets: [] }, apps: [TEST_APP_PRESET] });
+  openDiscover(classic);
   classic.fill();
-  assert.deepEqual(rows(classic).map((r) => [r.name, r.caps.length]), [['Your settings', 1], ['Rain test', 1]]);
+  assert.deepEqual(rows(classic).map((r) => [r.name, r.caps.length]), [['Rain test', 1]]);
 });
 
-test('the window\'s first render, on the heaviest list of presets there can be', (t) => {
+test('My presets\' first render, on the heaviest list of presets there can be', (t) => {
   // MAX_PRESETS presets of the heavy look (test/helpers/heavy-look.js): three screens of their own and
   // five graphs each, every one a preset of its own.
   const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
@@ -240,17 +285,17 @@ test('the window\'s first render, on the heaviest list of presets there can be',
   assert.ok(presets.fits(list, []), 'premise: the list keeps them all');
   const h = page(t, { cfg: stored, userData: { presets: list } });
   const ms = (fn) => { const t0 = process.hrtime.bigint(); fn(); return Number(process.hrtime.bigint() - t0) / 1e6; };
-  const first = ms(() => openWindow(h));
-  assert.equal(rows(h).length, presets.MAX_PRESETS + 1, 'Your settings and every preset');
+  const first = ms(() => openMine(h));
+  assert.equal(rows(h).length, presets.MAX_PRESETS, 'every preset');
   const rest = ms(() => h.fill());
-  assert.equal((h.win().match(/<span class="pr-cap">Flick 2<\/span>/g) || []).length, presets.MAX_PRESETS + 1,
+  assert.equal((h.win().match(/<span class="pr-cap">Flick 2<\/span>/g) || []).length, presets.MAX_PRESETS,
     'three screens a row');
   h.backDialog();
-  const again = ms(() => openWindow(h));
+  const again = ms(() => openMine(h));
   h.backDialog();
   const arrow = ms(() => h.tapAction('presetNext'));
   t.diagnostic('the window opens in ' + first.toFixed(1) + ' ms (its first 2 rows drawn), the other '
-    + (presets.MAX_PRESETS - 1) + ' rows draw in ' + rest.toFixed(1) + ' ms, a frame apart; it opens again in '
+    + (presets.MAX_PRESETS - 2) + ' rows draw in ' + rest.toFixed(1) + ' ms, a frame apart; it opens again in '
     + again.toFixed(1) + ' ms; an arrow takes ' + arrow.toFixed(1) + ' ms');
   // Generous bounds, for a slow runner: what Node takes here is a tenth of them.
   assert.ok(first < 1000, 'opens in ' + first + ' ms');
@@ -300,7 +345,7 @@ test('a long list draws the pictures of the rows near the view, and of others as
     values: { layoutPreset: 'custom', viewCount: String(1 + (i % 3)) } }));
   const h = page(t, { userData: { presets: list } });
   const view = laidOut(h);
-  openWindow(h);
+  openMine(h);
   const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
   assert.deepEqual(drawnRows(h), [0, 1], 'the first two rows as it opens');
   h.fill();
@@ -319,20 +364,27 @@ test('a long list draws the pictures of the rows near the view, and of others as
   assert.deepEqual(drawnRows(h), range(0, 6).concat(range(12, 21)), 'back up: the kept ones, put in');
 });
 
-test('the window draws a preset from the Apply its on check worked out', (t) => {
-  const h = page(t);
+test('the windows draw a preset from the Apply its on check worked out', (t) => {
+  const h = page(t, { apps: [TEST_APP_PRESET] });
   const applies = t.mock.method(h.window.SavedPresetsLook, 'applyPlan');
-  openWindow(h);
+  openMine(h);
   h.fill();
-  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus', 'Daylight'], 'premise: no preset on');
+  assert.deepEqual(rows(h).map((r) => [r.name, r.on]), [['Rain focus', false], ['Daylight', false]], 'premise: none on');
   assert.equal(applies.mock.callCount(), 0, 'the on check worked out both as the page opened');
+  h.backDialog();
+  openDiscover(h);
+  h.fill();
+  assert.equal(applies.mock.callCount(), 1, 'Discover presets\': once, as it drew its row');
+  h.backDialog();
+  openDiscover(h);
+  assert.equal(applies.mock.callCount(), 1, 'and kept');
 });
 
 test('Copy hands the preset\'s text to the clipboard and shows it in a box to select', (t) => {
   const h = page(t);
   const copied = [];
   h.window.PConf.copyText = (text) => { copied.push(text); };
-  openWindow(h);
+  openMine(h);
   h.tapAction('presetCopy', 1, 'modal');
   assert.deepEqual(copied, [presets.toText(SAVED[1])]);
   const html = h.win();
@@ -346,12 +398,13 @@ test('Copy hands the preset\'s text to the clipboard and shows it in a box to se
 
 test('Delete takes a preset off the list, with an Undo where its row was', async (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light', timeFont: 'bitham' } });
-  openWindow(h);
+  openMine(h);
   assert.deepEqual(namesIn(h), ['Daylight', 'Rain focus']);
   h.tapAction('presetDelete', 1, 'modal');
-  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus'], 'Daylight was on: the look is no preset now');
+  assert.deepEqual(namesIn(h), ['Rain focus'], 'Daylight was on: the look is no preset now');
   assert.ok(h.win().indexOf('Daylight deleted.') < h.win().indexOf('role="listitem"'), 'its Undo in its row\'s place');
   assert.equal(switcher(h).name, 'Your settings');
+  assert.equal(presetsCard(h).count, '1', 'the Presets card counts one');
   h.tapAction('presetUndo', null, 'modal');
   assert.deepEqual(namesIn(h), ['Daylight', 'Rain focus']);
   h.tapAction('presetDelete', 0, 'modal');
@@ -362,7 +415,7 @@ test('Delete takes a preset off the list, with an Undo where its row was', async
 
 test('Import adds a pasted preset, and says why it can\'t where it can\'t', async (t) => {
   const h = page(t);
-  openWindow(h);
+  openMine(h);
   h.tapAction('presetImport', null, 'modal');
   assert.ok(h.win().indexOf('Paste the text of a preset that you copied, and then tap Add.') !== -1);
   type(h, 'text', 'WarnWeather preset, format 1\n{"name": "Broken"');
@@ -390,8 +443,101 @@ test('Import adds a pasted preset, and says why it can\'t where it can\'t', asyn
 test('an error the page has no words for fails loudly, not as a box that says nothing', (t) => {
   const h = page(t);
   h.window.SavedPresetsLook.fromText = () => ({ preset: null, error: 'bogus' });
-  openWindow(h);
+  openMine(h);
   h.tapAction('presetImport', null, 'modal');
   type(h, 'text', 'WarnWeather preset, format 1\n{"format": 1, "values": {}}');
   assert.throws(() => h.tapAction('presetImportAdd', null, 'modal'), /no words for the error bogus/);
+});
+
+// ── Discover presets ───────────────────────────────────────────────────────
+
+test('Discover presets shows the app\'s presets under From WarnWeather, each with Apply and Add to My presets, and no '
+  + 'pencil or ×', (t) => {
+  const h = page(t, { userData: { presets: [] }, apps: [TEST_APP_PRESET, CALM] });
+  openDiscover(h);
+  const html = h.win();
+  assert.ok(html.indexOf('id="esheet-ttl-discoverPresets">Discover presets</span>') !== -1, 'its title');
+  assert.ok(html.indexOf('A preset saves how the watch looks: ') !== -1, 'what a preset holds, as in My presets');
+  // A section of its own under its heading, as a card's sub-header (.subhdr): others may join it.
+  assert.match(html, /<div class="ui-list pr-list"><div class="subhdr" id="pr-sec-app">From WarnWeather<\/div><div role="list" aria-labelledby="pr-sec-app"><div class="ui-row pr-row" role="listitem">/);
+  assert.deepEqual(rows(h).map((r) => [r.name, r.on, r.line, r.apply, r.mine]), [
+    ['Rain test', false, 'Pebble Time 2 · 2 screens', true, false], ['Calm test', false, 'Pebble Time', true, false]]);
+  ['presetRename', 'presetDelete', 'presetCopy', 'presetSave', 'presetImport']
+    .forEach((a) => assert.equal(html.indexOf('data-action="' + a + '"'), -1, 'no ' + a));
+  assert.match(html, /<div class="pr-acts"><div class="ui-chips"><button type="button" class="ui-chip" data-action="presetTry" data-action-arg="app\/0" aria-label="Apply Rain test">Apply<\/button><button type="button" class="ui-chip" data-action="presetAdd" data-action-arg="app\/0" aria-label="Add Rain test to My presets"><svg class="ui-ic"[^>]*><path d="M12 5v14M5 12h14"\/><\/svg>Add to My presets<\/button><\/div><\/div>/,
+    'Apply, and Add to My presets as an Add chip');
+  assert.match(html, /<div class="pr-pics" data-action="presetTry" data-action-arg="app\/1" data-pr-pics="pr\d+" aria-hidden="true">/,
+    'a tap on the pictures tries it too');
+});
+
+test('Add to My presets adds a copy, its name free and its id with it; Discover presets then says it is in My presets',
+  async (t) => {
+    const mine = { name: 'Rain test', watch: 'emery', values: { theme: 'light' } };
+    const h = page(t, { userData: { presets: [mine] }, apps: [TEST_APP_PRESET, CALM] });
+    openDiscover(h);
+    h.tapAction('presetAdd', 'app/0', 'modal');
+    assert.ok(h.win().indexOf('esheet-ttl-discoverPresets') !== -1, 'the window stays open');
+    assert.deepEqual(rows(h).map((r) => [r.name, r.mine]), [['Rain test', true], ['Calm test', false]]);
+    assert.ok(h.win().indexOf('<button type="button" class="ui-chip on" aria-disabled="true" data-pr-in="app/0">'
+      + kit.icon('check') + 'In My presets</button>') !== -1, 'a ticked chip that does nothing (ui.js chip)');
+    assert.equal(presetsCard(h).count, '2', 'the Presets card counts it');
+    h.tapAction('presetAdd', 'app/0', 'modal');
+    assert.equal(presetsCard(h).count, '2', 'a second tap adds nothing');
+    h.backDialog();
+    openMine(h);
+    assert.deepEqual(namesIn(h), ['Rain test', 'Rain test 2'], 'a name no other preset has');
+    // Renamed in My presets, it is still the app's: by its id.
+    h.tapAction('presetRename', 1, 'modal');
+    type(h, 'name', 'My rain');
+    h.tapAction('presetNameOk', null, 'modal');
+    h.backDialog();
+    openDiscover(h);
+    assert.equal(rows(h)[0].mine, true, 'renamed, still in My presets');
+    h.backDialog();
+    const blob = await h.save();
+    assert.deepEqual(savedList(blob).map((p) => [p.id, p.name]), [['', 'Rain test'], ['test-rain', 'My rain']],
+      'Save hands the phone the copy with the app\'s id');
+    assert.equal(savedList(blob)[1].values.viewLower0, 'radar', 'whole');
+  });
+
+test('a copy deleted from My presets can be added again, and its Undo takes Discover presets\' word back', (t) => {
+  const h = page(t, { userData: { presets: [] }, apps: [TEST_APP_PRESET] });
+  openDiscover(h);
+  h.tapAction('presetAdd', 'app/0', 'modal');
+  h.backDialog();
+  openMine(h);
+  h.tapAction('presetDelete', 0, 'modal');
+  h.backDialog();
+  openDiscover(h);
+  assert.deepEqual(rows(h).map((r) => r.mine), [false], 'Add to My presets again');
+  h.tapAction('presetAdd', 'app/0', 'modal');
+  assert.deepEqual(rows(h).map((r) => r.mine), [true]);
+});
+
+test('Add to My presets says in its row why it can\'t: the list full, or no room for the preset', (t) => {
+  const full = Array.from({ length: presets.MAX_PRESETS }, (_, i) => ({ name: 'P' + i, watch: 'emery', values: {} }));
+  const most = page(t, { userData: { presets: full }, apps: [TEST_APP_PRESET, CALM] });
+  openDiscover(most);
+  most.tapAction('presetAdd', 'app/1', 'modal');
+  const second = most.win().split('role="listitem"')[2];
+  assert.ok(second.indexOf('<div class="pr-err" role="alert">You have 100 presets, the most there can be. To add another, '
+    + 'delete one first.</div></div>') !== -1, 'under the row it is about');
+  assert.equal(most.win().split('role="listitem"')[1].indexOf('pr-err'), -1, 'not under the others');
+  assert.equal(presetsCard(most).count, String(presets.MAX_PRESETS), 'nothing added');
+  most.tapAction('presetTry', 'app/0', 'modal');
+  openDiscover(most);
+  assert.equal(most.win().indexOf('pr-err'), -1, 'gone with the next tap');
+  // Room for less than the preset: the list fills ROOM but for SPARE and a few characters, beside the
+  // app's presets as the phone hands them. A copy costs a few characters there: the text packs it
+  // against the app's own (saved-presets.js pageText).
+  const app = presets.pageLists(handOver([TEST_APP_PRESET], null).presets).app;
+  const big = listLeaving(presets.SPARE + 2, app);
+  assert.ok(presets.fits(big, app), 'premise: it fits');
+  const cost = presets.packedSize(big.concat([app[0]]), app) - presets.packedSize(big, app);
+  assert.ok(cost > 2 && cost < 20, 'premise: the copy costs ' + cost + ' characters beside the app\'s');
+  const h = page(t, { userData: { presets: big }, apps: [TEST_APP_PRESET] });
+  openDiscover(h);
+  h.tapAction('presetAdd', 'app/0', 'modal');
+  assert.match(h.win(), /There(&#39;|')s no room for this preset\. To make room, delete a preset first\./);
+  assert.deepEqual(rows(h).map((r) => r.mine), [false]);
 });

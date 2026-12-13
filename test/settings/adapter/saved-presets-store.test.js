@@ -1,9 +1,9 @@
 // test/settings/adapter/saved-presets-store.test.js
 // The phone's copy of the saved presets (settings/adapter/saved-presets-store.js): stored packed, read
-// as untrusted (a list the dev builds stored as JSON too), handed to the page as stored (the app's
-// presets when nothing is; [] for a list the user emptied), packed with every one of the app's
-// presets for Restore, within ROOM, and taken out of a Save's settings whenever the Save carries them,
-// stored only when the page edited the list, and never at the cost of the Save.
+// as untrusted (a list the dev builds stored as JSON too), handed to the page as stored (none when
+// nothing is), packed with every one of the app's presets for Discover presets, within ROOM, and taken
+// out of a Save's settings whenever the Save carries them, stored only when the page edited the list,
+// and never at the cost of the Save.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { installFakeStorage } = require('../../helpers/clay-harness.js');
@@ -40,15 +40,17 @@ const APP = { id: 'rain-focus', name: 'Renamed', watch: 'emery', version: '3.6.1
 const LEAKY = { name: 'Leaky', values: { owmApiKey: 'SECRET', location: '1,2', theme: 'light' } };
 const LEAKY_KEPT = { id: '', name: 'Leaky', watch: '', version: '', build: '', values: { theme: 'light' } };
 
-test('the stored list is read as untrusted; nothing stored, or nothing readable, hands the page the app\'s presets', (t) => {
+test('the stored list is read as untrusted; nothing stored, or nothing readable, hands the page none, beside the app\'s '
+  + 'presets', (t) => {
   standIn(t, [TEST_APP_PRESET]);
   const { store, ps, KEY } = load();
   const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
-  const start = { list: appPresets.startList(), app: appPresets.all() };
+  // A new install's list starts empty (the owner, 13 Dec: "the all becomes my presets").
+  const start = { list: [], app: appPresets.all() };
   assert.equal(KEY, 'settingsPresets');
   assert.deepEqual(Object.keys(ps.forPage()), ['presets'], 'one text: the list and the app\'s presets, packed');
   assert.match(ps.forPage().presets, /^~[A-Za-z0-9_-]+$/);
-  assert.deepEqual(handed(ps.forPage()), start, 'nothing stored: the app\'s presets, and Restore\'s, each whole');
+  assert.deepEqual(handed(ps.forPage()), start, 'nothing stored: no list, and every one of the app\'s presets, whole');
   assert.deepEqual(handed(ps.pageData(null)), start, 'as pageData hands a page them, with no list');
   ['{not json', JSON.stringify({ name: 'not a list' }), '~garbage', presets.packList([RAIN]).slice(0, -3),
     require('../../../src/pkjs/lib/text-pack.js').pack('{"name":"not a list"}')].forEach((held) => {
@@ -58,7 +60,7 @@ test('the stored list is read as untrusted; nothing stored, or nothing readable,
   const list = [RAIN, APP, 'junk', null, LEAKY];
   store[KEY] = presets.packList(list);
   assert.deepEqual(handed(ps.forPage()).list, [RAIN, APP, LEAKY_KEPT], 'each with its id, a renamed one of the app\'s too');
-  assert.deepEqual(handed(ps.forPage()).app, appPresets.all(), 'Restore\'s: every one of the app\'s, whole');
+  assert.deepEqual(handed(ps.forPage()).app, appPresets.all(), 'Discover presets\': every one of the app\'s, whole');
   assert.deepEqual(ps.forPage(), ps.pageData(list), 'as pageData hands a page the list');
   store[KEY] = JSON.stringify(list);
   assert.deepEqual(handed(ps.forPage()).list, [RAIN, APP, LEAKY_KEPT], 'a list the dev builds stored as JSON reads too');
@@ -85,7 +87,7 @@ test('a Save that didn\'t touch the list leaves the stored one, and an emptied l
   assert.deepEqual(ps.takeFrom({ theme: 'light' }), { theme: 'light' });
   assert.deepEqual(presets.unpackList(store[KEY]), [RAIN]);
   assert.deepEqual(ps.takeFrom({ presets: presets.packList([]) }), {});
-  assert.deepEqual(presets.unpackList(store[KEY]), [], 'stored empty: the app\'s presets don\'t come back by themselves');
+  assert.deepEqual(presets.unpackList(store[KEY]), [], 'stored empty');
   assert.deepEqual(handed(ps.forPage()).list, []);
   assert.equal(ps.takeFrom(null), null);
 });

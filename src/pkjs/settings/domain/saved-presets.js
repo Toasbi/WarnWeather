@@ -4,9 +4,10 @@
 // page saves, applies, copies as text and adds from text (page/settings/saved-presets-look.js says which
 // settings a preset holds). This is the shape every side keeps them in, and the text they travel as.
 //
-// A PRESET is {id, name, watch, version, build, values}: which of the app's presets it is
-// (app-presets.js: an id that never changes, even when the preset is renamed; '' for the user's
-// own), the name the user gave it, the watch it was saved on ('emery'), the app's version and
+// A PRESET is {id, name, watch, version, build, values}: which of the app's presets it is, or is a
+// copy of (app-presets.js: an id that never changes, even when the preset is renamed; Add to My
+// presets keeps it in the copy, so Discover presets knows the list holds it; '' for the user's own),
+// the name the user gave it, the watch it was saved on ('emery'), the app's version and
 // build profile that saved it ('3.6.0', 'dev'), and the settings it holds, key -> value as the
 // settings page holds them (colors as '#RRGGBB'), but for a setting that holds the JSON text of
 // an object or a list (graphStyles, the graphs), which a preset holds as that object or list
@@ -28,12 +29,12 @@
 // app can change the shape; one garbled or cut reads as no preset ('unreadable'), never as a throw.
 // Format 1, the dev builds' text, was the JSON itself, one setting a line, and still reads: the
 // owner has such texts, and app-presets.js holds the app's presets so. The text leaves out the id:
-// a preset read from a text is the user's own, and only the app's own list gives one an id. A text
+// a preset read from a text is the user's own, and only the app's presets give one an id. A text
 // or a stored list from before presets held the graphs as JSON reads the same: their text becomes
 // the object it is (cleanValues).
 //
-// RESTORE puts back the app's presets (app-presets.js) a list lacks, by id (missing, restore): one
-// the user renamed is still there. The page gets them from the phone, beside the list (pageText).
+// THE APP'S PRESETS (app-presets.js) ride beside the list (pageText): the page's Discover presets
+// shows them, and its Add to My presets adds a copy of one to the list.
 //
 // UNTRUSTED. A text comes from anywhere, and so, as far as this module knows, does a stored list:
 // cleanPreset keeps an id, a name, a watch, a version, a build and values of the plain kinds
@@ -43,18 +44,18 @@
 // has the schema): saved-presets-look.js lookKeys and fits.
 //
 // SIZE. The page gets the presets in its data: URL, whose every character counts against Android's
-// 2 MiB cap: the list and every one of the app's presets, packed together into one text
-// (pageText: lib/text-pack.js, whose every character costs the URL one). So there are at most
-// MAX_PRESETS presets, and the text the phone hands over holds them and the app's presets in ROOM
+// 2 MiB cap: the list and every one of the app's presets, packed together into one text (pageText:
+// lib/text-pack.js, whose every character costs the URL one). So there are at most MAX_PRESETS
+// presets in the list, and the text the phone hands over holds them and the app's presets in ROOM
 // characters at most (cleanList cuts a list that doesn't fit). The page counts a list as the phone
-// would hand it next time before it adds a preset or restores the app's, and leaves SPARE of ROOM
-// free (fits; roomFor, restore): a rename or a Delete changes how the presets after it pack, and the
-// app's presets may grow in a later version, and none of it may take a list past ROOM, where the
-// phone would cut it. A rename that would is refused (the page's). test/settings/adapter/
-// settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets as little as the codec
-// can pack them, filling ROOM beside every one of the app's. The phone stores the list packed too
-// (packList), and so does a Save hand it back: as JSON its every '"' would cost the URL three
-// characters.
+// would hand it next time before it adds a preset (New preset, Import, Add to My presets), and
+// leaves SPARE of ROOM free (fits; roomFor): a rename or a Delete changes how the presets after it
+// pack, and the app's presets may grow in a later version, and none of it may take a list past
+// ROOM, where the phone would cut it. A rename that would is refused (the page's).
+// test/settings/adapter/settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets
+// as little as the codec can pack them, filling ROOM beside every one of the app's. The phone
+// stores the list packed too (packList), and so does a Save hand it back: as JSON its every '"'
+// would cost the URL three characters.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.SavedPresets).
 (function () {
@@ -83,8 +84,8 @@
      */
     var ROOM = 96000;
     /**
-     * What New preset, Import and Restore leave free of ROOM (fits): about what the app's presets
-     * pack to now, twice over.
+     * What New preset, Import and Add to My presets leave free of ROOM (fits): about what the app's
+     * presets pack to now, twice over.
      */
     var SPARE = 4000;
     /** The longest id of the app's presets (app-presets.js). */
@@ -381,73 +382,6 @@
     }
 
     /**
-     * @param {Array<{id: string}>} list Presets.
-     * @param {string} id An id.
-     * @returns {number} The place of the preset with that id, -1 for none.
-     */
-    function indexOfId(list, id) {
-        return list.findIndex(function (p) { return p.id === id; });
-    }
-
-    /**
-     * The app's presets a list lacks (the module's header, RESTORE): those whose id no preset of
-     * the list has, whatever its name.
-     * @param {Array<{id: string}>} list The presets.
-     * @param {Array<Object>} app The app's presets, in their order.
-     * @returns {Array<Object>} Those of app the list lacks, in their order; [] when none is missing.
-     */
-    function missing(list, app) {
-        return app.filter(function (p) { return indexOfId(list, p.id) === -1; });
-    }
-
-    /**
-     * Put back each of the app's presets a list lacks, in the app's order, each after the last of
-     * the app's presets before it that the list holds (at the top for the first), under a name no
-     * other preset has (freeName), where `takes` takes the list with it.
-     * @param {Array<Object>} list The presets.
-     * @param {Array<Object>} app The app's presets, in their order.
-     * @param {function(Array<Object>): boolean} takes Whether a list with one more is kept.
-     * @returns {{list: Array<Object>, restored: Array<Object>}}
-     */
-    function putBack(list, app, takes) {
-        var out = list.slice(), restored = [], at = 0;
-        app.forEach(function (p) {
-            var i = indexOfId(out, p.id), named, next;
-            if (i !== -1) {
-                at = i + 1;
-                return;
-            }
-            named = Object.assign({}, p, { name: freeName(out, p.name) });
-            next = out.slice(0, at).concat([named], out.slice(at));
-            if (!takes(next)) { return; }
-            out = next;
-            at += 1;
-            restored.push(named);
-        });
-        return { list: out, restored: restored };
-    }
-
-    /**
-     * Restore: put back each of the app's presets a list lacks (missing), in the app's order,
-     * each after the last of the app's presets before it that the list holds (at the top for the
-     * first), under a name no other preset has (freeName), while one more fits: MAX_PRESETS, and
-     * ROOM beside the app's presets as the phone hands them (fits; all at once where they fit, so
-     * the list is packed once). A preset the list holds stays as it is; one that found no room stays
-     * missing (missing of the list after).
-     * @param {Array<Object>} list The presets.
-     * @param {Array<Object>} app The app's presets, in their order, as the list puts them back.
-     * @param {Array<Object>} beside The app's presets as the phone hands them, which count towards
-     *   ROOM (pageLists).
-     * @returns {{list: Array<Object>, restored: Array<Object>}} The list after (a new array), and
-     *   the presets put back.
-     */
-    function restore(list, app, beside) {
-        var all = putBack(list, app, function () { return true; });
-        if (all.list.length <= MAX_PRESETS && fits(all.list, beside)) { return all; }
-        return putBack(list, app, function (next) { return next.length <= MAX_PRESETS && fits(next, beside); });
-    }
-
-    /**
      * A list of presets as every side keeps it, from whatever it was given: each one cleaned
      * (cleanPreset), one without a name named as a new one would be (nextName), at most
      * MAX_PRESETS of them, in their order. An id the list already holds is the first one's: a later
@@ -633,8 +567,6 @@
         freeName: freeName,
         roomFor: roomFor,
         roomBeside: roomBeside,
-        missing: missing,
-        restore: restore,
         toText: toText,
         fromText: fromText
     };

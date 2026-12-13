@@ -1,10 +1,9 @@
 // test/settings/domain/saved-presets.test.js
 // A preset's shape and its text (settings/domain/saved-presets.js): what every side keeps, what a text
-// reads as, and what it never lets in, whatever a text or a stored list holds; the list packed, as
-// the phone stores it and hands it to the page, within MAX_PRESETS and ROOM; and Restore's rules,
-// which of the app's presets a list lacks and where they go back. Which settings a preset holds and
-// which values fit them is the page's (test/page/settings/saved-presets-look.test.js); the codec is
-// test/lib/text-pack.test.js's.
+// reads as, and what it never lets in, whatever a text or a stored list holds; and the list packed,
+// as the phone stores it and hands it to the page beside the app's presets, within MAX_PRESETS and
+// ROOM. Which settings a preset holds and which values fit them is the page's
+// (test/page/settings/saved-presets-look.test.js); the codec is test/lib/text-pack.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
@@ -182,7 +181,8 @@ test('an addition leaves SPARE of ROOM free; the phone cuts a list only past ROO
   assert.equal(presets.fits(list, []), false, 'no room for it as an addition');
   assert.equal(presets.roomFor([], list[0], []), 'room');
   assert.equal(presets.roomBeside([], presets.packedSize([], []), list[0], []), 'room');
-  assert.equal(presets.restore([], [Object.assign({ id: 'big' }, list[0])], []).restored.length, 0, 'nor as a Restore');
+  assert.equal(presets.roomFor([], Object.assign({ id: 'big' }, list[0]), []), 'room',
+    'nor as Add to My presets, a copy of one of the app\'s, its id with it');
   assert.equal(presets.cleanList(listLeaving(-50, []), []).length, 0, 'past ROOM: cut');
 });
 
@@ -302,81 +302,4 @@ test('a text, and a stored list, from before presets held the graphs as JSON rea
   assert.deepEqual(unpacked(text.split('\n')[1]).values.graphStyles, graphs, 'the text Copy gives now packs the graphs as JSON');
   assert.deepEqual(presets.fromText(text).preset, read.preset, 'and reads back the same');
   assert.deepEqual(presets.cleanList([old], [])[0].values, { theme: 'light', graphStyles: graphs }, 'a stored list too');
-});
-
-// ── Restore: the app's presets a list lacks ───────────────────────────────
-
-/**
- * One of the app's presets (app-presets.js), as a list keeps one.
- * @param {string} id Its id. @param {string} name Its name. @param {Object} [values] Its values.
- * @returns {Object}
- */
-function appPreset(id, name, values) {
-  return { id: id, name: name, watch: 'basalt', version: '3.6.1', build: 'release', values: values || { theme: 'light' } };
-}
-
-const APP = [appPreset('a', 'Alpha'), appPreset('b', 'Bravo'), appPreset('c', 'Charlie')];
-
-test('a preset of the app\'s is missing when no preset of the list has its id, whatever the names', () => {
-  const list = APP.slice();
-  assert.deepEqual(presets.missing(list, APP), []);
-  list[1] = Object.assign({}, list[1], { name: 'My own name' });
-  assert.deepEqual(presets.missing(list, APP), [], 'a renamed one is still there');
-  assert.deepEqual(presets.missing([list[0], { id: '', name: 'Bravo', values: {} }], APP).map((p) => p.id), ['b', 'c'],
-    'a preset of the user\'s own under its name isn\'t it');
-  assert.deepEqual(presets.missing([], APP).map((p) => p.id), ['a', 'b', 'c']);
-});
-
-test('Restore puts back what a list lacks, each after the app\'s presets before it, and leaves the rest', () => {
-  const [a, b, c] = APP;
-  const own = { id: '', name: 'Mine', watch: 'emery', version: '', build: '', values: { theme: 'light' } };
-  const renamed = Object.assign({}, b, { name: 'B, renamed' });
-  let r = presets.restore([renamed, own], APP, APP);
-  assert.deepEqual(r.list.map((p) => p.name), ['Alpha', 'B, renamed', 'Charlie', 'Mine']);
-  assert.deepEqual(r.restored.map((p) => p.id), ['a', 'c']);
-  assert.deepEqual(presets.missing(r.list, APP), [], 'none left missing');
-  assert.equal(r.list[1], renamed, 'one there stays as it is');
-  r = presets.restore([own], APP, APP);
-  assert.deepEqual(r.list.map((p) => p.id), ['a', 'b', 'c', ''], 'all back at the top, in their order');
-  r = presets.restore([a, own, c], APP, APP);
-  assert.deepEqual(r.list.map((p) => p.id), ['a', 'b', '', 'c'], 'after the one before it');
-  r = presets.restore([a, b, c], APP, APP);
-  assert.deepEqual(r.restored, [], 'nothing to put back');
-  assert.deepEqual(r.list, [a, b, c]);
-  const list = [own];
-  presets.restore(list, APP, APP);
-  assert.deepEqual(list, [own], 'the list given stays as it was');
-});
-
-test('Restore gives a preset it puts back a name no other preset has', () => {
-  const r = presets.restore([{ id: '', name: 'Alpha', watch: '', version: '', build: '', values: {} }], [APP[0]], APP);
-  assert.deepEqual(r.list.map((p) => [p.id, p.name]), [['a', 'Alpha 2'], ['', 'Alpha']]);
-});
-
-test('Restore puts back only what fits: up to MAX_PRESETS, within ROOM; the rest stays missing', (t) => {
-  const own = (n) => ({ id: '', name: 'Own ' + n, watch: '', version: '', build: '', values: {} });
-  const nine = [];
-  for (let i = 0; i < presets.MAX_PRESETS - 1; i += 1) { nine.push(own(i)); }
-  let r = presets.restore(nine, APP, APP);
-  assert.deepEqual(r.restored.map((p) => p.id), ['a'], 'one place left: the first');
-  assert.deepEqual(presets.missing(r.list, APP).map((p) => p.name), ['Bravo', 'Charlie']);
-  assert.equal(r.list.length, presets.MAX_PRESETS);
-  r = presets.restore(r.list, APP, APP);
-  assert.deepEqual(r.restored, [], 'a full list takes none');
-  assert.deepEqual(presets.missing(r.list, APP).map((p) => p.id), ['b', 'c']);
-  // No room left in ROOM for Bravo's big values, but for Charlie's: the room counts the list beside
-  // the app's presets as the phone hands them (beside), each the size of a few.
-  const bravo = Object.assign({}, bigPreset('Bravo', presets.ROOM / 2, 2), { id: 'b' });
-  const app = [APP[0], bravo, APP[2]];
-  const big = bigPreset('Big', presets.ROOM * 0.6, 1);
-  const packs = t.mock.method(textPack, 'pack');
-  r = presets.restore([big], app, APP);
-  assert.deepEqual(r.restored.map((p) => p.id), ['a', 'c']);
-  assert.deepEqual(presets.missing(r.list, app).map((p) => p.id), ['b']);
-  assert.ok(presets.fits(r.list, APP));
-  assert.ok(packs.mock.callCount() > 1, 'one at a time where they don\'t fit all at once');
-  packs.mock.resetCalls();
-  r = presets.restore([], app, APP);
-  assert.deepEqual(r.restored.map((p) => p.id), ['a', 'b', 'c'], 'all of them where they fit');
-  assert.equal(packs.mock.callCount(), 1, 'packed once');
 });

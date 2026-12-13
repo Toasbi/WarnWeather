@@ -196,21 +196,6 @@ test('Apply sets what the preset holds, puts the look it left out back to its de
   assert.notEqual(stored.theme, plan.next.theme, 'Apply worked on a copy');
 });
 
-test('an Apply of some of the settings writes those alone, each as the whole Apply writes it', () => {
-  // What the switcher reads of a preset's Apply before it is worked out whole: the screens it
-  // leaves (saved-presets-on.js screensAt).
-  const stored = engine.serialize(schema, stateOf(EMERY, { theme: 'light', layoutPreset: 'custom', viewCount: '2' }), EMERY);
-  const preset = { watch: 'emery', values: { layoutPreset: 'custom', viewCount: '3', timeFont: 'bitham' } };
-  const only = ['layoutPreset', 'viewCount', 'theme'];
-  const whole = look.applyPlan(schema, stored, preset, EMERY);
-  const part = look.applyPlan(schema, stored, preset, EMERY, only);
-  assert.deepEqual(part.set.slice().sort(), only.slice().sort(), 'the theme it left out among them');
-  only.forEach((k) => assert.equal(part.next[k], whole.next[k], k + ' as the whole Apply writes it'));
-  assert.equal(part.next.viewCount, '3');
-  assert.equal(whole.next.timeFont, 'bitham', 'premise: the whole Apply sets the font');
-  assert.equal(part.next.timeFont, stored.timeFont, 'the rest stays');
-});
-
 test('what Apply writes is worked out once a preset: a renamed one is the same, one of another watch or app is not', () => {
   const preset = { name: 'Day', watch: 'emery', version: '3.7.0', values: { theme: 'light', timeFont: 'leco' } };
   const renamed = Object.assign({}, preset, { name: 'Renamed' });

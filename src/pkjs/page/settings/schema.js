@@ -58,6 +58,9 @@ var GRAPH_STYLES_WHEN = gates.GRAPH_STYLES_WHEN;
 var DAILY_SUMMARY_WHEN = gates.DAILY_SUMMARY_WHEN;
 // The hidden item the saved presets ride a Save in (page/settings/saved-presets-page.js), named once.
 var PRESETS_KEY = require('../../settings/domain/private-settings.js').PRESETS_KEY;
+// What a preset holds, over My presets and Discover presets alike.
+var PRESET_INTRO = 'A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out '
+    + 'how the watch behaves and your own settings, such as your location, API keys, and goals.';
 // Every watch without graph styles (all but the Pebble Time 2, and one the page cannot name): its one
 // graph's dialog keeps Day / night shading, which the Pebble Time 2 sets on each screen
 // (docs/adr/0017).
@@ -1694,12 +1697,14 @@ module.exports = {
         }]
     }, {
         // Watchface — what decides how the face looks: the screens and how the watch switches
-        // them, the theme and what changes at night, the time and the calendar. The page opens
-        // here. The watch stays pinned at the top while the presets' switcher and the Screens and
-        // Screen switching cards scroll under it; past them it scrolls away with the page (owner,
-        // 2026-10-04). The switcher comes first, so the pinned watch shows what its arrows did.
+        // them, the presets, the theme and what changes at night, the time and the calendar. The
+        // page opens here. The watch stays pinned at the top while the Screens, Presets and Screen
+        // switching cards scroll under it; past them it scrolls away with the page (owner,
+        // 2026-10-04). Over the watch, the presets' switcher (abovePin, saved-presets-page.js:
+        // the preset's name between ‹ and ›) scrolls away with the page, so the pinned watch shows
+        // what its arrows did (the owner, 13 Dec: "moving it above the screens").
         id: 'watchface', label: 'Watchface', icon: 'tab-watchface', openDefault: true, pinBlock: 'watchPreview', pinBare: true,
-        pinThrough: 'screenSwitching', sections: [{
+        abovePin: 'presetSwitcher', pinThrough: 'screenSwitching', sections: [{
             // The warnings' OK, Don't show again and Show (page/notices/warnings-panel.js: the
             // list under the header's warnings icon, which replaced the notices panel here), as
             // warning-texts.js formatAck writes them. They ride the Save return, and the phone
@@ -1727,44 +1732,31 @@ module.exports = {
                 defaultValue: false
             }]
         }, {
-            // Saved presets (page/settings/saved-presets-page.js): the switcher, the first card under
-            // the pinned watch and scrolling with the page (the owner, 13 Dec: "below the preview
-            // screen (but not sticky)"): the name of the preset on between ‹ and ›, which apply
-            // each preset at once, so the watch above shows it; a dot for each preset; New preset
-            // and All presets, which opens the window below. A card with no title: a link to the
-            // presets (the 3.7.0 tip's Show me) lands on it. The list rides the hidden presets item
-            // on Save (copy on write: '' while untouched); the phone takes it out of the settings
-            // and stores it (settings/adapter/saved-presets-store.js). A list with nothing stored
-            // starts with the app's presets (settings/domain/app-presets.js). On every build and
-            // every watch (the owner, 12 Dec: "lets enable the presets for all").
-            id: 'presets',
-            block: 'presetSwitcher',
-            items: [{
-                type: 'hidden',
-                messageKey: PRESETS_KEY,
-                defaultValue: '',
-                // Absent from the Save until the list is edited, so an untouched list costs the
-                // Save nothing and never overwrites the stored one.
-                sticky: false
-            }]
-        }, {
-            // All presets (saved-presets-window.js, block presetsWindow): every preset in a column,
-            // the one on first, each with the screens it makes, Apply, Copy, a pencil and a ×;
-            // New preset and Import preset at the top. Its × keeps what it changed (closeKeeps):
-            // the window has no Done, and Apply closes it.
+            // My presets (saved-presets-window.js, block myPresets), from the Presets card: the
+            // user's own presets in a column, the one on first, each with the screens it makes,
+            // Apply, Copy, a pencil and a ×; New preset and Import preset at the top. Its × keeps
+            // what it changed (closeKeeps): the window has no Done, and Apply closes it.
             sheetOnly: true,
-            sheetId: 'presetsAll',
-            id: 'presetsAll',
-            title: 'Presets',
+            sheetId: 'myPresets',
+            id: 'myPresets',
+            title: 'My presets',
             closeKeeps: true,
-            intro: 'A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out '
-                + 'how the watch behaves and your own settings, such as your location, API keys, and goals.',
-            block: 'presetsWindow',
-            // Restore, in the header as a dialog's reset is: puts back the app's presets the list
-            // lacks (saved-presets-page.js presetRestore), shown only while one is missing (its
-            // when resolver).
-            labelAction: {action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
-                showWhen: {when: 'presetsToRestore'}},
+            intro: PRESET_INTRO,
+            block: 'myPresets',
+            items: []
+        }, {
+            // Discover presets (saved-presets-window.js, block discoverPresets), from the Presets
+            // card: presets to try, in sections of their own (From WarnWeather: the app's presets,
+            // settings/domain/app-presets.js), each with the screens it makes, Apply (which tries it
+            // on the page, nothing saved, and closes the window) and Add to My presets. Its × keeps
+            // what it changed, as My presets' does.
+            sheetOnly: true,
+            sheetId: 'discoverPresets',
+            id: 'discoverPresets',
+            title: 'Discover presets',
+            closeKeeps: true,
+            intro: PRESET_INTRO,
+            block: 'discoverPresets',
             items: []
         }, {
             // The screens (screens-page.js): one row per screen, what it shows, a ✕ on each
@@ -1846,6 +1838,37 @@ module.exports = {
                 hint: 'Move the status row below the clock, next to the forecast.',
                 more: true,
                 showWhen: {key: 'layoutPreset', nin: ['fullCal', 'noCal']}
+            }]
+        }, {
+            // The presets (page/settings/saved-presets-page.js), right after the Screens card (on
+            // aplite, after Layout): My presets, with how many there are, and Discover presets, which
+            // open their windows above; New preset, which keeps how the watch looks under a name (its
+            // name field in the row's place). A link to the presets (the 3.7.0 tip's Show me) lands
+            // here. The list rides the hidden presets item on Save (copy on write: '' while
+            // untouched); the phone takes it out of the settings and stores it
+            // (settings/adapter/saved-presets-store.js). On every build and every watch (the owner,
+            // 12 Dec: "lets enable the presets for all").
+            id: 'presets',
+            title: 'Presets',
+            items: [{
+                type: 'sheet',
+                sheetId: 'myPresets',
+                label: 'My presets',
+                navNoteFrom: {resolver: 'presetsCount'}
+            }, {
+                type: 'sheet',
+                sheetId: 'discoverPresets',
+                label: 'Discover presets'
+            }, {
+                type: 'block',
+                block: 'presetsNew'
+            }, {
+                type: 'hidden',
+                messageKey: PRESETS_KEY,
+                defaultValue: '',
+                // Absent from the Save until the list is edited, so an untouched list costs the
+                // Save nothing and never overwrites the stored one.
+                sticky: false
             }]
         }, {
             // How the watch switches screens, once there is a screen to flick to.

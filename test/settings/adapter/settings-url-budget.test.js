@@ -231,8 +231,8 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   // little as the codec packs them (each field at its longest, their names and values random
   // characters: test/helpers/app-presets.js heaviestList), which fill ROOM, the text the phone hands
   // the page (saved-presets-store.js pageData), beside every one of the app's presets, whole, for
-  // Restore, none of which the list holds: five as heavy as users' heaviest standing in for the
-  // owner's (test/settings/domain/app-presets.test.js holds the owner's to a small share of ROOM).
+  // Discover presets, none of which the list holds: five as heavy as users' heaviest standing in for
+  // the owner's (test/settings/domain/app-presets.test.js holds the owner's to a small share of ROOM).
   const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
   const appEntries = heavyEntries();
   standIn(t, appEntries);
