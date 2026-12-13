@@ -13,6 +13,7 @@ const { APP_FILES } = require('../../../scripts/build-config-page.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { TEST_APP_PRESET, standInPage } = require('../../helpers/app-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
+const { heavySettings } = require('../../helpers/heavy-look.js');
 
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
 const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
@@ -399,6 +400,68 @@ test('a hostile name the phone hands over is escaped on the card', (t) => {
   assert.ok(html.indexOf('1 of 10 presets') !== -1);
 });
 
+// ── Heavy presets ──────────────────────────────────────────────────────────────
+// A look with five graphs (test/helpers/heavy-look.js): the page stores each graph whole. A preset
+// saved before held that store's text, so 4 of them filled the list's room while the card said
+// "4 of 10 presets"; a preset now holds each graph's values off their default (saved-presets-look.js).
+
+test('4 heavy presets saved before leave room for 6 more: the 10th saves, and then the card says the list is full', async (t) => {
+  const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
+  const { stored, schema, env } = heavySettings();
+  const lean = look.makePreset(schema, stored, env, '', '3.7.0');
+  // As the phone stored them before: the graphs' JSON text, every value of each.
+  const old = ['One', 'Two', 'Three', 'Four'].map((name) => Object.assign({}, lean, { name: name,
+    values: Object.assign({}, lean.values, { graphStyles: stored.graphStyles }) }));
+  const h = page(t, { cfg: stored, userData: { presets: old } });
+  assert.deepEqual(namesOn(h), ['One', 'Two', 'Three', 'Four'], 'the phone hands over every one');
+  assert.ok(h.html().indexOf('4 of 10 presets') !== -1);
+  const copied = [];
+  h.window.PConf.copyText = (text) => { copied.push(text); };
+  h.tapAction('presetCopy', 0);
+  h.tapAction('presetCopyClose');
+  assert.deepEqual(copied, [presets.toText(Object.assign({}, lean, { name: 'One' }))],
+    'Copy of one saved before gives the text a preset saved now would');
+  for (let n = 5; n <= presets.MAX_PRESETS; n += 1) {
+    h.tapAction('presetSave');
+    h.tapAction('presetNameOk');
+    assert.equal(namesOn(h).length, n, 'preset ' + n + ' saved');
+    assert.equal(h.html().indexOf('no room'), -1, 'preset ' + n + ': no word of room');
+    if (n < presets.MAX_PRESETS) { assert.ok(h.html().indexOf(n + ' of 10 presets') !== -1, n + ' of 10'); }
+  }
+  assert.ok(h.html().indexOf('You have 10 presets, the most there can be. To save or add another, delete one first.')
+    !== -1, 'the card says the list is full');
+  const blob = await h.save();
+  assert.equal(blob.presets.length, presets.MAX_PRESETS);
+  assert.ok(presets.usedRoom(presets.cleanList(blob.presets)) <= presets.ROOM, 'the phone keeps them all');
+  // Apply of one saved before and of the last, on a page of another look: the graphs as the page stored them.
+  const other = page(t, { userData: { presets: blob.presets } });
+  assert.notEqual(other.stored().graphStyles, h.stored().graphStyles, 'premise: another look');
+  [0, presets.MAX_PRESETS - 1].forEach((i) => {
+    other.tapAction('presetApply', 0);
+    other.tapAction('presetApply', i);
+    assert.equal(other.stored().graphStyles, h.stored().graphStyles, blob.presets[i].name + ': the graphs as they were');
+  });
+});
+
+test('Save as preset says before the tap when the list has no room for the look, and how to make room', (t) => {
+  const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
+  const { stored, schema, env } = heavySettings();
+  const cost = presets.sizeOf(look.makePreset(schema, stored, env, '', ''));
+  // One preset from a text fills the room but for half of what the look costs ('€' costs the URL nine).
+  const fill = Math.ceil((presets.ROOM - cost / 2 - presets.sizeOf({ values: { radarNoRainText: '' } })) / 9);
+  const big = { name: 'Big', watch: 'emery', values: { radarNoRainText: '€'.repeat(fill) } };
+  assert.ok(presets.usedRoom([big]) <= presets.ROOM, 'premise: it fits');
+  assert.ok(presets.ROOM - presets.usedRoom([big]) < cost, 'premise: room for less than the look');
+  const h = page(t, { cfg: stored, userData: { presets: [big] } });
+  assert.deepEqual(namesOn(h), ['Big']);
+  assert.equal(h.html().indexOf('Save as preset'), -1, 'no Save as preset that would fail');
+  assert.ok(/There(&#39;|')s no room to save how the watch looks as a preset\. To make room, delete a preset\./
+    .test(h.html()));
+  h.tapAction('presetDelete', 0);
+  assert.ok(h.html().indexOf('0 of 10 presets') !== -1, 'room again: Save as preset is back');
+  assert.equal(h.html().indexOf('no room to save'), -1);
+});
+
 // ── A colour re-tuned since the preset was saved ───────────────────────────────
 // A preset saved before 3.7.0 holds Chance of rain's old dark built-ins (test/helpers/precip-presets.js);
 // the stored settings moved off them at boot (settings/domain/migrations/precip-colors.js).
@@ -418,7 +481,9 @@ test('Apply and Import of a preset saved before 3.7.0 put the new dark Chance of
   assert.deepEqual(graphsOf(blob), [expected, expected]);
   assert.deepEqual(blob.presets.map((p) => p.name), ['Rain', 'Rain 2']);
   assert.deepEqual(darkPrecipOf(blob.presets[1].values), expected, 'Import: the flat keys');
-  assert.deepEqual(graphsOf(blob.presets[1].values), [expected, expected], 'Import: graph 2 and the template graph');
+  // A preset holds each graph's values off their default: the graphs as Apply sets them.
+  assert.deepEqual(graphsOf(h.window.SavedPresetsLook.settingValues(h.ctx.schema, blob.presets[1].values, h.ctx.ENV)),
+    [expected, expected], 'Import: graph 2 and the template graph');
   assert.deepEqual(darkPrecipOf(blob.presets[0].values), Object.assign({}, OLD_PRECIP, PICKED),
     'the stored preset stays as it was saved: Apply takes it anew each time');
 });

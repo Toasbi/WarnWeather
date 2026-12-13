@@ -42,15 +42,29 @@ function standInPage(entries) {
 }
 
 /**
- * What the app's presets cost the settings page's data: URL at most: each text and id as a
- * JavaScript string written with double quotes (more escapes than the minifier's pick of quotes
- * makes), URI-encoded, and the object around them.
+ * A string as the page's script writes it, at most: terser writes it in single quotes, ASCII only
+ * (config-ui/scripts/build-page.js TERSER_OPTIONS). A '"' goes as it is, a "'" escaped, and every
+ * letter beyond ASCII as its escape; a control character as JSON writes it (terser's escape is never
+ * longer), and every '<' and '>' escaped (terser escapes those that could end the script).
+ * @param {string} s The string.
+ * @returns {string} Its literal, quotes and all.
+ */
+function scriptString(s) {
+  return '\'' + JSON.stringify(s).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, '\\\'')
+    .replace(/</g, '\\x3c').replace(/>/g, '\\x3e')
+    .replace(/[\u0080-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\'';
+}
+
+/**
+ * What the app's presets cost the settings page's data: URL at most: each text and id as the
+ * page's script writes a string (scriptString), URI-encoded, and the object around them.
+ * test/settings/domain/app-presets.test.js holds it to what terser writes of them.
  * @param {Array<{id: string, text: string}>} entries The app's presets.
  * @returns {number} URL characters.
  */
 function urlCost(entries) {
-  return entries.reduce((n, e) => n + encodeURIComponent(JSON.stringify(e.text)).length
-    + encodeURIComponent(JSON.stringify(e.id)).length + encodeURIComponent('{id:,text:},').length, 0);
+  return entries.reduce((n, e) => n + encodeURIComponent(scriptString(e.text)).length
+    + encodeURIComponent(scriptString(e.id)).length + encodeURIComponent('{id:,text:},').length, 0);
 }
 
 /**

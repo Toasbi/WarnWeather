@@ -310,6 +310,68 @@
     }
 
     /**
+     * A copy of the graphStyles item (its JSON, parsed) with fn's copy of each style it holds: the
+     * names, the template graphs' looks and anything else it holds stay as they are. A key
+     * '__proto__' JSON.parse made a property is left out, so no copy takes it as its prototype.
+     * @param {*} item The item, parsed: anything but an object holding a styles list comes back
+     *   as it is.
+     * @param {function(Object): Object} fn Copies one style (an object).
+     * @returns {*}
+     */
+    function mapStyles(item, fn) {
+        var out = {};
+        if (!isRecord(item) || !Array.isArray(item.styles)) { return item; }
+        Object.keys(item).forEach(function (k) {
+            if (k !== '__proto__') { out[k] = item[k]; }
+        });
+        out.styles = item.styles.map(function (st) { return isRecord(st) ? fn(st) : st; });
+        return out;
+    }
+
+    /**
+     * The graphStyles item with each style's governed values that are at their default left out:
+     * what a saved preset holds of it, as it holds only the settings off their default
+     * (page/settings/saved-presets-look.js). A style left with none stays, as {}: it exists. fullItem
+     * puts the values back.
+     * @param {*} item The item, parsed (mapStyles).
+     * @param {function(string, *): boolean} isDefault Whether a governed key's value is its default.
+     * @returns {*} A copy.
+     */
+    function leanItem(item, isDefault) {
+        return mapStyles(item, function (st) {
+            var out = {};
+            Object.keys(st).forEach(function (key) {
+                if (key === '__proto__' || (GOVERNED.indexOf(key) !== -1 && isDefault(key, st[key]))) { return; }
+                out[key] = st[key];
+            });
+            return out;
+        });
+    }
+
+    /**
+     * The graphStyles item as the settings store it: every style holds every governed key, in
+     * GOVERNED's order, one it leaves out at its default (a key a style leaves out would read as
+     * the first style's, settingsFor), and then any other key it holds. The page writes a style so,
+     * so a style leanItem left on the same watch comes back as it was stored.
+     * @param {*} item The item, parsed (mapStyles).
+     * @param {function(string): *} defaultOf A governed key's default (undefined: none, left out).
+     * @returns {*} A copy.
+     */
+    function fullItem(item, defaultOf) {
+        return mapStyles(item, function (st) {
+            var out = {};
+            GOVERNED.forEach(function (key) {
+                var d = has(st, key) ? st[key] : defaultOf(key);
+                if (d !== undefined) { out[key] = d; }
+            });
+            Object.keys(st).forEach(function (key) {
+                if (key !== '__proto__' && !has(out, key)) { out[key] = st[key]; }
+            });
+            return out;
+        });
+    }
+
+    /**
      * The graphStyles item with style k's values replaced: a copy of `values` (null deletes
      * the style and its name). The first style has no stored values (the flat keys hold it).
      * @param {?Object} S Settings.
@@ -921,6 +983,8 @@
         valuesOf: valuesOf,
         stringify: stringify,
         rewriteStoredStyles: rewriteStoredStyles,
+        leanItem: leanItem,
+        fullItem: fullItem,
         withStyle: withStyle,
         withName: withName,
         isTemplate: isTemplate,

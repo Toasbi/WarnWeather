@@ -75,6 +75,18 @@ test('a list storage can\'t take leaves the stored one, and the settings are sav
   assert.deepEqual(logs, ['[!] Keeping the presets failed'], 'the log names no preset');
 });
 
+test('a list stored before, the graphs as their JSON text, reaches the page as the graphs, and is stored so after a Save', () => {
+  const graphs = { names: ['', 'Week'], styles: [null, { secondaryLine: 'feels', forecastHours: '72', gridLines: true }] };
+  const old = Object.assign({}, RAIN, { values: { radarColor: 'white', graphStyles: JSON.stringify(graphs) } });
+  const { store, ps, KEY } = load({ settingsPresets: JSON.stringify([old]) });
+  const handed = ps.forPage();
+  assert.deepEqual(handed, [Object.assign({}, RAIN, { values: { radarColor: 'white', graphStyles: graphs } })]);
+  assert.equal(store[KEY], JSON.stringify([old]), 'read, not rewritten: the list stays as it was until a Save edits it');
+  ps.takeFrom({ presets: handed });
+  assert.deepEqual(JSON.parse(store[KEY]), handed, 'stored as the page holds it');
+  assert.deepEqual(ps.forPage(), handed, 'and read back the same');
+});
+
 test('the heaviest list the phone stores holds MAX_PRESETS presets in less than ROOM and their fields', () => {
   // The phone's storage holds the list as JSON: each character at most one of ROOM, which counts
   // a character's URL cost (saved-presets.js sizeOf), and each preset's fields at their longest.

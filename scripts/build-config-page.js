@@ -407,24 +407,28 @@ var APP_FILES = [
   // The Watchface tab's Presets card (block 'presetsCard', page/settings/saved-presets-page.js).
   // The private settings (window.PrivateSettings) bind StatusLineCatalog, PluginValueSlots,
   // WeatherTabModel, CountdownPlugins and CountdownSettings while their body runs, so they follow
-  // all five; the saved presets' shape (window.SavedPresets) binds PrivateSettings and
-  // PluginValues while its body runs; the app's presets (window.AppPresets, what a list starts
-  // with and Restore puts back) bind SavedPresets; the watches' facts (PConf.platform,
+  // all five; how the page's script writes userData (window.ScriptLiteral,
+  // config-ui/lib/script-literal.js), which reads nothing at load; the saved presets' shape
+  // (window.SavedPresets), which binds PrivateSettings, PluginValues and ScriptLiteral (what a
+  // preset costs the URL) while its body runs; the app's presets (window.AppPresets, what a list
+  // starts with and Restore puts back) bind SavedPresets; the watches' facts (PConf.platform,
   // platform.js: the env of the watch a preset was saved on); the dark Chance of rain re-tune
   // (window.PrecipColors, migrations/precip-colors.js), which binds LineStyle and GraphStyles,
   // from further up, while its body runs; the migrations a preset's values take as it is applied
   // or imported (window.SavedPresetMigrations, migrations/saved-presets.js), which binds
-  // PrecipColors, the body it runs, while its own body runs; what a preset holds
+  // PrecipColors, the body it runs, and SavedPresets while its own body runs; what a preset holds
   // (window.SavedPresetsLook, saved-presets-look.js), which binds SavedPresets,
   // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
-  // bars' catalog and the goals' kinds, window.StatusLineCatalog and StatusThresholds, from
-  // further up); and then the card, which binds SavedPresetsLook, SavedPresets, AppPresets and
-  // PrivateSettings while its body runs and reads window.ScreensPage when a preset is applied.
+  // bars' catalog, the goals' kinds and the graphs, window.StatusLineCatalog, StatusThresholds and
+  // GraphStyles, from further up); and then the card, which binds SavedPresetsLook, SavedPresets,
+  // AppPresets and PrivateSettings while its body runs and reads window.ScreensPage when a preset is
+  // applied.
   // Without one of the card's own files nothing throws: the block is unregistered and the card
   // never shows. Without a migration's, Apply and Import throw, or the page does as it loads.
-  // test/page/settings/saved-presets-page.test.js pins all eight into the page, in this order,
+  // test/page/settings/saved-presets-page.test.js pins all nine into the page, in this order,
   // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
+  path.join(ROOT, 'src/pkjs/config-ui/lib/script-literal.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/app-presets.js'),
   path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),

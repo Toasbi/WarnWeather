@@ -15,16 +15,18 @@
 // stored settings.
 //
 // An entry is { since, run }: the release that brought it ('3.7.0'), and the registry entry's
-// body, which takes no ctx here and changes only the look's values, in the form it finds them
-// (the page's '#RRGGBB' strings, the graphStyles item's JSON). A new one goes here, in the
+// body, which takes no ctx here and changes only the look's values, in the form the settings hold
+// them (the page's '#RRGGBB' strings, the graphStyles item's JSON text, which migrate gives it back
+// from the object a preset holds: saved-presets.js settingsValues). A new one goes here, in the
 // ledger's order, its body dual context and on the page ahead of this file;
 // test/settings/domain/migrations/saved-presets.test.js holds this list to the registry's.
 //
 // Pure. ES5; dual context: the settings page loads it (window.SavedPresetMigrations) after the
-// bodies it runs.
+// bodies it runs and the presets' shape (window.SavedPresets).
 (function () {
     var node = typeof require !== 'undefined';
     var precipColors = node ? require('./precip-colors.js') : window.PrecipColors;
+    var presets = node ? require('../saved-presets.js') : window.SavedPresets;
 
     var VERSION_RE = /^\d+\.\d+\.\d+$/;
 
@@ -49,14 +51,15 @@
     }
 
     /**
-     * A preset's values as the settings page holds the look now: a copy of them, each entry run
-     * over it that came after the app that saved the preset (the file's header). Every function
+     * A preset's values as the settings page holds the look now: a copy of them as the settings
+     * hold them (saved-presets.js settingsValues: an object or a list as its JSON text), each entry
+     * run over it that came after the app that saved the preset (the file's header). Every function
      * reads api.ENTRIES when it is called, so a test can stand its own entries in.
      * @param {{version: string, values: Object}} preset The preset.
      * @returns {Object} The values, key -> value (a new object: the preset's stay as they were).
      */
     function migrate(preset) {
-        var values = Object.assign({}, preset.values);
+        var values = presets.settingsValues(preset.values);
         api.ENTRIES.forEach(function (entry) {
             if (savedBefore(preset.version, entry.since)) { entry.run(values); }
         });

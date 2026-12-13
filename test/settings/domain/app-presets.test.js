@@ -13,6 +13,7 @@ const { isDeepStrictEqual } = require('node:util');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { TEST_APP_PRESET, standIn, urlCost } = require('../../helpers/app-presets.js');
 const { rainPreset } = require('../../helpers/precip-presets.js');
+const { heavyText } = require('../../helpers/heavy-look.js');
 
 /**
  * One of the app's presets for a test, as the module holds one.
@@ -54,7 +55,8 @@ test('the app\'s own presets read back whole, each under an id and a name of its
 function retunedSince(entries) {
   return entries.filter((e) => {
     const preset = presets.fromText(e.text).preset;
-    return !isDeepStrictEqual(migrations.migrate(preset), preset.values);
+    // migrate answers the values as the settings hold them (the graphs as their JSON text).
+    return !isDeepStrictEqual(migrations.migrate(preset), presets.settingsValues(preset.values));
   }).map((e) => e.id);
 }
 
@@ -90,6 +92,40 @@ test('the app\'s own presets cost the settings page\'s URL no more than it keeps
     urlCost(appPresets.ENTRIES) + ' URL characters of ' + appPresets.URL_RESERVE);
   // The measure counts what a text costs the page: one as long as the reserve doesn't fit.
   assert.ok(urlCost([entry('big', 'Big', { graphStyles: 'x'.repeat(appPresets.URL_RESERVE) })]) > appPresets.URL_RESERVE);
+});
+
+/**
+ * Five of the app's presets as heavy as users' heaviest (test/helpers/heavy-look.js).
+ * @returns {Array<{id: string, text: string}>}
+ */
+function fiveHeavy() {
+  return [1, 2, 3, 4, 5].map((n) => ({ id: 'heavy-look-' + n, text: heavyText('Heavy look ' + n) }));
+}
+
+test('urlCost counts what the page\'s script pays for the app\'s presets as terser writes them, at most', () => {
+  const fs = require('fs');
+  const path = require('path');
+  const { minifyJs } = require('../../../src/pkjs/config-ui/scripts/build-page.js');
+  const file = path.join(__dirname, '../../../src/pkjs/settings/domain/app-presets.js');
+  const src = fs.readFileSync(file, 'utf8');
+  assert.equal(src.split('var ENTRIES = [];').length, 2, 'premise: the list the module starts with');
+  // As the owner pastes them (app-presets.js): a line of the text a line of the source. Five of a heavy
+  // look, and one of every character the script writes escaped.
+  const odd = entry('odd', 'It\'s "odd"', { radarNoRainText: '</script> <!-- ' + '\''.repeat(20)
+    + ' " \\ \t \u0001 é € \u{1F4A1} \u2028 -->' });
+  const entries = fiveHeavy().concat([odd]);
+  const source = (e) => '{ id: ' + JSON.stringify(e.id) + ',\n  text: '
+    + e.text.split(/(?<=\n)/).map((line) => JSON.stringify(line)).join('\n    + ') + ' }';
+  const minified = (list) => minifyJs(src.replace('var ENTRIES = [];', 'var ENTRIES = [' + list.map(source).join(',\n')
+    + '];'), file);
+  const paid = encodeURIComponent(minified(entries)).length - encodeURIComponent(minified([])).length;
+  assert.ok(paid <= urlCost(entries), paid + ' URL characters, counted ' + urlCost(entries));
+  assert.ok(urlCost(entries) - paid < 100, 'and counted close: ' + paid + ' of ' + urlCost(entries));
+});
+
+test('the reserve holds 5 presets as heavy as users\' heaviest', () => {
+  assert.ok(urlCost(fiveHeavy()) <= appPresets.URL_RESERVE, urlCost(fiveHeavy()) + ' URL characters of '
+    + appPresets.URL_RESERVE);
 });
 
 test('a list with nothing stored starts with the app\'s presets, each with its id', (t) => {

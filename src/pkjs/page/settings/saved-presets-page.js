@@ -25,7 +25,7 @@
 // with Save, and Back discards it.
 //
 // The card shows on every build and every watch.
-/* global INJECTED_USERDATA */
+/* global INJECTED_USERDATA, INJECTED_SCHEMA, INJECTED_ENV */
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
@@ -69,6 +69,7 @@
     }
     var FULL_FOOT = 'You have ' + presets.MAX_PRESETS + ' presets, the most there can be. To save or add '
         + 'another, delete one first.';
+    var ROOM_FOOT = 'There\'s no room to save how the watch looks as a preset. To make room, delete a preset.';
     var COPY_NOTE = 'The preset is copied. To share it, paste it where you want it. If it didn\'t copy, '
         + 'select the text in the box and copy it.';
     var IMPORT_HINT = 'Paste the text of a preset that you copied, and then tap Add.';
@@ -108,6 +109,21 @@
         return (typeof INJECTED_USERDATA !== 'undefined' && INJECTED_USERDATA) || null;
     }
 
+    /** @returns {?Object} The page's schema (INJECTED_SCHEMA, the engine's), from the first render on. */
+    function pageSchema() {
+        return (typeof INJECTED_SCHEMA !== 'undefined' && INJECTED_SCHEMA) || null;
+    }
+
+    /**
+     * The list the page opened on, as the page holds presets (saved-presets-look.js holdList).
+     * @param {Array<Object>} list The presets.
+     * @returns {Array<Object>}
+     */
+    function heldList(list) {
+        var env = (typeof INJECTED_ENV !== 'undefined' && INJECTED_ENV) || null;
+        return pageSchema() && env ? look.holdList(pageSchema(), list, env) : list;
+    }
+
     /**
      * The presets the page shows: the list as edited (the presets setting), else the list the
      * page opened on: userData's (the stored list as the phone cleaned it, [] for an emptied one), or
@@ -120,7 +136,7 @@
         if (S && Array.isArray(S[PRESETS_KEY])) { return S[PRESETS_KEY]; }
         if (!UI.initial) {
             stored = (pageUserData() || {}).presets;
-            UI.initial = Array.isArray(stored) ? stored : appPresets.startList();
+            UI.initial = heldList(Array.isArray(stored) ? stored : appPresets.startList());
         }
         return UI.initial;
     }
@@ -222,9 +238,10 @@
      * with how many there are (its name field while it is named), Import preset (its box while a
      * text is pasted), or why neither can add one, and the Undo of the last Apply or Delete.
      * @param {Object} S Settings.
+     * @param {Object} ENV The watch's env.
      * @returns {string} HTML
      */
-    function card(S) {
+    function card(S, ENV) {
         if (!S) { return ''; }
         ensureStyle();
         var list = listOf(S);
@@ -239,6 +256,10 @@
             h += '<div class="ui-row ui-foot">' + esc(FULL_FOOT) + '</div>';
         } else if (UI.mode === 'save') {
             h += '<div class="ui-row pr-row">' + nameForm('Preset name', presets.nextName(list)) + '</div>';
+        } else if (pageSchema() && ENV
+            && look.roomToSave(pageSchema(), PConf.hooks.runNormalize(S, ENV), ENV, list) === 'room') {
+            // Said before the tap: the count alone would promise a place the presets' room hasn't.
+            h += '<div class="ui-row ui-foot">' + esc(ROOM_FOOT) + '</div>';
         } else {
             h += kit.newRow('Save as preset', list.length + ' of ' + presets.MAX_PRESETS + ' presets',
                 { 'data-action': 'presetSave' });

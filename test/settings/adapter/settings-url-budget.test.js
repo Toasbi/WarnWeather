@@ -313,8 +313,13 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
   const reserve = appPresets.URL_RESERVE - urlCost(appPresets.ENTRIES);
   assert.ok(reserve >= 0, 'the app\'s presets cost no more than URL_RESERVE');
+  // It holds the 5 the app comes with, each as heavy as users' heaviest presets (test/helpers/heavy-look.js).
+  const { heavyText } = require('../../helpers/heavy-look.js');
+  const fiveHeavy = urlCost([1, 2, 3, 4, 5].map((n) => ({ id: 'heavy-look-' + n, text: heavyText('Heavy look ' + n) })));
+  assert.ok(fiveHeavy <= appPresets.URL_RESERVE, '5 heavy presets cost ' + fiveHeavy + ' of ' + appPresets.URL_RESERVE);
   if (process.env.URL_BUDGET_PRINT) {
-    console.log('settings URL: ' + url.length + ' + ' + reserve + ' for the app\'s presets, of ' + (URL_CAP - HEADROOM));
+    console.log('settings URL: ' + url.length + ' + ' + reserve + ' for the app\'s presets (5 heavy ones cost '
+      + fiveHeavy + '), of ' + (URL_CAP - HEADROOM));
   }
   assert.ok(url.length + reserve <= URL_CAP - HEADROOM,
     'settings URL is ' + url.length + ' chars, and the app\'s presets may add ' + reserve + '; Android WebView refuses '

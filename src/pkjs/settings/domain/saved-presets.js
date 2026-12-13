@@ -8,8 +8,13 @@
 // (app-presets.js: an id that never changes, even when the preset is renamed; '' for the user's
 // own), the name the user gave it, the watch it was saved on ('emery'), the app's version and
 // build profile that saved it ('3.6.0', 'dev'), and the settings it holds, key -> value as the
-// settings page holds them (colors as '#RRGGBB'). values holds only the settings that were off
-// their default: one left out goes back to its default when the preset is applied.
+// settings page holds them (colors as '#RRGGBB'), but for a setting that holds the JSON text of
+// an object or a list (graphStyles, the graphs), which a preset holds as that object or list
+// (cleanValues): its JSON then pays for each quote once, not again as an escape in a text, and its
+// text reads as the JSON it is. settingsValues gives the texts back, as Apply sets them. values
+// holds only the settings that were off their default: one left out goes back to its default when
+// the preset is applied (and each graph holds only its own values off their default:
+// page/settings/saved-presets-look.js).
 //
 // THE TEXT is a header line, then the preset as JSON, one setting a line:
 //
@@ -18,7 +23,9 @@
 //
 // The header is for people (and Claude) to read; reading takes the JSON. A text whose format is
 // newer than FORMAT is refused, so a later app can change the shape. The text leaves out the id:
-// a preset read from a text is the user's own, and only the app's own list gives one an id.
+// a preset read from a text is the user's own, and only the app's own list gives one an id. A text
+// or a stored list from before presets held the graphs as JSON reads the same: their text
+// becomes the object it is (cleanValues).
 //
 // UNTRUSTED. A text comes from anywhere, and so, as far as this module knows, does a stored list:
 // cleanPreset keeps an id, a name, a watch, a version, a build and values of the plain kinds
@@ -30,8 +37,10 @@
 // SIZE. The page gets the presets in its data: URL (userData.presets), whose every character
 // counts against Android's 2 MiB cap (test/settings/adapter/settings-url-budget.test.js counts the
 // heaviest case: MAX_PRESETS presets filling ROOM). So there are at most MAX_PRESETS presets, and
-// between them they cost the URL ROOM characters at most (sizeOf, which counts a character at the
-// most the page's script and the URL can make of it: a '€' nine).
+// between them they cost the URL ROOM characters at most: sizeOf counts what the page's script
+// really writes for a preset's values (config-ui/lib/script-literal.js inlineScriptLiteral, which
+// writes a key bare and a text in single quotes, so a '"' costs three characters and a "'" one),
+// URI-encoded, and its other fields at their longest.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.SavedPresets).
 (function () {
@@ -39,6 +48,8 @@
     var privateSettings = node ? require('./private-settings.js') : window.PrivateSettings;
     // A text on one line (plugin-values.js oneLine): a name's blanks and line breaks.
     var pluginValues = node ? require('../../status-bars/domain/plugin-values.js') : window.PluginValues;
+    // How the page's script writes userData (inlineScriptLiteral): what a preset costs its URL.
+    var scriptLiteral = node ? require('../../config-ui/lib/script-literal.js') : window.ScriptLiteral;
 
     /** The text's format: a text of a newer one is refused ('newer'). */
     var FORMAT = 1;
@@ -50,20 +61,52 @@
     var ROOM = 80000;
     /** The longest id of the app's presets (app-presets.js). */
     var ID_MAX = 24;
-    /** What a preset costs the URL beside its name and values: its other fields, at their longest. */
-    var FIELDS_COST = 150;
+    /** The longest watch name ('emery'). */
+    var WATCH_MAX = 16;
+    /** The longest build profile ('release'). */
+    var BUILD_MAX = 12;
     /** The longest text read, in characters: a text longer than any preset is no preset. */
     var TEXT_MAX = 100000;
-    /** The longest value, in characters (the graphs' item, graphStyles, holds up to about 15,000). */
+    /**
+     * The longest value, in characters: a text's, or the JSON text of an object or a list (the
+     * graphs' item, graphStyles, holds up to about 15,000 with every graph's every value).
+     */
     var VALUE_MAX = 16000;
     /** What the text's first line starts with. */
     var HEADER = 'WarnWeather preset';
 
     var KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
     var ID_RE = new RegExp('^[a-z][a-z0-9-]{0,' + (ID_MAX - 1) + '}$');
-    var WATCH_RE = /^[a-z][a-z0-9]{0,15}$/;
+    var WATCH_RE = new RegExp('^[a-z][a-z0-9]{0,' + (WATCH_MAX - 1) + '}$');
     var VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-    var BUILD_RE = /^[a-z]{1,12}$/;
+    var BUILD_RE = new RegExp('^[a-z]{1,' + BUILD_MAX + '}$');
+
+    /**
+     * @param {string} c A character. @param {number} n How many.
+     * @returns {string} c, n times (ES5 has no String.prototype.repeat).
+     */
+    function repeat(c, n) {
+        return new Array(n + 1).join(c);
+    }
+
+    /**
+     * What a value costs the settings page's URL in userData: the literal the page's script
+     * writes for it (config-ui/lib/script-literal.js inlineScriptLiteral), URI-encoded.
+     * @param {*} value A value JSON can write.
+     * @returns {number} URL characters.
+     */
+    function urlCost(value) {
+        return encodeURIComponent(scriptLiteral.inlineScriptLiteral(value)).length;
+    }
+
+    /**
+     * What a preset costs the URL beside its values: its other fields at their longest (a name of
+     * NAME_MAX characters that cost the URL the most a character can, nine), so a rename, or the
+     * id Restore gives one back, never takes a list past ROOM; and the comma before the next one.
+     */
+    var FIELDS_COST = urlCost({ id: 'a' + repeat('-', ID_MAX - 1), name: repeat('\u20ac', NAME_MAX),
+        watch: repeat('a', WATCH_MAX), version: '999.999.999', build: repeat('a', BUILD_MAX), values: {} })
+        - urlCost({}) + encodeURIComponent(',').length;
 
     /**
      * @param {*} o A value.
@@ -84,22 +127,74 @@
     }
 
     /**
+     * @param {*} v A value.
+     * @returns {?string} Its JSON text, or null where JSON can't write it (a cycle, a nesting too
+     *   deep for the engine).
+     */
+    function jsonText(v) {
+        try {
+            return JSON.stringify(v);
+        } catch (e) {
+            return null;
+        }
+    }
+
+    /**
+     * A setting's value as a preset holds it (the module's header): the JSON text of an object or a
+     * list as that object or list, where the text is the one JSON.stringify writes for it (so
+     * settingsValues gives the same text back); any other value as it is.
+     * @param {string} v A setting's value.
+     * @returns {*} The value as a preset holds it.
+     */
+    function heldValue(v) {
+        var parsed;
+        if (v.charAt(0) !== '{' && v.charAt(0) !== '[') { return v; }
+        try {
+            parsed = JSON.parse(v);
+        } catch (e) {
+            return v;
+        }
+        return jsonText(parsed) === v ? parsed : v;
+    }
+
+    /**
      * The values a preset may keep: keys shaped like settings keys that aren't private
-     * (private-settings.js isHidden), each with a boolean, a finite number or a string of at most
-     * VALUE_MAX characters. Anything else is left out.
-     * @param {*} values Values as given.
+     * (private-settings.js isHidden), each with a boolean, a finite number, a string of at most
+     * VALUE_MAX characters (heldValue: the JSON text of an object or a list as that object or
+     * list), or an object or a list whose JSON text is at most VALUE_MAX characters (as plain
+     * data, read anew from that text). Anything else is left out.
+     * @param {*} values Values as given: as the settings hold them, or as a preset does.
      * @returns {Object} The values kept, key -> value.
      */
     function cleanValues(values) {
         var out = {};
         if (!isPlainObject(values)) { return out; }
         Object.keys(values).forEach(function (k) {
-            var v = values[k];
+            var v = values[k], text;
             if (!KEY_RE.test(k) || privateSettings.isHidden(k)) { return; }
-            if (typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))
-                || (typeof v === 'string' && v.length <= VALUE_MAX)) {
+            if (typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) {
                 out[k] = v;
+            } else if (typeof v === 'string') {
+                if (v.length <= VALUE_MAX) { out[k] = heldValue(v); }
+            } else if (isPlainObject(v) || Array.isArray(v)) {
+                text = jsonText(v);
+                if (text !== null && text.length <= VALUE_MAX) { out[k] = JSON.parse(text); }
             }
+        });
+        return out;
+    }
+
+    /**
+     * A preset's values as the settings hold them: each object or list it holds as its JSON text
+     * (cleanValues' way back), every other value as it is.
+     * @param {Object} values A preset's values (cleanValues).
+     * @returns {Object} A copy, key -> value.
+     */
+    function settingsValues(values) {
+        var out = {};
+        Object.keys(values || {}).forEach(function (k) {
+            var v = values[k];
+            out[k] = v !== null && typeof v === 'object' ? JSON.stringify(v) : v;
         });
         return out;
     }
@@ -124,17 +219,15 @@
     }
 
     /**
-     * What a preset costs the settings page's URL, at most: what its name and values cost as
-     * JSON once URI-encoded, with three more for each apostrophe and five more for each '<', which
-     * the page's script writes as \' and \u003c (config-ui/index.js inlineScriptLiteral, which
-     * writes a quote inside a text as a bare one), and FIELDS_COST for its other fields.
-     * @param {{name: string, values: Object}} preset A preset.
+     * What a preset costs the settings page's URL in userData.presets: what the page's script
+     * writes for its values (urlCost), and FIELDS_COST for its other fields at their longest. For a
+     * preset whose other fields are at their longest, that is what the page pays for it, to the
+     * character, with the comma after it.
+     * @param {{values: Object}} preset A preset.
      * @returns {number} URL characters: what it costs of ROOM.
      */
     function sizeOf(preset) {
-        var json = JSON.stringify([preset.name, preset.values]);
-        return encodeURIComponent(json.split('\\"').join('"')).length + 3 * (json.split("'").length - 1)
-            + 5 * (json.split('<').length - 1) + FIELDS_COST;
+        return urlCost(preset.values) + FIELDS_COST;
     }
 
     /**
@@ -299,6 +392,7 @@
         VALUE_MAX: VALUE_MAX,
         cleanName: cleanName,
         cleanValues: cleanValues,
+        settingsValues: settingsValues,
         cleanPreset: cleanPreset,
         cleanList: cleanList,
         sizeOf: sizeOf,

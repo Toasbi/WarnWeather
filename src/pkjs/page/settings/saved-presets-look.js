@@ -30,17 +30,26 @@
 // them and a setting's value as maybe), and layoutPreset on every watch (EVERY_WATCH).
 //
 // A PRESET'S VALUES are the settings it holds that were off their default when it was saved
-// (snapshot), as the page holds them (colors '#RRGGBB'). Apply (applyPlan) goes through the
-// settings both its watch and this one have: one the preset holds takes its value where one of
-// its rows takes the value (fits: config-ui accepts-value.js, the rules each control reads a
-// stored value by; a hidden row, which no control reads, checks only that the value is of its
-// default's kind), and one it doesn't hold goes back to this watch's default, since the preset
-// left it out for being at its default. A setting only one of the two watches has keeps its
-// value, and so does every setting outside the look. Import (fromText) keeps of a text only the
-// values that fit, as untrusted. Both read a preset's values as this app holds the look, before
-// they ask a row (settings/domain/migrations/saved-presets.js migrate): a migration that re-tuned
-// a stored look value after the preset was saved (a built-in colour moved) runs over a copy of
-// them, so a preset never brings back what the stored settings left behind.
+// (snapshot), as the page holds them (colors '#RRGGBB'), held as a preset holds them (holdValues):
+// the graphs' item, graphStyles, as the object its JSON text is (saved-presets.js cleanValues), each
+// graph with only its values off their default on the preset's watch, as of every other setting
+// (forecast-graphs/domain/graph-styles.js leanItem). A preset of five graphs then holds a few dozen
+// of their values, not every one of 340, and the list keeps ten such presets in its room. Apply and
+// Import take them back as the settings hold them (settingValues): each graph's values it leaves
+// out at the watch's default, the item as its JSON text, as the page stores it. A list stored
+// before, each graph whole, the page holds so as it opens (holdList).
+//
+// Apply (applyPlan) goes through the settings both its watch and this one have: one the preset
+// holds takes its value where one of its rows takes the value (fits: config-ui accepts-value.js,
+// the rules each control reads a stored value by; a hidden row, which no control reads, checks
+// only that the value is of its default's kind), and one it doesn't hold goes back to this
+// watch's default, since the preset left it out for being at its default. A setting only one of
+// the two watches has keeps its value, and so does every setting outside the look. Import
+// (fromText) keeps of a text only the values that fit, as untrusted. Both read a preset's values
+// as this app holds the look, before they ask a row (settings/domain/migrations/saved-presets.js
+// migrate): a migration that re-tuned a stored look value after the preset was saved (a built-in
+// colour moved) runs over a copy of them, so a preset never brings back what the stored settings
+// left behind.
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
@@ -55,6 +64,10 @@
     var showWhen = node ? require('../../config-ui/lib/show-when.js') : PConf.showWhen;
     var platform = node ? require('../../config-ui/lib/platform.js') : PConf.platform;
     var acceptsValue = node ? require('../../config-ui/lib/accepts-value.js').acceptsValue : PConf.acceptsValue;
+    var graphStyles = node ? require('../../forecast-graphs/domain/graph-styles.js') : window.GraphStyles;
+
+    /** The setting that holds the graphs beyond the first (graph-styles.js): its JSON text. */
+    var GRAPHS_KEY = 'graphStyles';
 
     /** The tabs whose rows' settings a preset holds: Watchface, Status bars and Graphs. */
     var LOOK_TABS = ['watchface', 'watch', 'graphs'];
@@ -196,6 +209,66 @@
         return engine().storedDefault(lookItems(schema)[k][0].item, env);
     }
 
+    var rowsCache = { schema: null, map: null };
+
+    /**
+     * A setting's default on a watch, for any setting of the schema (a graph's values are the
+     * Graphs tab's, which a watch may not hold as its own settings): its first row's (engine
+     * storedDefault).
+     * @param {Object} schema The schema. @param {string} k The setting. @param {Object} env The env.
+     * @returns {*} The default, undefined for a setting the schema doesn't have.
+     */
+    function settingDefault(schema, k, env) {
+        var map;
+        if (rowsCache.schema !== schema) {
+            map = {};
+            walk.eachItem(schema, function (it) {
+                if (it.messageKey && !has(map, it.messageKey)) { map[it.messageKey] = it; }
+            });
+            rowsCache.schema = schema;
+            rowsCache.map = map;
+        }
+        return has(rowsCache.map, k) ? engine().storedDefault(rowsCache.map[k], env) : undefined;
+    }
+
+    /**
+     * Settings' values as a preset holds them (the header): each as saved-presets.js cleanValues keeps
+     * it (the graphs' JSON text as the object it is), and each graph with only its values off
+     * their default on the watch (graph-styles.js leanItem).
+     * @param {Object} schema The schema.
+     * @param {Object} values Values as the settings hold them, or as a preset does.
+     * @param {Object} env The watch's env: the preset's own.
+     * @returns {Object} key -> value
+     */
+    function holdValues(schema, values, env) {
+        var out = presets.cleanValues(values);
+        if (has(out, GRAPHS_KEY) && out[GRAPHS_KEY] !== null && typeof out[GRAPHS_KEY] === 'object') {
+            out[GRAPHS_KEY] = graphStyles.leanItem(out[GRAPHS_KEY], function (k, v) {
+                return v === settingDefault(schema, k, env);
+            });
+        }
+        return out;
+    }
+
+    /**
+     * A preset's values as the settings hold them on a watch: each graph's values it leaves out at
+     * the watch's default (graph-styles.js fullItem: on the watch it was saved on, the graphs as they
+     * were stored), and the graphs as their JSON text (saved-presets.js settingsValues).
+     * @param {Object} schema The schema.
+     * @param {Object} values The preset's values (holdValues).
+     * @param {Object} env The watch's env.
+     * @returns {Object} key -> value (a copy)
+     */
+    function settingValues(schema, values, env) {
+        var out = Object.assign({}, values);
+        if (has(out, GRAPHS_KEY) && out[GRAPHS_KEY] !== null && typeof out[GRAPHS_KEY] === 'object') {
+            out[GRAPHS_KEY] = graphStyles.fullItem(out[GRAPHS_KEY], function (k) {
+                return settingDefault(schema, k, env);
+            });
+        }
+        return presets.settingsValues(out);
+    }
+
     /**
      * Whether a setting takes a value: one of its rows does (config-ui accepts-value.js).
      * @param {Object} schema The schema. @param {string} k The setting. @param {*} v The value.
@@ -209,7 +282,7 @@
 
     /**
      * The values a preset of these settings holds (the header): each setting of lookKeys that is
-     * off its default, as a preset keeps values (saved-presets.js cleanValues).
+     * off its default, as a preset holds values (holdValues).
      * @param {Object} schema The settings page's schema.
      * @param {Object} stored The settings as Save stores them (PConf.hooks.runNormalize).
      * @param {Object} env The watch's env.
@@ -222,7 +295,7 @@
             if (v === undefined || v === null || v === defaultOf(schema, k, env)) { return; }
             out[k] = v;
         });
-        return presets.cleanValues(out);
+        return holdValues(schema, out, env);
     }
 
     /**
@@ -238,6 +311,34 @@
     }
 
     /**
+     * A list of presets as the page holds them: each preset's values held as a preset holds them on
+     * its own watch (holdValues), as Save as preset and Import make one. A list stored before held
+     * each graph whole: its presets then cost the list's room, and their Copy's text, what Save as
+     * preset's do.
+     * @param {Object} schema The schema.
+     * @param {Array<Object>} list The presets (saved-presets.js cleanList).
+     * @param {Object} env This watch's env.
+     * @returns {Array<Object>} The list, each preset a copy.
+     */
+    function holdList(schema, list, env) {
+        return list.map(function (preset) {
+            return Object.assign({}, preset, { values: holdValues(schema, preset.values, sourceEnv(preset, env)) });
+        });
+    }
+
+    /**
+     * Whether Save as preset can add the preset of these settings to a list, and if not, why
+     * (saved-presets.js roomFor): what a page can tell before the tap.
+     * @param {Object} schema The schema. @param {Object} stored The settings as Save stores them.
+     * @param {Object} env The watch's env. @param {Array<Object>} list The presets.
+     * @returns {string} '' when it can; 'full' or 'room' as roomFor.
+     */
+    function roomToSave(schema, stored, env, list) {
+        // Its name and version cost what any would: sizeOf counts them at their longest.
+        return presets.roomFor(list, makePreset(schema, stored, env, '', ''));
+    }
+
+    /**
      * A preset from a text as the page keeps it (fromText): of its values only those of settings a
      * preset holds on its watch, each fitting its row there; it is untrusted.
      * @param {Object} schema The schema. @param {*} text The text.
@@ -250,8 +351,9 @@
         if (!preset) { return read; }
         from = sourceEnv(preset, env);
         keys = lookKeys(schema, from);
-        // Its values as this app holds the look: a colour re-tuned since it was saved is the new one.
-        given = migrations.migrate(preset);
+        // Its values as this app holds the look, as the settings hold them: a colour re-tuned since
+        // it was saved is the new one.
+        given = migrations.migrate({ version: preset.version, values: settingValues(schema, preset.values, from) });
         // The settings as the preset's watch would hold them: a row's choices may follow another
         // setting the preset sets.
         state = engine().hydrate(schema, given, from);
@@ -259,16 +361,17 @@
             var v = given[k];
             if (keys.indexOf(k) !== -1 && fits(schema, k, v, state, from)) { values[k] = v; }
         });
-        preset.values = values;
+        preset.values = holdValues(schema, values, from);
         return { preset: preset, error: '' };
     }
 
     /**
      * What Apply makes of the settings (the header): the settings both the preset's watch and this
      * one have each take the preset's value where it fits, or this watch's default where the
-     * preset holds none; every other setting stays. The preset's values are taken as this app
-     * holds the look (settings/domain/migrations/saved-presets.js migrate): a colour re-tuned
-     * since the preset was saved is the new one.
+     * preset holds none; every other setting stays. The preset's values are taken as the
+     * settings hold them on this watch (settingValues) and as this app holds the look
+     * (settings/domain/migrations/saved-presets.js migrate): a colour re-tuned since the preset was
+     * saved is the new one.
      * @param {Object} schema The settings page's schema.
      * @param {Object} stored The settings as Save stores them.
      * @param {{watch: string, version: string, values: Object}} preset The preset.
@@ -279,7 +382,7 @@
     function applyPlan(schema, stored, preset, env) {
         var theirs = lookKeys(schema, sourceEnv(preset, env));
         var keys = lookKeys(schema, env).filter(function (k) { return theirs.indexOf(k) !== -1; });
-        var given = migrations.migrate(preset);
+        var given = migrations.migrate({ version: preset.version, values: settingValues(schema, preset.values, env) });
         var next = Object.assign({}, stored), set = [], skipped = [];
         keys.forEach(function (k) {
             var d;
@@ -303,8 +406,12 @@
 
     var api = {
         lookKeys: lookKeys,
+        holdValues: holdValues,
+        settingValues: settingValues,
         snapshot: snapshot,
         makePreset: makePreset,
+        holdList: holdList,
+        roomToSave: roomToSave,
         fromText: fromText,
         applyPlan: applyPlan
     };

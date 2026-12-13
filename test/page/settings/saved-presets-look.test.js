@@ -25,6 +25,7 @@ const { TEST_APP_PRESET } = require('../../helpers/app-presets.js');
 const lookGolden = require('../../helpers/saved-presets-look-golden.js');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
+const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
 
 const engine = global.PConf.engine;
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
@@ -265,7 +266,8 @@ test('each of the app\'s presets keeps every value on the watch it was saved on,
     const read = look.fromText(schema, e.text, envOf(raw.watch));
     assert.equal(read.error, '', e.id);
     // A colour re-tuned since the text was made is test/settings/domain/app-presets.test.js's.
-    assert.deepEqual(read.preset.values, migrations.migrate(raw), e.id + ': no value its watch can\'t take');
+    assert.deepEqual(read.preset.values, look.holdValues(schema, migrations.migrate(raw), envOf(raw.watch)),
+      e.id + ': no value its watch can\'t take');
   });
 });
 
@@ -296,7 +298,10 @@ test('Import of a text saved before 3.7.0 keeps the new dark Chance of rain colo
   const read = look.fromText(schema, presets.toText(rainPreset('3.6.1', 'emery')), EMERY);
   assert.equal(read.error, '');
   assert.deepEqual(darkPrecipOf(read.preset.values), expected, 'the flat keys');
-  assert.deepEqual(graphsOf(read.preset.values), [expected, expected], 'graph 2 and the template graph');
+  // The graphs as Apply sets them: each value a graph holds at its default (the new built-ins) left out.
+  assert.deepEqual(graphsOf(look.settingValues(schema, read.preset.values, EMERY)), [expected, expected],
+    'graph 2 and the template graph');
+  assert.deepEqual(graphsOf(read.preset.values), [PICKED, PICKED].map(darkPrecipOf), 'which hold just the pick');
   assert.equal(read.preset.version, '3.6.1', 'it still names the app that saved it');
   const basalt = look.fromText(schema, presets.toText(rainPreset('', 'basalt')), BASALT);
   assert.deepEqual(darkPrecipOf(basalt.preset.values), expected, 'a text that names no version: from before');
@@ -311,4 +316,94 @@ test('a preset saved by 3.7.0 keeps an old built-in it holds, through Apply and 
     assert.deepEqual(darkPrecipOf(values), expected, what + ': the flat keys');
     assert.deepEqual(graphsOf(values), [expected, expected], what + ': graph 2 and the template graph');
   });
+});
+
+// ── The graphs a preset holds ──────────────────────────────────────────────────
+// The page stores every value of each graph (graph-styles.js: 68 of them), most at their default.
+// A preset holds the graphs' item as the object it is, each graph with only its values off their
+// default, as it holds every other setting: five such graphs cost the page's URL a few hundred
+// characters, not ten thousand, so ten presets fit its room.
+
+/**
+ * Settings on emery with five graphs beside the first, as the page stores them: every value of
+ * each, a few picked.
+ * @returns {{stored: Object, picks: Array<Object>}} The settings as Save stores them, and each
+ *   graph's picks.
+ */
+function fiveGraphs() {
+  const S = stateOf(EMERY, { layoutPreset: 'custom', viewCount: '3', viewBody1: 'forecast', viewStyle1: '2' });
+  const picks = [{ secondaryLine: 'feels', gcPrecipLineDark: '#FF0000' }, { thirdLine: 'cloud' }, {},
+    { fourthLine: 'feels', gcCloudLineDark: '#555555' }, { secondaryLineFill: false }];
+  picks.forEach((pick, i) => { S.graphStyles = GS.withStyle(S, i + 1, Object.assign(GS.valuesOf(S, 0), pick)); });
+  S.graphStyles = GS.withName(S, 1, 'Long forecast');
+  return { stored: engine.serialize(schema, S, EMERY), picks: picks };
+}
+
+test('a preset holds each graph\'s values off their default, and Apply puts the graphs back as the page stored them', () => {
+  const { stored, picks } = fiveGraphs();
+  assert.equal(GS.parse(stored).styles.filter(Boolean).length, 5, 'premise: five graphs');
+  assert.equal(Object.keys(GS.parse(stored).styles[1]).length, GS.GOVERNED.length, 'premise: every value of each');
+  const preset = look.makePreset(schema, stored, EMERY, 'Five graphs', '3.7.0');
+  assert.deepEqual(preset.values.graphStyles.styles, [null].concat(picks), 'each graph holds its picks alone');
+  assert.deepEqual(preset.values.graphStyles.names, GS.parse(stored).names);
+  const asStored = Object.assign({}, preset, { values: Object.assign({}, preset.values, { graphStyles: stored.graphStyles }) });
+  assert.ok(presets.sizeOf(preset) * 4 < presets.sizeOf(asStored), presets.sizeOf(preset) + ' URL characters, not '
+    + presets.sizeOf(asStored));
+  const plan = look.applyPlan(schema, engine.serialize(schema, stateOf(EMERY), EMERY), preset, EMERY);
+  assert.deepEqual(plan.skipped, []);
+  assert.equal(plan.next.graphStyles, stored.graphStyles, 'the graphs as stored, byte for byte');
+  assert.equal(look.settingValues(schema, preset.values, EMERY).graphStyles, stored.graphStyles);
+  // Its text, and Import of it, hold the same.
+  assert.deepEqual(look.fromText(schema, presets.toText(preset), EMERY).preset.values, preset.values);
+});
+
+test('a preset from before holding the graphs as JSON, every value of each, imports and applies as it was', () => {
+  const { stored, picks } = fiveGraphs();
+  const lean = look.makePreset(schema, stored, EMERY, 'Five graphs', '3.7.0');
+  // The text and the stored preset 3.6.1 made: the graphs' JSON text, every value of each.
+  const old = Object.assign({}, lean, { values: Object.assign({}, lean.values, { graphStyles: stored.graphStyles }) });
+  const oldText = 'WarnWeather preset, format 1, v3.7.0 dev, watch emery\n'
+    + JSON.stringify({ format: 1, name: old.name, watch: old.watch, version: old.version, build: old.build,
+      values: old.values }, null, 1) + '\n';
+  const read = look.fromText(schema, oldText, EMERY);
+  assert.equal(read.error, '');
+  assert.deepEqual(read.preset.values.graphStyles.styles, [null].concat(picks), 'Import holds each graph\'s picks alone');
+  const fresh = engine.serialize(schema, stateOf(EMERY), EMERY);
+  [['the stored preset', presets.cleanList([old])[0]], ['its import', read.preset]].forEach(([what, preset]) => {
+    const plan = look.applyPlan(schema, fresh, preset, EMERY);
+    assert.deepEqual(plan.skipped, [], what);
+    assert.equal(plan.next.graphStyles, stored.graphStyles, what + ': Apply sets the graphs as they were');
+  });
+});
+
+test('a list stored before is held as presets are now: each graph\'s values off their default, on the preset\'s watch', () => {
+  const { stored, picks } = fiveGraphs();
+  const lean = look.makePreset(schema, stored, EMERY, 'Five graphs', '3.7.0');
+  const old = Object.assign({}, lean, { values: Object.assign({}, lean.values, { graphStyles: stored.graphStyles }) });
+  const other = { name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev', values: { theme: 'light' } };
+  const list = presets.cleanList([old, other]);
+  const held = look.holdList(schema, list, BASALT);
+  assert.deepEqual(held, [lean, list[1]], 'each by its own watch\'s defaults, whichever watch the page is on');
+  assert.notEqual(held[0], list[0], 'a copy');
+  assert.ok(presets.usedRoom(held) * 3 < presets.usedRoom(list), presets.usedRoom(held) + ' of the room, not '
+    + presets.usedRoom(list));
+  assert.equal(presets.toText(held[0]), presets.toText(lean), 'Copy gives the text Save as preset\'s would');
+  assert.deepEqual(look.holdList(schema, held, EMERY), held, 'held stays held');
+});
+
+test('Save as preset knows before the tap whether the list has room for the look', () => {
+  const { stored } = fiveGraphs();
+  const preset = look.makePreset(schema, stored, EMERY, '', '');
+  assert.equal(look.roomToSave(schema, stored, EMERY, []), '');
+  // A list that leaves less room than the look costs: one big preset, from a text, filling the rest
+  // ('€' costs the URL nine).
+  const fill = Math.ceil((presets.ROOM - presets.sizeOf(preset) + 1 - presets.sizeOf({ values: { radarNoRainText: '' } })) / 9);
+  const big = { name: 'Big', watch: 'emery', values: { radarNoRainText: '€'.repeat(fill) } };
+  assert.ok(presets.usedRoom([big]) <= presets.ROOM, 'premise: the big one fits');
+  assert.ok(presets.ROOM - presets.usedRoom([big]) < presets.sizeOf(preset), 'premise: room for less than the look');
+  assert.equal(look.roomToSave(schema, stored, EMERY, [big]), 'room');
+  assert.equal(look.roomToSave(schema, stateOf(EMERY), EMERY, [big]), '', 'a look that costs less fits');
+  const ten = [];
+  for (let i = 0; i < presets.MAX_PRESETS; i += 1) { ten.push({ name: 'P' + i, values: {} }); }
+  assert.equal(look.roomToSave(schema, stored, EMERY, ten), 'full');
 });

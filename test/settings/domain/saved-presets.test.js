@@ -49,14 +49,20 @@ test('a text that holds no preset says why: empty, unreadable, or newer', () => 
 test('a hostile text keeps nothing but plain values of settings-shaped keys, and no private setting', () => {
   const hostile = '{"format": 1, "name": ' + JSON.stringify('Evil\u0000\n\tpreset' + ' x'.repeat(40))
     + ', "watch": "../../etc", "version": "3.6.0; rm -rf", "build": "DEV!", "values": {'
-    + '"__proto__": {"polluted": true}, "constructor": "x", "theme": "light", "nested": {"a": 1}, "list": [1],'
+    + '"__proto__": {"polluted": true}, "constructor": "x", "theme": "light",'
+    + ' "nested": {"a": 1, "__proto__": {"polluted": true}}, "list": [1, {"__proto__": {"polluted": true}}],'
     + ' "nan": null, "big": "' + 'b'.repeat(presets.VALUE_MAX + 1) + '", "bad key": "x", "1st": "x",'
+    + ' "huge": {"b": "' + 'b'.repeat(presets.VALUE_MAX) + '"},'
     + ' "owmApiKey": "SECRET", "location": "52.5,13.4", "viewName1": "Rain"}}';
   const read = presets.fromText(hostile);
   assert.equal(read.error, '');
   assert.equal(({}).polluted, undefined, 'nothing reached Object.prototype');
-  assert.deepEqual(Object.keys(read.preset.values).sort(), ['constructor', 'theme', 'viewName1'],
-    'plain values of settings-shaped keys only (the page then asks the schema)');
+  assert.deepEqual(Object.keys(read.preset.values).sort(), ['constructor', 'list', 'nested', 'theme', 'viewName1'],
+    'plain values of settings-shaped keys only, an object or a list as plain data within VALUE_MAX (the page then '
+    + 'asks the schema)');
+  assert.equal(Object.getPrototypeOf(read.preset.values.nested), Object.prototype, 'no object took another prototype');
+  assert.equal(read.preset.values.nested.polluted, undefined);
+  assert.equal(read.preset.values.list[1].polluted, undefined);
   assert.equal(read.preset.name, ('Evil preset' + ' x'.repeat(40)).slice(0, presets.NAME_MAX).replace(/ +$/, ''),
     'a name on one line, at most NAME_MAX characters');
   assert.equal(read.preset.watch, '');
@@ -83,8 +89,9 @@ test('a list keeps MAX_PRESETS presets at most, within ROOM, each named', () => 
   assert.equal(list[2].name, 'Preset 3', 'one without a name is named as a new one would be');
   assert.deepEqual(presets.cleanList('[]'), []);
   assert.deepEqual(presets.cleanList(null), []);
-  // Presets that each cost a third of ROOM: two fit, the third doesn't.
-  const third = (n) => ({ name: 'Big ' + n, values: { graphStyles: '€'.repeat(Math.floor(presets.ROOM / 3 / 9) - 40) } });
+  // Presets that each cost a third of ROOM: two fit, the third doesn't. A '€' costs the URL nine.
+  const fill = Math.floor((presets.ROOM / 3 - presets.sizeOf({ values: { graphStyles: '' } })) / 9);
+  const third = (n) => ({ name: 'Big ' + n, values: { graphStyles: '€'.repeat(fill) } });
   assert.ok(presets.sizeOf(third(1)) <= presets.ROOM / 3);
   assert.ok(presets.sizeOf(third(1)) > presets.ROOM / 4);
   assert.equal(presets.cleanList([third(1), third(2), third(3), third(4)]).length, 3);
@@ -131,19 +138,69 @@ test('a name keeps one line of NAME_MAX characters at most', () => {
   assert.equal(presets.cleanName('a'.repeat(99)).length, presets.NAME_MAX);
 });
 
-test('sizeOf counts at least what a preset costs the page\'s URL, whatever it holds', () => {
-  // The page's script writes userData as JavaScript literals (config-ui/index.js), which the URL
-  // then carries URI-encoded.
-  const texts = ['plain', '<'.repeat(30), '\\'.repeat(30), '"'.repeat(30), "'".repeat(30), "a'b\"c", '  ',
+test('sizeOf counts what a preset costs the page\'s URL: to the character with its other fields at their longest', () => {
+  // The page's script writes userData as JavaScript literals (config-ui/lib/script-literal.js), which
+  // the URL then carries URI-encoded, a comma between two presets of the list.
+  const texts = ['plain', '<'.repeat(30), '\\'.repeat(30), '"'.repeat(30), "'".repeat(30), "a'b\"c", '  ',
     '€'.repeat(30), '\u{1F4A1}'.repeat(15), 'a\tb\u007f\n', '50% ~!/=', '</script>', '{"a":"b"}'];
+  const paid = (preset) => encodeURIComponent(inlineScriptLiteral(preset)).length + encodeURIComponent(',').length;
   texts.forEach((text) => {
-    // Every field beside the name and the values at its longest.
-    const preset = { id: 'a' + '-'.repeat(presets.ID_MAX - 1), name: text, watch: 'abcdefghijklmnop',
-      version: '333.333.333', build: 'abcdefghijkl', values: { viewName1: text, graphStyles: text + text, boldTime: true,
-        viewCount: 3 } };
-    assert.deepEqual(presets.cleanPreset(preset).id, preset.id);
-    assert.deepEqual(presets.cleanPreset(preset).watch, preset.watch);
-    const paid = encodeURIComponent(inlineScriptLiteral(preset)).length;
-    assert.ok(paid <= presets.sizeOf(preset), JSON.stringify(text) + ': ' + paid + ' > ' + presets.sizeOf(preset));
+    const values = presets.cleanValues({ viewName1: text, graphStyles: text + text, boldTime: true, viewCount: 3,
+      held: { names: [text], styles: [null, { secondaryLine: text, gridLines: true }] } });
+    // Every field beside the values at its longest: a name of the characters that cost the most.
+    const longest = presets.cleanPreset({ id: 'a' + '-'.repeat(presets.ID_MAX - 1), name: '€'.repeat(presets.NAME_MAX),
+      watch: 'abcdefghijklmnop', version: '333.333.333', build: 'abcdefghijkl', values: values });
+    assert.equal(longest.id.length, presets.ID_MAX);
+    assert.equal(longest.watch, 'abcdefghijklmnop');
+    assert.equal(longest.build, 'abcdefghijkl');
+    assert.equal(paid(longest), presets.sizeOf(longest), JSON.stringify(text) + ': what the page pays');
+    // A shorter field, or any name, costs no more.
+    [{ id: '', name: text, watch: 'emery', version: '3.6.1', build: 'dev' }, { name: "'".repeat(presets.NAME_MAX) },
+      { name: '\\'.repeat(presets.NAME_MAX) }, { name: '<'.repeat(presets.NAME_MAX) }].forEach((fields) => {
+      const preset = Object.assign({}, longest, fields);
+      assert.ok(paid(preset) <= presets.sizeOf(preset), JSON.stringify(fields) + ': ' + paid(preset) + ' > '
+        + presets.sizeOf(preset));
+    });
   });
+});
+
+test('a setting\'s JSON text of an object or a list is held as that object or list, and given back as that text', () => {
+  const graphs = { names: ['', 'Long'], styles: [null, { secondaryLine: 'feels', gcPrecipLineDark: '#00FFFF', gridLines: true }] };
+  const text = JSON.stringify(graphs);
+  const held = presets.cleanValues({ graphStyles: text, theme: 'light', list: '[1,"a"]', count: 3 });
+  assert.deepEqual(held, { graphStyles: graphs, theme: 'light', list: [1, 'a'], count: 3 });
+  assert.deepEqual(presets.settingsValues(held), { graphStyles: text, theme: 'light', list: '[1,"a"]', count: 3 },
+    'the same text back, byte for byte');
+  assert.deepEqual(presets.cleanValues(held), held, 'held values stay held');
+  // A text JSON.stringify wouldn't write stays a text: its way back would be another text.
+  ['{ "a": 1 }', '[1, 2]', '{"a":1.50}', '{"a":', '{not json}', '[]x', '{}{}'].forEach((s) => {
+    assert.equal(presets.cleanValues({ v: s }).v, s, s);
+  });
+  assert.deepEqual(presets.cleanValues({ v: '{}' }).v, {});
+  // Within VALUE_MAX, as a text of that object's.
+  const long = { a: 'x'.repeat(presets.VALUE_MAX - 8) };
+  assert.equal(JSON.stringify(long).length, presets.VALUE_MAX);
+  assert.deepEqual(presets.cleanValues({ v: long }).v, long);
+  assert.deepEqual(presets.cleanValues({ v: { a: long.a + 'x' } }), {});
+  // What a preset holds costs the page's URL less: no quote paid for twice, as an escape too.
+  assert.ok(presets.sizeOf({ values: held }) < presets.sizeOf({ values: { graphStyles: text, theme: 'light',
+    list: '[1,"a"]', count: 3 } }));
+});
+
+test('a text, and a stored list, from before presets held the graphs as JSON read the same, the graphs as JSON', () => {
+  const graphs = { names: ['', 'Long'], styles: [null, { secondaryLine: 'feels', gridLines: true }] };
+  const old = { name: 'Old', watch: 'emery', version: '3.6.1', build: 'dev', values: { theme: 'light',
+    graphStyles: JSON.stringify(graphs) } };
+  // The text 3.6.1 gave: the graphs' JSON text as a string, every quote in it escaped.
+  const oldText = 'WarnWeather preset, format 1, v3.6.1 dev, watch emery\n'
+    + JSON.stringify(Object.assign({ format: 1 }, old), null, 1) + '\n';
+  assert.ok(oldText.indexOf('"graphStyles": "{\\"names\\":') !== -1, 'premise: the old text escapes the graphs');
+  const read = presets.fromText(oldText);
+  assert.equal(read.error, '');
+  assert.deepEqual(read.preset.values, { theme: 'light', graphStyles: graphs });
+  const text = presets.toText(read.preset);
+  assert.equal(text.indexOf('\\"'), -1, 'the text Copy gives now escapes no quote');
+  assert.ok(text.indexOf('    "secondaryLine": "feels",') !== -1, 'the graphs read as JSON');
+  assert.deepEqual(presets.fromText(text).preset, read.preset, 'and read back the same');
+  assert.deepEqual(presets.cleanList([old])[0].values, { theme: 'light', graphStyles: graphs }, 'a stored list too');
 });
