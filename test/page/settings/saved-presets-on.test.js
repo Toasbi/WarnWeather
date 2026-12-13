@@ -225,6 +225,11 @@ test('New preset\'s room: none at the most presets, else what the page says of t
 
 test('the settings\' state leaves the list out, and a setting one side lacks matches undefined on the other', () => {
   assert.equal(presetsOn.sigOf({ theme: 'light', [PRESETS_KEY]: [preset('One', {})] }), presetsOn.sigOf({ theme: 'light' }));
+  // The settings as they are, the list alone left out: a value of theirs keeps a key of its name.
+  const S = fresh(EMERY, { [PRESETS_KEY]: [preset('One', {})], graphStyles: { [PRESETS_KEY]: 1 } });
+  const lessList = Object.assign({}, S);
+  delete lessList[PRESETS_KEY];
+  assert.equal(presetsOn.sigOf(S), JSON.stringify(lessList));
   assert.equal(presetsOn.sameSettings({ theme: 'light', [PRESETS_KEY]: [] }, { theme: 'light' }), true);
   assert.equal(presetsOn.sameSettings({ theme: 'light', gridLines: undefined }, { theme: 'light' }), true);
   assert.equal(presetsOn.sameSettings({ theme: 'light' }, { theme: 'light', gridLines: undefined }), true);

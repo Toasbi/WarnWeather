@@ -38,14 +38,15 @@
 
     /**
      * The settings' state as a string, the list left out: what the on check and the pictures are
-     * kept for.
+     * kept for. Asked a few times a render, of some 900 settings: the list is left out as they are
+     * written, with no copy of them made.
      * @param {Object} S Settings.
      * @returns {string}
      */
     function sigOf(S) {
-        var copy = Object.assign({}, S);
-        delete copy[PRESETS_KEY];
-        return JSON.stringify(copy);
+        return JSON.stringify(S, function (k, v) {
+            return this === S && k === PRESETS_KEY ? undefined : v;
+        });
     }
 
     /**
