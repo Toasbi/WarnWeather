@@ -1,7 +1,7 @@
 'use strict';
 // test/page/layout/screens-page-modes.test.js — the settings screens-page.js applyModes may write
 // (MODE_KEYS: ensureCustom's and the modes), which the presets' on check leaves to its settle
-// (page/settings/saved-presets-page.js settles): on every watch, from every layout, it writes no
+// (page/settings/saved-presets-on.js settles): on every watch, from every layout, it writes no
 // other.
 const test = require('node:test');
 const assert = require('node:assert/strict');

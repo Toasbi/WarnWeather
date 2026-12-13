@@ -201,9 +201,10 @@ _Avoid_: a new message key per graph option.
 **Saved preset**:
 A named snapshot of how the watch looks, which the settings page saves, applies, copies as text
 and adds from text: the switcher under the Watchface tab's watch, whose arrows apply each preset,
-and its All presets window (`src/pkjs/page/settings/saved-presets-page.js`; its shape and its
-text, a header line and JSON, `src/pkjs/settings/domain/saved-presets.js`). A preset is on while
-an Apply of it would change none of the page's settings; with none on, the page's look is Your
+and its All presets window (`src/pkjs/page/settings/saved-presets-page.js` and
+`saved-presets-window.js`; its shape and its text, a header line and JSON,
+`src/pkjs/settings/domain/saved-presets.js`). A preset is on while an Apply of it would change none
+of the page's settings (`saved-presets-on.js`); with none on, the page's look is Your
 settings, not saved as a preset. It holds how the watch looks and nothing else (the owner,
 12 Dec: "just the looks"): the settings of the Watchface, Status bars and Graphs tabs and of the
 bars' On demand items that are off their default, but for those that say how the watch behaves

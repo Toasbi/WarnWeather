@@ -2,7 +2,8 @@
 //
 // What a saved preset holds, and what it makes of the settings (CONTEXT.md, Saved preset): the
 // model the Watchface tab's presets (page/settings/saved-presets-page.js: the switcher under the
-// watch and the All presets window) save, apply and add presets through. It reads the page's schema
+// watch, and the All presets window, saved-presets-window.js) save, apply and add presets through,
+// and which preset is on is worked out from (saved-presets-on.js). It reads the page's schema
 // and settings, and draws nothing.
 //
 // WHAT A PRESET HOLDS (lookKeys, the one place that says it): how the watch looks, and nothing
@@ -443,7 +444,7 @@
      * settings both watches have, the preset's values as this watch's settings hold them, and this
      * watch's default of each setting the preset holds no value for. Worked out once a preset, a
      * watch and a schema (samePreset), so the page can ask often which preset its settings are
-     * (saved-presets-page.js).
+     * (saved-presets-on.js).
      * @param {Object} schema The settings page's schema.
      * @param {{watch: string, version: string, values: Object}} preset The preset.
      * @param {Object} env This watch's env.

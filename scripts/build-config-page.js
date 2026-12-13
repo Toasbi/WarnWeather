@@ -412,7 +412,7 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-css.js'),
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab.js'),
   // The Watchface tab's presets (page/settings/saved-presets-page.js: the switcher, block
-  // 'presetSwitcher', and the All presets window, block 'presetsWindow').
+  // 'presetSwitcher', and the All presets window, block 'presetsWindow', saved-presets-window.js).
   // The private settings (window.PrivateSettings) bind StatusLineCatalog, PluginValueSlots,
   // WeatherTabModel, CountdownPlugins and CountdownSettings while their body runs, so they follow
   // all five; how the page's script writes userData (window.ScriptLiteral, lib/script-literal.js:
@@ -427,15 +427,19 @@ var APP_FILES = [
   // (window.SavedPresetsLook, saved-presets-look.js), which binds SavedPresets,
   // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
   // bars' catalog, the goals' kinds and the graphs' forms, window.StatusLineCatalog, StatusThresholds and
-  // GraphStyleForms, from further up); and then the presets' page, which binds SavedPresetsLook,
-  // SavedPresets and PrivateSettings, and the screens' VIEW_CYCLE, Screens, ScreenFrame and
-  // ScreensPage from further up, while its body runs.
-  // Without one of the presets' own files nothing throws: the blocks are unregistered and the
-  // switcher never shows. Without a migration's, Apply and Import throw, or the page does as it
-  // loads.
+  // GraphStyleForms, from further up); which preset is on (window.SavedPresetsOn,
+  // saved-presets-on.js), which binds SavedPresets, PrivateSettings and SavedPresetsLook while its
+  // body runs; the window (window.SavedPresetsWindow, saved-presets-window.js), which binds
+  // SavedPresets and the screens' VIEW_CYCLE, Screens, ScreenFrame and ScreensPage, from further
+  // up, while its body runs; and then the presets' page, which binds SavedPresetsOn,
+  // SavedPresetsWindow, SavedPresetsLook, SavedPresets, PrivateSettings and ScreensPage while its
+  // body runs.
+  // Without the presets' page nothing throws: the blocks are unregistered and the switcher never
+  // shows. Without a file it binds, it throws as it loads or the switcher as it draws; without a
+  // migration's, Apply and Import throw, or the page does as it loads.
   // The app's presets (settings/domain/app-presets.js) stay on the phone, which hands the page
   // those it needs (userData.presets and userData.appPresets).
-  // test/page/settings/saved-presets-page.test.js pins all eight into the page, in this order,
+  // test/page/settings/saved-presets-page.test.js pins all ten into the page, in this order,
   // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
   path.join(ROOT, 'src/pkjs/lib/script-literal.js'),
@@ -444,6 +448,8 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/settings/domain/migrations/precip-colors.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/migrations/saved-presets.js'),
   path.join(ROOT, 'src/pkjs/page/settings/saved-presets-look.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/saved-presets-on.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/saved-presets-window.js'),
   path.join(ROOT, 'src/pkjs/page/settings/saved-presets-page.js')
 ];
 

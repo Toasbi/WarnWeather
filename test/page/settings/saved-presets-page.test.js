@@ -1,9 +1,10 @@
 // test/page/settings/saved-presets-page.test.js
 // The presets (page/settings/saved-presets-page.js) on the real generated page, on every watch: the
-// switcher under the watch (its arrows, its dots, Your settings and New preset), the All presets
-// window (its rows and their pictures, Apply, Copy, rename, Delete, Import, Restore and their Undo),
-// the app's presets a list with nothing stored starts with, and what Save then hands the phone. What
-// a preset holds and what Apply and Import make of the settings is
+// switcher under the watch (its arrows, its dots, Your settings and New preset), the list (Apply,
+// rename, Restore and their Undo in the window), the app's presets a list with nothing stored starts
+// with, and what Save then hands the phone. The All presets window's rows, pictures, Copy, Delete
+// and Import are test/page/settings/saved-presets-window.test.js's; which preset is on
+// saved-presets-on.test.js's. What a preset holds and what Apply and Import make of the settings is
 // test/page/settings/saved-presets-look.test.js's; the text and the stored list
 // test/settings/domain/saved-presets.test.js's, the app's presets and Restore's rules
 // test/settings/domain/app-presets.test.js's; the phone's side test/shell/index-presets.test.js's.
@@ -12,15 +13,12 @@ const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
-const { bootGeneratedPage, unescHtml } = require('../../helpers/page-harness.js');
 const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
+const { page, type, switcher, openWindow, rows, namesIn, RESTORE } = require('../../helpers/presets-page.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
 
-// What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
-const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
-// Each status slot's Countdown date (status-line-catalog.js countdownKey).
 const COUNTDOWN_DATES = catalog.everySlotKey().map(catalog.countdownKey);
 
 test('the page loads the presets\' files after the modules they read', () => {
@@ -29,7 +27,8 @@ test('the page loads the presets\' files after the modules they read', () => {
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
     'src/pkjs/config-ui/lib/platform.js',
     'src/pkjs/settings/domain/migrations/precip-colors.js', 'src/pkjs/settings/domain/migrations/saved-presets.js',
-    'src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/page/settings/saved-presets-page.js']
+    'src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/page/settings/saved-presets-on.js',
+    'src/pkjs/page/settings/saved-presets-window.js', 'src/pkjs/page/settings/saved-presets-page.js']
     .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
   // The app's presets stay on the phone, which hands the page those it needs (userData).
   assert.equal(at('src/pkjs/settings/domain/app-presets.js'), -1, 'the app\'s presets\' texts are not on the page');
@@ -59,133 +58,23 @@ test('the page loads the presets\' files after the modules they read', () => {
     'src/pkjs/alerts/domain/status-thresholds.js', 'src/pkjs/settings/domain/migrations/saved-presets.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/saved-presets-look.js'),
       f + ' before saved-presets-look.js'));
-  // The switcher's and the window's: the screens, their names and their pictures' frame.
-  ['src/pkjs/page/settings/saved-presets-look.js',
-    'src/pkjs/layout/domain/view-cycle.js', 'src/pkjs/layout/domain/screens.js', 'src/pkjs/page/layout/screen-frame.js',
-    'src/pkjs/page/layout/screens-page.js']
+  // Which preset is on: what a preset holds.
+  ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
+    'src/pkjs/page/settings/saved-presets-look.js']
+    .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/saved-presets-on.js'), f + ' before saved-presets-on.js'));
+  // The window's: the screens, their names and their pictures' frame.
+  ['src/pkjs/settings/domain/saved-presets.js', 'src/pkjs/layout/domain/view-cycle.js',
+    'src/pkjs/layout/domain/screens.js', 'src/pkjs/page/layout/screen-frame.js', 'src/pkjs/page/layout/screens-page.js']
+    .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/page/settings/saved-presets-window.js'),
+      f + ' before saved-presets-window.js'));
+  // The switcher's: what a preset holds, which is on, the window, and the screens' page.
+  ['src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/page/settings/saved-presets-on.js',
+    'src/pkjs/page/settings/saved-presets-window.js', 'src/pkjs/page/layout/screens-page.js']
     .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/page/settings/saved-presets-page.js'),
       f + ' before saved-presets-page.js'));
 });
 
 // ── The presets on the real page ──────────────────────────────────────────
-
-const SAVED = [
-  { name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev', values: { layoutPreset: 'custom',
-    viewCount: '2', viewBody1: 'radar', radarColor: 'white', statusTopLeft: 'uv' } },
-  { name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev', values: { theme: 'light', timeFont: 'bitham' } }
-];
-
-/** The tests whose timers page() put on a clock of their own: once a test. */
-const MOCKED = new WeakSet();
-
-/**
- * The real page, on emery unless asked, on a dev build, with the presets the phone handed over. Its
- * timers run on the test's clock, so the Undo toast's 8 s never hold the test, and the window's
- * pictures after its first rows wait for fill(); Save moves the clock past the page's own wait.
- * @param {Object} t The test. @param {Object} [opts] {cfg, userData (presets: the stored list, null
- *   for none), env, platform, apps: the app's presets (none unless given), beforeBoot}.
- * @returns {Object} The harness, with `html()` (#scroll's markup), `win()` (the window's) and
- *   `fill()` (the clock moved on until every picture of the window is drawn).
- */
-function page(t, opts) {
-  opts = opts || {};
-  if (!MOCKED.has(t)) {
-    t.mock.timers.enable({ apis: ['setTimeout'] });
-    MOCKED.add(t);
-  }
-  // The presets as the phone hands them over (saved-presets-store.js forPage): the stored list
-  // cleaned, or with none stored the app's presets; and the app's presets for Restore.
-  const given = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
-  const userData = Object.assign({}, given, handOver(opts.apps || [], given.presets));
-  const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
-    { env: Object.assign({}, PHONE, opts.env || {}), userData: userData, beforeBoot: opts.beforeBoot });
-  const save = h.save;
-  h.save = () => {
-    const saved = save();
-    t.mock.timers.tick(350);
-    return saved;
-  };
-  h.html = () => h.scroll.innerHTML;
-  h.win = () => h.modal.innerHTML;
-  h.fill = () => { for (let i = 0; i < 2 * presets.MAX_PRESETS; i += 1) { t.mock.timers.tick(16); } };
-  landPictures(h.modal);
-  return h;
-}
-
-/**
- * Let the pictures the window draws after it opened land in its markup, as the page puts them in
- * their row's place (saved-presets-page.js fillLater): #modal answers a row's pictures, while its
- * markup holds them, with an element whose innerHTML is theirs.
- * @param {Object} modal The harness's #modal.
- * @returns {void}
- */
-function landPictures(modal) {
-  const own = modal.querySelector;
-  modal.querySelector = (sel) => {
-    const tag = /^\[data-pr-pics="([^"]+)"\]$/.exec(sel);
-    if (!tag) { return own.call(modal, sel); }
-    const at = modal.innerHTML.indexOf('data-pr-pics="' + tag[1] + '"');
-    if (at === -1) { return null; }
-    return {
-      set innerHTML(v) {
-        const html = modal.innerHTML;
-        const from = html.indexOf('>', at) + 1;
-        modal.innerHTML = html.slice(0, from) + v + html.slice(html.indexOf('</div>', from));
-      }
-    };
-  };
-}
-
-/** @param {Object} h The harness. @param {string} field data-preset-field. @param {string} value What's typed. */
-function type(h, field, value) {
-  h.docDispatch('input', { target: { getAttribute: (n) => (n === 'data-preset-field' ? field : null), value: value } });
-}
-
-/**
- * The switcher as it shows: the name, the line under it ('' for none), its dots in order ('◇' Your
- * settings, '○' a preset; '◆' and '●' where it is), and what a screen reader was told last.
- * @param {Object} h The harness.
- * @returns {{name: string, sub: string, dots: string, said: string}}
- */
-function switcher(h) {
-  const html = h.html();
-  const name = /<div class="prs-name">([^<]*)<\/div>/.exec(html);
-  const sub = /<div class="prs-sub">([^<]*)<\/div>/.exec(html);
-  const dots = Array.from(html.matchAll(/<span class="prs-dot( yours)?( on)?"><\/span>/g),
-    (m) => (m[1] ? (m[2] ? '◆' : '◇') : (m[2] ? '●' : '○'))).join('');
-  return { name: name ? unescHtml(name[1]) : null, sub: sub ? unescHtml(sub[1]) : '', dots: dots,
-    said: h.window.document.getElementById('pr-live').textContent };
-}
-
-/** @param {Object} h The harness. Opens the All presets window, as its button does. */
-function openWindow(h) {
-  assert.ok(h.html().indexOf('data-action="presetsAll"') !== -1, 'All presets is on the page');
-  h.tapAction('presetsAll');
-  assert.ok(h.win().indexOf('id="esheet-ttl-presetsAll"') !== -1, 'the window is open');
-}
-
-/**
- * The window's rows, in its order: each one's name (null while renamed), whether it is marked On,
- * the line under its pictures, its pictures' captions, and whether it offers Apply.
- * @param {Object} h The harness.
- * @returns {Array<{name: ?string, on: boolean, line: string, caps: string[], apply: boolean}>}
- */
-function rows(h) {
-  return h.win().split('role="listitem"').slice(1).map((r) => {
-    const name = /<div class="pr-head"><span class="ui-n">([^<]*)<\/span>(<span class="pr-on">On<\/span>)?/.exec(r);
-    const line = /<div class="ui-d pr-line">([^<]*)<\/div>/.exec(r);
-    return { name: name ? unescHtml(name[1]) : null, on: Boolean(name && name[2]), line: line ? unescHtml(line[1]) : '',
-      caps: Array.from(r.matchAll(/<span class="pr-cap">([^<]*)<\/span>/g), (m) => m[1]),
-      apply: r.indexOf('aria-label="Apply ') !== -1 };
-  });
-}
-
-/** @param {Object} h The harness. @returns {string[]} The window's rows' names, in its order. */
-const namesIn = (h) => rows(h).map((r) => r.name);
-
-/** The Restore link in the window's header, as the engine draws a dialog's labelAction. */
-const RESTORE = '<button type="button" class="lbl-act" data-action="presetRestore" data-action-arg="" '
-  + 'aria-label="Restore deleted presets">Restore</button>';
 
 test('the switcher is the first card under the watch on every build and every watch, and its arrows apply there',
   async (t) => {
@@ -242,19 +131,6 @@ test('with one stop the arrows have nowhere to go', (t) => {
   assert.deepEqual(switcher(h), { name: 'Your settings', sub: 'Not saved as a preset', dots: '◆', said: '' });
   assert.match(h.html(), /data-action="presetPrev" aria-label="Previous preset" disabled/);
   assert.match(h.html(), /data-action="presetNext" aria-label="Next preset" disabled/);
-});
-
-test('the presets put their styles in the document\'s head once, as every page module does (ui.js style)', (t) => {
-  const added = [];
-  const h = page(t, { beforeBoot: (w) => {
-    const own = w.document.getElementById;
-    w.document.head = { appendChild: (el) => { added.push(el); } };
-    w.document.getElementById = (id) => (id === 'pr-style' ? added.find((el) => el.id === id) || null : own(id));
-  } });
-  h.tapAction('presetNext');
-  openWindow(h);
-  assert.deepEqual(added.map((el) => el.id), ['pr-style'], 'the switcher\'s and the window\'s, once');
-  assert.match(added[0].textContent, /^\.prs\{/);
 });
 
 test('Your settings stay a stop once an arrow leaves them, and the next look left that is no preset takes their place', (t) => {
@@ -401,54 +277,6 @@ test('a graph stored before Grid lines joined it keeps them as it draws them in 
   assert.equal(switcher(again).name, 'Preset 2', 'on');
 });
 
-test('a preset of a new install\'s look reads on as a new install opens, on every watch', (t) => {
-  // What the page's load leaves (the Daily summaries' Bold values on the Pebble Time 2, the
-  // Classic's modes) is what an Apply of it leaves too.
-  for (const watch of ['aplite', 'basalt', 'chalk', 'diorite', 'flint', 'emery']) {
-    const h = page(t, { platform: watch, userData: { presets: [{ name: 'Fresh', watch: watch, values: {} }] } });
-    assert.deepEqual(switcher(h), { name: 'Fresh', sub: '', dots: '●', said: '' }, watch);
-  }
-});
-
-test('on every watch the page\'s heals write only the keys they name, and run as it opens', (t) => {
-  // The on check leaves what they name to the settle (saved-presets-page.js settles).
-  for (const watch of ['aplite', 'basalt', 'chalk', 'diorite', 'flint', 'emery']) {
-    const h = page(t, { platform: watch, userData: { presets: [] } });
-    const hooks = h.window.PConf.hooks;
-    // Settings stored before the heals' rules: colours left to the theme, a list out of its order, the
-    // modes the Classic doesn't draw, a graph stored before Grid lines were a graph's, its keys turned,
-    // and no Daily summary's own Bold values.
-    const stale = Object.assign({}, h.S, { theme: 'light', threshAqiWarnColor: '#FFFFFF', threshStepsWarnColor: '',
-      statusTopOnDemandLeftItems: 'snooze,bt,bt', radarMode: 'graph', healthMode: 'all',
-      graphStyles: JSON.stringify({ styles: [null, { thirdLine: 'cloud', secondaryLine: 'temp' }], names: ['', 'Old'] }) });
-    delete stale.viewDailyBold0;
-    const healed = Object.assign({}, stale);
-    hooks.runHeal(healed, h.ctx.ENV);
-    const moved = Object.keys(healed).filter((k) => healed[k] !== stale[k]);
-    assert.ok(moved.length >= (watch === 'emery' ? 5 : 3), watch + ': premise, the heals moved ' + moved.join(', '));
-    moved.forEach((k) => assert.ok(hooks.healKeys().indexOf(k) !== -1, watch + ': ' + k + ' is named'));
-    const again = Object.assign({}, healed);
-    hooks.runHeal(again, h.ctx.ENV);
-    assert.deepEqual(again, healed, watch + ': idempotent');
-    // As the page opens: the stored settings come back healed.
-    const opened = page(t, { platform: watch, userData: { presets: [] }, cfg: h.window.PConf.engine.serialize(h.ctx.schema,
-      stale, h.ctx.ENV) });
-    ['threshAqiWarnColor', 'statusTopOnDemandLeftItems', 'graphStyles', 'radarMode']
-      .forEach((k) => assert.deepEqual(opened.S[k], healed[k], watch + ': ' + k + ' healed as the page opens'));
-  }
-});
-
-test('a heal a page module adds leaves what it names to the settle: a preset of the look it heals reads on', (t) => {
-  // A rule the page doesn't have, registered as a page module registers its heal: Roboto is stored as Bitham.
-  const heal = (w) => {
-    w.PConf.hooks.onHeal(['timeFont'], (S) => { if (S.timeFont === 'roboto') { S.timeFont = 'bitham'; } });
-  };
-  const h = page(t, { beforeBoot: heal, userData: { presets: [{ name: 'Fresh', watch: 'emery', values: {} }] } });
-  assert.equal(h.S.timeFont, 'bitham', 'premise: healed as the page opens, off its default');
-  assert.deepEqual(switcher(h), { name: 'Fresh', sub: '', dots: '●', said: '' },
-    'Apply puts the default back, which the heal moves as the page holds it: it is on');
-});
-
 test('New preset says in its place when the list is full, or has no room for the look', (t) => {
   const ten = [];
   for (let i = 0; i < presets.MAX_PRESETS; i += 1) { ten.push({ name: 'P' + i, watch: 'emery', values: {} }); }
@@ -480,148 +308,6 @@ test('New preset says in its place when the list is full, or has no room for the
   assert.ok(h.win().indexOf('0 of 10 presets') !== -1, 'room again: New preset is back');
   assert.ok(h.win().indexOf('data-action="presetSave"') !== -1);
   assert.equal(h.html().indexOf('no room to save'), -1, 'in the switcher too');
-});
-
-test('the window lists the preset on first, marked On, then the rest in the list\'s order', (t) => {
-  const h = page(t, { cfg: { provider: 'dwd', theme: 'light', timeFont: 'bitham' } });
-  openWindow(h);
-  assert.ok(h.win().indexOf('A preset saves how the watch looks: its screens, graphs, status bars, and colors. '
-    + 'It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.') !== -1);
-  assert.deepEqual(rows(h).map((r) => [r.name, r.on, r.line]),
-    [['Daylight', true, 'Pebble Time'], ['Rain focus', false, 'Pebble Time 2 · 2 screens']],
-    'a preset of a built-in layout: the watch alone');
-  assert.ok(h.win().indexOf('2 of 10 presets') !== -1);
-  assert.ok(h.win().indexOf('aria-label="Apply Rain focus"') !== -1 && h.win().indexOf('aria-label="Copy Daylight"') !== -1);
-  h.tapAction('presetApply', 0, 'modal');
-  assert.equal(h.win().indexOf('presetsAll'), -1, 'Apply closes the window');
-  assert.deepEqual(switcher(h), { name: 'Rain focus', sub: '', dots: '●○', said: 'Rain focus, preset 1 of 2' },
-    'on the page, and no Your settings: the look it left was a preset');
-  openWindow(h);
-  assert.deepEqual(namesIn(h), ['Rain focus', 'Daylight'], 'the one on now first');
-  const more = page(t, { userData: { presets: [{ name: 'Flicks', watch: 'emery', values: { theme: 'light' } },
-    { name: 'Classic', watch: 'aplite', values: { layoutPreset: 'custom' } }, { name: 'Anywhere', watch: '', values: { timeFont: 'bitham' } }] } });
-  openWindow(more);
-  assert.deepEqual(rows(more).map((r) => [r.name, r.line, r.apply]),
-    [['Your settings', 'Not saved as a preset', false], ['Flicks', 'Pebble Time 2', true],
-      ['Classic', 'Pebble Classic', true], ['Anywhere', '', true]],
-    'none on: Your settings first; a built-in layout\'s flicks follow other settings, the Classic\'s are its layout\'s');
-  assert.ok(more.win().indexOf('data-action="presetSave" data-action-arg="yours"') !== -1,
-    'Your settings offer New preset, and nothing else');
-});
-
-test('a tap on a row\'s pictures applies it too; the window\'s × keeps what was changed in it, and it has no Done', (t) => {
-  const h = page(t);
-  openWindow(h);
-  assert.match(h.win(), /<div class="pr-pics" data-action="presetApply" data-action-arg="1" data-pr-pics="pr\d+" aria-hidden="true">/,
-    'Daylight\'s pictures apply it (Apply says the same to a screen reader)');
-  assert.ok(h.win().indexOf('<button type="button" class="dlg-x" data-dlg-back aria-label="Close">&#215;</button>') !== -1);
-  assert.equal(h.win().indexOf('data-dlg-done'), -1, 'no Done');
-  assert.equal(h.win().indexOf('data-dlg-close'), -1, 'no × that puts the settings back');
-  h.tapAction('presetRename', 1, 'modal');
-  type(h, 'name', 'Bright');
-  h.tapAction('presetNameOk', null, 'modal');
-  h.backDialog();
-  assert.equal(h.win().indexOf('presetsAll'), -1, '× closes the window');
-  openWindow(h);
-  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus', 'Bright'], 'the rename kept');
-});
-
-test('a Delete\'s Undo goes with the window', (t) => {
-  const h = page(t);
-  openWindow(h);
-  h.tapAction('presetDelete', 1, 'modal');
-  assert.ok(h.win().indexOf('data-action="presetUndo"') !== -1, 'the Undo');
-  h.backDialog();
-  openWindow(h);
-  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus']);
-  assert.equal(h.win().indexOf('data-action="presetUndo"'), -1, 'no Undo of a Delete from before');
-});
-
-test('a preset of the page\'s own look reads on, five graphs and all, in whatever order their text holds them', (t) => {
-  const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
-  const { stored, schema, env } = heavySettings();
-  const list = [look.makePreset(schema, stored, env, 'Heavy', '3.7.0')];
-  const h = page(t, { cfg: stored, userData: { presets: list } });
-  assert.deepEqual(switcher(h), { name: 'Heavy', sub: '', dots: '●', said: '' });
-  // The graphs as settings stored before may hold them: the same, each object's keys the other way round.
-  const turned = (v) => (Array.isArray(v) ? v.map(turned) : v && typeof v === 'object'
-    ? Object.keys(v).reverse().reduce((o, k) => { o[k] = turned(v[k]); return o; }, {}) : v);
-  const older = Object.assign({}, stored, { graphStyles: JSON.stringify(turned(JSON.parse(stored.graphStyles))) });
-  assert.notEqual(older.graphStyles, stored.graphStyles, 'premise: another text');
-  assert.equal(switcher(page(t, { cfg: older, userData: { presets: list } })).name, 'Heavy');
-});
-
-test('the window draws each row\'s screens as the editor does, named by their place: the first rows at once, a row a frame after', (t) => {
-  const h = page(t, { userData: { presets: null }, apps: [TEST_APP_PRESET,
-    { id: 'test-calm', text: presets.toText({ name: 'Calm test', watch: 'basalt', values: { theme: 'light' } }) },
-    { id: 'test-three', text: presets.toText({ name: 'Three', watch: 'emery', values: { layoutPreset: 'custom',
-      viewCount: '3', viewBody1: 'radar', viewBody2: 'forecast' } }) }] });
-  openWindow(h);
-  const blank = ['&#160;'];
-  assert.deepEqual(rows(h).map((r) => [r.name, r.caps]),
-    [['Your settings', ['Default']], ['Rain test', ['Default', 'Flick 1']], ['Calm test', blank], ['Three', blank]],
-    'the rows after the first two hold a place for theirs');
-  h.fill();
-  assert.deepEqual(rows(h).map((r) => [r.name, r.caps]),
-    [['Your settings', ['Default']], ['Rain test', ['Default', 'Flick 1']], ['Calm test', ['Default']],
-      ['Three', ['Default', 'Flick 1', 'Flick 2']]], 'up to 3 a row');
-  h.backDialog();
-  openWindow(h);
-  assert.equal(h.win().indexOf('&#160;</span>'), -1, 'open again: every picture at once');
-  assert.equal((h.win().match(/class="pr-pic"/g) || []).length, 7);
-  // The Classic draws the screens its watch runs, as the watch above does.
-  const classic = page(t, { platform: 'aplite', userData: { presets: null }, apps: [TEST_APP_PRESET] });
-  openWindow(classic);
-  classic.fill();
-  assert.deepEqual(rows(classic).map((r) => [r.name, r.caps.length]), [['Your settings', 1], ['Rain test', 1]]);
-});
-
-test('the window\'s first render, on the heaviest list of presets there can be', (t) => {
-  // 10 presets of the heavy look (test/helpers/heavy-look.js): three screens of their own and five
-  // graphs each, every one a preset of its own.
-  const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
-  const { stored, schema, env } = heavySettings();
-  const list = [];
-  for (let i = 0; i < presets.MAX_PRESETS; i += 1) {
-    list.push(look.makePreset(schema, Object.assign({}, stored, { radarNoRainText: 'Dry ' + i,
-      theme: i % 2 ? 'dark' : 'light' }), env, 'Heavy ' + i, '3.7.0'));
-  }
-  assert.ok(presets.usedRoom(list) <= presets.ROOM, 'premise: the list keeps them all');
-  const h = page(t, { cfg: stored, userData: { presets: list } });
-  const ms = (fn) => { const t0 = process.hrtime.bigint(); fn(); return Number(process.hrtime.bigint() - t0) / 1e6; };
-  const first = ms(() => openWindow(h));
-  assert.equal(rows(h).length, presets.MAX_PRESETS + 1, 'Your settings and every preset');
-  const rest = ms(() => h.fill());
-  assert.equal((h.win().match(/<span class="pr-cap">Flick 2<\/span>/g) || []).length, presets.MAX_PRESETS + 1,
-    'three screens a row');
-  h.backDialog();
-  const again = ms(() => openWindow(h));
-  h.backDialog();
-  const arrow = ms(() => h.tapAction('presetNext'));
-  t.diagnostic('the window opens in ' + first.toFixed(1) + ' ms (its first 2 rows drawn), the other '
-    + (presets.MAX_PRESETS - 1) + ' rows draw in ' + rest.toFixed(1) + ' ms, a frame apart; it opens again in '
-    + again.toFixed(1) + ' ms; an arrow takes ' + arrow.toFixed(1) + ' ms');
-  // Generous bounds, for a slow runner: what Node takes here is a tenth of them.
-  assert.ok(first < 1000, 'opens in ' + first + ' ms');
-  assert.ok(again < first, 'the pictures kept');
-});
-
-test('the window draws a preset from the Apply its on check worked out, and the switcher sizes a list once', (t) => {
-  const h = page(t);
-  const applies = t.mock.method(h.window.SavedPresetsLook, 'applyPlan');
-  const sized = t.mock.method(h.window.SavedPresets, 'usedRoom');
-  openWindow(h);
-  h.fill();
-  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus', 'Daylight'], 'premise: no preset on');
-  assert.equal(applies.mock.callCount(), 0, 'the on check worked out both as the page opened');
-  h.backDialog();
-  h.tapAction('presetNext');
-  h.tapAction('presetNext');
-  assert.equal(sized.mock.callCount(), 0, 'a look of its own each, beside the same list');
-  h.tapAction('presetSave', 'switcher');
-  h.tapAction('presetNameOk');
-  assert.equal(switcher(h).name, 'Preset 3', 'premise: saved');
-  assert.equal(sized.mock.callCount(), 1, 'the list with the new preset, once');
 });
 
 test('a list with nothing stored starts with the app\'s presets; a stored list, even an empty one, doesn\'t', async (t) => {
@@ -868,66 +554,6 @@ test('Revert puts back the look the arrows changed, and the arrows come back to 
   h.tapAction('presetNext');
   h.tapAction('presetPrev');
   assert.deepEqual(h.stored(), opened, 'and back to them');
-});
-
-test('Copy hands the preset\'s text to the clipboard and shows it in a box to select', (t) => {
-  const h = page(t);
-  const copied = [];
-  h.window.PConf.copyText = (text) => { copied.push(text); };
-  openWindow(h);
-  h.tapAction('presetCopy', 1, 'modal');
-  assert.deepEqual(copied, [presets.toText(SAVED[1])]);
-  const html = h.win();
-  assert.ok(html.indexOf('<textarea class="pr-box" readonly') !== -1);
-  assert.ok(html.indexOf('WarnWeather preset, format 1, v3.6.0 dev, watch basalt') !== -1);
-  assert.ok(html.indexOf('The preset is copied. To share it, paste it where you want it.') !== -1);
-  h.tapAction('presetCopyClose', null, 'modal');
-  assert.equal(h.win().indexOf('readonly'), -1);
-});
-
-test('Delete takes a preset off the list, with an Undo where its row was', async (t) => {
-  const h = page(t, { cfg: { provider: 'dwd', theme: 'light', timeFont: 'bitham' } });
-  openWindow(h);
-  assert.deepEqual(namesIn(h), ['Daylight', 'Rain focus']);
-  h.tapAction('presetDelete', 1, 'modal');
-  assert.deepEqual(namesIn(h), ['Your settings', 'Rain focus'], 'Daylight was on: the look is no preset now');
-  assert.ok(h.win().indexOf('Daylight deleted.') < h.win().indexOf('role="listitem"'), 'its Undo in its row\'s place');
-  assert.equal(switcher(h).name, 'Your settings');
-  h.tapAction('presetUndo', null, 'modal');
-  assert.deepEqual(namesIn(h), ['Daylight', 'Rain focus']);
-  h.tapAction('presetDelete', 0, 'modal');
-  assert.ok(h.win().indexOf('Rain focus deleted.') > h.win().indexOf('>Daylight<'), 'under the row above it');
-  const blob = await h.save();
-  assert.deepEqual(blob.presets.map((p) => p.name), ['Daylight']);
-});
-
-test('Import adds a pasted preset, and says why it can\'t where it can\'t', async (t) => {
-  const h = page(t);
-  openWindow(h);
-  h.tapAction('presetImport', null, 'modal');
-  assert.ok(h.win().indexOf('Paste the text of a preset that you copied, and then tap Add.') !== -1);
-  type(h, 'text', 'WarnWeather preset, format 1\n{"name": "Broken"');
-  h.tapAction('presetImportAdd', null, 'modal');
-  assert.match(h.win(), /WarnWeather couldn(&#39;|')t read this preset\. Copy the whole text of the preset, including its first line, and paste it again\./);
-  type(h, 'text', '{"format": 2, "values": {}}');
-  h.tapAction('presetImportAdd', null, 'modal');
-  assert.match(h.win(), /This preset is from a newer version of WarnWeather/);
-  type(h, 'text', 'From a friend:\n' + presets.toText({ name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev',
-    values: { theme: 'light', owmApiKey: 'THEIR_KEY', location: '48.1,11.5', provider: 'owm' } }));
-  h.tapAction('presetImportAdd', null, 'modal');
-  assert.ok(h.win().indexOf('3 of 10 presets') !== -1, 'the box closes, the count grows');
-  const blob = await h.save();
-  assert.deepEqual(blob.presets.map((p) => p.name), ['Rain focus', 'Daylight', 'Daylight 2'], 'a name no other has');
-  assert.deepEqual(blob.presets[2].values, { theme: 'light' }, 'only the look, nothing private');
-});
-
-test('an error the page has no words for fails loudly, not as a box that says nothing', (t) => {
-  const h = page(t);
-  h.window.SavedPresetsLook.fromText = () => ({ preset: null, error: 'bogus' });
-  openWindow(h);
-  h.tapAction('presetImport', null, 'modal');
-  type(h, 'text', 'WarnWeather preset, format 1\n{"format": 1, "values": {}}');
-  assert.throws(() => h.tapAction('presetImportAdd', null, 'modal'), /no words for the error bogus/);
 });
 
 test('a hostile name the phone hands over is escaped in the switcher and the window', (t) => {

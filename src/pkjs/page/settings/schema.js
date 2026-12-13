@@ -1748,7 +1748,7 @@ module.exports = {
                 sticky: false
             }]
         }, {
-            // All presets (saved-presets-page.js, block presetsWindow): every preset in a column,
+            // All presets (saved-presets-window.js, block presetsWindow): every preset in a column,
             // the one on first, each with the screens it makes, Apply, Copy, a pencil and a ×;
             // New preset and Import preset at the top. Its × keeps what it changed (closeKeeps):
             // the window has no Done, and Apply closes it.

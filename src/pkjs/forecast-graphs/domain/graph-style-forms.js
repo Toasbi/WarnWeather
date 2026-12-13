@@ -9,7 +9,7 @@
 //  - healed (healItem): the full form with each value a graph lacks at the first graph's, as
 //    settingsFor reads it, written as graph-styles.js stringify writes the item: the one form a
 //    visit holds it in (a heal, page/forecast-graphs/graph-styles-page.js), so two settings whose
-//    graphs draw alike hold one text (the presets' on check, page/settings/saved-presets-page.js).
+//    graphs draw alike hold one text (the presets' on check, page/settings/saved-presets-on.js).
 // Each reads the item as JSON parsed it, and copies it without a key '__proto__' (mapStyles).
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script> in
@@ -116,7 +116,7 @@
      * graph-styles-page.js): fullItem's, each governed key a style lacks at the first style's value,
      * as graph-styles.js settingsFor reads it (a style stored before the key joined GOVERNED draws as
      * it did), and the item as graph-styles.js stringify writes it. Two settings whose graphs draw
-     * alike then hold one text (the presets' on check, page/settings/saved-presets-page.js).
+     * alike then hold one text (the presets' on check, page/settings/saved-presets-on.js).
      * @param {Object} S Settings (changed in place: graphStyles, where its text differs).
      * @returns {void}
      */

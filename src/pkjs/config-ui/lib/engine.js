@@ -233,7 +233,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // visit (a colour left to the theme, an On demand list out of order). Pure and idempotent: it
     // reads S and env, and writes only the keys it names. The engine runs the heals as the page
     // opens, before the onLoad hooks (heal), and the presets run them on the settings an Apply
-    // would leave (page/settings/saved-presets-page.js), so a preset of the page's look is on.
+    // would leave (page/settings/saved-presets-on.js), so a preset of the page's look is on.
     onHeal: function (keys, fn) { healFns.push({ keys: keys.slice(), fn: fn }); },
     onSubmit: function (fn) { submitFns.push(fn); },
     // onReady runs at the end of boot() (after the first render) with a rich ctx that
