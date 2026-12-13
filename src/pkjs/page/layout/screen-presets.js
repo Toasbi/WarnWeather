@@ -117,9 +117,6 @@
     // What a Rain radar card sets for every screen (setsOf): the radar's bars from the top (the
     // owner's, 11 Dec: "The rain radar bars should be drawn top to bottom"; draw-from.js radarBarFrom).
     var RADAR_FROM_TOP = { radarBarFrom: 'top' };
-    // What a screen of the forecast graph is called at a length (a card's screen; setup's second
-    // forecast screen: wizard-screens.js forecastName).
-    var SCREEN_NAMES = { '24': '24 h forecast', '72': '3-day forecast', '120': '5-day forecast' };
     // In the order Add a screen lists them, but for a layout's cards, which go around the others of
     // their group by their calendar (cards, CARD_RANK). `graph` is the graph the screen shows (screens.js
     // kinds; none on Blank); `upper` the one above the clock on a screen of two graphs, `under` the
@@ -131,62 +128,61 @@
     // `cardCals` (one card each, named after it too: Health's and Rain radar's). `strip: false` leaves out the Watch
     // bar (A SCREEN'S ROWS). A card with a `look` brings its own graph (CARD GRAPHS) at `len`, with
     // `over` and `display`, named `sub`, or after its template and its `note`, under its name
-    // (cardSub); the others pick the graph next (rolls). `screen` is the name the screen takes
-    // (screens-page.js screenName); `sets` what the card sets for every screen (setsOf).
+    // (cardSub); the others pick the graph next (rolls). `sets` is what the card sets for every
+    // screen (setsOf).
     var KINDS = [
         { id: 'blank', name: 'Blank', graph: '', needs: [], group: 'start' },
         { id: 'forecast', name: 'Forecast', graph: 'fc', needs: [], group: 'day', layouts: true },
         { id: 'dayTop', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '5', needs: ['graphStyles'],
-            group: 'day', look: 'clean', len: '24', display: GRID, screen: SCREEN_NAMES['24'] },
+            group: 'day', look: 'clean', len: '24', display: GRID },
         { id: 'days3Under', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3', needs: OWN_GRAPH,
-            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW },
         { id: 'days3UnderStripes', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
-            needs: OWN_GRAPH, group: 'days3', look: 'stripes', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+            needs: OWN_GRAPH, group: 'days3', look: 'stripes', len: '72', display: GRID_HIGH_LOW },
         { id: 'days3UnderStripesBottom', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
             needs: OWN_GRAPH, group: 'days3', look: 'stripes', over: BARS_FROM_BOTTOM, note: 'bars from the bottom', len: '72',
-            display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+            display: GRID_HIGH_LOW },
         { id: 'days3UnderNoWeekdays', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
             summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days3', look: 'clean', note: 'no weekdays', len: '72',
-            display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+            display: GRID_HIGH_LOW },
         { id: 'days3UnderNoBold', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
             summary: NO_BOLD, needs: OWN_GRAPH, group: 'days3', look: 'clean', note: 'no bold values', len: '72',
-            display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+            display: GRID_HIGH_LOW },
         { id: 'days3Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '3', needs: OWN_GRAPH,
-            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW },
         { id: 'days3Cal', name: '3-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days3', layouts: true,
-            cals: ['2', '3'], look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
+            cals: ['2', '3'], look: 'clean', len: '72', display: GRID_HIGH_LOW },
         { id: 'days5Over', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
-            group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+            group: 'days5', look: 'clean', len: '120', display: GRID },
         { id: 'days5OverStripes', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
             summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days5', look: 'stripes', note: 'no weekdays', len: '120',
-            display: GRID, screen: SCREEN_NAMES['120'] },
+            display: GRID },
         { id: 'days5OverStripesBottom', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
             needs: OWN_GRAPH, group: 'days5', look: 'stripes', over: BARS_FROM_BOTTOM, note: 'bars from the bottom', len: '120',
-            display: GRID, screen: SCREEN_NAMES['120'] },
+            display: GRID },
         { id: 'days5OverRain', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
-            group: 'days5', look: 'stripes', over: NO_CLOUDS, sub: 'Stripes without clouds', len: '120', display: GRID,
-            screen: SCREEN_NAMES['120'] },
+            group: 'days5', look: 'stripes', over: NO_CLOUDS, sub: 'Stripes without clouds', len: '120', display: GRID },
         { id: 'days5OverNoWeekdays', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
             summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days5', look: 'clean', note: 'no weekdays', len: '120',
-            display: GRID, screen: SCREEN_NAMES['120'] },
+            display: GRID },
         { id: 'days5Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '5', needs: OWN_GRAPH,
-            group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+            group: 'days5', look: 'clean', len: '120', display: GRID },
         { id: 'days5Cal', name: '5-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days5', layouts: true,
-            cals: ['2', '3'], look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+            cals: ['2', '3'], look: 'clean', len: '120', display: GRID },
         // The Rain radar row as the Health one (the owner's, 11 Dec: "i want a compact calendar rain
         // radar version similar to the health and calendar as well"): the radar alone on the compact
         // calendar, then on none, then above the clock, then under it.
         { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar', cardCals: ['2', ''],
             sets: RADAR_FROM_TOP },
         { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', upper: 'radar', strip: false, needs: ['radar'], group: 'radar',
-            screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
+            sets: RADAR_FROM_TOP },
         { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', under: 'radar', needs: ['radar'], group: 'radar',
-            screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
+            sets: RADAR_FROM_TOP },
         { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health', cardCals: ['2', ''] },
         { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', upper: 'health', strip: false, upperBar: true,
-            needs: ['health'], group: 'health', screen: 'Health + forecast' },
+            needs: ['health'], group: 'health' },
         { id: 'healthUnder', name: 'Health graph under the clock', graph: 'fc', under: 'health', needs: ['health'],
-            group: 'health', screen: 'Health + forecast' }
+            group: 'health' }
     ];
     // Add a screen's headings, in order, each over the cards of its group: Blank under none, then
     // the graphs' (THE GROUPS).
@@ -618,7 +614,6 @@
         DENSE: DENSE,
         BLANK: BLANK,
         NEAR: NEAR,
-        SCREEN_NAMES: SCREEN_NAMES,
         drawable: drawable,
         offered: offered,
         byId: byId,

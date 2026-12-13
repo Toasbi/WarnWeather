@@ -58,7 +58,7 @@ test('the page loads the presets\' files after the modules they read', () => {
 
 const SAVED = [
   { name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev', values: { layoutPreset: 'custom',
-    viewCount: '2', viewName1: 'Rain', viewBody1: 'radar', radarColor: 'white', statusTopLeft: 'uv' } },
+    viewCount: '2', viewBody1: 'radar', radarColor: 'white', statusTopLeft: 'uv' } },
   { name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev', values: { theme: 'light', timeFont: 'bitham' } }
 ];
 
@@ -166,7 +166,7 @@ test('Restore puts back a deleted preset of the app\'s, at its place, with an Un
   h.tapAction('presetRestore');
   const blob = await h.save();
   assert.deepEqual(blob.presets.map((p) => [p.id, p.name]), [['test-rain', 'Rain test'], ['', 'Preset 2']]);
-  assert.equal(blob.presets[0].values.viewName1, 'Rain', 'whole');
+  assert.equal(blob.presets[0].values.viewLower0, 'radar', 'whole');
 });
 
 test('a renamed preset of the app\'s still counts: Restore adds nothing', async (t) => {
@@ -278,7 +278,7 @@ test('a Save that didn\'t touch the list hands the phone none, so the stored lis
 test('Apply puts a preset\'s look on the page until Save, with an Undo; nothing else changes', async (t) => {
   const h = page(t, { cfg: { provider: 'dwd', location: '52.52,13.40', owmApiKey: 'OWM_SECRET', theme: 'light' } });
   h.tapAction('presetApply', 0);
-  assert.equal(h.S.viewName1, 'Rain');
+  assert.equal(h.S.viewBody1, 'radar');
   assert.equal(h.S.radarColor, 'white');
   assert.equal(h.S.theme, 'dark', 'the theme the preset left out is back at its default');
   assert.equal(h.S.provider, 'dwd');
@@ -286,7 +286,7 @@ test('Apply puts a preset\'s look on the page until Save, with an Undo; nothing 
   assert.ok(h.html().indexOf('Applied Rain focus. To keep it, tap Save.') !== -1);
   h.tapAction('presetUndo');
   assert.equal(h.S.theme, 'light', 'Undo puts the page back');
-  assert.notEqual(h.S.viewName1, 'Rain');
+  assert.notEqual(h.S.viewBody1, 'radar');
   h.tapAction('presetApply', 1);
   const blob = await h.save();
   assert.equal(blob.theme, 'light');

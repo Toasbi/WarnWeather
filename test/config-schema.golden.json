@@ -410,11 +410,6 @@
               },
               {
                 "type": "hidden",
-                "messageKey": "viewName0",
-                "defaultValue": ""
-              },
-              {
-                "type": "hidden",
                 "messageKey": "viewStripOff0",
                 "defaultValue": false
               },
@@ -508,11 +503,6 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyStack1"
-              },
-              {
-                "type": "hidden",
-                "messageKey": "viewName1",
-                "defaultValue": ""
               },
               {
                 "type": "hidden",
@@ -614,11 +604,6 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyStack2"
-              },
-              {
-                "type": "hidden",
-                "messageKey": "viewName2",
-                "defaultValue": ""
               },
               {
                 "type": "hidden",

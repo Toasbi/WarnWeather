@@ -474,7 +474,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * The second forecast screen (added in this run) as the forecast step's (secondScreen): the
-     * same graph with the same display, at the other length, the screen named for it. The two draw one graph, so a look,
+     * same graph with the same display, at the other length. The two draw one graph, so a look,
      * a theme or a colour picked shows on both; a length picked for the Default turns the second to
      * the other one, and a calendar picked for it moves the second's along.
      * @returns {void}
@@ -487,7 +487,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (JSON.stringify(M.compileKeys(next, i)) !== JSON.stringify(M.compileKeys(list[i], i))) {
             SP.writeScreen(S, i, next, run.env);
         }
-        S['viewName' + i] = SCREENS.forecastName(secondLength());
     }
     /**
      * The second forecast screen's Forecast length: the other one than the forecast step's screen
@@ -589,7 +588,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             svg: i >= 0 ? screenPic(run.ctx.S, i, 'wf' + i + '-', at.cycle).svg
                 : FORECAST.previewSvg(run.ctx.S, run.env, run.ctx.USERDATA),
             label: 'Forecast preview: ' + forecastLabel()
-                + (i >= 0 ? ', on the ' + SCREENS.nameOf(list[i], i, run.ctx.S) + ' screen' : ''),
+                + (i >= 0 ? ', on the ' + M.nameOf(i) + ' screen' : ''),
             onScreen: i >= 0
         };
     }
@@ -828,10 +827,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Put a screen setup offers in where it goes (screens-page.js insertScreen, as + Add screen
      * writes one), on the Default screen's calendar (the Layout step's: the owner's ask,
-     * 2026-11-09), named after its template. The second forecast screen draws the forecast step's
-     * graph at the other length (secondScreen: the length is the screen's, docs/adr/0016; beside 24
-     * hours 5 days with Daily summary over it), named after it. Writes top-level keys only, so a
-     * shallow copy of the settings takes it as the live ones do.
+     * 2026-11-09). The second forecast screen draws the forecast step's graph at the other length
+     * (secondScreen: the length is the screen's, docs/adr/0016; beside 24 hours 5 days with Daily
+     * summary over it). Writes top-level keys only, so a shallow copy of the settings takes it as
+     * the live ones do.
      * @param {Object} S Settings (the live ones, or a copy to draw it).
      * @param {string} id A template.
      * @param {Array<Array<Object>>} list The watch's screens.
@@ -841,7 +840,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var t = SCREENS.byId(id), at = SCREENS.insertAt(list, id), second = id === 'forecast2';
         var screen = second ? secondScreen(list) : SCREENS.listOf(t, PRESETS.calOf(list[0]));
         if (!SP.insertScreen(S, at, screen, run.env)) { return -1; }
-        S['viewName' + at] = second ? SCREENS.forecastName(secondLength()) : t.name;
         return at;
     }
     /**
@@ -877,7 +875,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {string} HTML.
      */
     function bigScreenHtml(list, cycle) {
-        var i = run.screenIdx, many = list.length > 1, name = SCREENS.nameOf(list[i], i, run.ctx.S);
+        var i = run.screenIdx, many = list.length > 1, name = M.nameOf(i);
         var pic = screenPic(run.ctx.S, i, 'wz' + i + '-', cycle);
         return '<div class="wiz-stage big"><div class="wiz-flick-watch" data-wiz-flick-watch' + (many ? ' data-wiz-flick' : '') + '>'
             + '<div class="wiz-watch" data-wiz-screen role="img" aria-label="' + esc(name + ': ' + pic.label) + '">'
@@ -897,7 +895,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function smallScreensHtml(list, cycle) {
         var h = '';
         list.forEach(function (scr, i) {
-            var name = SCREENS.nameOf(scr, i, run.ctx.S), pic = screenPic(run.ctx.S, i, 'ws' + i + '-', cycle);
+            var name = M.nameOf(i), pic = screenPic(run.ctx.S, i, 'ws' + i + '-', cycle);
             h += '<div class="wiz-scr-it"><div class="wiz-watch sm" role="img" aria-label="' + esc(name + ': ' + pic.label)
                 + '">' + pic.svg + '</div>'
                 + (i > 0 ? '<button type="button" class="wiz-scr-x" data-wiz-scr-rm="' + i + '" aria-label="Remove the '
@@ -977,7 +975,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!run || !run.overlay || run.steps[run.idx] !== 'screens') { return; }
         var list = screens();
         if (idx >= list.length) { return; }
-        var pic = screenPic(run.ctx.S, idx, 'wz' + idx + '-'), name = SCREENS.nameOf(list[idx], idx, run.ctx.S);
+        var pic = screenPic(run.ctx.S, idx, 'wz' + idx + '-'), name = M.nameOf(idx);
         var scr = run.overlay.querySelector('[data-wiz-screen]');
         if (scr) {
             scr.innerHTML = pic.svg;
@@ -1106,7 +1104,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function screensRows() {
         var list = screens();
-        return [{ k: 'Screens', v: list.map(function (scr, i) { return SCREENS.nameOf(scr, i, run.ctx.S); }).join(', '),
+        return [{ k: 'Screens', v: list.map(function (scr, i) { return M.nameOf(i); }).join(', '),
             step: 'screens' }];
     }
     /**

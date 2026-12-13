@@ -15,7 +15,7 @@ const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
 const TEST_APP_PRESET = Object.freeze({
   id: 'test-rain',
   text: presets.toText({ name: 'Rain test', watch: 'emery', version: '3.6.1', build: 'release', values: {
-    layoutPreset: 'custom', viewCount: '2', viewName1: 'Rain', viewBody1: 'radar', viewLower0: 'radar',
+    layoutPreset: 'custom', viewCount: '2', viewBody1: 'radar', viewLower0: 'radar',
     radarColor: 'white', radarMode: 'graph', statusTopLeft: 'uv', timeFont: 'bitham' } })
 });
 

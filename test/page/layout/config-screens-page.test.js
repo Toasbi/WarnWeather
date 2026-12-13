@@ -66,7 +66,7 @@ function words(S) {
  */
 function cardRows(html) {
   const out = [];
-  const re = /<div class="ui-row scr-row" data-scr-row="\d+">[\s\S]*?<span class="ui-n">([^<]*)(?:<span class="scr-pill">[^<]*<\/span>)?<\/span><span class="ui-d">([^<]*)<\/span>[\s\S]*?(<button type="button" class="scr-x"|<span class="scr-xpad")/g;
+  const re = /<div class="ui-row scr-row" data-scr-row="\d+">[\s\S]*?<span class="ui-n">([^<]*)<\/span><span class="ui-d">([^<]*)<\/span>[\s\S]*?(<button type="button" class="scr-x"|<span class="scr-xpad")/g;
   let m;
   while ((m = re.exec(html))) { out.push([m[1], m[2], m[3].indexOf('scr-x"') !== -1]); }
   return out;
@@ -331,7 +331,7 @@ test('a new install: the Default screen alone; + Add screen adds a screen and op
   assert.equal(page.S.viewCount, '2');
   assert.equal(page.S.layoutPreset, 'custom');
   let ed = editorOf(page);
-  assert.equal(ed.title, 'Health');
+  assert.equal(ed.title, 'Flick 1', 'called by its place');
   assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Health bar', 'Health graph · Fill']);
   // Its rows taken off one by one: the Watch bar and the Clock left.
   page.tapEditor({ se: 'rm', j: 3 });

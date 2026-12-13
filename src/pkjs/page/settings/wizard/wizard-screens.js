@@ -2,8 +2,8 @@
 // flick screens setup offers (a second forecast, Health and Rain radar, each where the watch draws it),
 // their rows on the calendar the Layout step picked (the owner's ask, 2026-11-09: a screen setup
 // adds shows the Default screen's calendar, none, two or three rows), which of them a watch's
-// screens already hold, where one goes in, what the step calls each screen, and the layout a
-// Default screen reads as: a calendar's, none, or on a 3- or 5-day graph Daily summary's (the
+// screens already hold, where one goes in, what the step calls each one it offers, and the layout
+// a Default screen reads as: a calendar's, none, or on a 3- or 5-day graph Daily summary's (the
 // owner's, 11 Dec: "the 5 day with the daily summary or with a calendar"). The DOM half (the
 // pictures, the flick, the second forecast screen's length, the writes through screens-page.js) is
 // wizard.js'.
@@ -26,12 +26,11 @@
     // 2026-11-15, the length its own: docs/adr/0016; wizard.js sets both; beside 24 hours the 5-day
     // graph with Daily summary over it, the owner's, 11 Dec), the Health screen, then the Rain
     // radar screen (today's Flick 1 and Flick 2): Add a screen's screens (screen-presets.js listOf,
-    // dailyListOf). `env` names the watch's fact each needs, `graph` the graph it shows. Each is
-    // named after its template as it goes in, the second forecast after its length (forecastName);
-    // `name` is what a screen of it that has no name of its own is called (setup's second forecast
-    // was the long span's before it named its screens).
+    // dailyListOf). `env` names the watch's fact each needs, `graph` the graph it shows, `name` what
+    // the step calls it while it offers it (the second forecast's is its length's: forecastName).
+    // One that goes in is called by its place, as every screen is (screens.js nameOf).
     var TEMPLATES = [
-        { id: 'forecast2', name: 'Long forecast', env: 'graphStyles', graph: 'fc' },
+        { id: 'forecast2', env: 'graphStyles', graph: 'fc' },
         { id: 'health', name: 'Health', env: 'health', graph: 'health' },
         { id: 'radar', name: 'Rain radar', env: 'radar', graph: 'radar' }
     ];
@@ -42,6 +41,8 @@
     var DAYS = { '72': '3', '120': '5' };
     // The second forecast's length beside an hourly Default: 5 days (the owner's, 11 Dec).
     var FIVE_DAYS = '120';
+    // What the step calls the second forecast screen it offers, at a length (forecastName).
+    var FORECAST_NAMES = { '24': '24 h forecast', '72': '3-day forecast', '120': '5-day forecast' };
 
     /**
      * The days a length draws: a days graph's 3 or 5, '' for an hourly one.
@@ -63,13 +64,13 @@
     }
 
     /**
-     * What the second forecast screen, and its graph, are called over a length: a card's name for
-     * a screen of that length (screen-presets.js SCREEN_NAMES), the long span's Long forecast.
+     * What the step calls the second forecast screen it offers, over a length (FORECAST_NAMES), the
+     * long span's Long forecast.
      * @param {string} span Its graph's length.
      * @returns {string}
      */
     function forecastName(span) {
-        return String(span) === LONG_SPAN ? 'Long forecast' : PRESETS.SCREEN_NAMES[String(span)] || PRESETS.SCREEN_NAMES[DAY_SPAN];
+        return String(span) === LONG_SPAN ? 'Long forecast' : FORECAST_NAMES[String(span)] || FORECAST_NAMES[DAY_SPAN];
     }
 
     /**
@@ -129,22 +130,6 @@
     }
 
     /**
-     * What the step calls a screen: its own name (screens.js nameOf), else Default, a template's
-     * name (a screen added before screens had names), else its place (Flick 1, Flick 2).
-     * @param {Array<Object>} list The screen.
-     * @param {number} i Its place (0 = Default).
-     * @param {Object} [S] Settings (its stored name).
-     * @returns {string}
-     */
-    function nameOf(list, i, S) {
-        var own = M.cleanName(S && S['viewName' + i]);
-        if (own) { return own; }
-        if (i === 0) { return M.NAMES[0]; }
-        var t = templateOf(list);
-        return t ? t.name : M.NAMES[i] || 'Flick ' + i;
-    }
-
-    /**
      * Where a template goes in among the screens: before the first screen of a template that comes
      * after it (TEMPLATES' order: the second forecast, Health, Rain radar), so they keep that order;
      * else after the others.
@@ -201,7 +186,6 @@
         byId: byId,
         listOf: listOf,
         templateOf: templateOf,
-        nameOf: nameOf,
         insertAt: insertAt,
         slotOf: slotOf,
         layoutOf: layoutOf

@@ -135,7 +135,7 @@ test('a list with nothing stored starts with the app\'s presets, each with its i
   const list = appPresets.startList();
   assert.deepEqual(list.map((p) => [p.id, p.name]), [['test-rain', 'Rain test'], ['b', 'Bravo']]);
   assert.equal(list[0].watch, 'emery');
-  assert.equal(list[0].values.viewName1, 'Rain');
+  assert.equal(list[0].values.viewBody1, 'radar');
   list[0].name = 'Changed';
   assert.equal(appPresets.startList()[0].name, 'Rain test', 'each call hands out presets of its own');
   standIn(t, appPresets, [A, { id: 'Not an id!', text: B.text }, { id: 'broken', text: 'no preset' }]);
@@ -194,8 +194,8 @@ test('Restore puts back only what fits: up to MAX_PRESETS, within ROOM; the rest
   assert.deepEqual(r.restored, [], 'a full list takes none');
   assert.deepEqual(r.left.map((p) => p.id), ['b', 'c']);
   // No room left in ROOM for Bravo's big values (each value at most VALUE_MAX), but for Charlie's.
-  const heavy = { graphStyles: 'x'.repeat(presets.VALUE_MAX), viewName1: 'x'.repeat(presets.VALUE_MAX),
-    viewName2: 'x'.repeat(presets.VALUE_MAX) };
+  const heavy = { graphStyles: 'x'.repeat(presets.VALUE_MAX), statusBar4Name: 'x'.repeat(presets.VALUE_MAX),
+    statusBar5Name: 'x'.repeat(presets.VALUE_MAX) };
   assert.ok(3 * presets.VALUE_MAX > presets.ROOM / 2);
   standIn(t, appPresets, [A, entry('b', 'Bravo', heavy), C]);
   const big = { id: '', name: 'Big', watch: '', version: '', build: '', values: heavy };
