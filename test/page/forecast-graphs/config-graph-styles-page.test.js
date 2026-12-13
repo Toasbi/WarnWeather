@@ -659,7 +659,7 @@ test('the page: the one graph\'s dialog on a watch without graphs of its own', (
 
 test('the page: Revert puts every graph back, the pick too', () => {
   const p = bootGeneratedPage(TWO, 'emery');
-  // As the page opened: each graph whole (graph-styles.js healItem), drawing what TWO's does.
+  // As the page opened: each graph whole (graph-style-forms.js healItem), drawing what TWO's does.
   const opened = p.S.graphStyles;
   assert.deepEqual(GS.valuesOf(p.S, 1), GS.valuesOf(Object.assign({}, p.S, { graphStyles: TWO.graphStyles }), 1),
     'premise: Long draws as stored');

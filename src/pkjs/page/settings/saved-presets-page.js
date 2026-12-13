@@ -275,7 +275,7 @@
 
     /**
      * Whether two states hold the same settings, the list aside. Each side settled (settle): the
-     * graphs' item in one form (graph-styles.js healItem).
+     * graphs' item in one form (graph-style-forms.js healItem).
      * @param {Object} a A state. @param {Object} b Another.
      * @returns {boolean}
      */

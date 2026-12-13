@@ -82,6 +82,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     'use strict';
     var node = typeof require !== 'undefined';
     var GS = node ? require('../../forecast-graphs/domain/graph-styles.js') : window.GraphStyles;
+    // The graphs' item in the one form a visit holds it (its heal, healItem).
+    var forms = node ? require('../../forecast-graphs/domain/graph-style-forms.js') : window.GraphStyleForms;
     var M = node ? require('../../layout/domain/screens.js') : window.Screens;
     var spanHours = node ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
     // A screen's graph display (THE DISPLAY): its own values, laid over its graph's.
@@ -1493,8 +1495,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     if (PConf) {
         if (PConf.hooks && PConf.hooks.onRender) { PConf.hooks.onRender(onRender); }
         if (PConf.hooks && PConf.hooks.onNormalize) { PConf.hooks.onNormalize(normalize); }
-        // The graphs' item in one form at every visit (graph-styles.js healItem).
-        if (PConf.hooks && PConf.hooks.onHeal) { PConf.hooks.onHeal(['graphStyles'], GS.healItem); }
+        // The graphs' item in one form at every visit (graph-style-forms.js healItem).
+        if (PConf.hooks && PConf.hooks.onHeal) { PConf.hooks.onHeal(['graphStyles'], forms.healItem); }
         if (PConf.hooks && PConf.hooks.onReady) { PConf.hooks.onReady(function (ctx) { UI.ctx = ctx; }); }
         // Revert puts the page back as it opened: the Undo of a deleted graph, and the line a
         // pick over the limit would put back, would write settings from before it back over it.

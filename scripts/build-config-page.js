@@ -122,6 +122,10 @@ var APP_FILES = [
   // window.Screens and window.ForecastSpanHours, and forecast-hints.js and screens-page.js bind
   // the page module while THEIRS run, so both sit here, ahead of all of those.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/graph-styles.js'),
+  // The graphs' item's other forms (window.GraphStyleForms: a preset's, a visit's): it binds
+  // GraphStyles while its body runs, and graph-styles-page.js (its heal) and saved-presets-look.js
+  // bind it while theirs run — test/forecast-graphs/domain/graph-style-forms.test.js pins the order.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/graph-style-forms.js'),
   // Where the weather comes from (Setup › Data sources): what the watch draws
   // (window.DrawnReadings: reads LineStyle, GraphStyles, StatusLineCatalog and StatusThresholds,
   // all above) and the words the page names the weather with (window.WeatherWords), then the
@@ -422,8 +426,8 @@ var APP_FILES = [
   // PrecipColors, the body it runs, while its own body runs; what a preset holds
   // (window.SavedPresetsLook, saved-presets-look.js), which binds SavedPresets,
   // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
-  // bars' catalog, the goals' kinds and the graphs, window.StatusLineCatalog, StatusThresholds and
-  // GraphStyles, from further up); and then the presets' page, which binds SavedPresetsLook,
+  // bars' catalog, the goals' kinds and the graphs' forms, window.StatusLineCatalog, StatusThresholds and
+  // GraphStyleForms, from further up); and then the presets' page, which binds SavedPresetsLook,
   // SavedPresets and PrivateSettings, and the screens' VIEW_CYCLE, Screens and
   // ScreenFrame from further up, while its body runs, and reads window.ScreensPage when a preset is
   // applied or drawn.

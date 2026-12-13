@@ -34,8 +34,8 @@
 // (snapshot), as the page holds them (colors '#RRGGBB'), held as a preset holds them (holdValues):
 // the graphs' item, graphStyles, as the object its JSON text is (saved-presets.js cleanValues), each
 // graph with only its values off their default on the preset's watch, as of every other setting
-// (forecast-graphs/domain/graph-styles.js leanItem). A preset of five graphs then holds a few dozen
-// of their values, not every one of 340, and the list keeps ten such presets in its room. Apply and
+// (forecast-graphs/domain/graph-style-forms.js leanItem). A preset of five graphs then holds a few
+// dozen of their values, not every one of 340, and the list keeps ten such presets in its room. Apply and
 // Import take them back as the settings hold them (givenValues): each graph's values it leaves
 // out at the watch's default, the item as its JSON text, as the page stores it. A list stored
 // before, each graph whole, the page holds so as it opens (holdList).
@@ -65,7 +65,7 @@
     var showWhen = node ? require('../../config-ui/lib/show-when.js') : PConf.showWhen;
     var platform = node ? require('../../config-ui/lib/platform.js') : PConf.platform;
     var acceptsValue = node ? require('../../config-ui/lib/accepts-value.js').acceptsValue : PConf.acceptsValue;
-    var graphStyles = node ? require('../../forecast-graphs/domain/graph-styles.js') : window.GraphStyles;
+    var forms = node ? require('../../forecast-graphs/domain/graph-style-forms.js') : window.GraphStyleForms;
 
     /** The setting that holds the graphs beyond the first (graph-styles.js): its JSON text. */
     var GRAPHS_KEY = 'graphStyles';
@@ -275,7 +275,7 @@
     /**
      * Settings' values as a preset holds them (the header): each as saved-presets.js cleanValues keeps
      * it (the graphs' JSON text as the object it is), and each graph with only its values off
-     * their default on the watch (graph-styles.js leanItem).
+     * their default on the watch (graph-style-forms.js leanItem).
      * @param {Object} schema The schema.
      * @param {Object} values Values as the settings hold them, or as a preset does.
      * @param {Object} env The watch's env: the preset's own.
@@ -284,7 +284,7 @@
     function holdValues(schema, values, env) {
         var out = presets.cleanValues(values);
         if (graphsObject(out)) {
-            out[GRAPHS_KEY] = graphStyles.leanItem(out[GRAPHS_KEY], function (k, v) {
+            out[GRAPHS_KEY] = forms.leanItem(out[GRAPHS_KEY], function (k, v) {
                 return v === settingDefault(schema, k, env);
             });
         }
@@ -293,8 +293,8 @@
 
     /**
      * A preset's values as Apply and Import take them on a watch (the header): as the settings hold
-     * them, each graph's values it leaves out at the watch's default (graph-styles.js fullItem: on
-     * the watch it was saved on, the graphs as they were stored) and the graphs as their JSON text
+     * them, each graph's values it leaves out at the watch's default (graph-style-forms.js fullItem:
+     * on the watch it was saved on, the graphs as they were stored) and the graphs as their JSON text
      * (saved-presets.js settingsValues); and as this app holds the look
      * (settings/domain/migrations/saved-presets.js migrate): a colour re-tuned since the preset was
      * saved is the new one.
@@ -307,7 +307,7 @@
     function givenValues(schema, preset, env) {
         var out = Object.assign({}, preset.values);
         if (graphsObject(out)) {
-            out[GRAPHS_KEY] = graphStyles.fullItem(out[GRAPHS_KEY], function (k) {
+            out[GRAPHS_KEY] = forms.fullItem(out[GRAPHS_KEY], function (k) {
                 return settingDefault(schema, k, env);
             });
         }
