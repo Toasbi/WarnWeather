@@ -39,10 +39,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // A screen's graph display (Pebble Time 2, docs/adr/0017): a look's High and low, shading and
     // grid lines go onto the forecast step's screen, as its length does.
     var GD = node ? require('../../../forecast-graphs/domain/graph-display.js') : window.GraphDisplay;
+    // The days a Forecast length draws (forecast-span-hours.js daysOfLength).
+    var spanHours = node ? require('../../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
     var FINISH = node ? require('./wizard-finish.js') : window.WizardFinish;
     var UPSELL = node ? require('./wizard-upsell.js') : window.WizardUpsell;
     // The page's history entries, one per layer open: the phone's Back steps back through setup.
     var BACK = node ? require('../../../config-ui/lib/back-steps.js') : PConf.backSteps;
+    // The page's shared parts (config-ui/lib/ui.js): the overlay's styles go on the page through it.
+    var kit = node ? require('../../../config-ui/lib/ui.js') : PConf.ui;
 
     /**
      * The steps. `when` names the env fact a step needs: the Screens step where the watch has a
@@ -436,7 +440,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {Array<Object>} the screen to write
      */
     function layoutAt(list, len) {
-        var days = SCREENS.daysOf(len), layout = SCREENS.layoutOf(list), next = null;
+        var days = spanHours.daysOfLength(len), layout = SCREENS.layoutOf(list), next = null;
         var daily = layout === 'daily' || layout === 'dailyTop';
         if (!run.env.forecastSpan || !(daily || (layout === 'noCal' && PRESETS.graphOf(list) === 'fc'))) { return list; }
         if (days) {
@@ -448,12 +452,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * The days the Default screen's forecast graph draws, on a watch with a Forecast length
-     * (emery): 3 or 5 at a days length (wizard-screens.js daysOf), '' for an hourly graph or none.
+     * (emery): 3 or 5 at a days length (forecast-span-hours.js daysOfLength), '' for an hourly graph
+     * or none.
      * @returns {string} '3' | '5' | ''
      */
     function defaultDays() {
         var list = screens()[0] || [], at = M.idxOf(list, 'fc');
-        return run.env.forecastSpan && at >= 0 ? SCREENS.daysOf(SP.lengthNow(run.ctx.S, list[at])) : '';
+        return run.env.forecastSpan && at >= 0 ? spanHours.daysOfLength(SP.lengthNow(run.ctx.S, list[at])) : '';
     }
     /**
      * The second forecast screen as it goes in now (wizard-screens.js listOf): the forecast step's
@@ -1399,14 +1404,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return CD.countryFromLocale(lang);
     }
 
-    function ensureStyle() {
-        if (document.getElementById('wiz-style')) { return; }
-        var st = document.createElement('style');
-        st.id = 'wiz-style';
-        st.textContent = CSS.CSS;
-        document.head.appendChild(st);
-    }
-
     /**
      * Open setup: a new run over the page's ctx, replacing one already up ("Run setup again" while it
      * shows never stacks two).
@@ -1448,7 +1445,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 }
             }
         }
-        ensureStyle();
+        kit.style('wiz-style', CSS.CSS);
         var overlay = document.createElement('div');
         overlay.id = 'wizard';
         // emery's screen is 200 px wide, the others 144: the CSS sizes each by its own width.

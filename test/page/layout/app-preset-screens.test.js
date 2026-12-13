@@ -1,10 +1,9 @@
 'use strict';
 // test/page/layout/app-preset-screens.test.js — the app's presets' screens in Add a screen (the owner,
 // 12 Dec: "Also make the screens in the presets selectable in the layouts selection if they don't
-// already exist there"): every screen of the app's presets (settings/domain/app-presets.js; their
-// screens as test/helpers/app-preset-screens.js writes them out, and the module's own list once it
-// holds them) is one of Add a screen's cards on its watch, and each card made for one of them
-// (page/layout/screen-presets.js THE APP'S PRESETS' SCREENS) adds it as the preset shows it.
+// already exist there"): every screen of the app's presets (settings/domain/app-presets.js) is one of
+// Add a screen's cards on its watch, and each card made for one of them (page/layout/screen-presets.js
+// THE APP'S PRESETS' SCREENS) adds it as the preset shows it.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -19,11 +18,11 @@ const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
 const M = require('../../../src/pkjs/layout/domain/screens.js');
 const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
 const WF = require('../../../src/pkjs/page/settings/wizard/wizard-forecast.js');
-const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
+const savedPresetsPage = require('../../../src/pkjs/page/settings/saved-presets-page.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
-const { APP_PRESET_SCREENS } = require('../../helpers/app-preset-screens.js');
 
 const engine = global.PConf.engine;
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
@@ -41,26 +40,15 @@ function fresh(env) {
 }
 
 /**
- * A preset applied on a new install, as the presets' Apply does it (saved-presets-page.js
- * applyToPage): its values over the stored settings, a value it doesn't hold at its default, then
- * the modes its screens need.
+ * A preset applied on a new install by the presets' Apply (saved-presets-page.js applyToPage).
  * @param {Object} preset A preset (saved-presets.js cleanPreset).
  * @param {Object} env The watch's env.
- * @returns {{S: Object, skipped: string[]}} The settings, and the values the watch had no room for.
+ * @returns {{S: Object, skipped: string[]}} The page's settings, and the values the watch had no room
+ *   for.
  */
 function applied(preset, env) {
-  const plan = look.applyPlan(schema, engine.serialize(schema, fresh(env), env), preset, env);
-  SP.applyModes(plan.next, env);
-  return { S: plan.next, skipped: plan.skipped };
-}
-
-/**
- * A forecast graph's length group, as Add a screen groups its cards: hours, 3 days or 5 days.
- * @param {string} len A Forecast length (view-cycle.js GRAPH_LENGTHS).
- * @returns {string}
- */
-function lengthGroup(len) {
-  return len === '72' ? '3 days' : len === '120' ? '5 days' : 'hours';
+  const S = fresh(env);
+  return { S, skipped: savedPresetsPage.applyToPage(S, preset, env, schema).skipped };
 }
 
 /**
@@ -77,7 +65,8 @@ function shapeOf(list, len) {
   return list.map((b) => {
     if (VC.extraBar(b.k)) { return 'bar'; }
     if (b.k === 'cal') { return 'cal ' + b.rows; }
-    if (b.k === 'fc') { return 'fc ' + b.size + ' ' + lengthGroup(len); }
+    // The length's group, as Add a screen groups its cards: hours, 3 days or 5 days.
+    if (b.k === 'fc') { return ['fc', b.size, spanHours.daysOfLength(len) || 'hours'].join(' '); }
     if (b.k === 'radar' || b.k === 'health') { return b.k + ' ' + b.size; }
     if (b.k === 'daily') { return ['daily', b.days, 'icons ' + b.icons, 'wd ' + b.wd, 'bold ' + b.bold, 'stack ' + b.stack].join(' '); }
     return b.k;
@@ -117,7 +106,7 @@ function cardsOf(list) {
 }
 
 test('every screen of the app\'s presets is one of Add a screen\'s cards on its watch', () => {
-  assert.deepEqual(cardsOf(APP_PRESET_SCREENS), [
+  assert.deepEqual(cardsOf(appPresets.all()), [
     ['Weathergraph + Health', 'Default', 'days5OverStacked:'],
     ['Weathergraph + Health', 'Flick 1', 'healthBarUnder:'],
     ['Basic weather', 'Default', 'forecast:2'],
@@ -130,13 +119,11 @@ test('every screen of the app\'s presets is one of Add a screen\'s cards on its 
     // Bar 5, a bar of the user's own, where the card has the Forecast bar.
     ['Tobi Daily', 'Flick 1', 'radarUnder:'],
     ['Tobi Daily', 'Flick 2', 'days5OverHealthBar:']]);
-  assert.deepEqual(cardsOf(appPresets.all()).filter((row) => row[2] === 'missing'), [],
-    'the module\'s own list too, once it holds them');
 });
 
 test('each card made for the app\'s presets adds the screen as the preset shows it: its rows, Daily summary, length, display and graph', () => {
   const choices = SP.addChoices(fresh(EMERY), EMERY);
-  const byName = (name) => APP_PRESET_SCREENS.find((p) => p.name === name);
+  const byName = (name) => appPresets.all().find((p) => p.name === name);
   const noStyle = (list) => list.map((b) => {
     const out = Object.assign({}, b);
     delete out.style;

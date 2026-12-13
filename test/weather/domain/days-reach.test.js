@@ -29,6 +29,11 @@ test('3 days and 5 days read as days on a known emery only', () => {
   assert.equal(spanHours.option({ forecastHours: '120' }, ENV), 24);
 });
 
+test('a Forecast length\'s days, as Daily summary\'s Days names them: 3 or 5 for a days graph, none for an hourly one', () => {
+  assert.deepEqual(['12', '24', '48', '72', '120', 72, 120, '', null, undefined].map(spanHours.daysOfLength),
+    ['', '', '', '3', '5', '3', '5', '', '', '']);
+});
+
 test('a days graph sends today\'s 24 hours, whatever its High and low, and its record names its days', () => {
   ['axis', 'graph', 'off'].forEach((numbers) => {
     const Sk = { forecastHours: '120', forecastAxisNumbers: numbers };

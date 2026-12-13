@@ -10,6 +10,8 @@
     var NODE = typeof module !== 'undefined' && module.exports;
     var WF = NODE ? require('./watch-fonts.generated.js') : window.WatchFonts;
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
+    // The page's shared parts (config-ui/lib/ui.js): the fonts go on the page through it.
+    var kit = NODE ? require('../../config-ui/lib/ui.js') : PConf.ui;
     // A character none of the six fonts holds draws in the page's sans instead.
     var FALLBACK = ", Roboto, 'Helvetica Neue', Arial, sans-serif";
     var styled = false;
@@ -186,13 +188,7 @@
      * @returns {void}
      */
     function ensureStyle() {
-        if (styled || typeof document === 'undefined' || !document.getElementById || !document.head) { return; }
-        styled = true;
-        if (document.getElementById('wtx-fonts')) { return; }
-        var el = document.createElement('style');
-        el.id = 'wtx-fonts';
-        el.textContent = WF.css;
-        document.head.appendChild(el);
+        if (!styled) { styled = kit.style('wtx-fonts', WF.css); }
     }
 
     /**

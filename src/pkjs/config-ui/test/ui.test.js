@@ -119,6 +119,28 @@ test('flash keeps a message for a while, then repaints without it; a new one rep
   assert.equal(paints, 1, 'taken early: no repaint left');
 });
 
+test('style puts a page module\'s styles in the head once, under its id; without a document or its head, nothing', (t) => {
+  const added = [];
+  t.after(() => { delete global.document; });
+  global.document = {
+    head: { appendChild: (el) => { added.push(el); } },
+    getElementById: (id) => added.find((el) => el.id === id) || null,
+    createElement: (tag) => ({ tag })
+  };
+  assert.equal(ui.style('a-style', '.a{color:red}'), true);
+  assert.equal(ui.style('a-style', '.a{color:blue}'), true, 'on the page already');
+  assert.equal(ui.style('b-style', '.b{margin:0}'), true);
+  assert.deepEqual(added, [
+    { tag: 'style', id: 'a-style', textContent: '.a{color:red}' },
+    { tag: 'style', id: 'b-style', textContent: '.b{margin:0}' }
+  ], 'each once, the first rules kept');
+  delete global.document.head;
+  assert.equal(ui.style('c-style', '.c{}'), false, 'no head to put them in');
+  delete global.document;
+  assert.equal(ui.style('c-style', '.c{}'), false, 'Node draws the markup only');
+  assert.equal(added.length, 2);
+});
+
 // --- the engine draws its own with them ----------------------------------------------
 
 test('the engine: a nav row ends on the red arrow, a folding card\'s header on the ▸/▾', () => {

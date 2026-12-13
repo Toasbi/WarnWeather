@@ -9,12 +9,15 @@
 // wizard.js'.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings-page
-// webview (scripts/build-config-page.js' APP_FILES, after screens.js and screen-presets.js, which it
-// reads at load as window.Screens and window.ScreenPresets, and ahead of wizard.js), which has no
-// require().
+// webview (scripts/build-config-page.js' APP_FILES, after screens.js, screen-presets.js and
+// forecast-span-hours.js, which it reads at load as window.Screens, window.ScreenPresets and
+// window.ForecastSpanHours, and ahead of wizard.js), which has no require().
 (function () {
     var M = (typeof require !== 'undefined') ? require('../../../layout/domain/screens.js') : window.Screens;
     var PRESETS = (typeof require !== 'undefined') ? require('../../layout/screen-presets.js') : window.ScreenPresets;
+    // The days a Forecast length draws (daysOfLength).
+    var spanHours = (typeof require !== 'undefined')
+        ? require('../../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
 
     // A stored layout the Layout picker doesn't offer -> the nearest one it does (aplite, whose
     // Layout is still a preset): Compact for the dense two-row calendar, No calendar for Weather
@@ -34,24 +37,12 @@
         { id: 'health', name: 'Health', env: 'health', graph: 'health' },
         { id: 'radar', name: 'Rain radar', env: 'radar', graph: 'radar' }
     ];
-    // The long span's stored option (forecast-span-hours.js CHOICES), the day's, and the days a days
-    // graph's stored options draw (forecast-span-hours.js DAYS_CHOICES).
-    var LONG_SPAN = '48';
+    // The second forecast's length beside a days graph (the day's), and beside an hourly Default
+    // (5 days: the owner's, 11 Dec).
     var DAY_SPAN = '24';
-    var DAYS = { '72': '3', '120': '5' };
-    // The second forecast's length beside an hourly Default: 5 days (the owner's, 11 Dec).
     var FIVE_DAYS = '120';
-    // What the step calls the second forecast screen it offers, at a length (forecastName).
-    var FORECAST_NAMES = { '24': '24 h forecast', '72': '3-day forecast', '120': '5-day forecast' };
-
-    /**
-     * The days a length draws: a days graph's 3 or 5, '' for an hourly one.
-     * @param {string} span A length (graph-styles.js LENGTHS).
-     * @returns {string} '3' | '5' | ''
-     */
-    function daysOf(span) {
-        return DAYS[String(span)] || '';
-    }
+    // What the step calls the second forecast screen it offers, at its length (forecastName).
+    var FORECAST_NAMES = { '24': '24 h forecast', '120': '5-day forecast' };
 
     /**
      * The second forecast's length beside a Default graph of `span`: 5 days beside an hourly
@@ -60,17 +51,17 @@
      * @returns {string} '24' | '120'
      */
     function otherSpan(span) {
-        return daysOf(span) ? DAY_SPAN : FIVE_DAYS;
+        return spanHours.daysOfLength(span) ? DAY_SPAN : FIVE_DAYS;
     }
 
     /**
-     * What the step calls the second forecast screen it offers, over a length (FORECAST_NAMES), the
-     * long span's Long forecast.
-     * @param {string} span Its graph's length.
+     * What the step calls the second forecast screen it offers, at the length it goes in at
+     * (otherSpan).
+     * @param {string} span Its graph's length: '24' | '120'.
      * @returns {string}
      */
     function forecastName(span) {
-        return String(span) === LONG_SPAN ? 'Long forecast' : FORECAST_NAMES[String(span)] || FORECAST_NAMES[DAY_SPAN];
+        return FORECAST_NAMES[String(span)];
     }
 
     /**
@@ -103,7 +94,7 @@
      * @returns {Array<Object>} a new list
      */
     function listOf(t, cal, span) {
-        var days = t.graph === 'fc' ? daysOf(span) : '';
+        var days = t.graph === 'fc' ? spanHours.daysOfLength(span) : '';
         return days ? PRESETS.dailyListOf(PRESETS.NEAR[days], days) : PRESETS.listOf(t.graph, cal);
     }
 
@@ -178,8 +169,6 @@
     var api = {
         NEAREST_LAYOUT: NEAREST_LAYOUT,
         TEMPLATES: TEMPLATES,
-        LONG_SPAN: LONG_SPAN,
-        daysOf: daysOf,
         otherSpan: otherSpan,
         forecastName: forecastName,
         offered: offered,

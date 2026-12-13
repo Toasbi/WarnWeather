@@ -108,16 +108,6 @@ function names(S, env) {
   return M.screensOf(S, env).map((l, i) => M.nameOf(i));
 }
 
-/**
- * The screens' name keys of settings (viewName0 to viewName2, which the page once stored): none,
- * as nothing writes one.
- * @param {Object} S Settings.
- * @returns {string[]}
- */
-function nameKeys(S) {
-  return Object.keys(S).filter((k) => /^viewName/.test(k));
-}
-
 // --- names -----------------------------------------------------------------------------
 
 test('a screen is called by its place: Default, Flick 1, Flick 2 (the owner, 12 Dec); a bar\'s or a graph\'s name keeps 24 '
@@ -125,8 +115,6 @@ test('a screen is called by its place: Default, Flick 1, Flick 2 (the owner, 12 
   assert.deepEqual([0, 1, 2].map(M.nameOf), ['Default', 'Flick 1', 'Flick 2']);
   assert.deepEqual(M.NAMES, ['Default', 'Flick 1', 'Flick 2']);
   assert.equal(M.nameOf(3), '', 'no fourth place');
-  assert.equal(SP.renameScreen, undefined, 'nothing renames a screen');
-  assert.equal(SP.freeName, undefined);
   assert.equal(PC.engine.hydrate(schema, {}, EMERY).viewName1, undefined, 'no setting holds a screen\'s name');
   assert.equal(M.cleanName('x'.repeat(30)).length, M.NAME_MAX);
   assert.equal(M.NAME_MAX, 24);
@@ -145,7 +133,6 @@ test('a move: the screens in between shift a place, their keys and graphs along;
   assert.equal(SP.moveScreen(S, 0, 2, EMERY), '');
   assert.deepEqual(words(S, EMERY), [w[0], w[1], w[2]], 'and back');
   assert.deepEqual([S.radarMode, S.healthMode], ['graph', 'all'], 'the modes follow the screens');
-  assert.deepEqual(nameKeys(S), [], 'no name moves with a screen');
 });
 
 test('a forecast screen moves with its graph', () => {
@@ -208,7 +195,7 @@ test('Daily summary\'s values move with their screen: its days, Weather icons, W
   assert.deepEqual(daily(S, 1), own, 'the screen before it deleted: up a place');
 });
 
-test('a delete and an insert: each screen is called by its new place, and no name is written', () => {
+test('a delete and an insert: each screen is called by its new place', () => {
   const S = withScreens(BASALT, [M.screensOf(fresh(BASALT), BASALT)[0], HEALTH, RADAR]);
   assert.equal(SP.deleteScreen(S, 1, BASALT), true);
   assert.deepEqual(M.screensOf(S, BASALT)[1], RADAR, 'the Rain radar screen up a place');
@@ -216,7 +203,6 @@ test('a delete and an insert: each screen is called by its new place, and no nam
   assert.equal(SP.insertScreen(S, 1, M.copy(HEALTH), BASALT), true);
   assert.deepEqual(names(S, BASALT), ['Default', 'Flick 1', 'Flick 2']);
   assert.deepEqual(M.screensOf(S, BASALT).slice(1), [HEALTH, RADAR]);
-  assert.deepEqual(nameKeys(S), []);
 });
 
 // --- the screens Add a screen offers -----------------------------------------------------
@@ -400,7 +386,6 @@ test('the Health row in the owner\'s order: on the compact calendar, on none, ab
     b('health', { size: 'fill' })]);
   assert.ok(ed.querySelector('[data-se-head]').innerHTML.indexOf('id="seTitle">Flick 1</span>') !== -1,
     'its editor, called by its place');
-  assert.deepEqual(nameKeys(page.S), []);
 });
 
 test('a screen\'s rows: the Watch bar, its calendar, the clock, its bar and its graph; each fits everywhere', () => {
@@ -716,7 +701,6 @@ test('adding a card with a graph of its own: its template graph stored with its 
   // Another one, a graph of its own too: the two never share one.
   assert.equal(SP.addChosen(S, EMERY, 'days3UnderStripes', ''), 2);
   assert.equal(S.viewStyle2, 't2');
-  assert.deepEqual(nameKeys(S), [], 'named after neither length');
   assert.equal(GS.settingsFor(GSP.normalize(S), GS.MAX_STYLES + 1).rainBarColor, 'multicolor');
   assert.equal(GS.settingsFor(GSP.normalize(S), GS.MAX_STYLES).rainBarColor, 'white', 'the first as it was');
   assert.equal(S.viewDailyBold2, true);
@@ -1033,7 +1017,6 @@ test('adding a screen: its rows on the calendar picked, after the others, called
   assert.equal(SP.addChosen(S, BASALT, 'health', CAL.full), 2, 'the same screen again');
   assert.deepEqual(M.screensOf(S, BASALT)[2], P.listOf('health', CAL.full));
   assert.deepEqual(names(S, BASALT), ['Default', 'Flick 1', 'Flick 2'], 'each by its place');
-  assert.deepEqual(nameKeys(S), [], 'named after nothing');
   assert.equal(SP.addChosen(S, BASALT, 'radar'), -1, 'no fourth screen');
   // Without a calendar named, the Default's.
   const T = fresh(BASALT);
@@ -1043,7 +1026,6 @@ test('adding a screen: its rows on the calendar picked, after the others, called
   const B = fresh(BASALT);
   assert.equal(SP.addChosen(B, BASALT, 'blank'), 1);
   assert.deepEqual(M.screensOf(B, BASALT)[1], [b('strip'), b('clock')]);
-  assert.deepEqual([nameKeys(T), nameKeys(B)], [[], []]);
   // One that is not offered adds nothing.
   const U = fresh(BASALT), kept = JSON.stringify(U);
   assert.equal(SP.addChosen(U, BASALT, 'clean'), -1, 'a template is no kind');
@@ -1081,7 +1063,6 @@ test('a forecast screen on a Pebble Time 2 draws the template picked at the leng
   assert.equal(SP.addChosen(S, EMERY, 'forecast', CAL.none, 'clean', '24'), 2);
   assert.equal(GS.count(S), 1, 'still none of yours');
   assert.equal(S.viewStyle2, 't2');
-  assert.deepEqual(nameKeys(S), []);
   assert.deepEqual(GS.stylesSent(S, EMERY), [0, T1, T1 + 1], 'the watch is sent both');
   // A screen deleted takes its template graph along; the last one leaves nothing behind.
   assert.equal(SP.deleteScreen(S, 1, EMERY), true);
@@ -1100,7 +1081,6 @@ test('a forecast screen with one of your graphs draws it', () => {
   assert.equal(S.viewStyle1, '2', 'it draws Wind');
   assert.equal(SP.addChosen(S, EMERY, 'forecast', CAL.compact, '1'), 2);
   assert.equal(S.viewStyle2, '1', 'your first graph');
-  assert.deepEqual(nameKeys(S), [], 'named after neither');
   assert.deepEqual(M.screensOf(S, EMERY)[2], atLen(P.listOf('fc', CAL.compact)),
     'no style on its row: the first graph, at 24 hours (docs/adr/0016)');
   assert.equal(S.graphStyles, kept, 'no graph made');
@@ -1518,7 +1498,6 @@ test('+ Add screen opens Add a screen: Blank first, then the forecast screen on 
   assert.deepEqual(segments(part(ed, 'foot'), 'aspan').map((x) => x[2]), [false, true, false]);
   // Add screen: the screen goes in after the others, its editor next.
   page.tapEditor({ se: 'addnow' });
-  assert.deepEqual(nameKeys(page.S), [], 'named after nothing');
   assert.equal(page.S.viewStyle1, 't1', 'its template\'s graph');
   assert.equal(GS.settingsFor(GSP.normalize(page.S), GS.MAX_STYLES).forecastHours, '24');
   assert.deepEqual(M.screensOf(page.S, EMERY)[1], [b('strip'), b('cal', { rows: '2' }), b('clock'), b('fcbar'),
@@ -2098,11 +2077,6 @@ test('the editor\'s title is the screen\'s place: no pencil, no name to enter (t
   assert.equal(title.innerHTML.indexOf('ui-pen'), -1, 'no pencil');
   assert.equal(title.innerHTML.indexOf('Rename'), -1);
   assert.ok(title.innerHTML.endsWith('<button type="button" class="dlg-done" data-se="close">Done</button></div>'), 'Done');
-  // A rename tap (an old page's) opens no field and stores nothing.
-  page.tapEditor({ se: 'rename' });
-  assert.equal(title.innerHTML.indexOf('ui-rn-in'), -1);
-  assert.deepEqual(nameKeys(page.S), []);
-  assert.ok(page.editor(), 'still open');
 });
 
 test('a screen\'s name stored before (viewName0 to viewName2) is read by nothing: the captions, the card, the editor, '

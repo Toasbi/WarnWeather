@@ -1252,11 +1252,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {void}
      */
     function ensureStyle() {
-        if (typeof document === 'undefined' || !document.getElementById || document.getElementById('gs-style')) { return; }
-        var el = document.createElement('style');
-        el.id = 'gs-style';
-        el.textContent = CSS;
-        document.head.appendChild(el);
+        kit.style('gs-style', CSS);
     }
 
     /**

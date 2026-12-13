@@ -6,7 +6,8 @@
 // that takes it away, a list's New row, a list's row that opens something and its ×, a chip, a
 // dropdown, an Edit button, the pencil that renames, the name field with its OK, a note, the line
 // icons, the header of a full-screen view (a dialog's, the screen editor's) and the header of a
-// popup over the page (News, Support).
+// popup over the page (News, Support); and the one way a page module puts its own styles on the
+// page (style).
 // Markup here, the look in shell.html (the .ui-* rules, and the engine's .chev and .dlg-* rules
 // these parts share). A leaf over html.js (esc): loaded after it and before engine.js in the
 // page concat (build-page.js LIB_PAGE_FILES); engine.js draws its nav rows, its folding cards,
@@ -313,11 +314,31 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (box.t) { clearTimeout(box.t); box.t = null; }
   }
 
+  /**
+   * A page module's own styles, put on the page once: a <style> of this id in the head, unless
+   * the page has one of it already. Nothing without a document and its head (Node draws the
+   * markup only).
+   * @param {string} id The style element's id.
+   * @param {string} css Its rules.
+   * @returns {boolean} Whether the page has them now.
+   */
+  function style(id, css) {
+    if (typeof document === 'undefined' || !document.getElementById || !document.head) { return false; }
+    if (!document.getElementById(id)) {
+      var el = document.createElement('style');
+      el.id = id;
+      el.textContent = css;
+      document.head.appendChild(el);
+    }
+    return true;
+  }
+
   PConf.ui = {
     attrs: attrs, icon: icon, navArrow: navArrow, foldChev: foldChev, deleteButton: deleteButton,
     undoToast: undoToast, newRow: newRow, listRow: listRow, xButton: xButton, chip: chip, dropdown: dropdown, editButton: editButton,
     spinner: spinner, waitButton: waitButton, penButton: penButton,
-    renameField: renameField, note: note, header: header, popupHeader: popupHeader, flash: flash, unflash: unflash
+    renameField: renameField, note: note, header: header, popupHeader: popupHeader, flash: flash, unflash: unflash,
+    style: style
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.ui; }
 })();

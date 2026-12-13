@@ -16,6 +16,8 @@
         : null;
     var htmlLib = NODE ? require('../../config-ui/lib/html.js') : PConf.html;
     var esc = htmlLib.esc;
+    // The page's shared parts (config-ui/lib/ui.js): the card's styles go on the page through it.
+    var kit = NODE ? require('../../config-ui/lib/ui.js') : PConf.ui;
 
     /**
      * A tip's Show me button: it opens the tip's dialog, or brings the card it names into view.
@@ -77,15 +79,9 @@
         + '.tips .tips-ack{display:block;width:100%;margin-top:6px;padding:8px 14px}';
 
     if (PConf && PConf.blocks && typeof PConf.blocks.register === 'function') {
-        var stylesInjected = false;
         PConf.blocks.register('featureTips', function (S, ENV, USERDATA) {
             var html = buildFeatureTips(S, USERDATA);
-            if (html && !stylesInjected && typeof document !== 'undefined') {
-                var style = document.createElement('style');
-                style.appendChild(document.createTextNode(TIPS_CSS));
-                document.head.appendChild(style);
-                stylesInjected = true;
-            }
+            if (html) { kit.style('tips-style', TIPS_CSS); }
             return html;
         });
     }

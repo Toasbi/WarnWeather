@@ -107,6 +107,24 @@ test('parse: the names and the styles, the first always the flat keys; a bad ite
   assert.deepEqual([GS.name(S, 0), GS.name(S, 1), GS.name(S, 2)], ['Mine', 'Long', 'Graph 3']);
 });
 
+test('parse: an item is parsed once, its styles shared between reads, each read\'s lists its own', () => {
+  const S = { graphStyles: stylesItem({ thirdLine: 'cloud' }, null, ['', 'Long', '']) };
+  const a = GS.parse(S);
+  const b = GS.parse({ graphStyles: S.graphStyles });
+  assert.equal(a.styles[1], b.styles[1], 'the same string, the same style');
+  assert.notEqual(a.styles, b.styles);
+  a.styles[1] = null;
+  a.names[1] = 'Gone';
+  assert.deepEqual(GS.parse(S).styles[1], { thirdLine: 'cloud' }, 'a read\'s lists changed, not the item');
+  assert.equal(GS.parse(S).names[1], 'Long');
+  assert.equal(GS.withStyle(S, 1, null), '', 'a write works on its own read');
+  assert.equal(GS.withName(S, 2, 'Short').indexOf('"Long"') !== -1, true);
+  assert.deepEqual(GS.parse(S).styles[1], { thirdLine: 'cloud' });
+  const T = { graphStyles: stylesItem({ thirdLine: 'wind' }) };
+  assert.equal(GS.parse(T).styles[1].thirdLine, 'wind', 'another item, read anew');
+  assert.equal(GS.parse(S).styles[1].thirdLine, 'cloud', 'and the first again');
+});
+
 test('settingsFor: the style\'s governed values over the flat keys; the first style is S itself', () => {
   const S = { secondaryLine: 'precip_prob', forecastHours: '24', windScale: 'low', theme: 'dark',
     graphStyles: stylesItem({ forecastHours: '48', thirdLine: 'cloud', windScale: 'high', theme: 'light' }) };

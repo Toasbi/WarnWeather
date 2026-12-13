@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const WeatherProvider = require('../../../src/pkjs/weather/adapter/provider.js');
 const fetchOptions = require('../../../src/pkjs/weather/domain/fetch-options.js');
+const forecastSeries = require('../../../src/pkjs/weather/domain/forecast-series.js');
 
 const ramp = (n, base) => Array.from({ length: n }, (_, i) => (base || 0) + i);
 
@@ -93,10 +94,14 @@ test('a 48 h window (a 48-hour feed on the long span) sends 48 when every drawn 
   const payload = p.getPayload();
   assert.equal(payload.NUM_ENTRIES, 48);
   ARRAYS.forEach((k) => assert.equal(payload[k].length, 48, k));
-  // TEMP_MIN/MAX name the window sent: the ramp's 40..87.
-  assert.equal(payload.TEMP_MIN, 40);
-  assert.equal(payload.TEMP_MAX, 87);
-  assert.equal(makeProvider(24, 48).getPayload().TEMP_MAX, 63, 'a 24 h span names its own 24');
+  // TEMP_MIN/MAX name the window sent (applyForecastSeries reads them off its temps): the
+  // ramp's 40..87.
+  const ends = (q) => {
+    const out = forecastSeries.applyForecastSeries(q.getPayload(), {}, null);
+    return [out.TEMP_MIN, out.TEMP_MAX];
+  };
+  assert.deepEqual(ends(p), [40, 87]);
+  assert.deepEqual(ends(makeProvider(24, 48)), [40, 63], 'a 24 h span names its own 24');
 });
 
 test('a 48 h window sends what the shortest drawn series holds, never under 24', () => {

@@ -43,6 +43,8 @@
         : null;
     var texts = NODE ? require('../../notices/domain/warning-texts.js') : window.WarningTexts;
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
+    // The page's shared parts (config-ui/lib/ui.js): the icon's styles go on the page through it.
+    var kit = NODE ? require('../../config-ui/lib/ui.js') : PConf.ui;
 
     /** The Pebble app's shield, drawn where a text says to tap it (warning-texts.js SHIELD). */
     var SHIELD_HTML = '<span class="warn-shield" role="img" aria-label="Permissions">'
@@ -512,11 +514,8 @@
             var hdr = document.querySelector('.hdr');
             var left = hdr ? hdr.querySelector('.news-hdr-left') || hdr.querySelector('.bmc-hdr-left') : null;
             var title = hdr ? hdr.querySelector('h1') : null;
-            var style;
             if (!hdr) { return; }
-            style = document.createElement('style');
-            style.appendChild(document.createTextNode(WARN_CSS));
-            document.head.appendChild(style);
+            kit.style('warn-style', WARN_CSS);
             icon = document.createElement('button');
             icon.id = 'warnHint';
             icon.type = 'button';

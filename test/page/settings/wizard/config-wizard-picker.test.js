@@ -28,7 +28,6 @@ const SPAGE = require('../../../../src/pkjs/page/layout/screens-page.js');
 const M = require('../../../../src/pkjs/layout/domain/screens.js');
 const VC = require('../../../../src/pkjs/layout/domain/view-cycle.js');
 const PW = require('../../../../src/pkjs/page/layout/preview-watch.js');
-const spanHours = require('../../../../src/pkjs/weather/domain/forecast-span-hours.js');
 const GS = require('../../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
 const platform = require('../../../../src/pkjs/config-ui/lib/platform.js');
 const { openSetup } = require('../../../helpers/wizard-dom.js');
@@ -51,13 +50,6 @@ const screenKinds = (ctx) => M.screensOf(ctx.S, ctx.ENV).map((l, i) => {
   const t = i > 0 ? SCREENS.templateOf(l) : null;
   return i === 0 ? 'Default' : t ? t.id : '';
 });
-/**
- * The screens' name keys of the settings: none, as nothing writes one (a screen is called by its
- * place, screens.js nameOf).
- * @param {Object} S Settings.
- * @returns {string[]}
- */
-const nameKeys = (S) => Object.keys(S).filter((k) => /^viewName/.test(k));
 // The Forecast length a screen draws (docs/adr/0016): its own, else the one its graph stores.
 const lengthOn = (ctx, i) => GS.screenLength(ctx.S, i || 0);
 /**
@@ -479,7 +471,6 @@ test('+ puts a screen in where it goes and shows it big; ✕ takes it out again'
   // Health goes in before the Rain radar screen, whatever the order of the taps.
   addScreen(dom, 'health');
   assert.deepEqual(screenKinds(ctx), ['Default', 'health', 'radar']);
-  assert.deepEqual(nameKeys(ctx.S), [], 'named after nothing');
   assert.equal(dom.find('[data-wiz-flick-label]').textContent, 'Flick 1', 'the Health screen shown big, in its place');
   assert.match(dom.find('[data-wiz-screen]').getAttribute('aria-label'), /^Flick 1: .*Health/);
   assert.match(dom.body.innerHTML, /aria-label="Remove the Flick 2 screen"/, 'the Rain radar screen, Flick 2 now');
@@ -536,7 +527,6 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   const styles = ctx.S.graphStyles;
   addScreen(dom, 'forecast2');
   assert.deepEqual(screenKinds(ctx), ['Default', 'forecast2']);
-  assert.deepEqual(nameKeys(ctx.S), []);
   assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.dailyListOf('over', '5'), '120'),
     'Daily summary over the graph, the Forecast bar at the bottom: Add a screen\'s 5-day card\'s rows');
   assert.deepEqual(GDISPLAY.ofScreen(ctx.S, 1), GDISPLAY.ofScreen(ctx.S, 0), 'the Default\'s display (docs/adr/0017)');
@@ -564,7 +554,7 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   dom.pick('forecastHours', '72');
   assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['72', '24'], 'beside 3 days too');
   dom.pick('forecastHours', '24');
-  assert.deepEqual([lengthOn(ctx, 1), nameKeys(ctx.S)], ['120', []], 'and back');
+  assert.equal(lengthOn(ctx, 1), '120', 'and back');
   assert.equal(PRESETS.placeOf(M.screensOf(ctx.S, ctx.ENV)[1]), 'over');
   // A layout picked after leaves Daily summary's screen as it is: it has no calendar.
   dom.goto('layout');

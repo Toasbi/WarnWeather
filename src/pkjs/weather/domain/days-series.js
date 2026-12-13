@@ -192,15 +192,12 @@ function orZero(values) {
  *   BAR_TREND_UINT8
  */
 function encode(input, start, n, temps, settings, watchInfo) {
-    // As exact as they came, over their whole-degree range (forecast-series.js overWholeRange).
-    var air = forecastSeries.overWholeRange(temps);
-    var min = Math.min.apply(null, air);
-    var max = Math.max.apply(null, air);
     var at = function (key) { return points(input, key, start, n); };
     var fake = {
-        TEMP_RAW_TREND: air,
-        TEMP_MIN: min,
-        TEMP_MAX: max,
+        // As exact as they came, the feels-like and dew point too: applyForecastSeries lays them on
+        // the temperature axis (forecast-series.js tempAxisOf) and names the air's whole-degree ends
+        // TEMP_MIN / TEMP_MAX.
+        TEMP_RAW_TREND: temps,
         PRECIP_TREND_UINT8: steps(input, 'precipTrend', false, start, n).map(function (p) { return Math.round(p * 100); }),
         RAIN_TREND_UINT8: wireUnits.scaleTrendToBytes(steps(input, 'rainTrend', true, start, n), n, 10),
         WIND_TREND_UINT8: wireUnits.scaleTrendToBytes(orZero(at('windTrend')), n, 1),
@@ -210,7 +207,7 @@ function encode(input, start, n, temps, settings, watchInfo) {
         PRESSURE_TREND: at('pressureTrend')
     };
     var feels = at('feelsTrend');
-    if (feels.length) { fake.FEELS_TREND = feels.map(function (v) { return v === null ? null : Math.round(v); }); }
+    if (feels.length) { fake.FEELS_TREND = feels; }
     var dew = at('dewTrend');
     if (dew.length) { fake.DEW_TREND = dew; }
     return forecastSeries.applyForecastSeries(fake, settings, watchInfo);

@@ -59,6 +59,25 @@ test('generateUrl: data URL, colors int->hex, env from watchInfo, markers handle
   assert.ok(decoded.indexOf("messageKey:'provider'") !== -1, 'schema injected');
 });
 
+test('generateUrl: an instance writes its schema at the first open only, the same at every open', () => {
+  let reads = 0;
+  const note = { type: 'text' };
+  Object.defineProperty(note, 'label', { enumerable: true, get() { reads += 1; return 'A note'; } });
+  const schema = { appName: 'X', tabs: [{ id: 't', label: 'T', sections: [{ title: 'S', items: [note] }] }] };
+  const inst = configUi.createConfig({ schema: schema, page: PAGE });
+  const open = () => decodeURIComponent(inst.generateUrl({ values: {}, watchInfo: { platform: 'basalt' }, userData: {} }));
+  const before = reads;
+  const first = open();
+  const written = reads;
+  assert.ok(written > before, 'premise: writing the schema reads the note\'s label');
+  assert.ok(first.indexOf("label:'A note'") !== -1);
+  assert.equal(open(), first, 'the same page');
+  assert.equal(reads, written, 'not written again');
+  assert.equal(decodeURIComponent(configUi.createConfig({ schema: schema, page: PAGE }).generateUrl({ values: {},
+    watchInfo: { platform: 'basalt' }, userData: {} })), first, 'another instance writes its own, the same');
+  assert.ok(reads > written);
+});
+
 test('Layer-1 Clay-compat: getSettings persists, setSettings RMW, meta.userData + no-arg generateUrl', () => {
   const store = (function () { var m = {}; return { getItem: (k) => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); } }; })();
   const inst = configUi.createConfig({ schema: SCHEMA, page: PAGE, options: { storage: store, storageKey: 'clay-settings' } });

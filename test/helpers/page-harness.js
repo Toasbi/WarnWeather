@@ -22,6 +22,28 @@ const vm = require('vm');
 const schema = require('../../src/pkjs/page/settings/schema.js');
 const platformLib = require('../../src/pkjs/config-ui/lib/platform.js');
 const { installHistory } = require('../../src/pkjs/config-ui/test/fake-history.js');
+const build = require('../../src/pkjs/config-ui/scripts/build-page.js');
+const configUi = require('../../src/pkjs/config-ui/index.js');
+const { APP_FILES } = require('../../scripts/build-config-page.js');
+
+// Every boot starts from the same page and the same schema, so each is made once per test file:
+// the page as build-page.js builds it, before a boot's settings go in, for each list of app files
+// and each way of building (PCONF_MINIFY); and the schema as the page's injected line writes it
+// (config-ui/index.js, as createConfig keeps it for the phone).
+const builtPages = {};
+let schemaText = null;
+
+/**
+ * The page before its settings go in (build-page.js buildPage), built once for each list of app
+ * files and each way of building.
+ * @param {string[]} appFiles The app's page files.
+ * @returns {string} The page.
+ */
+function builtPage(appFiles) {
+  const key = JSON.stringify([appFiles, build.minifies()]);
+  if (!Object.prototype.hasOwnProperty.call(builtPages, key)) { builtPages[key] = build.buildPage({ appFiles }); }
+  return builtPages[key];
+}
 
 // A select trigger as engine.js renderSelectTrigger writes it; the groups the fake below
 // reads and rewrites are 2 (the data-select key), 4 (the aria-label) and 6 (the label).
@@ -344,9 +366,10 @@ function makeNode(tag) {
  */
 function bootGeneratedPage(cfg, platformName, opts) {
   opts = opts || {};
-  const html = require('../../src/pkjs/config-ui/scripts/build-page.js').previewPage({
-    appFiles: require('../../scripts/build-config-page.js').APP_FILES,
-    schema, env: Object.assign(platformLib.computeEnv({ platform: platformName || 'basalt' }), opts.env || {}),
+  if (schemaText === null) { schemaText = configUi.inlineScriptShared(schema); }
+  // What build-page.js previewPage makes of the page, from the page built once (builtPage).
+  const html = configUi.injectPage(builtPage(APP_FILES), {
+    schema, schemaText, env: Object.assign(platformLib.computeEnv({ platform: platformName || 'basalt' }), opts.env || {}),
     // An installed, already-onboarded config: the real boot injects a seeded blob,
     // and without onboardingDone the first-run wizard would auto-open over the page
     // (wizard.js shouldShow). A caller can still pass onboardingDone: false.
