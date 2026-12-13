@@ -31,7 +31,7 @@
 // test/settings/adapter/settings-url-budget.test.js stands in for them.
 //
 // Pure. ES5 (PKJS). Every function reads api.ENTRIES when it is called, so a test can stand its own
-// presets in; the entries are read once for each list of them (all), and a new list is read anew.
+// presets in.
 (function () {
     var presets = require('./saved-presets.js');
 
@@ -757,36 +757,30 @@
 
     var api;
 
-    // The presets all read, and the list of entries they were read from: the phone reads them at
-    // every visit of the settings page (forPage).
-    var read = { entries: null, presets: [] };
-
     /**
      * The app's presets, in their order: each entry's text read as a text is (saved-presets.js
-     * fromText), with the entry's id. An entry that doesn't read as a preset is left out (the
-     * module's test keeps every one readable). Read once for each list of entries.
+     * fromText), with the entry's id. Read at every call (the phone asks at each visit of the
+     * settings page), so each call hands out presets of its own.
      * @returns {Array<Object>} New presets (saved-presets.js cleanPreset), the caller's to change.
+     * @throws {Error} For an entry that doesn't read as a preset, or whose id a list doesn't keep:
+     *   a bug in ENTRIES (the module's test reads every one back).
      */
     function all() {
-        if (read.entries !== api.ENTRIES) {
-            read.presets = [];
-            api.ENTRIES.forEach(function (entry) {
-                var r = presets.fromText(entry && entry.text);
-                var preset = r.preset ? presets.cleanPreset(Object.assign({}, r.preset, { id: entry.id })) : null;
-                if (preset && preset.id) { read.presets.push(preset); }
-            });
-            read.entries = api.ENTRIES;
-        }
-        return read.presets.map(function (p) { return Object.assign({}, p, { values: Object.assign({}, p.values) }); });
+        return api.ENTRIES.map(function (entry) {
+            var r = presets.fromText(entry.text);
+            var preset = r.preset ? presets.cleanPreset(Object.assign({}, r.preset, { id: entry.id })) : null;
+            if (!preset || !preset.id) { throw new Error('The app\'s preset ' + entry.id + ' doesn\'t read as one'); }
+            return preset;
+        });
     }
 
     /**
-     * The list a page starts with when nothing is stored: the app's presets, as a list keeps
-     * them (saved-presets.js cleanList).
+     * The list a page starts with when nothing is stored: the app's presets (all), which the
+     * module's test holds to what a list keeps (saved-presets.js cleanList).
      * @returns {Array<Object>}
      */
     function startList() {
-        return presets.cleanList(all());
+        return all();
     }
 
     /**

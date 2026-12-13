@@ -71,22 +71,6 @@ test('no preset of the app\'s holds a colour re-tuned since its text was made', 
     { id: 'since', text: presets.toText(rainPreset('3.7.0', 'emery')) }, TEST_APP_PRESET]), ['before']);
 });
 
-test('the entries are read once for each list of them, and every call hands out presets of its own', (t) => {
-  standIn(t, [TEST_APP_PRESET, B]);
-  const reads = t.mock.method(presets, 'fromText');
-  const first = appPresets.all();
-  appPresets.startList();
-  appPresets.forRestore([]);
-  assert.equal(reads.mock.callCount(), 2, 'each entry read once');
-  first[0].name = 'Changed';
-  first[0].values.timeFont = 'gothic';
-  assert.equal(appPresets.all()[0].name, 'Rain test', 'a caller\'s change stays the caller\'s');
-  assert.equal(appPresets.all()[0].values.timeFont, 'bitham', 'its values too');
-  standIn(t, [B]);
-  assert.deepEqual(appPresets.all().map((p) => p.id), ['b'], 'a new list of entries is read anew');
-  assert.equal(reads.mock.callCount(), 3);
-});
-
 test('the app\'s own presets cost the settings page\'s URL no more than the heavy ones the budget test stands in', () => {
   // The URL budget test (test/settings/adapter/settings-url-budget.test.js) hands the page five heavy
   // presets in their place, beside a full list: each costs what any preset does (saved-presets.js sizeOf).
@@ -103,8 +87,12 @@ test('a list with nothing stored starts with the app\'s presets, each with its i
   assert.equal(list[0].values.viewBody1, 'radar');
   list[0].name = 'Changed';
   assert.equal(appPresets.startList()[0].name, 'Rain test', 'each call hands out presets of its own');
-  standIn(t, [A, { id: 'Not an id!', text: B.text }, { id: 'broken', text: 'no preset' }]);
-  assert.deepEqual(appPresets.startList().map((p) => p.id), ['a'], 'an entry that doesn\'t read is left out');
+  // An entry that doesn't read, or whose id a list doesn't keep, is a bug in the module: it throws.
+  [{ id: 'Not an id!', text: B.text }, { id: 'broken', text: 'no preset' }].forEach((bad) => {
+    standIn(t, [A, bad]);
+    assert.throws(() => appPresets.startList(), { message: 'The app\'s preset ' + bad.id + ' doesn\'t read as one' },
+      bad.id);
+  });
 });
 
 test('for Restore, a page gets each of the app\'s presets its list lacks whole, and those it holds by id and name', (t) => {
