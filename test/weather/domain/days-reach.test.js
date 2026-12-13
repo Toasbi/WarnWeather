@@ -34,6 +34,17 @@ test('a Forecast length\'s days, as Daily summary\'s Days names them: 3 or 5 for
     ['', '', '', '3', '5', '3', '5', '', '', '']);
 });
 
+test('storedDays: the days of the stored length, as a number, on a span watch only; else 0', () => {
+  const lengths = ['12', '24', '48', '72', '120', 72, 120, '072', ' 72', '3', '', null, undefined, {}, NaN];
+  const days = [0, 0, 0, 3, 5, 3, 5, 0, 0, 0, 0, 0, 0, 0, 0];
+  [ENV, { forecastSpan: true }].forEach((env) =>
+    assert.deepEqual(lengths.map((v) => spanHours.storedDays({ forecastHours: v }, env)), days));
+  [platform.computeEnv({ platform: 'basalt' }), platform.computeEnv(null), { forecastSpan: false }, {}, null,
+    undefined].forEach((env) =>
+    assert.deepEqual(lengths.map((v) => spanHours.storedDays({ forecastHours: v }, env)), lengths.map(() => 0)));
+  [null, undefined, {}].forEach((S) => assert.equal(spanHours.storedDays(S, ENV), 0));
+});
+
 test('a days graph sends today\'s 24 hours, whatever its High and low, and its record names its days', () => {
   ['axis', 'graph', 'off'].forEach((numbers) => {
     const Sk = { forecastHours: '120', forecastAxisNumbers: numbers };
