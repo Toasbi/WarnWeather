@@ -144,6 +144,20 @@
     }
 
     /**
+     * The order of My presets' rows: the preset on first, then every other in the list's order.
+     * @param {number} n How many presets the list holds.
+     * @param {number} cur The place of the preset on (saved-presets-on.js currentOf), -1 for none.
+     * @returns {number[]} The presets' places in the list, in the window's order.
+     */
+    function rowOrder(n, cur) {
+        var order = cur === -1 ? [] : [cur], i;
+        for (i = 0; i < n; i++) {
+            if (i !== cur) { order.push(i); }
+        }
+        return order;
+    }
+
+    /**
      * The windows of one page, over its state (saved-presets-page.js).
      * @param {Object} page What the windows read of the page: its state (ui: saved-presets-page.js
      *   UI), its on check (onCheck: saved-presets-on.js create's) and the state of the settings now
@@ -450,9 +464,9 @@
             if (!S) { return ''; }
             ensureStyle();
             var list = page.listOf(S), cx = renderOf(S, ENV, USERDATA), cur = onCheck().currentOf(cx.st, list);
-            var order = cur === -1 ? [] : [cur], rows, i;
-            for (i = 0; i < list.length; i++) { if (i !== cur) { order.push(i); } }
-            rows = order.map(function (at, d) { return myRowHtml(list[at], at, at === cur, rowPictures(list[at], d, cx)); });
+            var rows = rowOrder(list.length, cur).map(function (at, d) {
+                return myRowHtml(list[at], at, at === cur, rowPictures(list[at], d, cx));
+            });
             if (UI.toast.v) {
                 rows.splice(Math.min(UI.toast.v.at, rows.length), 0, kit.undoToast(UI.toast.v.text, { 'data-action': 'presetUndo' }));
             }
@@ -515,6 +529,7 @@
     var api = {
         IN_MINE: IN_MINE,
         ensureStyle: ensureStyle,
+        rowOrder: rowOrder,
         create: create
     };
 

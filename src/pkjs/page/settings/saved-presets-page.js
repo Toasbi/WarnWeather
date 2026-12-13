@@ -621,6 +621,26 @@
         return i >= 0 && i < list.length ? i : -1;
     }
 
+    /**
+     * The Undo of a Delete after something else was done in the list (a rename, a preset added): the
+     * deleted preset back at its place in the list as it is now, so what was done stays; unless the
+     * list holds it again (saved-presets.js holdsCopy), or has no room for it now: MAX_PRESETS, or a
+     * text past what an addition may fill and longer than before the Delete (saved-presets.js
+     * editFits).
+     * @param {Object} S Settings.
+     * @param {Array<Object>} old The list before the Delete.
+     * @param {number} at The deleted preset's place in it.
+     * @returns {void}
+     */
+    function putBack(S, old, at) {
+        var list = listOf(S), gone = old[at], next, size;
+        if (list.indexOf(gone) !== -1 || presets.holdsCopy(list, gone) || list.length >= presets.MAX_PRESETS) { return; }
+        at = Math.min(at, list.length);
+        next = list.slice(0, at).concat([gone], list.slice(at));
+        size = presets.packedSize(next);
+        if (presets.editFits(size, usedOf(old))) { writeList(S, next, size); }
+    }
+
     /** Where focus goes once a name field or the import box closes: what opened it, else the way on. */
     var AFTER_FORM = ['[data-action="presetSave"]', '[data-action="presetImport"]', '[data-edit-sheet="' + MINE + '"]'];
 
@@ -694,16 +714,22 @@
             UI.name = list[i].name;
             return { focus: ['[data-preset-field="name"]'] };
         },
-        /** A row's ×: the preset goes, with an Undo where its row was. */
+        /**
+         * A row's ×: the preset goes, with an Undo where its row was. The Undo puts the list back as it
+         * was, the setting untouched if it was, while nothing else was done in it; else the preset
+         * alone (putBack).
+         */
         presetDelete: function (arg, S, env) {
-            var list = listOf(S), i = indexOf(arg, list), before = S[PRESETS_KEY], cur;
+            var list = listOf(S), i = indexOf(arg, list), before = S[PRESETS_KEY], cur, left;
             if (i < 0) { return true; }
             cur = whereNow(S, env).cur;
             closeForms();
             UI.copyAt = -1;
             writeList(S, list.slice(0, i).concat(list.slice(i + 1)));
-            // Its row's place in the window: the preset on is first.
-            toast(list[i].name + ' deleted.', function () { S[PRESETS_KEY] = before; }, i === cur ? 0 : (cur > i ? i + 1 : i));
+            left = S[PRESETS_KEY];
+            toast(list[i].name + ' deleted.', function () {
+                if (S[PRESETS_KEY] === left) { S[PRESETS_KEY] = before; } else { putBack(S, list, i); }
+            }, presetsWindow.rowOrder(list.length, cur).indexOf(i));
             return { focus: ['.ui-undo'] };
         },
         /** My presets' Apply (or a tap on a row's pictures): the preset's look on the page; the window closes. */

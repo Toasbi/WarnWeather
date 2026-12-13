@@ -538,6 +538,40 @@ test('Delete takes a preset off the list, with an Undo where its row was', async
   assert.deepEqual(savedList(blob).map((p) => p.name), ['Daylight']);
 });
 
+test('Undo puts the deleted preset back alone, at its place in the list as it is now: what was done since stays', async (t) => {
+  const h = page(t);
+  openMine(h);
+  assert.deepEqual(namesIn(h), ['Rain focus', 'Daylight'], 'premise: none on, the list\'s order');
+  const opened = JSON.stringify(h.stored());
+  h.tapAction('presetDelete', 0, 'modal');
+  h.tapAction('presetUndo', null, 'modal');
+  assert.equal(JSON.stringify(h.stored()), opened, 'nothing done since: the list as the page opened on it, no change to save');
+  h.tapAction('presetDelete', 0, 'modal');
+  h.tapAction('presetRename', 0, 'modal');
+  type(h, 'name', 'Bright');
+  h.tapAction('presetNameOk', null, 'modal');
+  h.tapAction('presetSave', 'window');
+  h.tapAction('presetNameOk', null, 'modal');
+  assert.deepEqual(namesIn(h), ['Preset 2', 'Bright'], 'premise: a rename and New preset while the Undo shows');
+  h.tapAction('presetUndo', null, 'modal');
+  assert.deepEqual(savedList(await h.save()).map((p) => p.name), ['Rain focus', 'Bright', 'Preset 2']);
+});
+
+test('Undo puts no preset back where the list has no room for it now: a list full again keeps what filled it', async (t) => {
+  const full = Array.from({ length: presets.MAX_PRESETS }, (_, i) => ({ name: 'P' + i, watch: 'emery',
+    values: { radarNoRainText: 'Dry ' + i } }));
+  const h = page(t, { userData: { presets: full } });
+  openMine(h);
+  h.tapAction('presetDelete', 3, 'modal');
+  h.tapAction('presetImport', null, 'modal');
+  type(h, 'text', presets.toText({ name: 'Mine', watch: 'emery', version: '3.6.0', values: { theme: 'light' } }));
+  h.tapAction('presetImportAdd', null, 'modal');
+  h.tapAction('presetUndo', null, 'modal');
+  const names = savedList(await h.save()).map((p) => p.name);
+  assert.deepEqual([names.length, names.indexOf('P3'), names[presets.MAX_PRESETS - 1]], [presets.MAX_PRESETS, -1, 'Mine'],
+    'full again: P3 stays deleted');
+});
+
 test('Import adds a pasted preset, and says why it can\'t where it can\'t', async (t) => {
   const h = page(t);
   openMine(h);
