@@ -3,7 +3,7 @@
 // Which preset is on (page/settings/saved-presets-on.js): in Node, with no page, over the engine,
 // the screens' page and the hooks the page hands it (saved-presets-page.js onCheck): what an Apply
 // leaves, settled; which presets are on, and the work kept for a state of the settings; where the
-// switcher is, its stops and the preset Discover presets tried; whether New preset has room. Then on
+// switcher is, its stops and the preset Discover presets tried. Then on
 // the real page, that the check agrees with the page as it opens. The switcher and the windows that
 // show it are test/page/settings/saved-presets-page.test.js's and saved-presets-window.test.js's.
 const test = require('node:test');
@@ -16,7 +16,6 @@ require('../../../src/pkjs/page/settings/blocks.js');
 const SP = require('../../../src/pkjs/page/layout/screens-page.js');
 const presetsOn = require('../../../src/pkjs/page/settings/saved-presets-on.js');
 const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
-const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const { PRESETS_KEY } = require('../../../src/pkjs/settings/domain/private-settings.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
@@ -196,32 +195,6 @@ test('a preset tried shows while the settings are as its Apply left them or it i
   on.wentTo(S, light);
   assert.deepEqual([ui.tried, ui.went.preset], [null, light], 'and so does going to a preset');
 });
-
-test('New preset\'s room: none at the most presets, else what the page says of the look beside the list, asked once',
-  () => {
-    // The page's count of the list's room (saved-presets-page.js roomToAdd), standing in: no room
-    // beside two presets or more.
-    const asked = [];
-    const { on } = check({ version: () => '3.7.0', roomToAdd: (list, p) => {
-      asked.push(p);
-      return list.length > 1 ? 'room' : '';
-    } });
-    const list = [preset('One', {})];
-    const st = on.onState(fresh(EMERY, { theme: 'light' }), EMERY, schema);
-    assert.equal(on.roomNow(st, list), '');
-    assert.equal(on.roomNow(st, list), '', 'again');
-    assert.deepEqual(asked, [look.makePreset(schema, st.stored, EMERY, 'Preset 2', '3.7.0')],
-      'once for the settings and the list: the preset New preset would save, under the name it starts with');
-    assert.equal(on.roomNow(on.onState(fresh(EMERY), EMERY, schema), list), '', 'another look');
-    assert.equal(asked.length, 2, 'asked for it');
-    const more = list.concat([preset('Two', { theme: 'light' })]);
-    assert.equal(on.roomNow(st, more), 'room', 'the page\'s answer');
-    assert.equal(asked.length, 3, 'a new list, asked anew');
-    const full = [];
-    for (let i = 0; i < presets.MAX_PRESETS; i += 1) { full.push(preset('P' + i, {})); }
-    assert.equal(on.roomNow(st, full), 'full');
-    assert.equal(asked.length, 3, 'a full list asks never');
-  });
 
 test('the settings\' state leaves the list out, and a setting one side lacks matches undefined on the other', () => {
   assert.equal(presetsOn.sigOf({ theme: 'light', [PRESETS_KEY]: [preset('One', {})] }), presetsOn.sigOf({ theme: 'light' }));

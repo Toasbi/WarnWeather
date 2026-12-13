@@ -12,7 +12,7 @@ const textPack = require('../../src/pkjs/lib/text-pack.js');
 const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
 const { seeded, below, randomText, LOWER, WIDE } = require('../helpers/random-text.js');
 
-const { pack, unpack, toLetters, fromLetters, isLetters } = textPack;
+const { pack, packedMax, unpack, toLetters, fromLetters, isLetters } = textPack;
 /** What a packed text holds: the format's character, then base64url's. */
 const PACKED_RE = /^~[A-Za-z0-9_-]*$/;
 /** Room enough for any text of these tests. */
@@ -73,6 +73,20 @@ test('the app\'s presets and a hundred presets like them come back as they went,
   [one, all, hundred].forEach(roundTrip);
   assert.ok(pack(all).length * 4 < all.length, 'the app\'s presets: ' + pack(all).length + ' of ' + all.length);
   assert.ok(pack(hundred).length * 40 < hundred.length, 'a hundred: ' + pack(hundred).length + ' of ' + hundred.length);
+});
+
+test('no text packs past packedMax of its length, and one of wide characters no packer shortens comes near it', () => {
+  const rnd = seeded(29);
+  const kinds = [[0x20, 0x7e], WIDE, [0, 0xffff], [0xd800, 0xdfff]];
+  ['', 'a', '\u0100', 'x'.repeat(70000)].concat(Array.from({ length: 200 }, (_, i) => (i % 2
+    ? randomText(rnd, below(rnd, 3000), kinds[i % kinds.length]) : wordy(rnd, below(rnd, 3000))))).forEach((text) => {
+    assert.ok(pack(text).length <= packedMax(text.length), text.length + ' characters: ' + pack(text).length + ' of '
+      + packedMax(text.length));
+  });
+  [0, 1, 7, 1000, 12345].forEach((n) => {
+    const text = randomText(rnd, n, WIDE);
+    assert.ok(packedMax(n) - pack(text).length <= 2, n + ' wide: ' + pack(text).length + ' of ' + packedMax(n));
+  });
 });
 
 test('pack gives the same text for the same text, at every run: the format the phone stores the presets in', () => {

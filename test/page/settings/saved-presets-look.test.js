@@ -501,7 +501,7 @@ test('a list stored before is held as presets are now: each graph\'s values off 
 
 test('New preset knows before the tap whether the list has room for the look', () => {
   const { stored } = heavyLook();
-  // Beside a list, as the page asks (saved-presets-page.js roomToAdd): the preset New preset would
+  // Beside a list, as the page asks (saved-presets-page.js roomNow): the preset New preset would
   // save, beside what the list costs (saved-presets.js roomBeside).
   const roomBeside = (settings, list) => presets.roomBeside(list, presets.packedSize(list),
     look.makePreset(schema, settings, EMERY, presets.nextName(list), '3.7.0'));

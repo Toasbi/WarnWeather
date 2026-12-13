@@ -224,11 +224,19 @@ test('a rename is held to the room an addition leaves, unless the list\'s text g
   assert.equal(presets.editFits(room + 401, room + 400), false, 'longer');
 });
 
-test('New preset\'s room beside a list counted once: the preset alone, then the list with it near ROOM', (t) => {
+test('New preset\'s room beside a list counted once: by the most the preset could pack to, then the preset alone, then '
+  + 'the list with it near ROOM', (t) => {
   const list = [bigPreset('Big', presets.ROOM / 2, 1)];
   const used = presets.packedSize(list);
   const packs = t.mock.method(textPack, 'pack');
   assert.equal(presets.roomBeside(list, used, RAIN), '');
+  assert.equal(packs.mock.callCount(), 0, 'far from the room: none packed');
+  // A long text that packs to little: the most it could pack to doesn't fit beside the list, what it
+  // packs to does.
+  const runs = { name: 'Runs', values: { radarNoRainText: 'ab'.repeat(presets.VALUE_MAX / 2 - 10) } };
+  assert.ok(used + textPack.packedMax(JSON.stringify([presets.cleanPreset(runs)]).length) > presets.ROOM,
+    'premise: the most it could pack to doesn\'t fit');
+  assert.equal(presets.roomBeside(list, used, runs), '');
   assert.equal(packs.mock.callCount(), 1, 'the preset alone');
   assert.equal(presets.roomBeside(list, used, bigPreset('Half', presets.ROOM / 2, 2)), 'room');
   assert.equal(packs.mock.callCount(), 3, 'near ROOM, the list with it');

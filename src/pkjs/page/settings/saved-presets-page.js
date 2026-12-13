@@ -30,8 +30,8 @@
 // THE PRESETS CARD (schema.js, section 'presets'): My presets with how many there are and Discover
 // presets, which open their windows, and New preset (block 'presetsNew'), which keeps how the watch
 // looks under a name: its name field takes the row's place, on the next free "Preset <n>". Where the
-// list is full, or has no room for the look, the card says so in its place (saved-presets-on.js
-// roomNow). My presets' top has New preset too.
+// list is full, or has no room for the look, the card says so in its place (roomNow). My presets' top
+// has New preset too.
 //
 // DISCOVER PRESETS shows presets to try in sections (sections: From WarnWeather, the app's presets of
 // this watch, settings/domain/app-presets.js forWatch). Its Apply tries one (UI.tried) as an arrow
@@ -111,11 +111,13 @@
      * words are for a screen reader (say: it moved); which window is open (open: its dialog, '' for
      * none); the app's presets as the page holds them, worked out once (app); what the phone handed
      * over, unpacked once (handed); what a list costs the phone's text, kept for the list it was
-     * counted for (used); the text Copy gave, kept for its preset while its box shows it (copied).
+     * counted for (used); whether New preset has room, kept for the settings' state and the list it
+     * was asked for (room); the text Copy gave, kept for its preset while its box shows it (copied).
      */
     var UI = { ctx: null, mode: '', from: '', at: -1, copyAt: -1, name: '', text: '', error: '',
         toast: { v: null, t: null }, initial: null, listening: false, kept: null, went: null, tried: null,
-        say: false, open: '', app: null, handed: null, used: { list: null, size: 0 }, copied: { preset: null, text: '' } };
+        say: false, open: '', app: null, handed: null, used: { list: null, size: 0 },
+        room: { sig: null, list: null, why: '' }, copied: { preset: null, text: '' } };
 
     /** @returns {Object} The engine's functions (PConf.engine), read when needed. */
     function engine() {
@@ -287,29 +289,17 @@
         return UI.copied.text;
     }
 
-    /**
-     * Whether New preset can add a preset to the list (saved-presets.js roomBeside), from what the
-     * list costs the phone's text (usedOf).
-     * @param {Array<Object>} list The presets. @param {Object} preset The one to add.
-     * @returns {string} '', 'full' or 'room'.
-     */
-    function roomToAdd(list, preset) {
-        return presets.roomBeside(list, usedOf(list), preset);
-    }
-
     // ── Which preset is on (saved-presets-on.js) ───────────────────────────
 
     var check = null;
 
     /**
      * @returns {Object} The page's on check (saved-presets-on.js create), made at its first use:
-     *   over the engine, the screens' page, the hooks, where the switcher is (UI), the room New
-     *   preset has (roomToAdd) and the app's version.
+     *   over the engine, the screens' page, the hooks and where the switcher is (UI).
      */
     function onCheck() {
         if (!check) {
-            check = presetsOn.create({ engine: PConf.engine, screens: SP, hooks: PConf.hooks, ui: UI,
-                roomToAdd: roomToAdd, version: appVersion });
+            check = presetsOn.create({ engine: PConf.engine, screens: SP, hooks: PConf.hooks, ui: UI });
         }
         return check;
     }
@@ -322,6 +312,26 @@
      */
     function stateOf(S, env) {
         return onCheck().onState(S, env, pageSchema());
+    }
+
+    /**
+     * Whether New preset can add the look now, and if not why: the preset it would save
+     * (saved-presets-look.js makePreset, under the name it starts with) beside the list, from what
+     * the list costs the phone's text (saved-presets.js roomBeside, usedOf), kept for the settings'
+     * state and the list (UI.room).
+     * @param {Object} st The on check's state for the settings now (stateOf).
+     * @param {Array<Object>} list The presets.
+     * @returns {string} '', 'full' or 'room'.
+     */
+    function roomNow(st, list) {
+        if (list.length >= presets.MAX_PRESETS) { return 'full'; }
+        if (UI.room.sig !== st.sig || UI.room.list !== list) {
+            UI.room.sig = st.sig;
+            UI.room.list = list;
+            UI.room.why = presets.roomBeside(list, usedOf(list), look.makePreset(st.schema, st.stored, st.env,
+                presets.nextName(list), appVersion()));
+        }
+        return UI.room.why;
     }
 
     /**
@@ -462,7 +472,7 @@
     function cardNew(S, ENV) {
         if (!S) { return ''; }
         presetsWindow.ensureStyle();
-        var list = listOf(S), why = onCheck().roomNow(stateOf(S, ENV), list), row;
+        var list = listOf(S), why = roomNow(stateOf(S, ENV), list), row;
         if (UI.mode === 'save' && UI.from === 'card') {
             row = '<div class="ui-row pr-form-row">' + nameForm('Preset name', presets.nextName(list)) + '</div>';
         } else if (why) {
@@ -485,8 +495,8 @@
     // ── The windows (saved-presets-window.js) ──────────────────────────────
 
     var win = presetsWindow.create({ ui: UI, onCheck: onCheck, stateOf: stateOf, listOf: listOf,
-        sections: sections, inMine: inMine, textOf: textOf, errorHtml: errorHtml, nameForm: nameForm,
-        FULL_FOOT: FULL_FOOT, ROOM_FOOT: ROOM_FOOT });
+        sections: sections, inMine: inMine, roomNow: roomNow, textOf: textOf, errorHtml: errorHtml,
+        nameForm: nameForm, FULL_FOOT: FULL_FOOT, ROOM_FOOT: ROOM_FOOT });
 
     // ── The taps ───────────────────────────────────────────────────────────
 

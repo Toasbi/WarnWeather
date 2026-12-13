@@ -17,12 +17,10 @@
 // presets (triedTo) shows while no preset of the list is on and the settings are as its Apply left
 // them or it is on (triedOf); it is no stop.
 //
-// create takes what the check reads (the engine, the screens' page, the hooks, the page's state of the
-// switcher and its count of the list's room), so a test runs it in Node with no page
-// (test/page/settings/saved-presets-on.test.js).
+// create takes what the check reads (the engine, the screens' page, the hooks and the page's state of
+// the switcher), so a test runs it in Node with no page (test/page/settings/saved-presets-on.test.js).
 (function () {
     var node = typeof require !== 'undefined';
-    var presets = node ? require('../../settings/domain/saved-presets.js') : window.SavedPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
     var look = node ? require('./saved-presets-look.js') : window.SavedPresetsLook;
 
@@ -78,15 +76,13 @@
 
     /**
      * The on check of one page.
-     * @param {{engine: Object, screens: Object, hooks: Object, ui: Object,
-     *   roomToAdd: function(Array<Object>, Object): string, version: function(): string}} deps What it
-     *   reads: the engine's functions (PConf.engine: heal), the screens' page (screens-page.js:
-     *   applyModes and MODE_KEYS), the page's hooks (PConf.hooks: runNormalize and healKeys), where the
-     *   switcher is (saved-presets-page.js UI: went, the preset an arrow, an Apply or New preset went
-     *   to with the settings it left, which wentTo writes; tried, the preset an Apply in Discover
-     *   presets tried with the settings it left, which triedTo writes; kept, the settings Your
-     *   settings' look comes back from), whether a preset fits the list (saved-presets-page.js
-     *   roomToAdd: '', 'full' or 'room') and the app's version a new preset is saved by.
+     * @param {{engine: Object, screens: Object, hooks: Object, ui: Object}} deps What it reads: the
+     *   engine's functions (PConf.engine: heal), the screens' page (screens-page.js: applyModes and
+     *   MODE_KEYS), the page's hooks (PConf.hooks: runNormalize and healKeys), and where the switcher
+     *   is (saved-presets-page.js UI: went, the preset an arrow, an Apply or New preset went to with
+     *   the settings it left, which wentTo writes; tried, the preset an Apply in Discover presets
+     *   tried with the settings it left, which triedTo writes; kept, the settings Your settings' look
+     *   comes back from).
      * @returns {Object} The check's functions, each below.
      */
     function create(deps) {
@@ -95,10 +91,9 @@
         // registered every heal by then.
         var settledKeys = null;
         // What the check worked out for one state of the settings (sig), on the page's env and
-        // schema: the settings as Save stores them, those settled as an Apply leaves them (base), each
-        // preset's entry (of) and Your settings' (yours: entryOf), and whether the look has room in the
-        // list (room).
-        var ON = { sig: null, env: null, schema: null, stored: null, base: null, of: [], yours: null, room: null };
+        // schema: the settings as Save stores them, those settled as an Apply leaves them (base), and
+        // each preset's entry (of) and Your settings' (yours: entryOf).
+        var ON = { sig: null, env: null, schema: null, stored: null, base: null, of: [], yours: null };
 
         /**
          * Whether settle may move a setting: one applyModes may write (screens-page.js MODE_KEYS), or
@@ -148,7 +143,8 @@
 
         /**
          * The check's state for the settings now (ON), worked out anew when they changed: what a
-         * render or a tap works out once and hands on (currentOf, roomNow, the window's pictures).
+         * render or a tap works out once and hands on (currentOf, the page's roomNow, the window's
+         * pictures).
          * @param {Object} S Settings.
          * @param {Object} env This watch's env.
          * @param {Object} schema The schema.
@@ -165,7 +161,6 @@
             settle(ON.base, env, schema);
             ON.of = [];
             ON.yours = null;
-            ON.room = null;
             return ON;
         }
 
@@ -304,23 +299,6 @@
             ui.tried = { sig: sigOf(S), preset: preset };
         }
 
-        /**
-         * Whether New preset can add the look now, and if not why: the preset it would save
-         * (saved-presets-look.js makePreset, under the name it starts with) beside the list
-         * (deps.roomToAdd), kept for the settings' state and the list.
-         * @param {Object} st onState's.
-         * @param {Array<Object>} list The presets.
-         * @returns {string} '', 'full' or 'room'.
-         */
-        function roomNow(st, list) {
-            if (list.length >= presets.MAX_PRESETS) { return 'full'; }
-            if (!st.room || st.room.list !== list) {
-                st.room = { list: list, why: deps.roomToAdd(list, look.makePreset(st.schema, st.stored, st.env,
-                    presets.nextName(list), deps.version())) };
-            }
-            return st.room.why;
-        }
-
         return {
             appliedSettings: appliedSettings,
             onState: onState,
@@ -331,8 +309,7 @@
             triedOf: triedOf,
             stopsOf: stopsOf,
             wentTo: wentTo,
-            triedTo: triedTo,
-            roomNow: roomNow
+            triedTo: triedTo
         };
     }
 

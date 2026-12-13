@@ -418,15 +418,20 @@
     /**
      * roomFor, from what the list costs already (packedSize): a preset that packs to little enough
      * alone fits beside it with no packing of the list; one that may not is counted with it
-     * (roomFor). What the page asks as its settings change (saved-presets-on.js roomNow).
+     * (roomFor). The preset is counted first by the most its text could pack to (lib/text-pack.js
+     * packedMax), so one far from filling the room isn't packed either. What the page asks as its
+     * settings change (saved-presets-page.js roomNow).
      * @param {Array<Object>} list The presets.
      * @param {number} used What they cost (packedSize), or more.
      * @param {Object} preset The one to add, at the list's end.
      * @returns {string} As roomFor.
      */
     function roomBeside(list, used, preset) {
+        var json;
         if (list.length >= MAX_PRESETS) { return 'full'; }
-        if (used + packList([cleanPreset(preset)]).length + SEAM <= ROOM - SPARE) { return ''; }
+        json = JSON.stringify([cleanPreset(preset)]);
+        if (used + textPack.packedMax(json.length) + SEAM <= ROOM - SPARE
+            || used + textPack.pack(json).length + SEAM <= ROOM - SPARE) { return ''; }
         return roomFor(list, preset);
     }
 

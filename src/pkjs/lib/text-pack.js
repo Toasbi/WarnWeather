@@ -323,6 +323,18 @@
         return w.text();
     }
 
+    /**
+     * The longest text pack gives for a text of so many characters, worked out without packing it:
+     * each character a literal as wide as one is (24 bits; a copy is written only where it costs less
+     * than its literals, and a repeat always does), after the text's length, then the checksum, in
+     * characters of six bits after the format's character.
+     * @param {number} length The text's characters, below 2^29.
+     * @returns {number} Characters.
+     */
+    function packedMax(length) {
+        return 1 + Math.ceil((2 * topBit(length + 1) + 1 + 24 * length + 24) / 6);
+    }
+
     // ── Unpack ──────────────────────────────────────────────────────────────
 
     /**
@@ -433,6 +445,7 @@
 
     var api = {
         pack: pack,
+        packedMax: packedMax,
         unpack: unpack,
         toLetters: toLetters,
         fromLetters: fromLetters,

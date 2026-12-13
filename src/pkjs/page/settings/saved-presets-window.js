@@ -148,9 +148,9 @@
      * @param {Object} page What the windows read of the page: its state (ui: saved-presets-page.js
      *   UI), its on check (onCheck: saved-presets-on.js create's) and the state of the settings now
      *   (stateOf), the list (listOf), Discover presets' sections (sections) and whether the list
-     *   holds one of theirs (inMine), a preset's text as Copy gave it (textOf), the parts the Presets
-     *   card and the windows share (errorHtml, nameForm) and the words they share (FULL_FOOT,
-     *   ROOM_FOOT).
+     *   holds one of theirs (inMine), whether New preset has room (roomNow), a preset's text as Copy
+     *   gave it (textOf), the parts the Presets card and the windows share (errorHtml, nameForm) and
+     *   the words they share (FULL_FOOT, ROOM_FOOT).
      * @returns {{myHtml: function(Object, Object, Object): string,
      *   discoverHtml: function(Object, Object, Object): string}}
      */
@@ -434,7 +434,7 @@
                 rows.splice(Math.min(UI.toast.v.at, rows.length), 0, kit.undoToast(UI.toast.v.text, { 'data-action': 'presetUndo' }));
             }
             fillLater(cx.later);
-            return '<div class="ui-list pr-list">' + topHtml(onCheck().roomNow(cx.st, list), list)
+            return '<div class="ui-list pr-list">' + topHtml(page.roomNow(cx.st, list), list)
                 + '<div role="list" aria-label="My presets">' + rows.join('') + '</div></div>';
         }
 

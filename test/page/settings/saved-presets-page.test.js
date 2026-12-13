@@ -536,7 +536,7 @@ function listPacks(t, h) {
 
 test('New preset\'s room counts what the list costs once a list: the one the page opened on by the text it came in', (t) => {
   // A list of a hundred costs a packing of it all (saved-presets.js packedSize): the switcher asks for
-  // its room at every change of the look (saved-presets-page.js roomToAdd).
+  // its room at every change of the look (saved-presets-page.js roomNow).
   const h = page(t);
   const listsOf = listPacks(t, h);
   ['light', 'dark'].forEach((theme) => {
@@ -545,6 +545,38 @@ test('New preset\'s room counts what the list costs once a list: the one the pag
   });
   assert.ok(h.html().indexOf('data-action="presetSave"') !== -1, 'premise: New preset has room');
   assert.equal(listsOf(2), 0, 'the list the page opened on: the length of the text it came in');
+});
+
+test('New preset\'s room is asked once a state of the settings and a list: the look it would save, under the name it '
+  + 'starts with, beside the list; never for a full list', (t) => {
+  /**
+   * @param {Object} [userData] The page's.
+   * @returns {{h: Object, asked: Array<Object>}} The page, and each ask of saved-presets.js roomBeside.
+   */
+  const counted = (userData) => {
+    const asked = [];
+    const h = page(t, { userData: userData, beforeBoot: (w) => {
+      const own = w.SavedPresets.roomBeside;
+      w.SavedPresets.roomBeside = (list, used, preset) => {
+        asked.push({ list: list, used: used, preset: preset });
+        return own(list, used, preset);
+      };
+    } });
+    return { h: h, asked: asked };
+  };
+  const { h, asked } = counted();
+  assert.deepEqual(asked.map((a) => [a.list.length, a.preset.name]), [[2, 'Preset 3']], 'as the page opens');
+  h.ctx.render();
+  openMine(h);
+  assert.equal(asked.length, 1, 'kept: for another render, and for My presets\' top');
+  h.S.theme = h.S.theme === 'light' ? 'dark' : 'light';
+  h.ctx.render();
+  assert.equal(asked.length, 2, 'another look');
+  h.tapAction('presetDelete', 0, 'modal');
+  assert.deepEqual(asked.map((a) => a.list.length), [2, 2, 1], 'another list');
+  const most = counted({ presets: Array.from({ length: presets.MAX_PRESETS }, (_, i) => ({ name: 'P' + i, values: {} })) });
+  openMine(most.h);
+  assert.equal(most.asked.length, 0, 'a full list: never');
 });
 
 test('an edit packs the list it makes once: the tap counts it, and the page keeps that count for the list it stores', (t) => {
