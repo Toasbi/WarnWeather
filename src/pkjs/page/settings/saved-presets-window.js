@@ -197,26 +197,34 @@
         }
 
         /**
+         * Every row's pictures' place on the page (data-pr-pics), found at once: one look through the
+         * window's markup, not one a row.
          * @param {?Object} modal The window's markup (#modal).
-         * @param {string} tag A row's pictures' tag.
-         * @returns {?Object} Their place on the page (data-pr-pics), null for none.
+         * @returns {Object<string, Object>} Each place by its tag (the first, for a tag two rows share);
+         *   none where there is no window (Node).
          */
-        function picsEl(modal, tag) {
-            return modal && modal.querySelector ? modal.querySelector('[data-pr-pics="' + tag + '"]') : null;
+        function picsEls(modal) {
+            var out = {}, all = modal && modal.querySelectorAll ? modal.querySelectorAll('[data-pr-pics]') : [], i, tag;
+            for (i = 0; i < all.length; i++) {
+                tag = all[i].getAttribute('data-pr-pics');
+                if (!out[tag]) { out[tag] = all[i]; }
+            }
+            return out;
         }
 
         /**
-         * Whether a row's pictures are near the view: in the window's scrolling box, or within one
-         * box's height of it. Where the page can't tell (no box, no layout), they are.
+         * Where a row's pictures are from the view: in the window's scrolling box or within one box's
+         * height of it (near), above that, or under it. Where the page can't tell (no box, no layout),
+         * they are near.
          * @param {Object} el Their place on the page.
          * @param {?{top: number, bottom: number, height: number}} box The scrolling box's, on screen.
-         * @returns {boolean}
+         * @returns {number} 0 near, -1 above, 1 under.
          */
-        function isNear(el, box) {
+        function placeOf(el, box) {
             var r;
-            if (!box || !el.getBoundingClientRect) { return true; }
+            if (!box || !el.getBoundingClientRect) { return 0; }
             r = el.getBoundingClientRect();
-            return r.bottom >= box.top - box.height && r.top <= box.bottom + box.height;
+            return r.top > box.bottom + box.height ? 1 : r.bottom < box.top - box.height ? -1 : 0;
         }
 
         /** Ask for a step of fillLater, a frame from now, unless one is asked for. @returns {void} */
@@ -243,31 +251,43 @@
          * One step: every row near the view whose pictures are kept gets them, and the first near
          * one that has none gets them drawn, into its place on the page and into its entry; then,
          * while a row was drawn, the next step a frame after. Rows far from the view wait for a
-         * scroll (viewBox). A window closed since does nothing.
+         * scroll (viewBox). Every place is read before any is written (a write lays the page out
+         * anew for the next read), and the rows, in the window's order, only up to the first under
+         * the view: those after it are further under. A window closed since does nothing.
          * @returns {void}
          */
         function step() {
-            var modal = modalEl(), box, drawn = false, i = 0, job, el;
+            var box, els, put = [], left = [], draw = null, i, job, el, at;
             PICS.timer = null;
             if (!UI.open) { return; }
             box = viewBox();
-            while (i < PICS.jobs.length) {
+            els = picsEls(modalEl());
+            for (i = 0; i < PICS.jobs.length; i++) {
                 job = PICS.jobs[i];
-                el = picsEl(modal, job.entry.tag);
-                if (!el) {
-                    PICS.jobs.splice(i, 1);
-                } else if (!isNear(el, box) || (job.entry.html === null && drawn)) {
-                    i += 1;
-                } else {
-                    if (job.entry.html === null) {
-                        job.entry.html = job.draw();
-                        drawn = true;
-                    }
-                    el.innerHTML = job.entry.html;
-                    PICS.jobs.splice(i, 1);
+                el = els[job.entry.tag];
+                // A row gone since: its job goes too.
+                if (!el) { continue; }
+                // One drawing a step.
+                if (job.entry.html === null && draw) {
+                    left.push(job);
+                    continue;
                 }
+                at = placeOf(el, box);
+                if (at > 0) {
+                    left = left.concat(PICS.jobs.slice(i));
+                    break;
+                }
+                if (at < 0) {
+                    left.push(job);
+                    continue;
+                }
+                if (job.entry.html === null) { draw = job; }
+                put.push({ job: job, el: el });
             }
-            if (drawn) { later(); }
+            if (draw) { draw.entry.html = draw.draw(); }
+            for (i = 0; i < put.length; i++) { put[i].el.innerHTML = put[i].job.entry.html; }
+            PICS.jobs = left;
+            if (draw) { later(); }
         }
 
         /**
@@ -292,9 +312,12 @@
         function putNow(entry, d, cx) {
             var el;
             if (d < ROWS_AT_ONCE) { return true; }
-            if (cx.box === undefined) { cx.box = UI.open ? viewBox() : null; }
-            el = picsEl(modalEl(), entry.tag);
-            return Boolean(el) && isNear(el, cx.box);
+            if (!cx.els) {
+                cx.box = UI.open ? viewBox() : null;
+                cx.els = picsEls(modalEl());
+            }
+            el = cx.els[entry.tag];
+            return Boolean(el) && placeOf(el, cx.box) === 0;
         }
 
         /**
@@ -303,7 +326,7 @@
          * picture drawn already in their place until fillLater draws them or puts them in.
          * @param {Object} preset The preset.
          * @param {number} d The row's place in the window.
-         * @param {Object} cx {st, env, userData, later, ground, box}: the render's.
+         * @param {Object} cx {st, env, userData, later, ground, box, els}: the render's.
          * @returns {{tag: string, html: string}}
          */
         function rowPictures(preset, d, cx) {
@@ -324,10 +347,11 @@
         /**
          * @param {Object} S Settings. @param {Object} ENV The watch's env.
          * @param {Object} USERDATA The page's userData (the palette).
-         * @returns {Object} A render's {st, env, userData, later, ground, box} (rowPictures).
+         * @returns {Object} A render's {st, env, userData, later, ground, box, els} (rowPictures; box
+         *   and els, the rows' places on the page before it, read at the first row that asks: putNow).
          */
         function renderOf(S, ENV, USERDATA) {
-            return { st: page.stateOf(S, ENV), env: ENV, userData: USERDATA, later: [], ground: '', box: undefined };
+            return { st: page.stateOf(S, ENV), env: ENV, userData: USERDATA, later: [], ground: '', box: null, els: null };
         }
 
         /**

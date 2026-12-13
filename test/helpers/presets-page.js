@@ -66,25 +66,29 @@ function page(t, opts) {
 
 /**
  * Let the pictures the window draws after it opened land in its markup, as the page puts them in
- * their row's place (saved-presets-window.js fillLater): #modal answers a row's pictures, while its
- * markup holds them, with an element whose innerHTML is theirs.
+ * their row's place (saved-presets-window.js fillLater): #modal answers its rows' pictures' places,
+ * in the markup's order, each an element whose innerHTML, written, is theirs.
  * @param {Object} modal The harness's #modal.
  * @returns {void}
  */
 function landPictures(modal) {
-  const own = modal.querySelector;
-  modal.querySelector = (sel) => {
-    const tag = /^\[data-pr-pics="([^"]+)"\]$/.exec(sel);
-    if (!tag) { return own.call(modal, sel); }
-    const at = modal.innerHTML.indexOf('data-pr-pics="' + tag[1] + '"');
-    if (at === -1) { return null; }
-    return {
+  const own = modal.querySelectorAll;
+  modal.querySelectorAll = (sel) => {
+    if (sel !== '[data-pr-pics]') { return own.call(modal, sel); }
+    const tags = [];
+    const re = /data-pr-pics="([^"]+)"/g;
+    let m;
+    while ((m = re.exec(modal.innerHTML))) { tags.push(m[1]); }
+    return tags.map((tag) => ({
+      getAttribute: (n) => (n === 'data-pr-pics' ? tag : null),
       set innerHTML(v) {
         const html = modal.innerHTML;
+        const at = html.indexOf('data-pr-pics="' + tag + '"');
+        if (at === -1) { return; }
         const from = html.indexOf('>', at) + 1;
         modal.innerHTML = html.slice(0, from) + v + html.slice(html.indexOf('</div>', from));
       }
-    };
+    }));
   };
 }
 

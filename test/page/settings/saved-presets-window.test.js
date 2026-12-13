@@ -309,26 +309,37 @@ test('My presets\' first render, on the heaviest list of presets there can be', 
  * Lay the window out as a phone does, for its drawing near the view (saved-presets-window.js step):
  * its scrolling box (the dialog's list) VIEW px high at the screen's top, each row's pictures ROW px
  * under the row before, in the markup's order, as far up as the box is scrolled (scrollTo, which the
- * box's scroll listeners hear).
+ * box's scroll listeners hear). What the page does with the places goes into ops, in its order: a
+ * look for them all (find), a read of one's place (read), a write of one's pictures (write).
  * @param {Object} h The harness (presets-page.js page: its #modal lands the pictures).
- * @returns {{scrollTo: function(number): void}}
+ * @returns {{scrollTo: function(number): void, ops: string[]}}
  */
 function laidOut(h) {
   const VIEW = 600, ROW = 200;
+  const ops = [];
   const box = { top: 0, listeners: [],
     getBoundingClientRect: () => ({ top: 0, bottom: VIEW, height: VIEW }),
     addEventListener: (type, fn) => { if (type === 'scroll') { box.listeners.push(fn); } } };
   const own = h.modal.querySelector;
-  h.modal.querySelector = (sel) => {
-    if (sel === '.ssel-list') { return box; }
-    const el = own.call(h.modal, sel);
-    const tag = /^\[data-pr-pics="([^"]+)"\]$/.exec(sel);
-    if (!el || !tag) { return el; }
-    const place = h.win().split('data-pr-pics="').slice(1).findIndex((part) => part.startsWith(tag[1] + '"'));
-    el.getBoundingClientRect = () => ({ top: place * ROW - box.top, bottom: place * ROW - box.top + ROW - 20 });
-    return el;
+  h.modal.querySelector = (sel) => (sel === '.ssel-list' ? box : own.call(h.modal, sel));
+  const ownAll = h.modal.querySelectorAll;
+  h.modal.querySelectorAll = (sel) => {
+    const els = ownAll.call(h.modal, sel);
+    if (sel !== '[data-pr-pics]') { return els; }
+    ops.push('find');
+    return els.map((el, place) => ({
+      getAttribute: (n) => el.getAttribute(n),
+      getBoundingClientRect: () => {
+        ops.push('read');
+        return { top: place * ROW - box.top, bottom: place * ROW - box.top + ROW - 20 };
+      },
+      set innerHTML(v) {
+        ops.push('write');
+        el.innerHTML = v;
+      }
+    }));
   };
-  return { scrollTo: (y) => { box.top = y; box.listeners.forEach((fn) => fn()); } };
+  return { scrollTo: (y) => { box.top = y; box.listeners.forEach((fn) => fn()); }, ops: ops };
 }
 
 /**
@@ -364,6 +375,43 @@ test('a long list draws the pictures of the rows near the view, and of others as
   view.scrollTo(0);
   h.fill();
   assert.deepEqual(drawnRows(h), range(0, 6).concat(range(12, 21)), 'back up: the kept ones, put in');
+});
+
+test('a step of a window\'s drawing finds every row\'s place at once, reads the places it needs before it writes any, '
+  + 'and reads none past the first row under the view', (t) => {
+  const list = Array.from({ length: presets.MAX_PRESETS }, (_, i) => ({ name: 'P' + i, watch: 'emery',
+    values: { layoutPreset: 'custom', viewCount: String(1 + (i % 3)) } }));
+  const h = page(t, { userData: { presets: list } });
+  const view = laidOut(h);
+  openMine(h);
+  /** @returns {string[]} What each step did, a step a frame, till the steps stop. */
+  const steps = () => {
+    const out = [];
+    for (let i = 0; i < 2 * presets.MAX_PRESETS; i += 1) {
+      view.ops.length = 0;
+      t.mock.timers.tick(16);
+      if (view.ops.length) { out.push(view.ops.join(' ')); }
+    }
+    return out;
+  };
+  // The rows near the view, a row a frame: the place of the row to draw, and at the last, of the one
+  // under the view, which ends the steps.
+  assert.deepEqual(steps(), ['find read write', 'find read write', 'find read write', 'find read write',
+    'find read write', 'find read']);
+  // Scrolled down: the rows above the view are read past, a step, up to the first near one.
+  view.scrollTo(3000);
+  const down = steps();
+  assert.equal(down.length, 11, 'ten rows drawn, then the row under the view');
+  down.forEach((ops) => assert.match(ops, /^find( read)+( write)?$/, ops));
+  // A render that keeps the pictures of the rows near the view puts them in with its markup: their
+  // places found at once too.
+  view.ops.length = 0;
+  h.tapAction('presetRename', 50, 'modal');
+  assert.equal(view.ops.filter((op) => op === 'find').length, 1, 'one look, for the render: ' + view.ops.join(' '));
+  // Back up: the seventh row's pictures, kept, go in once the place of the row after it is read too.
+  h.tapAction('presetCancel', null, 'modal');
+  view.scrollTo(0);
+  assert.deepEqual(steps(), ['find read read write']);
 });
 
 test('what Apply writes of each preset is kept for a full list and every one of Discover presets\': worked out once, '
