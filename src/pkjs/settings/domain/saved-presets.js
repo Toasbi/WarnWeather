@@ -25,14 +25,15 @@
 //   WarnWeather preset, format 2, v3.6.1 dev, watch emery
 //   aakub5seztpojwwc5bchizcyitomfwwkir2ejlwkylunbsxez3smfygqiblebeg...
 //
-// Reading takes the packed part: the letters after the header line, wherever a paste broke them or
-// put blanks among them (fromText). A text whose format is newer than FORMAT is refused, so a later
-// app can change the shape; one garbled or cut reads as no preset ('unreadable'), never as a throw.
-// Format 1, the dev builds' text, was the JSON itself, one setting a line, and still reads: the
-// owner has such texts, and app-presets.js holds the owner's presets so. The text leaves out the id:
-// a preset read from a text is the user's own, and only the app's presets give one an id. A text
-// or a stored list from before presets held the graphs as JSON reads the same: their text becomes
-// the object it is (cleanValues).
+// Reading takes the packed part: the letters after the header line, or with none the longest run of
+// lines of them, wherever a paste broke them or put blanks among them, less a few lines of the
+// sender's own words at either end (fromText). A text whose format is newer than FORMAT is refused,
+// so a later app can change the shape; one garbled or cut reads as no preset ('unreadable'), never
+// as a throw. Format 1, the dev builds' text, was the JSON itself, one setting a line, and still
+// reads: the owner has such texts, and app-presets.js holds the owner's presets so. The text leaves
+// out the id: a preset read from a text is the user's own, and only the app's presets give one an
+// id. A text or a stored list from before presets held the graphs as JSON reads the same: their
+// text becomes the object it is (cleanValues).
 //
 // THE APP'S PRESETS (app-presets.js) ride apart from the list, packed as a list too (packList), those
 // of the watch the page is for: the page's Discover presets shows them, and its Add to My presets
@@ -113,6 +114,11 @@
     var BUILD_MAX = 12;
     /** The longest text read, in characters: a text longer than any preset is no preset. */
     var TEXT_MAX = 100000;
+    /**
+     * The most lines a paste's letters are read without at either end (packedBody): a word or two
+     * of the sender's own, each tried, so a long paste costs a few tries at most.
+     */
+    var TRIM_LINES = 4;
     /**
      * The longest value, in characters: a text's, or the JSON text of an object or a list (the
      * graphs' item, graphStyles, holds up to about 15,000 with every graph's every value).
@@ -481,35 +487,49 @@
     }
 
     /**
-     * The preset a packed text holds (toText's): its letters, from the line after its header to the
-     * first line that holds anything else (a paste may break them, or put blanks among them), or
-     * with no header the lines after the last one that holds anything else; less the last lines
-     * where they won't read without them (a word or two of the sender's own); unpacked, as JSON
-     * reads it.
+     * The preset a packed text holds (toText's): its letters (lettersRun: a paste may break them, or
+     * put blanks among them), less a few lines at either end where they won't read with them (words
+     * of the sender's own, TRIM_LINES at most), unpacked, as JSON reads it.
      * @param {string} src The text.
      * @param {?Array} head Its header line (HEADER_RE's match), null for none.
      * @returns {*} The JSON's value, or undefined for letters that hold none (garbled, cut).
      */
     function packedBody(src, head) {
-        var lines, from = 0, to, i;
-        lines = (head ? src.slice(head.index + head[0].length) : src).split(/\r\n|\r|\n|\u2028|\u2029/);
-        to = lines.length;
-        for (i = 0; i < lines.length; i++) {
-            if (textPack.isLetters(lines[i])) { continue; }
-            if (head) {
-                to = i;
-                break;
-            }
-            from = i + 1;
-        }
-        for (; to > from; to--) {
-            try {
-                return JSON.parse(textPack.unpack(textPack.fromLetters(lines.slice(from, to).join('')), TEXT_MAX));
-            } catch (e) {
-                // A text from anywhere: letters that don't read hold no preset (fromText's 'unreadable').
+        var lines = (head ? src.slice(head.index + head[0].length) : src).split(/\r\n|\r|\n|\u2028|\u2029/);
+        var run = lettersRun(lines, Boolean(head)), from, to;
+        for (from = run.from; from < run.to && from <= run.from + TRIM_LINES; from++) {
+            for (to = run.to; to > from && to >= run.to - TRIM_LINES; to--) {
+                try {
+                    return JSON.parse(textPack.unpack(textPack.fromLetters(lines.slice(from, to).join('')), TEXT_MAX));
+                } catch (e) {
+                    // A text from anywhere: letters that don't read hold no preset (fromText's 'unreadable').
+                }
             }
         }
         return undefined;
+    }
+
+    /**
+     * Where a text's letters are (packedBody): a run of lines that hold letters alone, blanks aside
+     * (lib/text-pack.js isLetters), which plain words may be too: after a header, the one that
+     * starts on the header's line; with none, the one that holds the most.
+     * @param {string[]} lines The text's lines, from the header's on where it has one.
+     * @param {boolean} first Whether the letters' run is the first (after a header).
+     * @returns {{from: number, to: number}} Its lines' places, `to` past its last.
+     */
+    function lettersRun(lines, first) {
+        var best = { from: 0, to: 0, size: -1 }, from = 0, size = 0, i;
+        for (i = 0; i <= lines.length; i++) {
+            if (i < lines.length && textPack.isLetters(lines[i])) {
+                size += lines[i].length;
+                continue;
+            }
+            if (size > best.size) { best = { from: from, to: i, size: size }; }
+            if (first) { break; }
+            from = i + 1;
+            size = 0;
+        }
+        return best;
     }
 
     /**

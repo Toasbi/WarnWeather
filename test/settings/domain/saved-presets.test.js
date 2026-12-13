@@ -61,6 +61,12 @@ test('a text reads from its packed part wherever a paste put it, broken, blanked
   reads('Try this one:\n' + letters + '\n', 'a message before the letters alone');
   reads('My {night} one, with a } too:\n' + text, 'braces in a message around it: its header says it is packed');
   reads('My {night} one:\n' + letters + '\n', 'braces in a message before the letters alone');
+  // Words of letters alone before the letters, which a paste can't tell from them till they read.
+  reads('Try this one\n' + letters, 'a line of plain words before the letters alone');
+  reads('Try this one\n\n' + letters.replace(/(.{30})/g, '$1\n') + '\nthanks', 'and its letters broken, words after');
+  reads(head + '\nmy favourite\n' + letters, 'words between the header and the letters');
+  reads(letters + '\nThanks!', 'a message after the letters alone');
+  reads('Hi!\n' + letters + '\nCheers, Tobi', 'the letters among a message, the longest run of lines of letters');
 });
 
 test('a format 1 text, the dev builds\' JSON, still reads, wherever it sits in what was pasted', () => {
