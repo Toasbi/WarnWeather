@@ -517,6 +517,39 @@ test('Discover presets shows each watch the app\'s presets the phone hands it, t
   assert.ok(aplite.html.indexOf('data-edit-sheet="myPresets"') !== -1 && aplite.add, 'its My presets and New preset');
 });
 
+test('Discover presets says one is in My presets only for a copy saved on the watch it was made for; a watch the page '
+  + 'doesn\'t know matches only copies saved on none', async (t) => {
+  const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
+  const store = require('../../../src/pkjs/settings/adapter/saved-presets-store.js');
+  // 24 hours as Add to My presets keeps it on each watch: the app's preset with its id and watch.
+  const copy = (watch) => appPresets.forWatch(watch)[0];
+  assert.deepEqual([copy('basalt'), copy('emery'), copy('gabbro')].map((p) => [p.id, p.watch, p.name]),
+    [['hours-24', 'basalt', '24 hours'], ['hours-24', 'emery', '24 hours'], ['hours-24', '', '24 hours']],
+    'premise: the same id on every watch');
+  const first = (platform, stored) => {
+    const h = page(t, { platform: platform, phone: true, userData: { presets: stored } });
+    openDiscover(h);
+    return { h, row: rows(h)[0] };
+  };
+  assert.equal(first('basalt', [copy('basalt')]).row.mine, true, 'the Pebble Time\'s copy, on the Pebble Time');
+  assert.equal(first('basalt', [copy('')]).row.mine, false, 'one saved on a watch the page doesn\'t know');
+  assert.equal(first('gabbro', [copy('')]).row.mine, true, 'a watch the page doesn\'t know: one saved on none');
+  assert.equal(first('gabbro', [copy('basalt')]).row.mine, false, 'not one saved on a watch it knows');
+  // On the Pebble Time 2, a Pebble Time copy leaves the Pebble Time 2's to add, under a name of its own.
+  const { h, row } = first('emery', [copy('basalt')]);
+  assert.deepEqual([row.name, row.mine, row.apply], ['24 hours', false, true]);
+  h.tapAction('presetAdd', 'app/0', 'modal');
+  assert.equal(rows(h)[0].mine, true, 'added');
+  h.backDialog();
+  const saved = savedList(await h.save());
+  assert.deepEqual(saved.map((p) => [p.id, p.watch, p.name]), [['hours-24', 'basalt', '24 hours'],
+    ['hours-24', 'emery', '24 hours 2']], 'Save hands the phone both, each with its id');
+  // The phone keeps both ids, and the next visit's Discover presets says the Pebble Time 2's is in My presets.
+  const next = presets.pageLists(store.pageData(saved, 'emery').presets).list;
+  assert.deepEqual(next.map((p) => [p.id, p.watch]), [['hours-24', 'basalt'], ['hours-24', 'emery']]);
+  assert.equal(first('emery', next).row.mine, true, 'the next visit');
+});
+
 test('Add to My presets adds a copy, its name free and its id with it; Discover presets then says it is in My presets',
   async (t) => {
     const mine = { name: 'Rain test', watch: 'emery', values: { theme: 'light' } };
@@ -533,7 +566,7 @@ test('Add to My presets adds a copy, its name free and its id with it; Discover 
     h.backDialog();
     openMine(h);
     assert.deepEqual(namesIn(h), ['Rain test', 'Rain test 2'], 'a name no other preset has');
-    // Renamed in My presets, it is still the app's: by its id.
+    // Renamed in My presets, it is still the app's: by its id, on the watch it was made for.
     h.tapAction('presetRename', 1, 'modal');
     type(h, 'name', 'My rain');
     h.tapAction('presetNameOk', null, 'modal');

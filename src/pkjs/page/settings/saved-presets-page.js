@@ -36,8 +36,9 @@
 // DISCOVER PRESETS shows presets to try in sections (sections: From WarnWeather, the app's presets of
 // this watch, settings/domain/app-presets.js forWatch). Its Apply tries one (UI.tried) as an arrow
 // does, nothing saved; Add to My presets adds a copy under the same name (one no preset has:
-// saved-presets.js freeName), which keeps the app's preset's id, so Discover presets says it is in My
-// presets (inMine). On a watch with none (aplite) the card has no Discover presets row (discoverHas).
+// saved-presets.js freeName), which keeps the app's preset's id and the watch it was made for, so
+// Discover presets on that watch says it is in My presets (inMine); a copy saved on another watch is
+// that watch's. On a watch with none (aplite) the card has no Discover presets row (discoverHas).
 //
 // The list rides the hidden setting presets (private-settings.js PRESETS_KEY): '' while untouched,
 // the list as the page edited it after (copy on write, so Revert puts it back), packed as Save
@@ -236,13 +237,19 @@
     }
 
     /**
-     * Whether My presets holds a copy of one of Discover presets' (Add to My presets keeps its id).
+     * Whether My presets holds a copy of one of Discover presets': one with its id, saved on the watch
+     * it was made for (Add to My presets keeps both). That is this watch, or '' on a watch the page
+     * doesn't know, which gets the presets made for one (settings/domain/app-presets.js forWatch). A
+     * copy saved on another watch holds that watch's preset, under the same id (the same idea has the
+     * same id on every watch), so it isn't this one's.
      * @param {Array<Object>} list The presets.
      * @param {Object} preset One of Discover presets'.
      * @returns {boolean}
      */
     function inMine(list, preset) {
-        return Boolean(preset.id) && list.some(function (p) { return p.id === preset.id; });
+        return Boolean(preset.id) && list.some(function (p) {
+            return p.id === preset.id && (p.watch || '') === (preset.watch || '');
+        });
     }
 
     /**

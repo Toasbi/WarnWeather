@@ -244,6 +244,16 @@ test('an id says which of the app\'s presets one is: kept when well formed, neve
   'a later preset with an id the list holds is the user\'s own');
 });
 
+test('one id per watch: the same id saved on another watch is that watch\'s copy and keeps it', () => {
+  // The app's presets give the same idea the same id on every watch (app-presets.js), each watch's
+  // its own values: a list may hold a copy from each, and the phone keeps each one's id.
+  const copy = (watch, name) => Object.assign({}, RAIN, { id: 'hours-24', name: name, watch: watch });
+  assert.deepEqual(presets.cleanList([copy('basalt', 'Time'), copy('emery', 'Time 2'), copy('', 'Unknown'),
+    copy('emery', 'Time 2 again'), copy('', 'Unknown again')], []).map((p) => [p.name, p.id]),
+  [['Time', 'hours-24'], ['Time 2', 'hours-24'], ['Unknown', 'hours-24'], ['Time 2 again', ''], ['Unknown again', '']],
+  'a later one on the same watch is the user\'s own');
+});
+
 test('a free name is the name, or the name with the next number no other preset has', () => {
   const list = [{ name: 'Rain' }, { name: 'Rain 2' }, { name: 'Sun' }];
   assert.equal(presets.freeName(list, 'Snow'), 'Snow');

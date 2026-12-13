@@ -18,9 +18,9 @@
 //  - ENTRIES: the owner's own, each on the watch it was saved on (the watch its text names).
 // Each is:
 //  - id: a name for it that never changes, even when the preset is renamed here later. A copy in a
-//    list keeps its id, and Discover presets goes by it to say the list holds it, so a new id would
-//    offer the preset again beside the copy. Lower case letters, digits and '-', at most
-//    saved-presets.js ID_MAX characters.
+//    list keeps its id and the watch it was made for, and Discover presets goes by both to say the
+//    list holds it, so a new id would offer the preset again beside the copy. Lower case letters,
+//    digits and '-', at most saved-presets.js ID_MAX characters.
 //  - text: the preset's text as its Copy gives it (saved-presets.js toText: the header line, then
 //    the preset packed in letters), or as the dev builds' Copy gave it (format 1: the header line,
 //    then the JSON, which reads as people can), pasted as is. In ES5 it is one string, a line of the

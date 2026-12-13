@@ -5,8 +5,9 @@
 // settings a preset holds). This is the shape every side keeps them in, and the text they travel as.
 //
 // A PRESET is {id, name, watch, version, build, values}: which of the app's presets it is, or is a
-// copy of (app-presets.js: an id that never changes, even when the preset is renamed; Add to My
-// presets keeps it in the copy, so Discover presets knows the list holds it; '' for the user's own),
+// copy of (app-presets.js: an id that never changes, even when the preset is renamed, the same for
+// the same idea on every watch; Add to My presets keeps it in the copy, with the watch, so Discover
+// presets on that watch knows the list holds it; '' for the user's own),
 // the name the user gave it, the watch it was saved on ('emery'), the app's version and
 // build profile that saved it ('3.6.0', 'dev'), and the settings it holds, key -> value as the
 // settings page holds them (colors as '#RRGGBB'), but for a setting that holds the JSON text of
@@ -45,7 +46,7 @@
 // has the schema): saved-presets-look.js lookKeys and fits.
 //
 // SIZE. The page gets the presets in its data: URL, whose every character counts against Android's
-// 2 MiB cap: the list and every one of the app's presets, packed together into one text (pageText:
+// 2 MiB cap: the list and the watch's app's presets, packed together into one text (pageText:
 // lib/text-pack.js, whose every character costs the URL one). So there are at most MAX_PRESETS
 // presets in the list, and the text the phone hands over holds them and the app's presets in ROOM
 // characters at most (cleanList cuts a list that doesn't fit). The page counts a list as the phone
@@ -388,8 +389,10 @@
     /**
      * A list of presets as every side keeps it, from whatever it was given: each one cleaned
      * (cleanPreset), one without a name named as a new one would be (nextName), at most
-     * MAX_PRESETS of them, in their order. An id the list already holds is the first one's: a later
-     * preset with it is the user's own.
+     * MAX_PRESETS of them, in their order. An id the list already holds on the same watch is the
+     * first one's: a later preset with both is the user's own. The same id saved on another watch is
+     * a copy of that watch's app's preset (app-presets.js: the same idea has the same id on every
+     * watch), and keeps it.
      * @param {*} list A list, or anything.
      * @returns {Array<Object>} The presets ([] for none).
      */
@@ -400,7 +403,9 @@
             var preset = cleanPreset(p);
             if (!preset || out.length >= MAX_PRESETS) { return; }
             if (!preset.name) { preset.name = nextName(out); }
-            if (preset.id && out.some(function (q) { return q.id === preset.id; })) { preset.id = ''; }
+            if (preset.id && out.some(function (q) { return q.id === preset.id && q.watch === preset.watch; })) {
+                preset.id = '';
+            }
             out.push(preset);
         });
         return out;
