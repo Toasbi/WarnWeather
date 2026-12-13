@@ -11,6 +11,7 @@ const B = require('../../../src/pkjs/page/settings/blocks.js');
 // The watch preview has its own files — test/page/layout/preview-watch.test.js and test/page/layout/watch-preview-cycle.test.js.
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const { svgRects } = require('../../helpers/page-rows.js');
+const { lineVertices, pathY } = require('../../helpers/line-path.js');
 const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const DG = require('../../../src/pkjs/page/telemetry/preview-diagnostics.js');
 const RAIN = require('../../../src/pkjs/page/forecast-graphs/preview-rain.js');
@@ -198,7 +199,7 @@ test('the preview\'s feels and dew curves share the temperature\'s scale, all th
   const ysOf = (stroke) => {
     const m = new RegExp('<path d="([^"]+)" fill="none" stroke="' + stroke + '"').exec(svg);
     assert.ok(m, stroke + ' curve path found');
-    return [...m[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((p) => Number(p[2])).filter((_, i) => i === 0 || i % 3 === 0);
+    return lineVertices(m[1]).map((p) => p[1]);
   };
   const near = (a, b) => Math.abs(a - b) < 1e-9;
   const temp = ysOf('#FF0000');
@@ -525,11 +526,8 @@ test('the second metric (dots) spans the full plot width (no early stop)', () =>
   assert.ok(Math.max.apply(null, xs) > 180, 'a dot reaches the right edge (>180); got ' + Math.max.apply(null, xs));
 });
 
-// A stroke path's vertices: the M point and the last point of every C segment.
-const pathVertices = (d) => d.split(' C').map((seg) => {
-  const pairs = seg.replace(/^M/, '').trim().split(' ');
-  return pairs[pairs.length - 1].split(',').map(Number);
-});
+// A stroke path's vertices (line-path.js lineVertices).
+const pathVertices = lineVertices;
 
 test('UV line comes down to the zero row next to its zero stretch and skips the rest of it', () => {
   // The demo UV series is [8,6,4,2,1, 0,0,0,0,0, 1,3]: zeros are "no UV", not a
@@ -537,11 +535,13 @@ test('UV line comes down to the zero row next to its zero stretch and skips the 
   // the line comes down to the baseline at slot 5 and rises from it at slot 9 — the
   // watch's JOIN metric lines (chart_runs.h), mirrored here. Hanging (Draw from:
   // Top) the zero row is the plot's top.
+  // Previewing Pebble Time, whose lines are straight, the runs' ends sit on the zero row; with
+  // the rounded corners (the Pebble 2s, Pebble Time 2) on their corners over it, the last test.
   const tick = (i) => 20 + i * (177 / 11);
   [['bottom', 94], ['top', 4]].forEach(([from, zeroY]) => {
     const svg = FC.forecastPreview(
       { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from },
-      { color: true, platform: 'basalt', lineStyles: true });
+      { color: true, platform: 'basalt', lineStyles: true, roundedCorners: false });
     const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => pathVertices(m[1]));
     assert.equal(paths.length, 2, from + ': two runs around the zero stretch; got ' + paths.length);
     assert.equal(paths[0].length, 6, from + ': slots 0-5');
@@ -553,24 +553,37 @@ test('UV line comes down to the zero row next to its zero stretch and skips the 
       from + ': the second run rises from the zero row on slot 9; got ' + paths[1][0]);
     paths.forEach((p) => p.slice(1, -1).forEach((v) => assert.notEqual(v[1], zeroY,
       from + ': only a run\'s ends sit on the zero row here')));
+    // With the corners: the same runs, from the same columns, each end on its vertex's corner
+    // (the zero rows beside it give it one), which cuts inside the vertex: over the zero row, by
+    // less than the corners' 3 px (a unit a px in this preview).
+    const curved = FC.forecastPreview(
+      { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from },
+      { color: true, platform: 'diorite', lineStyles: true, roundedCorners: true });
+    const runs = [...curved.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => pathVertices(m[1]));
+    assert.deepEqual(runs.map((p) => p.map((v) => Math.round((v[0] - 20) / (177 / 11)))),
+      [[0, 1, 2, 3, 4, 5], [9, 10, 11]], from + ': the corners keep the runs');
+    [runs[0][5][1], runs[1][0][1]].forEach((y) => {
+      const off = from === 'bottom' ? zeroY - y : y - zeroY;
+      assert.ok(off > 0 && off < 3, from + ': an end on its corner, ' + off + ' inside the zero row');
+    });
   });
 });
 
-test('a metric line\'s smoothed curve never swings past the zero row it comes down to', () => {
+test('a metric line\'s corners never swing past the zero row it comes down to', () => {
   // UV drawn Alert at warn 6, its sample redrawn against the levels (alertSamples): slot 2
   // (the sample's middle, at the warn level) sits just off the warn row, slots 0-1 well
-  // above it, and the run ends on the warn row on slot 3. Unclamped, the smoothing's
-  // control points would carry the curve below the baseline between slots 2 and 3; the
-  // watch strokes straight segments, which never do. Every control point stays on the
-  // plot side of the zero row, so the curve (inside their hull) does too.
+  // above it, and the run ends on the warn row on slot 3. Each corner's quadratic lies inside
+  // the triangle of its ends and its vertex (chart_corner.h INSIDE THE POINT), so every point
+  // of the path, control points included, stays on the plot side of the zero row.
   [['bottom', (y) => y <= 94], ['top', (y) => y >= 4]].forEach(([from, inside]) => {
     const svg = FC.forecastPreview(
       { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from,
         uvLineShow: 'alert', threshUvWarn: '6', threshUvDanger: '8' },
-      { color: true, platform: 'basalt', lineStyles: true });
+      { color: true, platform: 'diorite', lineStyles: true, roundedCorners: true });
     const d = /d="(M[^"]+)" fill="none" stroke="#FF00FF"/.exec(svg);
     assert.ok(d, from + ': the line draws');
-    d[1].replace(/[MC]/g, ' ').trim().split(/\s+/).forEach((pt) => {
+    assert.match(d[1], / Q/, from + ': premise: it turns its corners');
+    d[1].replace(/[MLQ]/g, ' ').trim().split(/\s+/).forEach((pt) => {
       const y = Number(pt.split(',')[1]);
       assert.ok(inside(y), from + ': ' + pt + ' stays on the plot side of the zero row');
     });
@@ -611,7 +624,7 @@ test('Visible values: Alert — a stretch over the warn level rises off the warn
   const svg = FC.forecastPreview(
     { barSource: 'off', secondaryLine: 'wind', windScale: 'mid', windUnits: 'kph', dayNightShading: false,
       windLineShow: 'alert', threshWindWarn: '25', threshWindDanger: '40' },
-    { color: true, platform: 'basalt', lineStyles: true });
+    { color: true, platform: 'basalt', lineStyles: true, roundedCorners: false });
   const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FFFF00"/g)].map((m) => pathVertices(m[1]));
   const slots = (p) => p.map((v) => Math.round((v[0] - 20) / (177 / 11)));
   assert.equal(paths.length, 2, 'two runs');
@@ -658,9 +671,10 @@ test('forecast grid: temp line spans the first tick to the last tick (edge to ed
   assert.ok(m, 'temp curve present');
   const d = m[1];
   assert.equal(d.indexOf('M20,'), 0, 'temp line starts on the first tick (PX0=20); got ' + d.slice(0, 14));
-  const tokens = d.replace(/[MC]/g, ' ').trim().split(/\s+/);
-  const lastX = parseFloat(tokens[tokens.length - 1].split(',')[0]);
+  const vertices = lineVertices(d);
+  const lastX = vertices[vertices.length - 1][0];
   assert.equal(lastX, 197, 'temp line ends on the last tick (PX1=197); got ' + lastX);
+  assert.equal(pathY(d, 197), vertices[vertices.length - 1][1], 'its last vertex takes no corner');
 });
 
 test('forecastPreview draws the day line on midnight, in its colour, with the shading', () => {
@@ -2007,11 +2021,10 @@ test('forecastPreview: a feels line on any metric line fits the temperature and 
   const env = { color: true, platform: 'basalt', lineStyles: true };
   const plain = tempCurvePath(FC.forecastPreview(base, env));
   const onThird = FC.forecastPreview(Object.assign({}, base, { thirdLine: 'feels', thirdLineStyle: 'line' }), env);
-  // The curve's vertex rows (the M point and each cubic's end point). Alone the air's 14..24
-  // fills the margin rows 19..82; with the feels-like line the joint 13..24 does, so the air's
-  // high stays on 19 and its low, 14, sits a degree (63 / 11 units) over the floor row.
-  const rowsOf = (path) => [...path.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((p) => Number(p[2]))
-    .filter((_, i) => i === 0 || i % 3 === 0);
+  // The curve's vertex rows (line-path.js lineVertices). Alone the air's 14..24 fills the
+  // margin rows 19..82; with the feels-like line the joint 13..24 does, so the air's high stays
+  // on 19 and its low, 14, sits a degree (63 / 11 units) over the floor row.
+  const rowsOf = (path) => lineVertices(path).map((p) => p[1]);
   const near = (a, b) => Math.abs(a - b) < 1e-9;
   const plainRows = rowsOf(plain), thirdRows = rowsOf(tempCurvePath(onThird));
   assert.ok(near(Math.min.apply(null, plainRows), 19) && near(Math.max.apply(null, plainRows), 82),
@@ -2037,12 +2050,8 @@ test('forecastPreview: a top stripe puts the plot below its band, the temperatur
   const base = { dayNightShading: false, barSource: 'off', windScale: 'mid', secondaryLine: 'precip_prob',
     secondaryLineFill: false, thirdLine: 'off', fourthLine: 'off', fifthLine: 'off' };
   const env = { color: true, platform: 'basalt', lineStyles: true };
-  // The curve's vertices (the smoothing's control points overshoot them): the M point
-  // and the last point of every C segment.
-  const topY = (svg) => Math.min.apply(null, tempCurvePath(svg).split(' C').map((seg) => {
-    const pairs = seg.replace(/^M/, '').trim().split(' ');
-    return Number(pairs[pairs.length - 1].split(',')[1]);
-  }));
+  // The curve's vertices (line-path.js lineVertices).
+  const topY = (svg) => Math.min.apply(null, lineVertices(tempCurvePath(svg)).map((p) => p[1]));
   const plain = topY(FC.forecastPreview(base, env));
   const striped = topY(FC.forecastPreview(Object.assign({}, base, { fifthLine: 'cloud', fifthLineStyle: 'stripeTop' }), env));
   const bandBottom = 4 + 5 + 2;   // PT + one stripe + the 2-unit gap

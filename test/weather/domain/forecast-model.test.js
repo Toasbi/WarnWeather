@@ -107,3 +107,15 @@ test('the hours from one start to another: whole hours on, else none', () => {
   assert.equal(model.hourShift(undefined, 10 * H), null);
 });
 
+
+test('buildPayload: the hours as exact as they came, over whole-degree ends (TEMP_MIN / TEMP_MAX)', () => {
+  const forecast = { options: {}, numEntries: 3, tempTrend: [50.4, 55.2, 60.6], precipTrend: [0, 0, 0],
+    rainTrend: [0, 0, 0], windTrend: [0, 0, 0], gustTrend: [0, 0, 0], uvTrend: [], startTime: 100,
+    currentTemp: 55, cityName: 'Bonn', sunEvents: [] };
+  const p = model.buildPayload(forecast, 1700000000);
+  assert.equal(p.TEMP_MIN, 50);
+  assert.equal(p.TEMP_MAX, 61);
+  assert.deepEqual([p.TEMP_RAW_TREND[0], p.TEMP_RAW_TREND[2]], [50, 61]);
+  assert.ok(Math.abs(p.TEMP_RAW_TREND[1] - (50 + 11 * 4.8 / 10.2)) < 1e-9,
+    'the middle hour as far along as 55.2 lies, not 55: ' + p.TEMP_RAW_TREND[1]);
+});

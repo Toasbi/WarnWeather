@@ -1323,3 +1323,27 @@ test('scale option: the air range off a known emery, without a line, or with the
     { platform: 'emery' });
   assert.equal(numsOff.TEMP_MIN, 2, 'Off still bakes the scale');
 });
+
+// The air's hours as exact as they came (overWholeRange): rounded to whole degrees, a narrow day's
+// hours shared a handful of rows and the curve climbed in steps where the temperature glides.
+test('overWholeRange: exact hours over their whole-degree ends', () => {
+  const FS = require('../../../src/pkjs/weather/domain/forecast-series');
+  const exact = [35.3, 35.84, 36.38, 37.46, 38.9, 40.52, 42.1, 41.2];
+  const out = FS.overWholeRange(exact);
+  assert.equal(out[0], 35, 'the coolest hour on its rounded degree, TEMP_MIN');
+  assert.equal(out[6], 42, 'the warmest on its own, TEMP_MAX');
+  assert.equal(Math.min.apply(null, out), 35);
+  assert.equal(Math.max.apply(null, out), 42);
+  out.forEach((t, i) => {
+    assert.ok(Math.abs((t - 35) / 7 - (exact[i] - 35.3) / 6.8) < 1e-12, 'hour ' + i + ' as far along as its exact value');
+  });
+  // Rounded, eight hours shared six degrees; exact, every hour its own byte.
+  const bytes = FS.tempTrendToBytes(out).bytes;
+  assert.equal(new Set(bytes).size, exact.length, 'a byte an hour: ' + bytes);
+  assert.equal(new Set(FS.tempTrendToBytes(exact.map(Math.round)).bytes).size, 6, 'premise: rounded, steps');
+  assert.deepEqual([bytes[0], bytes[6]], [0, 250], 'the ends are the labels\' degrees');
+  // A flat day, and a series with a value that is no number, keep whole degrees.
+  assert.deepEqual(FS.overWholeRange([50.4, 50.4]), [50, 50]);
+  assert.deepEqual(FS.overWholeRange([50.4, null, 60.6]), [50, 0, 61]);
+  assert.deepEqual(FS.overWholeRange([]), []);
+});

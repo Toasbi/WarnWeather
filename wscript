@@ -432,6 +432,17 @@ def build(ctx):
         # append-only on-flash IDs. Mirrors WW_CURVE_INSET above.
         if platform != 'aplite':
             ctx.env.CFLAGS += ['-DWW_LINE_STYLE=1']
+        # The forecast's rounded corners (appendix/chart_corner.h): its lines, the area under the
+        # Main metric and that area's night re-shade turn each vertex in a rounded corner instead
+        # of a sharp one, drawn column by column. Pebble 2, Pebble 2 Duo and Pebble Time 2 only:
+        # aplite keeps its straight segments and its frozen image, and Pebble Time (basalt, and
+        # chalk were it built) its straight segments and its image as the store build has them,
+        # with no room under its 64 KB image ceiling (scripts/check-64k-size.sh) for the corners'
+        # code (the owner's call). Without the flag the curve's code is not compiled at all, and
+        # the settings page draws such a watch's lines straight (platform.js
+        # NO_ROUNDED_CORNER_PLATFORMS: keep the two in lockstep).
+        if platform not in ('aplite', 'basalt', 'chalk'):
+            ctx.env.CFLAGS += ['-DWW_LINE_CURVE=1']
         # The "Dim backlight" night tint (appendix/night_light.c) drives the RGB
         # backlight LED to the user's colour inside their night window. Unlike the
         # exclusions above, this one is not an aplite budget call at all — it is

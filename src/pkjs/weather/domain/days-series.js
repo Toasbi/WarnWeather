@@ -192,12 +192,13 @@ function orZero(values) {
  *   BAR_TREND_UINT8
  */
 function encode(input, start, n, temps, settings, watchInfo) {
-    var whole = temps.map(function (v) { return Math.round(v); });
-    var min = Math.min.apply(null, whole);
-    var max = Math.max.apply(null, whole);
+    // As exact as they came, over their whole-degree range (forecast-series.js overWholeRange).
+    var air = forecastSeries.overWholeRange(temps);
+    var min = Math.min.apply(null, air);
+    var max = Math.max.apply(null, air);
     var at = function (key) { return points(input, key, start, n); };
     var fake = {
-        TEMP_RAW_TREND: whole,
+        TEMP_RAW_TREND: air,
         TEMP_MIN: min,
         TEMP_MAX: max,
         PRECIP_TREND_UINT8: steps(input, 'precipTrend', false, start, n).map(function (p) { return Math.round(p * 100); }),

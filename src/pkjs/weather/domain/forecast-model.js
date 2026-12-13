@@ -16,6 +16,7 @@ var hourlyWindow = require('./hourly-window.js');
 var condition = require('./condition.js');
 var providerReadings = require('./provider-readings.js');
 var daysFill = require('./days-fill.js');
+var forecastSeries = require('./forecast-series.js');
 var isFiniteNumber = feelsLike.isFiniteNumber;
 
 // The series that become wire trends (forecast-series.js): the hours a payload carries
@@ -51,9 +52,9 @@ function payloadEntries(forecast) {
  */
 function buildPayload(forecast, nowEpoch) {
     var numEntries = payloadEntries(forecast);
-    var temps = forecast.tempTrend.slice(0, numEntries).map(function(temperature) {
-        return Math.round(temperature);
-    });
+    // The hours as exact as they came, over their whole-degree range (overWholeRange): the
+    // lowest and highest are TEMP_MIN / TEMP_MAX, whole °F.
+    var temps = forecastSeries.overWholeRange(forecast.tempTrend.slice(0, numEntries));
     // An hour without a chance (Met.no outside the Nordics, a gap in another provider's)
     // draws as 0.
     var precips = forecast.precipTrend.slice(0, numEntries).map(function(probability) {
@@ -65,7 +66,7 @@ function buildPayload(forecast, nowEpoch) {
     var uvs = (forecast.uvTrend && forecast.uvTrend.length)
         ? scaleTrendToBytes(forecast.uvTrend, numEntries, 10) // UV index ×10 (tenths); forecast-series scales vs UV 11.0
         : [];
-    // Whole-degree temps ride as a TRANSIENT series: applyForecastSeries encodes
+    // The temps ride as a TRANSIENT series: applyForecastSeries encodes
     // them ONCE, where settings are in hand — against temp's own band, or the
     // joint temperature, feels-like and dew point band when such a line is
     // selected. (An early encode here forced a decode-and-re-encode round trip
@@ -84,7 +85,7 @@ function buildPayload(forecast, nowEpoch) {
     }
     if (!isFinite(tempMin)) { tempMin = 0; tempMax = 0; }
     var payload = {
-        TEMP_RAW_TREND: temps, // Transient PKJS-only: whole-degree temps; forecast-series encodes + deletes before send
+        TEMP_RAW_TREND: temps, // Transient PKJS-only: temps over whole-degree ends; forecast-series encodes + deletes before send
         TEMP_MIN: tempMin,
         TEMP_MAX: tempMax,
         PRECIP_TREND_UINT8: precips, // Holds values within [0,100]

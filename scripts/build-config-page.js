@@ -178,6 +178,9 @@ var APP_FILES = [
   // forecast_days.h mirrored, a leaf): the forecast preview binds it while its body runs, so it
   // precedes it.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/days-graph.js'),
+  // The forecast lines' rounded corners (window.ChartCurve, the watch's chart_corner.h mirrored, a
+  // leaf): the forecast preview binds it while its body runs, so it precedes it.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/chart-curve.js'),
   // Daily summary's look (window.DailySummaryLook, the watch's daily_summary.h mirrored): it binds
   // DaysGraph while its body runs, and preview-watch.js binds it while its own does.
   path.join(ROOT, 'src/pkjs/layout/domain/daily-summary-look.js'),

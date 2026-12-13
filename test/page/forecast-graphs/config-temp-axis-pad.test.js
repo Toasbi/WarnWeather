@@ -25,6 +25,7 @@ require('../../../src/pkjs/config-ui/lib/engine.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const PA = require('../../../src/pkjs/page/forecast-graphs/preview-axis.js');
 const { cDefine } = require('../../helpers/c-source.js');
+const { lineVertices } = require('../../helpers/line-path.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -55,7 +56,8 @@ const UV_HIGH = { uvLineShow: 'alert', threshUvWarn: 10, threshUvDanger: 11 };
 const UV_SOME = { uvLineShow: 'alert', threshUvWarn: 3, threshUvDanger: 11 };
 
 /**
- * The temperature curve's vertices (the M point and each cubic's end point), in order.
+ * The temperature curve's vertices, in order (line-path.js lineVertices: its corners' control
+ * points, or its straight segments' ends previewing a watch without the corners).
  * @param {string} svg Preview markup.
  * @returns {number[][]} [x, y] per hour.
  */
@@ -63,8 +65,7 @@ function tempVertices(svg) {
   // The one path with a round cap: red 2.2 on colour, the foreground 3 wide on B&W.
   const m = /<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="[\d.]+" stroke-linecap="round">/.exec(svg);
   assert.ok(m, 'premise: the temperature curve draws');
-  const pairs = [...m[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((p) => [Number(p[1]), Number(p[2])]);
-  return pairs.filter((p, i) => i === 0 || i % 3 === 0);
+  return lineVertices(m[1]);
 }
 
 /**
@@ -298,8 +299,7 @@ test('a feels-like line rides the temperature curve\'s scale, its margins and al
   const temp = tempVertices(svg).map((p) => p[1]);
   const m = /<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="1.6"><\/path>/.exec(svg);
   assert.ok(m, 'premise: the feels-like line draws');
-  const feels = [...m[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((p) => Number(p[2]))
-    .filter((p, i) => i === 0 || i % 3 === 0);
+  const feels = lineVertices(m[1]).map((p) => p[1]);
   assert.equal(feels.length, FEELS.length);
   // The joint range 13..24 fills the margins (temp_axis_pad.h THE SCALE): the air's high, the
   // joint high, the inset under the band; the feels-like low (13), a degree under the air's
