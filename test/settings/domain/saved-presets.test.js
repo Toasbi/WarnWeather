@@ -186,6 +186,20 @@ test('a list keeps MAX_PRESETS presets at most, within ROOM, each named', () => 
   assert.equal(presets.roomFor([], RAIN), '');
 });
 
+test('a list with a preset added: roomFor\'s answer, the list with it, and what that costs, counted for the answer', (t) => {
+  const list = presets.cleanList([RAIN]);
+  const add = presets.withPreset(list, { name: 'x', values: {} });
+  assert.deepEqual([add.why, add.list.map((p) => p.name)], ['', ['Rain focus', 'x']]);
+  assert.equal(add.size, presets.packedSize(add.list), 'what the phone\'s text would cost');
+  assert.equal(list.length, 1, 'the list itself as it was');
+  const packs = t.mock.method(textPack, 'pack');
+  const halves = [bigPreset('Big', presets.ROOM / 2, 1)];
+  assert.equal(presets.withPreset(halves, bigPreset('Half', presets.ROOM / 2, 2)).why, 'room');
+  assert.equal(packs.mock.callCount(), 1, 'counted once');
+  const full = presets.withPreset(Array(presets.MAX_PRESETS).fill(RAIN), RAIN);
+  assert.deepEqual([full.why, full.size, packs.mock.callCount()], ['full', 0, 1], 'a full list: not counted');
+});
+
 test('an addition leaves SPARE of ROOM free; the phone cuts a list only past ROOM', () => {
   // A list a Delete took past what an addition may fill: the phone keeps it whole.
   const list = listLeaving(presets.SPARE / 2);

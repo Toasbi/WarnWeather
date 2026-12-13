@@ -520,25 +520,60 @@ test('New preset says in its place when the list is full, or has no room for the
   assert.ok(plain.html().indexOf('data-action="presetSave"') !== -1, 'a look of a few settings fits');
 });
 
+/**
+ * Count the page's packings of whole lists from now on (saved-presets.js packedSize: a preset alone is
+ * no list here).
+ * @param {Object} t The test. @param {Object} h The harness.
+ * @returns {function(number): number} The packings of a list of n presets so far.
+ */
+function listPacks(t, h) {
+  const packs = t.mock.method(h.window.TextPack, 'pack');
+  return (n) => packs.mock.calls.filter((c) => {
+    const v = JSON.parse(c.arguments[0]);
+    return Array.isArray(v) && v.length === n;
+  }).length;
+}
+
 test('New preset\'s room counts what the list costs once a list: the one the page opened on by the text it came in', (t) => {
   // A list of a hundred costs a packing of it all (saved-presets.js packedSize): the switcher asks for
   // its room at every change of the look (saved-presets-page.js roomToAdd).
   const h = page(t);
-  const sized = t.mock.method(h.window.SavedPresets, 'packedSize');
+  const listsOf = listPacks(t, h);
   ['light', 'dark'].forEach((theme) => {
     h.S.theme = theme;
     h.ctx.render();
   });
   assert.ok(h.html().indexOf('data-action="presetSave"') !== -1, 'premise: New preset has room');
-  assert.equal(sized.mock.callCount(), 0, 'the list the page opened on: the length of the text it came in');
+  assert.equal(listsOf(2), 0, 'the list the page opened on: the length of the text it came in');
+});
+
+test('an edit packs the list it makes once: the tap counts it, and the page keeps that count for the list it stores', (t) => {
+  const h = page(t, { apps: [TEST_APP_PRESET] });
+  const listsOf = listPacks(t, h);
   h.tapAction('presetSave', 'card');
   h.tapAction('presetNameOk');
-  assert.equal(sized.mock.callCount(), 1, 'a new list: counted');
-  ['bitham', 'leco'].forEach((font) => {
-    h.S.timeFont = font;
+  assert.equal(listsOf(3), 1, 'New preset: the list of three');
+  openMine(h);
+  h.tapAction('presetRename', 0, 'modal');
+  type(h, 'name', 'Renamed');
+  h.tapAction('presetNameOk', null, 'modal');
+  assert.ok(namesIn(h).indexOf('Renamed') !== -1, 'premise: renamed');
+  assert.equal(listsOf(3), 2, 'a rename: the list renamed');
+  h.backDialog();
+  openDiscover(h);
+  h.tapAction('presetAdd', 'app/0', 'modal');
+  assert.equal(listsOf(4), 1, 'Add to My presets');
+  h.backDialog();
+  openMine(h);
+  h.tapAction('presetImport', null, 'modal');
+  type(h, 'text', presets.toText({ name: 'Mine', watch: 'emery', version: '3.6.0', values: { theme: 'light' } }));
+  h.tapAction('presetImportAdd', null, 'modal');
+  assert.equal(listsOf(5), 1, 'Import');
+  ['dark', 'light'].forEach((theme) => {
+    h.S.theme = theme;
     h.ctx.render();
   });
-  assert.equal(sized.mock.callCount(), 1, 'once, whatever the look');
+  assert.deepEqual([3, 4, 5].map(listsOf), [2, 1, 1], 'nor at a change of the look');
 });
 
 test('a rename is held to the room an addition leaves, as New preset is: a longer name past it keeps the old one; a shorter one is taken',

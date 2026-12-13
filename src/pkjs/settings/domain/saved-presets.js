@@ -301,24 +301,34 @@
     }
 
     /**
-     * Whether a list fits ROOM with SPARE free (packedSize): what a list may grow to with a preset
-     * added.
+     * Whether a list that costs so much fits ROOM with SPARE free: what a list may grow to with a
+     * preset added.
+     * @param {number} size What the list costs (packedSize).
+     * @returns {boolean}
+     */
+    function sizeFits(size) {
+        return size <= ROOM - SPARE;
+    }
+
+    /**
+     * Whether a list fits ROOM with SPARE free (sizeFits of its packedSize): what a list may grow to
+     * with a preset added.
      * @param {Array<Object>} list The presets.
      * @returns {boolean}
      */
     function fits(list) {
-        return packedSize(list) <= ROOM - SPARE;
+        return sizeFits(packedSize(list));
     }
 
     /**
      * Whether a list edited in place (a preset renamed) may be kept: it fits as a list with a preset
-     * added does (fits: ROOM, SPARE free), or its text is no longer than before the edit.
+     * added does (sizeFits: ROOM, SPARE free), or its text is no longer than before the edit.
      * @param {number} size What the list costs after the edit (packedSize).
      * @param {number} before What it cost before.
      * @returns {boolean}
      */
     function editFits(size, before) {
-        return size <= ROOM - SPARE || size <= before;
+        return sizeFits(size) || size <= before;
     }
 
     /**
@@ -379,16 +389,30 @@
     }
 
     /**
+     * A list with one more preset at its end, whether it can have it, and if not, why (roomFor), and
+     * what it costs, counted for the answer (packedSize): what the page stores and keeps the count of.
+     * @param {Array<Object>} list The presets.
+     * @param {Object} preset The one to add, at the list's end.
+     * @returns {{why: string, list: Array<Object>, size: number}} roomFor's answer, the list with the
+     *   preset, and what that costs (0 with MAX_PRESETS already: not counted).
+     */
+    function withPreset(list, preset) {
+        var next = list.concat([preset]), size;
+        if (list.length >= MAX_PRESETS) { return { why: 'full', list: next, size: 0 }; }
+        size = packedSize(next);
+        return { why: sizeFits(size) ? '' : 'room', list: next, size: size };
+    }
+
+    /**
      * Whether one more preset can join a list, and if not, why: the list as the phone would hand it
-     * next time, packed (fits).
+     * next time, packed (withPreset).
      * @param {Array<Object>} list The presets.
      * @param {Object} preset The one to add, at the list's end.
      * @returns {string} '' when it can; 'full' with MAX_PRESETS already, 'room' when the list with it
-     *   wouldn't fit (fits: ROOM, SPARE free).
+     *   wouldn't fit (sizeFits: ROOM, SPARE free).
      */
     function roomFor(list, preset) {
-        if (list.length >= MAX_PRESETS) { return 'full'; }
-        return fits(list.concat([preset])) ? '' : 'room';
+        return withPreset(list, preset).why;
     }
 
     /**
@@ -625,6 +649,7 @@
         editFits: editFits,
         nextName: nextName,
         freeName: freeName,
+        withPreset: withPreset,
         roomFor: roomFor,
         roomBeside: roomBeside,
         toText: toText,

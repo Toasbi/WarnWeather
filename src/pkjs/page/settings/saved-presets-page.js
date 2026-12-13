@@ -51,10 +51,12 @@
 // none stored (a new install) none.
 //
 // ROOM: New preset, Import, Add to My presets and a rename each count the list as the phone would
-// hand it next time, packed (saved-presets.js roomFor, fits, editFits), and say no where it wouldn't
+// hand it next time, packed (saved-presets.js withPreset, editFits), and say no where it wouldn't
 // fit saved-presets.js ROOM with SPARE of it free, but a rename whose text is no longer than before;
 // so no list the page saves can take the page's URL past Android's cap, or lose a preset to the
-// phone's cut. The list's room is the same on every watch, whatever app's presets each has.
+// phone's cut. The list's room is the same on every watch, whatever app's presets each has. The
+// count of the list a tap stores is kept (writeList), and so is that of the list the page opened on
+// (usedOf): a list is packed once.
 /* global INJECTED_USERDATA, INJECTED_SCHEMA, INJECTED_ENV */
 (function () {
     var node = typeof require !== 'undefined';
@@ -258,8 +260,8 @@
 
     /**
      * What a list costs the phone's text (saved-presets.js packedSize), counted once for each list
-     * (UI.used: each edit of it is a new array, writeList), the list the page opened on at the length
-     * of the text it came in.
+     * (UI.used: each edit of it is a new array, which writeList keeps the tap's count of), the list
+     * the page opened on at the length of the text it came in.
      * @param {Array<Object>} list The presets.
      * @returns {number} Characters, of saved-presets.js ROOM.
      */
@@ -498,12 +500,18 @@
     }
 
     /**
-     * Store an edited list (copy on write: the setting takes a new array each time).
+     * Store an edited list (copy on write: the setting takes a new array each time), with what it
+     * costs where the tap counted it (UI.used: usedOf), so the render after doesn't count it again.
      * @param {Object} S Settings. @param {Array<Object>} list The list.
+     * @param {number} [size] What it costs (saved-presets.js packedSize), where the tap counted it.
      * @returns {void}
      */
-    function writeList(S, list) {
+    function writeList(S, list, size) {
         S[PRESETS_KEY] = list.slice();
+        if (typeof size === 'number') {
+            UI.used.list = S[PRESETS_KEY];
+            UI.used.size = size;
+        }
     }
 
     /**
@@ -623,7 +631,7 @@
         },
         /** OK in the name field: save the new preset, the one on from now on, or rename one. */
         presetNameOk: function (arg, S, env) {
-            var list = listOf(S), name = presets.cleanName(UI.name), schema = pageSchema(), preset, why, next;
+            var list = listOf(S), name = presets.cleanName(UI.name), schema = pageSchema(), preset, add, next, size;
             if (UI.mode === 'rename' && UI.at >= 0 && UI.at < list.length) {
                 next = list.slice();
                 next[UI.at] = Object.assign({}, list[UI.at],
@@ -631,25 +639,25 @@
                 // A name may cost the phone's text more (a longer one, or one of wider characters): one
                 // that would take the list past what an addition may fill isn't taken, unless the text
                 // gets no longer (saved-presets.js editFits), so no Delete after it can take the list
-                // past ROOM, where the phone would cut it.
-                if (next[UI.at].name !== list[UI.at].name
-                    && !presets.editFits(presets.packedSize(next), usedOf(list))) {
+                // past ROOM, where the phone would cut it. The same name costs what it did.
+                size = next[UI.at].name === list[UI.at].name ? usedOf(list) : presets.packedSize(next);
+                if (!presets.editFits(size, usedOf(list))) {
                     UI.error = 'renameRoom';
                     return true;
                 }
                 // The switcher's preset, renamed, is the one it shows still: currentOf finds it by
                 // itself, as a look two presets share tells them apart by nothing else.
                 if (UI.went && UI.went.preset === list[UI.at]) { UI.went.preset = next[UI.at]; }
-                writeList(S, next);
+                writeList(S, next, size);
                 closeForms();
                 return true;
             }
             if (UI.mode !== 'save') { closeForms(); return true; }
             preset = look.makePreset(schema, PConf.hooks.runNormalize(S, env), env,
                 presets.freeName(list, name || presets.nextName(list)), appVersion());
-            why = presets.roomFor(list, preset);
-            if (why) { UI.error = why; return true; }
-            writeList(S, list.concat([preset]));
+            add = presets.withPreset(list, preset);
+            if (add.why) { UI.error = add.why; return true; }
+            writeList(S, add.list, add.size);
             onCheck().wentTo(S, preset);
             // Your settings' look, saved now: the arrows need it no more.
             if (UI.kept && JSON.stringify(look.snapshot(schema, UI.kept, env)) === JSON.stringify(preset.values)) {
@@ -710,18 +718,17 @@
         },
         /** Discover presets' Add to My presets: a copy at the list's end, or the row says why not. */
         presetAdd: function (arg, S) {
-            var list = listOf(S), preset = discoverOf(arg), copy, why;
+            var list = listOf(S), preset = discoverOf(arg), add;
             closeForms();
             if (!preset || inMine(list, preset)) { return true; }
-            copy = Object.assign({}, preset, { name: presets.freeName(list, preset.name) });
-            why = presets.roomFor(list, copy);
-            if (why) {
+            add = presets.withPreset(list, Object.assign({}, preset, { name: presets.freeName(list, preset.name) }));
+            if (add.why) {
                 UI.mode = 'add';
                 UI.at = String(arg);
-                UI.error = why;
+                UI.error = add.why;
                 return true;
             }
-            writeList(S, list.concat([copy]));
+            writeList(S, add.list, add.size);
             return { focus: ['[data-pr-in="' + String(arg) + '"]'] };
         },
         /** A row's Copy: its text to the clipboard, and in a box to select. */
@@ -747,13 +754,13 @@
         },
         /** Add in the import box: the text's preset joins the list, or the box says why not. */
         presetImportAdd: function (arg, S, env) {
-            var list = listOf(S), read = look.fromText(pageSchema(), UI.text, env), preset, why;
+            var list = listOf(S), read = look.fromText(pageSchema(), UI.text, env), preset, add;
             if (read.error) { UI.error = read.error; return true; }
             preset = read.preset;
             preset.name = presets.freeName(list, preset.name || presets.nextName(list));
-            why = presets.roomFor(list, preset);
-            if (why) { UI.error = why; return true; }
-            writeList(S, list.concat([preset]));
+            add = presets.withPreset(list, preset);
+            if (add.why) { UI.error = add.why; return true; }
+            writeList(S, add.list, add.size);
             closeForms();
             UI.text = '';
             return { focus: AFTER_FORM };
