@@ -163,19 +163,39 @@
         return k >= MAX_STYLES && k < ALL_STYLES;
     }
 
+    // The last graphStyles item parsed, as stored and as parsed (itemOf): a render of the
+    // settings page reads it some fifty times.
+    var lastRaw = null, lastItem = null;
+
+    /**
+     * The graphStyles item's JSON parsed, the last one kept: the same string reads as the same
+     * object, so what parse hands out of it is shared and never written into.
+     * @param {string} raw The item as stored.
+     * @returns {*} Its value, null when it is no JSON.
+     */
+    function itemOf(raw) {
+        if (raw !== lastRaw) {
+            try { lastItem = JSON.parse(raw); } catch (e) { lastItem = null; }
+            lastRaw = raw;
+        }
+        return lastItem;
+    }
+
     /**
      * The graphStyles item read: the six names ('' when unnamed; a template graph has none),
      * the styles, the first always null (the flat keys hold it), another null when it does not
      * exist, the six and then the template graphs, and the template each template graph was
      * made from ('' for the six). A malformed item reads as no extra styles; an item stored
-     * before there were six reads its own.
+     * before there were six reads its own. The lists are this read's own; the styles in them
+     * are shared with every read of the same item (itemOf), so a caller copies one to change
+     * it (withStyle does).
      * @param {?Object} S Settings.
      * @returns {{names: string[], styles: Array<?Object>, looks: string[]}}
      */
     function parse(S) {
         var raw = S && S.graphStyles, o = null;
         if (typeof raw === 'string' && raw) {
-            try { o = JSON.parse(raw); } catch (e) { o = null; }
+            o = itemOf(raw);
         } else if (isRecord(raw)) {
             o = raw;
         }
