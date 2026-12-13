@@ -378,9 +378,9 @@
         function bodyHtml(preset, at, pics) {
             var line = lineOf(preset);
             // The pictures are a shortcut for Apply, which says the same to a screen reader.
-            return '<div class="pr-pics" data-action="' + esc(at['data-action']) + '" data-action-arg="'
-                + esc(at['data-action-arg']) + '" data-pr-pics="' + pics.tag + '" aria-hidden="true">' + pics.html + '</div>'
-                + (line ? '<div class="ui-d pr-line">' + esc(line) + '</div>' : '');
+            return '<div class="pr-pics"' + kit.attrs({ 'data-action': at['data-action'],
+                'data-action-arg': at['data-action-arg'], 'data-pr-pics': pics.tag, 'aria-hidden': 'true' }) + '>'
+                + pics.html + '</div>' + (line ? '<div class="ui-d pr-line">' + esc(line) + '</div>' : '');
         }
 
         /**
@@ -414,7 +414,7 @@
                     + '">' + esc(page.textOf(preset)) + '</textarea><div class="ui-d">' + esc(COPY_NOTE) + '</div>'
                     + '<button type="button" class="txt-act-btn" data-action="presetCopyClose">Close</button></div>'
                 : '';
-            return '<div class="ui-row pr-row' + (on ? ' on' : '') + '" role="listitem">' + head
+            return '<div class="ui-row pr-row" role="listitem">' + head
                 + bodyHtml(preset, { 'data-action': 'presetApply', 'data-action-arg': i }, pics)
                 + '<div class="pr-acts"><div class="ui-chips">'
                 + kit.chip('Apply', { 'data-action': 'presetApply', 'data-action-arg': i, 'aria-label': 'Apply ' + preset.name })
@@ -443,7 +443,7 @@
                     + '<textarea id="pr-import" class="pr-box" rows="6" data-preset-field="text" autocomplete="off" '
                     + 'spellcheck="false" placeholder="WarnWeather preset, format ' + presets.FORMAT + ' …">'
                     + esc(UI.text) + '</textarea>' + errorHtml(UI.error)
-                    + '<div class="pr-btns"><button type="button" class="txt-act-btn pr-add" '
+                    + '<div class="pr-btns"><button type="button" class="txt-act-btn" '
                     + 'data-action="presetImportAdd">Add</button><button type="button" class="txt-act-btn" '
                     + 'data-action="presetCancel">Cancel</button></div></div>';
             }
@@ -489,7 +489,7 @@
             var add = mine ? kit.chip(IN_MINE, { 'aria-disabled': 'true', 'data-pr-in': arg }, { icon: 'check', on: true })
                 : kit.chip('Add to My presets', { 'data-action': 'presetAdd', 'data-action-arg': arg,
                     'aria-label': 'Add ' + preset.name + ' to My presets' }, { icon: 'plus' });
-            return '<div class="ui-row pr-row' + (on ? ' on' : '') + '" role="listitem">' + headHtml(preset, null, on)
+            return '<div class="ui-row pr-row" role="listitem">' + headHtml(preset, null, on)
                 + bodyHtml(preset, { 'data-action': 'presetTry', 'data-action-arg': arg }, pics)
                 + '<div class="pr-acts"><div class="ui-chips">'
                 + kit.chip('Apply', { 'data-action': 'presetTry', 'data-action-arg': arg, 'aria-label': 'Apply ' + preset.name })
@@ -527,7 +527,6 @@
     }
 
     var api = {
-        IN_MINE: IN_MINE,
         ensureStyle: ensureStyle,
         rowOrder: rowOrder,
         create: create
