@@ -21,26 +21,29 @@
 // values) at a forecast length of the same group (hours, 3 days or 5 days), whatever its graph
 // draws. Those no card showed have a card each, as the presets show them: Daily summary above the
 // clock without the Watch bar, bold, over 24 hours; over the 5-day graph without its icons, bold
-// and stacked, then the same with the Health bar in the Watch bar's place; the health graph over
-// its Health bar. The first three bring Clean's graph, which is the presets' (the rain chance's
-// line over its shaded area, Solid bars), with the presets' display values. A bar 4 to 6 on a
-// preset's screen, which only New status bar makes and no card brings, stands for the card's bar in
-// its place: the Rain radar under the clock with a bar of yours over it is that card's.
+// and stacked, then the same with the Health bar in the Watch bar's place, without its icons and
+// with them; the Rain radar above the clock under its bar, in the Watch bar's place; the health
+// graph over its Health bar. The first four bring Clean's graph, which is the presets' (the rain
+// chance's line over its shaded area, Solid bars), with the presets' display values. A bar 4 to 6
+// on a preset's screen, which only New status bar makes and no card brings, stands for the card's
+// bar in its place: the Rain radar and its bar above the clock with a bar of yours under the clock
+// is that card's.
 // test/page/layout/app-preset-screens.test.js holds every screen of the app's presets to a card.
 //
 // A SCREEN'S ROWS (screenOf): the Watch bar, a calendar of none, two or three rows, the clock, the
 // graph's bar and the graph filling the rest (listOf; screens.js THE LIST), or Daily summary above
 // the clock (in the calendar's seat), over the graph (between the clock and the graph, the Forecast
 // bar at the bottom) or under it (dailyListOf). A screen neither makes is its kind's own `rows`,
-// copied: Blank's Watch bar and clock; a second graph under the clock and the Forecast bar, two rows
-// over the forecast graph (UNDER_SIZE), or above the clock without the Watch bar, three rows in the
-// calendar's seat (UPPER_SIZE; screens.js: one row sits there), the Health graph's over its bar;
-// Daily summary above the clock without the Watch bar; the health graph over its bar; and the 5-day
-// screen with the Health bar in the Watch bar's place. A screen whose rows leave no seat for a
-// calendar has none (calendars). Dense (the owner's ask, 2026-11-10: more status bars at once) is
-// the compact calendar with the radar bar right under it and the graph's own bar under the clock
-// (the forecast bar under the Rain radar's), on a watch with the rain radar. Every card fits on
-// every watch that is offered it (test/page/layout/config-screen-presets.test.js).
+// copied: Blank's Watch bar and clock; a second graph under the clock and the Forecast bar, two
+// rows over the forecast graph (UNDER_SIZE), or above the clock without the Watch bar, three rows
+// in the calendar's seat (UPPER_SIZE; screens.js: one row sits there), the Health graph's over its
+// bar, or two rows under its bar in the Watch bar's place, the Rain radar's; Daily summary above
+// the clock without the Watch bar; the health graph over its bar; and the 5-day screens with the
+// Health bar in the Watch bar's place. A screen whose rows leave no seat for a calendar has none
+// (calendars). Dense (the owner's ask, 2026-11-10: more status bars at once) is the compact
+// calendar with the radar bar right under it and the graph's own bar under the clock (the forecast
+// bar under the Rain radar's), on a watch with the rain radar. Every card fits on every watch that
+// is offered it (test/page/layout/config-screen-presets.test.js).
 //
 // WHAT A SCREEN BRINGS. Its rows, and on a watch with graph styles (Pebble Time 2) the graph its
 // forecast graph draws, as a template graph (graph-styles.js TEMPLATE GRAPHS: none of your six
@@ -84,7 +87,7 @@
 // every watch, Dense and the Rain radar group on one with the rain radar, the Health group on one
 // with health, the cards with a graph of their own (the 3-day and 5-day groups, Daily summary above
 // the clock) on a known Pebble Time 2 alone (fail closed: an unknown watch may draw no Daily summary,
-// screens.js capable), and the 5-day one with the Health bar only where the watch has health too;
+// screens.js capable), and the 5-day ones with the Health bar only where the watch has health too;
 // the templates on a watch with graph styles (templates). aplite has no screens.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings-page
@@ -182,12 +185,16 @@
         // Without the clouds' stripe (the owner's, 11 Dec: "they're pretty dominant").
         like(OVER5, { id: 'days5OverRain', look: 'stripes', over: NO_CLOUDS, sub: 'Stripes without clouds' }),
         like(OVER5, { id: 'days5OverNoWeekdays', summary: NO_WEEKDAYS, note: 'no weekdays' }),
-        // Two screens of the app's presets (THE APP'S PRESETS' SCREENS), the second with the Health bar in the Watch
-        // bar's place.
+        // Three screens of the app's presets (THE APP'S PRESETS' SCREENS), the second and third with the Health bar in
+        // the Watch bar's place, the third with the Weather icons.
         like(OVER5, { id: 'days5OverStacked', summary: NO_ICONS_STACKED, note: 'no icons, stacked bold values' }),
         like(DAYS5, { id: 'days5OverHealthBar', name: OVER, needs: OWN_GRAPH.concat(['health']),
             note: 'Health bar at the top', rows: [{ k: 'healthbar' }, { k: 'clock' },
                 { k: 'daily', days: '5', icons: false, wd: true, bold: true, stack: true }, { k: 'fc', size: 'fill' },
+                { k: 'fcbar' }] }),
+        like(DAYS5, { id: 'days5OverHealthBarIcons', name: OVER, needs: OWN_GRAPH.concat(['health']),
+            note: 'Health bar at the top, weather icons', rows: [{ k: 'healthbar' }, { k: 'clock' },
+                { k: 'daily', days: '5', icons: true, wd: true, bold: true, stack: true }, { k: 'fc', size: 'fill' },
                 { k: 'fcbar' }] }),
         like(DAYS5, { id: 'days5Top', name: ABOVE, daily: 'top', days: '5' }),
         like(DAYS5, { id: 'days5Cal', name: '5-day forecast', layouts: true, cals: ['2', '3'] }),
@@ -200,6 +207,11 @@
             rows: [{ k: 'radar', size: UPPER_SIZE }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }] },
         { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP,
             rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'radar', size: UNDER_SIZE }, { k: 'fc', size: 'fill' }] },
+        // A screen of the app's presets (THE APP'S PRESETS' SCREENS): the radar above the clock, two rows under its bar
+        // in the Watch bar's place.
+        { id: 'radarfcBar', name: 'Rain radar and its bar above the clock', graph: 'fc', needs: ['radar'], group: 'radar',
+            sets: RADAR_FROM_TOP,
+            rows: [{ k: 'radarbar' }, { k: 'radar', size: '2' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }] },
         // In the owner's order (11 Dec: "the layout for health should show first: a compact calender layout, where
         // instead of the forecast graph the health graph is shown.. then the no calender view with health, then
         // health graph above the clock WITHOUT watch bar and the forecast graph below the clock"), then a screen of

@@ -117,10 +117,10 @@ test('every screen of the app\'s presets is one of Add a screen\'s cards on its 
     ['Compact Only', 'Flick 1', 'health:2'],
     ['Compact Only', 'Flick 2', 'radar:2'],
     ['Keep it simple', 'Default', 'dayTopNoStrip:'],
-    ['Tobi Daily', 'Default', 'forecast:2'],
+    ['WarnWeather creator\'s daily', 'Default', 'forecast:2'],
     // Bar 5, a bar of the user's own, where the card has the Forecast bar.
-    ['Tobi Daily', 'Flick 1', 'radarUnder:'],
-    ['Tobi Daily', 'Flick 2', 'days5OverHealthBar:']]);
+    ['WarnWeather creator\'s daily', 'Flick 1', 'radarfcBar:'],
+    ['WarnWeather creator\'s daily', 'Flick 2', 'days5OverHealthBarIcons:']]);
 });
 
 test('every screen of the presets made for each watch is the card of Add a screen it was made from, on that watch', () => {
@@ -153,7 +153,8 @@ test('each card made for the app\'s presets adds the screen as the preset shows 
   // shows of it (graph-display.js KEYS: a card sets those on its screen, above).
   const drawn = WF.governed(EMERY).filter((k) => GD.KEYS.indexOf(k) === -1);
   [['Weathergraph + Health', 0, 'days5OverStacked'], ['Weathergraph + Health', 1, 'healthBarUnder'],
-    ['Basic weather', 1, 'days5OverHealthBar'], ['Keep it simple', 0, 'dayTopNoStrip']].forEach(([name, i, id]) => {
+    ['Basic weather', 1, 'days5OverHealthBar'], ['Keep it simple', 0, 'dayTopNoStrip'],
+    ['WarnWeather creator\'s daily', 2, 'days5OverHealthBarIcons']].forEach(([name, i, id]) => {
     const { S } = applied(byName(name), EMERY);
     const theirs = M.screensOf(S, EMERY)[i];
     const c = choices.find((x) => x.id === id);
