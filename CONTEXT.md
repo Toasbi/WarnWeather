@@ -206,7 +206,7 @@ presets and New preset (`src/pkjs/page/settings/saved-presets-page.js` and
 `saved-presets-window.js`; its shape and its text, a header line and the preset packed in letters
 and digits, `src/pkjs/settings/domain/saved-presets.js`, where the dev builds' text, the JSON itself,
 still reads). There are at most 100, which the phone hands the settings page packed together with
-the App's presets, in the room its URL leaves them (`saved-presets.js` ROOM, `lib/text-pack.js`).
+the watch's App's presets, in the room its URL leaves them (`saved-presets.js` ROOM, `lib/text-pack.js`).
 A preset is on while an Apply of it would change none of the page's settings
 (`saved-presets-on.js`); with none on, the page's look is Your
 settings, not saved as a preset. It holds how the watch looks and nothing else (the owner,
@@ -237,17 +237,24 @@ settings'.
 _Avoid_: All presets, the window's name in the dev builds before 3.7.0.
 
 **Discover presets**:
-The window of presets to try, in sections, each under its heading: From WarnWeather, the App's
-presets, for now (`saved-presets-page.js` sections). Its Apply tries a preset: it puts the preset's
-look on the page as an arrow does, saves nothing to My presets, and the switcher names it with "Not
-in My presets" until the look changes or an arrow goes on, from Your settings' place; a preset
-tried is no stop. Add to My presets copies one into My presets.
+The window of presets to try, in sections, each under its heading: From WarnWeather, the watch's
+App's presets, for now (`saved-presets-page.js` sections). Its Apply tries a preset: it puts the
+preset's look on the page as an arrow does, saves nothing to My presets, and the switcher names it
+with "Not in My presets" until the look changes or an arrow goes on, from Your settings' place; a
+preset tried is no stop. Add to My presets copies one into My presets. A watch with no App's presets
+(aplite) has no Discover presets row on its Presets card.
 
 **App's presets**:
-The Saved presets WarnWeather comes with, which its owner made
-(`src/pkjs/settings/domain/app-presets.js`: each one's text as its Copy gives it, or as the dev
-builds' Copy gave it, and an id that never changes, even when it is renamed), shown in Discover
-presets under From WarnWeather. They are never in My presets by themselves: Add to My presets
+The Saved presets WarnWeather comes with, each watch its own (`src/pkjs/settings/domain/app-presets.js`
+forWatch), shown in Discover presets under From WarnWeather. First come those made for the watch
+(`app-presets.generated.js`, which `scripts/gen-app-presets.js` makes on the settings page itself):
+the look of the owner's Keep it simple with screens from Add a screen's cards, a Default of each
+forecast length the watch has (where it has 24 hours alone, one without the calendar too), alone and
+with a Health screen, a Rain radar screen or both to flick to, each named for them ("24 hours +
+Health"). Then come those its owner made on the watch, the Pebble Time 2's five (each one's text as
+its Copy gives it, or as the dev builds' Copy gave it). aplite gets none, and a watch the page
+doesn't know those made for one. Each has an id that never changes, even when it is renamed, the
+same for the same idea on every watch. They are never in My presets by themselves: Add to My presets
 copies one there, under its name (with a number where My presets has it already), where it is the
 user's own to apply, copy, rename and delete, counted towards the hundred. The copy keeps the id, so
 Discover presets says it is in My presets, renamed or not. A list a dev build stored keeps the

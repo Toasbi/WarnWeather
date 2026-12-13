@@ -50,7 +50,7 @@ WATCH
 
 SETTINGS
 - Live preview of your watch
-- Presets: save how your watch looks, switch between looks, and share them as text; discover a few that come with the app
+- Presets: save how your watch looks, switch between looks, and share them as text; discover a few that come with the app*
 - 5-day forecast for your saved places
 - Warnings when something needs fixing
 

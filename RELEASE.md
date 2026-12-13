@@ -107,13 +107,26 @@ A dropped tip that a release shipped goes into `RETIRED_IDS`, so its `id` is nev
 ### The app's presets (3.7.0)
 
 From 3.7.0 the presets tip, `README.md` and `STORE_LISTING.md` promise presets that come with the
-app: the owner's, which the settings page's Discover presets shows, in `ENTRIES` of
-`src/pkjs/settings/domain/app-presets.js`, each its text as a preset's Copy gives it. The *Release
-Notification Required* workflow also runs `scripts/check-app-presets.js`, which fails a release at
-or past the presets tip's `since` while `ENTRIES` is empty and one of the three still promises
-them. Before that release the version is the last one's, so the branch passes
-(`test/scripts/check-app-presets.test.js` runs the check in `mise test` too) while the presets are
-still to come. To pass, add the presets to `ENTRIES`, or take the promise out of the three texts.
+app, which the settings page's Discover presets shows, each watch its own
+(`src/pkjs/settings/domain/app-presets.js` forWatch):
+
+- Those made for each watch, first: the look of the owner's Keep it simple with screens from Add a
+  screen's cards, in `src/pkjs/settings/domain/app-presets.generated.js`, which
+  `node scripts/gen-app-presets.js` writes from the settings page itself; never edit it by hand. Run
+  the script after a change to Add a screen's cards, to Keep it simple or to a look setting's
+  default: `test/settings/domain/app-presets-generated.test.js` fails while the module is stale.
+  aplite gets none, and its Presets card no Discover presets row.
+- Then the owner's own, in `ENTRIES` of `app-presets.js`, each its text as a preset's Copy gives
+  it, shown on the watch it was saved on (the five are the Pebble Time 2's).
+
+Each watch's presets pack within `saved-presets.js` `SPARE` (`test/settings/domain/app-presets.test.js`),
+so a list that fits beside one watch's fits beside another's. To add more than that holds, raise
+`SPARE`. The *Release Notification Required* workflow also runs `scripts/check-app-presets.js`,
+which fails a release at or past the presets tip's `since` while no watch has app's presets and one
+of the three still promises them. Before that release the version is the last one's, so the branch
+passes (`test/scripts/check-app-presets.test.js` runs the check in `mise test` too) while the presets
+are still to come. To pass, make the presets or add the owner's to `ENTRIES`, or take the promise out
+of the three texts.
 
 ### News row (every release)
 
