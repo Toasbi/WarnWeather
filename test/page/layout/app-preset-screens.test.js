@@ -41,7 +41,7 @@ function fresh(env) {
 }
 
 /**
- * A preset applied on a new install, as the Presets card's Apply does it (saved-presets-page.js
+ * A preset applied on a new install, as the presets' Apply does it (saved-presets-page.js
  * applyToPage): its values over the stored settings, a value it doesn't hold at its default, then
  * the modes its screens need.
  * @param {Object} preset A preset (saved-presets.js cleanPreset).

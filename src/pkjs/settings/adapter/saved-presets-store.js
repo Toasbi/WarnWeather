@@ -1,6 +1,6 @@
 // src/pkjs/settings/adapter/saved-presets-store.js
 //
-// The settings page's saved presets on the phone (settings/domain/saved-presets.js; the page's card is
+// The settings page's saved presets on the phone (settings/domain/saved-presets.js; the page's are
 // page/settings/saved-presets-page.js), under storage-keys.js SETTINGS_PRESETS_KEY. They come to the
 // page as userData.presets and come back with its Save, in the hidden setting presets
 // (private-settings.js PRESETS_KEY), which this takes out of the settings before they are
@@ -9,7 +9,7 @@
 //
 // Nothing stored and an empty list are two things: with nothing stored (a new install, or one
 // whose page never saved its list) the page starts the list with the app's presets
-// (settings/domain/app-presets.js); a list the user emptied stays empty, and the card's Restore
+// (settings/domain/app-presets.js); a list the user emptied stays empty, and All presets' Restore
 // brings the app's presets back.
 //
 // localStorage is the ambient PKJS global; tests inject a fake before require.

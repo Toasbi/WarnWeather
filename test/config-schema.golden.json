@@ -115,6 +115,36 @@
             ]
           },
           {
+            "id": "presets",
+            "block": "presetSwitcher",
+            "items": [
+              {
+                "type": "hidden",
+                "messageKey": "presets",
+                "defaultValue": "",
+                "sticky": false
+              }
+            ]
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "presetsAll",
+            "id": "presetsAll",
+            "title": "Presets",
+            "closeKeeps": true,
+            "intro": "A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.",
+            "block": "presetsWindow",
+            "labelAction": {
+              "action": "presetRestore",
+              "text": "Restore",
+              "label": "Restore deleted presets",
+              "showWhen": {
+                "when": "presetsToRestore"
+              }
+            },
+            "items": []
+          },
+          {
             "id": "screens",
             "title": "Screens",
             "showWhen": {
@@ -150,27 +180,6 @@
                 "hintTailFrom": {
                   "resolver": "graphStyleShared"
                 }
-              }
-            ]
-          },
-          {
-            "id": "presets",
-            "title": "Presets",
-            "block": "presetsCard",
-            "labelAction": {
-              "action": "presetRestore",
-              "text": "Restore",
-              "label": "Restore deleted presets",
-              "showWhen": {
-                "when": "presetsToRestore"
-              }
-            },
-            "items": [
-              {
-                "type": "hidden",
-                "messageKey": "presets",
-                "defaultValue": "",
-                "sticky": false
               }
             ]
           },

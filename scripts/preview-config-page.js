@@ -85,9 +85,10 @@ function buildProfile() {
   }
 }
 
-// PREVIEW_PRESETS=1: two saved presets on the Presets card (Watchface tab), as a phone that holds
-// them hands them over: cleaned (userData.presets; settings/adapter/saved-presets-store.js forPage).
-// Without it the card shows what a new install sees: the app's presets (settings/domain/app-presets.js).
+// PREVIEW_PRESETS=1: two saved presets in the presets (the switcher under the Watchface tab's watch
+// and All presets), as a phone that holds them hands them over: cleaned (userData.presets;
+// settings/adapter/saved-presets-store.js forPage). Without it the presets are what a new install
+// sees: the app's presets (settings/domain/app-presets.js).
 function previewPresets() {
   if (process.env.PREVIEW_PRESETS !== '1') { return {}; }
   var version = process.env.NEWS_PREVIEW_VERSION || '9.9.9';

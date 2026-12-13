@@ -107,8 +107,8 @@ A dropped tip that a release shipped goes into `RETIRED_IDS`, so its `id` is nev
 ### The app's presets (3.7.0)
 
 From 3.7.0 the presets tip, `README.md` and `STORE_LISTING.md` promise presets that come with the
-app: the owner's, in `ENTRIES` of `src/pkjs/settings/domain/app-presets.js`, each its text as the
-Presets card's Copy gives it. The *Release Notification Required* workflow also runs
+app: the owner's, in `ENTRIES` of `src/pkjs/settings/domain/app-presets.js`, each its text as a
+preset's Copy gives it. The *Release Notification Required* workflow also runs
 `scripts/check-app-presets.js`, which fails a release at or past the presets tip's `since` while
 `ENTRIES` is empty and one of the three still promises them. Before that release the version is
 the last one's, so the branch passes (`test/scripts/check-app-presets.test.js` runs the check in

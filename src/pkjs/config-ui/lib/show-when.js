@@ -14,7 +14,7 @@ PConf.showWhen = (function () {
    * can't tell. all fails at its first false part, else can't tell while a part can't; any
    * holds at its first true part, else can't tell while a part can't; not turns true and
    * false round and keeps null; an array is { all: [...] }; no predicate is true. Each leaf
-   * is `leaf`'s to answer (evaluate's always tells; the Presets card's leaves a setting's
+   * is `leaf`'s to answer (evaluate's always tells; the presets' leaves a setting's
    * value open, page/settings/saved-presets-look.js).
    * @param {(Object|Array|null|undefined)} pred Predicate tree.
    * @param {function(Object, Object): ?boolean} leaf Answers a leaf: (leaf, ctx).

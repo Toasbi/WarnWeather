@@ -1,8 +1,9 @@
 // src/pkjs/page/settings/saved-presets-look.js — config UI (phone webview) + Node-testable. ES5.
 //
 // What a saved preset holds, and what it makes of the settings (CONTEXT.md, Saved preset): the
-// model the Watchface tab's Presets card (page/settings/saved-presets-page.js) saves, applies and adds
-// presets through. It reads the page's schema and settings, and draws nothing.
+// model the Watchface tab's presets (page/settings/saved-presets-page.js: the switcher under the
+// watch and the All presets window) save, apply and add presets through. It reads the page's schema
+// and settings, and draws nothing.
 //
 // WHAT A PRESET HOLDS (lookKeys, the one place that says it): how the watch looks, and nothing
 // else (the owner, 12 Dec: "just the looks"). That is the settings of the rows on the Watchface,
@@ -312,8 +313,8 @@
 
     /**
      * A list of presets as the page holds them: each preset's values held as a preset holds them on
-     * its own watch (holdValues), as Save as preset and Import make one. A list stored before held
-     * each graph whole: its presets then cost the list's room, and their Copy's text, what Save as
+     * its own watch (holdValues), as New preset and Import make one. A list stored before held
+     * each graph whole: its presets then cost the list's room, and their Copy's text, what New
      * preset's do.
      * @param {Object} schema The schema.
      * @param {Array<Object>} list The presets (saved-presets.js cleanList).
@@ -327,7 +328,7 @@
     }
 
     /**
-     * Whether Save as preset can add the preset of these settings to a list, and if not, why
+     * Whether New preset can add the preset of these settings to a list, and if not, why
      * (saved-presets.js roomFor): what a page can tell before the tap.
      * @param {Object} schema The schema. @param {Object} stored The settings as Save stores them.
      * @param {Object} env The watch's env. @param {Array<Object>} list The presets.
@@ -365,6 +366,43 @@
         return { preset: preset, error: '' };
     }
 
+    /** How many presets' plans planParts keeps: the list's, with room for those it replaced. */
+    var PARTS_KEPT = 24;
+    var partsCache = [];
+
+    /**
+     * What Apply of a preset writes on a watch, whatever the settings it lands on (applyPlan): the
+     * settings both watches have, the preset's values as this watch's settings hold them, and this
+     * watch's default of each setting the preset holds no value for. Worked out once a preset, a
+     * watch and a schema (a preset's values are never changed in place: an edited preset is a new
+     * one), so the page can ask often which preset its settings are (saved-presets-page.js).
+     * @param {Object} schema The settings page's schema.
+     * @param {{watch: string, version: string, values: Object}} preset The preset.
+     * @param {Object} env This watch's env.
+     * @returns {{keys: string[], given: Object, defaults: Object}} The settings Apply writes, in the
+     *   schema's order; the preset's values (key -> value); the default each of the others takes
+     *   (key -> value, undefined for a setting Apply takes out). Shared: read them, never change them.
+     */
+    function planParts(schema, preset, env) {
+        var i, hit, theirs, keys, given, defaults = {};
+        for (i = 0; i < partsCache.length; i++) {
+            hit = partsCache[i];
+            if (hit.schema === schema && hit.env === env && hit.values === preset.values && hit.watch === preset.watch
+                && hit.version === preset.version) { return hit.parts; }
+        }
+        theirs = lookKeys(schema, sourceEnv(preset, env));
+        keys = lookKeys(schema, env).filter(function (k) { return theirs.indexOf(k) !== -1; });
+        given = migrations.migrate({ version: preset.version, values: settingValues(schema, preset.values, env) });
+        keys.forEach(function (k) {
+            if (!has(given, k)) { defaults[k] = defaultOf(schema, k, env); }
+        });
+        hit = { schema: schema, env: env, values: preset.values, watch: preset.watch, version: preset.version,
+            parts: { keys: keys, given: given, defaults: defaults } };
+        partsCache.unshift(hit);
+        if (partsCache.length > PARTS_KEPT) { partsCache.length = PARTS_KEPT; }
+        return hit.parts;
+    }
+
     /**
      * What Apply makes of the settings (the header): the settings both the preset's watch and this
      * one have each take the preset's value where it fits, or this watch's default where the
@@ -380,16 +418,15 @@
      *   settings Apply wrote, and the preset's values that didn't fit and were left as they were.
      */
     function applyPlan(schema, stored, preset, env) {
-        var theirs = lookKeys(schema, sourceEnv(preset, env));
-        var keys = lookKeys(schema, env).filter(function (k) { return theirs.indexOf(k) !== -1; });
-        var given = migrations.migrate({ version: preset.version, values: settingValues(schema, preset.values, env) });
+        var parts = planParts(schema, preset, env);
+        var keys = parts.keys, given = parts.given;
         var next = Object.assign({}, stored), set = [], skipped = [];
         keys.forEach(function (k) {
             var d;
             if (has(given, k)) {
                 next[k] = given[k];
             } else {
-                d = defaultOf(schema, k, env);
+                d = parts.defaults[k];
                 if (d === undefined) { delete next[k]; } else { next[k] = d; }
             }
         });
@@ -413,6 +450,7 @@
         holdList: holdList,
         roomToSave: roomToSave,
         fromText: fromText,
+        planParts: planParts,
         applyPlan: applyPlan
     };
 

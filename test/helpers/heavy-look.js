@@ -78,7 +78,7 @@ function heavySettings() {
 }
 
 /**
- * A preset of the heavy look as the card's Copy gives its text: what the app's presets hold.
+ * A preset of the heavy look as its Copy gives its text: what the app's presets hold.
  * @param {string} name The preset's name.
  * @returns {string}
  */

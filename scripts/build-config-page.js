@@ -407,7 +407,8 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-interact.js'),
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-css.js'),
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab.js'),
-  // The Watchface tab's Presets card (block 'presetsCard', page/settings/saved-presets-page.js).
+  // The Watchface tab's presets (page/settings/saved-presets-page.js: the switcher, block
+  // 'presetSwitcher', and the All presets window, block 'presetsWindow').
   // The private settings (window.PrivateSettings) bind StatusLineCatalog, PluginValueSlots,
   // WeatherTabModel, CountdownPlugins and CountdownSettings while their body runs, so they follow
   // all five; how the page's script writes userData (window.ScriptLiteral,
@@ -423,11 +424,13 @@ var APP_FILES = [
   // (window.SavedPresetsLook, saved-presets-look.js), which binds SavedPresets,
   // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
   // bars' catalog, the goals' kinds and the graphs, window.StatusLineCatalog, StatusThresholds and
-  // GraphStyles, from further up); and then the card, which binds SavedPresetsLook, SavedPresets,
-  // AppPresets and PrivateSettings while its body runs and reads window.ScreensPage when a preset is
-  // applied.
-  // Without one of the card's own files nothing throws: the block is unregistered and the card
-  // never shows. Without a migration's, Apply and Import throw, or the page does as it loads.
+  // GraphStyles, from further up); and then the presets' page, which binds SavedPresetsLook,
+  // SavedPresets, AppPresets and PrivateSettings, and the screens' VIEW_CYCLE, Screens and
+  // ScreenFrame from further up, while its body runs, and reads window.ScreensPage when a preset is
+  // applied or drawn.
+  // Without one of the presets' own files nothing throws: the blocks are unregistered and the
+  // switcher never shows. Without a migration's, Apply and Import throw, or the page does as it
+  // loads.
   // test/page/settings/saved-presets-page.test.js pins all nine into the page, in this order,
   // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),

@@ -1,11 +1,12 @@
-// scripts/load-preset.js — loads a preset's export text (the text the Presets card's Copy gives,
-// settings page › Watchface tab) the way the settings page applies it, so you can see what the
+// scripts/load-preset.js — loads a preset's export text (the text a preset's Copy gives, settings
+// page › Watchface tab › All presets) the way the settings page applies it, so you can see what the
 // sender's watch shows:
 //   build/preset-settings.json  the settings as the phone would store them after Apply and Save
 //                               (clay-settings' form: colors as ints), on a fresh install's
 //                               settings for everything the preset leaves out;
 //   build/preset-preview.html   the settings page opened on those settings (the preview-config
-//                               page: open it in a desktop browser), the preset on its Presets card.
+//                               page: open it in a desktop browser), the preset its list, on in
+//                               the switcher.
 // With --push it applies the preset in the running emulator instead, over the settings stored
 // there, and saves them as the settings page's Save does: pypkjs opens the app's settings page
 // (as `pebble emu-app-config` does) and is handed back the saved settings, which the app's PKJS

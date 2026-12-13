@@ -4,15 +4,16 @@
 // owner made. A list of presets with nothing stored (a new install, or one that never saved its
 // list) starts with them (startList), and from then on they are presets like any other: Apply,
 // Copy, rename and delete, each counting towards saved-presets.js MAX_PRESETS and ROOM. Each carries
-// its id in the list (saved-presets.js), so one renamed still counts as there. The Presets card's
-// Restore puts back each one the list lacks (restore), and shows while one is missing (missing).
+// its id in the list (saved-presets.js), so one renamed still counts as there. The All presets
+// window's Restore puts back each one the list lacks (restore), and shows while one is missing
+// (missing).
 // The page shows them with no heading or label of their own.
 //
 // ENTRIES holds them, in the order a list starts with them. Each is:
 //  - id: a name for it that never changes, even when the preset is renamed here later. A stored
 //    copy keeps its id, and Restore goes by it, so a new id would bring the preset back beside
 //    the stored copy. Lower case letters, digits and '-', at most saved-presets.js ID_MAX characters.
-//  - text: the preset's text as the card's Copy gives it (saved-presets.js toText), pasted as is: the
+//  - text: the preset's text as its Copy gives it (saved-presets.js toText), pasted as is: the
 //    header line, then the JSON. In ES5 it is one string, a line of the text a line here:
 //      { id: 'rain-focus',
 //        text: 'WarnWeather preset, format 1, v3.6.1 release, watch emery\n'

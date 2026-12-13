@@ -1695,9 +1695,9 @@ module.exports = {
     }, {
         // Watchface — what decides how the face looks: the screens and how the watch switches
         // them, the theme and what changes at night, the time and the calendar. The page opens
-        // here. The watch stays pinned at the top while the Screens and Screen switching cards
-        // scroll under it; past them it scrolls away with the page (owner, 2026-10-04). The
-        // Presets card sits between the two, so the pinned watch shows what an Apply did.
+        // here. The watch stays pinned at the top while the presets' switcher and the Screens and
+        // Screen switching cards scroll under it; past them it scrolls away with the page (owner,
+        // 2026-10-04). The switcher comes first, so the pinned watch shows what its arrows did.
         id: 'watchface', label: 'Watchface', icon: 'tab-watchface', openDefault: true, pinBlock: 'watchPreview', pinBare: true,
         pinThrough: 'screenSwitching', sections: [{
             // The warnings' OK, Don't show again and Show (page/notices/warnings-panel.js: the
@@ -1726,6 +1726,46 @@ module.exports = {
                 messageKey: 'featureTipsAck',
                 defaultValue: false
             }]
+        }, {
+            // Saved presets (page/settings/saved-presets-page.js): the switcher, the first card under
+            // the pinned watch and scrolling with the page (the owner, 13 Dec: "below the preview
+            // screen (but not sticky)"): the name of the preset on between ‹ and ›, which apply
+            // each preset at once, so the watch above shows it; a dot for each preset; New preset
+            // and All presets, which opens the window below. A card with no title: a link to the
+            // presets (the 3.7.0 tip's Show me) lands on it. The list rides the hidden presets item
+            // on Save (copy on write: '' while untouched); the phone takes it out of the settings
+            // and stores it (settings/adapter/saved-presets-store.js). A list with nothing stored
+            // starts with the app's presets (settings/domain/app-presets.js). On every build and
+            // every watch (the owner, 12 Dec: "lets enable the presets for all").
+            id: 'presets',
+            block: 'presetSwitcher',
+            items: [{
+                type: 'hidden',
+                messageKey: PRESETS_KEY,
+                defaultValue: '',
+                // Absent from the Save until the list is edited, so an untouched list costs the
+                // Save nothing and never overwrites the stored one.
+                sticky: false
+            }]
+        }, {
+            // All presets (saved-presets-page.js, block presetsWindow): every preset in a column,
+            // the one on first, each with the screens it makes, Apply, Copy, a pencil and a ×;
+            // New preset and Import preset at the top. Its × keeps what it changed (closeKeeps):
+            // the window has no Done, and Apply closes it.
+            sheetOnly: true,
+            sheetId: 'presetsAll',
+            id: 'presetsAll',
+            title: 'Presets',
+            closeKeeps: true,
+            intro: 'A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out '
+                + 'how the watch behaves and your own settings, such as your location, API keys, and goals.',
+            block: 'presetsWindow',
+            // Restore, in the header as a dialog's reset is: puts back the app's presets the list
+            // lacks (saved-presets-page.js presetRestore), shown only while one is missing (its
+            // when resolver).
+            labelAction: {action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
+                showWhen: {when: 'presetsToRestore'}},
+            items: []
         }, {
             // The screens (screens-page.js): one row per screen, what it shows, a ✕ on each
             // flick screen and "+ Add screen". The pinned watch above draws them and opens
@@ -1771,30 +1811,6 @@ module.exports = {
                 hint: 'Draw the graph axis labels in bigger type.',
                 more: true,
                 showWhen: {env: 'platform', eq: 'emery'}
-            }]
-        }, {
-            // Saved presets (page/settings/saved-presets-page.js): how the watch looks under a name, each
-            // with Apply, Copy, a pencil and a ×, then Save as preset and Import preset. Under the
-            // Screens card, so the pinned watch above shows what an Apply did. The list rides
-            // the hidden presets item on Save (copy on write: '' while untouched); the phone takes
-            // it out of the settings and stores it (settings/adapter/saved-presets-store.js). A list
-            // with nothing stored starts with the app's presets (settings/domain/app-presets.js).
-            // On every build and every watch (the owner, 12 Dec: "lets enable the presets for all").
-            id: 'presets',
-            title: 'Presets',
-            block: 'presetsCard',
-            // Restore, at the card's top as the other cards' resets are: puts back the app's
-            // presets the list lacks (saved-presets-page.js presetRestore), shown only while one is
-            // missing (its when resolver).
-            labelAction: {action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
-                showWhen: {when: 'presetsToRestore'}},
-            items: [{
-                type: 'hidden',
-                messageKey: PRESETS_KEY,
-                defaultValue: '',
-                // Absent from the Save until the list is edited, so an untouched list costs the
-                // Save nothing and never overwrites the stored one.
-                sticky: false
             }]
         }, {
             // aplite keeps a plain Layout choice: its watch draws one screen, a preset (a

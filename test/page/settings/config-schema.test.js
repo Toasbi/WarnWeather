@@ -658,13 +658,17 @@ test('the Theme & night card sits between the screens\' cards and Time, and open
   assert.deepEqual(cards.slice(0, 1).map((c) => [c.block, c.beforePin]), [['featureTips', true]]);
   assert.deepEqual(wf.sections[0], { sheetOnly: true, sheetId: 'warningsAck',
     items: [{ type: 'hidden', messageKey: 'warningsAck', defaultValue: '' }] });
-  assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['screens', 'presets', 'layout', 'screenSwitching'],
-    'the Screens card (Layout on aplite), Presets and Screen switching above it');
-  // The Presets card, on every build, with its Restore at the top while the app has a preset to put
-  // back (saved-presets-page.js presetRestore and its when resolver).
-  const presetsCard = cards.find((c) => c.id === 'presets');
-  assert.equal(presetsCard.showWhen, undefined, 'no gate');
-  assert.deepEqual(presetsCard.labelAction, { action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
+  assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['presets', 'screens', 'layout', 'screenSwitching'],
+    'the presets\' switcher first under the watch, then the Screens card (Layout on aplite) and Screen switching');
+  // The switcher, on every build and every watch: a card with no title of its own.
+  const switcher = cards.find((c) => c.id === 'presets');
+  assert.deepEqual([switcher.block, switcher.title, switcher.showWhen, switcher.labelAction],
+    ['presetSwitcher', undefined, undefined, undefined]);
+  // All presets, its window: Restore in its header while the app has a preset to put back
+  // (saved-presets-page.js presetRestore and its when resolver), and a × that keeps what it changed.
+  const all = wf.sections.find((s) => s.sheetId === 'presetsAll');
+  assert.deepEqual([all.sheetOnly, all.title, all.block, all.closeKeeps], [true, 'Presets', 'presetsWindow', true]);
+  assert.deepEqual(all.labelAction, { action: 'presetRestore', text: 'Restore', label: 'Restore deleted presets',
     showWhen: { when: 'presetsToRestore' } });
   assert.equal(cards[nightIndex + 1].id, 'time', 'Time follows Theme & night');
   // The theme pickers moved here from General's top card; the location rows did not.

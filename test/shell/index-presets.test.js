@@ -3,7 +3,7 @@
 // page then starts with the app's presets) and the build's profile to the settings page, and takes
 // the list out of the page's Save, storing it apart from the settings, where Reset watchface
 // leaves it.
-// A dropped line would leave the Presets card empty, or a preset in the settings, the Clay
+// A dropped line would leave the presets empty, or a preset in the settings, the Clay
 // message or the "Closing clay" log, while every page test (which sets userData itself) stayed
 // green. Boots the REAL index.js (test/helpers/index-harness.js).
 const test = require('node:test');

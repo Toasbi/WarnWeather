@@ -310,8 +310,9 @@ A few environment switches stand in for what the phone hands the page as it open
 - `PREVIEW_TIPS=1`: the "New in this update" card with every tip this watch and phone can use.
 - `PREVIEW_PLUGINS=0`: a Pebble app that can't read plugins.
 - `PREVIEW_PHONE_BATTERY=0`: a phone that can't tell its charge.
-- `PREVIEW_PRESETS=1`: two saved presets on the Watchface tab's Presets card. Without it the card
-  shows what a new install sees: the app's presets (`src/pkjs/settings/domain/app-presets.js`).
+- `PREVIEW_PRESETS=1`: two saved presets in the presets (the switcher under the Watchface tab's
+  watch, and All presets). Without it they are what a new install sees: the app's presets
+  (`src/pkjs/settings/domain/app-presets.js`).
 - `PREVIEW_BUILD_PROFILE=release` (or `dev`): the page of that build. It is `package.json`'s
   `buildProfile` by default; a preset saved on the page names it.
 
@@ -335,18 +336,18 @@ PCONF_MINIFY=0 WW_SKIP_TESTS=1 mise install-emulator
 Each file's minified script is kept in `node_modules/.cache/pebble-config-ui/`, so a build
 minifies only the files that changed. `npm ci`, which `mise build` runs, clears it.
 
-### Load a preset (Presets card)
+### Load a preset
 
-A preset's text is what the Presets card's Copy gives (settings page, Watchface tab): a header
-line, then JSON (`src/pkjs/settings/domain/saved-presets.js`). Save someone's text to a file,
+A preset's text is what a preset's Copy gives (settings page, Watchface tab, All presets): a
+header line, then JSON (`src/pkjs/settings/domain/saved-presets.js`). Save someone's text to a file,
 and `mise load-preset` applies it the way the settings page's Apply does, through the page's own
 code, then saves it as its Save does. It prints what it applied, and what it left out: settings
 the watch doesn't have, values that don't fit it, and anything the page refused at import.
 
 The settings it makes, on a fresh install's settings for everything the preset leaves out, to
 `build/preset-settings.json` (as the phone stores them: colors as numbers), and the settings page
-opened on them, the preset on its Presets card, to `build/preset-preview.html` (open it in a
-desktop browser):
+opened on them, the preset its list and on in the switcher, to `build/preset-preview.html` (open
+it in a desktop browser):
 ```bash
 mise load-preset -- preset.txt
 ```
@@ -369,7 +370,7 @@ mise load-preset -- preset.txt --push
 The text can also come from stdin: `pbpaste | node scripts/load-preset.js -`.
 
 To make a preset one of the app's presets (the ones a list with nothing stored starts with, and
-the card's Restore puts back), add its text to `ENTRIES` in
+All presets' Restore puts back), add its text to `ENTRIES` in
 `src/pkjs/settings/domain/app-presets.js`, under an id of its own that never changes (the
 module's header shows the shape). `mise test` then checks that it reads back whole, that the
 watch it was saved on keeps every value, and that the settings page's URL has room for it.

@@ -258,7 +258,7 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // renders the news pill from this instead of fetching the list itself.
         newsCache: newsCache.readBody() || '',
         // The saved presets (saved-presets-store.js), [] for a list the user emptied, or null when none
-        // is stored: the Watchface tab's Presets card (page/settings/saved-presets-page.js) lists them,
+        // is stored: the Watchface tab's presets (page/settings/saved-presets-page.js) show them,
         // or the app's presets (settings/domain/app-presets.js) for null. They come back with the
         // Save.
         presets: presetsStore.forPage()

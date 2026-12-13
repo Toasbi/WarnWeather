@@ -1077,9 +1077,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * reset-to-defaults: a dim, underlined line of text, its `text` ("Reset" without one), at the
    * right of a card's head, a group's sub-header or a dialog's title line, after a row's label.
    * Its `label` names it for a screen reader. Its own `showWhen` (a predicate, as an item's)
-   * shows it only while that holds, its head or row staying (the Presets card's Restore, while
-   * there is one to put back); without the settings to ask (evalCtx), it doesn't show. '' when
-   * the item has none.
+   * shows it only while that holds, its head or row staying (the All presets window's Restore,
+   * while there is one to put back); without the settings to ask (evalCtx), it doesn't show. ''
+   * when the item has none.
    * @param {Object} item Schema item.
    * @param {Object} [evalCtx] The showWhen context: the settings and their env.
    * @returns {string} Button HTML, or ''.

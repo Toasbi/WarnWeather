@@ -455,31 +455,36 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.since, '3.5.0');
 });
 
-test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card shows them, on every watch', () => {
+test('3.7.0\'s tip: presets, in the owner\'s words, named as the switcher under the watch shows them, on every watch', () => {
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['presets']);
   assert.equal(featureTips.allIds()[0], 'presets', 'on top: the newest');
   const tip = featureTips.TIPS.find((x) => x.id === 'presets');
   // The owner's words, 12 Dec.
   assert.ok(tip.html.indexOf('I added some presets so you can easily try out my favorite settings without '
     + 'losing your own.') === 0, tip.html);
-  // Where and what, as the page labels them: the Watchface tab, its Presets card, Save as preset and Apply.
+  // Where and what, as the page labels them: the Watchface tab, the switcher under its watch, New
+  // preset and the arrows.
   const watchface = schema.tabs.find((tab) => tab.id === 'watchface');
   const card = watchface.sections.find((sec) => sec.id === 'presets');
-  assert.ok(card, 'the Watchface tab has the Presets card');
-  // The card as the page draws it, with one of the app's presets in its list.
+  assert.ok(card, 'the Watchface tab has the switcher');
+  // The switcher as the page draws it, with one of the app's presets in its list: the first card
+  // under the pinned watch.
   const html = bootGeneratedPage({ provider: 'dwd' }, 'basalt',
     { beforeBoot: standInPage([TEST_APP_PRESET]), userData: { presets: null } }).scroll.innerHTML;
   const from = html.indexOf(' data-sec="' + card.id + '"');
-  assert.ok(from !== -1, 'the page draws the Presets card');
+  assert.ok(from !== -1, 'the page draws the switcher');
+  assert.ok(from > html.indexOf('class="pin') && html.indexOf(' data-sec="', html.indexOf('class="pin')) === from,
+    'the first card under the watch');
   const end = html.indexOf(' data-sec="', from + 1);
   const drawn = html.slice(from, end === -1 ? html.length : end);
-  assert.ok(drawn.indexOf('>Save as preset<') !== -1, 'the card has Save as preset');
-  assert.ok(drawn.indexOf('>Apply<') !== -1, 'and Apply on a preset');
-  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, under ' + card.title + ', tap Save as preset to '
-    + 'keep your look, then tap Apply on one of mine.') !== -1, tip.html);
+  assert.ok(drawn.indexOf('>New preset<') !== -1, 'the switcher has New preset');
+  assert.ok(drawn.indexOf('aria-label="Previous preset"') !== -1 && drawn.indexOf('aria-label="Next preset"') !== -1,
+    'and the arrows');
+  assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, under the watch, tap New preset to keep your look, '
+    + 'then tap the arrows to try one of mine.') !== -1, tip.html);
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
-  assert.deepEqual(tip.open, { section: card.id }, 'Show me brings the Presets card into view');
+  assert.deepEqual(tip.open, { section: card.id }, 'Show me brings the switcher into view');
   // Presets show on every watch (saved-presets-look.js EVERY_WATCH; the card has no showWhen).
   assert.equal(tip.when, undefined, 'every watch');
 });

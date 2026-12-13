@@ -90,7 +90,7 @@ test('Import keeps no countdown date of a text, and Apply leaves the user\'s own
 
 test('a preset holds just the looks: nothing of how the watch behaves, or of the user\'s own values', () => {
   const S = stateOf(EMERY, Object.assign({ theme: 'light' }, NOT_THE_LOOK));
-  assert.deepEqual(look.snapshot(schema, S, EMERY), { theme: 'light' }, 'Save as preset keeps none of them');
+  assert.deepEqual(look.snapshot(schema, S, EMERY), { theme: 'light' }, 'New preset keeps none of them');
   // A preset saved before they left the look holds them.
   const text = presets.toText({ name: 'Older', watch: 'emery', version: '3.7.0', build: 'dev',
     values: Object.assign({ theme: 'light' }, NOT_THE_LOOK) });
@@ -392,11 +392,11 @@ test('a list stored before is held as presets are now: each graph\'s values off 
   assert.notEqual(held[0], list[0], 'a copy');
   assert.ok(presets.usedRoom(held) * 3 < presets.usedRoom(list), presets.usedRoom(held) + ' of the room, not '
     + presets.usedRoom(list));
-  assert.equal(presets.toText(held[0]), presets.toText(lean), 'Copy gives the text Save as preset\'s would');
+  assert.equal(presets.toText(held[0]), presets.toText(lean), 'Copy gives the text New preset\'s would');
   assert.deepEqual(look.holdList(schema, held, EMERY), held, 'held stays held');
 });
 
-test('Save as preset knows before the tap whether the list has room for the look', () => {
+test('New preset knows before the tap whether the list has room for the look', () => {
   const { stored } = fiveGraphs();
   const preset = look.makePreset(schema, stored, EMERY, '', '');
   assert.equal(look.roomToSave(schema, stored, EMERY, []), '');
