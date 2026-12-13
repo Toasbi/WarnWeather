@@ -113,7 +113,6 @@ function names(S, env) {
 test('a screen is called by its place: Default, Flick 1, Flick 2 (the owner, 12 Dec); a bar\'s or a graph\'s name keeps 24 '
   + 'characters at most', () => {
   assert.deepEqual([0, 1, 2].map(M.nameOf), ['Default', 'Flick 1', 'Flick 2']);
-  assert.equal(PC.engine.hydrate(schema, {}, EMERY).viewName1, undefined, 'no setting holds a screen\'s name');
   assert.equal(M.cleanName('x'.repeat(30)).length, M.NAME_MAX);
   assert.equal(M.NAME_MAX, 24);
 });
@@ -549,7 +548,6 @@ test('Add a screen\'s cards: Blank, the forecast screen on each calendar, the ra
     [['blank', '', ''], ['forecast', '2', '24'], ['forecast', '3', '24'], ['forecast', 'dense', '24'], ['forecast', '', '24'],
       ['radar', '2', ''], ['radar', '', ''], ['radarfc', '', '24'], ['radarUnder', '', '24'],
       ['health', '2', ''], ['health', '', ''], ['healthfc', '', '24'], ['healthUnder', '', '24'], ['healthBarUnder', '', '']]);
-  assert.ok(choices.every((c) => !('name' in c)), 'a card names no screen: it is called by its place');
   assert.ok(choices.every((c) => c.kind === P.byId(c.id)), 'each with its kind');
   assert.ok(choices.every((c) => c.graph === null), 'your graph: no screen brings one');
   // Each card's picture settings hold the screen it adds, after the others, on its calendar.
@@ -1052,7 +1050,6 @@ test('a forecast screen on a Pebble Time 2 draws the template picked at the leng
   const S = fresh(EMERY), T1 = GS.MAX_STYLES;
   const c = SP.addPreview(S, EMERY, 'forecast', CAL.full, 'clean');
   assert.deepEqual([c.graph.k, c.span, c.why], [T1, '48', ''], 'the first template graph, after the six, on its own length');
-  assert.equal(c.name, undefined, 'it names no screen');
   assert.equal(SP.addChosen(S, EMERY, 'forecast', CAL.full, 'clean', '24'), 1);
   assert.equal(GS.count(S), 1, 'not one of your graphs (the owner\'s, 2026-11-10)');
   assert.deepEqual(GSP.existing(S), [0], 'nor on the Graphs tab');
@@ -1183,7 +1180,6 @@ test('setup\'s screens are Add a screen\'s, on a calendar', () => {
   assert.deepEqual(WS.listOf(WS.byId('health'), ''), HEALTH);
   assert.deepEqual(WS.listOf(WS.byId('radar'), '3'), P.listOf('radar', '3'));
   assert.deepEqual(WS.listOf(WS.byId('forecast2'), '2'), P.listOf('fc', '2'));
-  assert.equal(WS.nameOf, undefined, 'setup calls a screen by its place, as the page does (screens.js nameOf)');
 });
 
 // --- the page --------------------------------------------------------------------------

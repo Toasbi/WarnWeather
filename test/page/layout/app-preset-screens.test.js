@@ -99,7 +99,7 @@ function cardsOf(list) {
     M.screensOf(S, env).forEach((list, i) => {
       const theirs = shapeOf(list, GS.screenLength(S, i));
       const card = cards.find((c) => sameShape(theirs, c.shape));
-      out.push([preset.name, M.NAMES[i], card ? card.id : 'missing']);
+      out.push([preset.name, M.nameOf(i), card ? card.id : 'missing']);
     });
   });
   return out;
@@ -138,7 +138,7 @@ test('each card made for the app\'s presets adds the screen as the preset shows 
     const theirs = M.screensOf(S, EMERY)[i];
     const c = choices.find((x) => x.id === id);
     assert.ok(c, id + ' is on the Pebble Time 2');
-    assert.deepEqual(noStyle(c.list), noStyle(theirs), id + ': ' + name + ' ' + M.NAMES[i] + '\'s rows, in their order');
+    assert.deepEqual(noStyle(c.list), noStyle(theirs), id + ': ' + name + ' ' + M.nameOf(i) + '\'s rows, in their order');
     const fc = theirs.find((b) => b.k === 'fc');
     if (!fc) {
       assert.equal(c.k, -1, id + ': no forecast graph, none to bring');

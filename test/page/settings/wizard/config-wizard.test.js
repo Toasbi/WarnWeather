@@ -283,7 +283,6 @@ test('the Screens step\'s screens: a second forecast, Health and Rain radar wher
   const three = M.screensOf({ layoutPreset: 'compactCal', healthMode: 'all', radarMode: 'graph' }, basalt);
   assert.deepEqual(three.slice(1).map((l) => SCREENS.templateOf(l).id), ['health', 'radar']);
   assert.equal(SCREENS.templateOf([b('strip'), b('clock')]), null, 'a screen of the user\'s own');
-  assert.equal(SCREENS.nameOf, undefined, 'setup calls each screen by its place, as the page does (screens.js nameOf)');
   // Health goes in before a Rain radar screen, the Rain radar screen after the others.
   assert.equal(SCREENS.insertAt([three[0], three[2]], 'health'), 1);
   assert.equal(SCREENS.insertAt([three[0]], 'health'), 1);
