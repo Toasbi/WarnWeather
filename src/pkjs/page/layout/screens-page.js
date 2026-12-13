@@ -3245,11 +3245,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 }
             });
         }
-        if (PConf.hooks && PConf.hooks.onRevert) {
-            // Revert puts the page back as it opened: the Undo of a deleted screen or status bar
-            // would write the settings from before the delete back over it, and a note on why a
-            // move went back speaks of a move no longer there.
-            PConf.hooks.onRevert(function () {
+        if (PConf.hooks && PConf.hooks.onReplaced) {
+            // Revert (or a preset's Apply) replaces every setting: the Undo of a deleted screen or
+            // status bar would write the settings from before the delete back over it, and a note on
+            // why a move went back speaks of a move no longer there.
+            PConf.hooks.onReplaced(function () {
                 kit.unflash(UI.toast);
                 kit.unflash(BAR_UNDO);
                 kit.unflash(UI.note);

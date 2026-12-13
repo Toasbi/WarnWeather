@@ -551,8 +551,9 @@
             if (ready && keepAsking(ready.set)) { ready.render(); }
             return false;
         });
-        // Revert takes back what the phone hasn't taken: its answer still says what it took.
-        PConf.hooks.onRevert(function () { asking = null; });
+        // Revert (or a preset's Apply) takes back what the phone hasn't taken: its answer still says
+        // what it took.
+        PConf.hooks.onReplaced(function () { asking = null; });
         // A warning at the top of the dialog its fix opens, and a dot on the tab holding what it is
         // about, each from the settings now: one fixed leaves at once.
         PConf.hooks.onDialogTop(function (ctx) {

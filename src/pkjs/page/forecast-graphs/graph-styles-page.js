@@ -1498,10 +1498,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // The graphs' item in one form at every visit (graph-style-forms.js healItem).
         if (PConf.hooks && PConf.hooks.onHeal) { PConf.hooks.onHeal(['graphStyles'], forms.healItem); }
         if (PConf.hooks && PConf.hooks.onReady) { PConf.hooks.onReady(function (ctx) { UI.ctx = ctx; }); }
-        // Revert puts the page back as it opened: the Undo of a deleted graph, and the line a
-        // pick over the limit would put back, would write settings from before it back over it.
-        if (PConf.hooks && PConf.hooks.onRevert) {
-            PConf.hooks.onRevert(function () {
+        // Revert (or a preset's Apply) replaces every setting: the Undo of a deleted graph, and the
+        // line a pick over the limit would put back, would write settings from before it back over it.
+        if (PConf.hooks && PConf.hooks.onReplaced) {
+            PConf.hooks.onReplaced(function () {
                 kit.unflash(UI.toast);
                 UI.last = null;
             });

@@ -147,19 +147,17 @@
         return (typeof INJECTED_USERDATA !== 'undefined' && INJECTED_USERDATA) || null;
     }
 
-    /** @returns {?Object} The page's schema (INJECTED_SCHEMA, the engine's), from the first render on. */
+    /**
+     * @returns {?Object} The page's schema (INJECTED_SCHEMA, a page global set before the scripts
+     *   run: the engine's).
+     */
     function pageSchema() {
         return (typeof INJECTED_SCHEMA !== 'undefined' && INJECTED_SCHEMA) || null;
     }
 
-    /** @returns {?Object} The schema: the engine's, before its ready context too. */
-    function schemaOf() {
-        return UI.ctx ? UI.ctx.schema : pageSchema();
-    }
-
     /** @returns {string} The app's version (userData.appVersion), '' for none. */
     function appVersion() {
-        var u = UI.ctx ? UI.ctx.USERDATA : pageUserData();
+        var u = pageUserData();
         return (u && u.appVersion) || '';
     }
 
@@ -333,7 +331,7 @@
      * @returns {?Object} ON; null while the page has no schema or env.
      */
     function onState(S, env) {
-        var schema = schemaOf(), sig;
+        var schema = pageSchema(), sig;
         if (!schema || !env) { return null; }
         sig = sigOf(S);
         if (ON.sig === sig) { return ON; }
@@ -424,7 +422,7 @@
      * @returns {number} The preset's place, -1 for Your settings.
      */
     function currentOf(st, env, list) {
-        var schema = schemaOf(), at, i;
+        var schema = pageSchema(), at, i;
         if (!st) { return -1; }
         at = UI.went ? list.indexOf(UI.went.preset) : -1;
         if (at !== -1 && (UI.went.sig === st.sig || onFlag(st, UI.went.preset, env, schema))) { return at; }
@@ -475,7 +473,7 @@
         if (!st) { return ''; }
         if (USED.list !== list) { USED.list = list; USED.used = presets.usedRoom(list); }
         if (!st.room || st.room.list !== list) {
-            st.room = { list: list, why: look.roomToSave(schemaOf(), st.stored, env, list.length, USED.used) };
+            st.room = { list: list, why: look.roomToSave(pageSchema(), st.stored, env, list.length, USED.used) };
         }
         return st.room.why;
     }
@@ -628,7 +626,7 @@
     /**
      * A row's pictures: each screen of the settings a preset's Apply leaves (Your settings': the
      * page's), as the screen editor draws it (screens-page.js screenPicture), up to ROW_SCREENS,
-     * over its place's name (screens.js NAMES).
+     * over its place's name (screens.js nameOf).
      * @param {{tag: string}} entry The row's entry (picEntry): its pictures' ids start with its tag.
      * @param {?Object} preset The preset, null for Your settings.
      * @param {Object} st onState's.
@@ -638,13 +636,13 @@
      */
     function drawPictures(entry, preset, st, env, userData) {
         var out = '', i, pic;
-        var next = preset ? appliedOf(st, preset, env, schemaOf()) : st.base;
+        var next = preset ? appliedOf(st, preset, env, pageSchema()) : st.base;
         var cycle = VC.screensCycle(next, env);
         for (i = 0; i < cycle.length && i < ROW_SCREENS; i++) {
             pic = SP.screenPicture(next, i, env, userData || {}, entry.tag + 's' + i + '-', cycle);
             if (!entry.ground) { entry.ground = SF.ground(pic.svg); }
             out += '<span class="pr-pic"><span class="pr-card">' + pic.svg + '</span><span class="pr-cap">'
-                + esc(M.NAMES[i] || '') + '</span></span>';
+                + esc(M.nameOf(i)) + '</span></span>';
         }
         return out;
     }
@@ -780,7 +778,7 @@
      * @returns {string} HTML
      */
     function windowHtml(S, ENV, USERDATA) {
-        if (!S || !schemaOf() || !ENV) { return ''; }
+        if (!S || !pageSchema() || !ENV) { return ''; }
         ensureStyle();
         var list = listOf(S), st = onState(S, ENV), cur = currentOf(st, ENV, list), why = roomNow(st, ENV, list);
         var cx = { st: st, env: ENV, userData: USERDATA, later: [], ground: '' };
@@ -904,7 +902,7 @@
     /**
      * Apply a preset to the page's settings (appliedSettings, worked out on the settings as Save
      * stores them). The page's settings are written once, last, so a throw on the way leaves them as
-     * they were. Then what page modules hold for a later tap goes (the onRevert hooks: the Undo of
+     * they were. Then what page modules hold for a later tap goes (the onReplaced hooks: the Undo of
      * a deleted screen would write the screens back over it).
      * @param {Object} S Settings (changed in place).
      * @param {Object} preset The preset.
@@ -915,7 +913,7 @@
     function applyToPage(S, preset, env, schema) {
         var plan = appliedSettings(PConf.hooks.runNormalize(S, env), preset, env, schema);
         engine().restoreState(S, plan.next);
-        PConf.hooks.runRevert({ S: S, env: env });
+        PConf.hooks.runReplaced({ S: S, env: env });
         return { set: plan.set, skipped: plan.skipped };
     }
 
@@ -923,7 +921,7 @@
      * Your settings' look back on the page: each setting of the look (saved-presets-look.js
      * lookKeys) as the settings kept as the arrows left them held it (UI.kept), its screens as they
      * were, healed as the page holds them (engine heal); every other setting as it is now. Put in
-     * place as the engine's Revert does (restoreState, then the onRevert hooks).
+     * place as the engine's Revert does (restoreState, then the onReplaced hooks).
      * @param {Object} S Settings (changed in place).
      * @param {Object} env This watch's env.
      * @param {Object} schema The schema.
@@ -936,7 +934,7 @@
         });
         engine().heal(schema, next, env);
         engine().restoreState(S, next);
-        PConf.hooks.runRevert({ S: S, env: env });
+        PConf.hooks.runReplaced({ S: S, env: env });
     }
 
     /**
@@ -947,7 +945,7 @@
      * @returns {void}
      */
     function goTo(S, env, from, to) {
-        var schema = schemaOf(), list = listOf(S);
+        var schema = pageSchema(), list = listOf(S);
         if (from === -1 && to !== -1) { UI.kept = Object.assign({}, PConf.hooks.runNormalize(S, env)); }
         closeForms();
         if (to === -1) { restoreKept(S, env, schema); } else { applyToPage(S, list[to], env, schema); }
@@ -963,7 +961,7 @@
      */
     function stepBy(dir, S, env) {
         var list = listOf(S), cur = currentOf(onState(S, env), env, list), stops = stopsOf(list, cur), at;
-        if (stops.length < 2 || !schemaOf()) { return true; }
+        if (stops.length < 2 || !pageSchema()) { return true; }
         at = stops.indexOf(cur);
         goTo(S, env, cur, stops[(at + dir + stops.length) % stops.length]);
         return { focus: ['[data-action="' + (dir < 0 ? 'presetPrev' : 'presetNext') + '"]'] };
@@ -1009,7 +1007,7 @@
         },
         /** OK in the name field: save the new preset, the one on from now on, or rename one. */
         presetNameOk: function (arg, S, env) {
-            var list = listOf(S), name = presets.cleanName(UI.name), schema = schemaOf(), preset, why, next;
+            var list = listOf(S), name = presets.cleanName(UI.name), schema = pageSchema(), preset, why, next;
             if (UI.mode === 'rename' && UI.at >= 0 && UI.at < list.length) {
                 next = list.slice();
                 next[UI.at] = Object.assign({}, list[UI.at],
@@ -1064,7 +1062,7 @@
         /** A row's Apply (or a tap on its pictures): the preset's look on the page; the window closes. */
         presetApply: function (arg, S, env) {
             var list = listOf(S), i = indexOf(arg, list);
-            if (i < 0 || !schemaOf()) { return true; }
+            if (i < 0 || !pageSchema()) { return true; }
             goTo(S, env, currentOf(onState(S, env), env, list), i);
             return UI.open ? { back: true } : true;
         },
@@ -1091,7 +1089,7 @@
         },
         /** Add in the import box: the text's preset joins the list, or the box says why not. */
         presetImportAdd: function (arg, S, env) {
-            var list = listOf(S), schema = schemaOf(), read, preset, why;
+            var list = listOf(S), schema = pageSchema(), read, preset, why;
             if (!schema) { return true; }
             read = look.fromText(schema, UI.text, env);
             if (read.error) { UI.error = read.error; return true; }
@@ -1177,7 +1175,7 @@
             });
             // Revert put every setting back (and so does an Apply, applyToPage): an Undo would
             // write back what came before it, and the forms speak of a list no longer there.
-            PConf.hooks.onRevert(function () {
+            PConf.hooks.onReplaced(function () {
                 kit.unflash(UI.toast);
                 closeForms();
                 UI.copyAt = -1;

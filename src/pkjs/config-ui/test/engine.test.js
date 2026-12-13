@@ -1494,12 +1494,12 @@ test('boot(): Save stays quiet until a setting changes; Revert asks, then undoes
   assert.ok(r.save.classes.has('idle'), 'a change taken back by hand is no change');
 });
 
-test('boot(): Revert runs the page\'s onRevert hooks once the settings are back, before the repaint', () => {
+test('boot(): Revert runs the page\'s onReplaced hooks once the settings are back, before the repaint', () => {
   const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] }
   ] }] }] };
   const r = bootWithCapturedListeners(schema, {}, { dialog: true, prelude:
-    'PConf.hooks.onRevert(function (ctx) {'
+    'PConf.hooks.onReplaced(function (ctx) {'
     + ' module.exports.reverted = (module.exports.reverted || []).concat([ctx.S.mode + "/" + Boolean(ctx.env)]); });'
     + 'PConf.hooks.onRender(function (ctx) {'
     + ' if (module.exports.reverted) { module.exports.renderedAfter = true; } });' });

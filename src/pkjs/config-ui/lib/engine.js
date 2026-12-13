@@ -223,7 +223,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   PConf.checkWriters = makeRegistry();
 
   // --- hook registry ---
-  var loadFns = [], healFns = [], submitFns = [], readyFns = [], renderFns = [], normalizeFns = [], revertFns = [];
+  var loadFns = [], healFns = [], submitFns = [], readyFns = [], renderFns = [], normalizeFns = [], replacedFns = [];
   var backFns = [], dialogTopFns = [], tabDotFns = [];
   PConf.hooks = {
     // onLoad runs as the page opens, after the heals, with {env, get, set, getInitial}: what a
@@ -255,10 +255,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // compare the normalized state (blobOf), so a value only moved for the screen never
     // lights them, and save() settles S into it before the submit hooks run.
     onNormalize: function (fn) { normalizeFns.push(fn); },
-    // onRevert runs when Revert has put every setting back, before the repaint, with {S, env}:
-    // a page module drops what it holds beside the settings that a later tap would write back
-    // (the Undo after a delete restores the settings as they were before the delete).
-    onRevert: function (fn) { revertFns.push(fn); },
+    // onReplaced runs once every setting was replaced at once, before the repaint, with {S, env}:
+    // by Revert, or by a preset's Apply and Your settings' look coming back
+    // (page/settings/saved-presets-page.js applyToPage, restoreKept). A page module drops what it
+    // holds beside the settings that a later tap would write back (the Undo after a delete
+    // restores the settings as they were before the delete).
+    onReplaced: function (fn) { replacedFns.push(fn); },
     // onBack: fn() runs on the phone's Back with nothing open on the page (back-steps.js' base),
     // before the page answers it. A page module whose overlay stands for the page answers it
     // itself and returns true (setup opened by itself: its first step leaves the page).
@@ -292,7 +294,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     runSubmit: function (ctx) { submitFns.forEach(function (fn) { fn(ctx); }); },
     runReady: function (ctx) { readyFns.forEach(function (fn) { fn(ctx); }); },
     runRender: function (ctx) { renderFns.forEach(function (fn) { fn(ctx); }); },
-    runRevert: function (ctx) { revertFns.forEach(function (fn) { fn(ctx); }); },
+    runReplaced: function (ctx) { replacedFns.forEach(function (fn) { fn(ctx); }); },
     runBack: function () { return backFns.some(function (fn) { return fn() === true; }); },
     /**
      * @param {{S: Object, env: Object, dialog: string}} ctx The settings, the env and the open dialog's id.
@@ -3857,7 +3859,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     /**
      * Put every setting back as the page held it once ready (restoreState keeps S the same
      * object), stamps aside; let the page modules drop what they hold beside the settings
-     * (PConf.hooks.onRevert: an Undo would write a deleted thing's settings back), repaint, and
+     * (PConf.hooks.onReplaced: an Undo would write a deleted thing's settings back), repaint, and
      * say so.
      * @returns {void}
      */
@@ -3869,7 +3871,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       for (i = 0; i < stampKeys.length; i++) {
         if (stamps[stampKeys[i]] !== undefined) { S[stampKeys[i]] = stamps[stampKeys[i]]; }
       }
-      PConf.hooks.runRevert({ S: S, env: ENV });
+      PConf.hooks.runReplaced({ S: S, env: ENV });
       render();
       var el = document.getElementById('toast');
       if (el && el.classList) {
