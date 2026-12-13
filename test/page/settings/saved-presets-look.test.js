@@ -444,7 +444,7 @@ test('a list stored before is held as presets are now: each graph\'s values off 
   assert.notEqual(held[0], list[0], 'a copy');
   const json = (l) => JSON.stringify(l).length;
   assert.ok(json(held) * 3 < json(list), json(held) + ' characters of JSON, not ' + json(list));
-  assert.ok(presets.packedSize(held, []) < presets.packedSize(list, []), 'of the room, the less');
+  assert.ok(presets.packedSize(held) < presets.packedSize(list), 'of the room, the less');
   assert.equal(presets.toText(held[0]), presets.toText(lean), 'Copy gives the text New preset\'s would');
   assert.deepEqual(look.holdList(schema, held, EMERY), held, 'held stays held');
 });
@@ -453,15 +453,15 @@ test('New preset knows before the tap whether the list has room for the look', (
   const { stored } = heavyLook();
   // Beside a list, as the page asks (saved-presets-page.js roomToAdd): the preset New preset would
   // save, beside what the list costs (saved-presets.js roomBeside).
-  const roomBeside = (settings, list) => presets.roomBeside(list, presets.packedSize(list, []),
-    look.makePreset(schema, settings, EMERY, presets.nextName(list), '3.7.0'), []);
+  const roomBeside = (settings, list) => presets.roomBeside(list, presets.packedSize(list),
+    look.makePreset(schema, settings, EMERY, presets.nextName(list), '3.7.0'));
   assert.equal(roomBeside(stored, []), '');
   // A list that leaves less room than the look packs to: one big preset of characters no packer
   // shortens, filling the rest.
   const cost = presets.packList([look.makePreset(schema, stored, EMERY, 'Preset 2', '3.7.0')]).length;
-  const big = listLeaving(presets.SPARE + Math.floor(cost / 2), []);
-  assert.ok(presets.fits(big, []), 'premise: the big one fits');
-  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big, []) < cost, 'premise: room for less than the look');
+  const big = listLeaving(presets.SPARE + Math.floor(cost / 2));
+  assert.ok(presets.fits(big), 'premise: the big one fits');
+  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big) < cost, 'premise: room for less than the look');
   assert.equal(roomBeside(stored, big), 'room');
   assert.equal(roomBeside(stateOf(EMERY), big), '', 'a look that costs less fits');
   const full = [];

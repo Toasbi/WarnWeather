@@ -44,7 +44,7 @@ function page(t, opts) {
     MOCKED.add(t);
   }
   // The presets as the phone hands them over (saved-presets-store.js forPage): the stored list
-  // cleaned (none with none stored), packed together with the app's presets.
+  // cleaned (none with none stored) and packed, and apart from it the app's presets, packed.
   const given = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
   const stored = typeof given.presets === 'string' ? presets.unpackList(given.presets) : given.presets;
   const userData = Object.assign({}, given, opts.phone ? store.pageData(stored, opts.platform || 'emery')

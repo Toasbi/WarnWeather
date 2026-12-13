@@ -34,9 +34,9 @@
 // or a stored list from before presets held the graphs as JSON reads the same: their text becomes
 // the object it is (cleanValues).
 //
-// THE APP'S PRESETS (app-presets.js) ride beside the list (pageText), those of the watch the page is
-// for: the page's Discover presets shows them, and its Add to My presets adds a copy of one to the
-// list.
+// THE APP'S PRESETS (app-presets.js) ride apart from the list, packed as a list too (packList), those
+// of the watch the page is for: the page's Discover presets shows them, and its Add to My presets
+// adds a copy of one to the list.
 //
 // UNTRUSTED. A text comes from anywhere, and so, as far as this module knows, does a stored list:
 // cleanPreset keeps an id, a name, a watch, a version, a build and values of the plain kinds
@@ -46,19 +46,23 @@
 // has the schema): saved-presets-look.js lookKeys and fits.
 //
 // SIZE. The page gets the presets in its data: URL, whose every character counts against Android's
-// 2 MiB cap: the list and the watch's app's presets, packed together into one text (pageText:
-// lib/text-pack.js, whose every character costs the URL one). So there are at most MAX_PRESETS
-// presets in the list, and the text the phone hands over holds them and the app's presets in ROOM
-// characters at most (cleanList cuts a list that doesn't fit). The page counts a list as the phone
-// would hand it next time before it adds a preset (New preset, Import, Add to My presets), and
-// leaves SPARE of ROOM free (fits; roomFor): a rename or a Delete changes how the presets after it
-// pack, the list is one for every watch while each watch has app's presets of its own, and they may
-// grow in a later version, and none of it may take a list past ROOM, where the phone would cut it.
-// A rename that would is refused (the page's).
+// 2 MiB cap: the list, packed (listText: lib/text-pack.js, whose every character costs the URL one),
+// and apart from it the app's presets of the watch, packed too. Each has a budget of its own: the
+// list's text takes ROOM characters at most (cleanList cuts a list that doesn't fit), and a watch's
+// app's presets APP_ROOM (test/settings/domain/app-presets.test.js holds every watch's within it).
+// The list is one for every watch, and so is its budget: a list that fits on one watch fits on every
+// other, whatever app's presets each has. There are at most MAX_PRESETS presets in the list. The
+// page counts a list as the phone would hand it next time before it adds a preset (New preset,
+// Import, Add to My presets) or renames one, and leaves SPARE of ROOM free (fits; roomFor, editFits):
+// a Delete, which nothing refuses, changes how the presets after it pack, and may take the list's
+// text a little longer, but never past ROOM, where the phone would cut it. A rename that would take
+// the list past what an addition may fill is refused (the page's), unless its text gets no longer.
 // test/settings/adapter/settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets
-// as little as the codec can pack them, filling ROOM beside the Pebble Time 2's app's presets, the
-// most. The phone stores the list packed too (packList), and so does a Save hand it back: as JSON
-// its every '"' would cost the URL three characters.
+// as little as the codec can pack them, filling ROOM, and the app's presets at APP_ROOM. The phone
+// stores the list packed too (listText), and so does a Save hand it back (packList): as JSON its
+// every '"' would cost the URL three characters. The phone hands the page the stored text as it is,
+// and stores the one a Save hands back as it is, where it holds a list as clean as listText makes it
+// (keptText): read again, never packed again.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.SavedPresets).
 (function () {
@@ -80,19 +84,27 @@
     /** The longest name, in characters. */
     var NAME_MAX = 40;
     /**
-     * The characters the text the phone hands the page may take (pageText: the list and the app's
-     * presets, packed, each character one of the URL's): the share of the URL the presets had before
-     * they were packed (80,000 for the list, about 16,000 for the app's five at their heaviest), so the
-     * page's other parts keep theirs (test/settings/adapter/settings-url-budget.test.js).
+     * The characters the list's text may take (listText: packed, each character one of the URL's):
+     * the share of the URL the presets had before they were packed (80,000 for the list, about 16,000
+     * for the app's five at their heaviest), which the list and the app's presets shared until each
+     * had a budget of its own (SIZE above), so no list a phone stored then is cut now
+     * (test/settings/adapter/settings-url-budget.test.js).
      */
     var ROOM = 96000;
     /**
-     * What New preset, Import and Add to My presets leave free of ROOM (fits): room for the app's
-     * presets of any watch, in any version, beside the list. The list is one for every watch, and
-     * aplite's app's presets are none, so test/settings/domain/app-presets.test.js holds every
-     * watch's within SPARE: a list filled beside aplite's still fits ROOM beside the Pebble Time 2's.
+     * The characters a watch's app's presets may take, packed as a list (packList): every watch's
+     * within it (test/settings/domain/app-presets.test.js), so the page's URL holds them beside a list
+     * at ROOM.
      */
-    var SPARE = 4000;
+    var APP_ROOM = 4000;
+    /**
+     * What New preset, Import, Add to My presets and a rename leave free of ROOM (fits, editFits):
+     * room for a Delete, which may take the list's text longer, since the presets after the deleted
+     * one pack anew without it. A Delete of one preset took lists like users' 30 characters longer
+     * at most (each Delete of 100 presets of the app's looks, in four orders), so 1,000 leaves it
+     * thirty times that.
+     */
+    var SPARE = 1000;
     /** The longest id of the app's presets (app-presets.js). */
     var ID_MAX = 24;
     /** The longest watch name ('emery'). */
@@ -108,8 +120,9 @@
     var VALUE_MAX = 16000;
     /**
      * The longest JSON text a packed list unpacks to: MAX_PRESETS presets, each as long as the
-     * longest text a preset is read from, and the app's beside them. A packed text that says it
-     * holds more is no list (lib/text-pack.js unpack writes none of it).
+     * longest text a preset is read from, and ten more (a watch's app's presets unpack within it
+     * too). A packed text that says it holds more is no list (lib/text-pack.js unpack writes none of
+     * it).
      */
     var LIST_TEXT_MAX = (MAX_PRESETS + 10) * TEXT_MAX;
     /**
@@ -243,7 +256,8 @@
     // ── The list, packed ────────────────────────────────────────────────────
 
     /**
-     * A list as the phone stores it and a Save hands it back (SIZE): its JSON, packed.
+     * A list as a Save hands it back and the phone hands the app's presets to the page (SIZE): its
+     * JSON, packed.
      * @param {Array<Object>} list The presets.
      * @returns {string} The packed text (lib/text-pack.js pack).
      */
@@ -265,54 +279,50 @@
     }
 
     /**
-     * The text of the app's presets and a list, packed together as the phone hands them to the page
-     * (pageText), the app's first: a preset added at the list's end then costs about what it packs
-     * to alone (roomBeside).
-     * @param {Array<Object>} list The presets, each as cleanPreset keeps it.
-     * @param {Array<Object>} app The app's presets.
-     * @returns {string}
-     */
-    function packBoth(list, app) {
-        return textPack.pack(JSON.stringify([app, list]));
-    }
-
-    /**
-     * What a list costs the text the phone hands the page, beside the app's presets: its length as
-     * the phone would hand it next time, each preset as cleanPreset keeps it.
+     * What a list costs: the length of its text as the phone would hand it next time (listText), each
+     * preset as cleanPreset keeps it.
      * @param {Array<Object>} list The presets.
-     * @param {Array<Object>} app The app's presets, as the phone hands them (pageLists).
      * @returns {number} Characters, of ROOM.
      */
-    function packedSize(list, app) {
-        return packBoth(list.map(cleanPreset), app).length;
+    function packedSize(list) {
+        return packList(list.map(cleanPreset)).length;
     }
 
     /**
-     * Whether a list fits ROOM beside the app's presets with SPARE free (packedSize): what a list
-     * may grow to with a preset added.
+     * Whether a list fits ROOM with SPARE free (packedSize): what a list may grow to with a preset
+     * added.
      * @param {Array<Object>} list The presets.
-     * @param {Array<Object>} app The app's presets, as the phone hands them.
      * @returns {boolean}
      */
-    function fits(list, app) {
-        return packedSize(list, app) <= ROOM - SPARE;
+    function fits(list) {
+        return packedSize(list) <= ROOM - SPARE;
     }
 
     /**
-     * The longest start of a list that fits ROOM beside the app's presets, and their text: the whole
-     * list nearly always, packed once.
+     * Whether a list edited in place (a preset renamed) may be kept: it fits as a list with a preset
+     * added does (fits: ROOM, SPARE free), or its text is no longer than before the edit.
+     * @param {number} size What the list costs after the edit (packedSize).
+     * @param {number} before What it cost before.
+     * @returns {boolean}
+     */
+    function editFits(size, before) {
+        return size <= ROOM - SPARE || size <= before;
+    }
+
+    /**
+     * The longest start of a list that fits ROOM, and its text: the whole list nearly always, packed
+     * once.
      * @param {Array<Object>} list The presets, each as cleanPreset keeps it.
-     * @param {Array<Object>} app The app's presets.
      * @returns {{list: Array<Object>, text: string}}
      */
-    function fitted(list, app) {
-        var text = packBoth(list, app), fit = 0, over = list.length, mid, t;
+    function fitted(list) {
+        var text = packList(list), fit = 0, over = list.length, mid, t;
         if (text.length <= ROOM) { return { list: list, text: text }; }
         // A start of `fit` presets fits, one of `over` doesn't.
-        text = packBoth([], app);
+        text = packList([]);
         while (over - fit > 1) {
             mid = Math.floor((fit + over) / 2);
-            t = packBoth(list.slice(0, mid), app);
+            t = packList(list.slice(0, mid));
             if (t.length <= ROOM) {
                 fit = mid;
                 text = t;
@@ -358,16 +368,15 @@
 
     /**
      * Whether one more preset can join a list, and if not, why: the list as the phone would hand it
-     * next time, beside the app's presets, packed (fits).
+     * next time, packed (fits).
      * @param {Array<Object>} list The presets.
      * @param {Object} preset The one to add, at the list's end.
-     * @param {Array<Object>} app The app's presets, as the phone hands them (pageLists).
      * @returns {string} '' when it can; 'full' with MAX_PRESETS already, 'room' when the list with it
      *   wouldn't fit (fits: ROOM, SPARE free).
      */
-    function roomFor(list, preset, app) {
+    function roomFor(list, preset) {
         if (list.length >= MAX_PRESETS) { return 'full'; }
-        return fits(list.concat([preset]), app) ? '' : 'room';
+        return fits(list.concat([preset])) ? '' : 'room';
     }
 
     /**
@@ -375,15 +384,14 @@
      * alone fits beside it with no packing of the list; one that may not is counted with it
      * (roomFor). What the page asks as its settings change (saved-presets-on.js roomNow).
      * @param {Array<Object>} list The presets.
-     * @param {number} used What they cost beside the app's presets (packedSize), or more.
+     * @param {number} used What they cost (packedSize), or more.
      * @param {Object} preset The one to add, at the list's end.
-     * @param {Array<Object>} app The app's presets, as the phone hands them.
      * @returns {string} As roomFor.
      */
-    function roomBeside(list, used, preset, app) {
+    function roomBeside(list, used, preset) {
         if (list.length >= MAX_PRESETS) { return 'full'; }
         if (used + packList([cleanPreset(preset)]).length + SEAM <= ROOM - SPARE) { return ''; }
-        return roomFor(list, preset, app);
+        return roomFor(list, preset);
     }
 
     /**
@@ -413,36 +421,39 @@
 
     /**
      * A list of presets as every side keeps it, from whatever it was given (cleaned), and no more
-     * of them than fit ROOM beside the app's presets (fitted): the longest start of it that does.
+     * of them than fit ROOM (fitted): the longest start of it that does.
      * @param {*} list A list, or anything.
-     * @param {Array<Object>} app The app's presets, as the phone hands them beside it.
      * @returns {Array<Object>} The presets ([] for none).
      */
-    function cleanList(list, app) {
-        return fitted(cleaned(list), app).list;
+    function cleanList(list) {
+        return fitted(cleaned(list)).list;
     }
 
     /**
-     * What the phone hands the page as its presets (userData.presets): the app's presets and a list
-     * as cleanList keeps it, packed together (packBoth), ROOM characters at most.
+     * A list's text as the phone stores it and hands it to the page (userData.presets): the list as
+     * cleanList keeps it, packed (packList), ROOM characters at most.
      * @param {*} list The list, as untrusted as a stored one.
-     * @param {Array<Object>} app The app's presets.
      * @returns {string}
      */
-    function pageText(list, app) {
-        return fitted(cleaned(list), app).text;
+    function listText(list) {
+        return fitted(cleaned(list)).text;
     }
 
     /**
-     * What the page reads of pageText's text: the list it opens on and the app's presets beside it.
-     * The phone made the text, so the page trusts it (docs/adr/0005).
-     * @param {string} text pageText's.
-     * @returns {{list: Array<Object>, app: Array<Object>}}
-     * @throws {Error} For a text pageText didn't write: a bug.
+     * listText's of the list a packed text holds, as untrusted as what is stored or handed back: the
+     * text itself where it holds a list listText would keep as it is (each preset as cleanPreset keeps
+     * it, named, one id a watch, within MAX_PRESETS and ROOM), so the phone reads it but never packs
+     * it again; else listText's of what it holds.
+     * @param {string} text A packed text (packList's, as the phone stored it or a Save handed it back).
+     * @returns {string}
+     * @throws {Error} For a text that holds no list (unpackList): a broken store or page, which the
+     *   phone reads as no list.
      */
-    function pageLists(text) {
-        var both = JSON.parse(textPack.unpack(text, LIST_TEXT_MAX));
-        return { list: both[1], app: both[0] };
+    function keptText(text) {
+        var json = textPack.unpack(text, LIST_TEXT_MAX), list = JSON.parse(json), clean;
+        if (!Array.isArray(list)) { throw new Error('Not a packed list of presets'); }
+        clean = cleaned(list);
+        return text.length <= ROOM && JSON.stringify(clean) === json ? text : fitted(clean).text;
     }
 
     // ── The text ────────────────────────────────────────────────────────────
@@ -554,6 +565,7 @@
         MAX_PRESETS: MAX_PRESETS,
         NAME_MAX: NAME_MAX,
         ROOM: ROOM,
+        APP_ROOM: APP_ROOM,
         SPARE: SPARE,
         ID_MAX: ID_MAX,
         WATCH_MAX: WATCH_MAX,
@@ -568,10 +580,11 @@
         cleanList: cleanList,
         packList: packList,
         unpackList: unpackList,
-        pageText: pageText,
-        pageLists: pageLists,
+        listText: listText,
+        keptText: keptText,
         packedSize: packedSize,
         fits: fits,
+        editFits: editFits,
         nextName: nextName,
         freeName: freeName,
         roomFor: roomFor,

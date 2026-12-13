@@ -27,11 +27,12 @@ const THREE = { id: 'test-three', text: presets.toText({ name: 'Three', watch: '
   viewCount: '3', viewBody1: 'radar', viewBody2: 'forecast' } }) };
 
 /**
- * A preset of the app's as the page holds it (what the phone hands over: saved-presets.js pageLists).
+ * A preset of the app's as the page holds it (what the phone hands over: userData.appPresets,
+ * saved-presets-store.js pageData).
  * @param {{id: string, text: string}} entry The app's entry.
  * @returns {Object} The preset.
  */
-const asHeld = (entry) => presets.pageLists(handOver([entry], null).presets).app[0];
+const asHeld = (entry) => presets.unpackList(handOver([entry], null).appPresets)[0];
 
 /**
  * The real page with a document's head that keeps what the presets put in it (ui.js style).
@@ -282,7 +283,7 @@ test('My presets\' first render, on the heaviest list of presets there can be', 
     list.push(look.makePreset(schema, Object.assign({}, stored, { radarNoRainText: 'Dry ' + i,
       theme: i % 2 ? 'dark' : 'light' }), env, 'Heavy ' + i, '3.7.0'));
   }
-  assert.ok(presets.fits(list, []), 'premise: the list keeps them all');
+  assert.ok(presets.fits(list), 'premise: the list keeps them all');
   const h = page(t, { cfg: stored, userData: { presets: list } });
   const ms = (fn) => { const t0 = process.hrtime.bigint(); fn(); return Number(process.hrtime.bigint() - t0) / 1e6; };
   const first = ms(() => openMine(h));
@@ -550,7 +551,7 @@ test('Discover presets says one is in My presets only for a copy saved on the wa
   assert.deepEqual(saved.map((p) => [p.id, p.watch, p.name]), [['hours-24', 'basalt', '24 hours'],
     ['hours-24', 'emery', '24 hours 2']], 'Save hands the phone both, each with its id');
   // The phone keeps both ids, and the next visit's Discover presets says the Pebble Time 2's is in My presets.
-  const next = presets.pageLists(store.pageData(saved, 'emery').presets).list;
+  const next = presets.unpackList(store.pageData(saved, 'emery').presets);
   assert.deepEqual(next.map((p) => [p.id, p.watch]), [['hours-24', 'basalt'], ['hours-24', 'emery']]);
   assert.equal(first('emery', next).row.mine, true, 'the next visit');
 });
@@ -612,14 +613,14 @@ test('Add to My presets says in its row why it can\'t: the list full, or no room
   most.tapAction('presetTry', 'app/0', 'modal');
   openDiscover(most);
   assert.equal(most.win().indexOf('pr-err'), -1, 'gone with the next tap');
-  // Room for less than the preset: the list fills ROOM but for SPARE and a few characters, beside the
-  // app's presets as the phone hands them. A copy costs a few characters there: the text packs it
-  // against the app's own (saved-presets.js pageText).
-  const app = presets.pageLists(handOver([TEST_APP_PRESET], null).presets).app;
-  const big = listLeaving(presets.SPARE + 2, app);
-  assert.ok(presets.fits(big, app), 'premise: it fits');
-  const cost = presets.packedSize(big.concat([app[0]]), app) - presets.packedSize(big, app);
-  assert.ok(cost > 2 && cost < 20, 'premise: the copy costs ' + cost + ' characters beside the app\'s');
+  // Room for less than the preset: the list fills ROOM but for SPARE and half of what a copy costs
+  // beside it (saved-presets.js packedSize).
+  const app = asHeld(TEST_APP_PRESET);
+  const probe = listLeaving(presets.SPARE);
+  const cost = presets.packedSize(probe.concat([app])) - presets.packedSize(probe);
+  const big = listLeaving(presets.SPARE + Math.floor(cost / 2));
+  assert.ok(presets.fits(big), 'premise: it fits');
+  assert.ok(!presets.fits(big.concat([app])), 'premise: the copy costs ' + cost + ' characters, more than the room');
   const h = page(t, { userData: { presets: big }, apps: [TEST_APP_PRESET] });
   openDiscover(h);
   h.tapAction('presetAdd', 'app/0', 'modal');

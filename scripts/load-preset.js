@@ -347,8 +347,10 @@ async function main(argv) {
   fs.writeFileSync(OUT_SETTINGS, JSON.stringify(stored, null, 1) + '\n');
   const pageCfg = Object.assign({}, r.blob);
   delete pageCfg[PRESETS_KEY];
-  // The preset its list, as the phone hands a stored list over (packed with the app's presets).
-  fs.writeFileSync(OUT_PAGE, preview.run({ platform: r.platform, cfg: pageCfg, userData: presetsStore.pageData([r.preset]) }));
+  // The preset its list, as the phone hands a stored list over, and apart from it the watch's app's
+  // presets (saved-presets-store.js pageData).
+  fs.writeFileSync(OUT_PAGE, preview.run({ platform: r.platform, cfg: pageCfg,
+    userData: presetsStore.pageData([r.preset], r.platform) }));
   console.log(report(r));
   console.log('wrote ' + path.relative(ROOT, OUT_SETTINGS) + ' and ' + path.relative(ROOT, OUT_PAGE));
 }

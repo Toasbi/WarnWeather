@@ -45,15 +45,16 @@
 // hands it back (the onSubmit hook: saved-presets.js packList); the phone takes it out of the
 // settings on Save and stores it (settings/adapter/saved-presets-store.js), and hands it back as
 // userData.presets, cleaned as it read it (saved-presets-store.js forPage: the stored list is
-// untrusted), packed with the app's presets into one text (saved-presets.js pageText), which the page
-// unpacks once, before anything reads the list (handed), and takes as it comes. On the page the list
-// is that setting's, or else userData's: the stored list, or with none stored (a new install) none.
+// untrusted), packed (saved-presets.js listText), and the app's presets apart from it, packed too
+// (userData.appPresets), which the page unpacks once, before anything reads them (handed), and takes
+// as they come. On the page the list is that setting's, or else userData's: the stored list, or with
+// none stored (a new install) none.
 //
 // ROOM: New preset, Import, Add to My presets and a rename each count the list as the phone would
-// hand it next time, beside the app's presets as it handed them, packed (saved-presets.js roomFor,
-// fits), and say no where it wouldn't fit saved-presets.js ROOM (an addition leaving SPARE of it
-// free), so no list the page saves can take the page's URL past Android's cap, or lose a preset to
-// the phone's cut.
+// hand it next time, packed (saved-presets.js roomFor, fits, editFits), and say no where it wouldn't
+// fit saved-presets.js ROOM with SPARE of it free, but a rename whose text is no longer than before;
+// so no list the page saves can take the page's URL past Android's cap, or lose a preset to the
+// phone's cut. The list's room is the same on every watch, whatever app's presets each has.
 /* global INJECTED_USERDATA, INJECTED_SCHEMA, INJECTED_ENV */
 (function () {
     var node = typeof require !== 'undefined';
@@ -162,20 +163,22 @@
     }
 
     /**
-     * What the phone handed over (userData.presets: the list and every one of the app's presets,
-     * whole, packed together, saved-presets.js pageText), unpacked once, at the first ask: the list
-     * the page opened on, as the phone cleaned it ([] with none stored, or an emptied one); the app's
-     * presets, which Discover presets shows and the room counts beside the list (saved-presets.js
-     * fits); and the text's length, what that list costs. A page handed none (a desktop tool's) has
-     * none.
+     * What the phone handed over, unpacked once, at the first ask: the list the page opened on
+     * (userData.presets, packed: saved-presets.js listText), as the phone cleaned it ([] with none
+     * stored, or an emptied one), and its text's length, what that list costs; and every one of the
+     * app's presets of this watch, whole (userData.appPresets, packed as a list), which Discover
+     * presets shows. The phone made both, so the page trusts them (docs/adr/0005). A page handed none
+     * (a desktop tool's) has none.
      * @returns {{list: Array<Object>, app: Array<Object>, size: number}}
      */
     function handed() {
-        var text, both;
+        var u, text, app;
         if (!UI.handed) {
-            text = (pageUserData() || {}).presets;
-            both = typeof text === 'string' && text ? presets.pageLists(text) : { list: [], app: [] };
-            UI.handed = { list: both.list, app: both.app, size: typeof text === 'string' ? text.length : 0 };
+            u = pageUserData() || {};
+            text = typeof u.presets === 'string' ? u.presets : '';
+            app = typeof u.appPresets === 'string' ? u.appPresets : '';
+            UI.handed = { list: text ? presets.unpackList(text) : [], app: app ? presets.unpackList(app) : [],
+                size: text.length };
         }
         return UI.handed;
     }
@@ -253,28 +256,28 @@
     }
 
     /**
-     * Whether one more preset fits the list (saved-presets.js roomFor), counted as the phone would
-     * hand them over next time, beside the app's presets as it handed them.
-     * @param {Array<Object>} list The presets. @param {Object} preset The one to add.
-     * @returns {string} '', 'full' or 'room'.
+     * What a list costs the phone's text (saved-presets.js packedSize), counted once for each list
+     * (UI.used: each edit of it is a new array, writeList), the list the page opened on at the length
+     * of the text it came in.
+     * @param {Array<Object>} list The presets.
+     * @returns {number} Characters, of saved-presets.js ROOM.
      */
-    function roomFor(list, preset) {
-        return presets.roomFor(list, preset, handed().app);
+    function usedOf(list) {
+        if (UI.used.list !== list) {
+            UI.used.list = list;
+            UI.used.size = list === UI.initial ? handed().size : presets.packedSize(list);
+        }
+        return UI.used.size;
     }
 
     /**
      * Whether New preset can add a preset to the list (saved-presets.js roomBeside), from what the
-     * list costs the phone's text, counted once for each list (UI.used: each edit of it is a new
-     * array, writeList), the list the page opened on at the length of the text it came in.
+     * list costs the phone's text (usedOf).
      * @param {Array<Object>} list The presets. @param {Object} preset The one to add.
      * @returns {string} '', 'full' or 'room'.
      */
     function roomToAdd(list, preset) {
-        if (UI.used.list !== list) {
-            UI.used.list = list;
-            UI.used.size = list === UI.initial ? handed().size : presets.packedSize(list, handed().app);
-        }
-        return presets.roomBeside(list, UI.used.size, preset, handed().app);
+        return presets.roomBeside(list, usedOf(list), preset);
     }
 
     // ── Which preset is on (saved-presets-on.js) ───────────────────────────
@@ -625,8 +628,11 @@
                 next[UI.at] = Object.assign({}, list[UI.at],
                     { name: presets.freeName(list, name || list[UI.at].name, UI.at) });
                 // A name may cost the phone's text more (a longer one, or one of wider characters): one
-                // that would take the list past ROOM, where the phone would cut it, isn't taken.
-                if (next[UI.at].name !== list[UI.at].name && presets.packedSize(next, handed().app) > presets.ROOM) {
+                // that would take the list past what an addition may fill isn't taken, unless the text
+                // gets no longer (saved-presets.js editFits), so no Delete after it can take the list
+                // past ROOM, where the phone would cut it.
+                if (next[UI.at].name !== list[UI.at].name
+                    && !presets.editFits(presets.packedSize(next), usedOf(list))) {
                     UI.error = 'renameRoom';
                     return true;
                 }
@@ -640,7 +646,7 @@
             if (UI.mode !== 'save') { closeForms(); return true; }
             preset = look.makePreset(schema, PConf.hooks.runNormalize(S, env), env,
                 presets.freeName(list, name || presets.nextName(list)), appVersion());
-            why = roomFor(list, preset);
+            why = presets.roomFor(list, preset);
             if (why) { UI.error = why; return true; }
             writeList(S, list.concat([preset]));
             onCheck().wentTo(S, preset);
@@ -707,7 +713,7 @@
             closeForms();
             if (!preset || inMine(list, preset)) { return true; }
             copy = Object.assign({}, preset, { name: presets.freeName(list, preset.name) });
-            why = roomFor(list, copy);
+            why = presets.roomFor(list, copy);
             if (why) {
                 UI.mode = 'add';
                 UI.at = String(arg);
@@ -744,7 +750,7 @@
             if (read.error) { UI.error = read.error; return true; }
             preset = read.preset;
             preset.name = presets.freeName(list, preset.name || presets.nextName(list));
-            why = roomFor(list, preset);
+            why = presets.roomFor(list, preset);
             if (why) { UI.error = why; return true; }
             writeList(S, list.concat([preset]));
             closeForms();

@@ -205,8 +205,9 @@ each preset of My presets, and the Presets card under the Screens card, with My 
 presets and New preset (`src/pkjs/page/settings/saved-presets-page.js` and
 `saved-presets-window.js`; its shape and its text, a header line and the preset packed in letters
 and digits, `src/pkjs/settings/domain/saved-presets.js`, where the dev builds' text, the JSON itself,
-still reads). There are at most 100, which the phone hands the settings page packed together with
-the watch's App's presets, in the room its URL leaves them (`saved-presets.js` ROOM, `lib/text-pack.js`).
+still reads). There are at most 100, which the phone hands the settings page packed, in the room its
+URL leaves them, the same on every watch, and apart from them the watch's App's presets
+(`saved-presets.js` ROOM and APP_ROOM, `lib/text-pack.js`).
 A preset is on while an Apply of it would change none of the page's settings
 (`saved-presets-on.js`); with none on, the page's look is Your
 settings, not saved as a preset. It holds how the watch looks and nothing else (the owner,

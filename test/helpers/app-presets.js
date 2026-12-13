@@ -45,16 +45,17 @@ function standIn(t, entries, made) {
 /**
  * What the phone hands the settings page for its presets (settings/adapter/saved-presets-store.js
  * pageData) on a watch whose app's presets are entries alone, whatever watch each was saved on: the
- * stored list and them, read as the module reads the owner's (app-presets.js all), packed together.
+ * stored list, packed, and apart from it them, read as the module reads the owner's (app-presets.js
+ * all), packed as a list.
  * @param {Array<{id: string, text: string}>} entries The app's presets.
  * @param {?Array<Object>} stored The stored list, null for none.
- * @returns {{presets: string}} userData.presets: the list and the app's presets, packed together.
+ * @returns {{presets: string, appPresets: string}} userData.presets and userData.appPresets.
  */
 function handOver(entries, stored) {
   const keep = appPresets.ENTRIES;
   appPresets.ENTRIES = entries;
   try {
-    return { presets: presets.pageText(stored, appPresets.all()) };
+    return { presets: presets.listText(stored), appPresets: presets.packList(appPresets.all()) };
   } finally {
     appPresets.ENTRIES = keep;
   }
@@ -80,12 +81,11 @@ function heaviestPreset(rnd, length) {
 
 /**
  * The heaviest list of saved presets (saved-presets.js): MAX_PRESETS of them (heaviestPreset), each
- * value as long as the text the phone hands the page, the list beside the app's presets
- * (pageText), leaves room for: ROOM, to the last few characters. The same list at every call.
- * @param {Array<Object>} app The app's presets beside it (app-presets.js forWatch, or stand-ins).
+ * value as long as the list's text the phone hands the page (listText) leaves room for: ROOM, to the
+ * last few characters. The same list at every call.
  * @returns {Array<Object>} The presets.
  */
-function heaviestList(app) {
+function heaviestList() {
   const make = (length, last) => {
     const rnd = seeded(20261213);
     const list = [];
@@ -94,7 +94,7 @@ function heaviestList(app) {
     }
     return list;
   };
-  const fits = (list) => presets.packedSize(list, app) <= presets.ROOM;
+  const fits = (list) => presets.packedSize(list) <= presets.ROOM;
   // The longest value each fits with (fit), then the last one's longer still: each within
   // VALUE_MAX, which a longer one would be left out for (cleanValues).
   let fit = 0;
@@ -113,15 +113,14 @@ function heaviestList(app) {
 }
 
 /**
- * A list that ends in one big preset and leaves about `left` characters of ROOM beside the app's
- * presets (as the page counts them: saved-presets.js packedSize), a few more at most: values of
- * random wide characters, which no packer shortens, each within VALUE_MAX.
+ * A list that ends in one big preset and leaves about `left` characters of ROOM (as the page counts
+ * them: saved-presets.js packedSize), a few more at most: values of random wide characters, which no
+ * packer shortens, each within VALUE_MAX.
  * @param {number} left The characters of ROOM to leave.
- * @param {Array<Object>} app The app's presets beside it.
  * @param {Array<Object>} [before] Presets before the big one.
  * @returns {Array<Object>} The list.
  */
-function listLeaving(left, app, before) {
+function listLeaving(left, before) {
   const text = randomText(seeded(4242), Math.ceil(presets.ROOM / 4), WIDE);
   const make = (n) => {
     const values = {};
@@ -134,7 +133,7 @@ function listLeaving(left, app, before) {
   let over = text.length + 1;
   while (over - fit > 1) {
     const mid = Math.floor((fit + over) / 2);
-    if (presets.packedSize(make(mid), app) <= presets.ROOM - left) { fit = mid; } else { over = mid; }
+    if (presets.packedSize(make(mid)) <= presets.ROOM - left) { fit = mid; } else { over = mid; }
   }
   return make(fit);
 }

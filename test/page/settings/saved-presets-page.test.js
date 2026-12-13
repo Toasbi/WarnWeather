@@ -502,9 +502,9 @@ test('New preset says in its place when the list is full, or has no room for the
   const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
   const { stored, schema, env } = heavySettings();
   const cost = presets.packList([look.makePreset(schema, stored, env, 'Preset 2', '3.6.0')]).length;
-  const big = listLeaving(presets.SPARE + Math.floor(cost / 2), []);
-  assert.ok(presets.fits(big, []), 'premise: it fits');
-  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big, []) < cost, 'premise: room for less than the look');
+  const big = listLeaving(presets.SPARE + Math.floor(cost / 2));
+  assert.ok(presets.fits(big), 'premise: it fits');
+  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big) < cost, 'premise: room for less than the look');
   const h = page(t, { cfg: stored, userData: { presets: big } });
   assert.equal(h.html().indexOf('data-action="presetSave"'), -1, 'no New preset that would fail');
   assert.equal(presetsCard(h).foot, 'There\'s no room to save how the watch looks as a preset. To make room, delete a preset.');
@@ -541,18 +541,40 @@ test('New preset\'s room counts what the list costs once a list: the one the pag
   assert.equal(sized.mock.callCount(), 1, 'once, whatever the look');
 });
 
-test('a rename that would take the list past ROOM, where the phone would cut it, keeps the name; a shorter one is taken',
+test('a rename is held to the room an addition leaves, as New preset is: a longer name past it keeps the old one; a shorter one is taken',
   async (t) => {
+    const small = { name: 'Small', watch: 'emery', version: '3.7.0', build: 'dev', values: {} };
+    /**
+     * Rename the list's first preset to a name of wide characters, which packs to many more.
+     * @param {Object} h The harness, My presets open.
+     * @returns {void}
+     */
+    const renameLong = (h) => {
+      h.tapAction('presetRename', 0, 'modal');
+      type(h, 'name', 'A name of wide characters: 日本語の名前です');
+      h.tapAction('presetNameOk', null, 'modal');
+    };
+    const refused = /There(&#39;|')s no room for this name\. To make room, delete a preset, or enter a shorter name\./;
+    // A list an addition could still fill, but for a few characters: a longer name is held to the
+    // same room, never to all of ROOM (saved-presets.js editFits), so the list the page hands back
+    // has the room a Delete may take on every watch.
+    const near = listLeaving(presets.SPARE + 10, [small]);
+    assert.ok(presets.fits(near) && presets.ROOM - presets.SPARE - presets.packedSize(near) < 20,
+      'premise: room for a few characters more');
+    const g = page(t, { userData: { presets: near } });
+    openMine(g);
+    renameLong(g);
+    assert.match(g.win(), refused);
+    g.tapAction('presetCancel', null, 'modal');
+    assert.deepEqual(namesIn(g), ['Small', 'Big'], 'the name stays as it was');
     // A list as the phone may hand one: past what an addition may fill, within ROOM (a Delete since
     // changed how the presets after it pack).
-    const big = listLeaving(20, [], [{ name: 'Small', watch: 'emery', version: '3.7.0', build: 'dev', values: {} }]);
-    assert.ok(!presets.fits(big, []) && presets.packedSize(big, []) <= presets.ROOM, 'premise: within ROOM, no room to add');
+    const big = listLeaving(presets.SPARE / 2, [small]);
+    assert.ok(!presets.fits(big) && presets.packedSize(big) <= presets.ROOM, 'premise: within ROOM, no room to add');
     const h = page(t, { userData: { presets: big } });
     openMine(h);
-    h.tapAction('presetRename', 0, 'modal');
-    type(h, 'name', 'A name of wide characters: 日本語の名前です');
-    h.tapAction('presetNameOk', null, 'modal');
-    assert.match(h.win(), /There(&#39;|')s no room for this name\. To make room, delete a preset, or enter a shorter name\./);
+    renameLong(h);
+    assert.match(h.win(), refused);
     assert.ok(h.win().indexOf('data-preset-field="name"') !== -1, 'the name field stays open');
     h.tapAction('presetCancel', null, 'modal');
     assert.deepEqual(namesIn(h), ['Small', 'Big'], 'the name stays as it was');
@@ -562,8 +584,8 @@ test('a rename that would take the list past ROOM, where the phone would cut it,
     assert.deepEqual(namesIn(h), ['Sm', 'Big'], 'a shorter one is taken');
     assert.doesNotMatch(h.win(), /no room for this name/);
     const blob = await h.save();
-    assert.ok(presets.packedSize(savedList(blob), []) <= presets.ROOM, 'the phone keeps the list whole');
-    assert.equal(presets.cleanList(savedList(blob), []).length, 2);
+    assert.ok(presets.packedSize(savedList(blob)) <= presets.ROOM, 'the phone keeps the list whole');
+    assert.equal(presets.cleanList(savedList(blob)).length, 2);
   });
 
 test('a new install\'s My presets starts empty, and Discover presets holds the app\'s; a stored list stays as it is',
@@ -776,7 +798,7 @@ test('4 heavy presets saved before leave room for the rest: the last saves, and 
     + 'another, delete one first.', 'the Presets card says the list is full');
   const blob = await h.save();
   assert.equal(savedList(blob).length, presets.MAX_PRESETS);
-  assert.ok(presets.fits(savedList(blob), []), 'the phone keeps them all: ' + presets.packedSize(savedList(blob), [])
+  assert.ok(presets.fits(savedList(blob)), 'the phone keeps them all: ' + presets.packedSize(savedList(blob))
     + ' characters of ' + presets.ROOM);
   // Apply of one saved before and of the last, on a page of another look: the graphs as the page stored them.
   const other = page(t, { userData: { presets: blob.presets } });

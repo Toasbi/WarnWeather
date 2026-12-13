@@ -440,7 +440,7 @@ var APP_FILES = [
   // shows. Without a file it binds, it throws as it loads or the switcher as it draws; without a
   // migration's, Apply and Import throw, or the page does as it loads.
   // The app's presets (settings/domain/app-presets.js) stay on the phone, which hands the page
-  // every one of them, packed with the list (userData.presets: saved-presets.js pageText).
+  // every one of them, packed apart from the list (userData.appPresets: saved-presets.js packList).
   // test/page/settings/saved-presets-page.test.js pins all ten into the page, in this order,
   // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),

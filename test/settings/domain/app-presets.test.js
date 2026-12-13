@@ -67,7 +67,7 @@ test('the app\'s own presets read back whole, each under an id and a name of its
   assert.equal(all.length, appPresets.ENTRIES.length, 'none is left out');
   assert.equal(new Set(all.map((p) => p.name)).size, all.length, 'one name each');
   assert.ok(all.length < presets.MAX_PRESETS, 'room for one of the user\'s own');
-  assert.deepEqual(presets.cleanList(all, all), all, 'a list keeps them all, within ROOM');
+  assert.deepEqual(presets.cleanList(all), all, 'a list keeps them all, within ROOM');
 });
 
 /**
@@ -96,20 +96,16 @@ test('no preset of the app\'s holds a colour re-tuned since its text was made', 
     { id: 'since', text: presets.toText(rainPreset('3.7.0', 'emery')) }, TEST_APP_PRESET]), ['before']);
 });
 
-test('each watch\'s app\'s presets pack within the room New preset leaves free, so a list fits beside any watch\'s',
-  () => {
-  // The phone hands the page the list and its watch's app's presets packed together, ROOM characters at
-  // most (saved-presets.js pageText): what the app's take, the user's list can't. The list is one for
-  // every watch, and New preset, Import and Add to My presets leave SPARE of ROOM free beside the
-  // watch's app's presets; aplite's are none. Each watch's within SPARE, a list filled on aplite still
-  // fits ROOM beside the Pebble Time 2's, or beside a later version's, never cut by the phone. (It was
-  // ROOM / 20 while every watch got the same.)
-  const sizes = {};
-  gen.WATCHES.forEach((w) => { sizes[w] = presets.packedSize([], appPresets.forWatch(w)); });
-  Object.keys(sizes).forEach((w) => assert.ok(sizes[w] <= presets.SPARE, (w || '\'\'') + ': ' + sizes[w] + ' of '
-    + presets.SPARE + ' characters; to make room for more, raise saved-presets.js SPARE'));
-  assert.ok(sizes.emery > sizes.basalt, 'the Pebble Time 2\'s are the most: the URL budget test\'s worst case');
-  gen.WATCHES.forEach((w) => assert.ok(sizes[w] <= sizes.emery, (w || '\'\'') + ' packs to no more than emery\'s'));
+test('each watch\'s app\'s presets pack within APP_ROOM, the room the URL budget counts them at', () => {
+  // The phone hands the page a watch's app's presets packed as a list of their own, apart from the
+  // user's (saved-presets-store.js pageData, userData.appPresets): the URL budget test counts them at
+  // APP_ROOM, beside the user's list at ROOM. What they take, the user's list never gives up: its room
+  // is its own, the same on every watch.
+  gen.WATCHES.forEach((w) => {
+    const size = presets.packList(appPresets.forWatch(w)).length;
+    assert.ok(size <= presets.APP_ROOM, (w || '\'\'') + ': ' + size + ' of ' + presets.APP_ROOM
+      + ' characters; to make room for more, raise saved-presets.js APP_ROOM, within the URL budget');
+  });
 });
 
 test('each watch has the presets made for it: a Default of each forecast length it has, alone and with Health, Rain '

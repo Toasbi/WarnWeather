@@ -1,11 +1,11 @@
 // test/shell/index-presets.test.js
-// The saved presets on a real phone: index.js hands the stored list (none, when none is stored) with
-// the app's presets of the watch for Discover presets, packed together, and the build's profile to the
-// settings page, and takes the list, packed, out of the page's Save, storing it packed apart from the
-// settings, where Reset watchface leaves it. A list a dev build stored as JSON still reads. A dropped
-// line would leave the presets empty, or a preset in the settings, the Clay message or the "Closing
-// clay" log, while every page test (which sets userData itself) stayed green. Boots the REAL index.js
-// (test/helpers/index-harness.js).
+// The saved presets on a real phone: index.js hands the settings page the stored list (none, when none
+// is stored) and apart from it the app's presets of the watch for Discover presets, each packed, and
+// the build's profile, and takes the list, packed, out of the page's Save, storing it packed apart from
+// the settings, where Reset watchface leaves it, whole for every watch. A list a dev build stored as
+// JSON still reads. A dropped line would leave the presets empty, or a preset in the settings, the Clay
+// message or the "Closing clay" log, while every page test (which sets userData itself) stayed green.
+// Boots the REAL index.js (test/helpers/index-harness.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
@@ -29,15 +29,22 @@ function openSettings(h) {
 }
 
 /**
- * The presets a settings page was handed, as it reads them (saved-presets.js pageLists).
+ * The presets a settings page was handed, as it reads them (saved-presets.js unpackList).
  * @param {Object} h The harness.
  * @returns {{list: Array<Object>, app: Array<Object>}} The list it opens on, and the app's presets.
  */
 function handedTo(h) {
-  const text = openSettings(h).INJECTED_USERDATA.presets;
-  assert.equal(typeof text, 'string', 'the presets ride packed');
-  return JSON.parse(JSON.stringify(presets.pageLists(text)));
+  const data = openSettings(h).INJECTED_USERDATA;
+  assert.equal(typeof data.presets, 'string', 'the list rides packed');
+  assert.equal(typeof data.appPresets, 'string', 'and apart from it the app\'s presets, packed');
+  return JSON.parse(JSON.stringify({ list: presets.unpackList(data.presets), app: presets.unpackList(data.appPresets) }));
 }
+
+/**
+ * @param {string} platform A watch's platform.
+ * @returns {Object} The watch info the phone reads for it.
+ */
+const watchOf = (platform) => ({ platform: platform, model: 'qemu_platform_' + platform, language: 'en' });
 
 /**
  * @param {Object} h The harness.
@@ -56,12 +63,12 @@ test('the page gets the stored presets, cleaned, and the build\'s profile; a lis
     const h = bootIndex(t, { store: { settingsPresets: stored } });
     h.ready();
     const page = openSettings(h);
-    const handed = presets.pageLists(page.INJECTED_USERDATA.presets).list;
+    const handed = presets.unpackList(page.INJECTED_USERDATA.presets);
     assert.deepEqual(handed.map((p) => p.name), ['Rain focus', 'Leaky'], i ? 'packed' : 'as JSON');
     assert.deepEqual(handed[1].values, { theme: 'light' }, 'no API key reaches the page');
     assert.equal(page.INJECTED_ENV.buildProfile, pkg.buildProfile || '');
     assert.equal('presets' in page.INJECTED_CFG, false, 'the presets are no setting');
-    assert.equal(page.INJECTED_USERDATA.appPresets, undefined, 'the app\'s ride with the list');
+    assert.equal(typeof page.INJECTED_USERDATA.appPresets, 'string', 'the app\'s presets ride apart');
   });
 });
 
@@ -92,36 +99,42 @@ test('each watch\'s page gets the app\'s presets made for it, the Pebble Time 2\
     h.teardown();
     return app.map((p) => p.id);
   };
-  const emery = ids({ platform: 'emery', model: 'qemu_platform_emery', language: 'en' });
+  const emery = ids(watchOf('emery'));
   assert.deepEqual(emery, appPresets.forWatch('emery').map((p) => p.id));
   assert.deepEqual(emery.slice(0, 3), ['creators-daily', 'hours-24', 'hours-24-health'],
     'the creator\'s daily first, then those made for it');
   assert.deepEqual(emery.slice(-4), appPresets.ENTRIES.filter((e) => !e.first).map((e) => e.id),
     'then the owner\'s others, in their order');
-  const basalt = ids({ platform: 'basalt', model: 'qemu_platform_basalt', language: 'en' });
+  const basalt = ids(watchOf('basalt'));
   assert.deepEqual(basalt, appPresets.forWatch('basalt').map((p) => p.id));
   assert.equal(basalt.indexOf('keep-it-simple'), -1, 'the owner\'s are the Pebble Time 2\'s alone');
   assert.ok(basalt.indexOf('no-calendar') !== -1 && basalt.indexOf('days-3') === -1, 'basalt\'s own');
-  assert.deepEqual(ids({ platform: 'aplite', model: 'qemu_platform_aplite', language: 'en' }), [], 'aplite: none');
+  assert.deepEqual(ids(watchOf('aplite')), [], 'aplite: none');
   assert.deepEqual(ids({}), appPresets.forWatch('').map((p) => p.id), 'a watch the phone can\'t tell');
   assert.ok(ids({}).length > 0);
 });
 
-test('a Save\'s list is kept as the watch\'s page would show it, beside the watch\'s app\'s presets', (t) => {
+test('a list that fits on one watch is never cut on another: a Save\'s list reaches every watch\'s page whole', (t) => {
   const { listLeaving } = require('../helpers/app-presets.js');
-  const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
-  // A list that leaves less room beside the Pebble Time 2's app's presets than it would beside aplite's,
-  // none: aplite keeps it whole, the Pebble Time 2 its start that fits.
-  const extra = presets.packedSize([], appPresets.forWatch('emery')) - presets.packedSize([], []);
-  const list = listLeaving(Math.floor(extra / 2), [], [RAIN]);
-  assert.ok(presets.packedSize(list, []) <= presets.ROOM && presets.packedSize(list, appPresets.forWatch('emery'))
-    > presets.ROOM, 'premise: it fits beside aplite\'s alone');
-  [['aplite', 2], ['emery', 1]].forEach(([platform, kept]) => {
-    const h = bootIndex(t, { watchInfo: { platform: platform, model: 'qemu_platform_' + platform, language: 'en' } });
-    h.ready();
-    h.saveSettings({ theme: 'light', presets: presets.packList(list) });
-    assert.equal(storedIn(h).length, kept, platform);
-    h.teardown();
+  // The list as full as New preset, Import, Add to My presets or a rename may make it on a watch
+  // (saved-presets.js fits, editFits), saved on aplite, whose page gets none of the app's presets:
+  // each watch's page gets it whole beside its own, the Pebble Time 2's the most.
+  const list = presets.cleanList(listLeaving(presets.SPARE, [RAIN]));
+  assert.ok(presets.fits(list) && presets.ROOM - presets.SPARE - presets.packedSize(list) < 20,
+    'premise: room for a few characters more');
+  const h = bootIndex(t, { watchInfo: watchOf('aplite') });
+  h.ready();
+  h.saveSettings({ theme: 'light', presets: presets.packList(list) });
+  const stored = h.store.settingsPresets;
+  h.teardown();
+  assert.deepEqual(presets.unpackList(stored), list, 'stored whole');
+  ['aplite', 'basalt', 'emery'].forEach((platform) => {
+    const g = bootIndex(t, { store: { settingsPresets: stored }, watchInfo: watchOf(platform) });
+    g.ready();
+    const handed = handedTo(g);
+    assert.deepEqual(handed.list, list, platform + ': whole');
+    assert.equal(handed.app.length > 0, platform !== 'aplite', platform + ': beside its app\'s presets');
+    g.teardown();
   });
 });
 

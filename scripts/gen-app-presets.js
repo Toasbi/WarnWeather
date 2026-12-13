@@ -117,7 +117,7 @@ function bootFor(watch) {
   if (look.length !== 1) { throw new Error('The app\'s presets hold no ' + LOOK); }
   // A watch the page doesn't know boots with its own env (the harness takes basalt's for none).
   return bootGeneratedPage({}, watch || 'basalt', { env: envOf(watch),
-    userData: { appVersion: presetVersion(), presets: presets.pageText([], look) } });
+    userData: { appVersion: presetVersion(), presets: presets.listText([]), appPresets: presets.packList(look) } });
 }
 
 /**

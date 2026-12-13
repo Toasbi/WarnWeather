@@ -42,11 +42,10 @@
 // on the watch it was saved on; test/settings/domain/app-presets-generated.test.js holds MADE to what
 // the page makes now.
 //
-// The phone holds them, never the settings page's script: the page gets its watch's as presets, in
-// its data: URL (settings/adapter/saved-presets-store.js forPage), packed with the list, in the room
-// it leaves them (saved-presets.js pageText, ROOM). The module's test holds each watch's within
-// saved-presets.js SPARE, so a list that fits beside one watch's fits beside another's;
-// test/settings/adapter/settings-url-budget.test.js stands heavier ones in for the owner's.
+// The phone holds them, never the settings page's script: the page gets its watch's in its data:
+// URL (settings/adapter/saved-presets-store.js forPage), packed as a list apart from the user's, in
+// a room of their own (saved-presets.js APP_ROOM). The module's test holds each watch's within it;
+// test/settings/adapter/settings-url-budget.test.js counts them at it.
 //
 // Pure. ES5 (PKJS). Every function reads api.ENTRIES and api.MADE when it is called, so a test can
 // stand its own presets in.

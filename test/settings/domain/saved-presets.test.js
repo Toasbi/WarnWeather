@@ -1,8 +1,7 @@
 // test/settings/domain/saved-presets.test.js
 // A preset's shape and its text (settings/domain/saved-presets.js): what every side keeps, what a text
 // reads as, and what it never lets in, whatever a text or a stored list holds; and the list packed,
-// as the phone stores it and hands it to the page beside the app's presets, within MAX_PRESETS and
-// ROOM. Which settings a preset holds and which values fit them is the page's
+// as the phone stores it and hands it to the page, within MAX_PRESETS and ROOM, a room of its own. Which settings a preset holds and which values fit them is the page's
 // (test/page/settings/saved-presets-look.test.js); the codec is test/lib/text-pack.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -151,61 +150,68 @@ function bigPreset(name, size, seed) {
     radarNoRainText: randomText(seeded(seed), Math.floor(size / 4), WIDE) } };
 }
 
-test('a list keeps MAX_PRESETS presets at most, within ROOM beside the app\'s presets, each named', () => {
+test('a list keeps MAX_PRESETS presets at most, within ROOM, each named', () => {
   const many = [];
   for (let i = 0; i < presets.MAX_PRESETS + 3; i += 1) { many.push({ name: i === 2 ? '' : 'P' + i, values: { theme: 'light' } }); }
-  const list = presets.cleanList(many.concat([null, 'x', 7]), []);
+  const list = presets.cleanList(many.concat([null, 'x', 7]));
   assert.equal(list.length, presets.MAX_PRESETS);
   assert.equal(list[2].name, 'Preset 3', 'one without a name is named as a new one would be');
-  assert.deepEqual(presets.cleanList('[]', []), []);
-  assert.deepEqual(presets.cleanList(null, []), []);
-  // Presets that each pack to about a third of ROOM: two fit beside the app's, a third doesn't.
-  const app = [Object.assign({ id: 'app' }, bigPreset('App', presets.ROOM / 4, 9))];
+  assert.deepEqual(presets.cleanList('[]'), []);
+  assert.deepEqual(presets.cleanList(null), []);
+  // Presets that each pack to about a third of ROOM: two fit, a third doesn't.
   const third = (n) => bigPreset('Big ' + n, presets.ROOM / 3, n);
-  assert.equal(presets.cleanList([third(1), third(2), third(3), third(4)], app).length, 2, 'the longest start that fits');
-  assert.equal(presets.cleanList([third(1), third(2), third(3)], []).length, 2, 'the app\'s count too: without them, 2');
-  assert.equal(presets.cleanList([third(1), third(2)], []).length, 2);
-  const full = presets.cleanList([third(1), third(2)], app);
-  assert.ok(presets.fits(full, app) && !presets.fits(full.concat([third(3)]), app), 'premise: two fit, three don\'t');
-  assert.equal(presets.roomFor(full, third(3), app), 'room');
-  assert.equal(presets.roomFor(full, { name: 'x', values: {} }, app), '', 'a small one still fits');
-  assert.equal(presets.roomFor(many.slice(0, presets.MAX_PRESETS), { name: 'x', values: {} }, []), 'full');
-  assert.equal(presets.roomFor([], RAIN, []), '');
+  assert.equal(presets.cleanList([third(1), third(2), third(3), third(4)]).length, 2, 'the longest start that fits');
+  assert.equal(presets.cleanList([third(1), third(2)]).length, 2);
+  const full = presets.cleanList([third(1), third(2)]);
+  assert.ok(presets.fits(full) && !presets.fits(full.concat([third(3)])), 'premise: two fit, three don\'t');
+  assert.equal(presets.roomFor(full, third(3)), 'room');
+  assert.equal(presets.roomFor(full, { name: 'x', values: {} }), '', 'a small one still fits');
+  assert.equal(presets.roomFor(many.slice(0, presets.MAX_PRESETS), { name: 'x', values: {} }), 'full');
+  assert.equal(presets.roomFor([], RAIN), '');
 });
 
 test('an addition leaves SPARE of ROOM free; the phone cuts a list only past ROOM', () => {
-  // A list a Delete or a rename took past what an addition may fill: the phone keeps it whole.
-  const list = listLeaving(presets.SPARE / 2, []);
-  assert.ok(presets.packedSize(list, []) > presets.ROOM - presets.SPARE, 'premise: within SPARE of ROOM');
-  assert.deepEqual(presets.cleanList(list, []).map((p) => p.name), ['Big'], 'kept whole');
-  assert.equal(presets.fits(list, []), false, 'no room for it as an addition');
-  assert.equal(presets.roomFor([], list[0], []), 'room');
-  assert.equal(presets.roomBeside([], presets.packedSize([], []), list[0], []), 'room');
-  assert.equal(presets.roomFor([], Object.assign({ id: 'big' }, list[0]), []), 'room',
+  // A list a Delete took past what an addition may fill: the phone keeps it whole.
+  const list = listLeaving(presets.SPARE / 2);
+  assert.ok(presets.packedSize(list) > presets.ROOM - presets.SPARE, 'premise: within SPARE of ROOM');
+  assert.deepEqual(presets.cleanList(list).map((p) => p.name), ['Big'], 'kept whole');
+  assert.equal(presets.fits(list), false, 'no room for it as an addition');
+  assert.equal(presets.roomFor([], list[0]), 'room');
+  assert.equal(presets.roomBeside([], presets.packedSize([]), list[0]), 'room');
+  assert.equal(presets.roomFor([], Object.assign({ id: 'big' }, list[0])), 'room',
     'nor as Add to My presets, a copy of one of the app\'s, its id with it');
-  assert.equal(presets.cleanList(listLeaving(-50, []), []).length, 0, 'past ROOM: cut');
+  assert.equal(presets.cleanList(listLeaving(-50)).length, 0, 'past ROOM: cut');
+});
+
+test('a rename is held to the room an addition leaves, unless the list\'s text gets no longer', () => {
+  const room = presets.ROOM - presets.SPARE;
+  assert.equal(presets.editFits(room, room + 500), true, 'within what an addition may fill');
+  assert.equal(presets.editFits(room + 1, room), false, 'past it, and longer than before');
+  // A list a Delete took past what an addition may fill: a rename that takes the text no longer is
+  // still taken.
+  assert.equal(presets.editFits(room + 400, room + 400), true, 'no longer');
+  assert.equal(presets.editFits(room + 300, room + 400), true, 'shorter');
+  assert.equal(presets.editFits(room + 401, room + 400), false, 'longer');
 });
 
 test('New preset\'s room beside a list counted once: the preset alone, then the list with it near ROOM', (t) => {
-  const app = [Object.assign({ id: 'app' }, RAIN)];
   const list = [bigPreset('Big', presets.ROOM / 2, 1)];
-  const used = presets.packedSize(list, app);
+  const used = presets.packedSize(list);
   const packs = t.mock.method(textPack, 'pack');
-  assert.equal(presets.roomBeside(list, used, RAIN, app), '');
+  assert.equal(presets.roomBeside(list, used, RAIN), '');
   assert.equal(packs.mock.callCount(), 1, 'the preset alone');
-  assert.equal(presets.roomBeside(list, used, bigPreset('Half', presets.ROOM / 2, 2), app), 'room');
+  assert.equal(presets.roomBeside(list, used, bigPreset('Half', presets.ROOM / 2, 2)), 'room');
   assert.equal(packs.mock.callCount(), 3, 'near ROOM, the list with it');
   // One too big alone that packs to little beside the list (a twin of a preset there) fits: the
   // list with it is counted.
   const twin = Object.assign({}, list[0], { name: 'Twin' });
   assert.ok(used + presets.packList([twin]).length > presets.ROOM, 'premise: too big alone');
-  assert.equal(presets.roomBeside(list, used, twin, app), '');
-  assert.equal(presets.roomBeside(Array(presets.MAX_PRESETS).fill(RAIN), 0, RAIN, app), 'full');
+  assert.equal(presets.roomBeside(list, used, twin), '');
+  assert.equal(presets.roomBeside(Array(presets.MAX_PRESETS).fill(RAIN), 0, RAIN), 'full');
 });
 
-test('a list packs as the phone stores it and a Save hands it back, and the page gets it with the app\'s presets', () => {
-  const app = [Object.assign({ id: 'app' }, RAIN)];
-  const list = presets.cleanList([RAIN, Object.assign({}, RAIN, { name: 'Two', values: { theme: 'dark' } })], app);
+test('a list packs as the phone stores it, hands it to the page and a Save hands it back', () => {
+  const list = presets.cleanList([RAIN, Object.assign({}, RAIN, { name: 'Two', values: { theme: 'dark' } })]);
   const packed = presets.packList(list);
   assert.match(packed, /^~[A-Za-z0-9_-]+$/, 'characters a URL carries as they are');
   assert.deepEqual(presets.unpackList(packed), list);
@@ -213,17 +219,36 @@ test('a list packs as the phone stores it and a Save hands it back, and the page
   ['', 'x', '~', packed.slice(0, -2), textPack.pack('{"a":1}'), textPack.pack('[1'), 42, null].forEach((bad) => {
     assert.throws(() => presets.unpackList(bad), /Not a packed|JSON|Unexpected|Expected/, String(bad));
   });
-  // What the phone hands the page: the app's presets first, then the list (pageText).
-  const text = presets.pageText(list, app);
-  assert.match(text, /^~[A-Za-z0-9_-]+$/);
-  assert.deepEqual(presets.pageLists(text), { list: list, app: app });
-  assert.equal(text.length, presets.packedSize(list, app), 'packedSize counts what the page gets');
+  // What the phone stores and hands the page (listText): the list cleaned, then packed.
+  const text = presets.listText(list);
+  assert.equal(text, packed, 'a list as the phone keeps it: its own text');
+  assert.equal(text.length, presets.packedSize(list), 'packedSize counts what the page gets');
   assert.equal(encodeURIComponent(inlineScriptLiteral(text)).length, text.length + 2,
     'one URL character a character, and its two quotes');
-  assert.deepEqual(presets.pageLists(presets.pageText('not a list', app)).list, [], 'untrusted: cleaned first');
+  assert.deepEqual(presets.unpackList(presets.listText('not a list')), [], 'untrusted: cleaned first');
   // A list that unpacks to more than any list of presets holds is never written out.
   assert.throws(() => presets.unpackList(textPack.pack('[' + '0,'.repeat(presets.LIST_TEXT_MAX / 2) + '0]')),
     /longer than/);
+});
+
+test('a packed list as the phone keeps one goes on as it came, read but never packed again; another is cleaned', (t) => {
+  const list = presets.cleanList([RAIN, Object.assign({}, RAIN, { id: 'rain', name: 'Two', values: { theme: 'dark' } })]);
+  const text = presets.packList(list);
+  const packs = t.mock.method(textPack, 'pack');
+  assert.equal(presets.keptText(text), text, 'clean: the text as it came');
+  assert.equal(packs.mock.callCount(), 0, 'never packed again');
+  // A text the phone wouldn't keep as it is: cleaned and packed as listText does.
+  [[RAIN, Object.assign({}, RAIN, { values: { owmApiKey: 'SECRET', theme: 'light' } })], [{ name: '', values: {} }],
+    [Object.assign({}, RAIN, { id: 'rain' }), Object.assign({}, RAIN, { id: 'rain', name: 'Twin' })],
+    Array(presets.MAX_PRESETS + 1).fill(RAIN), listLeaving(-50, [RAIN])].forEach((dirty, i) => {
+    const kept = presets.keptText(presets.packList(dirty));
+    assert.equal(kept, presets.listText(dirty), i + ': as listText keeps it');
+    assert.notEqual(kept, presets.packList(dirty), i + ': not as it came');
+  });
+  // One that holds no list throws, as unpackList does: the phone reads it as no list.
+  ['~broken', text.slice(0, -2), textPack.pack('{"name":"not a list"}'), 42].forEach((bad) => {
+    assert.throws(() => presets.keptText(bad), /Not a packed|JSON|Unexpected|Expected/, String(bad));
+  });
 });
 
 test('an id says which of the app\'s presets one is: kept when well formed, never from a text, one per list', () => {
@@ -239,7 +264,7 @@ test('an id says which of the app\'s presets one is: kept when well formed, neve
   assert.equal(presets.fromText(json).preset.id, '', 'a text that gives one is read as the user\'s own');
   const packed = 'WarnWeather preset, format 2\n' + textPack.toLetters(textPack.pack(json.replace('"format":1', '"format":2')));
   assert.equal(presets.fromText(packed).preset.id, '', 'a packed one too');
-  assert.deepEqual(presets.cleanList([app, Object.assign({}, app, { name: 'Copy' }), Object.assign({}, app, { id: 'other' })], [])
+  assert.deepEqual(presets.cleanList([app, Object.assign({}, app, { name: 'Copy' }), Object.assign({}, app, { id: 'other' })])
     .map((p) => [p.name, p.id]), [['Rain focus', 'rain-focus'], ['Copy', ''], ['Rain focus', 'other']],
   'a later preset with an id the list holds is the user\'s own');
 });
@@ -249,7 +274,7 @@ test('one id per watch: the same id saved on another watch is that watch\'s copy
   // its own values: a list may hold a copy from each, and the phone keeps each one's id.
   const copy = (watch, name) => Object.assign({}, RAIN, { id: 'hours-24', name: name, watch: watch });
   assert.deepEqual(presets.cleanList([copy('basalt', 'Time'), copy('emery', 'Time 2'), copy('', 'Unknown'),
-    copy('emery', 'Time 2 again'), copy('', 'Unknown again')], []).map((p) => [p.name, p.id]),
+    copy('emery', 'Time 2 again'), copy('', 'Unknown again')]).map((p) => [p.name, p.id]),
   [['Time', 'hours-24'], ['Time 2', 'hours-24'], ['Unknown', 'hours-24'], ['Time 2 again', ''], ['Unknown again', '']],
   'a later one on the same watch is the user\'s own');
 });
@@ -311,5 +336,5 @@ test('a text, and a stored list, from before presets held the graphs as JSON rea
   const text = presets.toText(read.preset);
   assert.deepEqual(unpacked(text.split('\n')[1]).values.graphStyles, graphs, 'the text Copy gives now packs the graphs as JSON');
   assert.deepEqual(presets.fromText(text).preset, read.preset, 'and reads back the same');
-  assert.deepEqual(presets.cleanList([old], [])[0].values, { theme: 'light', graphStyles: graphs }, 'a stored list too');
+  assert.deepEqual(presets.cleanList([old])[0].values, { theme: 'light', graphStyles: graphs }, 'a stored list too');
 });

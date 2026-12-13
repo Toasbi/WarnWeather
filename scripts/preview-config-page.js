@@ -87,8 +87,9 @@ function buildProfile() {
 
 // PREVIEW_PRESETS=1: two saved presets in My presets (the switcher over the Watchface tab's watch,
 // and the My presets window), as a phone that holds them hands them over (userData.presets:
-// settings/adapter/saved-presets-store.js pageData, cleaned, packed with the watch's app's presets,
-// which Discover presets shows). Without it the presets are what a new install sees: none of its own.
+// settings/adapter/saved-presets-store.js pageData, cleaned and packed, and apart from them the
+// watch's app's presets, userData.appPresets, which Discover presets shows). Without it the presets
+// are what a new install sees: none of its own.
 function previewPresets(platform) {
   var version = process.env.NEWS_PREVIEW_VERSION || '9.9.9';
   return presetsStore.pageData(process.env.PREVIEW_PRESETS !== '1' ? null : [

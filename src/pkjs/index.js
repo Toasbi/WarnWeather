@@ -260,12 +260,13 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // Raw cached `list` response (≤1h old at last refresh); the page
         // renders the news pill from this instead of fetching the list itself.
         newsCache: newsCache.readBody() || '',
-        // The saved presets (saved-presets-store.js forPage): the stored list ([] with none stored),
-        // and beside it the app's presets of this watch (settings/domain/app-presets.js forWatch),
-        // whole, for Discover presets; packed together into one text (saved-presets.js pageText). The
+        // The saved presets (saved-presets-store.js forPage): the stored list, packed ([] with none
+        // stored), and apart from it the app's presets of this watch (settings/domain/app-presets.js
+        // forWatch), whole, packed too, for Discover presets (saved-presets.js ROOM and APP_ROOM). The
         // Watchface tab's presets (page/settings/saved-presets-page.js) show them, and the list comes
         // back with the Save.
-        presets: presetsPage.presets
+        presets: presetsPage.presets,
+        appPresets: presetsPage.appPresets
     };
     // Logged, not just passed: false here silently OMITS the phone battery slot
     // item from all twelve slot dropdowns, and nothing on the page says why. This
@@ -343,10 +344,8 @@ Pebble.addEventListener('webviewclosed', function(e) {
     // the user did not retype — fill those from the parked copies (fill-only; a
     // typed key wins) or the session fetches on an empty key until the relaunch.
     // The page's saved presets ride its Save: takeFrom stores them apart, so they never join the
-    // settings or reach the watch (saved-presets-store.js), kept as this watch's page could show
-    // them beside its app's presets.
-    claySettings.save(presetsStore.takeFrom(claySettings.fillFromPreserved(settings.parseResponse(e.response)),
-        offerEnv().platform));
+    // settings or reach the watch (saved-presets-store.js), kept as any watch's page could show them.
+    claySettings.save(presetsStore.takeFrom(claySettings.fillFromPreserved(settings.parseResponse(e.response))));
     app.settings = claySettings.read();  // This reads from localStorage in sensible format
     if (claySettings.shouldReset(app.settings)) {
         // "Reset watchface" (gated behind its confirm toggle): wipe ALL phone-side

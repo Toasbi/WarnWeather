@@ -122,14 +122,16 @@ app, which the settings page's Discover presets shows, each watch its own
 - Then the owner's others, in `ENTRIES` of `app-presets.js`, each its text as a preset's Copy gives
   it, shown on the watch it was saved on (all five are the Pebble Time 2's).
 
-Each watch's presets pack within `saved-presets.js` `SPARE` (`test/settings/domain/app-presets.test.js`),
-so a list that fits beside one watch's fits beside another's. To add more than that holds, raise
-`SPARE`. The *Release Notification Required* workflow also runs `scripts/check-app-presets.js`,
-which fails a release at or past the presets tip's `since` while no watch has app's presets and one
-of the three still promises them. Before that release the version is the last one's, so the branch
-passes (`test/scripts/check-app-presets.test.js` runs the check in `mise test` too) while the presets
-are still to come. To pass, make the presets or add the owner's to `ENTRIES`, or take the promise out
-of the three texts.
+Each watch's presets pack within `saved-presets.js` `APP_ROOM`
+(`test/settings/domain/app-presets.test.js`), which the settings URL budget counts them at; they
+ride apart from the user's list, whose room is its own on every watch. To add more than that holds,
+raise `APP_ROOM` within the URL budget (`test/settings/adapter/settings-url-budget.test.js`). The
+*Release Notification Required* workflow also runs `scripts/check-app-presets.js`, which fails a
+release at or past the presets tip's `since` while no watch has app's presets and one of the three
+still promises them. Before that release the version is the last one's, so the branch passes
+(`test/scripts/check-app-presets.test.js` runs the check in `mise test` too) while the presets are
+still to come. To pass, make the presets or add the owner's to `ENTRIES`, or take the promise out of
+the three texts.
 
 ### News row (every release)
 
