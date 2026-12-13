@@ -204,6 +204,85 @@ test('Revert, which shows as the arrows leave the look the page opened on, adds 
   });
 });
 
+/**
+ * A finger on the page as a phone moves it, through the document's listeners: down on an element,
+ * moved dx and dy in two steps, and lifted there (or cancelled by the phone).
+ * @param {Object} h The harness.
+ * @param {string[]} on What it lands on: the selectors that element and those around it answer
+ *   (closest).
+ * @param {number} dx Sideways, in px: to the left below 0. @param {number} dy Up or down, in px.
+ * @param {{fingers: number, cancel: boolean}} [how] Two fingers down; cancelled, not lifted.
+ * @returns {void}
+ */
+function finger(h, on, dx, dy, how) {
+  const target = { closest: (sel) => (on.indexOf(sel) !== -1 ? target : null) };
+  const at = (x, y) => [{ clientX: 160 + x, clientY: 300 + y }];
+  const down = how && how.fingers === 2 ? at(0, 0).concat(at(40, 0)) : at(0, 0);
+  h.docDispatch('touchstart', { target, touches: down, changedTouches: at(0, 0) });
+  h.docDispatch('touchmove', { target, touches: at(dx / 2, dy / 2), changedTouches: at(dx / 2, dy / 2) });
+  h.docDispatch('touchmove', { target, touches: at(dx, dy), changedTouches: at(dx, dy) });
+  h.docDispatch(how && how.cancel ? 'touchcancel' : 'touchend', { target, touches: [], changedTouches: at(dx, dy) });
+}
+
+// Where a finger lands: a screen of the pinned watch, the switcher's card, its name field, another
+// card of the tab, and a picture of the watch outside the tab (a dialog or an overlay over it).
+const PICTURE = ['#scroll', '.wpv', '[data-action]'];
+const SWITCHER = ['#scroll', '[data-sec="presets"]'];
+const NAME_FIELD = ['#scroll', '[data-sec="presets"]', 'input,textarea'];
+const ELSEWHERE = ['#scroll'];
+const OVER = ['.wpv', '[data-action]'];
+
+test('a swipe on the pinned watch or the switcher steps as the arrows do: to the left as ›, to the right as ‹', (t) => {
+  // The owner, 13 Dec: "I also want to be able to swipe through the presets". Next to it, the same
+  // page stepped by its arrows: the same stop, said the same, and the same look on the page at once.
+  for (const watch of ['emery', 'basalt', 'aplite']) {
+    const h = page(t, { platform: watch });
+    const arrows = page(t, { platform: watch });
+    const opened = h.stored();
+    [[PICTURE, -80, 6, 'presetNext'], [SWITCHER, -64, -20, 'presetNext'], [PICTURE, 90, 0, 'presetPrev'],
+      [SWITCHER, 70, 40, 'presetPrev'], [SWITCHER, 41, 0, 'presetPrev']].forEach(([on, dx, dy, arrow], i) => {
+      finger(h, on, dx, dy);
+      arrows.tapAction(arrow);
+      assert.deepEqual(switcher(h), switcher(arrows), watch + ', swipe ' + (i + 1) + ': as ' + arrow);
+      assert.deepEqual(h.stored(), arrows.stored(), watch + ', swipe ' + (i + 1) + ': its look on the page');
+      if (i === 3) { assert.deepEqual(h.stored(), opened, watch + ': back at Your settings, the look the page opened on'); }
+    });
+    assert.equal(switcher(h).name, 'Daylight', watch + ': round from the first stop to the last');
+  }
+});
+
+test('a scroll, a short move, a tap, two fingers or a touch elsewhere steps nothing; a tap on a screen opens its editor',
+  (t) => {
+    for (const watch of ['emery', 'aplite']) {
+      const h = page(t, { platform: watch });
+      const still = () => ({ at: switcher(h), look: h.stored() });
+      const before = still();
+      [[PICTURE, 8, -120, 'an up or down move, a scroll'], [PICTURE, -39, 0, 'a move shorter than 40 px'],
+        [SWITCHER, -60, -41, 'one not half again as far sideways as up'], [PICTURE, 0, 0, 'a tap'],
+        [ELSEWHERE, -80, 0, 'one on another card'], [NAME_FIELD, -80, 0, 'one in the name field'],
+        [OVER, -80, 0, 'one over the tab']].forEach(([on, dx, dy, what]) => {
+        finger(h, on, dx, dy);
+        assert.deepEqual(still(), before, watch + ': ' + what);
+      });
+      finger(h, PICTURE, -80, 0, { fingers: 2 });
+      assert.deepEqual(still(), before, watch + ': two fingers');
+      finger(h, PICTURE, -80, 0, { cancel: true });
+      finger(h, PICTURE, 0, 0);
+      assert.deepEqual(still(), before, watch + ': a touch the phone cancelled, and a tap after it');
+      if (watch !== 'aplite') {
+        h.tapAction('openScreen', 0);
+        assert.ok(h.editor(), watch + ': the tap on a screen opens its editor');
+      }
+    }
+    // With one stop the arrows are off, and a swipe does nothing either.
+    const one = page(t, { userData: { presets: [] } });
+    const opened = one.stored();
+    finger(one, PICTURE, -80, 0);
+    finger(one, SWITCHER, 80, 0);
+    assert.deepEqual([switcher(one).name, switcher(one).said], ['Your settings', ''], 'one stop: nothing said');
+    assert.deepEqual(one.stored(), opened);
+  });
+
 test('Your settings stay a stop once an arrow leaves them, and the next look left that is no preset takes their place', (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light', statusTopLeft: 'uv' } });
   h.tapAction('presetNext');

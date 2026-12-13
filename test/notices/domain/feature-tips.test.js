@@ -481,7 +481,7 @@ test('3.7.0\'s tip: presets, in the owner\'s words, named as the switcher under 
   assert.ok(drawn.indexOf('aria-label="Previous preset"') !== -1 && drawn.indexOf('aria-label="Next preset"') !== -1,
     'and the arrows');
   assert.ok(tip.html.indexOf('On the ' + watchface.label + ' tab, under the watch, tap New preset to keep your look, '
-    + 'then tap the arrows to try one of mine.') !== -1, tip.html);
+    + 'then tap the arrows or swipe to try one of mine.') !== -1, tip.html);
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
   assert.deepEqual(tip.open, { section: card.id }, 'Show me brings the switcher into view');

@@ -129,6 +129,12 @@ test('the presets\' buttons are 8 px apart, as the page\'s others are; the penci
   assert.ok(xWidth >= parseFloat(declOf(shell, '.ui-pen', 'width')), 'the ×: ' + xWidth + ' px wide');
 });
 
+test('the pinned watch and the switcher leave a sideways swipe to the page, and scroll on an up or down one', (t) => {
+  // saved-presets-page.js swipeEnd.
+  const own = rulesAt(presetsCss(t), 390);
+  ['.wpv-room', '.wpv', '[data-sec="presets"]'].forEach((sel) => assert.equal(declOf(own, sel, 'touch-action'), 'pan-y', sel));
+});
+
 test('the window lists the preset on first, marked On, then the rest in the list\'s order', (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light', timeFont: 'bitham' } });
   openWindow(h);

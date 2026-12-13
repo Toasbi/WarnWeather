@@ -20,6 +20,9 @@
 // share shows the one picked; Your settings' look shows as a preset once one holds it. A screen
 // reader hears where the switcher went (the live region, announce).
 //
+// A SWIPE to the left on the pinned watch or on the switcher steps as › does, one to the right as ‹
+// does (swipeEnd; the owner, 13 Dec).
+//
 // NEW PRESET keeps how the watch looks under a name: its name field takes the button's place, on
 // the next free "Preset <n>". Where the list is full, or has no room for the look, the switcher
 // says so in its place (roomToSave).
@@ -645,10 +648,57 @@
         }
     };
 
+    // ── Swiping ────────────────────────────────────────────────────────────
+
+    // A sideways swipe on the pinned watch's pictures or on the switcher's card steps as the arrows
+    // do (the owner, 13 Dec: "I also want to be able to swipe through the presets"): to the left the
+    // next stop, to the right the one before. A swipe is the setup's (wizard.js): 40 px at least, and
+    // half again as far sideways as up or down. An up or down move scrolls the page (pan-y,
+    // saved-presets-window.js); a shorter move or a tap is no swipe, so a tap on a screen opens its
+    // editor. A touch in a field (the name field) is none either.
+    var SWIPE_PX = 40;
+    /** Where a swipe starts: the pinned watch's pictures (preview-watch.js) and the switcher's card. */
+    var SWIPE_ON = ['.wpv-room', '.wpv', '[data-sec="presets"]'];
+    /** Where the touch that may be a swipe went down ({x, y}), null while none may be. */
+    var swipeFrom = null;
+
+    /**
+     * A touch goes down: one finger on the pinned watch or on the switcher may be a swipe. Each
+     * touch starts here, so one cancelled or a second finger leaves none behind.
+     * @param {Object} e The touchstart.
+     * @returns {void}
+     */
+    function swipeStart(e) {
+        var t = e.target, on = false, i;
+        swipeFrom = null;
+        if (!e.touches || e.touches.length !== 1 || !t || !t.closest || !t.closest('#scroll')
+            || t.closest('input,textarea')) { return; }
+        for (i = 0; i < SWIPE_ON.length && !on; i++) { on = Boolean(t.closest(SWIPE_ON[i])); }
+        if (on) { swipeFrom = { x: e.touches[0].clientX, y: e.touches[0].clientY }; }
+    }
+
+    /**
+     * The touch lifts: a swipe is a tap on › or ‹ (ACTIONS), the page drawn again with the focus where
+     * it was (a tap puts it on the arrow). With one stop the arrows are off, and nothing happens.
+     * @param {Object} e The touchend.
+     * @returns {void}
+     */
+    function swipeEnd(e) {
+        var from = swipeFrom, to = e.changedTouches && e.changedTouches[0], dx, dy, step;
+        swipeFrom = null;
+        if (!from || !to || !UI.ctx) { return; }
+        dx = to.clientX - from.x;
+        dy = to.clientY - from.y;
+        if (Math.abs(dx) < SWIPE_PX || Math.abs(dx) < 1.5 * Math.abs(dy)) { return; }
+        step = dx < 0 ? ACTIONS.presetNext : ACTIONS.presetPrev;
+        if (step(null, UI.ctx.S, UI.ctx.ENV) !== true) { UI.ctx.render(); }
+    }
+
     /**
      * Keep what's typed in the fields (the engine's own inputs carry a setting, these don't), and
      * take Enter in the name field as a tap on its OK (ui.js renameField), as the engine takes Enter
-     * on a nav row (navRowKey): the engine runs it, draws the page again and moves the focus.
+     * on a nav row (navRowKey): the engine runs it, draws the page again and moves the focus. Take a
+     * sideways swipe on the pinned watch or the switcher as a tap on an arrow (swipeStart, swipeEnd).
      * @returns {void}
      */
     function listen() {
@@ -669,6 +719,9 @@
             e.preventDefault();
             ok.click();
         }, true);
+        // Passive: no touch on the page waits for them (test/page/layout/config-screen-presets.test.js).
+        document.addEventListener('touchstart', swipeStart, { passive: true });
+        document.addEventListener('touchend', swipeEnd, { passive: true });
     }
 
     if (PConf && PConf.whenResolvers) {

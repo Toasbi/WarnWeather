@@ -57,6 +57,9 @@
 
     // The presets' one stylesheet: the switcher's (.prs), then the window's and the forms' (.pr).
     var CSS = '.prs{text-align:center}'
+        // A sideways swipe on the pinned watch or on the switcher is the page's (saved-presets-page.js
+        // swipeEnd); an up or down one scrolls it.
+        + '.wpv-room,.wpv,[data-sec="presets"]{touch-action:pan-y}'
         // Flex boxes are spaced with margins: gap in a flex box is lost on WebViews before Chrome 84
         // and iOS 14.5 (test/repo/config-css-compat.test.js).
         + '.prs-top{display:flex;align-items:center}'
