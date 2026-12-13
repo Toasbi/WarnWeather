@@ -1,7 +1,10 @@
 // test/helpers/css-rules.js — reading a style sheet the way the page tests check its layout: the
 // rules that hold at a screen width, each with its selectors (a grouped rule's apart) and its
-// declarations, and the value the last of them gives a property under a selector.
+// declarations, and the value the last of them gives a property under a selector; and the page's
+// own style sheet they read.
 'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
 
 /**
  * The rules of a style sheet that hold at a screen width, in their order: those outside any
@@ -49,4 +52,10 @@ function declOf(rules, sel, prop) {
   return value;
 }
 
-module.exports = { rulesAt, declOf };
+/** @returns {string} The page's own style sheet (config-ui/lib/shell.html's <style>): the kit's parts' looks. */
+function shellCss() {
+  return /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(__dirname,
+    '../../src/pkjs/config-ui/lib/shell.html'), 'utf8'))[1];
+}
+
+module.exports = { rulesAt, declOf, shellCss };

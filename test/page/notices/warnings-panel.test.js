@@ -24,7 +24,7 @@ const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { MIN, keptValue, keptEvent } = require('../../helpers/countdown-fixtures.js');
 const { nextTap } = require('../../../src/pkjs/config-ui/test/fake-history.js');
 const { inOrder, activeTab } = require('../../helpers/page-rows.js');
-const { rulesAt, declOf } = require('../../helpers/css-rules.js');
+const { rulesAt, declOf, shellCss } = require('../../helpers/css-rules.js');
 const { calendarValueSlot } = require('../../helpers/status-slots.js');
 
 /**
@@ -212,8 +212,7 @@ function px(value, side) {
 
 test('the header holds the title, the bell, the mug, the warnings icon, Revert and Save, from 320 px', () => {
   const root = path.join(__dirname, '..', '..', '..', 'src', 'pkjs');
-  const shell = fs.readFileSync(path.join(root, 'config-ui', 'lib', 'shell.html'), 'utf8');
-  const css = /<style>([\s\S]*?)<\/style>/.exec(shell)[1];
+  const css = shellCss();
   const bell = Number(/#newsHint \{[^}]*width: (\d+)px/.exec(fs.readFileSync(path.join(root, 'page', 'notices',
     'news.js'), 'utf8'))[1]);
   const mug = Number(/#bmcHint \{[^}]*width: (\d+)px/.exec(fs.readFileSync(path.join(root, 'page', 'settings',

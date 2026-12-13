@@ -10,11 +10,9 @@
 // test/page/settings/saved-presets-page.test.js's, which preset is on saved-presets-on.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const kit = require('../../../src/pkjs/config-ui/lib/ui.js');
-const { rulesAt, declOf } = require('../../helpers/css-rules.js');
+const { rulesAt, declOf, shellCss } = require('../../helpers/css-rules.js');
 const { TEST_APP_PRESET, handOver, listLeaving } = require('../../helpers/app-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 const { unescHtml } = require('../../helpers/page-harness.js');
@@ -69,12 +67,6 @@ function presetsCss(t) {
   const { h, added } = withHead(t);
   openMine(h);
   return added.find((el) => el.id === 'pr-style').textContent;
-}
-
-/** @returns {string} The page's own stylesheet (config-ui/lib/shell.html): the kit's parts' looks. */
-function shellCss() {
-  return /<style>([\s\S]*?)<\/style>/.exec(fs.readFileSync(path.join(__dirname,
-    '../../../src/pkjs/config-ui/lib/shell.html'), 'utf8'))[1];
 }
 
 /**

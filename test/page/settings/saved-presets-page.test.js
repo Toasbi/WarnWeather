@@ -12,8 +12,6 @@
 // the phone's side test/shell/index-presets.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
@@ -21,7 +19,7 @@ const { TEST_APP_PRESET, listLeaving } = require('../../helpers/app-presets.js')
 const { page, type, switcher, said, presetsCard, openMine, openDiscover, rows, namesIn, savedList } =
   require('../../helpers/presets-page.js');
 const { unescHtml } = require('../../helpers/page-harness.js');
-const { rulesAt, declOf } = require('../../helpers/css-rules.js');
+const { rulesAt, declOf, shellCss } = require('../../helpers/css-rules.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
@@ -268,8 +266,7 @@ test('the switcher and what is over it keep their height through every stop: one
 test('Revert, which shows as the arrows leave the look the page opened on, adds no height to the header', () => {
   // The page under the header moves by what the header grows: Revert beside Save at the arrows'
   // first step, and gone at their step back, would move the switcher with it.
-  const shell = fs.readFileSync(path.join(__dirname, '../../../src/pkjs/config-ui/lib/shell.html'), 'utf8');
-  const css = /<style>([\s\S]*?)<\/style>/.exec(shell)[1];
+  const css = shellCss();
   // Save: its padding over and under a line of its 14 px Inter, the page's own font, at Inter's
   // normal line height (its ascender and descender: 1.21 em).
   const LINE = 14 * 1.21;
