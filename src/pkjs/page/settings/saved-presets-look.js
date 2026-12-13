@@ -477,12 +477,16 @@
      * @param {Object} stored The settings as Save stores them.
      * @param {{watch: string, version: string, values: Object}} preset The preset.
      * @param {Object} env This watch's env.
+     * @param {string[]} [only] Only these of the settings Apply writes, the others left as they are:
+     *   what a part of the settings reads of an Apply (the screens it leaves, saved-presets-on.js
+     *   screensAt). Every one by default.
      * @returns {{next: Object, set: string[], skipped: string[]}} The settings after (a copy), the
      *   settings Apply wrote, and the preset's values that didn't fit and were left as they were.
      */
-    function applyPlan(schema, stored, preset, env) {
+    function applyPlan(schema, stored, preset, env, only) {
         var parts = planParts(schema, preset, env);
-        var keys = parts.keys, given = parts.given;
+        var keys = only ? parts.keys.filter(function (k) { return only.indexOf(k) !== -1; }) : parts.keys;
+        var given = parts.given;
         var next = Object.assign({}, stored), set = [], skipped = [];
         keys.forEach(function (k) {
             var d;

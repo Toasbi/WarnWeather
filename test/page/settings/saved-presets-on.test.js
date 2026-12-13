@@ -3,9 +3,9 @@
 // Which preset is on (page/settings/saved-presets-on.js): in Node, with no page, over the engine,
 // the screens' page and the hooks the page hands it (saved-presets-page.js onCheck): what an Apply
 // leaves, settled; which presets are on, and the work kept for a state of the settings; where the
-// switcher is and its stops; whether New preset has room. Then on the real page, that the check
-// agrees with the page as it opens. The switcher and the window that show it are
-// test/page/settings/saved-presets-page.test.js's and saved-presets-window.test.js's.
+// switcher is and its stops, and how many screens each draws; whether New preset has room. Then on
+// the real page, that the check agrees with the page as it opens. The switcher and the window that
+// show it are test/page/settings/saved-presets-page.test.js's and saved-presets-window.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -20,6 +20,8 @@ const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const { PRESETS_KEY } = require('../../../src/pkjs/settings/domain/private-settings.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
+const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 const { page, switcher } = require('../../helpers/presets-page.js');
 
@@ -154,6 +156,54 @@ test('the switcher\'s stops: Your settings first while no preset is on or their 
   assert.deepEqual(on.stopsOf(list, 1), [0, 1], 'a preset on');
   ui.kept = fresh(EMERY);
   assert.deepEqual(on.stopsOf(list, 1), [-1, 0, 1], 'their look kept');
+});
+
+test('the screens each stop draws, and the fewest of them: a preset\'s as its Apply leaves them, worked out once a state', (t) => {
+  const applies = t.mock.method(look, 'applyPlan');
+  const { ui, on } = check();
+  const custom = (n) => ({ layoutPreset: 'custom', viewCount: String(n) });
+  const list = [preset('Two', custom(2)), preset('Three', custom(3)), preset('One', custom(1))];
+  const st = on.onState(fresh(EMERY, custom(2)), EMERY, schema);
+  assert.deepEqual([-1, 0, 1, 2].map((s) => on.screensAt(st, s, list, -1)), [2, 2, 3, 1],
+    'Your settings\', then each preset\'s');
+  assert.equal(on.fewestScreens(st, list, -1), 1);
+  assert.equal(applies.mock.callCount(), 3, 'an Apply of each preset');
+  applies.mock.calls.forEach((c) => assert.ok(c.arguments[4] && c.arguments[4].indexOf('viewCount') !== -1
+    && c.arguments[4].indexOf('timeFont') === -1, 'of the settings the count follows alone'));
+  on.fewestScreens(st, list, -1);
+  assert.equal(applies.mock.callCount(), 3, 'kept for the state');
+  // Its whole Apply worked out already (whether it is on, the window's pictures): the count read there.
+  const whole = check().on;
+  const st2 = whole.onState(fresh(EMERY, custom(2)), EMERY, schema);
+  whole.appliedOf(st2, list[1]);
+  const after = applies.mock.callCount();
+  assert.equal(whole.screensAt(st2, 1, list, -1), 3);
+  assert.equal(applies.mock.callCount(), after, 'with no Apply of its own');
+  // A preset on: the presets alone are stops, unless Your settings' look is kept, which then counts.
+  const pair = list.slice(0, 2);
+  const three = on.onState(fresh(EMERY, custom(3)), EMERY, schema);
+  const cur = on.currentOf(three, pair);
+  assert.equal(cur, 1, 'premise: Three is on');
+  assert.equal(on.fewestScreens(three, pair, cur), 2);
+  ui.kept = fresh(EMERY, custom(1));
+  assert.equal(on.screensAt(three, -1, pair, cur), 1, 'Your settings: the look the arrows keep');
+  assert.equal(on.fewestScreens(three, pair, cur), 1);
+});
+
+test('the screens a preset\'s Apply leaves, read from the settings the count follows, are those its whole Apply '
+  + 'leaves: the app\'s presets on every watch', () => {
+  const list = appPresets.all();
+  WATCHES.forEach((watch) => {
+    const env = platform.computeEnv({ platform: watch });
+    const { on } = check();
+    const st = on.onState(fresh(env), env, schema);
+    const counts = list.map((p, i) => {
+      const n = on.screensAt(st, i, list, -1);
+      assert.equal(n, VC.resolveViewCycle(on.appliedOf(st, p), env).length, watch + ': ' + p.name);
+      return n;
+    });
+    if (watch === 'emery') { assert.deepEqual(counts.slice().sort(), [1, 2, 2, 3, 3], 'premise: 1, 2 and 3 screens'); }
+  });
 });
 
 test('New preset\'s room: none at the most presets, else as the look fits beside the list, the list sized once', (t) => {

@@ -66,9 +66,14 @@
         + '.prs-arrow .ui-ic{width:26px;height:26px;stroke-width:2.6}'
         + '.prs-arrow[disabled]{color:var(--faint);cursor:default}'
         + '.prs-mid{flex:1 1 auto;min-width:0;padding:0 4px}'
-        + '.prs-name{font:800 17px/1.25 Inter,-apple-system,system-ui,sans-serif;color:var(--lbl);word-wrap:break-word;'
+        // The stop shown and every other one, hidden, in one cell, which keeps the tallest's height
+        // (saved-presets-page.js switcher): the shown one at its top.
+        + '.prs-head{display:grid;grid-template-columns:minmax(0,1fr)}'
+        + '.prs-head>*{grid-row:1;grid-column:1}'
+        + '.prs-ghost{visibility:hidden}'
+        + '.prs-name,.prs-gn{font:800 17px/1.25 Inter,-apple-system,system-ui,sans-serif;color:var(--lbl);word-wrap:break-word;'
         + 'overflow-wrap:anywhere}'
-        + '.prs-sub{margin-top:2px;font:700 12.5px/1.35 Inter,-apple-system,system-ui,sans-serif;color:var(--link)}'
+        + '.prs-sub,.prs-gs{margin-top:2px;font:700 12.5px/1.35 Inter,-apple-system,system-ui,sans-serif;color:var(--link)}'
         + '.prs-dots{margin-top:9px;line-height:7px}'
         + '.prs-dot{display:inline-block;box-sizing:border-box;width:7px;height:7px;margin:0 3px;border:1.5px solid var(--hint);'
         + 'border-radius:50%;vertical-align:top}'

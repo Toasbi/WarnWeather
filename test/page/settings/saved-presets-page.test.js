@@ -1,20 +1,25 @@
 // test/page/settings/saved-presets-page.test.js
 // The presets (page/settings/saved-presets-page.js) on the real generated page, on every watch: the
-// switcher under the watch (its arrows, its dots, Your settings and New preset), the list (Apply,
-// rename, Restore and their Undo in the window), the app's presets a list with nothing stored starts
-// with, and what Save then hands the phone. The All presets window's rows, pictures, Copy, Delete
-// and Import are test/page/settings/saved-presets-window.test.js's; which preset is on
+// switcher under the watch (its arrows, its dots, Your settings and New preset, and the height it and
+// the watch keep as the arrows step), the list (Apply, rename, Restore and their Undo in the
+// window), the app's presets a list with nothing stored starts with, and what Save then hands the
+// phone. The All presets window's rows, pictures, Copy, Delete and Import are
+// test/page/settings/saved-presets-window.test.js's; which preset is on
 // saved-presets-on.test.js's. What a preset holds and what Apply and Import make of the settings is
 // test/page/settings/saved-presets-look.test.js's; the text and the stored list
 // test/settings/domain/saved-presets.test.js's, the app's presets and Restore's rules
 // test/settings/domain/app-presets.test.js's; the phone's side test/shell/index-presets.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
 const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
 const { page, type, switcher, openWindow, rows, namesIn, RESTORE } = require('../../helpers/presets-page.js');
+const { unescHtml } = require('../../helpers/page-harness.js');
+const { rulesAt, declOf } = require('../../helpers/css-rules.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
@@ -58,18 +63,20 @@ test('the page loads the presets\' files after the modules they read', () => {
     'src/pkjs/alerts/domain/status-thresholds.js', 'src/pkjs/settings/domain/migrations/saved-presets.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/saved-presets-look.js'),
       f + ' before saved-presets-look.js'));
-  // Which preset is on: what a preset holds.
+  // Which preset is on: what a preset holds, and the screens it leaves.
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
-    'src/pkjs/page/settings/saved-presets-look.js']
+    'src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/layout/domain/view-cycle.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/saved-presets-on.js'), f + ' before saved-presets-on.js'));
   // The window's: the screens, their names and their pictures' frame.
   ['src/pkjs/settings/domain/saved-presets.js', 'src/pkjs/layout/domain/view-cycle.js',
     'src/pkjs/layout/domain/screens.js', 'src/pkjs/page/layout/screen-frame.js', 'src/pkjs/page/layout/screens-page.js']
     .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/page/settings/saved-presets-window.js'),
       f + ' before saved-presets-window.js'));
-  // The switcher's: what a preset holds, which is on, the window, and the screens' page.
+  // The switcher's: what a preset holds, which is on, the window, the screens' page, and the watch
+  // pinned over it (the room it keeps for the switcher's stops).
   ['src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/page/settings/saved-presets-on.js',
-    'src/pkjs/page/settings/saved-presets-window.js', 'src/pkjs/page/layout/screens-page.js']
+    'src/pkjs/page/settings/saved-presets-window.js', 'src/pkjs/page/layout/screens-page.js',
+    'src/pkjs/page/layout/preview-watch.js']
     .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/page/settings/saved-presets-page.js'),
       f + ' before saved-presets-page.js'));
 });
@@ -131,6 +138,70 @@ test('with one stop the arrows have nowhere to go', (t) => {
   assert.deepEqual(switcher(h), { name: 'Your settings', sub: 'Not saved as a preset', dots: '◆', said: '' });
   assert.match(h.html(), /data-action="presetPrev" aria-label="Previous preset" disabled/);
   assert.match(h.html(), /data-action="presetNext" aria-label="Next preset" disabled/);
+});
+
+/**
+ * What the height over and beside the switcher's arrows follows at a stop: the screens the pinned
+ * watch draws and the room it keeps (an empty row of fewer screens, hidden in the row's place:
+ * preview-watch.js keepRoom), and what the switcher's head holds (the stop's name, and every other
+ * stop's hidden in its place, each with Your settings' line under theirs: saved-presets-page.js
+ * switcher).
+ * @param {Object} h The harness.
+ * @returns {{screens: number, tallest: number, head: string[]}} The screens drawn; the screens of the
+ *   pin's tallest row (its own, or the room's: the fewer screens, the taller the row); the head's
+ *   names, each with the line under it, sorted.
+ */
+function heightsAt(h) {
+  const html = h.html();
+  const pin = html.slice(html.indexOf('class="pin'), html.indexOf('data-sec="presets"'));
+  const screens = (pin.match(/class="wpv-v wpv-btn"|class="wpv-v" role="img"/g) || []).length;
+  const room = (pin.match(/<div class="wpv-v"><div class="wpv-card">/g) || []).length;
+  const head = /<div class="prs-mid">([\s\S]*?)<div class="prs-dots"/.exec(html)[1];
+  return { screens: screens, tallest: room && room < screens ? room : screens,
+    head: Array.from(head.matchAll(/<div class="prs-(?:name|gn)">([^<]*)<\/div>(?:<div class="prs-(?:sub|gs)">([^<]*)<\/div>)?/g),
+      (m) => unescHtml(m[1]) + (m[2] ? ' / ' + unescHtml(m[2]) : '')).sort() };
+}
+
+test('the arrows stay where they are through 1, 2 and 3 screens and a name of two lines: what is over and beside them keeps its height',
+  (t) => {
+    // The owner, 13 Dec: "when cycling through the presets with different screen count the screen
+    // jumps because of different heights". The pinned watch keeps the height of the fewest screens a
+    // stop draws, the widest pictures; the switcher's head holds every stop's name, the longest's
+    // lines with it, and Your settings' line under theirs.
+    const custom = (n) => ({ layoutPreset: 'custom', viewCount: String(n) });
+    const LONG = 'A preset with a name long enough to wrap';
+    const list = [['Two screens', 2], ['Three screens', 3], ['One screen', 1], [LONG, 2]]
+      .map(([name, n]) => ({ name: name, watch: 'emery', version: '3.7.0', build: 'dev', values: custom(n) }));
+    const HEAD = [LONG, 'One screen', 'Three screens', 'Two screens', 'Your settings / Not saved as a preset'];
+    for (const watch of ['emery', 'basalt', 'aplite']) {
+      const h = page(t, { platform: watch, userData: { presets: list } });
+      const stops = [heightsAt(h)];
+      list.forEach(() => { h.tapAction('presetNext'); stops.push(heightsAt(h)); });
+      assert.deepEqual(stops.map((s) => s.screens), watch === 'aplite' ? [1, 1, 1, 1, 1] : [1, 2, 3, 1, 2],
+        watch + ': premise: Your settings and the presets draw these screens');
+      assert.deepEqual(stops.map((s) => s.tallest), [1, 1, 1, 1, 1],
+        watch + ': the pinned watch as tall as 1 screen at each stop');
+      stops.forEach((s, i) => assert.deepEqual(s.head, HEAD, watch + ', stop ' + i + ': every stop\'s name in the head'));
+      if (watch === 'aplite') { assert.equal(h.html().indexOf('wpv-room'), -1, 'aplite: its one screen, as before'); }
+    }
+  });
+
+test('Revert, which shows as the arrows leave the look the page opened on, adds no height to the header', () => {
+  // The page under the header moves by what the header grows: Revert beside Save at the arrows'
+  // first step, and gone at their step back, would move the switcher with it.
+  const shell = fs.readFileSync(path.join(__dirname, '../../../src/pkjs/config-ui/lib/shell.html'), 'utf8');
+  const css = /<style>([\s\S]*?)<\/style>/.exec(shell)[1];
+  // Save: its padding over and under a line of its 14 px Inter, the page's own font, at Inter's
+  // normal line height (its ascender and descender: 1.21 em).
+  const LINE = 14 * 1.21;
+  [320, 360, 390, 430].forEach((width) => {
+    const rules = rulesAt(css, width);
+    const px = (sel, prop) => parseFloat(declOf(rules, sel, prop)) || 0;
+    const revert = px('.revertBtn', 'height') + px('.revertBtn', 'margin-top') + px('.revertBtn', 'margin-bottom');
+    const save = 2 * px('.saveBtn', 'padding') + LINE;
+    assert.equal(px('.revertBtn', 'height'), 38, width + ' px: Revert keeps its look');
+    assert.ok(revert <= save, width + ' px: Revert takes ' + revert + ' px of the header\'s line, Save ' + save.toFixed(1));
+  });
 });
 
 test('Your settings stay a stop once an arrow leaves them, and the next look left that is no preset takes their place', (t) => {

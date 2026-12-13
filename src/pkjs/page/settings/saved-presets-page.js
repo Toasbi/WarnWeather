@@ -52,6 +52,7 @@
     var presetsOn = node ? require('./saved-presets-on.js') : window.SavedPresetsOn;
     var presetsWindow = node ? require('./saved-presets-window.js') : window.SavedPresetsWindow;
     var SP = node ? require('../layout/screens-page.js') : window.ScreensPage;
+    var PW = node ? require('../layout/preview-watch.js') : window.PreviewWatch;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var esc = html.esc;
@@ -326,7 +327,10 @@
     /**
      * The switcher (block 'presetSwitcher'): the preset on, or Your settings and that they aren't
      * saved as one, between ‹ and ›; a dot for each stop (Your settings' a diamond), the one on
-     * filled; New preset (its name field while it is named, or why it can't) and All presets.
+     * filled; New preset (its name field while it is named, or why it can't) and All presets. Every
+     * other stop's name, and Your settings' line under theirs, sit hidden in the place of the one
+     * shown, which keeps the tallest's height: a name of two lines, or a stop without that line,
+     * moves neither the arrows nor what is under them as the arrows step.
      * @param {Object} S Settings.
      * @param {Object} ENV The watch's env.
      * @returns {string} HTML
@@ -341,17 +345,34 @@
         var dots = stops.map(function (s) {
             return '<span class="prs-dot' + (s === -1 ? ' yours' : '') + (s === cur ? ' on' : '') + '"></span>';
         }).join('');
+        var others = stops.filter(function (s) { return s !== cur; }).map(function (s) {
+            return '<div class="prs-ghost" aria-hidden="true"><div class="prs-gn">' + esc(s === -1 ? YOURS : list[s].name)
+                + '</div>' + (s === -1 ? '<div class="prs-gs">' + NOT_SAVED + '</div>' : '') + '</div>';
+        }).join('');
         var acts = UI.mode === 'save' && UI.from === 'switcher' ? nameForm('Preset name', presets.nextName(list))
             : newPreset('switcher', onCheck().roomNow(st, list), list)
                 + kit.chip('All presets', { 'data-action': 'presetsAll' }, { nav: true });
         return '<div class="prs" role="group" aria-label="Presets"><div class="prs-top">'
             + arrow('presetPrev', 'Previous preset', 'prev', live)
-            + '<div class="prs-mid"><div class="prs-name">' + esc(name) + '</div>'
+            + '<div class="prs-mid"><div class="prs-head"><div class="prs-now"><div class="prs-name">' + esc(name) + '</div>'
             + (yours ? '<div class="prs-sub">' + NOT_SAVED + '</div>'
                 : '<span class="sr-only">Preset ' + (cur + 1) + ' of ' + list.length + '</span>')
-            + '<div class="prs-dots" aria-hidden="true">' + dots + '</div></div>'
+            + '</div>' + others + '</div><div class="prs-dots" aria-hidden="true">' + dots + '</div></div>'
             + arrow('presetNext', 'Next preset', 'next', live)
             + '</div><div class="prs-acts">' + acts + '</div></div>';
+    }
+
+    /**
+     * The fewest screens the watch draws at a stop of the switcher (saved-presets-on.js
+     * fewestScreens): the pinned watch keeps room for them (preview-watch.js keepRoom), so a step
+     * of the arrows never moves the switcher under it.
+     * @param {Object} S Settings.
+     * @param {Object} env This watch's env.
+     * @returns {number}
+     */
+    function roomOf(S, env) {
+        var list = listOf(S), st = stateOf(S, env);
+        return onCheck().fewestScreens(st, list, onCheck().currentOf(st, list));
     }
 
     // ── The window (saved-presets-window.js) ───────────────────────────────
@@ -656,6 +677,7 @@
     if (PConf && PConf.blocks && typeof PConf.blocks.register === 'function') {
         PConf.blocks.register('presetSwitcher', switcher);
         PConf.blocks.register('presetsWindow', win.windowHtml);
+        PW.keepRoom(roomOf);
         PConf.actions = PConf.actions || {};
         Object.keys(ACTIONS).forEach(function (id) { PConf.actions[id] = ACTIONS[id]; });
         if (PConf.hooks) {
