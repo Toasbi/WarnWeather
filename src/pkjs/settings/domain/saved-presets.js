@@ -55,7 +55,10 @@
     // How the page's script writes userData (inlineScriptLiteral): what a preset costs its URL.
     var scriptLiteral = node ? require('../../lib/script-literal.js') : window.ScriptLiteral;
 
-    /** The text's format: a text of a newer one is refused ('newer'). */
+    /**
+     * The text's format: a text of a newer one is refused ('newer'). Still 1: presets are new in
+     * 3.7.0, so no released app reads a text, and the dev builds' texts (the graphs as a string) still read.
+     */
     var FORMAT = 1;
     /** How many presets there can be. */
     var MAX_PRESETS = 10;
