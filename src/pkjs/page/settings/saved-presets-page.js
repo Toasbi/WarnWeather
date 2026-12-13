@@ -8,8 +8,8 @@
 // scrolling with the page, on every watch; the owner, 13 Dec): the name of the preset the page's
 // settings are, ‹ and › on either side, a dot for each preset under it, the one on filled; New
 // preset and All presets under them. A preset is on when an Apply of it would change none of the
-// page's settings, each side settled as the page would hold it after a Save and a new visit
-// (onFlag, settle). The arrows step through the list, round from the last to the first, and apply each preset at once,
+// page's settings, each side settled as an Apply leaves the page (onFlag, settle). The arrows step
+// through the list, round from the last to the first, and apply each preset at once,
 // as its Apply does: the watch above shows it, and nothing reaches the watch until Save; Back
 // discards it all, as any change. With no preset on, the switcher says Your settings and that they
 // aren't saved as a preset, and Your settings (◇) is the first stop before the dots. An arrow away
@@ -73,11 +73,6 @@
     /** The watches' names, as a preset's row says where it was saved. */
     var WATCH_NAMES = { aplite: 'Pebble Classic', basalt: 'Pebble Time', chalk: 'Pebble Time Round',
         diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo' };
-    /**
-     * The settings screens-page.js applyModes may move as an Apply settles (settle): the screens' own
-     * keys, the layout and its seed flag, and the modes the screens need.
-     */
-    var MODE_KEYS = /^(view|layoutPreset$|customLayoutSeeded$|radarMode$|healthMode$)/;
     /** How many screens a row of the window shows: every screen a watch can have (screens.js). */
     var ROW_SCREENS = 3;
     /** The window's rows whose pictures draw as it opens; the others draw a row a frame after. */
@@ -288,23 +283,25 @@
     var settledKeys = null;
 
     /**
-     * Whether settle may move a setting: one of applyModes' (MODE_KEYS), or one a heal names
-     * (PConf.hooks.healKeys, every heal registered as the page's files loaded).
+     * Whether settle may move a setting: one applyModes may write (screens-page.js MODE_KEYS), or one
+     * a heal names (PConf.hooks.healKeys, every heal registered as the page's files loaded).
      * @param {string} k A setting.
      * @returns {boolean}
      */
     function settles(k) {
         if (!settledKeys) {
             settledKeys = {};
-            PConf.hooks.healKeys().forEach(function (h) { settledKeys[h] = true; });
+            screensPage().MODE_KEYS.concat(PConf.hooks.healKeys()).forEach(function (h) { settledKeys[h] = true; });
         }
-        return MODE_KEYS.test(k) || has(settledKeys, k);
+        return has(settledKeys, k);
     }
 
     /**
-     * Settle a state of the settings as the page would hold them after a Save and a new visit: the
-     * modes the screens need (screens-page.js applyModes, as Save writes them), then the heals and
-     * the page-only rows read off them again (engine heal), as the page opens.
+     * Settle a state of the settings as an Apply leaves them on the page: its screens and their modes
+     * as a screen edit writes them (screens-page.js applyModes: a built-in layout made custom on a
+     * watch known to have screens, ensureCustom, then the modes the screens need; Save writes only
+     * those two modes), then the heals and the page-only rows read off them again (engine heal), as
+     * the page opens. The on check settles both sides alike.
      * @param {Object} state The settings (changed in place).
      * @param {Object} env This watch's env.
      * @param {Object} schema The schema.

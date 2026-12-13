@@ -222,6 +222,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         S.radarMode = m.radarMode;
         S.healthMode = m.healthMode;
     }
+    /**
+     * @returns {string[]} The settings applyModes may write: ensureCustom's (the layout, its seed
+     *   flag, the screen count and each screen's own keys, view-cycle.js specToKeys) and the modes.
+     */
+    function modeKeys() {
+        var out = ['layoutPreset', 'customLayoutSeeded', 'viewCount', 'radarMode', 'healthMode'];
+        for (var i = 0; i < M.MAX_SCREENS; i++) {
+            VIEW_STEMS.forEach(function (stem) { out.push('view' + stem + i); });
+        }
+        return out;
+    }
+    var MODE_KEYS = modeKeys();
 
     /**
      * Give a bar that has just come onto a screen its default slots (status-line-catalog.js
@@ -3339,6 +3351,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         hasScreens: hasScreens,
         ensureCustom: ensureCustom,
         applyModes: applyModes,
+        MODE_KEYS: MODE_KEYS,
         editScreens: editScreens,
         writeScreen: writeScreen,
         snapshot: snapshot,
