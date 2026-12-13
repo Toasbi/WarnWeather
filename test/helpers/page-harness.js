@@ -50,6 +50,7 @@ function builtPage(appFiles) {
 const TRIGGER_RE = /(<button type="button" class="sel-wrap" data-select=")([^"]*)(" aria-label=")([^"]*)("[^>]*><span>)([^<]*)(<\/span>)/g;
 const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+/** @param {string} s Markup. @returns {string} Its text, as the page escaped it (html.js esc). */
 const unescHtml = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
   .replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 // A derived (hintFrom) hint as engine.js renderRow writes it; group 2 is its row key,
@@ -728,4 +729,4 @@ function bootGeneratedPage(cfg, platformName, opts) {
   };
 }
 
-module.exports = { bootGeneratedPage };
+module.exports = { bootGeneratedPage, unescHtml };

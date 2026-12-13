@@ -18,15 +18,14 @@ const HEAVY_LOOK = Object.freeze({
   viewTop0: 'forecast', viewBody0: 'none', viewOrder0: 'CTAB', viewTopSize0: 'fill', viewStyle0: '2',
   viewLength0: '120', viewHighLow0: 'off', viewGridLines0: true, viewGridValues0: 'both', viewShading0: true,
   viewDaily0: '1', viewDailyDays0: '3', viewDailyIcons0: false, viewDailyWeekdays0: true, viewDailyBold0: true,
-  viewDailyStack0: true, viewName0: 'Week ahead',
+  viewDailyStack0: true,
   viewTop1: 'health', viewBody1: 'none', viewUpper1: 'health', viewOrder1: 'CTAB', viewTopSize1: 'fill',
   viewStyle1: '3', viewLength1: '120', viewHighLow1: 'off', viewGridLines1: true, viewGridValues1: 'both',
   viewShading1: true, viewDaily1: '1', viewDailyIcons1: false, viewDailyWeekdays1: true, viewDailyBold1: true,
-  viewDailyStack1: true, viewName1: 'Activity', viewStripOff1: true,
+  viewDailyStack1: true, viewStripOff1: true,
   viewTop2: 'none', viewStyle2: '5', viewUpper2: 'health', viewOrder2: 'TCAB', viewLength2: '120',
   viewHighLow2: 'off', viewGridLines2: true, viewGridValues2: 'both', viewShading2: true, viewDaily2: '1',
-  viewDailyIcons2: false, viewDailyWeekdays2: true, viewDailyBold2: true, viewDailyStack2: true,
-  viewName2: 'Short graph', viewStripOff2: true,
+  viewDailyIcons2: false, viewDailyWeekdays2: true, viewDailyBold2: true, viewDailyStack2: true, viewStripOff2: true,
   statusTopLeft: 'aqi', statusTopRight: 'battery', statusBar4Made: true, statusBar5Made: true,
   statusBar4Left: 'temp', statusBar4Mid: 'date', statusBar4Right: 'aqi', statusBar5Left: 'temp',
   statusBar5Mid: 'condition', statusBar5Right: 'humidity', statusBar4Name: 'Bar four', threshAqiOn: true,
@@ -98,4 +97,4 @@ function heavyEntries() {
   return [1, 2, 3, 4, 5].map((n) => ({ id: 'heavy-look-' + n, text: heavyText('Heavy look ' + n) }));
 }
 
-module.exports = { HEAVY_LOOK, GRAPH_PICKS, GRAPH_NAMES, heavySettings, heavyText, heavyEntries };
+module.exports = { GRAPH_PICKS, heavySettings, heavyEntries };

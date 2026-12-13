@@ -12,7 +12,7 @@ const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
-const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { bootGeneratedPage, unescHtml } = require('../../helpers/page-harness.js');
 const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
@@ -141,10 +141,6 @@ function type(h, field, value) {
   h.docDispatch('input', { target: { getAttribute: (n) => (n === 'data-preset-field' ? field : null), value: value } });
 }
 
-/** @param {string} s Markup. @returns {string} Its text, as the page escaped it (html.js esc). */
-const unesc = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, '\'')
-  .replace(/&amp;/g, '&');
-
 /**
  * The switcher as it shows: the name, the line under it ('' for none), its dots in order ('◇' Your
  * settings, '○' a preset; '◆' and '●' where it is), and what a screen reader was told last.
@@ -157,7 +153,7 @@ function switcher(h) {
   const sub = /<div class="prs-sub">([^<]*)<\/div>/.exec(html);
   const dots = Array.from(html.matchAll(/<span class="prs-dot( yours)?( on)?"><\/span>/g),
     (m) => (m[1] ? (m[2] ? '◆' : '◇') : (m[2] ? '●' : '○'))).join('');
-  return { name: name ? unesc(name[1]) : null, sub: sub ? unesc(sub[1]) : '', dots: dots,
+  return { name: name ? unescHtml(name[1]) : null, sub: sub ? unescHtml(sub[1]) : '', dots: dots,
     said: h.window.document.getElementById('pr-live').textContent };
 }
 
@@ -178,7 +174,7 @@ function rows(h) {
   return h.win().split('role="listitem"').slice(1).map((r) => {
     const name = /<div class="pr-head"><span class="ui-n">([^<]*)<\/span>(<span class="pr-on">On<\/span>)?/.exec(r);
     const line = /<div class="ui-d pr-line">([^<]*)<\/div>/.exec(r);
-    return { name: name ? unesc(name[1]) : null, on: Boolean(name && name[2]), line: line ? unesc(line[1]) : '',
+    return { name: name ? unescHtml(name[1]) : null, on: Boolean(name && name[2]), line: line ? unescHtml(line[1]) : '',
       caps: Array.from(r.matchAll(/<span class="pr-cap">([^<]*)<\/span>/g), (m) => m[1]),
       apply: r.indexOf('aria-label="Apply ') !== -1 };
   });

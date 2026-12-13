@@ -26,6 +26,7 @@ const lookGolden = require('../../helpers/saved-presets-look-golden.js');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
+const { GRAPH_PICKS, heavySettings } = require('../../helpers/heavy-look.js');
 
 const engine = global.PConf.engine;
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
@@ -353,29 +354,34 @@ test('a preset saved by 3.7.0 keeps an old built-in it holds, through Apply and 
 // default, as it holds every other setting: five such graphs cost the page's URL a few hundred
 // characters, not ten thousand, so ten presets fit its room.
 
+let heavy = null;
+
 /**
- * Settings on emery with five graphs beside the first, as the page stores them: every value of
- * each, a few picked.
- * @returns {{stored: Object, picks: Array<Object>}} The settings as Save stores them, and each
- *   graph's picks.
+ * The heavy look on emery (test/helpers/heavy-look.js): five graphs beside the first, as the page
+ * stores them, every value of each, a few picked; and a preset of it, as a preset holds it (lean) and
+ * as presets held it before (asStored: the graphs' JSON text, every value of each). Made once: read
+ * it, never change it.
+ * @returns {{stored: Object, picks: Array<Object>, lean: Object, asStored: Object}} The settings as
+ *   Save stores them, each graph's picks off their default (what lean holds of it), and the preset.
  */
-function fiveGraphs() {
-  const S = stateOf(EMERY, { layoutPreset: 'custom', viewCount: '3', viewBody1: 'forecast', viewStyle1: '2' });
-  const picks = [{ secondaryLine: 'feels', gcPrecipLineDark: '#FF0000' }, { thirdLine: 'cloud' }, {},
-    { fourthLine: 'feels', gcCloudLineDark: '#555555' }, { secondaryLineFill: false }];
-  picks.forEach((pick, i) => { S.graphStyles = GS.withStyle(S, i + 1, Object.assign(GS.valuesOf(S, 0), pick)); });
-  S.graphStyles = GS.withName(S, 1, 'Long forecast');
-  return { stored: engine.serialize(schema, S, EMERY), picks: picks };
+function heavyLook() {
+  if (!heavy) {
+    const { stored } = heavySettings();
+    const start = GS.valuesOf(stateOf(EMERY), 0);
+    const picks = GRAPH_PICKS.map((pick) => Object.fromEntries(Object.entries(pick).filter(([k, v]) => v !== start[k])));
+    const lean = look.makePreset(schema, stored, EMERY, 'Five graphs', '3.7.0');
+    heavy = { stored, picks, lean,
+      asStored: Object.assign({}, lean, { values: Object.assign({}, lean.values, { graphStyles: stored.graphStyles }) }) };
+  }
+  return heavy;
 }
 
 test('a preset holds each graph\'s values off their default, and Apply puts the graphs back as the page stored them', () => {
-  const { stored, picks } = fiveGraphs();
+  const { stored, picks, lean: preset, asStored } = heavyLook();
   assert.equal(GS.parse(stored).styles.filter(Boolean).length, 5, 'premise: five graphs');
   assert.equal(Object.keys(GS.parse(stored).styles[1]).length, GS.GOVERNED.length, 'premise: every value of each');
-  const preset = look.makePreset(schema, stored, EMERY, 'Five graphs', '3.7.0');
   assert.deepEqual(preset.values.graphStyles.styles, [null].concat(picks), 'each graph holds its picks alone');
   assert.deepEqual(preset.values.graphStyles.names, GS.parse(stored).names);
-  const asStored = Object.assign({}, preset, { values: Object.assign({}, preset.values, { graphStyles: stored.graphStyles }) });
   assert.ok(presets.sizeOf(preset) * 4 < presets.sizeOf(asStored), presets.sizeOf(preset) + ' URL characters, not '
     + presets.sizeOf(asStored));
   const plan = look.applyPlan(schema, engine.serialize(schema, stateOf(EMERY), EMERY), preset, EMERY);
@@ -387,10 +393,8 @@ test('a preset holds each graph\'s values off their default, and Apply puts the 
 });
 
 test('a preset from before holding the graphs as JSON, every value of each, imports and applies as it was', () => {
-  const { stored, picks } = fiveGraphs();
-  const lean = look.makePreset(schema, stored, EMERY, 'Five graphs', '3.7.0');
   // The text and the stored preset 3.6.1 made: the graphs' JSON text, every value of each.
-  const old = Object.assign({}, lean, { values: Object.assign({}, lean.values, { graphStyles: stored.graphStyles }) });
+  const { stored, picks, asStored: old } = heavyLook();
   const oldText = 'WarnWeather preset, format 1, v3.7.0 dev, watch emery\n'
     + JSON.stringify({ format: 1, name: old.name, watch: old.watch, version: old.version, build: old.build,
       values: old.values }, null, 1) + '\n';
@@ -406,9 +410,7 @@ test('a preset from before holding the graphs as JSON, every value of each, impo
 });
 
 test('a list stored before is held as presets are now: each graph\'s values off their default, on the preset\'s watch', () => {
-  const { stored, picks } = fiveGraphs();
-  const lean = look.makePreset(schema, stored, EMERY, 'Five graphs', '3.7.0');
-  const old = Object.assign({}, lean, { values: Object.assign({}, lean.values, { graphStyles: stored.graphStyles }) });
+  const { lean, asStored: old } = heavyLook();
   const other = { name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev', values: { theme: 'light' } };
   const list = presets.cleanList([old, other]);
   const held = look.holdList(schema, list, BASALT);
@@ -421,7 +423,7 @@ test('a list stored before is held as presets are now: each graph\'s values off 
 });
 
 test('New preset knows before the tap whether the list has room for the look', () => {
-  const { stored } = fiveGraphs();
+  const { stored } = heavyLook();
   const preset = look.makePreset(schema, stored, EMERY, '', '');
   // Beside a list, as the page asks: how many presets it holds and what they cost between them.
   const roomBeside = (settings, list) => look.roomToSave(schema, settings, EMERY, list.length, presets.usedRoom(list));
