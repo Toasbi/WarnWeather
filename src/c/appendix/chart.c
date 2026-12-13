@@ -291,6 +291,18 @@ static int chart_value_y(int16_t v, int lo, int range, int inner_h,
     return CHART_VERTEX_Y(zero, dir, h + inset_zero, true);
 }
 
+// A SOLID line's row for sample v (chart_value_y: the layer's range over inner_h px, out from its
+// zero row in direction dir), the caller's loop-invariant reads passed in. A sample at or below
+// the floor lands where lo does: the zero row a JOIN line comes down to next to a reading
+// (chart_next_run), held on the plot's first row when it hangs, like any vertex. Any other one is
+// never drawn; the clamp only keeps the CHART_ABSENT sentinel's arithmetic in range.
+static inline __attribute__((always_inline)) int chart_line_row(const ChartLineLayer *l,
+                                                                 int16_t v, int range,
+                                                                 int inner_h, int zero, int dir) {
+    return chart_value_y(v < l->lo ? (int16_t)l->lo : v, l->lo, range, inner_h, zero, dir,
+                         l->inset_bottom);
+}
+
 // Draw a metric as one little mark per slot, column-aligned to the rain bars:
 // filled square caps (the dots style), or — on capable platforms — little x
 // marks. The width follows the line's width setting (the caller sets it to the
@@ -447,14 +459,8 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
     const int  zero        = CHART_ZERO(r);
     const int  range       = l->hi - l->lo;
     for (int i = 0; i < count; ++i) {
-        // A sample at or below the floor lands where lo does: the zero row a JOIN line
-        // comes down to next to a reading (chart_next_run), held on the plot's first row
-        // when it hangs, like any vertex. Any other one is never drawn; the clamp only
-        // keeps the CHART_ABSENT sentinel's arithmetic in range.
-        const int16_t v = vals[i] < l->lo ? (int16_t)l->lo : vals[i];
         pts[i] = GPoint(chart_slot_tick_x(&r->geo, i),
-                        chart_value_y(v, l->lo, range, inner_h,
-                                      zero, CHART_DIR(r), l->inset_bottom));
+                        chart_line_row(l, vals[i], range, inner_h, zero, CHART_DIR(r)));
     }
 
     graphics_context_set_stroke_color(r->ctx, l->color);
@@ -468,12 +474,10 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
 #if defined(PBL_PLATFORM_EMERY) && defined(WW_LINE_CURVE)
     // emery: a days graph's temperature drawn in two parts, its past and its present.
     if (l->ends & CHART_CURVE_BEFORE) {
-        before = chart_value_y(vals[-1] < l->lo ? (int16_t)l->lo : vals[-1], l->lo, range,
-                               inner_h, zero, CHART_DIR(r), l->inset_bottom);
+        before = chart_line_row(l, vals[-1], range, inner_h, zero, CHART_DIR(r));
     }
     if (l->ends & CHART_CURVE_AFTER) {
-        after = chart_value_y(vals[count] < l->lo ? (int16_t)l->lo : vals[count], l->lo, range,
-                              inner_h, zero, CHART_DIR(r), l->inset_bottom);
+        after = chart_line_row(l, vals[count], range, inner_h, zero, CHART_DIR(r));
     }
 #endif
 
@@ -509,13 +513,13 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
                                                     ? CHART_CURVE_NO_END : pts[start - 1].y;
             const int e_row = end == count ? after : vals[end] == CHART_ABSENT
                                                      ? CHART_CURVE_NO_END : pts[end].y;
-            GPoint a = pts[start];
-            for (int16_t x = a.x; x <= pts[end - 1].x; ++x) {
-                const GPoint b = GPoint(x, chart_curve_y_for_x(&pts[start], run, 0, b_row,
-                                                               e_row, x));
-                if (x != pts[start].x) {
-                    graphics_draw_line(r->ctx, a, b);
-                }
+            const GPoint *const own = &pts[start];
+            const int16_t last = own[run - 1].x;
+            GPoint a = GPoint(own[0].x, chart_curve_y_for_x(own, run, 0, b_row, e_row, own[0].x));
+            while (a.x < last) {
+                const int16_t x = a.x + 1;
+                const GPoint b = GPoint(x, chart_curve_y_for_x(own, run, 0, b_row, e_row, x));
+                graphics_draw_line(r->ctx, a, b);
                 a = b;
             }
 #else
