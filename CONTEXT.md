@@ -89,9 +89,9 @@ alert on screen answers the flick first (layout.h `flick_route`; *After a flick*
 
 **Screen (settings page)**:
 One view of the flick cycle as the settings page edits it: a list of rows, top to bottom
-(`src/pkjs/layout/domain/screens.js`), compiled to the custom layout's per-view keys. Its name belongs to the
-page (`viewName{i}`: never compiled, sent or in telemetry) and moves with the screen; '' reads
-as its place: Default, Flick 1 or Flick 2. The top screen is the Default, the one the watch
+(`src/pkjs/layout/domain/screens.js`), compiled to the custom layout's per-view keys. It is called
+by its place, Default, Flick 1 or Flick 2 (`screens.js` nameOf), and has no name of its own: one
+moved to another place takes that place's name. The top screen is the Default, the one the watch
 returns to, and it always shows the clock. On emery a screen sets its forecast graph's Forecast
 length (`viewLength{i}`, ADR 0016) and its **Graph display** (ADR 0017). A screen moved there gets the clock, or stays where
 it was when the clock does not fit (`src/pkjs/page/layout/screens-page.js` moveScreen).

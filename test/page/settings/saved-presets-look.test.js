@@ -59,14 +59,16 @@ function itemOf(key) {
 
 test('a preset holds the look: the screens, graphs, status bars, Daily summary, theme, colors, fonts, and the radar\'s look', () => {
   const keys = look.lookKeys(schema, EMERY);
-  ['layoutPreset', 'viewCount', 'viewName1', 'viewBody1', 'viewDaily0', 'dailySummaryIcons', 'graphStyles',
+  ['layoutPreset', 'viewCount', 'viewBody1', 'viewDaily0', 'dailySummaryIcons', 'graphStyles',
     'statusTopLeft', 'statusBar4Left', 'statusTopOnDemandLeftItems', 'theme', 'colorTime', 'timeFont',
     'largeGraphFont', 'radarColor', 'radarNoRainText', 'radarMode', 'themeAuto', 'themeNight',
     'threshStepsWarnLook', 'threshStepsDangerColor', 'stepsSlotIcon']
     .forEach((k) => assert.ok(keys.indexOf(k) !== -1, k + ' is the look'));
   ['provider', 'temperatureUnits', 'fetchIntervalMin', 'location', 'owmApiKey', 'rainbowApiKey', 'holidayCountry',
     'holidayRegion', 'vibe', 'radarEnabled', 'radarProvider', 'warningsAck', 'featureTipsAck', 'onboardingDone',
-    'configTheme', 'threshGustWarn', 'alertGustDisplay', 'batteryLowLevel', privateSettings.PRESETS_KEY]
+    'configTheme', 'threshGustWarn', 'alertGustDisplay', 'batteryLowLevel', privateSettings.PRESETS_KEY,
+    // A screen's name, which the page once stored: a screen is called by its place (screens.js nameOf).
+    'viewName0', 'viewName1', 'viewName2']
     .concat(COUNTDOWN_DATES, Object.keys(NOT_THE_LOOK))
     .forEach((k) => assert.equal(keys.indexOf(k), -1, k + ' is not the look'));
 });
@@ -210,8 +212,11 @@ test('Import keeps only the values their settings can take', () => {
   const read = look.fromText(schema, text, EMERY);
   assert.equal(read.error, '');
   assert.deepEqual(Object.keys(read.preset.values).sort(),
-    ['colorToday', 'layoutPreset', 'statusTopLeft', 'theme', 'viewCount', 'viewName1'].sort());
+    ['colorToday', 'layoutPreset', 'statusTopLeft', 'theme', 'viewCount'].sort(), 'an old preset\'s screen name falls away');
   assert.equal(read.preset.name, 'Mixed');
+  // Apply writes none either: a preset saved while screens had names applies as any other.
+  const plan = look.applyPlan(schema, engine.serialize(schema, stateOf(EMERY), EMERY), presets.fromText(text).preset, EMERY);
+  assert.deepEqual([plan.next.theme, plan.next.viewCount, plan.next.viewName1], ['light', '2', undefined]);
   assert.equal(look.fromText(schema, 'not a preset', EMERY).error, 'unreadable');
   assert.equal(look.fromText(schema, '{"format": 9, "values": {}}', EMERY).error, 'newer');
   assert.equal(look.fromText(schema, '', EMERY).error, 'empty');

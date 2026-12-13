@@ -80,12 +80,12 @@ function barLine(html, bar) {
   return html.slice(start, html.indexOf('</button></div>', go) + '</button></div>'.length);
 }
 
-test('the Your status bars card prints the screens\' names as text, not markup', () => {
+test('the Your status bars card names the screen a bar shows on by its place; a screen\'s name stored before is read by nothing', () => {
   const page = bootGeneratedPage(Object.assign({}, THREE, { viewName0: '<i>Mine</i>' }));
   page.clickTab('watch');
   const line = barLine(page.scroll.innerHTML, 'forecast');
-  assert.ok(line.indexOf('<span class="ui-d">&lt;i&gt;Mine&lt;/i&gt;</span>') !== -1, line);
-  assert.equal(line.indexOf('<i>Mine</i>'), -1);
+  assert.ok(line.indexOf('<span class="ui-d">Default</span>') !== -1, line);
+  assert.equal(line.indexOf('Mine'), -1);
 });
 
 test('the Your status bars card: every bar by its name, where it shows and its slots; a tap anywhere on a bar opens its dialog', () => {

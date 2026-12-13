@@ -80,7 +80,7 @@ var levelRows = levelRowsSchema.levelRows;
 // leaf).
 var alertsSchema = require('../alerts/alerts-schema.js');
 var ON_DEMAND = require('../../status-bars/domain/on-demand.js');
-// The longest name a bar, a screen or a graph keeps (screens.js cleanName).
+// The longest name a bar or a graph keeps (screens.js cleanName).
 var SCREENS = require('../../layout/domain/screens.js');
 var NAME_MAX = SCREENS.NAME_MAX;
 var ALERT_KINDS = alertsSchema.ALERT_KINDS;

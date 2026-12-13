@@ -463,7 +463,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         M.screensOf(S, env).forEach(function (list, i) {
             var fc = list[M.idxOf(list, 'fc')], k = drawnBy(S, fc);
             if (k >= 0) {
-                (out[k] = out[k] || []).push({ name: M.nameOf(S, i), len: blockLength(S, fc), display: GD.ofBlock(fc) });
+                (out[k] = out[k] || []).push({ name: M.nameOf(i), len: blockLength(S, fc), display: GD.ofBlock(fc) });
             }
         });
         return out;
@@ -1385,7 +1385,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ensureStyle();
         var k = pickIndex(S), lists = M.screensOf(S, env), none = [], full = false, kept = false;
         var chips = lists.map(function (list, i) {
-            var name = M.nameOf(S, i), drawn = drawnBy(S, list[M.idxOf(list, 'fc')]);
+            var name = M.nameOf(i), drawn = drawnBy(S, list[M.idxOf(list, 'fc')]);
             if (drawn < 0) { none.push(name); return kit.chip(name, { disabled: true }); }
             if (drawn === k) {
                 // The first graph's tick stays: a screen draws it unless it has another graph.

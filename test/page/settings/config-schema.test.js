@@ -145,9 +145,8 @@ const EXPECTED_KEYS = [
   'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
   'viewDailyIcons0','viewDailyIcons1','viewDailyIcons2','viewDailyWeekdays0','viewDailyWeekdays1','viewDailyWeekdays2',
   'viewDailyBold0','viewDailyBold1','viewDailyBold2','viewDailyStack0','viewDailyStack1','viewDailyStack2',
-  // The screens' names (3.0): page-only, never compiled or sent (screens.js nameOf).
-  'viewName0','viewName1','viewName2',
-  // The status bars' names (3.0): page-only too (screens.js barName).
+  // The status bars' names (3.0): page-only, never compiled or sent (screens.js barName). A screen
+  // has no name of its own: it is called by its place (screens.js nameOf).
   'statusForecastName','statusRadarName','statusHealthName',
   // Bars 4 to 6 (Pebble Time 2, New status bar): each one's made flag, name, slots and their
   // countdown dates (its side lists are on-demand.js DEFAULTS', ALERT_KEYS).

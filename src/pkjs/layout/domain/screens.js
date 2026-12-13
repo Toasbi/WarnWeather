@@ -35,12 +35,12 @@
 // (the bands in the order the watch draws them, the Watch bar first, the body last), and
 // screensOf reads every screen of a settings blob, a preset's too.
 //
-// THE NAMES. A screen's name is the page's own (viewName{i}, never compiled or sent): what the
-// user called it, else its place's (NAMES: Default, Flick 1, Flick 2), so a screen moved to
-// the top reads as the Default until it is named. nameOf is THE reading, for every label. A
-// status bar's name is the page's own too (<prefix>Name, on-demand.js BARS' prefix): what the
-// user called it, else its kind's (Forecast bar, Radar bar, Health bar, Status bar 4 ...); barName reads
-// it, and blockName names any row by it. The Watch bar is one for every screen and keeps its name.
+// THE NAMES. A screen is called by its place (NAMES: Default, Flick 1, Flick 2) and has no name
+// of its own (the owner, 12 Dec: "just call in default, flick 1 and flick 2"), so a screen moved
+// to the top is the Default. nameOf is THE reading, for every label. A status bar's name is the
+// page's own (<prefix>Name, on-demand.js BARS' prefix): what the user called it, else its kind's
+// (Forecast bar, Radar bar, Health bar, Status bar 4 ...); barName reads it, and blockName names
+// any row by it. The Watch bar is one for every screen and keeps its name.
 //
 // THE MODES. radarMode and healthMode are no longer picked: deriveModes works them out from
 // the screens (on Save, and in the 2.6 migration, settings/domain/migrations/screens.js), so every reader of
@@ -79,9 +79,9 @@
   var MAX_SCREENS = 3;
   // The most status bars one screen shows (the Watch bar aside).
   var SCREEN_BARS = 2;
-  // The places' names, the Default first: a screen's name until it is given one (nameOf).
+  // The places' names, the Default first: what each screen is called (nameOf).
   var NAMES = ['Default', 'Flick 1', 'Flick 2'];
-  // The longest name a screen, a bar or a graph keeps (cleanName).
+  // The longest name a bar or a graph keeps (cleanName).
   var NAME_MAX = 24;
   var CAL_ROWS = ['2', '3'];
   var GRAPH_SIZES = ['2', '3', '4', 'fill'];
@@ -109,7 +109,7 @@
   BODY_KIND[VC.BODY_RADAR] = 'radar';
 
   /**
-   * A name as a screen keeps it: trimmed, at most NAME_MAX characters ('' for none).
+   * A name as a bar or a graph keeps it: trimmed, at most NAME_MAX characters ('' for none).
    * @param {*} text The name typed.
    * @returns {string}
    */
@@ -118,13 +118,12 @@
   }
 
   /**
-   * A screen's name (THE NAMES above): its own, else its place's.
-   * @param {?Object} S Settings.
+   * What a screen is called (THE NAMES above): its place's name.
    * @param {number} i View slot.
-   * @returns {string}
+   * @returns {string} '' for a slot past the last place
    */
-  function nameOf(S, i) {
-    return cleanName(S && S['viewName' + i]) || NAMES[i] || '';
+  function nameOf(i) {
+    return NAMES[i] || '';
   }
 
   // Each status bar row's bar (on-demand.js BARS: its key prefix, so its slots and its name),

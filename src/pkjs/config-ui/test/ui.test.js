@@ -69,23 +69,23 @@ test('a list row that opens something and its ×: escaped, the line and the × l
 });
 
 test('the header of a full-screen view: the way out, the kicker over the title and its pencil, Done; renamed, the field with OK', () => {
-  const o = { titleId: 't1', title: 'Flick <1>', kicker: 'Screens', way: { glyph: '&#8249;', label: 'Back', at: { 'data-se': 'close' } },
-    pen: { 'data-se': 'rename' }, done: { 'data-se': 'close' }, rename: null };
-  assert.equal(ui.header(o), '<div class="dlg-hdr"><button type="button" class="dlg-x" data-se="close" aria-label="Back">&#8249;</button>'
-    + '<div class="dlg-ttlwrap"><span class="dlg-kick">Screens</span><span class="dlg-ttlline"><span class="ssel-modal-ttl dlg-ttl" '
-    + 'id="t1">Flick &lt;1&gt;</span>' + ui.penButton('Flick <1>', { 'data-se': 'rename' }) + '</span></div>'
-    + '<button type="button" class="dlg-done" data-se="close">Done</button></div>');
+  const o = { titleId: 't1', title: 'Bar <4>', kicker: 'Your status bars', way: { glyph: '&#8249;', label: 'Back',
+    at: { 'data-dlg-back': true } }, pen: { 'data-dlg-rename': true }, done: { 'data-dlg-done': true }, rename: null };
+  assert.equal(ui.header(o), '<div class="dlg-hdr"><button type="button" class="dlg-x" data-dlg-back aria-label="Back">&#8249;</button>'
+    + '<div class="dlg-ttlwrap"><span class="dlg-kick">Your status bars</span><span class="dlg-ttlline"><span class="ssel-modal-ttl dlg-ttl" '
+    + 'id="t1">Bar &lt;4&gt;</span>' + ui.penButton('Bar <4>', { 'data-dlg-rename': true }) + '</span></div>'
+    + '<button type="button" class="dlg-done" data-dlg-done>Done</button></div>');
   const bare = ui.header(Object.assign({}, o, { pen: null, done: null, kicker: '' }));
   assert.equal(bare.indexOf('ui-pen'), -1, 'no pencil');
   assert.equal(bare.indexOf('Done'), -1, 'no Done: a view that only picks');
   assert.equal(bare.indexOf('dlg-kick'), -1, 'no kicker');
-  assert.ok(ui.header(Object.assign({}, o, { titleHtml: 'Flick <b>1</b>' })).indexOf('id="t1">Flick <b>1</b></span>') !== -1,
+  assert.ok(ui.header(Object.assign({}, o, { titleHtml: 'Bar <b>4</b>' })).indexOf('id="t1">Bar <b>4</b></span>') !== -1,
     'titleHtml is markup (the engine glues its \'?\' on)');
-  const renaming = ui.header(Object.assign({}, o, { rename: { at: { 'data-se-name': true }, okAt: { 'data-se': 'renameok' },
-    label: 'Screen name', maxlength: 24, placeholder: 'Flick 1', value: 'Flick <1>' } }));
-  assert.equal(renaming, '<div class="dlg-hdr renaming"><button type="button" class="dlg-x" data-se="close" aria-label="Back">&#8249;'
-    + '</button><span class="ssel-modal-ttl sr-only" id="t1">Flick &lt;1&gt;</span>' + ui.renameField({ at: { 'data-se-name': true },
-    okAt: { 'data-se': 'renameok' }, label: 'Screen name', maxlength: 24, placeholder: 'Flick 1', value: 'Flick <1>' }) + '</div>');
+  const field = { at: { 'data-dlg-rename-in': true }, okAt: { 'data-dlg-rename-ok': true }, label: 'Status bar name', maxlength: 24,
+    placeholder: 'Status bar 4', value: 'Bar <4>' };
+  const renaming = ui.header(Object.assign({}, o, { rename: field }));
+  assert.equal(renaming, '<div class="dlg-hdr renaming"><button type="button" class="dlg-x" data-dlg-back aria-label="Back">&#8249;'
+    + '</button><span class="ssel-modal-ttl sr-only" id="t1">Bar &lt;4&gt;</span>' + ui.renameField(field) + '</div>');
 });
 
 test('a popup\'s header: its title escaped, then the × that closes it, named for assistive tech', () => {

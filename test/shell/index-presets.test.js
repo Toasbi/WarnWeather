@@ -12,7 +12,7 @@ const { bootIndex } = require('../helpers/index-harness.js');
 const { injectedOf } = require('../helpers/settings-url.js');
 
 const RAIN = { id: '', name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev',
-  values: { viewName1: 'Rain', radarColor: 'white' } };
+  values: { statusBar4Name: 'Rain', radarColor: 'white' } };
 
 /**
  * Open the settings page as the phone does, on a device's data: URL.

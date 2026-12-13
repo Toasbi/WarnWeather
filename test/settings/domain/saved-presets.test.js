@@ -9,7 +9,7 @@ const privateSettings = require('../../../src/pkjs/settings/domain/private-setti
 const { inlineScriptLiteral } = require('../../../src/pkjs/config-ui/index.js');
 
 const RAIN = { name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev',
-  values: { layoutPreset: 'custom', viewCount: '2', viewName1: 'Rain', radarColor: 'white', boldTime: true, n: 3 } };
+  values: { layoutPreset: 'custom', viewCount: '2', statusBar4Name: 'Rain', radarColor: 'white', boldTime: true, n: 3 } };
 // RAIN as a text reads: the user's own (no id).
 const RAIN_READ = Object.assign({ id: '' }, RAIN);
 
@@ -18,7 +18,7 @@ test('a preset travels as a header line people can read, then its JSON', () => {
   const lines = text.split('\n');
   assert.equal(lines[0], 'WarnWeather preset, format 1, v3.6.0 dev, watch emery');
   assert.deepEqual(JSON.parse(lines.slice(1).join('\n')), Object.assign({ format: 1 }, RAIN));
-  assert.ok(lines.indexOf('  "viewName1": "Rain",') !== -1, 'one setting a line');
+  assert.ok(lines.indexOf('  "statusBar4Name": "Rain",') !== -1, 'one setting a line');
   assert.deepEqual(presets.fromText(text), { preset: RAIN_READ, error: '' });
   assert.equal(presets.toText({ name: 'A', watch: '', version: '', build: '', values: {} }).split('\n')[0],
     'WarnWeather preset, format 1', 'a header names only what the preset knows');
@@ -51,11 +51,11 @@ test('a hostile text keeps nothing but plain values of settings-shaped keys, and
     + ', "watch": "../../etc", "version": "3.6.0; rm -rf", "build": "DEV!", "values": {'
     + '"__proto__": {"polluted": true}, "constructor": "x", "theme": "light", "nested": {"a": 1}, "list": [1],'
     + ' "nan": null, "big": "' + 'b'.repeat(presets.VALUE_MAX + 1) + '", "bad key": "x", "1st": "x",'
-    + ' "owmApiKey": "SECRET", "location": "52.5,13.4", "viewName1": "Rain"}}';
+    + ' "owmApiKey": "SECRET", "location": "52.5,13.4", "statusBar4Name": "Rain"}}';
   const read = presets.fromText(hostile);
   assert.equal(read.error, '');
   assert.equal(({}).polluted, undefined, 'nothing reached Object.prototype');
-  assert.deepEqual(Object.keys(read.preset.values).sort(), ['constructor', 'theme', 'viewName1'],
+  assert.deepEqual(Object.keys(read.preset.values).sort(), ['constructor', 'statusBar4Name', 'theme'],
     'plain values of settings-shaped keys only (the page then asks the schema)');
   assert.equal(read.preset.name, ('Evil preset' + ' x'.repeat(40)).slice(0, presets.NAME_MAX).replace(/ +$/, ''),
     'a name on one line, at most NAME_MAX characters');
@@ -139,7 +139,7 @@ test('sizeOf counts at least what a preset costs the page\'s URL, whatever it ho
   texts.forEach((text) => {
     // Every field beside the name and the values at its longest.
     const preset = { id: 'a' + '-'.repeat(presets.ID_MAX - 1), name: text, watch: 'abcdefghijklmnop',
-      version: '333.333.333', build: 'abcdefghijkl', values: { viewName1: text, graphStyles: text + text, boldTime: true,
+      version: '333.333.333', build: 'abcdefghijkl', values: { statusBar4Name: text, graphStyles: text + text, boldTime: true,
         viewCount: 3 } };
     assert.deepEqual(presets.cleanPreset(preset).id, preset.id);
     assert.deepEqual(presets.cleanPreset(preset).watch, preset.watch);

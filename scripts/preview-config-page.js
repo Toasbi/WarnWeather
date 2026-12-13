@@ -94,7 +94,7 @@ function previewPresets() {
   return { presets: presetsDomain.cleanList([
     { name: 'Rain focus', watch: 'emery', version: version, build: 'dev', values: {
       layoutPreset: 'custom', viewCount: '2', viewUpper0: 'weather', viewLower0: 'radar', viewBody1: 'radar',
-      viewName1: 'Rain', radarColor: 'white', statusTopLeft: 'uv' } },
+      radarColor: 'white', statusTopLeft: 'uv' } },
     { name: 'Daylight', watch: 'basalt', version: version, build: 'dev', values: {
       layoutPreset: 'custom', theme: 'light', timeFont: 'bitham', colorTime: '#0000AA' } }
   ]) };

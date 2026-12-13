@@ -1084,7 +1084,7 @@
         var n = 0, figs = '';
         views.forEach(function (spec, i) {
             if (!spec && !editable) { return; }
-            var name = screens.nameOf(st, i) || 'View ' + (i + 1);
+            var name = screens.nameOf(i) || 'View ' + (i + 1);
             var scr = spec ? screenSvg(spec, i, st, env, userData || {}, f, now) : viewScreen(st, env, i, userData);
             var inner = '<div class="wpv-card" style="background:' + bg + '">' + scr.svg + '</div>'
                 + '<span class="wpv-cap" aria-hidden="true">' + esc(name) + '</span>';

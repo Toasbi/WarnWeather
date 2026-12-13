@@ -129,7 +129,8 @@ screen).
   ("3-day forecast"), and a screen of two graphs after both ("Radar + forecast"). The health graph
   alone is named after its calendar, as the forecast's layouts are ("Compact calendar", "No
   calendar" under the Health heading); its screen is called Health. So is the radar alone, under
-  the Rain radar heading; its screen is called Rain radar.
+  the Rain radar heading; its screen is called Rain radar. (The cards keep their names; the screens
+  they add are called by their places since the amendment below.)
 - **Who gets them.** The card graphs need graph styles and a Forecast length: a known Pebble Time
   2. An unknown watch might draw no Daily summary, so it isn't offered them. The other watches get
   the 24-hour, Rain radar and Health groups. aplite has no screens.
@@ -197,3 +198,13 @@ screen).
     them under 2; without snapping they went 7.6 to 7.8, one 4.9.
   - A phone's Chrome flings on a curve of its own and ends a snap sooner (each frame 0.9 of the
     last, 0.92 on a desktop). The phone wasn't measured.
+
+## Amendment, 2026-12-12: a screen is called by its place
+
+The owner, 12 Dec: "just remove the name in the ui and just call in default, flick 1 and flick 2".
+A screen has no name of its own: every label calls it by its place, Default, Flick 1 or Flick 2
+(`screens.js` `nameOf`), on every watch with screens, and the screen editor's title has no pencil.
+A card no longer names the screen it adds, nor does setup; a screen moved takes its new place's
+name. The `viewName<i>` keys are gone from the schema and from a preset's look: a name stored
+before is read by nothing and left out of the settings the page saves, and Import drops one an old
+preset's text holds.

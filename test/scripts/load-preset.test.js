@@ -14,7 +14,7 @@ const configUi = require('../../src/pkjs/config-ui/index.js');
 const schema = require('../../src/pkjs/page/settings/schema.js');
 
 const TEXT = presets.toText({ name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev', values: {
-  layoutPreset: 'custom', viewCount: '2', viewName1: 'Rain', viewBody1: 'radar', radarColor: 'white',
+  layoutPreset: 'custom', viewCount: '2', viewBody1: 'radar', radarColor: 'white',
   statusTopLeft: 'hr', largeGraphFont: false, colorTime: '#FF5500', owmApiKey: 'THEIR_KEY', madeUp: 'x' } });
 
 test('the command line names the text, the watch and --push in any order', () => {
@@ -27,8 +27,8 @@ test('a text loads on its own watch as the page applies it, and the phone would 
   assert.equal(r.platform, 'emery');
   assert.deepEqual(r.dropped, ['madeUp'], 'a key no preset holds is refused; the API key never got in');
   assert.deepEqual(r.notHere, []);
-  assert.equal(r.applied.length, 8);
-  assert.equal(r.blob.viewName1, 'Rain');
+  assert.equal(r.applied.length, 7);
+  assert.equal(r.blob.viewBody1, 'radar');
   assert.equal(r.blob.colorTime, '#FF5500');
   assert.equal(r.blob.onboardingDone, true);
   assert.equal(JSON.stringify(r.blob).indexOf('THEIR_KEY'), -1);
@@ -36,7 +36,7 @@ test('a text loads on its own watch as the page applies it, and the phone would 
   const stored = loader.storedOf(r.blob);
   assert.equal(stored.colorTime, configUi.hexToInt('#FF5500'), 'colors stored as the phone stores them');
   assert.equal(stored.statusTopLeft, 'hr');
-  assert.match(loader.report(r), /^Preset "Rain focus" \(emery, v3\.6\.0, dev\) on emery:\n {2}applied 8 of its 8 values/);
+  assert.match(loader.report(r), /^Preset "Rain focus" \(emery, v3\.6\.0, dev\) on emery:\n {2}applied 7 of its 7 values/);
 });
 
 test('on another watch it keeps only what that watch has, and says what it left', async () => {
@@ -46,7 +46,7 @@ test('on another watch it keeps only what that watch has, and says what it left'
   assert.deepEqual(r.misfit, ['statusTopLeft'], 'basalt shows no heart rate');
   const fresh = await loader.load(presets.toText({ name: 'Nothing', watch: 'basalt', values: {} }), { platform: 'basalt' });
   assert.equal(r.blob.statusTopLeft, fresh.blob.statusTopLeft, 'that slot keeps basalt\'s own');
-  assert.equal(r.blob.viewName1, 'Rain');
+  assert.equal(r.blob.viewBody1, 'radar');
   const out = loader.report(r);
   assert.match(out, /not on basalt: largeGraphFont/);
   assert.match(out, /didn't fit basalt, kept as they were: statusTopLeft/);
@@ -139,7 +139,7 @@ test('--push applies the preset over the emulator\'s own settings and hands pypk
   assert.equal(r.platform, 'basalt', 'the emulator\'s watch');
   assert.equal(r.delivered, true);
   const saved = configUi.createConfig({ schema: schema, page: '' }).parseResponse(pypkjs.got.saved);
-  assert.equal(saved.viewName1, 'Rain', 'the preset applied');
+  assert.equal(saved.viewBody1, 'radar', 'the preset applied');
   assert.equal(saved.timeFont, 'roboto', 'the look it left out back at its default');
   assert.equal(saved.provider, 'dwd', 'the emulator\'s own settings stay');
   assert.equal(saved.location, '52.52,13.40');
