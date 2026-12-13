@@ -11,7 +11,7 @@ const B = require('../../../src/pkjs/page/settings/blocks.js');
 // The watch preview has its own files — test/page/layout/preview-watch.test.js and test/page/layout/watch-preview-cycle.test.js.
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const { svgRects } = require('../../helpers/page-rows.js');
-const { lineVertices, pathY } = require('../../helpers/line-path.js');
+const { commands, lineVertices, pathY } = require('../../helpers/line-path.js');
 const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const DG = require('../../../src/pkjs/page/telemetry/preview-diagnostics.js');
 const RAIN = require('../../../src/pkjs/page/forecast-graphs/preview-rain.js');
@@ -526,9 +526,6 @@ test('the second metric (dots) spans the full plot width (no early stop)', () =>
   assert.ok(Math.max.apply(null, xs) > 180, 'a dot reaches the right edge (>180); got ' + Math.max.apply(null, xs));
 });
 
-// A stroke path's vertices (line-path.js lineVertices).
-const pathVertices = lineVertices;
-
 test('UV line comes down to the zero row next to its zero stretch and skips the rest of it', () => {
   // The demo UV series is [8,6,4,2,1, 0,0,0,0,0, 1,3]: zeros are "no UV", not a
   // reading, so the stretch between the zeros next to a reading draws nothing, but
@@ -542,7 +539,7 @@ test('UV line comes down to the zero row next to its zero stretch and skips the 
     const svg = FC.forecastPreview(
       { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from },
       { color: true, platform: 'basalt', lineStyles: true, roundedCorners: false });
-    const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => pathVertices(m[1]));
+    const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => lineVertices(m[1]));
     assert.equal(paths.length, 2, from + ': two runs around the zero stretch; got ' + paths.length);
     assert.equal(paths[0].length, 6, from + ': slots 0-5');
     assert.equal(paths[0][0][0], 20, from + ': the first run starts on slot 0');
@@ -559,7 +556,7 @@ test('UV line comes down to the zero row next to its zero stretch and skips the 
     const curved = FC.forecastPreview(
       { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from },
       { color: true, platform: 'diorite', lineStyles: true, roundedCorners: true });
-    const runs = [...curved.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => pathVertices(m[1]));
+    const runs = [...curved.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => lineVertices(m[1]));
     assert.deepEqual(runs.map((p) => p.map((v) => Math.round((v[0] - 20) / (177 / 11)))),
       [[0, 1, 2, 3, 4, 5], [9, 10, 11]], from + ': the corners keep the runs');
     [runs[0][5][1], runs[1][0][1]].forEach((y) => {
@@ -583,10 +580,8 @@ test('a metric line\'s corners never swing past the zero row it comes down to', 
     const d = /d="(M[^"]+)" fill="none" stroke="#FF00FF"/.exec(svg);
     assert.ok(d, from + ': the line draws');
     assert.match(d[1], / Q/, from + ': premise: it turns its corners');
-    d[1].replace(/[MLQ]/g, ' ').trim().split(/\s+/).forEach((pt) => {
-      const y = Number(pt.split(',')[1]);
-      assert.ok(inside(y), from + ': ' + pt + ' stays on the plot side of the zero row');
-    });
+    commands(d[1]).forEach((c) => c.pts.forEach((pt) =>
+      assert.ok(inside(pt[1]), from + ': ' + pt + ' stays on the plot side of the zero row')));
   });
 });
 
@@ -626,7 +621,7 @@ test('Visible values: Alert — a stretch over the warn level rises off the warn
     { barSource: 'off', secondaryLine: 'wind', windScale: 'mid', windUnits: 'kph', dayNightShading: false,
       windLineShow: 'alert', threshWindWarn: '25', threshWindDanger: '40' },
     { color: true, platform: 'basalt', lineStyles: true, roundedCorners: false });
-  const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FFFF00"/g)].map((m) => pathVertices(m[1]));
+  const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FFFF00"/g)].map((m) => lineVertices(m[1]));
   const slots = (p) => p.map((v) => Math.round((v[0] - 20) / (177 / 11)));
   assert.equal(paths.length, 2, 'two runs');
   assert.deepEqual(slots(paths[0]), [1, 2, 3, 4, 5], 'slots 1-5');
