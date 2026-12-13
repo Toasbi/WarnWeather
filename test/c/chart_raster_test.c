@@ -3,8 +3,12 @@
 // canvas through the SDK calls the engine makes, and compares every pixel with the picture the
 // watch draws. The canvas models those calls pixel for pixel: a rect fills its whole pixels, a
 // pixel is one, and a 1 px line runs from end to end, both ends in. Any other drawing call fails
-// the case, so a picture holds everything the layer drew. Built as basalt and emery are: colour
-// watches with the light polarity and the line styles.
+// the case, so a picture holds everything the layer drew. Built as basalt is (colour, the light
+// polarity and the line styles: straight lines), as Pebble 2 and Pebble 2 Duo are (black and
+// white, with the rounded corners: WW_LINE_CURVE; the curves' cases alone, the bars and the
+// re-shade being the colour watches' pictures) and as emery is (colour, with the corners). A
+// curved line's strokes the canvas records point by point instead (a curve's slanted steps are
+// the SDK's to draw).
 #include <stdio.h>
 #include <string.h>
 
@@ -78,8 +82,26 @@ void graphics_draw_pixel(GContext *ctx, GPoint point) {
     plot(point.x, point.y, s_stroke);
 }
 
+#if defined(WW_LINE_CURVE)
+// A curved line's strokes, recorded: each from the point the last one ended on, one column on.
+#define MAX_STROKES 64
+static GPoint s_stroke_from[MAX_STROKES], s_stroke_to[MAX_STROKES];
+static int s_strokes;
+static bool s_record;
+#endif
+
 void graphics_draw_line(GContext *ctx, GPoint p0, GPoint p1) {
     (void) ctx;
+#if defined(WW_LINE_CURVE)
+    if (s_record) {
+        if (s_strokes < MAX_STROKES) {
+            s_stroke_from[s_strokes] = p0;
+            s_stroke_to[s_strokes] = p1;
+        }
+        s_strokes++;
+        return;
+    }
+#endif
     if (s_stroke_width != 1) { unmodelled("a line wider than 1 px"); }
     if (p0.x != p1.x && p0.y != p1.y) { unmodelled("a slanted line"); }
     const int x0 = p0.x < p1.x ? p0.x : p1.x, x1 = p0.x < p1.x ? p1.x : p0.x;
@@ -170,6 +192,7 @@ static void expect_picture(const char *name, const char *const want[CANVAS_H]) {
     }
 }
 
+#if defined(PBL_COLOR)
 // --- Bars -----------------------------------------------------------------------------------
 // Four slots: 30, 100 (the plot's full height), nothing, and 70 of 100, so 3, 10, 0 and 7 px
 // tall. Five tiers from 0, 20, 40, 60 and 80 take 2 rows each; one tier colours a whole bar.
@@ -308,6 +331,56 @@ static ChartLayer contour_hatch(int spacing, bool from_top) {
 }
 
 // Spacing 0: the underlay alone, in the bands' columns from the zero row up to the contour.
+#if defined(WW_LINE_CURVE)
+// The contour takes 3 px corners at (7, 4) and (13, 4) (chart_corner.h), each cutting inside its
+// vertex: both vertices' columns lie a row inside them, on row 5. The fall reaches the level's row
+// 4 a column past its vertex (rows 6, 5 and 5 at x 5 to 7, then 4), and the two corners meet at
+// x 10, halfway along the level. curve_row below draws the same rows.
+static const char *const CONTOUR_UNDERLAY[CANVAS_H] = {
+    "...........................",
+    "...........................",
+    "...........................",
+    "...........................",
+    "........uuu................",
+    "......uuuuu................",
+    ".....uuuuuu....u...........",
+    "....uuuuuuu....uu..........",
+    "...uuuuuuuu....uuu.........",
+    "...uuuuuuuu....uuuu........",
+    "...uuuuuuuu....uuuuuuu.....",
+    "...........................",
+};
+
+static const char *const CONTOUR_HATCH[CANVAS_H] = {
+    "...........................",
+    "...........................",
+    "...........................",
+    "...........................",
+    "........huu................",
+    "......uhuuh................",
+    ".....uhuuhu....h...........",
+    "....uhuuhuu....uu..........",
+    "...uhuuhuuh....uhu.........",
+    "...huuhuuhu....huuh........",
+    "...uuhuuhuu....uuhuuhu.....",
+    "...........................",
+};
+
+static const char *const CONTOUR_HATCH_HANGING[CANVAS_H] = {
+    "...........................",
+    "...uuhuuhuu....uuhuuhu.....",
+    "...uhuuhuuh....uhuu........",
+    "...huuhuuhu....huu.........",
+    "....uhuuhuu....uu..........",
+    ".....uuhuuh....u...........",
+    "......huuhu................",
+    "........huu................",
+    "...........................",
+    "...........................",
+    "...........................",
+    "...........................",
+};
+#else
 static const char *const CONTOUR_UNDERLAY[CANVAS_H] = {
     "...........................",
     "...........................",
@@ -356,6 +429,8 @@ static const char *const CONTOUR_HATCH_HANGING[CANVAS_H] = {
     "...........................",
 };
 
+#endif
+
 static void test_contour_hatch(void) {
     ChartLayer l = contour_hatch(0, false);
     draw(THEME_DARK, &l);
@@ -373,10 +448,218 @@ static void test_contour_hatch(void) {
     draw(THEME_DARK, &l);
     expect_picture("contour, spacing 3 in the underlay's colour", CONTOUR_UNDERLAY);
 }
+#endif
+
+#if defined(WW_LINE_CURVE)
+// --- Curves (chart_corner.h) -----------------------------------------------------------------
+// The row the header's corners put the line through pts[0 .. count) at column x: the corner at the
+// nearer vertex of the piece holding x, where x lies on it, else the straight piece from that
+// vertex, rounded to the nearest row. An end vertex of the first count - tail points takes its
+// corner only from the row `before` / `after` a pitch past it (CHART_CURVE_NO_END: none), and the
+// `tail` points after them none. The pictures and strokes below are drawn from it, so they hold
+// the engine's walk (chart.c chart_curve_y_for_x: the piece, its nearer vertex, the closing tail)
+// to the header's numbers.
+static int curve_row(const GPoint *pts, int count, int tail, int before, int after, int x) {
+    int i = 0;
+    while (i + 2 < count && x > pts[i + 1].x) { i++; }
+    const int dx = pts[i + 1].x - pts[i].x;
+    const int k = x - pts[i].x <= pts[i + 1].x - x ? i : i + 1;
+    const int y_prev = k > 0 ? pts[k - 1].y : before;
+    const int y_next = k + 1 < count - tail ? pts[k + 1].y : after;
+    int32_t yq = CHART_CORNER_NONE;
+    if (y_prev != CHART_CURVE_NO_END && y_next != CHART_CURVE_NO_END) {
+        yq = chart_corner_yq(dx, pts[k].y - y_prev, y_next - pts[k].y, x - pts[k].x);
+    }
+    if (yq == CHART_CORNER_NONE) {
+        yq = (pts[i + 1].y - pts[i].y) * CHART_CORNER_Q * (x - pts[k].x) / dx;
+    }
+    return (pts[k].y * CHART_CORNER_Q + yq + CHART_CORNER_Q / 2) >> 8;
+}
+
+// The area under 20, 80, 80 and 90 of 100 (rows 9, 3, 3 and 2), filled per column from the curve
+// down to the zero row, then straight down to the closing vertex on slot 4's tick (25, 11), as the
+// GPath closed it. The pictures here are drawn for 3 px corners.
+_Static_assert(CHART_CORNER_R == 3, "the curved pictures are drawn for CHART_CORNER_R 3");
+static const int16_t AREA_VALUES[] = { 20, 80, 80, 90 };
+
+static void test_curved_area(void) {
+    GPoint pts[6];
+    ChartLayer l = (ChartLayer){ CHART_LAYER_AREA, .area = {
+        .values = AREA_VALUES, .points = pts, .count = 4, .lo = 0, .hi = 100,
+        .fill_color = { .argb = TIER1 } } };
+    draw(THEME_DARK, &l);
+    const GPoint v[] = { GPoint(1, 9), GPoint(7, 3), GPoint(13, 3), GPoint(19, 2), GPoint(25, 11) };
+    char rows[CANVAS_H][CANVAS_W + 1];
+    const char *want[CANVAS_H];
+    for (int y = 0; y < CANVAS_H; ++y) {
+        memset(rows[y], '.', CANVAS_W);
+        rows[y][CANVAS_W] = '\0';
+        want[y] = rows[y];
+    }
+    for (int x = 1; x <= 25; ++x) {
+        // Its tail, from (19, 2) to the closing vertex (25, 11): straight, no corner at its ends.
+        const int top = curve_row(v, 5, 1, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x);
+        for (int y = top; y < 11; ++y) { rows[y][x] = '1'; }
+    }
+    expect_picture("a curved area", want);
+    // Its corner cuts inside its vertex: the steep rise into the plateau rounds the plateau's
+    // first vertex (7, 3) down to row 4, and the plateau's row 3 starts a column on, at x 8.
+    // Straight pieces would fill the vertex's own row 3 at x 7.
+    if (rows[3][7] != '.' || rows[4][7] != '1' || rows[3][8] != '1') {
+        printf("FAIL a curved area: its corners are not rounded inside their vertices\n");
+        s_failures++;
+    }
+    // Its last vertex (19, 2) peaks before the fall to the closing vertex but takes no corner
+    // there: the fill reaches the vertex's own row 2.
+    if (rows[2][19] != '1' || rows[1][19] != '.') {
+        printf("FAIL a curved area: its last vertex takes a corner\n");
+        s_failures++;
+    }
+}
+
+#if defined(PBL_COLOR)
+// A contour's closing points join straight (ChartHatchLayer.contour_tail: the area's closing
+// vertex, under forecast_layer.c's night re-shade), so the re-shade's top meets the area's, whose
+// columns close the same way (test_curved_area): the level's last vertex (13, 4) before them takes
+// no corner, and its column keeps the vertex's row 4, where a corner would cut a row inside it
+// (CONTOUR_UNDERLAY's (7, 4)). Over a band from x 11 to 14.
+static void test_contour_tail(void) {
+    static const ChartBand TAIL_BAND[] = { { 11, 15 } };
+    ChartLayer l = contour_hatch(0, false);
+    l.hatch.bands = TAIL_BAND;
+    l.hatch.num_bands = 1;
+    l.hatch.contour_tail = 1;
+    draw(THEME_DARK, &l);
+    char rows[CANVAS_H][CANVAS_W + 1];
+    const char *want[CANVAS_H];
+    for (int y = 0; y < CANVAS_H; ++y) {
+        memset(rows[y], '.', CANVAS_W);
+        rows[y][CANVAS_W] = '\0';
+        want[y] = rows[y];
+    }
+    for (int x = 11; x <= 14; ++x) {
+        const int top = curve_row(s_contour, 4, 1, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x);
+        for (int y = top; y < 11; ++y) { rows[y][x] = 'u'; }
+    }
+    expect_picture("a contour's closing points", want);
+    if (rows[4][13] != 'u' || rows[3][13] != '.') {
+        printf("FAIL a contour's closing points: the vertex before them takes a corner\n");
+        s_failures++;
+    }
+}
+#endif
+
+static bool same_point(GPoint a, GPoint b) {
+    return a.x == b.x && a.y == b.y;
+}
+
+// A curved line's strokes against the points the header puts its curve through: from each
+// vertex of each run one column at a time to the run's last vertex.
+static void expect_strokes(const char *name, const GPoint *v, int n, int before, int after,
+                           int x0, int x1) {
+    int k = 0;
+    GPoint at = GPoint(x0, curve_row(v, n, 0, before, after, x0));
+    for (int x = x0 + 1; x <= x1; ++x, ++k) {
+        const GPoint to = GPoint(x, curve_row(v, n, 0, before, after, x));
+        if (k >= s_strokes || k >= MAX_STROKES || !same_point(s_stroke_from[k], at)
+                || !same_point(s_stroke_to[k], to)) {
+            printf("FAIL %s: stroke %d of %d is not (%d, %d) -> (%d, %d)\n", name, k, s_strokes,
+                   at.x, at.y, to.x, to.y);
+            s_failures++;
+            return;
+        }
+        at = to;
+    }
+    if (k != s_strokes) {
+        printf("FAIL %s: %d strokes, want %d\n", name, s_strokes, k);
+        s_failures++;
+    }
+}
+
+static GPoint s_line_pts[6];
+
+static void draw_line(const int16_t *values, int count, int zero_absent, uint8_t curve) {
+    ChartLayer l = (ChartLayer){ CHART_LAYER_LINE, .line = {
+        .values = values, .points = s_line_pts, .count = (uint16_t) count, .lo = 0, .hi = 100,
+        .color = { .argb = INK }, .width = 1, .style = CHART_LINE_SOLID,
+        .zero_absent = (uint8_t) zero_absent, .curve = curve } };
+    s_strokes = 0;
+    s_record = true;
+    draw(THEME_DARK, &l);
+    s_record = false;
+}
+
+static void test_curved_lines(void) {
+    // A JOIN line (rain chance): from a zero up to 90 and down to a zero, one run, its zeros on
+    // the zero row: no corner at either end (nothing past them), and the peak's corner cuts
+    // inside it, its column (13) a row short of the vertex's row 2.
+    static const int16_t JOIN[] = { 0, 30, 90, 0 };
+    draw_line(JOIN, 4, CHART_ZERO_JOIN, CHART_CURVE_ON);
+    const GPoint join[] = { GPoint(1, 11), GPoint(7, 8), GPoint(13, 2), GPoint(19, 11) };
+    expect_strokes("a curved JOIN line", join, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 19);
+    if (curve_row(join, 4, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 13) != 3
+            || curve_row(join, 4, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1) != 11) {
+        printf("FAIL a curved JOIN line: its peak is not cut a row, or its end has a corner\n");
+        s_failures++;
+    }
+    // A GAP line (pressure) with a missing reading: two vertices, a gap, a lone reading (its small
+    // square, no stroke). The missing reading's vertex on the zero row still gives the vertex
+    // beside it its corner (chart_corner.h THE NEIGHBOURS), as the fill under the line reads it:
+    // the stroke ends on that corner, under the reading's row 5.
+    static const int16_t GAP[] = { 50, 60, 0, 40 };
+    draw_line(GAP, 4, CHART_ZERO_GAP, CHART_CURVE_ON);
+    const GPoint gap[] = { GPoint(1, 6), GPoint(7, 5), GPoint(13, 11), GPoint(19, 7) };
+    expect_strokes("a curved GAP line", gap, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 7);
+    // A run after the missing reading starts on its first vertex's corner, which the zero row
+    // before it gives it: at (13, 6), a row under the reading's row 5.
+    static const int16_t GAP_FIRST[] = { 50, 0, 60, 40 };
+    draw_line(GAP_FIRST, 4, CHART_ZERO_GAP, CHART_CURVE_ON);
+    const GPoint gap_first[] = { GPoint(1, 6), GPoint(7, 11), GPoint(13, 5), GPoint(19, 7) };
+    expect_strokes("a GAP line's second run", gap_first, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END,
+                   13, 19);
+    if (s_strokes < 1 || s_stroke_from[0].y != 6) {
+        printf("FAIL a GAP line's second run: it starts off its first vertex's corner\n");
+        s_failures++;
+    }
+    // Straight (curve 0): the HR line's open path, not one stroke a column.
+    draw_line(JOIN, 4, CHART_ZERO_JOIN, 0);
+    if (s_strokes != 0 || !s_unmodelled) {
+        printf("FAIL a straight line: %d strokes, %s\n", s_strokes,
+               s_unmodelled ? s_unmodelled : "no path");
+        s_failures++;
+    }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: a days graph's temperature in two parts reads the samples past its ends. The layer
+    // holds 20, 80 and 40 of five values; 50 before and 60 after give its end vertices corners:
+    // the trough (1, 9) and the dip (13, 7) each a row inside their vertices.
+    static const int16_t TWO_PARTS[] = { 50, 20, 80, 40, 60 };
+    draw_line(TWO_PARTS + 1, 3, CHART_ZERO_DATA,
+              CHART_CURVE_ON | CHART_CURVE_BEFORE | CHART_CURVE_AFTER);
+    const GPoint parts[] = { GPoint(1, 9), GPoint(7, 3), GPoint(13, 7) };
+    expect_strokes("a line in two parts", parts, 3, 6, 5, 1, 13);
+    if (curve_row(parts, 3, 0, 6, 5, 1) != 8 || curve_row(parts, 3, 0, 6, 5, 13) != 6) {
+        printf("FAIL a line in two parts: its ends take no corners\n");
+        s_failures++;
+    }
+    // Without the ends' samples the same vertices take no corners at the ends: other strokes.
+    draw_line(TWO_PARTS + 1, 3, CHART_ZERO_DATA, CHART_CURVE_ON);
+    expect_strokes("a line in one part", parts, 3, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 13);
+#endif
+}
+#endif
 
 int main(void) {
+#if defined(PBL_COLOR)
     test_bars();
     test_contour_hatch();
+#endif
+#if defined(WW_LINE_CURVE)
+    test_curved_area();
+    test_curved_lines();
+#endif
+#if defined(WW_LINE_CURVE) && defined(PBL_COLOR)
+    test_contour_tail();
+#endif
     if (s_failures) {
         printf("%d chart raster failure(s)\n", s_failures);
         return 1;

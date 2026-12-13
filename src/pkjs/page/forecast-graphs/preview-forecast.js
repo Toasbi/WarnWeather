@@ -98,23 +98,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     var hexColor = (typeof require !== 'undefined')
         ? require('../../lib/color.js').intToHex : PConf.color.intToHex;
 
-    /**
-     * Catmull-Rom-ish smoothing: a cubic Bezier path through every point.
-     * @param {Array.<Array.<number>>} pts [x, y] vertices in draw order.
-     * @param {function(number): number} [hold] Clamps each control point's y, so the
-     *   curve (inside its control points' hull) never swings past a line's zero row.
-     * @returns {string} SVG path data ('' for fewer than two points).
-     */
-    function smooth(pts, hold) {
-        if (pts.length < 2) { return ''; }
-        var h = hold || function (y) { return y; };
-        var d = 'M' + pts[0][0] + ',' + pts[0][1];
-        for (var i = 0; i < pts.length - 1; i++) {
-            var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-            d += ' C' + (p1[0] + (p2[0] - p0[0]) / 6) + ',' + h(p1[1] + (p2[1] - p0[1]) / 6) + ' ' + (p2[0] - (p3[0] - p1[0]) / 6) + ',' + h(p2[1] - (p3[1] - p1[1]) / 6) + ' ' + p2[0] + ',' + p2[1];
-        }
-        return d;
-    }
+    // The forecast lines' rounded corners, the watch's (chart_corner.h; in the page bundle ahead of
+    // this file): straight pieces and a quadratic at each vertex, which cuts inside it, so past no
+    // peak, no zero row and out of no plot.
+    var chartCurve = (typeof require !== 'undefined')
+        ? require('../../forecast-graphs/domain/chart-curve.js') : window.ChartCurve;
 
     /**
      * The runs one line's polyline draws — the preview half of chart_runs.h's
@@ -358,7 +346,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      * @param {?Object} env Config-UI environment facts.
      * @param {Object} [userData] Page userData; `palette` is the page-open snapshot.
      * @returns {{cx: Object, gc: Object, isColor: boolean, ink: Object, P: Object, barFg: string,
-     *     barEdge: ?string, stylesFrozen: boolean, lines: Array<Object>, tempColor: string}}
+     *     barEdge: ?string, stylesFrozen: boolean, straightLines: boolean, lines: Array<Object>,
+     *     tempColor: string}}
      */
     function graphKey(state, env, userData) {
         // The graph's colours, resolved by the SAME function whose answer the watch's Clay
@@ -432,8 +421,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
               on: !stylesFrozen && Boolean(lineStyle.effectiveLineMetric(state, 'fifthLine')),
               style: styleFor('fifthLineStyle'), color: hexColor(gc.fifth) }
         ];
+        // The rounded corners' gate: env.roundedCorners is the WW_LINE_CURVE mirror (platform.js).
+        // Previewing Pebble Time or the Classic draws their straight segments; only an explicit
+        // false straightens, as for the styles.
+        var straightLines = Boolean(env) && env.roundedCorners === false;
         return { cx: cx, gc: gc, isColor: isColor, ink: ink, P: P, barFg: barFg, barEdge: barEdge,
-            stylesFrozen: stylesFrozen, lines: LINES, tempColor: isColor ? P.temp : ink.fg };
+            stylesFrozen: stylesFrozen, straightLines: straightLines, lines: LINES,
+            tempColor: isColor ? P.temp : ink.fg };
     }
 
     /**
@@ -512,6 +506,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var key = graphKey(state, env, userData);
         var cx = key.cx, gc = key.gc, isColor = key.isColor, ink = key.ink, P = key.P;
         var barFg = key.barFg, barEdge = key.barEdge, stylesFrozen = key.stylesFrozen, LINES = key.lines;
+        var straightLines = key.straightLines;
 
         // THE DAYS. A days graph (ADR 0014) draws as the watch does (forecast_layer.c's days mode,
         // forecast_days.h mirrored by days-graph.js): the sample's days in 3-hour steps from
@@ -723,6 +718,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var plotW = PX1 - PX0, plotH = PB - PTL;
         // A watch pixel in frame units: a screen picture's `u`, one unit in the other previews.
         var pxU = watch ? watch.u : 1;
+        // The lines' corners (linePath): the watch's R px, none previewing a watch that draws its
+        // lines straight.
+        var cornerSize = straightLines ? 0 : chartCurve.R * pxU;
         // One watch-faithful slot grid (chart.c): N hourly slots, one tick per slot. Slot 0 is
         // 12:00; hour = 12 + i. Line vertices sit ON the ticks (so a line spans the first tick to
         // the last), and rain bars / second-metric dots sit centred in the hour COLUMN between two
@@ -784,7 +782,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // the plot's content rows, from where a full-height metric value lands (MT: under a
         // top stripe band, never into its gap) down to one watch row over the zero line. A
         // safety net, as on the watch: every value the range covers lies between the margin
-        // rows, so only a smoothed stretch's control point could ever reach the plot's edge.
+        // rows, and the line between two of them never runs past either (its corners cut
+        // inside their vertices: chart-curve.js).
         var yTTop = MT, yTBottom = PB - (watch ? watch.u : CURVE_INSET_PREV / WATCH_INSET_PX);
         /**
          * A temperature-axis value's y: the scale through the margin rows (the net: held in
@@ -875,14 +874,27 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 return '<line x1="' + x + '" y1="' + PT + '" x2="' + x + '" y2="' + PB + '" stroke="' + stroke + '" stroke-width="0.7"></line>';
             }).join('');
         }
+        /**
+         * A line's path from vertex i0 to vertex i1 of pts: straight pieces with the watch's rounded
+         * corner at each vertex (chart-curve.js path), or straight segments previewing Pebble Time
+         * or the Classic, which draw no corners (cornerSize 0: the straightLines gate).
+         * @param {Array.<Array.<number>>} pts [x, y] vertices, left to right.
+         * @param {number} [i0] The first vertex drawn (0).
+         * @param {number} [i1] The last vertex drawn (the last of pts).
+         * @returns {string} SVG path data ('' for fewer than two vertices).
+         */
+        function linePath(pts, i0, i1) {
+            return chartCurve.path(pts, i0, i1, cornerSize);
+        }
         function drawTempCurve() {
             var pts = temps.map(function (t, i) { return [tickX(i), yT(t)]; });
             // A days graph's steps before now: the curve up to the step that holds now, in the past
-            // colour and a pixel thinner, under the rest (forecast_layer.c).
-            var past = from ? '<path class="past" d="' + smooth(pts.slice(0, from + 1)) + '" fill="none" stroke="'
+            // colour and a pixel thinner, under the rest (forecast_layer.c). Both parts read the
+            // whole curve's vertices, so they meet on now's corner (chart_corner.h THE NEIGHBOURS).
+            var past = from ? '<path class="past" d="' + linePath(pts, 0, from) + '" fill="none" stroke="'
                 + (isColor ? DAYS_PAST_COLOR : ink.fg) + '" stroke-width="' + (tempW - pxU)
                 + '" stroke-linecap="round"></path>' : '';
-            return past + '<path d="' + smooth(pts.slice(from))
+            return past + '<path d="' + linePath(pts, from)
                 + '" fill="none" stroke="' + tempColor + '" stroke-width="' + tempW + '" stroke-linecap="round"></path>';
         }
         function drawAxis() {
@@ -1065,7 +1077,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             if (!pts) { return null; }
             // The fill closes on its line's zero edge: the plot's top for a hanging line.
             var edge = hangs(metric) ? PTL : PB;
-            return smooth(pts) + ' L' + pts[pts.length - 1][0] + ',' + edge + ' L' + pts[0][0] + ',' + edge + ' Z';
+            return linePath(pts) + ' L' + pts[pts.length - 1][0] + ',' + edge + ' L' + pts[0][0] + ',' + edge + ' Z';
         }
         // Whether the main metric draws a filled area at all — the resolver's own fill
         // flag, which is the authoritative gate (feels-like never fills: it rides the
@@ -1132,10 +1144,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * between zeros a peak. A floating metric (pressure, feels, dew) never has a
          * zero here, and would keep a plain gap (the watch's GAP lines). A lone
          * reading no segment reaches would be a small stroke-width square, mirroring
-         * chart_render_line's run == 1 arm. The watch strokes straight segments; a
-         * run with a zero vertex keeps its smoothed curve on the plot side of the zero
-         * row (smooth's hold), so it never swings past it either. The fill (if any) is
-         * drawn separately by areaFillFor() — see its doc comment for why.
+         * chart_render_line's run == 1 arm. Each run is the watch's line through its
+         * vertices (linePath: rounded corners, straight previewing Pebble Time or the
+         * Classic), whose corners cut inside their vertices, so past no zero row either.
+         * The fill (if any) is drawn separately by areaFillFor() — see its doc comment for
+         * why.
          * @param {string} metric The metric the colour was resolved for.
          * @param {string} color Resolved stroke colour (hex).
          * @param {number} w Stroke width (mainW for 'line', boldW for 'bold').
@@ -1148,26 +1161,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             for (var i = 0; i < m.vals.length; i += 1) { absent.push(!sampleShown(m, i)); }
             // From the step that holds now on (a days graph's past draws no line).
             var runs = lineRuns(absent.slice(from), !(m.tempAxis || m.curve)), out = '';
-            // A temperature-axis curve's smoothed stretch is held inside the plot too
-            // (holdT), the way the watch's straight segments are.
-            var hold = m.tempAxis ? holdT : hangs(metric)
-                ? function (y) { return Math.max(y, PTL); }
-                : function (y) { return Math.min(y, PB); };
+            // Every vertex from now on, a zero's on the zero row: each run's corners read the
+            // vertices past its ends too, as the fill under the line does (chart_corner.h).
+            var pts = [];
+            for (var k = from; k < m.vals.length; k += 1) { pts.push([tickX(k), metricY(m, k, false)]); }
             for (var r = 0; r < runs.length; r += 1) {
-                var run = [], zeroVertex = false;
-                for (var k = from + runs[r][0]; k < from + runs[r][0] + runs[r][1]; k += 1) {
-                    run.push([tickX(k), metricY(m, k, false)]);
-                    if (absent[k]) { zeroVertex = true; }
-                }
-                if (run.length >= 2) {
-                    out += '<path d="' + smooth(run, (zeroVertex || m.tempAxis) ? hold : null) + '" fill="none" stroke="' + color + '" stroke-width="' + w + '"></path>';
+                if (runs[r][1] >= 2) {
+                    out += '<path d="' + linePath(pts, runs[r][0], runs[r][0] + runs[r][1] - 1) + '" fill="none" stroke="' + color + '" stroke-width="' + w + '"></path>';
                 } else {
                     // Lone reading between gaps: chart_render_line's run == 1
                     // small square. No series here reaches it (a zero-based line
                     // joins its zeros, a floating one has none), so this arm is
                     // pinned via lineRuns' GAP vectors and the C kernel's
                     // (test/c/chart_absent_test.c LINE_RUN_VECTORS).
-                    out += rect(run[0][0] - w / 2, run[0][1] - w / 2, w, w, color);
+                    var lone = pts[runs[r][0]];
+                    out += rect(lone[0] - w / 2, lone[1] - w / 2, w, w, color);
                 }
             }
             return out;

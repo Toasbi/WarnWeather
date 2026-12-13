@@ -482,16 +482,31 @@ build/host/chart_stripe_test
 # the palette's Top flag. Mirrored by the previews (test/page/forecast-graphs/config-draw-from.test.js).
 cc $CFLAGS test/c/chart_flip_test.c -o build/host/chart_flip_test
 build/host/chart_flip_test
+# The forecast lines' rounded corners (chart_corner.h, header-only): the quadratic corner its rule
+# describes against a floating point one, never past a peak or a trough, within R px and half of
+# each piece, over every pitch the watch draws; then the settings page's mirror
+# (src/pkjs/forecast-graphs/domain/chart-curve.js) against the header's numbers, over
+# test/c/chart_corner_dump.c (scripts/check-chart-corner-lockstep.js).
+cc $CFLAGS test/c/chart_corner_test.c -lm -o build/host/chart_corner_test
+build/host/chart_corner_test
+cc $CFLAGS test/c/chart_corner_dump.c -o build/host/chart_corner_dump
+build/host/chart_corner_dump > build/host/chart_corner.txt
+node scripts/check-chart-corner-lockstep.js build/host/chart_corner.txt
 # The chart engine's pixels (appendix/chart.c over hatch.c, and theme.c over a fake config):
 # the bars' ring and outline in the dark, light and black-and-white themes, standing and
-# hanging, and the hatch under a contour, each drawn onto a small canvas and compared with the
-# watch's picture. Built as basalt and as emery are.
+# hanging, the hatch under a contour, and the rounded corners' area and strokes, each drawn
+# onto a small canvas and compared with the watch's picture. Built as basalt is (straight
+# lines), as Pebble 2 and Pebble 2 Duo are (black and white, with the corners), and as emery is.
 cc $CFLAGS -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR test/c/chart_raster_test.c \
    src/c/appendix/chart.c src/c/appendix/hatch.c src/c/appendix/theme.c -o build/host/chart_raster_test
 build/host/chart_raster_test
-cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR \
+cc $CFLAGS -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR -DWW_LINE_CURVE \
    test/c/chart_raster_test.c src/c/appendix/chart.c src/c/appendix/hatch.c src/c/appendix/theme.c \
-   -o build/host/chart_raster_test_emery
+   -o build/host/chart_raster_test_bw
+build/host/chart_raster_test_bw
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR \
+   -DWW_LINE_CURVE test/c/chart_raster_test.c src/c/appendix/chart.c src/c/appendix/hatch.c \
+   src/c/appendix/theme.c -o build/host/chart_raster_test_emery
 build/host/chart_raster_test_emery
 # The radar sky blob decode + bolt glyph (radar_sky.h, header-only), mirrored
 # against radar-sky.js's packSky pin in test/weather/domain/radar/radar-sky.test.js.

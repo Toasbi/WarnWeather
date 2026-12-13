@@ -159,6 +159,20 @@ typedef struct {
 // SDK-free header so the host suite can pin them (chart.h itself pulls in
 // pebble.h and cannot host-compile; the hr_scale.h param-passing precedent).
 #include "c/appendix/chart_runs.h"
+#if defined(WW_LINE_CURVE)
+// The rounded corners a SOLID line, the area under it and that area's re-shade draw at their
+// vertices (Pebble 2, Pebble 2 Duo and Pebble Time 2: wscript), and the layer's curve byte: pure,
+// beside the run kernel.
+#include "c/appendix/chart_corner.h"
+// The curve's fields in a layer literal, after its last field, where the watch rounds corners
+// (nothing on aplite and basalt): a LINE layer's curve byte, a contour HATCH layer's closing
+// points.
+#define CHART_LINE_CURVE(bits) , .curve = (bits)
+#define CHART_CONTOUR_TAIL(n) , .contour_tail = (n)
+#else
+#define CHART_LINE_CURVE(bits)
+#define CHART_CONTOUR_TAIL(n)
+#endif
 
 // How a LINE layer strokes its series. SOLID is the polyline (width = stroke
 // px); DOTS and X are per-slot marks aligned to the bar columns (width = mark
@@ -203,6 +217,13 @@ typedef struct {
                                       // (forecast-series.js metricBytes); the temperature
                                       // curve and the HR line leave it DATA (0) — their
                                       // floor is real data.
+#if defined(WW_LINE_CURVE)
+    uint8_t        curve;             // CHART_CURVE_* (chart_corner.h): a SOLID line with
+                                      // rounded corners instead of straight segments, and
+                                      // which samples past its ends give its end vertices
+                                      // theirs. The forecast's lines set it; the HR line
+                                      // draws straight (0).
+#endif
 } ChartLineLayer;
 
 typedef struct {
@@ -238,6 +259,11 @@ typedef struct {
     uint8_t          num_bands;
     GColor           hatch_color;
     GColor           underlay_color;     // contour bands only: their solid fill
+#if defined(WW_LINE_CURVE)
+    uint8_t          contour_tail;       // the contour's last points that close it (the area's
+                                         // closing vertex), joined straight; the points before
+                                         // them take their corners, as the fill's do
+#endif
 } ChartHatchLayer;
 
 #if defined(WW_LINE_STYLE)

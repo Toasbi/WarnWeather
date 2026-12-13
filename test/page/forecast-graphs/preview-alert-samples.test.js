@@ -16,6 +16,7 @@ require('../../../src/pkjs/config-ui/lib/engine.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const lineAlert = require('../../../src/pkjs/alerts/domain/line-alert.js');
 const lineStyle = require('../../../src/pkjs/forecast-graphs/domain/line-style.js');
+const { commands, lineVertices } = require('../../helpers/line-path.js');
 
 const BASALT = platform.computeEnv({ platform: 'basalt' });
 const EMERY = platform.computeEnv({ platform: 'emery' });
@@ -90,7 +91,9 @@ function levels(metric, pair) {
  * Where a colour preview draws a line: its strokes' vertices and lone squares, in the
  * line's resolved colour, at the 'line' style's width. A vertex on the zero row is the
  * zero next to a reading the line comes down to (chart_runs.h JOIN), not a reading: it
- * counts only when `zeros` asks for those hours instead.
+ * counts only when `zeros` asks for those hours instead. With the rounded corners such a
+ * zero ends its run on its corner, which the zeros past it give it (chart_corner.h THE
+ * NEIGHBOURS), over the zero row: a run that starts or ends on a corner ends on such a zero.
  * @param {string} svg Preview markup.
  * @param {Object} state The settings it was drawn for.
  * @param {string} lineKey The line's picker key.
@@ -105,9 +108,13 @@ function drawnPoints(svg, state, lineKey, zeros) {
   const slot = (x) => Math.round((Number(x) - 20) / PITCH);
   const paths = new RegExp('<path d="(M[^"]+)" fill="none" stroke="' + hex + '" stroke-width="1.6">', 'g');
   [...svg.matchAll(paths)].forEach((m) => {
-    const pts = [...m[1].matchAll(/(-?[\d.e-]+),(-?[\d.e-]+)/g)];
-    pts.filter((p, i) => (i === 0 || i % 3 === 0) && (Number(p[2]) === ZERO_ROW) === Boolean(zeros))
-      .forEach((p) => points.set(slot(p[1]), Number(p[2])));
+    const cmds = commands(m[1]);
+    const vertices = lineVertices(m[1]);
+    const last = vertices.length - 1;
+    vertices.forEach((p, i) => {
+      const onCorner = (i === 0 && cmds[1].op === 'Q') || (i === last && cmds[cmds.length - 1].op === 'Q');
+      if ((onCorner || p[1] === ZERO_ROW) === Boolean(zeros)) { points.set(slot(p[0]), p[1]); }
+    });
   });
   if (!zeros) {
     const squares = new RegExp('<rect x="([-\\d.e]+)" y="([-\\d.e]+)" width="1.6" height="1.6" fill="' + hex + '">', 'g');
