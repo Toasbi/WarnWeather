@@ -12,7 +12,7 @@ const textPack = require('../../src/pkjs/lib/text-pack.js');
 const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
 const { seeded, below, randomText, LOWER, WIDE } = require('../helpers/random-text.js');
 
-const { pack, unpack, toLetters, fromLetters } = textPack;
+const { pack, unpack, toLetters, fromLetters, isLetters } = textPack;
 /** What a packed text holds: the format's character, then base64url's. */
 const PACKED_RE = /^~[A-Za-z0-9_-]*$/;
 /** Room enough for any text of these tests. */
@@ -140,10 +140,12 @@ test('the letters a Copy gives: a-z and 2-7, back as they went whatever case and
     // Upper case, line breaks, blanks and the zero-width characters an app may put in a long word.
     const messy = letters.toUpperCase().replace(/(.{1,23})/g, (m) => m + ['\n', ' ', '\r\n', '​', '\t', '⁠'][below(rnd, 6)]);
     assert.equal(fromLetters('  ' + messy + '\n'), packed);
+    assert.equal(isLetters('  ' + messy + '\n'), true, 'isLetters says so of what fromLetters reads');
   }
   const letters = toLetters(pack('hello hello hello'));
   ['-', '_', '~', '0', '1', '8', '9', '=', 'é', '.'].forEach((c) => {
     assert.throws(() => fromLetters(letters.slice(0, 4) + c + letters.slice(4)), /Not a packed text: a character that is no letter/, c);
+    assert.equal(isLetters(letters.slice(0, 4) + c + letters.slice(4)), false, 'nor isLetters: ' + c);
   });
   // A letter lost or one too many: refused by fromLetters or by unpack.
   for (let n = 0; n < letters.length; n += 1) {

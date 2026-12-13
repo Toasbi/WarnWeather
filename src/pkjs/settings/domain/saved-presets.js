@@ -132,16 +132,22 @@
     var SEAM = 256;
     /** What the text's first line starts with. */
     var HEADER = 'WarnWeather preset';
-    /** A text's header line as toText writes it, and its format. */
-    var HEADER_RE = /WarnWeather preset, format (\d+)(?:, v\d{1,3}\.\d{1,3}\.\d{1,3}(?: [a-z]{1,12})?)?(?:, watch [a-z][a-z0-9]{0,15})?/;
-    /** A character a preset's packed part never holds (lib/text-pack.js toLetters), blanks aside. */
-    var NOT_LETTER_RE = /[^A-Za-z2-7\s\u200b-\u200d\u2060]/;
+    /**
+     * A watch, a version and a build profile, as a preset holds them (cleanPreset) and its text's
+     * header line names them.
+     */
+    var WATCH_PART = '[a-z][a-z0-9]{0,' + (WATCH_MAX - 1) + '}';
+    var VERSION_PART = '\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}';
+    var BUILD_PART = '[a-z]{1,' + BUILD_MAX + '}';
+    /** A text's header line as toText writes it: its format, and the watch it names. */
+    var HEADER_RE = new RegExp(HEADER + ', format (\\d+)(?:, v' + VERSION_PART + '(?: ' + BUILD_PART + ')?)?(?:, watch ('
+        + WATCH_PART + '))?');
 
     var KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
     var ID_RE = new RegExp('^[a-z][a-z0-9-]{0,' + (ID_MAX - 1) + '}$');
-    var WATCH_RE = new RegExp('^[a-z][a-z0-9]{0,' + (WATCH_MAX - 1) + '}$');
-    var VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
-    var BUILD_RE = new RegExp('^[a-z]{1,' + BUILD_MAX + '}$');
+    var WATCH_RE = new RegExp('^' + WATCH_PART + '$');
+    var VERSION_RE = new RegExp('^' + VERSION_PART + '$');
+    var BUILD_RE = new RegExp('^' + BUILD_PART + '$');
 
     /**
      * @param {*} o A value.
@@ -481,14 +487,15 @@
      * where they won't read without them (a word or two of the sender's own); unpacked, as JSON
      * reads it.
      * @param {string} src The text.
+     * @param {?Array} head Its header line (HEADER_RE's match), null for none.
      * @returns {*} The JSON's value, or undefined for letters that hold none (garbled, cut).
      */
-    function packedBody(src) {
-        var head = HEADER_RE.exec(src), lines, from = 0, to, i;
+    function packedBody(src, head) {
+        var lines, from = 0, to, i;
         lines = (head ? src.slice(head.index + head[0].length) : src).split(/\r\n|\r|\n|\u2028|\u2029/);
         to = lines.length;
         for (i = 0; i < lines.length; i++) {
-            if (!NOT_LETTER_RE.test(lines[i])) { continue; }
+            if (textPack.isLetters(lines[i])) { continue; }
             if (head) {
                 to = i;
                 break;
@@ -518,17 +525,17 @@
         var head, from, to, body, format, preset;
         if (!/\S/.test(src)) { return { preset: null, error: 'empty' }; }
         if (src.length > TEXT_MAX) { return { preset: null, error: 'unreadable' }; }
-        head = /WarnWeather preset, format (\d+)/.exec(src);
+        head = HEADER_RE.exec(src);
         if (head && Number(head[1]) > FORMAT) { return { preset: null, error: 'newer' }; }
         from = src.indexOf('{');
         to = src.lastIndexOf('}');
         if ((head && Number(head[1]) >= 2) || from === -1) {
-            body = packedBody(src);
+            body = packedBody(src, head);
         } else {
             // Format 1: the JSON itself; or, with no header to say which, letters that came with a
             // message holding braces.
             body = to < from ? undefined : parseJson(src.slice(from, to + 1));
-            if (!isPlainObject(body) && !head) { body = packedBody(src); }
+            if (!isPlainObject(body) && !head) { body = packedBody(src, null); }
         }
         if (!isPlainObject(body)) { return { preset: null, error: 'unreadable' }; }
         format = body.format;

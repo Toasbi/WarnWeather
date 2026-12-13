@@ -42,6 +42,14 @@
     var ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
     /** The letters' alphabet (LETTERS in the header): base32's, in lower case. */
     var LETTERS = 'abcdefghijklmnopqrstuvwxyz234567';
+    /**
+     * The blanks a paste may put among the letters, which fromLetters reads past: white space and the
+     * zero-width ones.
+     */
+    var BLANKS = '\\s\\u200b-\\u200d\\u2060';
+    var BLANKS_RE = new RegExp('[' + BLANKS + ']+', 'g');
+    /** A text of letters alone, in either case, and blanks (isLetters). */
+    var LETTERS_ONLY_RE = new RegExp('^[' + LETTERS + LETTERS.toUpperCase() + BLANKS + ']*$');
     /** The shortest copy and the shortest repeat. */
     var MIN_COPY = 3, MIN_REPEAT = 2;
     /** The low bits of a copy's distance, written as they are. */
@@ -396,7 +404,7 @@
      * @throws {Error} For a character that is no letter or blank, or bits left over that aren't zero.
      */
     function fromLetters(letters) {
-        var text = String(letters).replace(/[\s\u200b-\u200d\u2060]+/g, '');
+        var text = String(letters).replace(BLANKS_RE, '');
         var out = [FORMAT], acc = 0, n = 0, i, c, v;
         for (i = 0; i < text.length; i++) {
             c = text.charCodeAt(i);
@@ -414,11 +422,21 @@
         return out.join('');
     }
 
+    /**
+     * Whether a text holds nothing but what fromLetters reads: letters, in either case, and blanks.
+     * @param {string} text The text (a line of a paste).
+     * @returns {boolean}
+     */
+    function isLetters(text) {
+        return LETTERS_ONLY_RE.test(text);
+    }
+
     var api = {
         pack: pack,
         unpack: unpack,
         toLetters: toLetters,
-        fromLetters: fromLetters
+        fromLetters: fromLetters,
+        isLetters: isLetters
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.TextPack = api; }
