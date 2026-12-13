@@ -108,7 +108,9 @@ test('urlCost counts what the page\'s script pays for the app\'s presets as ters
   const { minifyJs } = require('../../../src/pkjs/config-ui/scripts/build-page.js');
   const file = path.join(__dirname, '../../../src/pkjs/settings/domain/app-presets.js');
   const src = fs.readFileSync(file, 'utf8');
-  assert.equal(src.split('var ENTRIES = [];').length, 2, 'premise: the list the module starts with');
+  // The list the module holds (empty, or the owner's presets, its closing bracket on a line of its own).
+  const held = /var ENTRIES = \[(?:\];|[\s\S]*?\n {4}\];)/;
+  assert.equal(src.split(held).length, 2, 'premise: the list the module starts with');
   // As the owner pastes them (app-presets.js): a line of the text a line of the source. Five of a heavy
   // look, and one of every character the script writes escaped.
   const odd = entry('odd', 'It\'s "odd"', { radarNoRainText: '</script> <!-- ' + '\''.repeat(20)
@@ -116,7 +118,7 @@ test('urlCost counts what the page\'s script pays for the app\'s presets as ters
   const entries = fiveHeavy().concat([odd]);
   const source = (e) => '{ id: ' + JSON.stringify(e.id) + ',\n  text: '
     + e.text.split(/(?<=\n)/).map((line) => JSON.stringify(line)).join('\n    + ') + ' }';
-  const minified = (list) => minifyJs(src.replace('var ENTRIES = [];', 'var ENTRIES = [' + list.map(source).join(',\n')
+  const minified = (list) => minifyJs(src.replace(held, () => 'var ENTRIES = [' + list.map(source).join(',\n')
     + '];'), file);
   const paid = encodeURIComponent(minified(entries)).length - encodeURIComponent(minified([])).length;
   assert.ok(paid <= urlCost(entries), paid + ' URL characters, counted ' + urlCost(entries));
