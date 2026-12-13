@@ -385,7 +385,7 @@
     }
 
     /**
-     * presetIsOn, kept for the settings' state: once a preset (its values, watch and version: a
+     * presetIsOn, kept for the settings' state: once a preset (saved-presets-look.js samePreset: a
      * renamed preset is the same).
      * @param {Object} st onState's. @param {Object} preset The preset.
      * @param {Object} env This watch's env. @param {Object} schema The schema.
@@ -395,7 +395,7 @@
         var i, e;
         for (i = 0; i < st.of.length; i++) {
             e = st.of[i];
-            if (e.values === preset.values && e.watch === preset.watch && e.version === preset.version) { return e.on; }
+            if (look.samePreset(e, preset)) { return e.on; }
         }
         e = { values: preset.values, watch: preset.watch, version: preset.version,
             on: presetIsOn(st, preset, env, schema) };
@@ -602,8 +602,7 @@
         if (PICS.sig !== sig) { PICS.sig = sig; PICS.rows = []; }
         for (i = 0; i < PICS.rows.length; i++) {
             e = PICS.rows[i];
-            if (preset ? e.values === preset.values && e.watch === preset.watch && e.version === preset.version
-                : e.yours) { return e; }
+            if (preset ? look.samePreset(e, preset) : e.yours) { return e; }
         }
         PICS.serial += 1;
         e = { yours: !preset, values: preset ? preset.values : null, watch: preset ? preset.watch : '',

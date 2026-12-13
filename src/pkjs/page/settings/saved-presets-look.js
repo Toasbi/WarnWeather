@@ -36,7 +36,7 @@
 // graph with only its values off their default on the preset's watch, as of every other setting
 // (forecast-graphs/domain/graph-styles.js leanItem). A preset of five graphs then holds a few dozen
 // of their values, not every one of 340, and the list keeps ten such presets in its room. Apply and
-// Import take them back as the settings hold them (settingValues): each graph's values it leaves
+// Import take them back as the settings hold them (givenValues): each graph's values it leaves
 // out at the watch's default, the item as its JSON text, as the page stores it. A list stored
 // before, each graph whole, the page holds so as it opens (holdList).
 //
@@ -47,10 +47,10 @@
 // watch's default, since the preset left it out for being at its default. A setting only one of
 // the two watches has keeps its value, and so does every setting outside the look. Import
 // (fromText) keeps of a text only the values that fit, as untrusted. Both read a preset's values
-// as this app holds the look, before they ask a row (settings/domain/migrations/saved-presets.js
-// migrate): a migration that re-tuned a stored look value after the preset was saved (a built-in
-// colour moved) runs over a copy of them, so a preset never brings back what the stored settings
-// left behind.
+// as this app holds the look, before they ask a row (givenValues, through
+// settings/domain/migrations/saved-presets.js migrate): a migration that re-tuned a stored look
+// value after the preset was saved (a built-in colour moved) runs over a copy of them, so a preset
+// never brings back what the stored settings left behind.
 (function () {
     var node = typeof require !== 'undefined';
     var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
@@ -201,21 +201,12 @@
         return Object.assign({}, env, platform.computeEnv({ platform: preset.watch }));
     }
 
-    /**
-     * A setting's default on a watch, as the page holds it (engine storedDefault).
-     * @param {Object} schema The schema. @param {string} k The setting. @param {Object} env The env.
-     * @returns {*} The default, undefined for none.
-     */
-    function defaultOf(schema, k, env) {
-        return engine().storedDefault(lookItems(schema)[k][0].item, env);
-    }
-
     var rowsCache = { schema: null, map: null };
 
     /**
-     * A setting's default on a watch, for any setting of the schema (a graph's values are the
-     * Graphs tab's, which a watch may not hold as its own settings): its first row's (engine
-     * storedDefault).
+     * A setting's default on a watch, as the page holds it, for any setting of the schema (a
+     * graph's values are the Graphs tab's, which a watch may not hold as its own settings): its
+     * first row's (engine storedDefault).
      * @param {Object} schema The schema. @param {string} k The setting. @param {Object} env The env.
      * @returns {*} The default, undefined for a setting the schema doesn't have.
      */
@@ -233,6 +224,16 @@
     }
 
     /**
+     * Whether values hold the graphs as the object a preset holds them as (saved-presets.js
+     * cleanValues), not as their JSON text.
+     * @param {Object} values Values.
+     * @returns {boolean}
+     */
+    function graphsObject(values) {
+        return has(values, GRAPHS_KEY) && values[GRAPHS_KEY] !== null && typeof values[GRAPHS_KEY] === 'object';
+    }
+
+    /**
      * Settings' values as a preset holds them (the header): each as saved-presets.js cleanValues keeps
      * it (the graphs' JSON text as the object it is), and each graph with only its values off
      * their default on the watch (graph-styles.js leanItem).
@@ -243,7 +244,7 @@
      */
     function holdValues(schema, values, env) {
         var out = presets.cleanValues(values);
-        if (has(out, GRAPHS_KEY) && out[GRAPHS_KEY] !== null && typeof out[GRAPHS_KEY] === 'object') {
+        if (graphsObject(out)) {
             out[GRAPHS_KEY] = graphStyles.leanItem(out[GRAPHS_KEY], function (k, v) {
                 return v === settingDefault(schema, k, env);
             });
@@ -252,22 +253,26 @@
     }
 
     /**
-     * A preset's values as the settings hold them on a watch: each graph's values it leaves out at
-     * the watch's default (graph-styles.js fullItem: on the watch it was saved on, the graphs as they
-     * were stored), and the graphs as their JSON text (saved-presets.js settingsValues).
+     * A preset's values as Apply and Import take them on a watch (the header): as the settings hold
+     * them, each graph's values it leaves out at the watch's default (graph-styles.js fullItem: on
+     * the watch it was saved on, the graphs as they were stored) and the graphs as their JSON text
+     * (saved-presets.js settingsValues); and as this app holds the look
+     * (settings/domain/migrations/saved-presets.js migrate): a colour re-tuned since the preset was
+     * saved is the new one.
      * @param {Object} schema The schema.
-     * @param {Object} values The preset's values (holdValues).
+     * @param {{version: string, values: Object}} preset The preset, its values as a preset holds them
+     *   (holdValues).
      * @param {Object} env The watch's env.
-     * @returns {Object} key -> value (a copy)
+     * @returns {Object} key -> value (a copy: the preset's stay as they were)
      */
-    function settingValues(schema, values, env) {
-        var out = Object.assign({}, values);
-        if (has(out, GRAPHS_KEY) && out[GRAPHS_KEY] !== null && typeof out[GRAPHS_KEY] === 'object') {
+    function givenValues(schema, preset, env) {
+        var out = Object.assign({}, preset.values);
+        if (graphsObject(out)) {
             out[GRAPHS_KEY] = graphStyles.fullItem(out[GRAPHS_KEY], function (k) {
                 return settingDefault(schema, k, env);
             });
         }
-        return presets.settingsValues(out);
+        return migrations.migrate({ version: preset.version, values: presets.settingsValues(out) });
     }
 
     /**
@@ -293,7 +298,7 @@
         var out = {};
         lookKeys(schema, env).forEach(function (k) {
             var v = stored[k];
-            if (v === undefined || v === null || v === defaultOf(schema, k, env)) { return; }
+            if (v === undefined || v === null || v === settingDefault(schema, k, env)) { return; }
             out[k] = v;
         });
         return holdValues(schema, out, env);
@@ -352,9 +357,7 @@
         if (!preset) { return read; }
         from = sourceEnv(preset, env);
         keys = lookKeys(schema, from);
-        // Its values as this app holds the look, as the settings hold them: a colour re-tuned since
-        // it was saved is the new one.
-        given = migrations.migrate({ version: preset.version, values: settingValues(schema, preset.values, from) });
+        given = givenValues(schema, preset, from);
         // The settings as the preset's watch would hold them: a row's choices may follow another
         // setting the preset sets.
         state = engine().hydrate(schema, given, from);
@@ -366,6 +369,18 @@
         return { preset: preset, error: '' };
     }
 
+    /**
+     * Whether two presets apply the same: the same values (a preset's values are never changed in
+     * place: an edited preset is a new one), saved on the same watch by the same app. A renamed
+     * preset is the same. What a cache of a preset keeps its answer for (planParts, and the page's).
+     * @param {{values: Object, watch: string, version: string}} a A preset, or a cache's entry of one.
+     * @param {{values: Object, watch: string, version: string}} b Another.
+     * @returns {boolean}
+     */
+    function samePreset(a, b) {
+        return a.values === b.values && a.watch === b.watch && a.version === b.version;
+    }
+
     /** How many presets' plans planParts keeps: the list's, with room for those it replaced. */
     var PARTS_KEPT = 24;
     var partsCache = [];
@@ -374,8 +389,8 @@
      * What Apply of a preset writes on a watch, whatever the settings it lands on (applyPlan): the
      * settings both watches have, the preset's values as this watch's settings hold them, and this
      * watch's default of each setting the preset holds no value for. Worked out once a preset, a
-     * watch and a schema (a preset's values are never changed in place: an edited preset is a new
-     * one), so the page can ask often which preset its settings are (saved-presets-page.js).
+     * watch and a schema (samePreset), so the page can ask often which preset its settings are
+     * (saved-presets-page.js).
      * @param {Object} schema The settings page's schema.
      * @param {{watch: string, version: string, values: Object}} preset The preset.
      * @param {Object} env This watch's env.
@@ -387,14 +402,13 @@
         var i, hit, theirs, keys, given, defaults = {};
         for (i = 0; i < partsCache.length; i++) {
             hit = partsCache[i];
-            if (hit.schema === schema && hit.env === env && hit.values === preset.values && hit.watch === preset.watch
-                && hit.version === preset.version) { return hit.parts; }
+            if (hit.schema === schema && hit.env === env && samePreset(hit, preset)) { return hit.parts; }
         }
         theirs = lookKeys(schema, sourceEnv(preset, env));
         keys = lookKeys(schema, env).filter(function (k) { return theirs.indexOf(k) !== -1; });
-        given = migrations.migrate({ version: preset.version, values: settingValues(schema, preset.values, env) });
+        given = givenValues(schema, preset, env);
         keys.forEach(function (k) {
-            if (!has(given, k)) { defaults[k] = defaultOf(schema, k, env); }
+            if (!has(given, k)) { defaults[k] = settingDefault(schema, k, env); }
         });
         hit = { schema: schema, env: env, values: preset.values, watch: preset.watch, version: preset.version,
             parts: { keys: keys, given: given, defaults: defaults } };
@@ -407,9 +421,8 @@
      * What Apply makes of the settings (the header): the settings both the preset's watch and this
      * one have each take the preset's value where it fits, or this watch's default where the
      * preset holds none; every other setting stays. The preset's values are taken as the
-     * settings hold them on this watch (settingValues) and as this app holds the look
-     * (settings/domain/migrations/saved-presets.js migrate): a colour re-tuned since the preset was
-     * saved is the new one.
+     * settings hold them on this watch and as this app holds the look (givenValues): a colour
+     * re-tuned since the preset was saved is the new one.
      * @param {Object} schema The settings page's schema.
      * @param {Object} stored The settings as Save stores them.
      * @param {{watch: string, version: string, values: Object}} preset The preset.
@@ -444,12 +457,13 @@
     var api = {
         lookKeys: lookKeys,
         holdValues: holdValues,
-        settingValues: settingValues,
+        givenValues: givenValues,
         snapshot: snapshot,
         makePreset: makePreset,
         holdList: holdList,
         roomToSave: roomToSave,
         fromText: fromText,
+        samePreset: samePreset,
         planParts: planParts,
         applyPlan: applyPlan
     };

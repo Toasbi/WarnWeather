@@ -55,8 +55,9 @@ test('the app\'s own presets read back whole, each under an id and a name of its
 function retunedSince(entries) {
   return entries.filter((e) => {
     const preset = presets.fromText(e.text).preset;
-    // migrate answers the values as the settings hold them (the graphs as their JSON text).
-    return !isDeepStrictEqual(migrations.migrate(preset), presets.settingsValues(preset.values));
+    // migrate takes the values as the settings hold them (the graphs as their JSON text).
+    const values = presets.settingsValues(preset.values);
+    return !isDeepStrictEqual(migrations.migrate({ version: preset.version, values: values }), values);
   }).map((e) => e.id);
 }
 

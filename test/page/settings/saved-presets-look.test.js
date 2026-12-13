@@ -180,6 +180,18 @@ test('Apply sets what the preset holds, puts the look it left out back to its de
   assert.notEqual(stored.theme, plan.next.theme, 'Apply worked on a copy');
 });
 
+test('what Apply writes is worked out once a preset: a renamed one is the same, one of another watch or app is not', () => {
+  const preset = { name: 'Day', watch: 'emery', version: '3.7.0', values: { theme: 'light', timeFont: 'leco' } };
+  const renamed = Object.assign({}, preset, { name: 'Renamed' });
+  assert.ok(look.samePreset(preset, renamed));
+  assert.equal(look.planParts(schema, renamed, EMERY), look.planParts(schema, preset, EMERY), 'one plan');
+  [{ watch: 'basalt' }, { version: '3.6.1' }].forEach((other) => {
+    const p = Object.assign({}, preset, other);
+    assert.ok(!look.samePreset(preset, p), JSON.stringify(other));
+    assert.notEqual(look.planParts(schema, p, EMERY), look.planParts(schema, preset, EMERY), JSON.stringify(other));
+  });
+});
+
 test('a preset saved on emery and applied on basalt keeps only the settings basalt has, as basalt takes them', () => {
   // Larger graph fonts is on by default: a preset holds it off.
   const S = stateOf(EMERY, { theme: 'light', largeGraphFont: false, statusBar4Left: 'uv', statusTopLeft: 'hr', timeFont: 'leco' });
@@ -271,7 +283,8 @@ test('each of the app\'s presets keeps every value on the watch it was saved on,
     const read = look.fromText(schema, e.text, envOf(raw.watch));
     assert.equal(read.error, '', e.id);
     // A colour re-tuned since the text was made is test/settings/domain/app-presets.test.js's.
-    assert.deepEqual(read.preset.values, look.holdValues(schema, migrations.migrate(raw), envOf(raw.watch)),
+    const migrated = migrations.migrate({ version: raw.version, values: presets.settingsValues(raw.values) });
+    assert.deepEqual(read.preset.values, look.holdValues(schema, migrated, envOf(raw.watch)),
       e.id + ': no value its watch can\'t take');
   });
 });
@@ -304,7 +317,7 @@ test('Import of a text saved before 3.7.0 keeps the new dark Chance of rain colo
   assert.equal(read.error, '');
   assert.deepEqual(darkPrecipOf(read.preset.values), expected, 'the flat keys');
   // The graphs as Apply sets them: each value a graph holds at its default (the new built-ins) left out.
-  assert.deepEqual(graphsOf(look.settingValues(schema, read.preset.values, EMERY)), [expected, expected],
+  assert.deepEqual(graphsOf(look.givenValues(schema, read.preset, EMERY)), [expected, expected],
     'graph 2 and the template graph');
   assert.deepEqual(graphsOf(read.preset.values), [PICKED, PICKED].map(darkPrecipOf), 'which hold just the pick');
   assert.equal(read.preset.version, '3.6.1', 'it still names the app that saved it');
@@ -357,7 +370,7 @@ test('a preset holds each graph\'s values off their default, and Apply puts the 
   const plan = look.applyPlan(schema, engine.serialize(schema, stateOf(EMERY), EMERY), preset, EMERY);
   assert.deepEqual(plan.skipped, []);
   assert.equal(plan.next.graphStyles, stored.graphStyles, 'the graphs as stored, byte for byte');
-  assert.equal(look.settingValues(schema, preset.values, EMERY).graphStyles, stored.graphStyles);
+  assert.equal(look.givenValues(schema, preset, EMERY).graphStyles, stored.graphStyles);
   // Its text, and Import of it, hold the same.
   assert.deepEqual(look.fromText(schema, presets.toText(preset), EMERY).preset.values, preset.values);
 });

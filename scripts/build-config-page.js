@@ -419,7 +419,7 @@ var APP_FILES = [
   // (window.PrecipColors, migrations/precip-colors.js), which binds LineStyle and GraphStyles,
   // from further up, while its body runs; the migrations a preset's values take as it is applied
   // or imported (window.SavedPresetMigrations, migrations/saved-presets.js), which binds
-  // PrecipColors, the body it runs, and SavedPresets while its own body runs; what a preset holds
+  // PrecipColors, the body it runs, while its own body runs; what a preset holds
   // (window.SavedPresetsLook, saved-presets-look.js), which binds SavedPresets,
   // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
   // bars' catalog, the goals' kinds and the graphs, window.StatusLineCatalog, StatusThresholds and

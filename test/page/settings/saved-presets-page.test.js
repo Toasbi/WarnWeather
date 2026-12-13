@@ -935,7 +935,7 @@ test('Apply and Import of a preset saved before 3.7.0 put the new dark Chance of
   assert.deepEqual(blob.presets.map((p) => p.name), ['Rain', 'Rain 2']);
   assert.deepEqual(darkPrecipOf(blob.presets[1].values), expected, 'Import: the flat keys');
   // A preset holds each graph's values off their default: the graphs as Apply sets them.
-  assert.deepEqual(graphsOf(h.window.SavedPresetsLook.settingValues(h.ctx.schema, blob.presets[1].values, h.ctx.ENV)),
+  assert.deepEqual(graphsOf(h.window.SavedPresetsLook.givenValues(h.ctx.schema, blob.presets[1], h.ctx.ENV)),
     [expected, expected], 'Import: graph 2 and the template graph');
   assert.deepEqual(darkPrecipOf(blob.presets[0].values), Object.assign({}, OLD_PRECIP, PICKED),
     'the stored preset stays as it was saved: Apply takes it anew each time');
