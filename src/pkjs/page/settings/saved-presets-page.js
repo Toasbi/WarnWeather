@@ -13,8 +13,8 @@
 // as its Apply does: the watch above shows it, and nothing reaches the watch until Save; Back
 // discards it all, as any change. With no preset on, the switcher says Your settings and that they
 // aren't saved as a preset, and Your settings (◇) is the first stop before the dots. An arrow away
-// from them keeps their look (UI.kept, a preset of it no list holds), so the arrows come back to it
-// for as long as the page is open; the next arrow away from a look that is no preset replaces it.
+// from them keeps the settings (UI.kept), so the arrows come back to their look for as long as the
+// page is open (restoreKept); the next arrow away from a look that is no preset replaces them.
 // The preset an arrow, an Apply or New preset went to stays the one shown while the settings are as
 // it left them or it is on (UI.went), so a look two presets share shows the one picked; Your settings'
 // look shows as a preset once one holds it. A screen reader hears where the switcher went (the live
@@ -120,7 +120,8 @@
      * code ('restore': Restore found no room for some of the app's presets, those the list still
      * lacks); the Undo of the last Delete or Restore (toast: `at`, the window's row it shows at, -1
      * for its top); the engine's ready context (ctx); the list the page opened on, worked out once
-     * (initial); Your settings' look (kept); the preset an arrow, an Apply or New preset went to, with
+     * (initial); the settings Your settings' look comes back from (kept); the preset an arrow, an Apply
+     * or New preset went to, with
      * the settings it left (went); whether the switcher's next words are for a screen reader (say: it
      * moved); whether the window is open (open); the app's presets for Restore, worked out once (app).
      */
@@ -323,18 +324,16 @@
     /**
      * The settings a preset's Apply leaves on the page (applyToPage), worked out on a state of
      * them: the preset's look (saved-presets-look.js applyPlan), settled as the page would hold it
-     * (settle). Your settings' look (UI.kept) comes back with its screens as they were: the page held
-     * them; only the heals run over it (engine heal).
+     * (settle).
      * @param {Object} stored The settings as Save stores them.
      * @param {Object} preset The preset.
      * @param {Object} env This watch's env.
      * @param {Object} schema The schema.
-     * @param {boolean} [asItWas] Whether the look is Your settings' (no settle).
      * @returns {{next: Object, set: string[], skipped: string[]}} As saved-presets-look.js applyPlan.
      */
-    function appliedSettings(stored, preset, env, schema, asItWas) {
+    function appliedSettings(stored, preset, env, schema) {
         var plan = look.applyPlan(schema, stored, preset, env);
-        if (asItWas) { engine().heal(schema, plan.next, env); } else { settle(plan.next, env, schema); }
+        settle(plan.next, env, schema);
         return plan;
     }
 
@@ -902,30 +901,47 @@
      * @param {Object} preset The preset.
      * @param {Object} env This watch's env.
      * @param {Object} schema The schema.
-     * @param {boolean} [asItWas] Whether the look is Your settings' (appliedSettings).
      * @returns {{set: string[], skipped: string[]}} As saved-presets-look.js applyPlan.
      */
-    function applyToPage(S, preset, env, schema, asItWas) {
-        var plan = appliedSettings(PConf.hooks.runNormalize(S, env), preset, env, schema, asItWas);
+    function applyToPage(S, preset, env, schema) {
+        var plan = appliedSettings(PConf.hooks.runNormalize(S, env), preset, env, schema);
         engine().restoreState(S, plan.next);
         PConf.hooks.runRevert({ S: S, env: env });
         return { set: plan.set, skipped: plan.skipped };
     }
 
     /**
-     * Go to a stop: its look on the page (applyToPage), and the stop kept as the one shown. Going
-     * from a look that is no preset keeps that look as Your settings' first.
+     * Your settings' look back on the page: each setting of the look (saved-presets-look.js
+     * lookKeys) as the settings kept as the arrows left them held it (UI.kept), its screens as they
+     * were, healed as the page holds them (engine heal); every other setting as it is now. Put in
+     * place as the engine's Revert does (restoreState, then the onRevert hooks).
+     * @param {Object} S Settings (changed in place).
+     * @param {Object} env This watch's env.
+     * @param {Object} schema The schema.
+     * @returns {void}
+     */
+    function restoreKept(S, env, schema) {
+        var next = Object.assign({}, PConf.hooks.runNormalize(S, env));
+        look.lookKeys(schema, env).forEach(function (k) {
+            if (has(UI.kept, k)) { next[k] = UI.kept[k]; } else { delete next[k]; }
+        });
+        engine().heal(schema, next, env);
+        engine().restoreState(S, next);
+        PConf.hooks.runRevert({ S: S, env: env });
+    }
+
+    /**
+     * Go to a stop: its look on the page (applyToPage, or restoreKept for Your settings), and the stop
+     * kept as the one shown. Going from a look that is no preset keeps the settings first (UI.kept).
      * @param {Object} S Settings. @param {Object} env This watch's env.
      * @param {number} from Where the switcher is (currentOf). @param {number} to The stop.
      * @returns {void}
      */
     function goTo(S, env, from, to) {
         var schema = schemaOf(), list = listOf(S);
-        if (from === -1 && to !== -1) {
-            UI.kept = look.makePreset(schema, PConf.hooks.runNormalize(S, env), env, YOURS, appVersion());
-        }
+        if (from === -1 && to !== -1) { UI.kept = Object.assign({}, PConf.hooks.runNormalize(S, env)); }
         closeForms();
-        applyToPage(S, to === -1 ? UI.kept : list[to], env, schema, to === -1);
+        if (to === -1) { restoreKept(S, env, schema); } else { applyToPage(S, list[to], env, schema); }
         wentTo(S, to === -1 ? null : list[to]);
         UI.say = true;
     }
@@ -1001,7 +1017,9 @@
             writeList(S, list.concat([preset]));
             wentTo(S, preset);
             // Your settings' look, saved now: the arrows need it no more.
-            if (UI.kept && JSON.stringify(UI.kept.values) === JSON.stringify(preset.values)) { UI.kept = null; }
+            if (UI.kept && JSON.stringify(look.snapshot(schema, UI.kept, env)) === JSON.stringify(preset.values)) {
+                UI.kept = null;
+            }
             closeForms();
             UI.say = true;
             return { focus: AFTER_FORM };

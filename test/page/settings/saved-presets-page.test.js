@@ -268,6 +268,25 @@ test('Your settings stay a stop once an arrow leaves them, and the next look lef
   assert.deepEqual([h.S.theme, h.S.statusTopLeft], ['light', 'humidity'], 'the look the arrow left last');
 });
 
+test('Your settings come back as the arrows left them, the look alone: what changed outside it since stays', (t) => {
+  const h = page(t, { cfg: { provider: 'dwd', theme: 'light', statusTopLeft: 'uv', owmApiKey: 'OLD_KEY' } });
+  const left = h.stored();
+  h.tapAction('presetNext');
+  assert.equal(h.S.theme, 'dark', 'premise: Rain focus\'s look');
+  // Outside the look: a key, and a preset New preset adds.
+  h.S.owmApiKey = 'NEW_KEY';
+  h.tapAction('presetSave', 'switcher');
+  h.tapAction('presetNameOk');
+  assert.equal(switcher(h).name, 'Preset 3', 'premise: the last stop');
+  h.tapAction('presetNext');
+  assert.equal(switcher(h).name, 'Your settings');
+  const back = Object.assign({}, h.stored(), { owmApiKey: 'OLD_KEY' });
+  assert.deepEqual(back.presets.map((p) => p.name), ['Rain focus', 'Daylight', 'Preset 3'], 'the list stays as it is now');
+  delete back.presets;
+  assert.deepEqual(back, left, 'their look, as it was, to the setting');
+  assert.equal(h.S.owmApiKey, 'NEW_KEY', 'and so does a setting outside the look');
+});
+
 test('a look two presets share shows the one the arrows went to, while it is on', (t) => {
   const twins = [{ name: 'Light', watch: 'emery', values: { theme: 'light' } },
     { name: 'Light too', watch: 'emery', values: { theme: 'light' } }];
