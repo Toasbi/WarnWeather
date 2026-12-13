@@ -215,27 +215,3 @@ test('the Pebble 2s and the Pebble Time 2 round their lines\' corners; Pebble Ti
   });
   assert.equal(platform.computeEnv(null).roundedCorners, true, 'an unknown watch, as wscript builds one');
 });
-
-test('every line the watch draws takes the corners, the forecast\'s and the Health graph\'s heart rate: each LINE layer sets its curve', () => {
-  // The owner: one drawing rule for every line, wherever the watch rounds any (chart.h
-  // CHART_LINE_CURVE writes nothing on Pebble Time and the Classic).
-  const dir = path.join(__dirname, '..', '..', '..', 'src', 'c', 'layers');
-  const lines = [];
-  fs.readdirSync(dir).filter((f) => f.endsWith('.c')).forEach((f) => {
-    const src = readC('src/c/layers/' + f);
-    const re = /\(ChartLayer\)\{\s*CHART_LAYER_LINE\b/g;
-    let m;
-    while ((m = re.exec(src))) {
-      // The layer literal: from its brace to the brace that closes it.
-      let depth = 0, end = -1;
-      for (let i = m.index + m[0].indexOf('{'); i < src.length && end < 0; i++) {
-        if (src[i] === '{') { depth++; } else if (src[i] === '}' && --depth === 0) { end = i; }
-      }
-      const at = f + ':' + src.slice(0, m.index).split('\n').length;
-      lines.push(at);
-      assert.match(src.slice(m.index, end + 1), /CHART_LINE_CURVE\((?!0\))/, at + ': a line that sets no curve');
-    }
-  });
-  assert.ok(lines.some((at) => at.startsWith('health_graph_layer.c:')), 'premise: the heart-rate line');
-  assert.ok(lines.filter((at) => at.startsWith('forecast_layer.c:')).length >= 3, 'premise: the forecast\'s lines');
-});

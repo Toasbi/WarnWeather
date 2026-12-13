@@ -48,10 +48,10 @@
 // A column outside every corner (chart_corner_yq): its row is the straight piece's.
 #define CHART_CORNER_NONE INT32_MIN
 
-// A LINE layer's curve byte (chart.h ChartLineLayer.curve): 0 draws straight segments.
-#define CHART_CURVE_ON     1   // rounded corners at the vertices
-#define CHART_CURVE_BEFORE 2   // values[-1] is the sample before the first vertex (emery)
-#define CHART_CURVE_AFTER  4   // values[count] is the sample after the last vertex (emery)
+// emery: a LINE layer's ends byte (chart.h ChartLineLayer.ends), the samples past its ends it
+// reads; without either its end vertices take no corner.
+#define CHART_CURVE_BEFORE 1   // values[-1] is the sample before the first vertex
+#define CHART_CURVE_AFTER  2   // values[count] is the sample after the last vertex
 // No sample past a line's end: the vertex there takes no corner.
 #define CHART_CURVE_NO_END INT16_MIN
 

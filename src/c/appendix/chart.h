@@ -160,17 +160,13 @@ typedef struct {
 // pebble.h and cannot host-compile; the hr_scale.h param-passing precedent).
 #include "c/appendix/chart_runs.h"
 #if defined(WW_LINE_CURVE)
-// The rounded corners a SOLID line, the area under it and that area's re-shade draw at their
-// vertices (Pebble 2, Pebble 2 Duo and Pebble Time 2: wscript), and the layer's curve byte: pure,
-// beside the run kernel.
+// The rounded corners every SOLID line, the area under it and that area's re-shade draw at their
+// vertices (Pebble 2, Pebble 2 Duo and Pebble Time 2: wscript): pure, beside the run kernel.
 #include "c/appendix/chart_corner.h"
-// The curve's fields in a layer literal, after its last field, where the watch rounds corners
-// (nothing on aplite and basalt): a LINE layer's curve byte, a contour HATCH layer's closing
-// points.
-#define CHART_LINE_CURVE(bits) , .curve = (bits)
+// A contour HATCH layer's closing points in its literal, after its last field, where the watch
+// rounds corners (nothing on aplite and basalt).
 #define CHART_CONTOUR_TAIL(n) , .contour_tail = (n)
 #else
-#define CHART_LINE_CURVE(bits)
 #define CHART_CONTOUR_TAIL(n)
 #endif
 
@@ -217,12 +213,11 @@ typedef struct {
                                       // (forecast-series.js metricBytes); the temperature
                                       // curve and the HR line leave it DATA (0) — their
                                       // floor is real data.
-#if defined(WW_LINE_CURVE)
-    uint8_t        curve;             // CHART_CURVE_* (chart_corner.h): a SOLID line with
-                                      // rounded corners instead of straight segments, and
-                                      // which samples past its ends give its end vertices
-                                      // theirs. Every line sets it: the forecast's and the
-                                      // Health graph's HR line.
+#if defined(PBL_PLATFORM_EMERY)
+    uint8_t        ends;              // emery: CHART_CURVE_BEFORE / CHART_CURVE_AFTER
+                                      // (chart_corner.h), the samples past the layer's ends
+                                      // that give its end vertices their corners: a line
+                                      // drawn in two parts (a days graph's temperature).
 #endif
 } ChartLineLayer;
 

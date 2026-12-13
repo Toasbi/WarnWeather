@@ -496,11 +496,11 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
 #endif
 #if defined(PBL_PLATFORM_EMERY) && defined(WW_LINE_CURVE)
     // emery: a days graph's temperature drawn in two parts, its past and its present.
-    if (l->curve & CHART_CURVE_BEFORE) {
+    if (l->ends & CHART_CURVE_BEFORE) {
         before = chart_value_y(vals[-1] < l->lo ? (int16_t)l->lo : vals[-1], l->lo, range,
                                inner_h, zero, CHART_DIR(r), l->inset_bottom);
     }
-    if (l->curve & CHART_CURVE_AFTER) {
+    if (l->ends & CHART_CURVE_AFTER) {
         after = chart_value_y(vals[count] < l->lo ? (int16_t)l->lo : vals[count], l->lo, range,
                               inner_h, zero, CHART_DIR(r), l->inset_bottom);
     }
@@ -526,32 +526,28 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
             for (int k = start; k + 1 < start + run; ++k) {
                 graphics_draw_line(r->ctx, pts[k], pts[k + 1]);
             }
-#else
-#if defined(WW_LINE_CURVE)
-            if (l->curve) {
-                // Column by column along the curve (chart_curve_y_for_x) through the run's own
-                // vertices, every point a whole pixel: the stroke passes through the very rows
-                // the area under it fills, from the run's first column (on its first vertex's
-                // corner, where it has one). Past each end of the run the vertex beside it gives
-                // that end its corner (chart_corner.h THE NEIGHBOURS), but a sentinel's, which is
-                // no reading at all (the HR line's hour without one): that end joins straight.
-                const int end = start + run;
-                const int b_row = start == 0 ? before : vals[start - 1] == CHART_ABSENT
-                                                        ? CHART_CURVE_NO_END : pts[start - 1].y;
-                const int e_row = end == count ? after : vals[end] == CHART_ABSENT
-                                                         ? CHART_CURVE_NO_END : pts[end].y;
-                GPoint a = pts[start];
-                for (int16_t x = a.x; x <= pts[end - 1].x; ++x) {
-                    const GPoint b = GPoint(x, chart_curve_y_for_x(&pts[start], run, 0, b_row,
-                                                                   e_row, x));
-                    if (x != pts[start].x) {
-                        graphics_draw_line(r->ctx, a, b);
-                    }
-                    a = b;
+#elif defined(WW_LINE_CURVE)
+            // Column by column along the curve (chart_curve_y_for_x) through the run's own
+            // vertices, every point a whole pixel: the stroke passes through the very rows the
+            // area under it fills, from the run's first column (on its first vertex's corner,
+            // where it has one). Past each end of the run the vertex beside it gives that end its
+            // corner (chart_corner.h THE NEIGHBOURS), but a sentinel's, which is no reading at all
+            // (the HR line's hour without one): that end joins straight.
+            const int end = start + run;
+            const int b_row = start == 0 ? before : vals[start - 1] == CHART_ABSENT
+                                                    ? CHART_CURVE_NO_END : pts[start - 1].y;
+            const int e_row = end == count ? after : vals[end] == CHART_ABSENT
+                                                     ? CHART_CURVE_NO_END : pts[end].y;
+            GPoint a = pts[start];
+            for (int16_t x = a.x; x <= pts[end - 1].x; ++x) {
+                const GPoint b = GPoint(x, chart_curve_y_for_x(&pts[start], run, 0, b_row,
+                                                               e_row, x));
+                if (x != pts[start].x) {
+                    graphics_draw_line(r->ctx, a, b);
                 }
-                continue;
+                a = b;
             }
-#endif
+#else
             GPath path = { .num_points = (uint32_t)run, .points = &pts[start] };
             gpath_draw_outline_open(r->ctx, &path);
 #endif

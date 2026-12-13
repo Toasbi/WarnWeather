@@ -578,15 +578,25 @@ static void expect_strokes(const char *name, const GPoint *v, int n, int before,
 
 static GPoint s_line_pts[6];
 
-static void draw_line(const int16_t *values, int count, int zero_absent, uint8_t curve) {
-    ChartLayer l = (ChartLayer){ CHART_LAYER_LINE, .line = {
+// A 1 px SOLID line over `values`, 0 to 100.
+static ChartLayer line_layer(const int16_t *values, int count, int zero_absent) {
+    return (ChartLayer){ CHART_LAYER_LINE, .line = {
         .values = values, .points = s_line_pts, .count = (uint16_t) count, .lo = 0, .hi = 100,
         .color = { .argb = INK }, .width = 1, .style = CHART_LINE_SOLID,
-        .zero_absent = (uint8_t) zero_absent, .curve = curve } };
+        .zero_absent = (uint8_t) zero_absent } };
+}
+
+// Draw `l`, recording its strokes.
+static void draw_recorded(const ChartLayer *l) {
     s_strokes = 0;
     s_record = true;
-    draw(THEME_DARK, &l);
+    draw(THEME_DARK, l);
     s_record = false;
+}
+
+static void draw_line(const int16_t *values, int count, int zero_absent) {
+    const ChartLayer l = line_layer(values, count, zero_absent);
+    draw_recorded(&l);
 }
 
 static void test_curved_lines(void) {
@@ -594,7 +604,7 @@ static void test_curved_lines(void) {
     // the zero row: no corner at either end (nothing past them), and the peak's corner cuts
     // inside it, its column (13) a row short of the vertex's row 2.
     static const int16_t JOIN[] = { 0, 30, 90, 0 };
-    draw_line(JOIN, 4, CHART_ZERO_JOIN, CHART_CURVE_ON);
+    draw_line(JOIN, 4, CHART_ZERO_JOIN);
     const GPoint join[] = { GPoint(1, 11), GPoint(7, 8), GPoint(13, 2), GPoint(19, 11) };
     expect_strokes("a curved JOIN line", join, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 19);
     if (curve_row(join, 4, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 13) != 3
@@ -607,13 +617,13 @@ static void test_curved_lines(void) {
     // beside it its corner (chart_corner.h THE NEIGHBOURS), as the fill under the line reads it:
     // the stroke ends on that corner, under the reading's row 5.
     static const int16_t GAP[] = { 50, 60, 0, 40 };
-    draw_line(GAP, 4, CHART_ZERO_GAP, CHART_CURVE_ON);
+    draw_line(GAP, 4, CHART_ZERO_GAP);
     const GPoint gap[] = { GPoint(1, 6), GPoint(7, 5), GPoint(13, 11), GPoint(19, 7) };
     expect_strokes("a curved GAP line", gap, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 7);
     // A run after the missing reading starts on its first vertex's corner, which the zero row
     // before it gives it: at (13, 6), a row under the reading's row 5.
     static const int16_t GAP_FIRST[] = { 50, 0, 60, 40 };
-    draw_line(GAP_FIRST, 4, CHART_ZERO_GAP, CHART_CURVE_ON);
+    draw_line(GAP_FIRST, 4, CHART_ZERO_GAP);
     const GPoint gap_first[] = { GPoint(1, 6), GPoint(7, 11), GPoint(13, 5), GPoint(19, 7) };
     expect_strokes("a GAP line's second run", gap_first, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END,
                    13, 19);
@@ -627,7 +637,7 @@ static void test_curved_lines(void) {
     // and end on (13, 4), the stroke reaching that vertex's own row 4: a corner towards the
     // sentinel's vertex on the zero row would bend it down to row 5.
     static const int16_t SENTINEL_END[] = { 90, 50, 70, CHART_ABSENT };
-    draw_line(SENTINEL_END, 4, CHART_ZERO_DATA, CHART_CURVE_ON);
+    draw_line(SENTINEL_END, 4, CHART_ZERO_DATA);
     const GPoint sentinel_end[] = { GPoint(1, 2), GPoint(7, 6), GPoint(13, 4) };
     expect_strokes("a run before a sentinel", sentinel_end, 3, CHART_CURVE_NO_END,
                    CHART_CURVE_NO_END, 1, 13);
@@ -639,7 +649,7 @@ static void test_curved_lines(void) {
     }
     // And a run after one starts on its first vertex, (7, 4), not on a corner bent towards it.
     static const int16_t SENTINEL_START[] = { CHART_ABSENT, 70, 50, 90 };
-    draw_line(SENTINEL_START, 4, CHART_ZERO_DATA, CHART_CURVE_ON);
+    draw_line(SENTINEL_START, 4, CHART_ZERO_DATA);
     const GPoint sentinel_start[] = { GPoint(7, 4), GPoint(13, 6), GPoint(19, 2) };
     expect_strokes("a run after a sentinel", sentinel_start, 3, CHART_CURVE_NO_END,
                    CHART_CURVE_NO_END, 7, 19);
@@ -647,20 +657,14 @@ static void test_curved_lines(void) {
         printf("FAIL a run after a sentinel: it starts off its first vertex\n");
         s_failures++;
     }
-    // Straight (curve 0): the open path of a line that sets no curve, not one stroke a column.
-    draw_line(JOIN, 4, CHART_ZERO_JOIN, 0);
-    if (s_strokes != 0 || !s_unmodelled) {
-        printf("FAIL a straight line: %d strokes, %s\n", s_strokes,
-               s_unmodelled ? s_unmodelled : "no path");
-        s_failures++;
-    }
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a days graph's temperature in two parts reads the samples past its ends. The layer
     // holds 20, 80 and 40 of five values; 50 before and 60 after give its end vertices corners:
     // the trough (1, 9) and the dip (13, 7) each a row inside their vertices.
     static const int16_t TWO_PARTS[] = { 50, 20, 80, 40, 60 };
-    draw_line(TWO_PARTS + 1, 3, CHART_ZERO_DATA,
-              CHART_CURVE_ON | CHART_CURVE_BEFORE | CHART_CURVE_AFTER);
+    ChartLayer l = line_layer(TWO_PARTS + 1, 3, CHART_ZERO_DATA);
+    l.line.ends = CHART_CURVE_BEFORE | CHART_CURVE_AFTER;
+    draw_recorded(&l);
     const GPoint parts[] = { GPoint(1, 9), GPoint(7, 3), GPoint(13, 7) };
     expect_strokes("a line in two parts", parts, 3, 6, 5, 1, 13);
     if (curve_row(parts, 3, 0, 6, 5, 1) != 8 || curve_row(parts, 3, 0, 6, 5, 13) != 6) {
@@ -668,9 +672,31 @@ static void test_curved_lines(void) {
         s_failures++;
     }
     // Without the ends' samples the same vertices take no corners at the ends: other strokes.
-    draw_line(TWO_PARTS + 1, 3, CHART_ZERO_DATA, CHART_CURVE_ON);
+    draw_line(TWO_PARTS + 1, 3, CHART_ZERO_DATA);
     expect_strokes("a line in one part", parts, 3, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 13);
 #endif
+}
+#else
+// --- Straight lines (Pebble Time: no WW_LINE_CURVE) --------------------------------------------
+// A SOLID line is the SDK's open path through its vertices, as the store build draws it: the one
+// call the canvas leaves unmodelled, and nothing else drawn.
+static void test_straight_line(void) {
+    static const int16_t VALUES[] = { 0, 30, 90, 0 };
+    GPoint pts[4];
+    const ChartLayer l = (ChartLayer){ CHART_LAYER_LINE, .line = {
+        .values = VALUES, .points = pts, .count = 4, .lo = 0, .hi = 100,
+        .color = { .argb = INK }, .width = 1, .style = CHART_LINE_SOLID,
+        .zero_absent = CHART_ZERO_JOIN } };
+    draw(THEME_DARK, &l);
+    bool blank = true;
+    for (int y = 0; y < CANVAS_H; ++y) {
+        for (int x = 0; x < CANVAS_W; ++x) { blank = blank && s_px[y][x] == UNDER; }
+    }
+    if (!s_unmodelled || strcmp(s_unmodelled, "an open path") != 0 || !blank) {
+        printf("FAIL a straight line: %s, the canvas %s\n", s_unmodelled ? s_unmodelled : "no path",
+               blank ? "blank" : "drawn on");
+        s_failures++;
+    }
 }
 #endif
 
@@ -682,6 +708,8 @@ int main(void) {
 #if defined(WW_LINE_CURVE)
     test_curved_area();
     test_curved_lines();
+#else
+    test_straight_line();
 #endif
 #if defined(WW_LINE_CURVE) && defined(PBL_COLOR)
     test_contour_tail();

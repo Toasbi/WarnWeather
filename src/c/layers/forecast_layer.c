@@ -462,13 +462,13 @@ static int s_paint_past;
 #define FROM_NOW(v) ((v) + s_paint_past)
 #define FROM_NOW_N(n) ((n) - s_paint_past)
 // emery: a days graph's present temperature curve reads the step before now (chart_corner.h THE
-// NEIGHBOURS), so its first vertex takes the corner its past part's last takes; every other curve
-// reads only its own vertices.
-#define TEMP_CURVE (CHART_CURVE_ON | (s_paint_past ? CHART_CURVE_BEFORE : 0))
+// NEIGHBOURS), so its first vertex takes the corner its past part's last takes: the last field of
+// its layer literal (chart.h ChartLineLayer.ends). Every other line reads only its own vertices.
+#define TEMP_ENDS , .ends = s_paint_past ? CHART_CURVE_BEFORE : 0
 #else
 #define FROM_NOW(v) (v)
 #define FROM_NOW_N(n) (n)
-#define TEMP_CURVE CHART_CURVE_ON
+#define TEMP_ENDS
 #endif
 
 static void draw_metric_line(ChartRender *cr, const Series *s, int count, int hi,
@@ -481,8 +481,7 @@ static void draw_metric_line(ChartRender *cr, const Series *s, int count, int hi
         .inset_top = LINE_INSET(s->line.inset_y), .inset_bottom = LINE_INSET(s->line.inset_y),
         .color = s->line.color, .width = s->line.width,
         .style = series_style_pick(s->line, frozen),
-        .zero_absent = LINE_ZERO(s)       // metric line: wire byte 0 means "nothing", every style
-        CHART_LINE_CURVE(CHART_CURVE_ON) } };
+        .zero_absent = LINE_ZERO(s) } };  // metric line: wire byte 0 means "nothing", every style
     chart_layer(cr, l);
 }
 
@@ -1281,10 +1280,9 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
             .values = first->line.values, .points = area_pts, .count = s_paint_past + 1,
             .lo = 0, .hi = TEMP_HI,
-            .color = theme_pick(GColorRoseVale, theme_fg()), .width = first->line.width - 1
+            .color = theme_pick(GColorRoseVale, theme_fg()), .width = first->line.width - 1,
             // the step after now too, so its last vertex takes the present curve's corner
-            CHART_LINE_CURVE(CHART_CURVE_ON | (s_paint_past + 1 < ds->num_entries
-                                               ? CHART_CURVE_AFTER : 0)) } };
+            .ends = s_paint_past + 1 < ds->num_entries ? CHART_CURVE_AFTER : 0 } };
         chart_layer(&cr, l);
     }
     // emery: a days graph's empty frame (no series yet) draws no curve.
@@ -1296,8 +1294,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = TEMP_HI,
             .inset_top = LINE_INSET(first->line.inset_y),
             .inset_bottom = LINE_INSET(first->line.inset_y),
-            .color = first->line.color, .width = first->line.width
-            CHART_LINE_CURVE(TEMP_CURVE) } };
+            .color = first->line.color, .width = first->line.width TEMP_ENDS } };
         chart_layer(fr, l);
     }
     *l = (ChartLayer){ CHART_LAYER_FRAME, .frame = {
