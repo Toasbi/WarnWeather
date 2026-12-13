@@ -66,6 +66,9 @@
     var showWhen = node ? require('../../config-ui/lib/show-when.js') : PConf.showWhen;
     var platform = node ? require('../../config-ui/lib/platform.js') : PConf.platform;
     var acceptsValue = node ? require('../../config-ui/lib/accepts-value.js').acceptsValue : PConf.acceptsValue;
+    // Whether a row's answer follows the settings (applyChanges asks only those with them in place).
+    var readsSettings = node ? require('../../config-ui/lib/accepts-value.js').readsSettings
+        : PConf.acceptsValueReadsSettings;
     var forms = node ? require('../../forecast-graphs/domain/graph-style-forms.js') : window.GraphStyleForms;
 
     /** The setting that holds the graphs beyond the first (graph-styles.js): its JSON text. */
@@ -339,6 +342,17 @@
     }
 
     /**
+     * Whether fits' answer for a setting may follow the other settings: one of its rows takes its
+     * choices or its bounds from them (accepts-value.js readsSettings).
+     * @param {Object} schema The settings page's schema. @param {string} k The setting.
+     * @returns {boolean}
+     */
+    function fitFollows(schema, k) {
+        var rows = lookItems(schema)[k];
+        return Boolean(rows) && rows.some(function (row) { return readsSettings(row.item); });
+    }
+
+    /**
      * The values a preset of these settings holds (the header): each setting of lookKeys that is
      * off its default, as a preset holds values (holdValues).
      * @param {Object} schema The settings page's schema.
@@ -437,9 +451,13 @@
      * @param {Object} schema The settings page's schema.
      * @param {{watch: string, version: string, values: Object}} preset The preset.
      * @param {Object} env This watch's env.
-     * @returns {{keys: string[], given: Object, defaults: Object}} The settings Apply writes, in the
-     *   schema's order; the preset's values (key -> value); the default each of the others takes
-     *   (key -> value, undefined for a setting Apply takes out). Shared: read them, never change them.
+     * @returns {{keys: string[], given: Object, defaults: Object, own: string[], rest: string[],
+     *   over: Object, gone: string[]}} The settings Apply writes, in the schema's order; the preset's
+     *   values (key -> value); the default each of the others takes (key -> value, undefined for a
+     *   setting Apply takes out); the settings of each, in the same order (own: the preset's, rest:
+     *   the others); and what Apply lays over the settings before it asks whether each value fits
+     *   (over: key -> value, in the same order) and the settings it takes out (gone). Shared: read
+     *   them, never change them.
      */
     function planParts(schema, preset, env) {
         return kept(partsCache, PARTS_KEPT, function (hit) {
@@ -447,12 +465,19 @@
         }, function () {
             var theirs = lookOf(schema, sourceEnv(preset, env)).set, defaults = {};
             var keys = lookKeys(schema, env).filter(function (k) { return has(theirs, k); });
-            var given = givenValues(schema, preset, env);
+            var given = givenValues(schema, preset, env), own = [], rest = [], over = {}, gone = [];
             keys.forEach(function (k) {
-                if (!has(given, k)) { defaults[k] = settingDefault(schema, k, env); }
+                if (has(given, k)) {
+                    own.push(k);
+                    over[k] = given[k];
+                    return;
+                }
+                rest.push(k);
+                defaults[k] = settingDefault(schema, k, env);
+                if (defaults[k] === undefined) { gone.push(k); } else { over[k] = defaults[k]; }
             });
             return { schema: schema, env: env, values: preset.values, watch: preset.watch, version: preset.version,
-                parts: { keys: keys, given: given, defaults: defaults } };
+                parts: { keys: keys, given: given, defaults: defaults, own: own, rest: rest, over: over, gone: gone } };
         }).parts;
     }
 
@@ -470,27 +495,83 @@
      *   settings Apply wrote, and the preset's values that didn't fit and were left as they were.
      */
     function applyPlan(schema, stored, preset, env) {
-        var parts = planParts(schema, preset, env);
-        var keys = parts.keys, given = parts.given;
-        var next = Object.assign({}, stored), set = [], skipped = [];
-        keys.forEach(function (k) {
-            var d;
-            if (has(given, k)) {
-                next[k] = given[k];
-            } else {
-                d = parts.defaults[k];
-                if (d === undefined) { delete next[k]; } else { next[k] = d; }
-            }
-        });
+        var parts = planParts(schema, preset, env), given = parts.given;
+        var next = placed(stored, parts), set = [], skipped = [];
         // A value's row is asked once every value is in place: a row's choices may follow another
         // setting the preset sets.
-        keys.forEach(function (k) {
+        parts.keys.forEach(function (k) {
             if (!has(given, k)) { set.push(k); return; }
             if (fits(schema, k, next[k], next, env)) { set.push(k); return; }
             skipped.push(k);
-            if (has(stored, k)) { next[k] = stored[k]; } else { delete next[k]; }
+            putBack(next, stored, k);
         });
         return { next: next, set: set, skipped: skipped };
+    }
+
+    /**
+     * The settings with every value of a plan in place, before any is asked whether it fits
+     * (applyPlan): the preset's values, and the defaults of the settings it holds none of.
+     * @param {Object} stored The settings as Save stores them.
+     * @param {{over: Object, gone: string[]}} parts planParts'.
+     * @returns {Object} A copy.
+     */
+    function placed(stored, parts) {
+        var next = Object.assign({}, stored, parts.over), i;
+        for (i = 0; i < parts.gone.length; i++) { delete next[parts.gone[i]]; }
+        return next;
+    }
+
+    /**
+     * Put a setting back as it was stored, where a preset's value for it doesn't fit (applyPlan).
+     * @param {Object} next The settings being worked out (changed in place).
+     * @param {Object} stored The settings as Save stores them. @param {string} k The setting.
+     * @returns {void}
+     */
+    function putBack(next, stored, k) {
+        if (has(stored, k)) { next[k] = stored[k]; } else { delete next[k]; }
+    }
+
+    /**
+     * What an Apply of a preset would change of the settings (applyPlan), looked at no further than
+     * the first change that ends the look (saved-presets-on.js presetIsOn): each setting whose value
+     * after would be another than the stored one, in applyPlan's order, those it puts back to their
+     * default first, then the preset's values as applyPlan takes them (fits). A value equal to the
+     * stored one is taken as it is, unasked: one that didn't fit would be put back to that same value.
+     * @param {Object} schema The settings page's schema.
+     * @param {Object} stored The settings as Save stores them.
+     * @param {{watch: string, version: string, values: Object}} preset The preset.
+     * @param {Object} env This watch's env.
+     * @param {function(string): boolean} ends Whether a change of a setting ends the look.
+     * @returns {string} 'none' when the Apply would change no setting, 'ends' at the first change
+     *   `ends` says so of, else 'some'.
+     */
+    function applyChanges(schema, stored, preset, env, ends) {
+        var parts = planParts(schema, preset, env), given = parts.given;
+        // The settings as applyPlan works them out, laid out only for a row whose answer follows
+        // them (fitFollows): till then, the settings put back so far (back).
+        var next = null, back = [], some = false, i, k;
+        for (i = 0; i < parts.rest.length; i++) {
+            k = parts.rest[i];
+            if (stored[k] === parts.defaults[k]) { continue; }
+            if (ends(k)) { return 'ends'; }
+            some = true;
+        }
+        for (i = 0; i < parts.own.length; i++) {
+            k = parts.own[i];
+            if (given[k] === stored[k]) { continue; }
+            if (!next && fitFollows(schema, k)) {
+                next = placed(stored, parts);
+                back.forEach(function (b) { putBack(next, stored, b); });
+            }
+            if (!fits(schema, k, given[k], next || stored, env)) {
+                if (next) { putBack(next, stored, k); } else { back.push(k); }
+            } else if (ends(k)) {
+                return 'ends';
+            } else {
+                some = true;
+            }
+        }
+        return some ? 'some' : 'none';
     }
 
     var api = {
@@ -503,7 +584,8 @@
         fromText: fromText,
         samePreset: samePreset,
         planParts: planParts,
-        applyPlan: applyPlan
+        applyPlan: applyPlan,
+        applyChanges: applyChanges
     };
 
     if (typeof module !== 'undefined' && module.exports) {

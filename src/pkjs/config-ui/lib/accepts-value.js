@@ -123,6 +123,21 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return takes ? takes(item, v, S, env, d) : sameKind(v, d);
   }
 
+  /**
+   * Whether acceptsValue's answer for a row may follow the settings it is given: a row of choices
+   * whose options come from optionsFrom, or a range whose bounds come from rangeFrom. Every other
+   * row takes or refuses a value whatever the settings hold.
+   * @param {Object} item The row.
+   * @returns {boolean}
+   */
+  function readsSettings(item) {
+    if (BY_TYPE[item.type] === choiceTakes) { return !item.options && Boolean(item.optionsFrom); }
+    return BY_TYPE[item.type] === rangeTakes && Boolean(item.rangeFrom);
+  }
+
   PConf.acceptsValue = acceptsValue;
-  if (typeof module !== 'undefined' && module.exports) { module.exports = { acceptsValue: acceptsValue }; }
+  PConf.acceptsValueReadsSettings = readsSettings;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = { acceptsValue: acceptsValue, readsSettings: readsSettings };
+  }
 })();

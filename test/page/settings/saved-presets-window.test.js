@@ -365,20 +365,30 @@ test('a long list draws the pictures of the rows near the view, and of others as
   assert.deepEqual(drawnRows(h), range(0, 6).concat(range(12, 21)), 'back up: the kept ones, put in');
 });
 
-test('the windows draw a preset from the Apply its on check worked out', (t) => {
-  const h = page(t, { apps: [TEST_APP_PRESET] });
+test('the windows draw a preset from the Apply the on check keeps: worked out once, by the check or the window', (t) => {
+  // Two screens' Apply would change only settings the page's settle may move: the on check works it
+  // out as the page opens (saved-presets-on.js presetIsOn). The others' it rules out at once.
+  const two = { name: 'Two screens', watch: 'emery', version: '3.7.0', build: 'dev',
+    values: { layoutPreset: 'custom', viewCount: '2' } };
+  const h = page(t, { apps: [TEST_APP_PRESET], userData: { presets: SAVED.concat([two]) } });
   const applies = t.mock.method(h.window.SavedPresetsLook, 'applyPlan');
   openMine(h);
   h.fill();
-  assert.deepEqual(rows(h).map((r) => [r.name, r.on]), [['Rain focus', false], ['Daylight', false]], 'premise: none on');
-  assert.equal(applies.mock.callCount(), 0, 'the on check worked out both as the page opened');
+  assert.deepEqual(rows(h).map((r) => [r.name, r.on]), [['Rain focus', false], ['Daylight', false],
+    ['Two screens', false]], 'premise: none on');
+  assert.equal(applies.mock.callCount(), 2, 'My presets\': the two the check ruled out at once, as it drew their rows; '
+    + 'Two screens\' from the check\'s');
+  h.backDialog();
+  openMine(h);
+  h.fill();
+  assert.equal(applies.mock.callCount(), 2, 'and kept');
   h.backDialog();
   openDiscover(h);
   h.fill();
-  assert.equal(applies.mock.callCount(), 1, 'Discover presets\': once, as it drew its row');
+  assert.equal(applies.mock.callCount(), 3, 'Discover presets\': once, as it drew its row');
   h.backDialog();
   openDiscover(h);
-  assert.equal(applies.mock.callCount(), 1, 'and kept');
+  assert.equal(applies.mock.callCount(), 3, 'and kept');
 });
 
 test('Copy hands the preset\'s text to the clipboard and shows it in a box to select', (t) => {

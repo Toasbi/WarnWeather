@@ -210,21 +210,18 @@
 
         /**
          * Whether a preset is on: an Apply of it would change none of the page's settings, each side
-         * settled (settle). A setting an Apply puts back to its default that is off it rules a preset
-         * out at once (but those settle may move, settles); else the Apply is worked out.
+         * settled (settle). What the Apply would change of the stored settings (saved-presets-look.js
+         * applyChanges) answers at once where it can: a setting settle can't move (settles) that it
+         * would change rules the preset out, and an Apply that would change none leaves the settings
+         * as settled already. Only where it would change settings settle may move is the Apply worked
+         * out and settled.
          * @param {Object} st onState's.
          * @param {Object} preset The preset.
          * @returns {boolean}
          */
         function presetIsOn(st, preset) {
-            var parts = look.planParts(st.schema, preset, st.env), i, k, d;
-            for (i = 0; i < parts.keys.length; i++) {
-                k = parts.keys[i];
-                if (has(parts.given, k) || settles(k)) { continue; }
-                d = parts.defaults[k];
-                if (d === undefined ? st.base[k] !== undefined : st.base[k] !== d) { return false; }
-            }
-            return sameSettings(appliedOf(st, preset), st.base);
+            var changes = look.applyChanges(st.schema, st.stored, preset, st.env, function (k) { return !settles(k); });
+            return changes === 'some' ? sameSettings(appliedOf(st, preset), st.base) : changes === 'none';
         }
 
         /**

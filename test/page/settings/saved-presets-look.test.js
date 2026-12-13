@@ -196,6 +196,56 @@ test('Apply sets what the preset holds, puts the look it left out back to its de
   assert.notEqual(stored.theme, plan.next.theme, 'Apply worked on a copy');
 });
 
+test('what an Apply would change, looked at no further than it must, is what applyPlan changes; a row whose choices '
+  + 'follow another setting is asked with the plan\'s settings in place', () => {
+  /**
+   * applyChanges' answer as applyPlan's settings after say it: the settings it changes, and whether
+   * one of them ends the look.
+   * @param {Object} next applyPlan's next. @param {Object} stored The settings before.
+   * @param {function(string): boolean} ends @returns {string}
+   */
+  const answerOf = (next, stored, ends) => {
+    const moved = Object.keys(Object.assign({}, stored, next)).filter((k) => next[k] !== stored[k]);
+    return moved.some(ends) ? 'ends' : moved.length ? 'some' : 'none';
+  };
+  const ofValues = (values, watch) => ({ name: 'P', watch: watch || 'emery', version: '3.7.0', values });
+  // A schema of two rows, the second's choices following the first's value (accepts-value.js
+  // readsSettings): Box is one of a square's alone.
+  const tiny = { tabs: [{ id: 'watchface', label: 'Watchface', sections: [{ id: 'look', items: [
+    { type: 'select', messageKey: 'shape', defaultValue: 'round', options: [['Round', 'round'], ['Square', 'square']] },
+    { type: 'select', messageKey: 'mark', defaultValue: 'dot',
+      optionsFrom: { byKey: 'shape', map: { round: [['Dot', 'dot']], square: [['Dot', 'dot'], ['Box', 'box']] } } }
+  ] }] }] };
+  const stored = { shape: 'round', mark: 'dot' };
+  const markEnds = (k) => k === 'mark';
+  [[{ shape: 'square', mark: 'box' }, 'ends', 'Box fits the square the preset sets'],
+    [{ mark: 'box' }, 'none', 'not the round one stored: put back'],
+    [{ shape: 'triangle', mark: 'box' }, 'none', 'nor once the shape no row takes is put back'],
+    [{ shape: 'square' }, 'some', 'the shape alone, which the caller lets pass']].forEach(([values, answer, why]) => {
+    const p = ofValues(values);
+    assert.equal(look.applyChanges(tiny, stored, p, EMERY, markEnds), answer, why);
+    assert.equal(answerOf(look.applyPlan(tiny, stored, p, EMERY).next, stored, markEnds), answer, 'as applyPlan: ' + why);
+  });
+  // The schema's: the app's presets of each watch and of one the page doesn't know, and a heavy look's,
+  // over a new install's settings and the heavy look's.
+  const { stored: heavy } = heavySettings();
+  const heavyOne = look.makePreset(schema, heavy, EMERY, 'Heavy', '3.7.0');
+  const ends = [() => true, () => false, (k) => k.indexOf('view') !== 0];
+  const seen = { none: 0, some: 0, ends: 0 };
+  [EMERY, BASALT, APLITE].forEach((env) => {
+    const list = appPresets.forWatch(env.platform).concat(appPresets.forWatch(''), [heavyOne, ofValues({}, env.platform)]);
+    [engine.serialize(schema, stateOf(env), env), heavy].forEach((S, s) => list.forEach((p) => {
+      const next = look.applyPlan(schema, S, p, env).next;
+      ends.forEach((end, e) => {
+        const answer = answerOf(next, S, end);
+        assert.equal(look.applyChanges(schema, S, p, env, end), answer, env.platform + ', ' + s + ', ' + e + ': ' + p.name);
+        seen[answer] += 1;
+      });
+    }));
+  });
+  assert.ok(seen.none > 5 && seen.some > 50 && seen.ends > 100, 'premise: every answer: ' + JSON.stringify(seen));
+});
+
 test('what Apply writes is worked out once a preset: a renamed one is the same, one of another watch or app is not', () => {
   const preset = { name: 'Day', watch: 'emery', version: '3.7.0', values: { theme: 'light', timeFont: 'leco' } };
   const renamed = Object.assign({}, preset, { name: 'Renamed' });

@@ -5,7 +5,7 @@ require('../lib/schema-walk.js');
 require('../../lib/color.js');
 require('../lib/show-when.js');
 require('../lib/engine.js');
-const { acceptsValue } = require('../lib/accepts-value.js');
+const { acceptsValue, readsSettings } = require('../lib/accepts-value.js');
 
 const ENV = { platform: 'emery' };
 
@@ -122,4 +122,27 @@ test('a hidden row and an unknown type check only the value\'s kind', () => {
     ['a', 1, true].forEach((v) => assert.equal(takes(open, v), true, type + ' ' + v));
     [null, {}, []].forEach((v) => assert.equal(takes(open, v), false, type + ' ' + JSON.stringify(v)));
   });
+});
+
+test('an answer follows the settings only for a row of choices from optionsFrom, or a range bounded by rangeFrom', () => {
+  const follows = [
+    { type: 'select', messageKey: 'k', optionsFrom: { byKey: 'shape', map: {} } },
+    { type: 'segmented', messageKey: 'k', optionsFrom: { resolver: 'any' } },
+    { type: 'range', messageKey: 'k', rangeFrom: { resolver: 'any' } }
+  ];
+  const stands = [
+    { type: 'select', messageKey: 'k', options: [['A', 'a']], optionsFrom: { resolver: 'any' } },
+    { type: 'radio', messageKey: 'k', options: [['A', 'a']] },
+    { type: 'range', messageKey: 'k', min: 0, max: 9 },
+    { type: 'toggle', messageKey: 'k' }, { type: 'color', messageKey: 'k' }, { type: 'text', messageKey: 'k' },
+    { type: 'hidden', messageKey: 'k', optionsFrom: { resolver: 'any' } }
+  ];
+  follows.forEach((item) => assert.equal(readsSettings(item), true, JSON.stringify(item)));
+  stands.forEach((item) => assert.equal(readsSettings(item), false, JSON.stringify(item)));
+  // Whatever it says, it says of what acceptsValue reads: a row it calls standing answers the same
+  // over any settings.
+  const byKey = { type: 'select', messageKey: 'k', defaultValue: 'a', optionsFrom: { byKey: 'shape',
+    map: { round: [['A', 'a']], square: [['A', 'a'], ['B', 'b']] } } };
+  assert.deepEqual([takes(byKey, 'b', { shape: 'round' }), takes(byKey, 'b', { shape: 'square' })], [false, true]);
+  assert.deepEqual([takes(stands[0], 'a', { shape: 'round' }), takes(stands[0], 'a', {})], [true, true]);
 });

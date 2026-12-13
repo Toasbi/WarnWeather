@@ -107,7 +107,7 @@ test('the check is worked out once for a state of the settings: the list aside, 
   const light = preset('Light', { theme: 'light' });
   const st = on.onState(S, EMERY, schema);
   assert.equal(on.onFlag(st, light), true);
-  assert.equal(applies.mock.callCount(), 1, 'its Apply worked out');
+  assert.equal(applies.mock.callCount(), 0, 'its Apply would change nothing: none worked out');
   const entry = on.entryOf(st, light);
   const listed = on.onState(Object.assign({}, S, { [PRESETS_KEY]: [light] }), EMERY, schema);
   assert.equal(on.entryOf(listed, light), entry, 'an edit of the list keeps it');
@@ -115,12 +115,24 @@ test('the check is worked out once for a state of the settings: the list aside, 
   assert.equal(on.entryOf(listed, renamed), entry, 'a renamed preset is the same');
   assert.equal(on.onFlag(listed, renamed), true);
   on.appliedOf(listed, light);
-  assert.equal(applies.mock.callCount(), 1, 'nor is its Apply worked out again, for the window\'s pictures either');
+  assert.equal(applies.mock.callCount(), 1, 'its Apply worked out for the window\'s pictures');
+  on.appliedOf(listed, renamed);
+  assert.equal(applies.mock.callCount(), 1, 'once');
   assert.notEqual(on.entryOf(listed, preset('Dark', { theme: 'dark' })), entry, 'another look has its own');
   assert.equal(on.entryOf(listed, null), on.entryOf(listed, null), 'one for Your settings');
-  // A setting the preset leaves out, off its default: it is off, with no Apply worked out.
+  // A setting the preset leaves out, off its default, and one of its own values off the settings:
+  // it is off, with no Apply worked out (saved-presets-look.js applyChanges).
   assert.equal(on.onFlag(listed, preset('Bitham', { timeFont: 'bitham' })), false);
-  assert.equal(applies.mock.callCount(), 1, 'ruled out at the theme\'s default');
+  assert.equal(on.onFlag(listed, preset('Light Bitham', { theme: 'light', timeFont: 'bitham' })), false);
+  assert.equal(applies.mock.callCount(), 1, 'ruled out at once');
+  // Ones whose Apply would change only settings settle may move: worked out and settled, once each.
+  // A new install's built-in layout holds one screen, which settle keeps for a count alone; the
+  // screens made custom keep two.
+  const two = preset('Two screens', { theme: 'light', viewCount: '2' });
+  const custom = preset('Two custom screens', { theme: 'light', layoutPreset: 'custom', viewCount: '2' });
+  assert.deepEqual([on.onFlag(listed, two), on.onFlag(listed, custom)], [true, false]);
+  assert.deepEqual([on.onFlag(listed, two), on.onFlag(listed, custom)], [true, false]);
+  assert.equal(applies.mock.callCount(), 3, 'worked out and settled, once each');
   // A setting changed: worked out anew.
   const dark = on.onState(Object.assign({}, S, { theme: 'dark' }), EMERY, schema);
   assert.notEqual(on.entryOf(dark, light), entry, 'anew');
@@ -270,4 +282,47 @@ test('a preset of the page\'s own look reads on, five graphs and all, in whateve
   const older = Object.assign({}, stored, { graphStyles: JSON.stringify(turned(JSON.parse(stored.graphStyles))) });
   assert.notEqual(older.graphStyles, stored.graphStyles, 'premise: another text');
   assert.equal(switcher(page(t, { cfg: older, userData: { presets: list } })).name, 'Heavy');
+});
+
+test('the check answers as the Apply worked out and settled does, over the app\'s presets and a heavy look\'s, with the '
+  + 'page\'s every heal', (t) => {
+  // presetIsOn answers at once where it can (saved-presets-look.js applyChanges): each answer is held
+  // here to the Apply's, worked out and settled beside the settings settled (sameSettings), on the
+  // real page, whose heals are all registered.
+  const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
+  const { stored: heavy, schema: heavySchema, env: heavyEnv } = heavySettings();
+  const made = (over, name) => look.makePreset(heavySchema, Object.assign({}, heavy, over), heavyEnv, name, '3.7.0');
+  // The heavy look as it is, a value apart, a value settle moves apart, and a graph apart.
+  const heavyOnes = [made({}, 'Heavy'), made({ radarNoRainText: 'Dry' }, 'Dry'), made({ viewCount: '2' }, 'Two'),
+    made({ graphStyles: JSON.stringify(Object.assign(JSON.parse(heavy.graphStyles), { names: ['', 'Weeks'] })) },
+      'Weeks')];
+  const answers = { true: 0, false: 0, settled: 0 };
+  [['emery', heavy], ['basalt', null], ['aplite', null]].forEach(([watch, cfg]) => {
+    const h = page(t, { platform: watch, cfg: cfg || { provider: 'dwd' }, userData: { presets: [] } });
+    const W = h.window;
+    const on = W.SavedPresetsOn.create({ engine: W.PConf.engine, screens: W.ScreensPage, hooks: W.PConf.hooks,
+      ui: { went: null, tried: null, kept: null } });
+    const list = appPresets.forWatch(watch).concat(appPresets.forWatch(''), heavyOnes,
+      [preset('Fresh', {}, watch), preset('Bitham', { timeFont: 'bitham' }, watch)]);
+    const first = on.onState(h.S, h.ctx.ENV, h.ctx.schema);
+    // The settings as the page holds them, and as each fourth preset's Apply leaves them.
+    const states = [first.stored].concat(list.filter((p, i) => i % 4 === 0)
+      .map((p) => on.appliedSettings(first.stored, p, h.ctx.ENV, h.ctx.schema).next));
+    const settles = t.mock.method(W.PConf.engine, 'heal');
+    states.forEach((S, s) => {
+      const st = on.onState(S, h.ctx.ENV, h.ctx.schema);
+      list.forEach((p) => {
+        settles.mock.resetCalls();
+        const quick = on.onFlag(st, p);
+        if (settles.mock.callCount() > 0) { answers.settled += 1; }
+        const slow = W.SavedPresetsOn.sameSettings(on.appliedOf(st, p), st.base);
+        assert.equal(quick, slow, watch + ', settings ' + s + ': ' + p.name);
+        answers[quick] += 1;
+      });
+    });
+  });
+  assert.ok(answers.true > 20 && answers.false > 200, 'premise: both answers, often: ' + JSON.stringify(answers));
+  const all = answers.true + answers.false;
+  assert.ok(answers.settled > 10 && answers.settled < all / 2, 'premise: most answered at once, some worked out and '
+    + 'settled: ' + JSON.stringify(answers));
 });
