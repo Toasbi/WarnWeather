@@ -126,7 +126,7 @@ test('composeWeatherPayload works with no extras and no transform', () => {
   });
   const out = p.composeWeatherPayload(null, undefined);
   assert.equal(out.CITY, 'Town');
-  // Raw whole-degree temps: the transform (applyForecastSeries) owns the ONE
+  // The temps as they came: the transform (applyForecastSeries) owns the ONE
   // encode into TEMP_TREND_UINT8; with no transform the raw series rides out.
   assert.deepEqual(out.TEMP_RAW_TREND, [50, 51, 52]);
 });
@@ -168,13 +168,13 @@ test('getPayload omits FEELS_TREND/FEELS_CURRENT when no provider sourced them',
   assert.equal('FEELS_CURRENT' in payload, false);
 });
 
-test('getPayload emits sourced feelsTrend as whole °F, trimmed to numEntries', () => {
+test('getPayload emits sourced feelsTrend as it came, trimmed to numEntries', () => {
   const p = pressureProvider({ feelsTrend: new Array(30).fill(47.3) });
   const out = p.getPayload();
   assert.equal(out.FEELS_TREND.length, 24);
-  // Rounded at the source: fractional Steadman/apparent values would otherwise
-  // widen the joint band into the int32 TEMP_MIN/TEMP_MAX wire keys.
-  assert.equal(out.FEELS_TREND[0], 47);
+  // °F, unrounded like the temps: applyForecastSeries lays both on the temperature axis
+  // (forecast-series.js tempAxisOf), and the joint band floors and ceils its ends itself.
+  assert.equal(out.FEELS_TREND[0], 47.3);
   assert.equal('FEELS_CURRENT' in out, false, 'current is independent of the trend');
 });
 

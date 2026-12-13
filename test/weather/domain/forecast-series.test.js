@@ -616,10 +616,10 @@ test('toRenderPayload deletes the transient PRESSURE_TREND', () => {
 const { needsFeels } = require('../../../src/pkjs/weather/domain/forecast-series');
 const { LINE_COLORS, FILL_COLORS } = require('../../../src/pkjs/forecast-graphs/domain/line-style.js');
 
-// °F temps 10/20/30, raw off getPayload; applyForecastSeries encodes them
-// against [10, 30] (temp-only) or the joint band (feels selected).
+// °F temps 10/20/30, raw off getPayload; applyForecastSeries names their ends TEMP_MIN / TEMP_MAX
+// and encodes them against [10, 30] (temp-only) or the joint band (feels selected).
 const feelsPayload = (extra) => Object.assign({
-  TEMP_RAW_TREND: [10, 20, 30], TEMP_MIN: 10, TEMP_MAX: 30,
+  TEMP_RAW_TREND: [10, 20, 30],
   PRECIP_TREND_UINT8: [0, 50, 100], RAIN_TREND_UINT8: [0, 0, 0],
   CURRENT_TEMP: 10, CITY: 'X', SUN_EVENTS: [1]
 }, extra);
@@ -1324,16 +1324,17 @@ test('scale option: the air range off a known emery, without a line, or with the
   assert.equal(numsOff.TEMP_MIN, 2, 'Off still bakes the scale');
 });
 
-// The air's hours as exact as they came (overWholeRange): rounded to whole degrees, a narrow day's
-// hours shared a handful of rows and the curve climbed in steps where the temperature glides.
-test('overWholeRange: exact hours over their whole-degree ends', () => {
+// THE TEMPERATURE AXIS (tempAxisOf): the air's hours as exact as they came, over their
+// whole-degree ends. Rounded to whole degrees, a narrow day's hours shared a handful of rows and
+// the curve climbed in steps where the temperature glides.
+test('tempAxisOf: exact hours over their whole-degree ends', () => {
   const FS = require('../../../src/pkjs/weather/domain/forecast-series');
   const exact = [35.3, 35.84, 36.38, 37.46, 38.9, 40.52, 42.1, 41.2];
-  const out = FS.overWholeRange(exact);
-  assert.equal(out[0], 35, 'the coolest hour on its rounded degree, TEMP_MIN');
-  assert.equal(out[6], 42, 'the warmest on its own, TEMP_MAX');
-  assert.equal(Math.min.apply(null, out), 35);
-  assert.equal(Math.max.apply(null, out), 42);
+  const axis = FS.tempAxisOf(exact);
+  assert.deepEqual([axis.min, axis.max], [35, 42], 'TEMP_MIN and TEMP_MAX: the ends\' rounded degrees');
+  const out = exact.map(axis.at);
+  assert.equal(out[0], 35, 'the coolest hour on its rounded degree');
+  assert.equal(out[6], 42, 'the warmest on its own');
   out.forEach((t, i) => {
     assert.ok(Math.abs((t - 35) / 7 - (exact[i] - 35.3) / 6.8) < 1e-12, 'hour ' + i + ' as far along as its exact value');
   });
@@ -1342,8 +1343,52 @@ test('overWholeRange: exact hours over their whole-degree ends', () => {
   assert.equal(new Set(bytes).size, exact.length, 'a byte an hour: ' + bytes);
   assert.equal(new Set(FS.tempTrendToBytes(exact.map(Math.round)).bytes).size, 6, 'premise: rounded, steps');
   assert.deepEqual([bytes[0], bytes[6]], [0, 250], 'the ends are the labels\' degrees');
-  // A flat day, and a series with a value that is no number, keep whole degrees.
-  assert.deepEqual(FS.overWholeRange([50.4, 50.4]), [50, 50]);
-  assert.deepEqual(FS.overWholeRange([50.4, null, 60.6]), [50, 0, 61]);
-  assert.deepEqual(FS.overWholeRange([]), []);
+});
+
+test('tempAxisOf: a value the air never reaches keeps its degrees from the end it passes', () => {
+  const FS = require('../../../src/pkjs/weather/domain/forecast-series');
+  // A narrow day: 1.2 degrees of air over the 2 whole degrees from 50 to 52. Stretched as the air
+  // is, 5 degrees under its low would land 8.3 under.
+  const axis = FS.tempAxisOf([50.4, 51, 51.6]);
+  assert.deepEqual([axis.min, axis.max], [50, 52]);
+  assert.ok(Math.abs(axis.at(45.4) - 45) < 1e-9, '5 degrees under the low: ' + axis.at(45.4));
+  assert.ok(Math.abs(axis.at(53.6) - 54) < 1e-9, '2 degrees over the high: ' + axis.at(53.6));
+  // A flat day sits on its whole degree. A value that is no number is skipped and stays as it is;
+  // with none that is, there is no axis.
+  const flat = FS.tempAxisOf([50.4, 50.4]);
+  assert.deepEqual([flat.min, flat.max, flat.at(50.4), flat.at(48.4)], [50, 50, 50, 48]);
+  const gap = FS.tempAxisOf([50.4, null, 60.6]);
+  assert.deepEqual([gap.min, gap.max, gap.at(null)], [50, 61, null]);
+  assert.equal(FS.tempAxisOf([]), null);
+  assert.equal(FS.tempAxisOf([null, NaN]), null);
+});
+
+// The feels-like and dew point go on the air's axis too (applyForecastSeries): one equal to the
+// air draws on the air's curve. Off the axis, with the air's exact values stretched over their
+// whole-degree ends and theirs not, the feels-like below drew at 9, 118 and 241 (rounded first, as
+// the phone did, at 1, 114 and 250), and the dew point at 1, 46 and 241.
+test('a feels-like equal to the air draws on the air\'s curve', () => {
+  const exact = [50.4, 55.2, 60.6];
+  const out = applyForecastSeries(feelsPayload({ TEMP_RAW_TREND: exact, FEELS_TREND: exact.slice() }),
+    { secondaryLine: 'feels', thirdLine: 'off', barSource: 'off' }, { platform: 'basalt' });
+  assert.deepEqual(out.TEMP_TREND_UINT8, [0, 118, 250]);
+  // The line's lowest byte is 1 (0 reads as no reading).
+  assert.deepEqual(out.SECONDARY_LINE_TREND_UINT8, [1, 118, 250]);
+  assert.deepEqual([out.TEMP_MIN, out.TEMP_MAX], [50, 61]);
+});
+
+test('a dew point equal to the air (saturated) draws on the air\'s curve', () => {
+  const out = applyForecastSeries(feelsPayload({ TEMP_RAW_TREND: [50.4, 55.2, 60.6], DEW_TREND: [50.4, 52, 60.6] }),
+    { secondaryLine: 'dew', thirdLine: 'off', barSource: 'off' }, { platform: 'basalt' });
+  assert.deepEqual(out.TEMP_TREND_UINT8, [0, 118, 250]);
+  assert.deepEqual(out.SECONDARY_LINE_TREND_UINT8, [1, 39, 250], 'on the air at both ends');
+});
+
+test('scale option: a feels-like under a narrow day\'s low names its own degree', () => {
+  // The air from 50.4 to 51.6 over its whole-degree ends 50 and 52. Stretched as the air is
+  // (2 / 1.2), the feels-like's 45.4 would land at 41.7 and the scale would name 41.
+  const out = applyForecastSeries(feelsPayload({ TEMP_RAW_TREND: [50.4, 51, 51.6], FEELS_TREND: [45.4, 48, 50] }),
+    { secondaryLine: 'feels', barSource: 'off', forecastAxisScale: true }, { platform: 'emery' });
+  assert.equal(out.TEMP_MIN, 45);
+  assert.equal(out.TEMP_MAX, 52);
 });

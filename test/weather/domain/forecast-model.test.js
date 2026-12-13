@@ -22,9 +22,7 @@ test('buildPayload is a function of the fields and the time it is handed', () =>
   const a = model.buildPayload(forecast, 1700000000);
   const b = model.buildPayload(forecast, 1700000000);
   assert.deepEqual(a, b);
-  assert.deepEqual(a.TEMP_RAW_TREND, [50, 61]);
-  assert.equal(a.TEMP_MIN, 50);
-  assert.equal(a.TEMP_MAX, 61);
+  assert.deepEqual(a.TEMP_RAW_TREND, [50.4, 60.6]);
   assert.equal(a.CITY, 'Bonn');
   assert.equal(a.NUM_ENTRIES, 2);
 });
@@ -108,14 +106,19 @@ test('the hours from one start to another: whole hours on, else none', () => {
 });
 
 
-test('buildPayload: the hours as exact as they came, over whole-degree ends (TEMP_MIN / TEMP_MAX)', () => {
+// The hours ride as exact as they came; applyForecastSeries lays them on the temperature axis
+// (forecast-series.js tempAxisOf) and names its whole-degree ends TEMP_MIN / TEMP_MAX.
+test('buildPayload: the hours as exact as they came, the ends named where they are encoded', () => {
+  const forecastSeries = require('../../../src/pkjs/weather/domain/forecast-series.js');
   const forecast = { options: {}, numEntries: 3, tempTrend: [50.4, 55.2, 60.6], precipTrend: [0, 0, 0],
     rainTrend: [0, 0, 0], windTrend: [0, 0, 0], gustTrend: [0, 0, 0], uvTrend: [], startTime: 100,
     currentTemp: 55, cityName: 'Bonn', sunEvents: [] };
   const p = model.buildPayload(forecast, 1700000000);
-  assert.equal(p.TEMP_MIN, 50);
-  assert.equal(p.TEMP_MAX, 61);
-  assert.deepEqual([p.TEMP_RAW_TREND[0], p.TEMP_RAW_TREND[2]], [50, 61]);
-  assert.ok(Math.abs(p.TEMP_RAW_TREND[1] - (50 + 11 * 4.8 / 10.2)) < 1e-9,
-    'the middle hour as far along as 55.2 lies, not 55: ' + p.TEMP_RAW_TREND[1]);
+  assert.deepEqual(p.TEMP_RAW_TREND, [50.4, 55.2, 60.6]);
+  assert.deepEqual(['TEMP_MIN', 'TEMP_MAX'].filter((key) => key in p), [], 'not before the axis is worked out');
+  const out = forecastSeries.applyForecastSeries(p, {}, null);
+  assert.equal(out.TEMP_MIN, 50);
+  assert.equal(out.TEMP_MAX, 61);
+  // The middle hour as far along as 55.2 lies (round(4.8 / 10.2 * 250)), not 55 (114).
+  assert.deepEqual(out.TEMP_TREND_UINT8, [0, 118, 250]);
 });
