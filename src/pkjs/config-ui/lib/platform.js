@@ -41,12 +41,12 @@
   // `#if defined(WW_LINE_STYLE)` guards (wscript defines the macro for every
   // platform except aplite).
   var NO_LINE_STYLE_PLATFORMS = { aplite: true };
-  // Platforms whose forecast lines turn their vertices sharp, in straight segments, without
-  // the rounded corners (no WW_LINE_CURVE): aplite (Pebble Classic/Steel), the frozen-lean
-  // fork, and basalt (Pebble Time; chalk, Pebble Time Round, were it built), whose image has
-  // no room for the corners' code under its 64 KB ceiling (the owner's call). The settings
-  // page's pictures of their graphs draw straight segments too. Keep in lockstep with the
-  // wscript condition that defines WW_LINE_CURVE.
+  // Platforms whose graph lines (the forecast's, and the health graph's heart rate) turn their
+  // vertices sharp, in straight segments, without the rounded corners (no WW_LINE_CURVE): aplite
+  // (Pebble Classic/Steel), the frozen-lean fork, and basalt (Pebble Time; chalk, Pebble Time
+  // Round, were it built), whose image has no room for the corners' code under its 64 KB ceiling
+  // (the owner's call). The settings page's pictures of their graphs draw straight segments too.
+  // Keep in lockstep with the wscript condition that defines WW_LINE_CURVE.
   var NO_ROUNDED_CORNER_PLATFORMS = { aplite: true, basalt: true, chalk: true };
   // Platforms whose hardware includes a heart-rate sensor: emery (Pebble Time 2)
   // and diorite (Pebble 2 — the non-SE model). The config UI can't tell a Pebble 2
@@ -176,11 +176,11 @@
    */
   function isLineStylePlatform(platform) { return !NO_LINE_STYLE_PLATFORMS[platform]; }
   /**
-   * Whether a Pebble platform draws its forecast lines with rounded corners
-   * (WW_LINE_CURVE). Unknown platforms are treated as capable, as wscript builds every
-   * platform it doesn't name with the corners.
+   * Whether a Pebble platform draws its graph lines (the forecast's, and the health graph's
+   * heart rate) with rounded corners (WW_LINE_CURVE). Unknown platforms are treated as
+   * capable, as wscript builds every platform it doesn't name with the corners.
    * @param {string} platform Platform name (e.g. 'emery', 'basalt').
-   * @returns {boolean} True if the platform rounds its forecast lines' corners.
+   * @returns {boolean} True if the platform rounds its graph lines' corners.
    */
   function isRoundedCornerPlatform(platform) { return !NO_ROUNDED_CORNER_PLATFORMS[platform]; }
   /**
@@ -265,7 +265,7 @@
   /**
    * Derive the config-UI environment facts from a Pebble watchInfo object.
    * @param {Object} watchInfo Pebble watchInfo; its .platform names the model.
-   * @returns {{color: boolean, platform: string, health: boolean, radar: boolean, themePolarity: boolean, hr: boolean, thresholds: boolean, colorBacklight: boolean, lineStyles: boolean, roundedCorners: boolean, onDemand: boolean, fineBattery: boolean, forecastSpan: boolean, graphStyles: boolean, extraBars: boolean, countdowns: boolean, alertFlick: boolean, highLow: boolean, slotIcons: boolean}} Env: color display, platform name, health support, radar support, theme light-polarity support, heart-rate sensor support, threshold-highlight support, RGB-backlight-LED support, third-metric-line + per-line-style support, the forecast lines' rounded corners, On demand support, 5 % battery-charge steps, the 12 h / 24 h / long forecast span, a graph style per screen, bars 4 to 6, countdown alerts, big alerts that answer a flick, the Today's high and low slot, and the status slots' Icon picks.
+   * @returns {{color: boolean, platform: string, health: boolean, radar: boolean, themePolarity: boolean, hr: boolean, thresholds: boolean, colorBacklight: boolean, lineStyles: boolean, roundedCorners: boolean, onDemand: boolean, fineBattery: boolean, forecastSpan: boolean, graphStyles: boolean, extraBars: boolean, countdowns: boolean, alertFlick: boolean, highLow: boolean, slotIcons: boolean}} Env: color display, platform name, health support, radar support, theme light-polarity support, heart-rate sensor support, threshold-highlight support, RGB-backlight-LED support, third-metric-line + per-line-style support, the graph lines' rounded corners, On demand support, 5 % battery-charge steps, the 12 h / 24 h / long forecast span, a graph style per screen, bars 4 to 6, countdown alerts, big alerts that answer a flick, the Today's high and low slot, and the status slots' Icon picks.
    */
   function computeEnv(watchInfo) {
     var p = watchInfo && watchInfo.platform ? watchInfo.platform : '';
