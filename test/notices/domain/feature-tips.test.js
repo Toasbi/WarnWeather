@@ -456,7 +456,7 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
 });
 
 test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card and the switcher over the watch show '
-  + 'them, on every watch', () => {
+  + 'them, on every watch Discover presets has some for', () => {
   assert.deepEqual(featureTips.TIPS.filter((x) => x.since === '3.7.0').map((x) => x.id), ['presets']);
   assert.equal(featureTips.allIds()[0], 'presets', 'on top: the newest');
   const tip = featureTips.TIPS.find((x) => x.id === 'presets');
@@ -491,8 +491,22 @@ test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card an
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   assert.ok(!/[\u2013\u2014]/.test(tip.html), 'no en or em dash');
   assert.deepEqual(tip.open, { section: card.id }, 'Show me brings the Presets card into view');
-  // Presets show on every watch (saved-presets-look.js EVERY_WATCH; the card has no showWhen).
-  assert.equal(tip.when, undefined, 'every watch');
+  // The tip shows where the card has Discover presets: where the phone hands the page app's presets
+  // (app-presets.js offeredOn), every watch the app is built for but aplite, and a watch the page
+  // cannot name, which gets those made for one.
+  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }), true, p));
+  assert.equal(tip.when({}), true, 'a watch the page cannot name');
+  assert.equal(tip.when({ platform: 'aplite' }), false, 'aplite: no presets to try');
+  assert.equal(tip.when(null), false);
+  // aplite's card: New preset, and no Discover presets, the phone handing it no app's presets.
+  const store = require('../../../src/pkjs/settings/adapter/saved-presets-store.js');
+  const aplite = bootGeneratedPage({ provider: 'dwd' }, 'aplite',
+    { userData: store.pageData([mine], 'aplite') }).scroll.innerHTML;
+  const at = aplite.indexOf(head);
+  assert.ok(at !== -1, 'aplite\'s page draws the Presets card');
+  const apliteCard = aplite.slice(at, aplite.indexOf(' data-sec="', at + head.length));
+  assert.ok(/>New preset</.test(apliteCard), 'New preset');
+  assert.equal(/>Discover presets</.test(apliteCard), false, 'no Discover presets');
 });
 
 test('3.6.0\'s tip: Daily summary, 3 or 5 days and grid lines, set in one place, named as the page shows them, on a '

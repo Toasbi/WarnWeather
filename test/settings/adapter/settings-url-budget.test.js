@@ -230,13 +230,15 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   // The saved presets at their heaviest (settings/domain/saved-presets.js): MAX_PRESETS of them, as
   // little as the codec packs them (each field at its longest, their names and values random
   // characters: test/helpers/app-presets.js heaviestList), which fill ROOM, the text the phone hands
-  // the page (saved-presets-store.js pageData), beside every one of the app's presets, whole, for
-  // Discover presets, none of which the list holds: five as heavy as users' heaviest standing in for
-  // the owner's (test/settings/domain/app-presets.test.js holds the owner's to a small share of ROOM).
+  // the page (saved-presets-store.js pageData), beside the watch's app's presets, whole, for Discover
+  // presets, none of which the list holds: the Pebble Time 2's, the most (those made for it, and five
+  // as heavy as users' heaviest standing in for the owner's; test/settings/domain/app-presets.test.js
+  // holds every watch's within SPARE, the Pebble Time 2's the most).
   const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
   const appEntries = heavyEntries();
   standIn(t, appEntries);
-  const app = require('../../../src/pkjs/settings/domain/app-presets.js').all();
+  const app = require('../../../src/pkjs/settings/domain/app-presets.js').forWatch('emery');
+  assert.ok(app.length > appEntries.length, 'those made for the Pebble Time 2 too');
   const saved = heaviestList(app);
   assert.ok(presets.packedSize(saved, app) > presets.ROOM - 8, 'the presets fill ROOM');
   assert.deepEqual(presets.cleanList(saved, app).map((p) => p.id), saved.map((p) => p.id),
@@ -318,8 +320,10 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   assert.equal(lists.list.length, presets.MAX_PRESETS, 'every preset');
   assert.deepEqual(lists.list.map((p) => p.id), saved.map((p) => p.id), 'with their ids');
   assert.deepEqual(lists.app.map((p) => p.id + ':' + Object.keys(p.values).length),
-    appEntries.map((e) => e.id + ':' + Object.keys(presets.fromText(e.text).preset.values).length),
-    'every one of the app\'s presets really rode along, whole');
+    app.map((p) => p.id + ':' + Object.keys(p.values).length),
+    'every one of the Pebble Time 2\'s app\'s presets really rode along, whole');
+  assert.deepEqual(lists.app.slice(-appEntries.length).map((p) => p.id), appEntries.map((e) => e.id),
+    'the heavy ones among them');
   if (process.env.URL_BUDGET_PRINT) {
     console.log('settings URL: ' + url.length + ' of ' + (URL_CAP - HEADROOM) + ', ' + (URL_CAP - HEADROOM - url.length)
       + ' spare');

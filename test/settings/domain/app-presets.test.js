@@ -1,8 +1,10 @@
 // test/settings/domain/app-presets.test.js
-// The app's presets (settings/domain/app-presets.js): the module's own list, read back whole, packed
-// into a small share of the room the page's URL leaves the presets, and holding no colour re-tuned
-// since its texts were made (settings/domain/migrations/saved-presets.js); and how they are read out,
-// each with its id. What the phone hands a page beside the list is
+// The app's presets (settings/domain/app-presets.js): the owner's, read back whole, packed into a
+// small share of the room the page's URL leaves the presets, and holding no colour re-tuned since its
+// texts were made (settings/domain/migrations/saved-presets.js); and how they are read out, each with
+// its id, each watch its own: those made for it (app-presets.generated.js), then the owner's saved on
+// it. That the generated module is what the settings page makes now is
+// test/settings/domain/app-presets-generated.test.js's. What the phone hands a page beside the list is
 // test/settings/adapter/saved-presets-store.test.js's; Discover presets on the page is
 // test/page/settings/saved-presets-page.test.js's and saved-presets-window.test.js's.
 const test = require('node:test');
@@ -105,5 +107,33 @@ test('the app\'s presets read out in their order, each with its id and of its ow
         bad.id);
     });
     // The owner, 13 Dec: "the all becomes my presets", the user's own; a new install's starts empty.
-    assert.deepEqual(Object.keys(appPresets).sort(), ['ENTRIES', 'all'], 'nothing hands them out as a list to start');
+    assert.deepEqual(Object.keys(appPresets).sort(), ['ENTRIES', 'MADE', 'all', 'forWatch', 'offeredOn'],
+      'nothing hands them out as a list to start');
   });
+
+test('each watch gets its own: those made for it, then the owner\'s saved on it; aplite none, a watch the page '
+  + 'doesn\'t know those made for one', (t) => {
+  const made = (watch, id) => ({ id: id, name: id, watch: watch, version: '3.7.0', build: 'release',
+    values: { theme: 'light' } });
+  const basaltOwn = entry('basalt-own', 'Basalt own');
+  standIn(t, [TEST_APP_PRESET, basaltOwn], { emery: [made('emery', 'e-1'), made('emery', 'e-2')],
+    basalt: [made('basalt', 'b-1')], aplite: [], '': [made('', 'u-1')] });
+  const ids = (w) => appPresets.forWatch(w).map((p) => p.id);
+  assert.deepEqual(ids('emery'), ['e-1', 'e-2', 'test-rain'], 'made first, then the owner\'s saved on it');
+  assert.deepEqual(ids('basalt'), ['b-1', 'basalt-own']);
+  assert.deepEqual(ids('aplite'), [], 'aplite: none');
+  ['', 'gabbro', undefined, null].forEach((w) => assert.deepEqual(ids(w), ['u-1'], String(w) + ': those made for a watch '
+    + 'the page doesn\'t know'));
+  assert.deepEqual(appPresets.forWatch('emery')[0], made('emery', 'e-1'), 'each whole, with its id');
+  const first = appPresets.forWatch('emery');
+  first[0].name = 'Changed';
+  assert.equal(appPresets.forWatch('emery')[0].name, 'e-1', 'each call hands out presets of its own');
+  // Whether Discover presets has any, told without unpacking them.
+  assert.deepEqual(['emery', 'basalt', 'aplite', '', 'gabbro'].map(appPresets.offeredOn), [true, true, false, true, true]);
+  standIn(t, [basaltOwn], { aplite: [] });
+  assert.equal(appPresets.offeredOn('basalt'), true, 'the owner\'s alone');
+  assert.equal(appPresets.offeredOn('emery'), false);
+  // A made preset whose id a list doesn't keep is a bug in the generated module: it throws.
+  standIn(t, [], { emery: [made('emery', 'Not an id!')] });
+  assert.throws(() => appPresets.forWatch('emery'), { message: 'The app\'s preset Not an id! doesn\'t read as one' });
+});

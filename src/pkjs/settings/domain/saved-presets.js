@@ -28,13 +28,14 @@
 // put blanks among them (fromText). A text whose format is newer than FORMAT is refused, so a later
 // app can change the shape; one garbled or cut reads as no preset ('unreadable'), never as a throw.
 // Format 1, the dev builds' text, was the JSON itself, one setting a line, and still reads: the
-// owner has such texts, and app-presets.js holds the app's presets so. The text leaves out the id:
+// owner has such texts, and app-presets.js holds the owner's presets so. The text leaves out the id:
 // a preset read from a text is the user's own, and only the app's presets give one an id. A text
 // or a stored list from before presets held the graphs as JSON reads the same: their text becomes
 // the object it is (cleanValues).
 //
-// THE APP'S PRESETS (app-presets.js) ride beside the list (pageText): the page's Discover presets
-// shows them, and its Add to My presets adds a copy of one to the list.
+// THE APP'S PRESETS (app-presets.js) ride beside the list (pageText), those of the watch the page is
+// for: the page's Discover presets shows them, and its Add to My presets adds a copy of one to the
+// list.
 //
 // UNTRUSTED. A text comes from anywhere, and so, as far as this module knows, does a stored list:
 // cleanPreset keeps an id, a name, a watch, a version, a build and values of the plain kinds
@@ -50,12 +51,13 @@
 // characters at most (cleanList cuts a list that doesn't fit). The page counts a list as the phone
 // would hand it next time before it adds a preset (New preset, Import, Add to My presets), and
 // leaves SPARE of ROOM free (fits; roomFor): a rename or a Delete changes how the presets after it
-// pack, and the app's presets may grow in a later version, and none of it may take a list past
-// ROOM, where the phone would cut it. A rename that would is refused (the page's).
+// pack, the list is one for every watch while each watch has app's presets of its own, and they may
+// grow in a later version, and none of it may take a list past ROOM, where the phone would cut it.
+// A rename that would is refused (the page's).
 // test/settings/adapter/settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets
-// as little as the codec can pack them, filling ROOM beside every one of the app's. The phone
-// stores the list packed too (packList), and so does a Save hand it back: as JSON its every '"'
-// would cost the URL three characters.
+// as little as the codec can pack them, filling ROOM beside the Pebble Time 2's app's presets, the
+// most. The phone stores the list packed too (packList), and so does a Save hand it back: as JSON
+// its every '"' would cost the URL three characters.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.SavedPresets).
 (function () {
@@ -84,8 +86,10 @@
      */
     var ROOM = 96000;
     /**
-     * What New preset, Import and Add to My presets leave free of ROOM (fits): about what the app's
-     * presets pack to now, twice over.
+     * What New preset, Import and Add to My presets leave free of ROOM (fits): room for the app's
+     * presets of any watch, in any version, beside the list. The list is one for every watch, and
+     * aplite's app's presets are none, so test/settings/domain/app-presets.test.js holds every
+     * watch's within SPARE: a list filled beside aplite's still fits ROOM beside the Pebble Time 2's.
      */
     var SPARE = 4000;
     /** The longest id of the app's presets (app-presets.js). */

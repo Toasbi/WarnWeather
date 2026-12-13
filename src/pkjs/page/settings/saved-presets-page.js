@@ -33,10 +33,11 @@
 // list is full, or has no room for the look, the card says so in its place (saved-presets-on.js
 // roomNow). My presets' top has New preset too.
 //
-// DISCOVER PRESETS shows presets to try in sections (sections: From WarnWeather, the app's presets,
-// settings/domain/app-presets.js). Its Apply tries one (UI.tried) as an arrow does, nothing saved;
-// Add to My presets adds a copy under the same name (one no preset has: saved-presets.js freeName),
-// which keeps the app's preset's id, so Discover presets says it is in My presets (inMine).
+// DISCOVER PRESETS shows presets to try in sections (sections: From WarnWeather, the app's presets of
+// this watch, settings/domain/app-presets.js forWatch). Its Apply tries one (UI.tried) as an arrow
+// does, nothing saved; Add to My presets adds a copy under the same name (one no preset has:
+// saved-presets.js freeName), which keeps the app's preset's id, so Discover presets says it is in My
+// presets (inMine). On a watch with none (aplite) the card has no Discover presets row (discoverHas).
 //
 // The list rides the hidden setting presets (private-settings.js PRESETS_KEY): '' while untouched,
 // the list as the page edited it after (copy on write, so Revert puts it back), packed as Save
@@ -202,11 +203,24 @@
 
     /**
      * Discover presets' sections, each a heading over presets to try, with an id their rows' taps
-     * name them by: the app's presets (From WarnWeather) now; others may join them.
+     * name them by: the app's presets of this watch (From WarnWeather) now; others may join them. A
+     * section with none isn't one: aplite's app's presets are none.
      * @returns {Array<{id: string, heading: string, presets: Array<Object>}>}
      */
     function sections() {
-        return [{ id: 'app', heading: FROM_APP, presets: appList() }];
+        return [{ id: 'app', heading: FROM_APP, presets: appList() }].filter(function (sec) {
+            return sec.presets.length > 0;
+        });
+    }
+
+    /**
+     * Whether Discover presets has presets to try (when resolver discoverHas): its row on the
+     * Presets card shows on a watch whose app's presets the phone handed over, not on aplite, which
+     * has none.
+     * @returns {boolean}
+     */
+    function discoverHas() {
+        return sections().length > 0;
     }
 
     /**
@@ -818,6 +832,9 @@
 
     if (PConf && PConf.hintResolvers) {
         PConf.hintResolvers.register('presetsCount', countOf);
+    }
+    if (PConf && PConf.whenResolvers) {
+        PConf.whenResolvers.register('discoverHas', discoverHas);
     }
     if (PConf && PConf.blocks && typeof PConf.blocks.register === 'function') {
         PConf.blocks.register('presetSwitcher', switcher);

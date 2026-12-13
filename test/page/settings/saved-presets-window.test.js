@@ -499,6 +499,24 @@ test('Discover presets shows the app\'s presets under From WarnWeather, each wit
     'a tap on the pictures tries it too');
 });
 
+test('Discover presets shows each watch the app\'s presets the phone hands it, those made for it first; aplite\'s card, '
+  + 'with none, has no Discover presets row', (t) => {
+  const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
+  [['emery', 'Pebble Time 2 · '], ['basalt', 'Pebble Time · '], ['gabbro', '']].forEach(([platform, where]) => {
+    const h = page(t, { platform: platform, phone: true, userData: { presets: [] } });
+    assert.ok(presetsCard(h).html.indexOf('data-edit-sheet="discoverPresets"') !== -1, platform + ': the row');
+    openDiscover(h);
+    assert.deepEqual(namesIn(h), appPresets.forWatch(platform).map((p) => p.name), platform + ': its own, in their order');
+    assert.equal(h.win().split('class="subhdr"').length, 2, platform + ': one section, From WarnWeather');
+    assert.deepEqual(rows(h).slice(0, 4).map((r) => [r.name, r.line]), [['24 hours', where + '1 screen'],
+      ['24 hours + Health', where + '2 screens'], ['24 hours + Radar', where + '2 screens'],
+      ['24 hours + Health + Radar', where + '3 screens']], platform + ': where each was made, and its screens');
+  });
+  const aplite = presetsCard(page(t, { platform: 'aplite', phone: true, userData: { presets: [] } }));
+  assert.equal(aplite.html.indexOf('data-edit-sheet="discoverPresets"'), -1, 'aplite: no Discover presets');
+  assert.ok(aplite.html.indexOf('data-edit-sheet="myPresets"') !== -1 && aplite.add, 'its My presets and New preset');
+});
+
 test('Add to My presets adds a copy, its name free and its id with it; Discover presets then says it is in My presets',
   async (t) => {
     const mine = { name: 'Rain test', watch: 'emery', values: { theme: 'light' } };

@@ -16,6 +16,7 @@
 var batteryDays = require('../../status-bars/domain/battery-days.js');
 var statusLineCatalog = require('../../status-bars/domain/status-line-catalog.js');
 var platformLib = require('../../config-ui/lib/platform.js');
+var appPresets = require('../../settings/domain/app-presets.js');
 
 /**
  * @typedef {Object} FeatureTip
@@ -93,6 +94,17 @@ function dailySummaryOffered(env) {
     return Boolean(env) && platformLib.computeEnv({ platform: env.platform }).graphStyles === true;
 }
 
+/**
+ * Where the Presets card has its Discover presets row (page/settings/saved-presets-page.js
+ * discoverHas): a watch the app has presets for (settings/domain/app-presets.js offeredOn), every
+ * one but aplite, a watch the page cannot name too, as the phone hands it the presets made for one.
+ * @param {?Object} env The tips' env.
+ * @returns {boolean}
+ */
+function discoverOffered(env) {
+    return Boolean(env) && appPresets.offeredOn(env.platform);
+}
+
 // In the card's order: a new release's tips go on top.
 /** @type {FeatureTip[]} */
 var TIPS = [
@@ -104,14 +116,17 @@ var TIPS = [
         title: 'Try my favorite settings with presets',
         // In the owner's own words (12 Dec: "the whats new should say something: i added some presets
         // so you can easily try out my favorite settings without losing your own"). The Presets card on
-        // the Watchface tab (page/settings/saved-presets-page.js), on every watch: New preset keeps the
-        // user's look first, Discover presets holds the owner's own (settings/domain/app-presets.js),
-        // and the switcher over the watch (its arrows, or a swipe) changes the preset; nothing reaches
-        // the watch before Save. Show me brings the Presets card into view, under the watch.
+        // the Watchface tab (page/settings/saved-presets-page.js): New preset keeps the user's look
+        // first, Discover presets holds the owner's look made for this watch and, on the Pebble Time
+        // 2, the owner's own (settings/domain/app-presets.js forWatch), and the switcher over the
+        // watch (its arrows, or a swipe) changes the preset; nothing reaches the watch before Save.
+        // Show me brings the Presets card into view, under the watch. Not on aplite, whose Discover
+        // presets has none to try.
         html: 'I added some presets so you can easily try out my favorite settings without losing your ' +
             'own. Under Presets on the Watchface tab, tap New preset to keep your look, then Discover presets ' +
             'to try mine. To change the preset, swipe or tap the arrows above the watch.',
-        open: { section: 'presets' }
+        open: { section: 'presets' },
+        when: discoverOffered
     },
     {
         id: 'dailySummary',

@@ -1,14 +1,13 @@
 // test/helpers/app-presets.js
 // The app's presets in tests (src/pkjs/settings/domain/app-presets.js). A test stands in
-// TEST_APP_PRESET (or its own) for the owner's, in Node (standIn), or hands a page the presets the
-// phone would with them (handOver). Also the heaviest list of saved presets (heaviestList), which
-// the phone's storage and the URL budget test hold, and a list that leaves the room a test asks for
-// (listLeaving).
+// TEST_APP_PRESET (or its own) for the owner's, and its own for those made for each watch, in Node
+// (standIn), or hands a page the presets the phone would with them as the watch's app's presets
+// (handOver). Also the heaviest list of saved presets (heaviestList), which the phone's storage and
+// the URL budget test hold, and a list that leaves the room a test asks for (listLeaving).
 'use strict';
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
 const { seeded, below, randomText, LOWER, KEY_CHARS, WIDE } = require('./random-text.js');
 const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
-const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
 
 /**
  * One of the app's presets as the module holds one: an id and the text Copy gives. An emery
@@ -22,20 +21,31 @@ const TEST_APP_PRESET = Object.freeze({
 });
 
 /**
- * Stand entries in for the module's list until the test ends.
+ * Stand entries in for the owner's presets (app-presets.js ENTRIES), and where given presets for
+ * those made for each watch (MADE), until the test ends.
  * @param {Object} t The test.
- * @param {Array<{id: string, text: string}>} entries The app's presets for the test.
+ * @param {Array<{id: string, text: string}>} entries The owner's presets for the test.
+ * @param {Object<string, Array<Object>>} [made] Each watch's made presets (each with its id), by
+ *   the watch, '' for one the page doesn't know; packed as the module holds them.
  * @returns {void}
  */
-function standIn(t, entries) {
-  const keep = appPresets.ENTRIES;
+function standIn(t, entries, made) {
+  const keep = { entries: appPresets.ENTRIES, made: appPresets.MADE };
   appPresets.ENTRIES = entries;
-  t.after(() => { appPresets.ENTRIES = keep; });
+  if (made) {
+    appPresets.MADE = {};
+    Object.keys(made).forEach((w) => { appPresets.MADE[w] = made[w].length ? presets.packList(made[w]) : ''; });
+  }
+  t.after(() => {
+    appPresets.ENTRIES = keep.entries;
+    appPresets.MADE = keep.made;
+  });
 }
 
 /**
  * What the phone hands the settings page for its presets (settings/adapter/saved-presets-store.js
- * pageData), with entries standing in for the app's presets.
+ * pageData) on a watch whose app's presets are entries alone, whatever watch each was saved on: the
+ * stored list and them, read as the module reads the owner's (app-presets.js all), packed together.
  * @param {Array<{id: string, text: string}>} entries The app's presets.
  * @param {?Array<Object>} stored The stored list, null for none.
  * @returns {{presets: string}} userData.presets: the list and the app's presets, packed together.
@@ -44,7 +54,7 @@ function handOver(entries, stored) {
   const keep = appPresets.ENTRIES;
   appPresets.ENTRIES = entries;
   try {
-    return store.pageData(stored);
+    return { presets: presets.pageText(stored, appPresets.all()) };
   } finally {
     appPresets.ENTRIES = keep;
   }
@@ -72,7 +82,7 @@ function heaviestPreset(rnd, length) {
  * The heaviest list of saved presets (saved-presets.js): MAX_PRESETS of them (heaviestPreset), each
  * value as long as the text the phone hands the page, the list beside the app's presets
  * (pageText), leaves room for: ROOM, to the last few characters. The same list at every call.
- * @param {Array<Object>} app The app's presets beside it (app-presets.js all, or stand-ins).
+ * @param {Array<Object>} app The app's presets beside it (app-presets.js forWatch, or stand-ins).
  * @returns {Array<Object>} The presets.
  */
 function heaviestList(app) {

@@ -1856,9 +1856,12 @@ module.exports = {
                 label: 'My presets',
                 navNoteFrom: {resolver: 'presetsCount'}
             }, {
+                // Where the phone handed over app's presets for this watch: none on aplite
+                // (settings/domain/app-presets.js forWatch).
                 type: 'sheet',
                 sheetId: 'discoverPresets',
-                label: 'Discover presets'
+                label: 'Discover presets',
+                showWhen: {when: 'discoverHas'}
             }, {
                 type: 'block',
                 block: 'presetsNew'

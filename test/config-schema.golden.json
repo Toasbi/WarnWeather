@@ -233,7 +233,10 @@
               {
                 "type": "sheet",
                 "sheetId": "discoverPresets",
-                "label": "Discover presets"
+                "label": "Discover presets",
+                "showWhen": {
+                  "when": "discoverHas"
+                }
               },
               {
                 "type": "block",

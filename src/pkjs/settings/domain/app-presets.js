@@ -1,13 +1,22 @@
 // src/pkjs/settings/domain/app-presets.js
 //
-// The app's presets (CONTEXT.md, App's presets): the presets WarnWeather comes with, which its
-// owner made. The settings page's Discover presets shows them under From WarnWeather, to try (Apply)
+// The app's presets (CONTEXT.md, App's presets): the presets WarnWeather comes with, each watch its
+// own. The settings page's Discover presets shows a watch's under From WarnWeather, to try (Apply)
 // and to add to My presets (Add to My presets: a copy, which counts towards saved-presets.js
-// MAX_PRESETS and is the user's to rename and delete). The phone hands the page every one of them,
-// beside the user's list (settings/adapter/saved-presets-store.js pageData). A new install's list
-// starts empty.
+// MAX_PRESETS and is the user's to rename and delete). The phone hands the page those of its watch
+// (forWatch), beside the user's list (settings/adapter/saved-presets-store.js pageData). A new
+// install's list starts empty.
 //
-// ENTRIES holds them, in the order Discover presets shows them. Each is:
+// A watch's are, in the order Discover presets shows them (forWatch):
+//  - MADE: the presets made for it (app-presets.generated.js, which scripts/gen-app-presets.js
+//    writes; never edit it by hand): the owner's Keep it simple look, with the screens of Add a
+//    screen's cards, a Default of each forecast length the watch has (24 hours alone has a Default
+//    without its calendar too), alone and with a Health screen, a Rain radar screen or both to
+//    flick to, each as the settings page saves it on that watch. The same idea has the same id on
+//    every watch. aplite, whose Watchface tab has no screens, gets none; a watch MADE doesn't name
+//    gets those made for one the page doesn't know ('').
+//  - ENTRIES: the owner's own, each on the watch it was saved on (the watch its text names).
+// Each is:
 //  - id: a name for it that never changes, even when the preset is renamed here later. A copy in a
 //    list keeps its id, and Discover presets goes by it to say the list holds it, so a new id would
 //    offer the preset again beside the copy. Lower case letters, digits and '-', at most
@@ -22,19 +31,23 @@
 //          + ' "format": 1,\n'
 //          + ' ...\n'
 //          + '}\n' }
-// test/settings/domain/app-presets.test.js reads every entry back, and
+// test/settings/domain/app-presets.test.js reads every one back, and
 // test/page/settings/saved-presets-look.test.js checks that the settings page keeps each of its values
-// on the watch it was saved on.
+// on the watch it was saved on; test/settings/domain/app-presets-generated.test.js holds MADE to what
+// the page makes now.
 //
-// The phone holds them, never the settings page's script: the page gets them as presets, in its
-// data: URL (settings/adapter/saved-presets-store.js forPage), packed with the list, in the room it
-// leaves them (saved-presets.js pageText, ROOM). The module's test holds them to a small share of
-// ROOM; test/settings/adapter/settings-url-budget.test.js stands heavier ones in for them.
+// The phone holds them, never the settings page's script: the page gets its watch's as presets, in
+// its data: URL (settings/adapter/saved-presets-store.js forPage), packed with the list, in the room
+// it leaves them (saved-presets.js pageText, ROOM). The module's test holds each watch's within
+// saved-presets.js SPARE, so a list that fits beside one watch's fits beside another's;
+// test/settings/adapter/settings-url-budget.test.js stands heavier ones in for the owner's.
 //
-// Pure. ES5 (PKJS). Every function reads api.ENTRIES when it is called, so a test can stand its own
-// presets in.
+// Pure. ES5 (PKJS). Every function reads api.ENTRIES and api.MADE when it is called, so a test can
+// stand its own presets in.
 (function () {
     var presets = require('./saved-presets.js');
+    // The presets made for each watch (MADE above), by its platform: each watch's packed as a list.
+    var MADE = require('./app-presets.generated.js');
 
     // ═════════════════════════════════════════════════════════════════════════════════════════
     // THE APP'S PRESETS: the owner's, each as { id, text } (above).
@@ -759,25 +772,76 @@
     var api;
 
     /**
-     * The app's presets, in their order: each entry's text read as a text is (saved-presets.js
-     * fromText), with the entry's id. Read at every call (the phone asks at each visit of the
-     * settings page), so each call hands out presets of its own.
+     * A preset of the app's, with its id, as a list keeps one (saved-presets.js cleanPreset).
+     * @param {*} p The preset, as its text or its packed list reads.
+     * @param {string} id Its id.
+     * @returns {Object} A new preset, the caller's to change.
+     * @throws {Error} For one that doesn't read as a preset, or whose id a list doesn't keep: a bug
+     *   in the module or in the generated one (the module's tests read every one back).
+     */
+    function withId(p, id) {
+        var preset = p ? presets.cleanPreset(Object.assign({}, p, { id: id })) : null;
+        if (!preset || !preset.id) { throw new Error('The app\'s preset ' + id + ' doesn\'t read as one'); }
+        return preset;
+    }
+
+    /**
+     * The owner's presets (ENTRIES), in their order: each entry's text read as a text is
+     * (saved-presets.js fromText), with the entry's id. Read at every call, so each call hands out
+     * presets of its own.
      * @returns {Array<Object>} New presets (saved-presets.js cleanPreset), the caller's to change.
-     * @throws {Error} For an entry that doesn't read as a preset, or whose id a list doesn't keep:
-     *   a bug in ENTRIES (the module's test reads every one back).
+     * @throws {Error} For an entry that doesn't read as a preset (withId).
      */
     function all() {
         return api.ENTRIES.map(function (entry) {
-            var r = presets.fromText(entry.text);
-            var preset = r.preset ? presets.cleanPreset(Object.assign({}, r.preset, { id: entry.id })) : null;
-            if (!preset || !preset.id) { throw new Error('The app\'s preset ' + entry.id + ' doesn\'t read as one'); }
-            return preset;
+            return withId(presets.fromText(entry.text).preset, entry.id);
         });
+    }
+
+    /**
+     * The presets made for a watch (MADE): its own, or, for a watch MADE doesn't name, those made for
+     * one the page doesn't know (''), packed as a list (saved-presets.js packList).
+     * @param {string} watch The watch's platform ('emery'; '' for one the phone can't tell).
+     * @returns {string} The packed list, '' for none.
+     */
+    function madeFor(watch) {
+        var key = Object.prototype.hasOwnProperty.call(api.MADE, watch) ? watch : '';
+        return api.MADE[key] || '';
+    }
+
+    /**
+     * The app's presets Discover presets shows on a watch, in its order (the header): those made for
+     * it, then the owner's saved on it. Read at every call (the phone asks at each visit of the
+     * settings page), so each call hands out presets of its own.
+     * @param {*} watch The watch's platform ('emery'; '' for one the phone can't tell).
+     * @returns {Array<Object>} New presets (saved-presets.js cleanPreset), the caller's to change;
+     *   none on aplite.
+     * @throws {Error} For one that doesn't read as a preset (withId).
+     */
+    function forWatch(watch) {
+        var w = typeof watch === 'string' ? watch : '', made = madeFor(w);
+        return (made ? presets.unpackList(made) : []).map(function (p) {
+            return withId(p, p && p.id);
+        }).concat(all().filter(function (p) { return p.watch === w; }));
+    }
+
+    /**
+     * Whether Discover presets has any on a watch (forWatch), told without unpacking those made for
+     * it: what the new features' tip asks (notices/domain/feature-tips.js).
+     * @param {*} watch The watch's platform.
+     * @returns {boolean}
+     */
+    function offeredOn(watch) {
+        var w = typeof watch === 'string' ? watch : '';
+        return madeFor(w) !== '' || all().some(function (p) { return p.watch === w; });
     }
 
     api = {
         ENTRIES: ENTRIES,
-        all: all
+        MADE: MADE,
+        all: all,
+        forWatch: forWatch,
+        offeredOn: offeredOn
     };
 
     module.exports = api;

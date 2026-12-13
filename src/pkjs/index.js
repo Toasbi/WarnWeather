@@ -216,7 +216,9 @@ Pebble.addEventListener('showConfiguration', function(e) {
     var graphsSeed = buildGraphsSeed();
     var values = claySettings.read();
     var nowMs = Date.now();
-    var presetsPage = presetsStore.forPage();
+    // What the page offers this watch and phone beyond the watch's own facts (offerEnv).
+    var offer = offerEnv();
+    var presetsPage = presetsStore.forPage(offer.platform);
     var userData = {
         lastFetchSuccess: localStorage.getItem(KEY_LAST_FETCH_SUCCESS),
         lastFetchAttempt: localStorage.getItem(KEY_LAST_FETCH_ATTEMPT),
@@ -259,10 +261,10 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // renders the news pill from this instead of fetching the list itself.
         newsCache: newsCache.readBody() || '',
         // The saved presets (saved-presets-store.js forPage): the stored list ([] with none stored),
-        // and beside it every one of the app's presets (settings/domain/app-presets.js), whole, for
-        // Discover presets; packed together into one text (saved-presets.js pageText). The Watchface
-        // tab's presets (page/settings/saved-presets-page.js) show them, and the list comes back
-        // with the Save.
+        // and beside it the app's presets of this watch (settings/domain/app-presets.js forWatch),
+        // whole, for Discover presets; packed together into one text (saved-presets.js pageText). The
+        // Watchface tab's presets (page/settings/saved-presets-page.js) show them, and the list comes
+        // back with the Save.
         presets: presetsPage.presets
     };
     // Logged, not just passed: false here silently OMITS the phone battery slot
@@ -273,7 +275,6 @@ Pebble.addEventListener('showConfiguration', function(e) {
     // One more fact about the PHONE: whether this Pebble app can read plugins at all. The
     // page offers what is read from another app's plugin only there (the watch battery's
     // days left, battery-estimate.js, and the Plugin value slot).
-    var offer = offerEnv();
     var pluginsEnv = offer.plugins;
     console.log('Config env: phoneBattery=' + phoneBatteryEnv + ' plugins=' + pluginsEnv);
     // The new features this install has not seen and can use: the card the page opens on
@@ -342,8 +343,10 @@ Pebble.addEventListener('webviewclosed', function(e) {
     // the user did not retype — fill those from the parked copies (fill-only; a
     // typed key wins) or the session fetches on an empty key until the relaunch.
     // The page's saved presets ride its Save: takeFrom stores them apart, so they never join the
-    // settings or reach the watch (saved-presets-store.js).
-    claySettings.save(presetsStore.takeFrom(claySettings.fillFromPreserved(settings.parseResponse(e.response))));
+    // settings or reach the watch (saved-presets-store.js), kept as this watch's page could show
+    // them beside its app's presets.
+    claySettings.save(presetsStore.takeFrom(claySettings.fillFromPreserved(settings.parseResponse(e.response)),
+        offerEnv().platform));
     app.settings = claySettings.read();  // This reads from localStorage in sensible format
     if (claySettings.shouldReset(app.settings)) {
         // "Reset watchface" (gated behind its confirm toggle): wipe ALL phone-side

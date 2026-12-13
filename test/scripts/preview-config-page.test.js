@@ -106,15 +106,20 @@ test('the preview hands the page the build\'s profile, the app\'s presets, and P
   t.after(() => { delete global.localStorage; });
   const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
   const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
-  assert.deepEqual(preview.previewPresets(), store.forPage(), 'by default what a new install gets');
-  assert.deepEqual(presets.pageLists(preview.previewPresets().presets).list, [], 'none of its own');
+  assert.deepEqual(preview.previewPresets('emery'), store.forPage('emery'), 'by default what a new install gets');
+  assert.deepEqual(presets.pageLists(preview.previewPresets('emery').presets).list, [], 'none of its own');
   process.env.PREVIEW_PRESETS = '1';
-  const handed = presets.pageLists(preview.previewPresets().presets);
-  assert.deepEqual(handed.app, presets.pageLists(store.forPage().presets).app,
-    'the app\'s presets beside them, for Discover presets');
+  const handed = presets.pageLists(preview.previewPresets('emery').presets);
+  assert.deepEqual(handed.app, presets.pageLists(store.forPage('emery').presets).app,
+    'the watch\'s app\'s presets beside them, for Discover presets');
+  assert.notDeepEqual(handed.app, presets.pageLists(preview.previewPresets('basalt').presets).app,
+    'each watch\'s own');
   assert.deepEqual(handed.list.map((p) => [p.id, p.name]), [['', 'Rain focus'], ['', 'Daylight']],
     'cleaned as the phone hands them over');
   const html = preview.run({ platform: 'emery', cfg: { onboardingDone: true } });
-  assert.ok(html.indexOf("presets:'" + preview.previewPresets().presets + "'") !== -1,
-    'the presets ride userData, packed as the phone hands them over');
+  assert.ok(html.indexOf("presets:'" + preview.previewPresets('emery').presets + "'") !== -1,
+    'the presets ride userData, packed as the phone hands them over, the watch\'s');
+  const basalt = preview.run({ platform: 'basalt', cfg: { onboardingDone: true } });
+  assert.ok(basalt.indexOf("presets:'" + preview.previewPresets('basalt').presets + "'") !== -1,
+    'a Pebble Time\'s page gets its own');
 });

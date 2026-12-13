@@ -11,6 +11,7 @@ const assert = require('node:assert/strict');
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
 const { bootGeneratedPage, unescHtml } = require('./page-harness.js');
 const { handOver } = require('./app-presets.js');
+const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
 
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
 const PHONE = { plugins: true, phoneBattery: true, buildProfile: 'dev' };
@@ -31,7 +32,8 @@ const MOCKED = new WeakSet();
  * pictures after its first rows wait for fill(); Save moves the clock past the page's own wait.
  * @param {Object} t The test. @param {Object} [opts] {cfg, userData (presets: the stored list, or the
  *   packed text a Save handed back, which the phone stores so; null for none), env, platform, apps:
- *   the app's presets (none unless given), beforeBoot}.
+ *   the app's presets (none unless given), phone: true for the app's presets the phone hands the
+ *   watch (saved-presets-store.js pageData) in their place, beforeBoot}.
  * @returns {Object} The harness, with `html()` (#scroll's markup), `win()` (the window's) and
  *   `fill()` (the clock moved on until every picture of the window is drawn).
  */
@@ -45,7 +47,8 @@ function page(t, opts) {
   // cleaned (none with none stored), packed together with the app's presets.
   const given = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
   const stored = typeof given.presets === 'string' ? presets.unpackList(given.presets) : given.presets;
-  const userData = Object.assign({}, given, handOver(opts.apps || [], stored));
+  const userData = Object.assign({}, given, opts.phone ? store.pageData(stored, opts.platform || 'emery')
+    : handOver(opts.apps || [], stored));
   const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
     { env: Object.assign({}, PHONE, opts.env || {}), userData: userData, beforeBoot: opts.beforeBoot });
   const save = h.save;
