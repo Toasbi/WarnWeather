@@ -366,6 +366,23 @@ test('a long list draws the pictures of the rows near the view, and of others as
   assert.deepEqual(drawnRows(h), range(0, 6).concat(range(12, 21)), 'back up: the kept ones, put in');
 });
 
+test('what Apply writes of each preset is kept for a full list and every one of Discover presets\': worked out once, '
+  + 'whatever the settings', (t) => {
+  // The on check asks for every preset's plan at each change of the settings (saved-presets-look.js
+  // planParts): a hundred of the list, none on, and the app's presets with Discover presets open.
+  const full = Array.from({ length: presets.MAX_PRESETS }, (_, i) => ({ name: 'P' + i, watch: 'emery',
+    values: { radarNoRainText: 'Dry ' + i } }));
+  const h = page(t, { phone: true, userData: { presets: full } });
+  openDiscover(h);
+  assert.equal(switcher(h).sub, 'Not saved as a preset', 'premise: none of the list on, each asked');
+  const worked = t.mock.method(h.window.SavedPresets, 'settingsValues');
+  ['light', 'dark', 'light'].forEach((theme) => {
+    h.S.theme = theme;
+    h.ctx.render();
+  });
+  assert.equal(worked.mock.callCount(), 0, 'none worked out again');
+});
+
 test('the windows draw a preset from the Apply the on check keeps: worked out once, by the check or the window', (t) => {
   // Two screens' Apply would change only settings the page's settle may move: the on check works it
   // out as the page opens (saved-presets-on.js presetIsOn). The others' it rules out at once.

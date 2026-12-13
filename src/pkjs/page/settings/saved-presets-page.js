@@ -172,7 +172,8 @@
      * stored, or an emptied one), and its text's length, what that list costs; and every one of the
      * app's presets of this watch, whole (userData.appPresets, packed as a list), which Discover
      * presets shows. The phone made both, so the page trusts them (docs/adr/0005). A page handed none
-     * (a desktop tool's) has none.
+     * (a desktop tool's) has none. The look's plans are kept for the list at its longest and these
+     * (saved-presets-look.js keepPlans).
      * @returns {{list: Array<Object>, app: Array<Object>, size: number}}
      */
     function handed() {
@@ -183,6 +184,7 @@
             app = typeof u.appPresets === 'string' ? u.appPresets : '';
             UI.handed = { list: text ? presets.unpackList(text) : [], app: app ? presets.unpackList(app) : [],
                 size: text.length };
+            look.keepPlans(UI.handed.app.length);
         }
         return UI.handed;
     }

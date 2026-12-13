@@ -436,11 +436,25 @@
     }
 
     /**
-     * How many presets' plans planParts keeps: the list's at its longest and the app's (Discover
-     * presets), with room for those an edit replaced.
+     * The plans planParts keeps beside those of the presets a page shows (keepPlans): room for those an
+     * edit replaced (a deleted preset's, an imported one's).
      */
-    var PARTS_KEPT = presets.MAX_PRESETS + 24;
+    var PARTS_SPARE = 8;
+    /** How many presets' plans planParts keeps: the list's at its longest, and keepPlans' count. */
+    var partsKept = presets.MAX_PRESETS + PARTS_SPARE;
     var partsCache = [];
+
+    /**
+     * Keep the plans of every preset a page shows (planParts), each asked for again at every change of
+     * the settings (saved-presets-on.js): the list's at its longest (MAX_PRESETS), the app's presets,
+     * as many as the phone handed over, and PARTS_SPARE. A cache that holds fewer than a pass asks for
+     * would work every plan out anew at each pass.
+     * @param {number} appCount How many of the app's presets the page shows (Discover presets).
+     * @returns {void}
+     */
+    function keepPlans(appCount) {
+        partsKept = presets.MAX_PRESETS + appCount + PARTS_SPARE;
+    }
 
     /**
      * What Apply of a preset writes on a watch, whatever the settings it lands on (applyPlan): the
@@ -460,7 +474,7 @@
      *   them, never change them.
      */
     function planParts(schema, preset, env) {
-        return kept(partsCache, PARTS_KEPT, function (hit) {
+        return kept(partsCache, partsKept, function (hit) {
             return hit.schema === schema && hit.env === env && samePreset(hit, preset);
         }, function () {
             var theirs = lookOf(schema, sourceEnv(preset, env)).set, defaults = {};
@@ -583,6 +597,8 @@
         holdList: holdList,
         fromText: fromText,
         samePreset: samePreset,
+        PARTS_SPARE: PARTS_SPARE,
+        keepPlans: keepPlans,
         planParts: planParts,
         applyPlan: applyPlan,
         applyChanges: applyChanges

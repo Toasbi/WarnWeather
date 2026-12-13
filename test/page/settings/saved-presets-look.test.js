@@ -258,17 +258,24 @@ test('what Apply writes is worked out once a preset: a renamed one is the same, 
   });
 });
 
-test('the plans kept are the last MAX_PRESETS + 24 asked for: a full list\'s, with room for those it replaced', () => {
-  const kept = presets.MAX_PRESETS + 24;
+test('the plans kept are the last asked for of as many as a page shows: a full list\'s and the app\'s presets the page '
+  + 'counted, with room for those an edit replaced', (t) => {
   const day = () => ({ name: 'Day', watch: 'emery', version: '3.7.0', values: { theme: 'light' } });
-  const first = day();
-  const plan = look.planParts(schema, first, EMERY);
-  for (let i = 0; i < kept - 1; i += 1) { look.planParts(schema, day(), EMERY); }
-  assert.equal(look.planParts(schema, first, EMERY), plan, 'kept beside ' + (kept - 1) + ' others');
-  look.planParts(schema, day(), EMERY);
-  const again = look.planParts(schema, first, EMERY);
-  assert.notEqual(again, plan, 'one more pushes it out: worked out anew');
-  assert.deepEqual(again, plan, 'to the same plan');
+  /** @param {number} kept How many plans are kept: the first of one more is worked out anew. */
+  const keeps = (kept) => {
+    const first = day();
+    const plan = look.planParts(schema, first, EMERY);
+    for (let i = 0; i < kept - 1; i += 1) { look.planParts(schema, day(), EMERY); }
+    assert.equal(look.planParts(schema, first, EMERY), plan, 'kept beside ' + (kept - 1) + ' others');
+    look.planParts(schema, day(), EMERY);
+    const again = look.planParts(schema, first, EMERY);
+    assert.notEqual(again, plan, 'one more pushes it out: worked out anew');
+    assert.deepEqual(again, plan, 'to the same plan');
+  };
+  t.after(() => look.keepPlans(0));
+  keeps(presets.MAX_PRESETS + look.PARTS_SPARE);
+  look.keepPlans(30);
+  keeps(presets.MAX_PRESETS + 30 + look.PARTS_SPARE);
 });
 
 test('a preset saved on emery and applied on basalt keeps only the settings basalt has, as basalt takes them', () => {
