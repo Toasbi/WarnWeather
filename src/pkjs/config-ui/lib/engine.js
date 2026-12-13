@@ -2064,6 +2064,23 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * A nav row's note on the right, before its chevron: the one read off the settings when it has
+   * navNoteFrom (e.g. how many presets My presets holds), through the hint-resolver registry as
+   * itemLabel reads a label, else its static navNote (how many rows a sheet holds).
+   * @param {Object} item Schema item (navNote, optional navNoteFrom: {resolver, args}).
+   * @param {?Object} cx Render context.
+   * @returns {string} The note (plain text), '' for none.
+   */
+  function navNoteOf(item, cx) {
+    if (item.navNoteFrom && cx) {
+      var fn = PConf.hintResolvers.get(item.navNoteFrom.resolver);
+      var v = fn ? fn(cx.S, cx.ENV, Object.assign({}, item.navNoteFrom.args || {})) : null;
+      if (v != null && v !== '') { return String(v); }
+    }
+    return item.navNote || '';
+  }
+
+  /**
    * A Delete item (type 'button', style 'delete'): its action as the page's one Delete
    * (ui.js deleteButton), the item's actionArg handed to the action as data-action-arg.
    * @param {Object} item Schema item (label or labelFrom, action, optional actionArg).
@@ -2088,7 +2105,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    *   escaped: a place's (html.js placeAttrs: a dialog, a tab's section or a tab) or an
    *   action's (actionAttrs).
    * @param {(string|boolean)} noDivider Join mode from nextVisibleJoins(), for nbClass().
-   * @param {Object} [cx] Render context (hintFrom / labelFrom / summaryFaintFrom).
+   * @param {Object} [cx] Render context (hintFrom / labelFrom / navNoteFrom / summaryFaintFrom).
    * @param {string} [swatch] The badge's preview (editSwatchHtml), before the chevron.
    * @param {string} [ariaNote] The badge's state in words (badge.ariaNote, e.g. the hex the
    *   aria-hidden swatch shows), said to a screen reader as visually hidden text.
@@ -2102,7 +2119,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       var derived = resolveHint(item, cx.S, cx.ENV, undefined);
       if (derived !== undefined) { summary = derived; }
     }
-    var label = itemLabel(item, cx);
+    var label = itemLabel(item, cx), note = navNoteOf(item, cx);
     var faint = item.summaryFaintFrom && cx
       && PConf.showWhen.evaluate(item.summaryFaintFrom, cx.evalCtx);
     var sub = summary ? '<div class="hint' + (faint ? ' faint' : '') + '">' + summary + '</div>' : '';
@@ -2117,7 +2134,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + ' role="button" tabindex="0" style="cursor:pointer">'
       + '<div class="lft"><div class="lbl">' + labelIconHtml(item) + esc(label) + '</div>' + sub
       + (ariaNote ? '<span class="sr-only">' + esc(String(ariaNote)) + '</span>' : '') + '</div>'
-      + '<div class="rgt">' + (swatch || '') + (item.navNote ? '<span class="nav-note">' + esc(item.navNote) + '</span>' : '')
+      + '<div class="rgt">' + (swatch || '') + (note ? '<span class="nav-note">' + esc(note) + '</span>' : '')
       + ui.navArrow() + '</div></div>';
   }
 
@@ -3027,8 +3044,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * A tab's header: its pane switcher (more than one shown pane), which scrolls with the
-   * page, then the sticky pinned preview block (the active pane's pinBlock, else the tab's).
-   * '' when it has none.
+   * page, then the tab's abovePin block (the Watchface tab's presets switcher), which scrolls
+   * with the page too, then the sticky pinned preview block (the active pane's pinBlock, else
+   * the tab's). '' when it has none.
    * @param {Object} tab Schema tab.
    * @param {?Object} pane The active pane (activePaneOf).
    * @param {Object} cx Render context.
@@ -3049,16 +3067,24 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       seg += '</div>';
     }
     var blockId = (pane && pane.pinBlock) || tab.pinBlock;
-    var block = '';
+    var block = '', above = '';
     if (blockId && cx) {
       var fn = PConf.blocks.get(blockId);
       block = fn ? (fn(cx.S, cx.ENV, cx.USERDATA) || '') : '';
     }
-    // The switcher rides above the pinned header, not in it, so it scrolls away and the
-    // pinned preview alone keeps the top of the screen (owner, 2026-10-04).
+    // tab.abovePin: a block drawn as it comes (no card, no row around it) between the pane
+    // switcher and the pinned header, which scrolls away with the page as the pane switcher
+    // does (the presets' switcher over the Watchface tab's watch: the owner, 13 Dec). Nothing
+    // drawn: nothing there.
+    if (tab.abovePin && cx) {
+      var aboveFn = PConf.blocks.get(tab.abovePin);
+      above = aboveFn ? (aboveFn(cx.S, cx.ENV, cx.USERDATA) || '') : '';
+    }
+    // The pane switcher and the abovePin block ride above the pinned header, not in it, so they
+    // scroll away and the pinned preview alone keeps the top of the screen (owner, 2026-10-04).
     // tab.pinBare: the block draws its own cards (the Watchface tab's watch, one card per view),
     // so the pin gives it no card of its own.
-    return seg + (block ? '<div class="' + pinClass(cx) + '"><div class="pin-blk' + (tab.pinBare ? ' bare' : '') + '">'
+    return seg + above + (block ? '<div class="' + pinClass(cx) + '"><div class="pin-blk' + (tab.pinBare ? ' bare' : '') + '">'
       + block + '</div></div>' : '');
   }
 

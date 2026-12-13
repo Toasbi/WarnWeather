@@ -355,6 +355,53 @@ test('a beforePin section renders first in the tab, above the pinned header, and
   assert.ok(pin < body.indexOf('data-k="ka"'), 'the other cards stay under the pin');
 });
 
+test('a tab\'s abovePin block draws over the pinned header, inside its scope, scrolling away; nothing drawn, nothing there',
+  () => {
+    let drawn = '<b>switcher</b>';
+    const asked = [];
+    global.PConf.blocks.register('discAbovePin', (S, env, userData) => { asked.push([S.k, userData.u]); return drawn; });
+    global.PConf.blocks.register('discAbovePreview', () => '<b>preview</b>');
+    const panes = [{ id: 'p1', label: 'One' }, { id: 'p2', label: 'Two' }];
+    const tab = (extra) => ({ tabs: [Object.assign({ id: 't', label: 'T', pinBlock: 'discAbovePreview', pinThrough: 'a',
+      abovePin: 'discAbovePin', sections: [{ id: 'a', title: 'A', items: [{ type: 'toggle', messageKey: 'k', label: 'K' }] }]
+    }, extra || {})] });
+    const body = E.renderBody(tab(), 't', cxFor({ k: true }, { USERDATA: { u: 1 } }));
+    // In the scope, so the pinned header under it stays a sticky child of the same box; not in the pin.
+    assert.equal(body.indexOf('<div class="pin-scope"><b>switcher</b><div class="pin"><div class="pin-blk"><b>preview</b>'), 0, body);
+    assert.deepEqual(asked, [[true, 1]], 'drawn once, on the page\'s settings and userData');
+    // Under a pane switcher, which scrolls away too: the switcher first.
+    const seg = E.renderBody(tab({ panes: panes }), 't', cxFor({ k: true }));
+    assert.ok(seg.indexOf('</div><b>switcher</b><div class="pin">') !== -1
+      && seg.indexOf('pane-seg') < seg.indexOf('<b>switcher</b>'), seg);
+    drawn = '';
+    assert.equal(E.renderBody(tab(), 't', cxFor({ k: true })).indexOf('<div class="pin-scope"><div class="pin">'), 0,
+      'a block that draws nothing leaves nothing');
+    assert.equal(E.renderBody(tab({ abovePin: undefined }), 't', cxFor({ k: true }))
+      .indexOf('<div class="pin-scope"><div class="pin">'), 0, 'no abovePin: the pinned header alone');
+  });
+
+test('a nav row\'s navNoteFrom reads its note off the settings, else its static navNote', () => {
+  global.PConf.hintResolvers.register('discCount', (S, env, args) => (S.n === undefined ? '' : S.n + args.unit));
+  const row = (extra) => Object.assign({ type: 'sheet', sheetId: 'dlg', label: 'Mine' }, extra);
+  const schema = (item) => ({ tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [item] },
+    { sheetOnly: true, sheetId: 'dlg', title: 'Dlg', items: [{ type: 'toggle', messageKey: 'q', label: 'Q' }] }] }] });
+  const note = (item, S) => {
+    const m = /<div class="rgt">(?:<span class="nav-note">([^<]*)<\/span>)?<span class="chev nav"/.exec(
+      E.renderBody(schema(item), 't', cxFor(S)));
+    assert.ok(m, 'a nav row');
+    return m[1] === undefined ? null : m[1];
+  };
+  const from = { navNoteFrom: { resolver: 'discCount', args: { unit: ' kept' } } };
+  assert.equal(note(row(from), { n: 3 }), '3 kept');
+  assert.equal(note(row(from), { n: 0 }), '0 kept', 'a 0 is a note');
+  assert.equal(note(row(Object.assign({ navNote: 'Some' }, from)), {}), 'Some', 'nothing read: the static note');
+  assert.equal(note(row(from), {}), null, 'nor that: no note');
+  assert.equal(note(row({ navNoteFrom: { resolver: 'discNoSuchResolver' }, navNote: '9' }), { n: 3 }), '9',
+    'a resolver the page lacks reads nothing');
+  global.PConf.hintResolvers.register('discCountTags', () => '<b>2</b>');
+  assert.equal(note(row({ navNoteFrom: { resolver: 'discCountTags' } }), {}), '&lt;b&gt;2&lt;/b&gt;', 'escaped as text');
+});
+
 // ── page-only items ─────────────────────────────────────────────────────────
 
 test('every shown optionsFrom row snaps into its options, wherever it sits; hidden and dormant values stay', () => {

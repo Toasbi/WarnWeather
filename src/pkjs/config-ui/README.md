@@ -254,6 +254,7 @@ Schema
        ├─ showWhen      Predicate (false: no tab button, no body, no tab link lands there)
        ├─ pinBlock      string  (block id pinned at the top of the tab while its cards scroll)
        ├─ pinBare       boolean (the pinned block draws its own cards: no card around it)
+       ├─ abovePin      string  (block id drawn as it comes right above the pinned block; scrolls away)
        ├─ panes         [{id, label, showWhen?, pinBlock?}] (a segmented switcher; see Panes)
        └─ sections[]
             ├─ id           string  (every section but a sheetOnly one; unique on the page; the card a section link brings into view)
@@ -309,8 +310,10 @@ their current levels). Unlike a value row's hint, it is always in view (no '?').
 gets no row value (`args.value` is `undefined`, since the row stores nothing) and reads whatever
 it describes from `S`. `summaryFaintFrom` (a showWhen predicate) dims the summary while it holds
 (e.g. "Not in any status bar"). `navNote` prints a short muted note before the chevron
-("Alerts", a count). `labelFrom: {resolver, args}` (a hint resolver) derives the label from the
-settings ("Tomorrow.io API key" for the picked provider). The dialog comes from `sheetId`, or
+("Alerts", a count), and `navNoteFrom: {resolver, args}` (a hint resolver) reads it off the
+settings (how many presets My presets holds), `navNote` where it reads none. `labelFrom:
+{resolver, args}` (a hint resolver) derives the label from the settings ("Tomorrow.io API key"
+for the picked provider). The dialog comes from `sheetId`, or
 from `editSheetFrom` (a sheet resolver; the row hides itself while it answers none).
 
 A row can also have `editBadgeFrom: { resolver, args }`, a named resolver `fn(S, env, args)`
@@ -520,7 +523,7 @@ Item fields:
 | `groupLabel` | string | On the first member of an `inline` group: renders the group as one labelled row, the members side by side joined by a dash (a From/To row). |
 | `gotoTab` | object | `button` only: the place the row leads to, `{section: '<section id>'}` (its card comes into view, as a section link brings it) or `{tab: '<tab id>'}`. |
 | `style` | `'link'` \| `'delete'` | `button` only: a line of link text instead of a nav row (`'link'`), or Delete under its card (`'delete'`, see the `button` type above). |
-| `navNote`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
+| `navNote`, `navNoteFrom`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
 | `labelFrom` | `{ resolver, args }` | Any row: its label from a named hint resolver, read off the settings (see the `sheet` type above); none from it keeps `label`. |
 | `searchNames` | boolean | `searchSelect` only: its search finds an option by its name alone, where the values mean nothing to the user (a plugin's uuid, which nearly any letter from a to f would find). |
 | `captionsOnly` | boolean | `checklist` only: its header row shows only the column captions (the card's title already names the grid). |
@@ -567,6 +570,11 @@ as the user left it for the page's life.
 A tab with `panes` shows a segmented switcher at its top. A section with `pane` renders only
 while that pane is picked (the first shown pane by default). The switcher and the active pane's
 `pinBlock` (else the tab's `pinBlock`) form one sticky header (`.pin`) the cards scroll under.
+
+A tab's `abovePin` block draws between the switcher and the pinned header, as it comes (no card,
+no row around it), inside a `pinThrough` tab's scope: it scrolls away with the page while the
+pinned block stays (the Watchface tab's presets switcher over its watch). A block that draws
+nothing leaves nothing there.
 
 ### Dialogs
 
