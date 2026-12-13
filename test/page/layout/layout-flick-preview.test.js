@@ -27,12 +27,7 @@ const onbuild = require('../../../src/pkjs/page/settings/onbuild.js');
 function watchfaceTab(overrides, platformName) {
   const S = Object.assign(eng.hydrate(schema, {}), overrides);
   const ENV = plat.computeEnv({ platform: platformName || 'basalt' });
-  onbuild.onLoad({
-    env: ENV,
-    get: function (k) { return S[k]; },
-    set: function (k, v) { S[k] = v; },
-    getInitial: function (k) { return S[k]; },
-  });
+  onbuild.onHeal(S, ENV);
   const cx = {
     S: S, ENV: ENV, USERDATA: {}, openColor: null, openSelect: null,
     selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: ENV }), schema: schema,

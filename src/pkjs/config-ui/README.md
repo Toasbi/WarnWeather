@@ -1059,7 +1059,7 @@ live settings state, and `getInitial` for the values present when the page loade
 
 ```js
 PConf.hooks.onLoad(function (ctx) {
-  // Fires after the page finishes rendering with the initial values.
+  // Fires as the page opens, after the heals, before the first render.
   // Use to reset transient toggles that should start false each time the page opens.
   ctx.set('fetch', false);
 });
@@ -1083,9 +1083,20 @@ PConf.hooks.onSubmit(function (ctx) {
 
 Several `onLoad`/`onSubmit` registrations are allowed; they fire in registration order.
 
-An `onLoad` hook reads and writes its `ctx` and nothing else: the presets run the `onLoad`
-hooks again on a copy of the settings (`PConf.hooks.runLoad`), to settle a preset's look as a
-new visit would hold it (`page/settings/saved-presets-page.js` `settle`).
+A heal puts a stored value the way every visit holds it (a colour left to the theme, a list in
+its order). It names the keys it may write, and it is pure and idempotent: it reads the settings
+and the env, and writes only those keys. The engine runs the heals as the page opens, before the
+`onLoad` hooks, and then reads the page-only rows (`uiOnly` with `initFrom`) off the settings
+again: `PConf.engine.heal(schema, S, env)`, which the presets also run on the settings an Apply
+would leave (`page/settings/saved-presets-page.js` `settle`). `PConf.hooks.healKeys()` lists every
+key the heals name.
+
+```js
+PConf.hooks.onHeal(['listItems'], function (S, env) {
+  // S: the settings, written in place; env: the platform env. Write only the keys named above.
+  if (typeof S.listItems !== 'string') { S.listItems = ''; }
+});
+```
 
 **Save and Revert.** The page takes the settings it holds once it is ready (after the `onReady`
 hooks) as where it started. Save looks quiet and Revert hides while the settings Save would
@@ -1327,7 +1338,7 @@ complexity back and make the engine's internal HTML a public contract.
 
 A Layer 2 adapter would not execute a Clay `customFn` either; dynamic behavior has to be
 rewritten declaratively. `showWhen` handles all conditional visibility, `PConf.hooks.onLoad`/
-`onSubmit` handle transient resets and derived changes, and `PConf.blocks` handles arbitrary
+`onHeal`/`onSubmit` handle transient resets, healed values and derived changes, and `PConf.blocks` handles arbitrary
 HTML/SVG. Apps migrating from Clay's imperative hooks translate them to `showWhen` predicates
 and hook callbacks.
 

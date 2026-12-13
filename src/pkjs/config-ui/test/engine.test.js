@@ -130,6 +130,34 @@ test('hooks registry: onLoad/onSubmit run with ctx', () => {
   assert.ok(loaded && submitted);
 });
 
+test('hooks registry: a heal names the keys it may write; runHeal runs the heals in order, healKeys names each key once', () => {
+  const hooks = global.PConf.hooks;
+  const order = [];
+  hooks.onHeal(['healA', 'healB'], (S, env) => { if (S.healTest) { order.push('first ' + env.platform); S.healA = 1; } });
+  hooks.onHeal(['healB', 'healC'], (S) => { if (S.healTest) { order.push('second'); S.healC = S.healA + 1; } });
+  const S = { healTest: true };
+  hooks.runHeal(S, { platform: 'basalt' });
+  assert.deepEqual(order, ['first basalt', 'second']);
+  assert.deepEqual(S, { healTest: true, healA: 1, healC: 2 });
+  const keys = hooks.healKeys();
+  ['healA', 'healB', 'healC'].forEach((k) => assert.equal(keys.filter((h) => h === k).length, 1, k + ' once'));
+});
+
+test('heal(): every heal over the settings, then each page-only row read off them again (initFrom)', () => {
+  global.PConf.hooks.onHeal(['healMode'], (S) => { if (S.healMode === 'old') { S.healMode = 'new'; } });
+  PConf.displayResolvers.register('healEcho', (S) => 'saw ' + S.healMode);
+  const schema = { tabs: [{ id: 't', sections: [{ id: 's', items: [
+    { type: 'text', messageKey: 'healMode', defaultValue: 'old' },
+    { type: 'text', messageKey: 'healEchoed', uiOnly: true, defaultValue: '', initFrom: { resolver: 'healEcho' } },
+    { type: 'toggle', messageKey: 'healOwn', uiOnly: true, defaultValue: false }] }] }] };
+  const S = E.hydrate(schema, {}, {});
+  assert.equal(S.healEchoed, 'saw old', 'premise: the row read the settings as they came');
+  S.healOwn = true;
+  assert.equal(E.heal(schema, S, {}), S, 'in place');
+  assert.deepEqual([S.healMode, S.healEchoed, S.healOwn], ['new', 'saw new', true],
+    'the row reads the healed setting; a row without initFrom keeps its value');
+});
+
 test('esc: escapes the five HTML-significant characters', () => {
   assert.equal(E.esc('a & b < c > d " e \' f'), 'a &amp; b &lt; c &gt; d &quot; e &#39; f');
 });
@@ -3098,6 +3126,23 @@ test('boot(): onLoad hook context exposes the injected platform environment', ()
   const env = { color: false, platform: 'aplite', health: false, radar: false, themePolarity: false };
   const result = bootWithCapturedListeners(THEME_SCHEMA, env);
   assert.strictEqual(result.loadEnv, env);
+});
+
+test('boot(): the heals run as the page opens, before the onLoad hooks, and the page-only rows read what they healed', () => {
+  const schema = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S',
+    items: [{ type: 'select', messageKey: 'bootHealed', label: 'Mode', defaultValue: 'a', options: [['A', 'a'], ['B', 'b']] },
+      { type: 'toggle', messageKey: 'bootEcho', label: 'Echo', uiOnly: true, defaultValue: false,
+        initFrom: { resolver: 'bootHealEcho' } }] }] }] };
+  const r = bootWithCapturedListeners(schema, { platform: 'basalt' }, { cfg: { bootHealed: 'old' }, prelude:
+    "PConf.displayResolvers.register('bootHealEcho', function (S) { return S.bootHealed === 'b'; });"
+    + "PConf.hooks.onHeal(['bootHealed'], function (S, env) {"
+    + " if (S.bootHealed === 'old' && env.platform === 'basalt') { S.bootHealed = 'b'; } });"
+    + "PConf.hooks.onLoad(function (ctx) { module.exports.atLoad = ctx.get('bootHealed');"
+    + " module.exports.initial = ctx.getInitial('bootHealed'); });" });
+  assert.equal(r.S.bootHealed, 'b', 'healed');
+  assert.equal(r.page.atLoad, 'b', 'before the onLoad hooks');
+  assert.equal(r.page.initial, 'old', 'the settings as they came stay the initial ones');
+  assert.equal(r.S.bootEcho, true, 'the page-only row reads the healed setting');
 });
 
 test('boot(): picking a modal option fires the item\'s registered onChange hook (replaces the native <select> change path)', () => {

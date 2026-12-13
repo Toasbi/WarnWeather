@@ -659,6 +659,10 @@ test('the page: the one graph\'s dialog on a watch without graphs of its own', (
 
 test('the page: Revert puts every graph back, the pick too', () => {
   const p = bootGeneratedPage(TWO, 'emery');
+  // As the page opened: each graph whole (graph-styles.js healItem), drawing what TWO's does.
+  const opened = p.S.graphStyles;
+  assert.deepEqual(GS.valuesOf(p.S, 1), GS.valuesOf(Object.assign({}, p.S, { graphStyles: TWO.graphStyles }), 1),
+    'premise: Long draws as stored');
   p.clickTab('graphs');
   p.tapAction('openGraph', 2);
   p.tapSegment('barSource', 'off', 'modal');
@@ -670,7 +674,7 @@ test('the page: Revert puts every graph back, the pick too', () => {
   assert.equal(p.S.graphStylePick, '1');
   assert.equal(p.S.forecastHours, '24');
   assert.equal(p.S[GSP.SWAP], undefined);
-  assert.equal(p.S.graphStyles, TWO.graphStyles, 'Long as it was');
+  assert.equal(p.S.graphStyles, opened, 'Long as it was');
 });
 
 test('the page: New graph from a template opens the new graph\'s dialog, its name ready to type; a seventh is not offered', async () => {
@@ -1001,14 +1005,15 @@ test('the screen editor: Switch graph keeps what the screen showed, as its own (
     graphStyles: stylesItem({ forecastHours: '24', gridLines: true, forecastAxisNumbers: 'axis' },
       { forecastHours: '24' }, ['', 'Long', 'Short']) });
   const p = bootGeneratedPage(S, 'emery');
+  const short = GS.parse(p.S).styles[2];
+  assert.deepEqual([short.gridLines, short.forecastAxisNumbers], [false, 'graph'], 'premise: Short draws the first graph\'s');
   p.tapAction('openScreen', 1);
   assert.equal(GD.ofScreen(p.S, 1), null, 'premise: the screen has none of its own');
   p.tapEditor({ se: 'switch', k: 'fc', g: 2 });
   assert.equal(p.S.viewStyle1, '3');
   assert.deepEqual(GD.ofScreen(p.S, 1),
     { forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'auto', dayNightShading: true }, 'what Long showed');
-  assert.deepEqual([GS.parse(p.S).styles[2].gridLines, GS.parse(p.S).styles[2].forecastAxisNumbers], [undefined, undefined],
-    'Short stores what it stored');
+  assert.deepEqual(GS.parse(p.S).styles[2], short, 'Short stores what it stored');
   // The screen's picture draws Short with Long's look.
   const drawn = GSP.screenSettings(p.S, EMERY, require('../../../src/pkjs/layout/domain/view-cycle.js').screensCycle(p.S, EMERY)[1]);
   assert.deepEqual([drawn.gridLines, drawn.forecastAxisNumbers], [true, 'axis']);

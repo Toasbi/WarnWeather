@@ -1135,7 +1135,7 @@ test('the page heals the side lists on open: canonical order, unknown codes out,
   const S = { statusTopOnDemandLeftItems: 'snooze,bt,zzz,bt', statusTopOnDemandRightItems: 'bt,battery,rain',
     statusForecastOnDemandLeftItems: 7, statusForecastOnDemandRightItems: '' };
   const writes = [];
-  onbuild.onLoad({ env: ENV.basalt, get: (k) => S[k], set: (k, v) => { writes.push(k); S[k] = v; } });
+  onbuild.onHeal(new Proxy(S, { set: (o, k, v) => { writes.push(k); o[k] = v; return true; } }), ENV.basalt);
   assert.equal(S.statusTopOnDemandLeftItems, 'bt,snooze');
   assert.equal(S.statusTopOnDemandRightItems, 'battery,rain', 'Bluetooth stays on the left');
   assert.equal(S.statusForecastOnDemandLeftItems, '', 'a non-string list reads its default');

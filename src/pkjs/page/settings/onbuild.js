@@ -1,9 +1,11 @@
-// src/pkjs/page/settings/onbuild.js — ES5, WebView. Registers WarnWeather's onBuild hooks.
+// src/pkjs/page/settings/onbuild.js — ES5, WebView. Registers WarnWeather's onBuild hooks: what each
+// visit starts afresh (onLoad), the look as every visit holds it (onHeal), and what a Save settles
+// (onSubmit).
 /* global PConf */
 var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     : (typeof window !== 'undefined' && window.PConf) ? window.PConf
     : (typeof PConf !== 'undefined' && PConf) ? PConf
-    : { hooks: { onLoad: function () {}, onSubmit: function () {} } };
+    : { hooks: { onLoad: function () {}, onHeal: function () {}, onSubmit: function () {} } };
 
 (function () {
     // The threshold contract (status-thresholds.js), concatenated ahead of this file
@@ -18,6 +20,24 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var intToHex = (typeof require !== 'undefined')
         ? require('../../lib/color.js').intToHex : PConf.color.intToHex;
     var COLOR_ROLES = ['Warn', 'Danger'];
+
+    /**
+     * The settings onHeal may move: each threshold kind's two colours (but a bold-only kind's,
+     * which has none), each bar's two On demand lists, and the modes aplite sets off.
+     * @returns {string[]}
+     */
+    function healKeys() {
+        var out = [];
+        thresholds.KINDS.forEach(function (kind) {
+            if (kind.boldOnly) { return; }
+            COLOR_ROLES.forEach(function (role) { out.push('thresh' + kind.key + role + 'Color'); });
+        });
+        onDemand.BARS.forEach(function (b) {
+            out.push(onDemand.itemsKey(b.bar, 'left'), onDemand.itemsKey(b.bar, 'right'));
+        });
+        return out.concat(['radarMode', 'healthMode']);
+    }
+    var HEAL_KEYS = healKeys();
 
     /**
      * Heal each threshold kind's highlight colours on every open, so the pickers
@@ -41,21 +61,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * blobs saved before the split is settings/domain/migrations/v1_24.js
      * migrateThresholdHighlightToggles, which runs on the phone before the page can
      * open.
-     * @param {{ get: function, set: function }} ctx onLoad context
+     * @param {Object} S Settings (changed in place).
      * @returns {void}
      */
-    function healThresholdColors(ctx) {
-        var theme = ctx.get('theme');
+    function healThresholdColors(S) {
+        var theme = S.theme;
         for (var i = 0; i < thresholds.KINDS.length; i++) {
             var kind = thresholds.KINDS[i];
             if (kind.boldOnly) { continue; }   // no colours to heal
             for (var r = 0; r < COLOR_ROLES.length; r++) {
                 var key = 'thresh' + kind.key + COLOR_ROLES[r] + 'Color';
-                var raw = ctx.get(key);
+                var raw = S[key];
                 if (!thresholds.isAutoColor(raw)) { continue; }
                 var s = {theme: theme};
                 s[key] = raw;
-                ctx.set(key, intToHex(thresholds.thresholdColor(s, kind.key, COLOR_ROLES[r])));
+                S[key] = intToHex(thresholds.thresholdColor(s, kind.key, COLOR_ROLES[r]));
             }
         }
     }
@@ -67,23 +87,38 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * leaves the right (on-demand.js untickFrom; the watch's Left-wins reading of an
      * overlap, which only a hand-edited blob can hold). A list is written back only when
      * it changed.
-     * @param {{ get: function, set: function }} ctx onLoad context
+     * @param {Object} S Settings (changed in place).
      * @returns {void}
      */
-    function healOnDemandLists(ctx) {
+    function healOnDemandLists(S) {
         for (var b = 0; b < onDemand.BARS.length; b++) {
             var bar = onDemand.BARS[b].bar;
             var leftKey = onDemand.itemsKey(bar, 'left');
             var rightKey = onDemand.itemsKey(bar, 'right');
-            var stored = {};
-            stored[leftKey] = ctx.get(leftKey);
-            stored[rightKey] = ctx.get(rightKey);
-            var S = {};
-            S[leftKey] = onDemand.parse(onDemand.read(stored, leftKey)).join(',');
-            S[rightKey] = onDemand.parse(onDemand.read(stored, rightKey)).join(',');
-            onDemand.untickFrom(S, rightKey, onDemand.parse(S[leftKey]));
-            if (stored[leftKey] !== S[leftKey]) { ctx.set(leftKey, S[leftKey]); }
-            if (stored[rightKey] !== S[rightKey]) { ctx.set(rightKey, S[rightKey]); }
+            var lists = {};
+            lists[leftKey] = onDemand.parse(onDemand.read(S, leftKey)).join(',');
+            lists[rightKey] = onDemand.parse(onDemand.read(S, rightKey)).join(',');
+            onDemand.untickFrom(lists, rightKey, onDemand.parse(lists[leftKey]));
+            if (S[leftKey] !== lists[leftKey]) { S[leftKey] = lists[leftKey]; }
+            if (S[rightKey] !== lists[rightKey]) { S[rightKey] = lists[rightKey]; }
+        }
+    }
+
+    /**
+     * onHeal (HEAL_KEYS): the look as the page holds it at every visit, the settings stored
+     * before its rules: each threshold kind's colours (healThresholdColors) and each bar's On
+     * demand lists (healOnDemandLists), and on aplite, which draws no rain radar and no
+     * health, both modes off.
+     * @param {Object} S Settings (changed in place).
+     * @param {?Object} env Platform env.
+     * @returns {void}
+     */
+    function onHeal(S, env) {
+        healThresholdColors(S);
+        healOnDemandLists(S);
+        if (env && env.platform === 'aplite') {
+            S.radarMode = 'off';
+            S.healthMode = 'off';
         }
     }
 
@@ -108,12 +143,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // leave it pre-checked on the next open.
         ctx.set('reset', false);
         ctx.set('locationMode', ctx.get('location') ? 'manual' : 'gps');
-        healThresholdColors(ctx);
-        healOnDemandLists(ctx);
-        if (ctx.env && ctx.env.platform === 'aplite') {
-            ctx.set('radarMode', 'off');
-            ctx.set('healthMode', 'off');
-        }
     }
 
     /**
@@ -190,9 +219,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     PConf.hooks.onLoad(onLoad);
+    if (PConf.hooks.onHeal) { PConf.hooks.onHeal(HEAL_KEYS, onHeal); }
     PConf.hooks.onSubmit(onSubmit);
 
     if (typeof module !== 'undefined' && module.exports) {
-        module.exports = { onLoad: onLoad, onSubmit: onSubmit };
+        module.exports = { onLoad: onLoad, onHeal: onHeal, onSubmit: onSubmit, HEAL_KEYS: HEAL_KEYS };
     }
 })();

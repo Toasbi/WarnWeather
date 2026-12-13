@@ -481,6 +481,41 @@ test('rewriteStoredStyles: each extra style through fn, in place; the item writt
   assert.equal(GS.rewriteStoredStyles({}, () => true), false, 'no item');
 });
 
+test('healItem: every governed value in each style, in GOVERNED\'s order, one it lacked at the first graph\'s; it draws as before', () => {
+  // A graph stored before Grid lines and Grid line values were a graph's (4ce2ee15), its keys the other
+  // way round, beside a template graph; the first graph's own grid on.
+  const flat = { gridLines: true, gridValues: 'right', secondaryLine: 'feels', thirdLine: 'uv' };
+  const old = { thirdLine: 'cloud', secondaryLine: 'temp' };
+  const template = { gridLines: false, secondaryLine: 'precip_prob' };
+  const looks = upToAll([], '');
+  looks[6] = 'rain';
+  const S = Object.assign({}, flat, { graphStyles: JSON.stringify({ looks: looks,
+    styles: upToAll([null, old, null, null, null, null, template], null), names: upToMax(['', 'Old'], '') }) });
+  const before = [1, 6].map((k) => GS.valuesOf(S, k));
+  GS.healItem(S);
+  const healed = GS.parse(S);
+  assert.deepEqual(Object.keys(healed.styles[1]), GS.GOVERNED.filter((k) => k in flat || k in old), 'GOVERNED\'s order');
+  assert.deepEqual([healed.styles[1].gridLines, healed.styles[1].gridValues, healed.styles[1].thirdLine],
+    [true, 'right', 'cloud'], 'what it lacked at the first graph\'s; its own kept');
+  assert.equal(healed.styles[6].gridLines, false, 'a template graph\'s own');
+  assert.deepEqual([1, 6].map((k) => GS.valuesOf(S, k)), before, 'every graph draws as before');
+  assert.equal(S.graphStyles.indexOf('{"names":'), 0, 'the item as stringify writes it');
+  const text = S.graphStyles;
+  GS.healItem(S);
+  assert.equal(S.graphStyles, text, 'idempotent');
+  // Two settings whose graphs draw alike hold one text.
+  const turned = Object.assign({}, flat, { graphStyles: JSON.stringify({ names: upToMax(['', 'Old'], ''), looks: looks,
+    styles: upToAll([null, Object.assign({}, flat, old), null, null, null, null,
+      Object.assign({}, flat, template)], null) }) });
+  GS.healItem(turned);
+  assert.equal(turned.graphStyles, text);
+  ['', undefined].forEach((raw) => {
+    const T = { graphStyles: raw };
+    GS.healItem(T);
+    assert.equal(T.graphStyles, raw, JSON.stringify(raw) + ' stays');
+  });
+});
+
 test('template graphs: after the six, a screen names one by its template; never one of the six', () => {
   assert.deepEqual([GS.TEMPLATES, GS.ALL_STYLES], [3, 9], 'one per screen, after the six');
   assert.deepEqual([5, 6, 8, 9].map(GS.isTemplate), [false, true, true, false]);

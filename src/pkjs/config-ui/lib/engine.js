@@ -223,10 +223,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   PConf.checkWriters = makeRegistry();
 
   // --- hook registry ---
-  var loadFns = [], submitFns = [], readyFns = [], renderFns = [], normalizeFns = [], revertFns = [], backFns = [];
-  var dialogTopFns = [], tabDotFns = [];
+  var loadFns = [], healFns = [], submitFns = [], readyFns = [], renderFns = [], normalizeFns = [], revertFns = [];
+  var backFns = [], dialogTopFns = [], tabDotFns = [];
   PConf.hooks = {
+    // onLoad runs as the page opens, after the heals, with {env, get, set, getInitial}: what a
+    // visit starts afresh (a one-shot toggle back off, a picker read off a stored value).
     onLoad: function (fn) { loadFns.push(fn); },
+    // onHeal(keys, fn): fn(S, env) heals the settings in place, as the page holds them at every
+    // visit (a colour left to the theme, an On demand list out of order). Pure and idempotent: it
+    // reads S and env, and writes only the keys it names. The engine runs the heals as the page
+    // opens, before the onLoad hooks (heal), and the presets run them on the settings an Apply
+    // would leave (page/settings/saved-presets-page.js), so a preset of the page's look is on.
+    onHeal: function (keys, fn) { healFns.push({ keys: keys.slice(), fn: fn }); },
     onSubmit: function (fn) { submitFns.push(fn); },
     // onReady runs at the end of boot() (after the first render) with a rich ctx that
     // exposes render()/save() so an overlay (e.g. the onboarding wizard) can push state
@@ -266,6 +274,21 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // (html.js placeAttrs's shape: a dialog, a tab's section or a tab). Read at every render.
     onTabDots: function (fn) { tabDotFns.push(fn); },
     runLoad: function (ctx) { loadFns.forEach(function (fn) { fn(ctx); }); },
+    /**
+     * Run every heal, in registration order.
+     * @param {Object} S Settings (changed in place).
+     * @param {Object} [env] Platform env.
+     * @returns {void}
+     */
+    runHeal: function (S, env) { healFns.forEach(function (h) { h.fn(S, env); }); },
+    /** @returns {string[]} Every key a heal names, each once, in registration order. */
+    healKeys: function () {
+      var out = [];
+      healFns.forEach(function (h) {
+        h.keys.forEach(function (k) { if (out.indexOf(k) === -1) { out.push(k); } });
+      });
+      return out;
+    },
     runSubmit: function (ctx) { submitFns.forEach(function (fn) { fn(ctx); }); },
     runReady: function (ctx) { readyFns.forEach(function (fn) { fn(ctx); }); },
     runRender: function (ctx) { renderFns.forEach(function (fn) { fn(ctx); }); },
@@ -386,6 +409,53 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var fn = spec && PConf.displayResolvers.get(spec.resolver);
     var v = fn ? fn(S, env, Object.assign({ messageKey: item.messageKey }, spec.args || {})) : undefined;
     return typeof v === 'undefined' ? item.defaultValue : v;
+  }
+
+  var rowsCache = { schema: null, items: [] };
+
+  /**
+   * The page-only rows that read their value off the settings (uiOnly, initFrom), kept for the
+   * schema.
+   * @param {Object} schema Config schema.
+   * @returns {Array<Object>} Their items, in the schema's order.
+   */
+  function initFromItems(schema) {
+    if (rowsCache.schema !== schema) {
+      rowsCache.schema = schema;
+      rowsCache.items = [];
+      eachItem(schema, function (it) {
+        if (it.uiOnly && it.messageKey && it.initFrom) { rowsCache.items.push(it); }
+      });
+    }
+    return rowsCache.items;
+  }
+
+  /**
+   * Read each page-only row that reads its value off the settings (uiOnly, initFrom) off them
+   * again, as hydrate does as the page opens: after a change of many settings at once (a preset's
+   * Apply). A page-only row without initFrom keeps its value.
+   * @param {Object} schema Config schema.
+   * @param {Object} S Settings (changed in place).
+   * @param {Object} [env] Platform env.
+   * @returns {Object} S
+   */
+  function deriveRows(schema, S, env) {
+    initFromItems(schema).forEach(function (it) { S[it.messageKey] = resolveInitFrom(it, S, env); });
+    return S;
+  }
+
+  /**
+   * The settings as the page holds them at a visit: every heal over them (PConf.hooks.onHeal),
+   * then the page-only rows read off them again (deriveRows). boot() runs it as the page opens,
+   * and the presets on the settings an Apply would leave.
+   * @param {Object} schema Config schema.
+   * @param {Object} S Settings (changed in place).
+   * @param {Object} [env] Platform env.
+   * @returns {Object} S
+   */
+  function heal(schema, S, env) {
+    PConf.hooks.runHeal(S, env);
+    return deriveRows(schema, S, env);
   }
 
   /**
@@ -2993,7 +3063,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * Page entry point (browser only): hydrate state from the injected schema/config,
-   * wire the DOM event handlers, run onLoad hooks, and render. Never called from the
+   * wire the DOM event handlers, run the heals and the onLoad hooks, and render. Never called from the
    * Node tests, which exercise the pure helpers above.
    *
    * @returns {void}
@@ -4753,6 +4823,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     }
 
     document.getElementById('appTitle').textContent = SCHEMA.appName;
+    heal(SCHEMA, S, ENV);
     PConf.hooks.runLoad(hookCtx);
     wireTabBar();
     wireInputs();
@@ -4890,6 +4961,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     storedDefault: storedDefault, themedDefaults: moreBaseline,
     // Settings put back in place (the presets' Apply and its Undo, a graph style's settle).
     restoreState: restoreState,
+    // The settings as a visit holds them (the heals, then the page-only rows): the presets' Apply
+    // and on check.
+    heal: heal,
     // What a choice row offers and a color row's swatches, as its control reads them: whether a
     // row takes a value (accepts-value.js) reads them too.
     optionHasValue: optionHasValue, palette: PALETTE
@@ -4937,6 +5011,7 @@ if (typeof module !== 'undefined' && module.exports) {
     resolveAttention: PConf.engine.resolveAttention,
     findAttention: PConf.engine.findAttention,
     renderConfirmModal: PConf.engine.renderConfirmModal,
-    restoreState: PConf.engine.restoreState
+    restoreState: PConf.engine.restoreState,
+    heal: PConf.engine.heal
   };
 }

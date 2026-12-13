@@ -176,7 +176,7 @@ test('aplite (no Rain radar pane, radar forced off) keeps a stored own key throu
 // --- the hooks hold no radar dialect -----------------------------------------------------------
 
 /**
- * An onLoad/onSubmit context over a plain store.
+ * An onLoad/onSubmit context over a plain store (the heal takes the store itself).
  * @param {Object} store The settings.
  * @returns {{ctx: Object, store: Object}} The context and its store.
  */
@@ -187,10 +187,11 @@ function hookCtx(store) {
   };
 }
 
-test('onLoad and onSubmit pass radarProvider through as stored and write no rainbowOwnKey', () => {
+test('onLoad, the heal and onSubmit pass radarProvider through as stored and write no rainbowOwnKey', () => {
   ['rainbow', 'rainbowkey', 'dwd', 'tomorrowio'].forEach((radarProvider) => {
     const h = hookCtx({ radarProvider: radarProvider, radarMode: 'graph', fetchIntervalMin: '15' });
     OB.onLoad(h.ctx);
+    OB.onHeal(h.store, h.ctx.env);
     assert.equal(h.store.radarProvider, radarProvider, radarProvider + ': open');
     OB.onSubmit(h.ctx);
     assert.equal(h.store.radarProvider, radarProvider, radarProvider + ': Save');

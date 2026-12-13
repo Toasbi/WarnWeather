@@ -88,7 +88,10 @@ function page(t, opts) {
   const userData = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
   if (Array.isArray(userData.presets)) { userData.presets = presets.cleanList(userData.presets); }
   const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
-    { env: Object.assign({}, PHONE, opts.env || {}), beforeBoot: standInPage(opts.apps || []), userData: userData });
+    { env: Object.assign({}, PHONE, opts.env || {}), userData: userData, beforeBoot: (w) => {
+      standInPage(opts.apps || [])(w);
+      if (opts.beforeBoot) { opts.beforeBoot(w); }
+    } });
   const save = h.save;
   h.save = () => {
     const saved = save();
@@ -331,6 +334,45 @@ test('a preset of a new install\'s look reads on as a new install opens, on ever
     const h = page(t, { platform: watch, userData: { presets: [{ name: 'Fresh', watch: watch, values: {} }] } });
     assert.deepEqual(switcher(h), { name: 'Fresh', sub: '', dots: '●', said: '' }, watch);
   }
+});
+
+test('on every watch the page\'s heals write only the keys they name, and run as it opens', (t) => {
+  // The on check leaves what they name to the settle (saved-presets-page.js settles).
+  for (const watch of ['aplite', 'basalt', 'chalk', 'diorite', 'flint', 'emery']) {
+    const h = page(t, { platform: watch, userData: { presets: [] } });
+    const hooks = h.window.PConf.hooks;
+    // Settings stored before the heals' rules: colours left to the theme, a list out of its order, the
+    // modes the Classic doesn't draw, a graph stored before Grid lines were a graph's, its keys turned,
+    // and no Daily summary's own Bold values.
+    const stale = Object.assign({}, h.S, { theme: 'light', threshAqiWarnColor: '#FFFFFF', threshStepsWarnColor: '',
+      statusTopOnDemandLeftItems: 'snooze,bt,bt', radarMode: 'graph', healthMode: 'all',
+      graphStyles: JSON.stringify({ styles: [null, { thirdLine: 'cloud', secondaryLine: 'temp' }], names: ['', 'Old'] }) });
+    delete stale.viewDailyBold0;
+    const healed = Object.assign({}, stale);
+    hooks.runHeal(healed, h.ctx.ENV);
+    const moved = Object.keys(healed).filter((k) => healed[k] !== stale[k]);
+    assert.ok(moved.length >= (watch === 'emery' ? 5 : 3), watch + ': premise, the heals moved ' + moved.join(', '));
+    moved.forEach((k) => assert.ok(hooks.healKeys().indexOf(k) !== -1, watch + ': ' + k + ' is named'));
+    const again = Object.assign({}, healed);
+    hooks.runHeal(again, h.ctx.ENV);
+    assert.deepEqual(again, healed, watch + ': idempotent');
+    // As the page opens: the stored settings come back healed.
+    const opened = page(t, { platform: watch, userData: { presets: [] }, cfg: h.window.PConf.engine.serialize(h.ctx.schema,
+      stale, h.ctx.ENV) });
+    ['threshAqiWarnColor', 'statusTopOnDemandLeftItems', 'graphStyles', 'radarMode']
+      .forEach((k) => assert.deepEqual(opened.S[k], healed[k], watch + ': ' + k + ' healed as the page opens'));
+  }
+});
+
+test('a heal a page module adds leaves what it names to the settle: a preset of the look it heals reads on', (t) => {
+  // A rule the page doesn't have, registered as a page module registers its heal: Roboto is stored as Bitham.
+  const heal = (w) => {
+    w.PConf.hooks.onHeal(['timeFont'], (S) => { if (S.timeFont === 'roboto') { S.timeFont = 'bitham'; } });
+  };
+  const h = page(t, { beforeBoot: heal, userData: { presets: [{ name: 'Fresh', watch: 'emery', values: {} }] } });
+  assert.equal(h.S.timeFont, 'bitham', 'premise: healed as the page opens, off its default');
+  assert.deepEqual(switcher(h), { name: 'Fresh', sub: '', dots: '●', said: '' },
+    'Apply puts the default back, which the heal moves as the page holds it: it is on');
 });
 
 test('New preset says in its place when the list is full, or has no room for the look', (t) => {

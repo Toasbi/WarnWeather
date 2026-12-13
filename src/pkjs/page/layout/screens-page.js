@@ -2085,24 +2085,29 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Each screen's Daily summary Bold values, stored at the page's first visit (onLoad): a screen
-     * that has none takes the Bold values switch as it is stored (view-cycle.js dailyBoldOf, as the
-     * phone reads it until then), so a summary that was bold stays bold, and from then on the
-     * switch no longer moves it: a summary's Bold values is its own, in its editor (the owner, 7
-     * Dec). A known Pebble Time 2 only (env.graphStyles), the one watch that draws Daily summary.
-     * @param {{env: ?Object, get: function(string): *, set: function(string, *)}} ctx The load
-     *   hook's context.
+     * Each screen's Daily summary Bold values, stored at the page's first visit (a heal,
+     * DAILY_BOLD_KEYS): a screen that has none takes the Bold values switch as it is stored
+     * (view-cycle.js dailyBoldOf, as the phone reads it until then), so a summary that was bold stays
+     * bold, and from then on the switch no longer moves it: a summary's Bold values is its own, in
+     * its editor (the owner, 7 Dec). A known Pebble Time 2 only (env.graphStyles), the one watch
+     * that draws Daily summary.
+     * @param {Object} S Settings (changed in place).
+     * @param {?Object} env Platform env.
      * @returns {void}
      */
-    function keepDailyBold(ctx) {
-        if (!(ctx.env && ctx.env.graphStyles)) { return; }
-        var S = {};
-        S[VC.BOLD_VALUES_KEY] = ctx.get(VC.BOLD_VALUES_KEY);
-        for (var i = 0; i < M.MAX_SCREENS; i++) {
-            var key = VC.DAILY_KEYS.bold + i;
-            if (typeof ctx.get(key) !== 'boolean') { ctx.set(key, VC.dailyBoldOf(S, i)); }
-        }
+    function keepDailyBold(S, env) {
+        if (!(env && env.graphStyles)) { return; }
+        DAILY_BOLD_KEYS.forEach(function (key, i) {
+            if (typeof S[key] !== 'boolean') { S[key] = VC.dailyBoldOf(S, i); }
+        });
     }
+    /** @returns {string[]} The settings keepDailyBold may write: each screen's Daily summary Bold values. */
+    function dailyBoldKeys() {
+        var out = [];
+        for (var i = 0; i < M.MAX_SCREENS; i++) { out.push(VC.DAILY_KEYS.bold + i); }
+        return out;
+    }
+    var DAILY_BOLD_KEYS = dailyBoldKeys();
 
     /**
      * What the editor's Add groups offer screen i (the owner's ask, 2026-11-09: a chip for each
@@ -3214,7 +3219,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             PConf.blocks.register('dailyPicture', dailyDialogPicture);
             PConf.blocks.register('screenGraphPicture', graphDialogPicture);
         }
-        if (PConf.hooks && PConf.hooks.onLoad) { PConf.hooks.onLoad(keepDailyBold); }
+        if (PConf.hooks && PConf.hooks.onHeal) { PConf.hooks.onHeal(DAILY_BOLD_KEYS, keepDailyBold); }
         if (PConf.hooks && PConf.hooks.onReady) {
             PConf.hooks.onReady(function (ctx) {
                 UI.ctx = ctx;

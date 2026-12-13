@@ -392,6 +392,21 @@
     }
 
     /**
+     * The graphStyles item in the one form a visit holds it (a heal: page/forecast-graphs/
+     * graph-styles-page.js): fullItem's, each governed key a style lacks at the first style's value,
+     * as settingsFor reads it (a style stored before the key joined GOVERNED draws as it did), and
+     * the item as stringify writes it. Two settings whose graphs draw alike then hold one text (the
+     * presets' on check, page/settings/saved-presets-page.js).
+     * @param {Object} S Settings (changed in place: graphStyles, where its text differs).
+     * @returns {void}
+     */
+    function healItem(S) {
+        if (typeof S.graphStyles !== 'string') { return; }
+        var text = stringify(fullItem(parse(S), function (key) { return S[key]; }));
+        if (text !== S.graphStyles) { S.graphStyles = text; }
+    }
+
+    /**
      * The graphStyles item with style k's values replaced: a copy of `values` (null deletes
      * the style and its name). The first style has no stored values (the flat keys hold it).
      * @param {?Object} S Settings.
@@ -1005,6 +1020,7 @@
         rewriteStoredStyles: rewriteStoredStyles,
         leanItem: leanItem,
         fullItem: fullItem,
+        healItem: healItem,
         withStyle: withStyle,
         withName: withName,
         isTemplate: isTemplate,

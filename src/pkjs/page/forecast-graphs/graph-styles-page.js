@@ -1493,6 +1493,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     if (PConf) {
         if (PConf.hooks && PConf.hooks.onRender) { PConf.hooks.onRender(onRender); }
         if (PConf.hooks && PConf.hooks.onNormalize) { PConf.hooks.onNormalize(normalize); }
+        // The graphs' item in one form at every visit (graph-styles.js healItem).
+        if (PConf.hooks && PConf.hooks.onHeal) { PConf.hooks.onHeal(['graphStyles'], GS.healItem); }
         if (PConf.hooks && PConf.hooks.onReady) { PConf.hooks.onReady(function (ctx) { UI.ctx = ctx; }); }
         // Revert puts the page back as it opened: the Undo of a deleted graph, and the line a
         // pick over the limit would put back, would write settings from before it back over it.

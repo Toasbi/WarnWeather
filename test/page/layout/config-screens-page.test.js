@@ -1349,6 +1349,7 @@ test('the forecast graph\'s sheet: each screen its own display, saved on the scr
     viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '2', viewTop1: 'none', viewBody1: 'forecast',
     viewStyle1: '2', graphStyles: GS.withName({ graphStyles: GS.withStyle({}, 1, { forecastHours: '48' }) }, 1, 'Long') };
   const page = bootGeneratedPage(two, 'emery');
+  const opened = GS.parse(page.S).styles[1];
   page.tapAction('openScreen', 1);
   const j = M.idxOf(M.screensOf(page.S, platform.computeEnv({ platform: 'emery' }))[1], 'fc');
   page.tapEditor({ se: 'editgraph', j: j });
@@ -1359,8 +1360,7 @@ test('the forecast graph\'s sheet: each screen its own display, saved on the scr
   const blob = await page.save();
   assert.deepEqual([blob.viewGridLines1, blob.viewGridValues1, blob.viewHighLow1, blob.viewShading1], [true, 'both', '', '']);
   assert.equal(GD.ofScreen(blob, 0), null, 'the Default screen draws Long\'s');
-  const long = GS.parse(blob).styles[1];
-  assert.deepEqual(['gridLines' in long, 'gridValues' in long], [false, false], 'Long stores none of it');
+  assert.deepEqual(GS.parse(blob).styles[1], opened, 'Long stores none of it');
   assert.equal(blob.gridLines, false, 'nor the first graph');
   // The phone sends each screen's graph at its display: two records, one per look (graph-styles.js graphsIn).
   const env = platform.computeEnv({ platform: 'emery' });

@@ -204,8 +204,7 @@ test('aplite draws a single Default view; emery its own 200×228 screen', () => 
   // The page's load normalises what aplite cannot draw, as it does before any block renders.
   const apliteEnv = plat.computeEnv({ platform: 'aplite' });
   const onAplite = Object.assign({}, S);
-  onbuild.onLoad({ env: apliteEnv, get: (k) => onAplite[k], set: (k, v) => { onAplite[k] = v; },
-    getInitial: (k) => onAplite[k] });
+  onbuild.onHeal(onAplite, apliteEnv);
   const aplite = pw.watchPreview(onAplite, apliteEnv, {});
   assert.equal(labels(aplite).length, 1);
   assert.match(labels(aplite)[0], /^Default: /);
@@ -357,7 +356,7 @@ test('a graph\'s pattern and clip ids carry its band\'s suffix, so two graphs ne
  * @returns {string} HTML.
  */
 function watchfaceBody(S, env) {
-  onbuild.onLoad({ env: env, get: (k) => S[k], set: (k, v) => { S[k] = v; }, getInitial: (k) => S[k] });
+  onbuild.onHeal(S, env);
   return eng.renderBody(schema, 'watchface', { S: S, ENV: env, USERDATA: {}, collapsed: {},
     evalCtx: Object.assign({}, S, { env: env }) });
 }

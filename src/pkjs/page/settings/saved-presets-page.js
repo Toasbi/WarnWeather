@@ -62,7 +62,6 @@
     var VC = node ? require('../../layout/domain/view-cycle.js') : window.VIEW_CYCLE;
     var M = node ? require('../../layout/domain/screens.js') : window.Screens;
     var SF = node ? require('../layout/screen-frame.js') : window.ScreenFrame;
-    var walk = node ? require('../../config-ui/lib/schema-walk.js') : PConf.schemaWalk;
     var kit = node ? require('../../config-ui/lib/ui.js') : PConf.ui;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
     var esc = html.esc;
@@ -74,11 +73,10 @@
     var WATCH_NAMES = { aplite: 'Pebble Classic', basalt: 'Pebble Time', chalk: 'Pebble Time Round',
         diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo' };
     /**
-     * The settings an Apply settles after it sets the preset's (settle): the screens' own keys (each
-     * Daily summary's Bold values among them), the layout and its seed flag, and the modes the
-     * screens need. The on check never rules a preset out on its default for one.
+     * The settings screens-page.js applyModes may move as an Apply settles (settle): the screens' own
+     * keys, the layout and its seed flag, and the modes the screens need.
      */
-    var SETTLED = /^(view|layoutPreset$|customLayoutSeeded$|radarMode$|healthMode$)/;
+    var MODE_KEYS = /^(view|layoutPreset$|customLayoutSeeded$|radarMode$|healthMode$)/;
     /** How many screens a row of the window shows: every screen a watch can have (screens.js). */
     var ROW_SCREENS = 3;
     /** The window's rows whose pictures draw as it opens; the others draw a row a frame after. */
@@ -237,25 +235,6 @@
 
     // ── Which preset is on ─────────────────────────────────────────────────
 
-    var initCache = { schema: null, keys: null };
-
-    /**
-     * The page's own rows' settings that an Apply reads off the settings again (uiOnly, initFrom: the
-     * engine's hydrate).
-     * @param {Object} schema The schema.
-     * @returns {string[]}
-     */
-    function initFromKeys(schema) {
-        if (initCache.schema !== schema) {
-            initCache.schema = schema;
-            initCache.keys = [];
-            walk.eachItem(schema, function (it) {
-                if (it.uiOnly && it.messageKey && it.initFrom) { initCache.keys.push(it.messageKey); }
-            });
-        }
-        return initCache.keys;
-    }
-
     /**
      * The settings' state as a string, the list left out: what the on check and the pictures are
      * kept for.
@@ -269,48 +248,15 @@
     }
 
     /**
-     * Whether two parsed JSON values hold the same, whatever the order of their keys.
-     * @param {*} a A value. @param {*} b Another.
-     * @returns {boolean}
-     */
-    function sameJson(a, b) {
-        var ka, i;
-        if (a === b) { return true; }
-        if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) {
-            return false;
-        }
-        ka = Object.keys(a);
-        if (ka.length !== Object.keys(b).length) { return false; }
-        for (i = 0; i < ka.length; i++) {
-            if (!has(b, ka[i]) || !sameJson(a[ka[i]], b[ka[i]])) { return false; }
-        }
-        return true;
-    }
-
-    /**
-     * Whether a setting holds the same in two states: the same value, or JSON texts of the same
-     * (the graphs' item, written anew by an Apply).
-     * @param {*} a A value. @param {*} b Another.
-     * @returns {boolean}
-     */
-    function same(a, b) {
-        var c;
-        if (a === b) { return true; }
-        if (typeof a !== 'string' || typeof b !== 'string') { return false; }
-        c = a.charAt(0);
-        if ((c !== '{' && c !== '[') || b.charAt(0) !== c) { return false; }
-        try { return sameJson(JSON.parse(a), JSON.parse(b)); } catch (e) { return false; }
-    }
-
-    /**
-     * Whether two states hold the same settings, the list aside.
+     * Whether two states hold the same settings, the list aside. Each side settled (settle): the
+     * graphs' item in one form (graph-styles.js healItem).
      * @param {Object} a A state. @param {Object} b Another.
      * @returns {boolean}
      */
     function sameSettings(a, b) {
         var k;
         for (k in a) {
-            if (has(a, k) && k !== PRESETS_KEY && !same(a[k], b[k])) { return false; }
+            if (has(a, k) && k !== PRESETS_KEY && a[k] !== b[k]) { return false; }
         }
         for (k in b) {
             if (has(b, k) && !has(a, k) && k !== PRESETS_KEY && b[k] !== undefined) { return false; }
@@ -318,51 +264,42 @@
         return true;
     }
 
-    var lookCache = { schema: null, env: null, keys: null };
+    var settledKeys = null;
 
     /**
-     * The settings a preset holds on this watch (saved-presets-look.js lookKeys), kept for the
-     * schema and the env.
-     * @param {Object} schema The schema. @param {Object} env This watch's env.
-     * @returns {string[]}
+     * Whether settle may move a setting: one of applyModes' (MODE_KEYS), or one a heal names
+     * (PConf.hooks.healKeys, every heal registered as the page's files loaded).
+     * @param {string} k A setting.
+     * @returns {boolean}
      */
-    function lookKeysOf(schema, env) {
-        if (lookCache.schema !== schema || lookCache.env !== env) {
-            lookCache.schema = schema;
-            lookCache.env = env;
-            lookCache.keys = look.lookKeys(schema, env);
+    function settles(k) {
+        if (!settledKeys) {
+            settledKeys = {};
+            PConf.hooks.healKeys().forEach(function (h) { settledKeys[h] = true; });
         }
-        return lookCache.keys;
+        return MODE_KEYS.test(k) || has(settledKeys, k);
     }
 
     /**
-     * Settle the look of a state of the settings as the page would hold it after a Save and a new
-     * visit: the modes the screens need (screens-page.js applyModes, as Save writes them), then each
-     * setting of the look as the page's load hooks leave it (on the Pebble Time 2 each Daily
-     * summary's Bold values, on the Classic its modes). The hooks run on a copy, and only the look
-     * comes back from it: what the visit answered (a warning's OK, a tip's Got it) stays.
+     * Settle a state of the settings as the page would hold them after a Save and a new visit: the
+     * modes the screens need (screens-page.js applyModes, as Save writes them), then the heals and
+     * the page-only rows read off them again (engine heal), as the page opens.
      * @param {Object} state The settings (changed in place).
      * @param {Object} env This watch's env.
      * @param {Object} schema The schema.
      * @returns {void}
      */
     function settle(state, env, schema) {
-        var sp = screensPage(), loaded;
+        var sp = screensPage();
         if (sp) { sp.applyModes(state, env); }
-        loaded = Object.assign({}, state);
-        PConf.hooks.runLoad({ env: env, get: function (k) { return loaded[k]; },
-            set: function (k, v) { loaded[k] = v; }, getInitial: function (k) { return state[k]; } });
-        lookKeysOf(schema, env).forEach(function (k) {
-            if (loaded[k] === state[k]) { return; }
-            if (loaded[k] === undefined) { delete state[k]; } else { state[k] = loaded[k]; }
-        });
+        engine().heal(schema, state, env);
     }
 
     /**
      * The settings a preset's Apply leaves on the page (applyToPage), worked out on a state of
      * them: the preset's look (saved-presets-look.js applyPlan), settled as the page would hold it
-     * (settle), and the page-only rows read off it again (engine hydrate's initFrom). Your settings'
-     * look (UI.kept) comes back as it was, unsettled: the page held it.
+     * (settle). Your settings' look (UI.kept) comes back with its screens as they were: the page held
+     * them; only the heals run over it (engine heal).
      * @param {Object} stored The settings as Save stores them.
      * @param {Object} preset The preset.
      * @param {Object} env This watch's env.
@@ -372,12 +309,7 @@
      */
     function appliedSettings(stored, preset, env, schema, asItWas) {
         var plan = look.applyPlan(schema, stored, preset, env);
-        var initFrom = initFromKeys(schema), fresh;
-        if (!asItWas) { settle(plan.next, env, schema); }
-        if (initFrom.length) {
-            fresh = engine().hydrate(schema, plan.next, env);
-            initFrom.forEach(function (k) { plan.next[k] = fresh[k]; });
-        }
+        if (asItWas) { engine().heal(schema, plan.next, env); } else { settle(plan.next, env, schema); }
         return plan;
     }
 
@@ -407,8 +339,8 @@
     /**
      * Whether a preset is on: an Apply of it would change none of the page's settings, each side
      * settled as the page would hold it (settle). A setting an Apply puts back to its default that is
-     * off it rules a preset out at once (but those settle moves, SETTLED); else the Apply is worked
-     * out.
+     * off it rules a preset out at once (but those settle may move, settles); else the Apply is
+     * worked out.
      * @param {Object} st onState's.
      * @param {Object} preset The preset.
      * @param {Object} env This watch's env.
@@ -419,9 +351,9 @@
         var parts = look.planParts(schema, preset, env), i, k, d, next;
         for (i = 0; i < parts.keys.length; i++) {
             k = parts.keys[i];
-            if (has(parts.given, k) || SETTLED.test(k)) { continue; }
+            if (has(parts.given, k) || settles(k)) { continue; }
             d = parts.defaults[k];
-            if (d === undefined ? st.base[k] !== undefined : !same(st.base[k], d)) { return false; }
+            if (d === undefined ? st.base[k] !== undefined : st.base[k] !== d) { return false; }
         }
         next = look.applyPlan(schema, st.stored, preset, env).next;
         settle(next, env, schema);
@@ -1044,7 +976,7 @@
             writeList(S, list.concat([preset]));
             wentTo(S, preset);
             // Your settings' look, saved now: the arrows need it no more.
-            if (UI.kept && sameJson(UI.kept.values, preset.values)) { UI.kept = null; }
+            if (UI.kept && JSON.stringify(UI.kept.values) === JSON.stringify(preset.values)) { UI.kept = null; }
             closeForms();
             UI.say = true;
             return { focus: AFTER_FORM };
