@@ -531,6 +531,23 @@ test('Discover presets shows each watch the app\'s presets the phone hands it, t
   assert.ok(aplite.html.indexOf('data-edit-sheet="myPresets"') !== -1 && aplite.add, 'its My presets and New preset');
 });
 
+test('the Presets card asks whether Discover presets has any of what the phone handed over: the app\'s presets are held '
+  + 'only once the window shows them', (t) => {
+  const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
+  const held = [];
+  const h = page(t, { phone: true, userData: { presets: [] }, beforeBoot: (w) => {
+    const own = w.SavedPresetsLook.holdList;
+    w.SavedPresetsLook.holdList = (schema, list, env) => {
+      held.push(list.length);
+      return own(schema, list, env);
+    };
+  } });
+  assert.ok(presetsCard(h).html.indexOf('data-edit-sheet="discoverPresets"') !== -1, 'premise: the row shows');
+  assert.deepEqual(held, [0], 'the list alone, empty');
+  openDiscover(h);
+  assert.deepEqual(held, [0, appPresets.forWatch('emery').length], 'then the app\'s presets, as the window shows them');
+});
+
 test('Discover presets says one is in My presets only for a copy saved on the watch it was made for; a watch the page '
   + 'doesn\'t know matches only copies saved on none', async (t) => {
   const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');

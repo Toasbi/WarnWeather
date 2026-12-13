@@ -220,11 +220,12 @@
     /**
      * Whether Discover presets has presets to try (when resolver discoverHas): its row on the
      * Presets card shows on a watch whose app's presets the phone handed over, not on aplite, which
-     * has none.
+     * has none. Asked of what was handed over, as it came: the presets are held (appList) only once
+     * the window shows them.
      * @returns {boolean}
      */
     function discoverHas() {
-        return sections().length > 0;
+        return handed().app.length > 0;
     }
 
     /**
