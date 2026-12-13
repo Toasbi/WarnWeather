@@ -411,8 +411,8 @@ var APP_FILES = [
   // 'presetSwitcher', and the All presets window, block 'presetsWindow').
   // The private settings (window.PrivateSettings) bind StatusLineCatalog, PluginValueSlots,
   // WeatherTabModel, CountdownPlugins and CountdownSettings while their body runs, so they follow
-  // all five; how the page's script writes userData (window.ScriptLiteral,
-  // config-ui/lib/script-literal.js), which reads nothing at load; the saved presets' shape
+  // all five; how the page's script writes userData (window.ScriptLiteral, lib/script-literal.js:
+  // inlineScriptLiteral alone), which reads nothing at load; the saved presets' shape
   // (window.SavedPresets), which binds PrivateSettings, PluginValues and ScriptLiteral (what a
   // preset costs the URL) while its body runs; the watches' facts (PConf.platform,
   // platform.js: the env of the watch a preset was saved on); the dark Chance of rain re-tune
@@ -435,7 +435,7 @@ var APP_FILES = [
   // test/page/settings/saved-presets-page.test.js pins all eight into the page, in this order,
   // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
-  path.join(ROOT, 'src/pkjs/config-ui/lib/script-literal.js'),
+  path.join(ROOT, 'src/pkjs/lib/script-literal.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'),
   path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/migrations/precip-colors.js'),

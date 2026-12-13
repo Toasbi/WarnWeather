@@ -140,7 +140,7 @@ test('a name keeps one line of NAME_MAX characters at most', () => {
 });
 
 test('sizeOf counts what a preset costs the page\'s URL: to the character with its other fields at their longest', () => {
-  // The page's script writes userData as JavaScript literals (config-ui/lib/script-literal.js), which
+  // The page's script writes userData as JavaScript literals (lib/script-literal.js), which
   // the URL then carries URI-encoded, a comma between two presets of the list.
   const texts = ['plain', '<'.repeat(30), '\\'.repeat(30), '"'.repeat(30), "'".repeat(30), "a'b\"c", '  ',
     '€'.repeat(30), '\u{1F4A1}'.repeat(15), 'a\tb\u007f\n', '50% ~!/=', '</script>', '{"a":"b"}'];

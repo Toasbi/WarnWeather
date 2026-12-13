@@ -1,36 +1,16 @@
-// src/pkjs/config-ui/lib/script-literal.js — ES5. How the page's inline <script> writes a value:
-// as JSON made safe inside the element (inlineScriptJson), or as the JavaScript literal that costs
-// the page's data: URL the fewest characters (inlineScriptLiteral, and inlineScriptShared with each
-// string it repeats written once). index.js writes the page's injected line with them
-// (injectPage); a saved preset counts what it costs that line with them
-// (settings/domain/saved-presets.js sizeOf), so the library owns the writer and the phone app's
-// settings read it (test/architecture/pkjs-homes.js homes it in the shared library).
+// src/pkjs/lib/script-literal.js — ES5. How the settings page's inline <script> writes a value: as the
+// JavaScript literal that costs the page's data: URL the fewest characters (inlineScriptLiteral).
+// config-ui/index.js writes the page's injected line with it (injectPage; the schema with each
+// string it repeats written once, and the return target as JSON: config-ui/lib/inline-script.js,
+// which builds on the pieces exported here); a saved preset counts what it costs that line with it
+// (settings/domain/saved-presets.js sizeOf), on the phone and on the page.
 // One function scope: the settings page loads this file as a plain script
 // (scripts/build-config-page.js APP_FILES, window.ScriptLiteral), so its names stay out of the
 // page's globals.
 (function () {
   /**
-   * JSON for splicing into the page's only inline <script>. Plain JSON.stringify
-   * escapes neither '<' nor U+2028/U+2029, so a stored or third-party string holding
-   * '</script' ends the element mid-literal and an unclosed '<!--' derails the HTML
-   * tokenizer past the real '</script>' -- either way boot() never runs, on every open,
-   * and the page that could fix the value is the one that is dead. A raw U+2028/2029
-   * inside a string literal is a SyntaxError before ES2019 (old Android WebViews).
-   * '<' and both separators can only occur inside JSON strings, where the \uXXXX
-   * escapes decode to the identical value, so the result stays valid JSON and JS.
-   * Keep the regexes as escapes: a literal U+2028 in a regex is a SyntaxError that
-   * would kill the whole PKJS bundle.
-   *
-   * @param {*} value Any JSON-serialisable value.
-   * @returns {string} JSON text safe inside an HTML <script> element.
-   */
-  function inlineScriptJson(value) {
-    return scriptSafe(String(JSON.stringify(value)));
-  }
-
-  /**
    * Escape what may not stand raw in the page's inline <script>: '<' and the two line
-   * separators (inlineScriptJson says why). All three can only stand inside a string of JSON
+   * separators (config-ui/lib/inline-script.js inlineScriptJson says why). All three can only stand inside a string of JSON
    * or of a literal made from it, where the escape reads as the same character.
    *
    * @param {string} text JSON text, or inlineScriptLiteral's.
@@ -95,13 +75,13 @@
    * number and what toJSON answers are all its doing) with only its string tokens rewritten:
    * a key becomes a bare name, a string takes single quotes. The page assigns the text to a
    * variable and never parses it as JSON, and it evaluates to the same value. '<' and
-   * U+2028/2029 are escaped as inlineScriptJson escapes them (scriptSafe).
+   * U+2028/2029 are escaped (scriptSafe).
    *
    * @param {*} value Any JSON-serialisable value.
    * @returns {string} JavaScript source for the value, safe inside an HTML <script> element.
    */
   function inlineScriptLiteral(value) {
-    return writeLiteral(String(JSON.stringify(value)), null);
+    return writeLiteral(String(JSON.stringify(value)));
   }
 
   /**
@@ -141,15 +121,16 @@
 
   /**
    * JSON.stringify's text with its string tokens rewritten (inlineScriptLiteral): a key as a bare
-   * name where it can be one, a string in the quotes that cost the fewest URL characters, or by the
-   * name it was given.
+   * name where it can be one, a string in the quotes that cost the fewest URL characters, or as
+   * stringOf writes it.
    *
    * @param {string} json JSON.stringify's text.
-   * @param {?Object<string, string>} names The name of each string written by one, by '$' and its
-   *   text between its quotes, still JSON-escaped; null for none.
+   * @param {function(string): string} [stringOf] What a string that isn't a key is written as, by its
+   *   text between its quotes, still JSON-escaped: leanString's literal by default, or a name
+   *   (config-ui/lib/inline-script.js inlineScriptShared).
    * @returns {string} JavaScript source for the value, safe inside an HTML <script> element.
    */
-  function writeLiteral(json, names) {
+  function writeLiteral(json, stringOf) {
     var out = [];
     var rest = scanStrings(json, function (at, open, close) {
       var body = json.slice(open + 1, close);
@@ -158,72 +139,20 @@
       if (json.charAt(close + 1) === ':') {
         out.push(leanKey(body));
       } else {
-        out.push(names !== null && names.hasOwnProperty('$' + body) ? names['$' + body] : leanString(body));
+        out.push(stringOf ? stringOf(body) : leanString(body));
       }
     });
     out.push(json.slice(rest));
     return scriptSafe(out.join(''));
   }
 
-  // What a name costs the URL where a string is shared (inlineScriptShared): '_' and up to two
-  // more characters, none of which the URL escapes, for the first 1,332 strings.
-  var SHARED_NAME_COST = 3;
-
-  /**
-   * A value as JavaScript source for the page's inline <script>, as inlineScriptLiteral writes it
-   * but with each string it repeats written once: the source calls a function with those strings
-   * as its arguments, and the literal the function returns names them by its parameters ('_0',
-   * '_1', ...), which only that literal reads. A string is shared where its copies cost the URL
-   * more than a name in each of them and the string once in the call, with the two commas (three
-   * characters each) its parameter and its argument take. Where nothing is worth sharing, the
-   * source is inlineScriptLiteral's. The schema holds a few hundred texts many times over (each
-   * slot's, each bar's and each dialog's), which this writes once each.
-   *
-   * @param {*} value Any JSON-serialisable value.
-   * @returns {string} JavaScript source for an expression of the same value, safe inside an HTML
-   *   <script> element.
-   */
-  function inlineScriptShared(value) {
-    var json = String(JSON.stringify(value));
-    var counts = {};
-    var bodies = [];
-    scanStrings(json, function (at, open, close) {
-      if (json.charAt(close + 1) === ':') { return; }
-      var body = json.slice(open + 1, close);
-      if (!counts.hasOwnProperty('$' + body)) {
-        counts['$' + body] = 0;
-        bodies.push(body);
-      }
-      counts['$' + body] += 1;
-    });
-    var shared = [];
-    bodies.forEach(function (body, at) {
-      var copies = counts['$' + body];
-      if (copies < 2) { return; }
-      var cost = encodeURIComponent(scriptSafe(leanString(body))).length;
-      var gain = (copies - 1) * cost - (copies + 1) * SHARED_NAME_COST - 6;
-      if (gain > 0) { shared.push({ body: body, gain: gain, at: at }); }
-    });
-    if (shared.length === 0) { return writeLiteral(json, null); }
-    // The strings that save the most take the shortest names; the first seen goes first on a tie.
-    shared.sort(function (a, b) { return b.gain - a.gain || a.at - b.at; });
-    var names = {};
-    var params = [];
-    var args = [];
-    shared.forEach(function (string, n) {
-      var name = '_' + n.toString(36);
-      names['$' + string.body] = name;
-      params.push(name);
-      args.push(leanString(string.body));
-    });
-    return '(function(' + params.join(',') + '){return ' + writeLiteral(json, names) + ';}('
-      + scriptSafe(args.join(',')) + '))';
-  }
-
   var api = {
-    inlineScriptJson: inlineScriptJson,
     inlineScriptLiteral: inlineScriptLiteral,
-    inlineScriptShared: inlineScriptShared
+    // The pieces config-ui/lib/inline-script.js writes the schema and the return target with.
+    scriptSafe: scriptSafe,
+    leanString: leanString,
+    scanStrings: scanStrings,
+    writeLiteral: writeLiteral
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   if (typeof window !== 'undefined') { window.ScriptLiteral = api; }

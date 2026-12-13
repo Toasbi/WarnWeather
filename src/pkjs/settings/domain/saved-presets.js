@@ -42,7 +42,7 @@
 // (test/settings/adapter/settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets
 // filling ROOM, beside every one of the app's presets). So there are at most MAX_PRESETS presets, and
 // between them they cost the URL ROOM characters at most: sizeOf counts what the page's script
-// really writes for a preset's values (config-ui/lib/script-literal.js inlineScriptLiteral, which
+// really writes for a preset's values (lib/script-literal.js inlineScriptLiteral, which
 // writes a key bare and a text in single quotes, so a '"' costs three characters and a "'" one),
 // URI-encoded, and its other fields at their longest.
 //
@@ -53,7 +53,7 @@
     // A text on one line (plugin-values.js oneLine): a name's blanks and line breaks.
     var pluginValues = node ? require('../../status-bars/domain/plugin-values.js') : window.PluginValues;
     // How the page's script writes userData (inlineScriptLiteral): what a preset costs its URL.
-    var scriptLiteral = node ? require('../../config-ui/lib/script-literal.js') : window.ScriptLiteral;
+    var scriptLiteral = node ? require('../../lib/script-literal.js') : window.ScriptLiteral;
 
     /** The text's format: a text of a newer one is refused ('newer'). */
     var FORMAT = 1;
@@ -95,7 +95,7 @@
 
     /**
      * What a value costs the settings page's URL in userData: the literal the page's script
-     * writes for it (config-ui/lib/script-literal.js inlineScriptLiteral), URI-encoded.
+     * writes for it (lib/script-literal.js inlineScriptLiteral), URI-encoded.
      * @param {*} value A value JSON can write.
      * @returns {number} URL characters.
      */

@@ -198,8 +198,9 @@ configUi.deriveDefaults(schema)      // { messageKey: defaultValue, … } — co
                                      // `defaultFrom` items are left out (resolved per watch)
 configUi.deriveColorKeys(schema)     // ['key', …] — all type:'color' messageKeys
 
-// Page injection (lib/script-literal.js, which a page that needs to count what a value costs
-// its line can load too: window.ScriptLiteral)
+// Page injection (inlineScriptLiteral: src/pkjs/lib/script-literal.js, which a page that needs to
+// count what a value costs its line can load too, window.ScriptLiteral; inlineScriptShared and
+// inlineScriptJson: lib/inline-script.js, PKJS only)
 configUi.inlineScriptLiteral(value)  // the value as a JavaScript literal: JSON.stringify's text
                                      // with bare keys and single-quoted strings ('"' costs the
                                      // page's data: URL three characters, so a schema costs
@@ -1389,7 +1390,7 @@ All library files under `lib/` and `index.js` must be written in ES5:
   `lib/shell.html`'s inline script, which runs before every lib and app file.
   `String.prototype.includes` is not polyfilled anywhere.
 
-PKJS-parsed files (`index.js`, `lib/platform.js`, `lib/defaults.js`, `lib/script-literal.js`, and the shared `color.js` it requires) must be ES5
+PKJS-parsed files (`index.js`, `lib/platform.js`, `lib/defaults.js`, `lib/inline-script.js`, and the shared `color.js` and `script-literal.js` it requires) must be ES5
 because aplite runs the PKJS phone-side JS on a pre-ES6 JavaScriptCore. WebView-only files
 (`lib/show-when.js`, `lib/engine.js`) must be ES5 to protect old Android WebViews. The SDK build
 does not catch stray ES6, so failures stay silent until runtime.

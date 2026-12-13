@@ -32,6 +32,13 @@ test('the page loads the presets\' files after the modules they read', () => {
     .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
   // The app's presets stay on the phone, which hands the page those it needs (userData).
   assert.equal(at('src/pkjs/settings/domain/app-presets.js'), -1, 'the app\'s presets\' texts are not on the page');
+  // What a preset costs the URL (saved-presets.js sizeOf): the page carries the literal writer alone
+  // (lib/script-literal.js inlineScriptLiteral), not the schema's or the return target's.
+  assert.ok(at('src/pkjs/lib/script-literal.js') !== -1
+    && at('src/pkjs/lib/script-literal.js') < at('src/pkjs/settings/domain/saved-presets.js'), 'the writer, before its reader');
+  assert.equal(at('src/pkjs/config-ui/lib/inline-script.js'), -1, 'the schema\'s writer stays on the phone');
+  assert.equal(require('../../../src/pkjs/settings/page.generated.js').indexOf('inlineScriptShared'), -1,
+    'nor any of it in the page');
   // The migrations a preset's values take, after what their bodies read (lib/color.js, PConf.color,
   // is one of the library files ahead of every app file).
   ['src/pkjs/forecast-graphs/domain/line-style.js', 'src/pkjs/forecast-graphs/domain/graph-styles.js']
