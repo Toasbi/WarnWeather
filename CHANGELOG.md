@@ -10,22 +10,17 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 ```
 **Added**
 - Presets: save your watch's look, switch between looks, and share them
-- Presets made for your watch, in Discover presets*
+- Presets made for your watch to try*
 
 **Changed**
 - Rounded corners on the forecast and heart rate lines (Pebble 2, Pebble 2 Duo and Pebble Time 2)
 - Smoother temperature line
-- Rain bars easier to read over a filled graph
-- Black ring around rain, radar and step bars on the dark theme (color watches)
+- Rain bars easier to read over the forecast graph
 - Brighter Chance of rain colors on the dark theme (color watches)
 - Screens are called Default, Flick 1 and Flick 2*
-- More screens in Add screen*
-- Every graph setting in view, rain bar colors included
-- Settings links and Show me go straight to their section
-- Narrower cloud icons in Daily summary**
 
 **Fixed**
-- Daily summary weekdays shown twice under a 3-day graph**
+- Daily summary showing its weekdays twice under a 3-day graph**
 - Minor fixes
 
 * Not on Pebble Classic or Steel
