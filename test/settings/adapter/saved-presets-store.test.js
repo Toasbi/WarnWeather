@@ -1,12 +1,12 @@
 // test/settings/adapter/saved-presets-store.test.js
 // The phone's copy of the saved presets (settings/adapter/saved-presets-store.js): read as untrusted,
-// handed to the page as stored (null when nothing is: the page then starts with the app's
-// presets; [] for a list the user emptied), and taken out of a Save's settings whenever the Save
-// carries them, stored only when the page edited the list, and never at the cost of the Save.
+// handed to the page as stored (the app's presets when nothing is; [] for a list the user emptied),
+// with the app's presets the list lacks for Restore, and taken out of a Save's settings whenever the
+// Save carries them, stored only when the page edited the list, and never at the cost of the Save.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { installFakeStorage } = require('../../helpers/clay-harness.js');
-const { heaviestList } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, standIn, heaviestList } = require('../../helpers/app-presets.js');
 
 /**
  * saved-presets-store.js over a fresh fake localStorage (installed before the module loads).
@@ -29,19 +29,24 @@ test.afterEach(() => { delete global.localStorage; });
 const RAIN = { id: '', name: 'Rain focus', watch: 'emery', version: '3.6.0', build: 'dev', values: { radarColor: 'white' } };
 const APP = { id: 'rain-focus', name: 'Renamed', watch: 'emery', version: '3.6.1', build: 'release', values: {} };
 
-test('the stored list is read as untrusted; nothing stored, or nothing readable, reads as none', () => {
+test('the stored list is read as untrusted; nothing stored, or nothing readable, hands the page the app\'s presets', (t) => {
+  standIn(t, [TEST_APP_PRESET]);
   const { store, ps, KEY } = load();
+  const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
+  const start = { presets: appPresets.startList(), appPresets: [{ id: 'test-rain', name: 'Rain test' }] };
   assert.equal(KEY, 'settingsPresets');
-  assert.equal(ps.forPage(), null, 'nothing stored: the page starts with the app\'s presets');
+  assert.deepEqual(ps.forPage(), start, 'nothing stored: the app\'s presets, Restore\'s each by its id and name');
   store[KEY] = '{not json';
-  assert.equal(ps.forPage(), null);
+  assert.deepEqual(ps.forPage(), start);
   store[KEY] = JSON.stringify({ name: 'not a list' });
-  assert.equal(ps.forPage(), null);
+  assert.deepEqual(ps.forPage(), start);
   store[KEY] = JSON.stringify([RAIN, APP, 'junk', null, { name: 'Leaky', values: { owmApiKey: 'SECRET', location: '1,2', theme: 'light' } }]);
-  assert.deepEqual(ps.forPage(), [RAIN, APP, { id: '', name: 'Leaky', watch: '', version: '', build: '', values: { theme: 'light' } }],
-    'each with its id, a renamed one of the app\'s too');
+  assert.deepEqual(ps.forPage().presets, [RAIN, APP, { id: '', name: 'Leaky', watch: '', version: '',
+    build: '', values: { theme: 'light' } }], 'each with its id, a renamed one of the app\'s too');
+  assert.deepEqual(ps.forPage().appPresets, appPresets.startList(), 'Restore\'s: the app\'s preset the list lacks, whole');
   store[KEY] = '[]';
-  assert.deepEqual(ps.forPage(), [], 'a list the user emptied stays empty');
+  assert.deepEqual(ps.forPage(), { presets: [], appPresets: appPresets.startList() },
+    'a list the user emptied stays empty');
 });
 
 test('a Save\'s presets are taken out of its settings and stored apart', () => {
@@ -61,7 +66,7 @@ test('a Save that didn\'t touch the list leaves the stored one, and an emptied l
   assert.deepEqual(JSON.parse(store[KEY]), [RAIN]);
   assert.deepEqual(ps.takeFrom({ presets: [] }), {});
   assert.equal(store[KEY], '[]', 'stored empty: the app\'s presets don\'t come back by themselves');
-  assert.deepEqual(ps.forPage(), []);
+  assert.deepEqual(ps.forPage().presets, []);
   assert.equal(ps.takeFrom(null), null);
 });
 
@@ -79,12 +84,12 @@ test('a list stored before, the graphs as their JSON text, reaches the page as t
   const graphs = { names: ['', 'Week'], styles: [null, { secondaryLine: 'feels', forecastHours: '72', gridLines: true }] };
   const old = Object.assign({}, RAIN, { values: { radarColor: 'white', graphStyles: JSON.stringify(graphs) } });
   const { store, ps, KEY } = load({ settingsPresets: JSON.stringify([old]) });
-  const handed = ps.forPage();
+  const handed = ps.forPage().presets;
   assert.deepEqual(handed, [Object.assign({}, RAIN, { values: { radarColor: 'white', graphStyles: graphs } })]);
   assert.equal(store[KEY], JSON.stringify([old]), 'read, not rewritten: the list stays as it was until a Save edits it');
   ps.takeFrom({ presets: handed });
   assert.deepEqual(JSON.parse(store[KEY]), handed, 'stored as the page holds it');
-  assert.deepEqual(ps.forPage(), handed, 'and read back the same');
+  assert.deepEqual(ps.forPage().presets, handed, 'and read back the same');
 });
 
 test('the heaviest list the phone stores holds MAX_PRESETS presets in less than ROOM and their fields', () => {

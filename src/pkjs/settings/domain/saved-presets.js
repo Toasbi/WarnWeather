@@ -27,6 +27,9 @@
 // or a stored list from before presets held the graphs as JSON reads the same: their text
 // becomes the object it is (cleanValues).
 //
+// RESTORE puts back the app's presets (app-presets.js) a list lacks, by id (missing, restore): one
+// the user renamed is still there. The page gets them from the phone (userData.appPresets).
+//
 // UNTRUSTED. A text comes from anywhere, and so, as far as this module knows, does a stored list:
 // cleanPreset keeps an id, a name, a watch, a version, a build and values of the plain kinds
 // settings take, of keys shaped like settings keys, and never a private setting (private-settings.js:
@@ -34,9 +37,10 @@
 // preset may hold, and whether its value is one that setting takes, is the page's to say (it
 // has the schema): saved-presets-look.js lookKeys and fits.
 //
-// SIZE. The page gets the presets in its data: URL (userData.presets), whose every character
-// counts against Android's 2 MiB cap (test/settings/adapter/settings-url-budget.test.js counts the
-// heaviest case: MAX_PRESETS presets filling ROOM). So there are at most MAX_PRESETS presets, and
+// SIZE. The page gets the presets in its data: URL (userData.presets, and the app's presets the
+// list lacks, userData.appPresets), whose every character counts against Android's 2 MiB cap
+// (test/settings/adapter/settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets
+// filling ROOM, beside every one of the app's presets). So there are at most MAX_PRESETS presets, and
 // between them they cost the URL ROOM characters at most: sizeOf counts what the page's script
 // really writes for a preset's values (config-ui/lib/script-literal.js inlineScriptLiteral, which
 // writes a key bare and a text in single quotes, so a '"' costs three characters and a "'" one),
@@ -297,6 +301,54 @@
     }
 
     /**
+     * @param {Array<{id: string}>} list Presets.
+     * @param {string} id An id.
+     * @returns {number} The place of the preset with that id, -1 for none.
+     */
+    function indexOfId(list, id) {
+        return list.findIndex(function (p) { return p.id === id; });
+    }
+
+    /**
+     * The app's presets a list lacks (the module's header, RESTORE): those whose id no preset of
+     * the list has, whatever its name.
+     * @param {Array<{id: string}>} list The presets.
+     * @param {Array<Object>} app The app's presets, in their order.
+     * @returns {Array<Object>} Those of app the list lacks, in their order; [] when none is missing.
+     */
+    function missing(list, app) {
+        return app.filter(function (p) { return indexOfId(list, p.id) === -1; });
+    }
+
+    /**
+     * Restore: put back each of the app's presets a list lacks (missing), in the app's order,
+     * each after the last of the app's presets before it that the list holds (at the top for the
+     * first), under a name no other preset has (freeName), while one more fits (roomFor:
+     * MAX_PRESETS and ROOM). A preset the list holds stays as it is; one that found no room stays
+     * missing (missing of the list after).
+     * @param {Array<Object>} list The presets.
+     * @param {Array<Object>} app The app's presets, in their order.
+     * @returns {{list: Array<Object>, restored: Array<Object>}} The list after (a new array), and
+     *   the presets put back.
+     */
+    function restore(list, app) {
+        var out = list.slice(), restored = [], at = 0;
+        app.forEach(function (p) {
+            var i = indexOfId(out, p.id), named;
+            if (i !== -1) {
+                at = i + 1;
+                return;
+            }
+            named = Object.assign({}, p, { name: freeName(out, p.name) });
+            if (roomFor(out, named)) { return; }
+            out.splice(at, 0, named);
+            at += 1;
+            restored.push(named);
+        });
+        return { list: out, restored: restored };
+    }
+
+    /**
      * A list of presets as every side keeps it, from whatever it was given: each one cleaned
      * (cleanPreset), one without a name named as a new one would be (nextName), at most
      * MAX_PRESETS of them, and no more than fit ROOM, in their order. An id the list already
@@ -400,6 +452,8 @@
         nextName: nextName,
         freeName: freeName,
         roomFor: roomFor,
+        missing: missing,
+        restore: restore,
         toText: toText,
         fromText: fromText
     };

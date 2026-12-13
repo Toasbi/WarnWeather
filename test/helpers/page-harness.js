@@ -348,8 +348,8 @@ function makeNode(tag) {
  *   modules that put a button in the header put it in (support.js's mug, warnings-panel.js's
  *   icon, in the group news.js builds: the header's '.news-hdr-left'); without it the page has
  *   no header and they put in nothing. `beforeBoot`: called with the page's global once its scripts
- *   ran, before it boots, for a test that stands in data a module holds (the app's presets:
- *   window.AppPresets.ENTRIES). `layout`: {at: {[selector]: [top, height]}}, where the tab body's
+ *   ran, before it boots, for a test that stands in data a module holds or adds a hook of its own
+ *   (PConf.hooks). `layout`: {at: {[selector]: [top, height]}}, where the tab body's
  *   parts sit, by the selector the page asks for them ('.pin', '[data-sec~="presets"]'), in px
  *   from the top of the scrolled content: #scroll then has a box and a scroll offset, and answers
  *   a link to a section with those parts while its markup holds them (layoutQuery); `focused` and

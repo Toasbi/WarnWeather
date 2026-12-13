@@ -40,15 +40,18 @@
 // out of the settings on Save and stores it (settings/adapter/saved-presets-store.js), and hands it
 // back as userData.presets, cleaned as it read it (saved-presets-store.js forPage: the stored list
 // is untrusted), so the page takes it as it comes. On the page the list is that setting's, or else
-// userData's, or with none stored (userData.presets null: a new install, or one that never saved
-// its list) the app's presets (settings/domain/app-presets.js startList), which are presets like
-// any other from then on, shown with no label of their own.
+// userData's: the stored list, or with none stored (a new install, or one that never saved its list)
+// the app's presets (settings/domain/app-presets.js startList), which are presets like any other from
+// then on, shown with no label of their own.
 //
 // RESTORE, in the window's header (the section's labelAction), puts back each of the app's presets
-// the list lacks by id (app-presets.js restore): one renamed is still there. It shows while one is
+// the list lacks by id (saved-presets.js restore): one renamed is still there. It shows while one is
 // missing (the when resolver presetsToRestore). Where the list has no room for one (MAX_PRESETS, or
 // ROOM), it stays missing and the window says so, naming it: Restore puts back the ones that fit,
-// in the app's order. Like every change in the window, it reaches the phone with Save.
+// in the app's order. Like every change in the window, it reaches the phone with Save. The phone
+// hands the page the app's presets the list lacks, and those it holds by id and name
+// (userData.appPresets, app-presets.js forRestore): the page puts one of those back from the copy it
+// opened with (appList).
 /* global INJECTED_USERDATA, INJECTED_SCHEMA, INJECTED_ENV */
 (function () {
     var node = typeof require !== 'undefined';
@@ -56,7 +59,6 @@
         : (typeof window !== 'undefined' && window.PConf) ? window.PConf
         : null;
     var presets = node ? require('../../settings/domain/saved-presets.js') : window.SavedPresets;
-    var appPresets = node ? require('../../settings/domain/app-presets.js') : window.AppPresets;
     var privateSettings = node ? require('../../settings/domain/private-settings.js') : window.PrivateSettings;
     var look = node ? require('./saved-presets-look.js') : window.SavedPresetsLook;
     var VC = node ? require('../../layout/domain/view-cycle.js') : window.VIEW_CYCLE;
@@ -120,11 +122,11 @@
      * for its top); the engine's ready context (ctx); the list the page opened on, worked out once
      * (initial); Your settings' look (kept); the preset an arrow, an Apply or New preset went to, with
      * the settings it left (went); whether the switcher's next words are for a screen reader (say: it
-     * moved); whether the window is open (open).
+     * moved); whether the window is open (open); the app's presets for Restore, worked out once (app).
      */
     var UI = { ctx: null, mode: '', from: '', at: -1, copyAt: -1, name: '', text: '', error: '',
         toast: { v: null, t: null }, initial: null, listening: false, kept: null, went: null, say: false,
-        open: false };
+        open: false, app: null };
 
     /** @returns {Object} The engine's functions (PConf.engine), read when needed. */
     function engine() {
@@ -186,9 +188,9 @@
 
     /**
      * The presets the page shows: the list as edited (the presets setting), else the list the
-     * page opened on: userData's (the stored list as the phone cleaned it, [] for an emptied one), or
-     * with none stored the app's presets (app-presets.js startList).
-     * @param {Object} S Settings.
+     * page opened on, userData's: the stored list as the phone cleaned it ([] for an emptied one),
+     * or with none stored the app's presets (saved-presets-store.js forPage).
+     * @param {?Object} S Settings (null: the list the page opened on).
      * @returns {Array<Object>}
      */
     function listOf(S) {
@@ -196,9 +198,32 @@
         if (S && Array.isArray(S[PRESETS_KEY])) { return S[PRESETS_KEY]; }
         if (!UI.initial) {
             stored = (pageUserData() || {}).presets;
-            UI.initial = heldList(Array.isArray(stored) ? stored : appPresets.startList());
+            UI.initial = heldList(Array.isArray(stored) ? stored : []);
         }
         return UI.initial;
+    }
+
+    /**
+     * The app's presets for Restore, in their order, worked out once (UI.app) from what the phone
+     * handed over (userData.appPresets: app-presets.js forRestore): each the list lacked as the
+     * page holds presets (heldList), and each it held, which came by its id and name alone, as the
+     * copy the page opened with, under that name: so one deleted during the visit can be restored.
+     * @returns {Array<Object>}
+     */
+    function appList() {
+        var handed, opened;
+        if (!UI.app) {
+            handed = (pageUserData() || {}).appPresets;
+            opened = listOf(null);
+            UI.app = [];
+            (Array.isArray(handed) ? handed : []).forEach(function (p) {
+                var copy;
+                if (!p) { return; }
+                copy = p.values ? heldList([p])[0] : opened.filter(function (q) { return q.id === p.id; })[0];
+                if (copy) { UI.app.push(p.values ? copy : Object.assign({}, copy, { name: p.name })); }
+            });
+        }
+        return UI.app;
     }
 
     /**
@@ -208,7 +233,7 @@
      * @returns {boolean}
      */
     function toRestore(S) {
-        return appPresets.missing(listOf(S)).length > 0;
+        return presets.missing(listOf(S), appList()).length > 0;
     }
 
     /**
@@ -455,7 +480,7 @@
     function errorHtml(code, list) {
         var text;
         if (!code) { return ''; }
-        text = code === 'restore' ? restoreError(namesOf(appPresets.missing(list))) : ERRORS[code];
+        text = code === 'restore' ? restoreError(namesOf(presets.missing(list, appList()))) : ERRORS[code];
         if (!text) { throw new Error('The presets have no words for the error ' + code); }
         return '<div class="pr-err" role="alert">' + esc(text) + '</div>';
     }
@@ -1057,15 +1082,15 @@
          * fit, with an Undo; the window names any that found no room.
          */
         presetRestore: function (arg, S) {
-            var list = listOf(S), before = S[PRESETS_KEY], r = appPresets.restore(list);
+            var list = listOf(S), before = S[PRESETS_KEY], r = presets.restore(list, appList());
             closeForms();
             UI.copyAt = -1;
             if (r.restored.length) {
                 writeList(S, r.list);
                 toast(html.andList(namesOf(r.restored)) + ' restored.', function () { S[PRESETS_KEY] = before; }, -1);
             }
-            // The window names those the list still lacks (errorHtml): r.left.
-            if (r.left.length) { UI.error = 'restore'; }
+            // Those that found no room: the window names them (errorHtml).
+            if (presets.missing(r.list, appList()).length) { UI.error = 'restore'; }
             return true;
         },
         /** The toast's Undo. */

@@ -216,6 +216,7 @@ Pebble.addEventListener('showConfiguration', function(e) {
     var graphsSeed = buildGraphsSeed();
     var values = claySettings.read();
     var nowMs = Date.now();
+    var presetsPage = presetsStore.forPage();
     var userData = {
         lastFetchSuccess: localStorage.getItem(KEY_LAST_FETCH_SUCCESS),
         lastFetchAttempt: localStorage.getItem(KEY_LAST_FETCH_ATTEMPT),
@@ -257,11 +258,13 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // Raw cached `list` response (≤1h old at last refresh); the page
         // renders the news pill from this instead of fetching the list itself.
         newsCache: newsCache.readBody() || '',
-        // The saved presets (saved-presets-store.js), [] for a list the user emptied, or null when none
-        // is stored: the Watchface tab's presets (page/settings/saved-presets-page.js) show them,
-        // or the app's presets (settings/domain/app-presets.js) for null. They come back with the
-        // Save.
-        presets: presetsStore.forPage()
+        // The saved presets (saved-presets-store.js forPage): the stored list, [] for one the user
+        // emptied, or the app's presets (settings/domain/app-presets.js) when none is stored. The
+        // Watchface tab's presets (page/settings/saved-presets-page.js) show them, and they come back
+        // with the Save. Beside them, the app's presets for All presets' Restore: whole where the list
+        // lacks one.
+        presets: presetsPage.presets,
+        appPresets: presetsPage.appPresets
     };
     // Logged, not just passed: false here silently OMITS the phone battery slot
     // item from all twelve slot dropdowns, and nothing on the page says why. This

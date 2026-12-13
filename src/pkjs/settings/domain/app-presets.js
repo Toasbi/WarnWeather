@@ -5,8 +5,8 @@
 // list) starts with them (startList), and from then on they are presets like any other: Apply,
 // Copy, rename and delete, each counting towards saved-presets.js MAX_PRESETS and ROOM. Each carries
 // its id in the list (saved-presets.js), so one renamed still counts as there. The All presets
-// window's Restore puts back each one the list lacks (restore), and shows while one is missing
-// (missing).
+// window's Restore puts back each one the list lacks (saved-presets.js restore), and shows while one
+// is missing (saved-presets.js missing): the phone hands the page those the list lacks (forRestore).
 // The page shows them with no heading or label of their own.
 //
 // ENTRIES holds them, in the order a list starts with them. Each is:
@@ -25,16 +25,15 @@
 // test/page/settings/saved-presets-look.test.js checks that the settings page keeps each of its values
 // on the watch it was saved on.
 //
-// The settings page's script carries the texts, so its data: URL pays for them on every phone, a
-// stored list or not: URL_RESERVE is what they may cost it (the module's test measures them, and
-// test/settings/adapter/settings-url-budget.test.js keeps that much of the URL for them).
+// The phone holds them, never the settings page's script: the page gets them as presets, in its
+// data: URL (settings/adapter/saved-presets-store.js forPage), where each costs what any preset
+// does (saved-presets.js sizeOf). The module's test holds them to the heavy presets
+// test/settings/adapter/settings-url-budget.test.js stands in for them.
 //
-// Pure. ES5; dual context: the settings page loads it too (window.AppPresets). Every function
-// reads api.ENTRIES when it is called, so a test can stand its own presets in; the entries are
-// read once for each list of them (all), and a new list is read anew.
+// Pure. ES5 (PKJS). Every function reads api.ENTRIES when it is called, so a test can stand its own
+// presets in; the entries are read once for each list of them (all), and a new list is read anew.
 (function () {
-    var node = typeof require !== 'undefined';
-    var presets = node ? require('./saved-presets.js') : window.SavedPresets;
+    var presets = require('./saved-presets.js');
 
     // ═════════════════════════════════════════════════════════════════════════════════════════
     // THE APP'S PRESETS: the owner's, each as { id, text } (above).
@@ -756,23 +755,11 @@
                 + '}\n' }
     ];
 
-    /** The URL characters the app's presets may cost the settings page's script, at most. */
-    var URL_RESERVE = 40000;
-
     var api;
 
-    // The presets all read, and the list of entries they were read from: the Watchface tab asks
-    // for them at every render (saved-presets-page.js, Restore's gate).
+    // The presets all read, and the list of entries they were read from: the phone reads them at
+    // every visit of the settings page (forPage).
     var read = { entries: null, presets: [] };
-
-    /**
-     * @param {Array<{id: string}>} list Presets.
-     * @param {string} id An id.
-     * @returns {number} The place of the preset with that id, -1 for none.
-     */
-    function indexOfId(list, id) {
-        return list.findIndex(function (p) { return p.id === id; });
-    }
 
     /**
      * The app's presets, in their order: each entry's text read as a text is (saved-presets.js
@@ -803,58 +790,24 @@
     }
 
     /**
-     * The app's presets a list lacks: those whose id no preset of the list has, whatever its
-     * name.
-     * @param {Array<{id: string}>} list The presets.
-     * @returns {Array<Object>} The presets (all's), in the app's order; [] when none is missing.
+     * The app's presets for the settings page's Restore (saved-presets.js restore), in their order:
+     * each a list lacks whole (saved-presets.js missing), and each it holds by its id and name
+     * alone, which the page puts back from the copy it opened with, under that name: a page's
+     * data: URL then carries a preset of the app's once, in the list or here.
+     * @param {Array<{id: string}>} list The presets the page opens with.
+     * @returns {Array<Object>} The app's presets ({id, name} for one the list holds).
      */
-    function missing(list) {
-        return all().filter(function (p) { return indexOfId(list, p.id) === -1; });
-    }
-
-    /**
-     * Restore: put back each of the app's presets a list lacks (missing), in the app's order,
-     * each after the last of the app's presets before it that the list holds (at the top for the
-     * first), under a name no other preset has (saved-presets.js freeName), while one more fits
-     * (saved-presets.js roomFor: MAX_PRESETS and ROOM). A preset the list holds stays as it is.
-     * @param {Array<Object>} list The presets.
-     * @returns {{list: Array<Object>, restored: Array<Object>, left: Array<Object>}} The list
-     *   after (a new array), the presets put back, and those that found no room (under the
-     *   app's names).
-     */
-    function restore(list) {
-        var out = list.slice(), restored = [], left = [], at = 0;
-        all().forEach(function (p) {
-            var i = indexOfId(out, p.id), named;
-            if (i !== -1) {
-                at = i + 1;
-                return;
-            }
-            named = Object.assign({}, p, { name: presets.freeName(out, p.name) });
-            if (presets.roomFor(out, named)) {
-                left.push(p);
-                return;
-            }
-            out.splice(at, 0, named);
-            at += 1;
-            restored.push(named);
-        });
-        return { list: out, restored: restored, left: left };
+    function forRestore(list) {
+        var app = all(), lacks = presets.missing(list, app);
+        return app.map(function (p) { return lacks.indexOf(p) !== -1 ? p : { id: p.id, name: p.name }; });
     }
 
     api = {
         ENTRIES: ENTRIES,
-        URL_RESERVE: URL_RESERVE,
         all: all,
         startList: startList,
-        missing: missing,
-        restore: restore
+        forRestore: forRestore
     };
 
-    if (typeof module !== 'undefined' && module.exports) {
-        module.exports = api;
-    }
-    if (typeof window !== 'undefined') {
-        window.AppPresets = api;
-    }
+    module.exports = api;
 })();

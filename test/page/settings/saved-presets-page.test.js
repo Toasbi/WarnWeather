@@ -13,7 +13,7 @@ const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
-const { TEST_APP_PRESET, standInPage } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
 
@@ -26,10 +26,12 @@ test('the page loads the presets\' files after the modules they read', () => {
   // APP_FILES holds absolute paths.
   const at = (f) => APP_FILES.findIndex((p) => p.endsWith('/' + f));
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
-    'src/pkjs/settings/domain/app-presets.js', 'src/pkjs/config-ui/lib/platform.js',
+    'src/pkjs/config-ui/lib/platform.js',
     'src/pkjs/settings/domain/migrations/precip-colors.js', 'src/pkjs/settings/domain/migrations/saved-presets.js',
     'src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/page/settings/saved-presets-page.js']
     .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
+  // The app's presets stay on the phone, which hands the page those it needs (userData).
+  assert.equal(at('src/pkjs/settings/domain/app-presets.js'), -1, 'the app\'s presets\' texts are not on the page');
   // The migrations a preset's values take, after what their bodies read (lib/color.js, PConf.color,
   // is one of the library files ahead of every app file).
   ['src/pkjs/forecast-graphs/domain/line-style.js', 'src/pkjs/forecast-graphs/domain/graph-styles.js']
@@ -44,14 +46,13 @@ test('the page loads the presets\' files after the modules they read', () => {
       f + ' before private-settings.js'));
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/status-bars/domain/plugin-values.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/settings/domain/saved-presets.js'), f + ' before saved-presets.js'));
-  assert.ok(at('src/pkjs/settings/domain/saved-presets.js') < at('src/pkjs/settings/domain/app-presets.js'));
   ['src/pkjs/settings/domain/private-settings.js', 'src/pkjs/settings/domain/saved-presets.js',
     'src/pkjs/config-ui/lib/platform.js', 'src/pkjs/status-bars/domain/status-line-catalog.js',
     'src/pkjs/alerts/domain/status-thresholds.js', 'src/pkjs/settings/domain/migrations/saved-presets.js']
     .forEach((f) => assert.ok(at(f) < at('src/pkjs/page/settings/saved-presets-look.js'),
       f + ' before saved-presets-look.js'));
   // The switcher's and the window's: the screens, their names and their pictures' frame.
-  ['src/pkjs/page/settings/saved-presets-look.js', 'src/pkjs/settings/domain/app-presets.js',
+  ['src/pkjs/page/settings/saved-presets-look.js',
     'src/pkjs/layout/domain/view-cycle.js', 'src/pkjs/layout/domain/screens.js', 'src/pkjs/page/layout/screen-frame.js',
     'src/pkjs/page/layout/screens-page.js']
     .forEach((f) => assert.ok(at(f) !== -1 && at(f) < at('src/pkjs/page/settings/saved-presets-page.js'),
@@ -73,8 +74,8 @@ const MOCKED = new WeakSet();
  * The real page, on emery unless asked, on a dev build, with the presets the phone handed over. Its
  * timers run on the test's clock, so the Undo toast's 8 s never hold the test, and the window's
  * pictures after its first rows wait for fill(); Save moves the clock past the page's own wait.
- * @param {Object} t The test. @param {Object} [opts] {cfg, userData, env, platform, apps: the
- *   app's presets the page holds (none unless given)}.
+ * @param {Object} t The test. @param {Object} [opts] {cfg, userData (presets: the stored list, null
+ *   for none), env, platform, apps: the app's presets (none unless given), beforeBoot}.
  * @returns {Object} The harness, with `html()` (#scroll's markup), `win()` (the window's) and
  *   `fill()` (the clock moved on until every picture of the window is drawn).
  */
@@ -84,14 +85,12 @@ function page(t, opts) {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     MOCKED.add(t);
   }
-  // The presets as the phone hands them over: cleaned (saved-presets-store.js forPage).
-  const userData = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
-  if (Array.isArray(userData.presets)) { userData.presets = presets.cleanList(userData.presets); }
+  // The presets as the phone hands them over (saved-presets-store.js forPage): the stored list
+  // cleaned, or with none stored the app's presets; and the app's presets for Restore.
+  const given = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
+  const userData = Object.assign({}, given, handOver(opts.apps || [], given.presets));
   const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
-    { env: Object.assign({}, PHONE, opts.env || {}), userData: userData, beforeBoot: (w) => {
-      standInPage(opts.apps || [])(w);
-      if (opts.beforeBoot) { opts.beforeBoot(w); }
-    } });
+    { env: Object.assign({}, PHONE, opts.env || {}), userData: userData, beforeBoot: opts.beforeBoot });
   const save = h.save;
   h.save = () => {
     const saved = save();
@@ -593,6 +592,23 @@ test('a renamed preset of the app\'s still counts: Restore adds nothing', async 
   assert.deepEqual(namesIn(h), ['Your settings', 'My rain'], 'Restore adds nothing');
   const blob = await h.save();
   assert.deepEqual(blob.presets.map((p) => [p.id, p.name]), [['test-rain', 'My rain']], 'its id goes with it');
+});
+
+test('one of the app\'s deleted during the visit comes back as the page opened it, under the app\'s name', async (t) => {
+  // Renamed at an earlier visit: the phone hands the app's presets the list holds by their id and
+  // name alone, and the page keeps the copy it opened with.
+  const mine = Object.assign({}, handOver([TEST_APP_PRESET], null).presets[0], { name: 'My rain' });
+  const handed = handOver([TEST_APP_PRESET], [mine]);
+  assert.deepEqual(handed.appPresets, [{ id: 'test-rain', name: 'Rain test' }], 'premise: by its id and name');
+  const h = page(t, { userData: { presets: [mine] }, apps: [TEST_APP_PRESET] });
+  openWindow(h);
+  assert.deepEqual(namesIn(h), ['Your settings', 'My rain']);
+  h.tapAction('presetDelete', 0, 'modal');
+  assert.ok(h.win().indexOf(RESTORE) !== -1, 'Restore shows once it is gone');
+  h.tapAction('presetRestore', null, 'modal');
+  assert.ok(h.win().indexOf('Rain test restored.') !== -1, 'under the app\'s name');
+  const blob = await h.save();
+  assert.deepEqual(blob.presets, [Object.assign({}, mine, { name: 'Rain test' })], 'the copy the page opened with');
 });
 
 test('Restore with no room for a preset says which, and how to make room', (t) => {

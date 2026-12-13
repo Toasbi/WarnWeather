@@ -11,7 +11,7 @@ const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalo
 const { sectionOf } = require('../../../src/pkjs/config-ui/lib/section-links.js');
 const { computeEnv } = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
-const { TEST_APP_PRESET, standInPage } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
 
 const BASALT = { platform: 'basalt', plugins: true };
 // A watch and phone every tip is for: a Pebble Time 2 whose Pebble app reads plugins.
@@ -470,7 +470,7 @@ test('3.7.0\'s tip: presets, in the owner\'s words, named as the switcher under 
   // The switcher as the page draws it, with one of the app's presets in its list: the first card
   // under the pinned watch.
   const html = bootGeneratedPage({ provider: 'dwd' }, 'basalt',
-    { beforeBoot: standInPage([TEST_APP_PRESET]), userData: { presets: null } }).scroll.innerHTML;
+    { userData: handOver([TEST_APP_PRESET], null) }).scroll.innerHTML;
   const from = html.indexOf(' data-sec="' + card.id + '"');
   assert.ok(from !== -1, 'the page draws the switcher');
   assert.ok(from > html.indexOf('class="pin') && html.indexOf(' data-sec="', html.indexOf('class="pin')) === from,

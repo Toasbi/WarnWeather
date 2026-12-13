@@ -1,12 +1,11 @@
 // test/helpers/app-presets.js
-// The app's presets in tests (src/pkjs/settings/domain/app-presets.js). The module's own list is
-// empty until the owner's texts arrive, so a test stands in TEST_APP_PRESET (or its own) for it,
-// in Node (standIn) or on the generated page (the page harness' beforeBoot: standInPage). Also
-// what the app's presets cost the settings page's URL (urlCost), which the module's test holds
-// to its URL_RESERVE and the URL budget test keeps room for, and the heaviest list of saved
-// presets (heaviestList), which the phone's storage and the URL budget test hold.
+// The app's presets in tests (src/pkjs/settings/domain/app-presets.js). A test stands in
+// TEST_APP_PRESET (or its own) for the owner's, in Node (standIn), or hands a page the presets the
+// phone would with them (handOver). Also the heaviest list of saved presets (heaviestList), which
+// the phone's storage and the URL budget test hold.
 'use strict';
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
+const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
 
 /**
  * One of the app's presets as the module holds one: an id and the text Copy gives. An emery
@@ -22,49 +21,33 @@ const TEST_APP_PRESET = Object.freeze({
 /**
  * Stand entries in for the module's list until the test ends.
  * @param {Object} t The test.
- * @param {Object} appPresets The module (require'd, or the page's window.AppPresets).
  * @param {Array<{id: string, text: string}>} entries The app's presets for the test.
  * @returns {void}
  */
-function standIn(t, appPresets, entries) {
+function standIn(t, entries) {
   const keep = appPresets.ENTRIES;
   appPresets.ENTRIES = entries;
   t.after(() => { appPresets.ENTRIES = keep; });
 }
 
 /**
- * The page harness' beforeBoot that stands entries in for the page's own list.
- * @param {Array<{id: string, text: string}>} entries The app's presets for the page.
- * @returns {function(Object): void}
- */
-function standInPage(entries) {
-  return (w) => { w.AppPresets.ENTRIES = entries; };
-}
-
-/**
- * A string as the page's script writes it, at most: terser writes it in single quotes, ASCII only
- * (config-ui/scripts/build-page.js TERSER_OPTIONS). A '"' goes as it is, a "'" escaped, and every
- * letter beyond ASCII as its escape; a control character as JSON writes it (terser's escape is never
- * longer), and every '<' and '>' escaped (terser escapes those that could end the script).
- * @param {string} s The string.
- * @returns {string} Its literal, quotes and all.
- */
-function scriptString(s) {
-  return '\'' + JSON.stringify(s).slice(1, -1).replace(/\\"/g, '"').replace(/'/g, '\\\'')
-    .replace(/</g, '\\x3c').replace(/>/g, '\\x3e')
-    .replace(/[\u0080-\uffff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) + '\'';
-}
-
-/**
- * What the app's presets cost the settings page's data: URL at most: each text and id as the
- * page's script writes a string (scriptString), URI-encoded, and the object around them.
- * test/settings/domain/app-presets.test.js holds it to what terser writes of them.
+ * What the phone hands the settings page for its presets (settings/adapter/saved-presets-store.js
+ * forPage), with entries standing in for the app's presets: the stored list, cleaned, or with none
+ * stored the app's presets (app-presets.js startList); and the app's presets for Restore
+ * (app-presets.js forRestore).
  * @param {Array<{id: string, text: string}>} entries The app's presets.
- * @returns {number} URL characters.
+ * @param {?Array<Object>} stored The stored list, null for none.
+ * @returns {{presets: Array<Object>, appPresets: Array<Object>}} userData.presets and userData.appPresets.
  */
-function urlCost(entries) {
-  return entries.reduce((n, e) => n + encodeURIComponent(scriptString(e.text)).length
-    + encodeURIComponent(scriptString(e.id)).length + encodeURIComponent('{id:,text:},').length, 0);
+function handOver(entries, stored) {
+  const keep = appPresets.ENTRIES;
+  appPresets.ENTRIES = entries;
+  try {
+    const list = Array.isArray(stored) ? presets.cleanList(stored) : appPresets.startList();
+    return { presets: list, appPresets: appPresets.forRestore(list) };
+  } finally {
+    appPresets.ENTRIES = keep;
+  }
 }
 
 /**
@@ -90,4 +73,4 @@ function heaviestList(fill) {
   return list;
 }
 
-module.exports = { TEST_APP_PRESET, standIn, standInPage, urlCost, heaviestList };
+module.exports = { TEST_APP_PRESET, standIn, handOver, heaviestList };

@@ -8,22 +8,23 @@
 // Clay message, the logs or telemetry. A stored list is read as untrusted (saved-presets.js cleanList).
 //
 // Nothing stored and an empty list are two things: with nothing stored (a new install, or one
-// whose page never saved its list) the page starts the list with the app's presets
-// (settings/domain/app-presets.js); a list the user emptied stays empty, and All presets' Restore
-// brings the app's presets back.
+// whose page never saved its list) the page's list starts with the app's presets
+// (settings/domain/app-presets.js startList); a list the user emptied stays empty, and All presets'
+// Restore brings the app's presets back: the page gets those the list lacks beside it
+// (userData.appPresets, app-presets.js forRestore).
 //
 // localStorage is the ambient PKJS global; tests inject a fake before require.
 
 var KEYS = require('../domain/storage-keys.js');
 var presets = require('../domain/saved-presets.js');
+var appPresets = require('../domain/app-presets.js');
 var PRESETS_KEY = require('../domain/private-settings.js').PRESETS_KEY;
 
 /**
- * The stored presets, for the settings page's userData.
- * @returns {?Array<Object>} The list (saved-presets.js cleanList; [] for an emptied one), or null when
- *   none is stored, or what is stored isn't a list: the page then starts with the app's presets.
+ * @returns {?Array<Object>} The stored list (saved-presets.js cleanList; [] for an emptied one), or
+ *   null when none is stored, or what is stored isn't a list.
  */
-function forPage() {
+function storedList() {
     var raw = localStorage.getItem(KEYS.SETTINGS_PRESETS_KEY);
     var list = null;
     if (!raw) { return null; }
@@ -33,6 +34,19 @@ function forPage() {
         list = null;
     }
     return Array.isArray(list) ? presets.cleanList(list) : null;
+}
+
+/**
+ * The presets for the settings page's userData: the stored list, or with none stored the app's
+ * presets (app-presets.js startList); and the app's presets for Restore (app-presets.js forRestore:
+ * those the list lacks whole).
+ * @returns {{presets: Array<Object>, appPresets: Array<Object>}} userData.presets and
+ *   userData.appPresets.
+ */
+function forPage() {
+    var list = storedList();
+    if (list === null) { list = appPresets.startList(); }
+    return { presets: list, appPresets: appPresets.forRestore(list) };
 }
 
 /**

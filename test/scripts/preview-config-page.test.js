@@ -86,7 +86,7 @@ test('the preview\'s Plugin value dialog shows the value read last for a slot on
   assert.deepEqual(preview.previewPlugins(preview.envFor('aplite')), {}, 'none on aplite');
 });
 
-test('the preview hands the page the build\'s profile, and PREVIEW_PRESETS=1 two saved presets', (t) => {
+test('the preview hands the page the build\'s profile, the app\'s presets, and PREVIEW_PRESETS=1 two saved presets', (t) => {
   const keep = { PREVIEW_BUILD_PROFILE: process.env.PREVIEW_BUILD_PROFILE, PREVIEW_PRESETS: process.env.PREVIEW_PRESETS };
   t.after(() => {
     Object.keys(keep).forEach((k) => {
@@ -100,8 +100,11 @@ test('the preview hands the page the build\'s profile, and PREVIEW_PRESETS=1 two
   process.env.PREVIEW_BUILD_PROFILE = 'dev';
   assert.equal(preview.envFor('emery').buildProfile, 'dev');
   delete process.env.PREVIEW_PRESETS;
-  assert.deepEqual(preview.previewPresets(), {}, 'no presets by default');
+  const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
+  assert.deepEqual(preview.previewPresets(), { presets: appPresets.startList(),
+    appPresets: appPresets.forRestore(appPresets.startList()) }, 'by default what a new install gets: the app\'s presets');
   process.env.PREVIEW_PRESETS = '1';
+  assert.deepEqual(preview.previewPresets().appPresets, appPresets.all(), 'with them for Restore');
   const html = preview.run({ platform: 'emery', cfg: { onboardingDone: true } });
   assert.ok(html.indexOf("presets:[{id:'',name:'Rain focus'") !== -1, 'the presets ride userData, cleaned as the phone '
     + 'hands them over');

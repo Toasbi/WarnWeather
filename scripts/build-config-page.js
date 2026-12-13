@@ -414,8 +414,7 @@ var APP_FILES = [
   // all five; how the page's script writes userData (window.ScriptLiteral,
   // config-ui/lib/script-literal.js), which reads nothing at load; the saved presets' shape
   // (window.SavedPresets), which binds PrivateSettings, PluginValues and ScriptLiteral (what a
-  // preset costs the URL) while its body runs; the app's presets (window.AppPresets, what a list
-  // starts with and Restore puts back) bind SavedPresets; the watches' facts (PConf.platform,
+  // preset costs the URL) while its body runs; the watches' facts (PConf.platform,
   // platform.js: the env of the watch a preset was saved on); the dark Chance of rain re-tune
   // (window.PrecipColors, migrations/precip-colors.js), which binds LineStyle and GraphStyles,
   // from further up, while its body runs; the migrations a preset's values take as it is applied
@@ -425,18 +424,19 @@ var APP_FILES = [
   // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
   // bars' catalog, the goals' kinds and the graphs, window.StatusLineCatalog, StatusThresholds and
   // GraphStyles, from further up); and then the presets' page, which binds SavedPresetsLook,
-  // SavedPresets, AppPresets and PrivateSettings, and the screens' VIEW_CYCLE, Screens and
+  // SavedPresets and PrivateSettings, and the screens' VIEW_CYCLE, Screens and
   // ScreenFrame from further up, while its body runs, and reads window.ScreensPage when a preset is
   // applied or drawn.
   // Without one of the presets' own files nothing throws: the blocks are unregistered and the
   // switcher never shows. Without a migration's, Apply and Import throw, or the page does as it
   // loads.
-  // test/page/settings/saved-presets-page.test.js pins all nine into the page, in this order,
+  // The app's presets (settings/domain/app-presets.js) stay on the phone, which hands the page
+  // those it needs (userData.presets and userData.appPresets).
+  // test/page/settings/saved-presets-page.test.js pins all eight into the page, in this order,
   // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
   path.join(ROOT, 'src/pkjs/config-ui/lib/script-literal.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'),
-  path.join(ROOT, 'src/pkjs/settings/domain/app-presets.js'),
   path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/migrations/precip-colors.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/migrations/saved-presets.js'),

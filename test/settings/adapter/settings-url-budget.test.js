@@ -20,7 +20,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { preferencesPlugin } = require('../../helpers/plugin-host.js');
 const { userDataOf } = require('../../helpers/settings-url.js');
-const { urlCost, heaviestList } = require('../../helpers/app-presets.js');
+const { standIn, heaviestList } = require('../../helpers/app-presets.js');
+const { heavyEntries } = require('../../helpers/heavy-look.js');
 
 const URL_CAP = 2 * 1024 * 1024;  // Chromium url::kMaxURLChars
 // Margin for what the worst case below can't foresee (longer news bodies, a host
@@ -226,15 +227,19 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     held['pluginGone:' + slotKey + ':' + v] = { since: now - DAY_MS, seen: false, hidden: false };
   }));
   store[KEYS.WARNINGS_KEY] = JSON.stringify(held);
-  // The saved presets at their heaviest (settings/domain/saved-presets.js): MAX_PRESETS of them, the
-  // app's presets among them (app-presets.js: they count towards both), which cost the URL ROOM
-  // between them (sizeOf), each id and name at its longest and each value in the characters that
-  // cost the URL the most.
+  // The saved presets at their heaviest (settings/domain/saved-presets.js): MAX_PRESETS of them, which
+  // cost the URL ROOM between them (sizeOf), each id and name at its longest and each value in the
+  // characters that cost the URL the most; and beside them, for Restore, every one of the app's
+  // presets, none of which the list holds (app-presets.js forRestore), five as heavy as users'
+  // heaviest standing in for the owner's (test/settings/domain/app-presets.test.js holds the owner's
+  // to them).
   const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
   const saved = heaviestList(costly(1));
   assert.ok(presets.usedRoom(saved) > presets.ROOM - 9 * presets.MAX_PRESETS, 'the presets fill ROOM');
   assert.deepEqual(presets.cleanList(saved).map((p) => p.id), saved.map((p) => p.id), 'the phone keeps every one, ids and all');
   store[KEYS.SETTINGS_PRESETS_KEY] = JSON.stringify(saved);
+  const appEntries = heavyEntries();
+  standIn(t, appEntries);
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);
   store[KEYS.PLUGIN_VALUE_READS] = JSON.stringify(reads);
   store[KEYS.PLUGIN_INSTANCES] = JSON.stringify(instances);
@@ -308,22 +313,16 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     'the countdowns\' values really rode along');
   assert.equal(userDataOf(url).presets.length, presets.MAX_PRESETS, 'the presets really rode along');
   assert.equal(userDataOf(url).presets[0].id, saved[0].id, 'with their ids');
-  // The page's script carries the app's presets (app-presets.js): the URL keeps room for all it may
-  // hold (URL_RESERVE), whatever it holds now.
-  const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
-  const reserve = appPresets.URL_RESERVE - urlCost(appPresets.ENTRIES);
-  assert.ok(reserve >= 0, 'the app\'s presets cost no more than URL_RESERVE');
-  // It holds the 5 the app comes with, each as heavy as users' heaviest presets (test/helpers/heavy-look.js).
-  const { heavyText } = require('../../helpers/heavy-look.js');
-  const fiveHeavy = urlCost([1, 2, 3, 4, 5].map((n) => ({ id: 'heavy-look-' + n, text: heavyText('Heavy look ' + n) })));
-  assert.ok(fiveHeavy <= appPresets.URL_RESERVE, '5 heavy presets cost ' + fiveHeavy + ' of ' + appPresets.URL_RESERVE);
+  assert.deepEqual(userDataOf(url).appPresets.map((p) => p.id + ':' + Object.keys(p.values).length),
+    appEntries.map((e) => e.id + ':' + Object.keys(presets.fromText(e.text).preset.values).length),
+    'every one of the app\'s presets really rode along, whole');
   if (process.env.URL_BUDGET_PRINT) {
-    console.log('settings URL: ' + url.length + ' + ' + reserve + ' for the app\'s presets (5 heavy ones cost '
-      + fiveHeavy + '), of ' + (URL_CAP - HEADROOM));
+    console.log('settings URL: ' + url.length + ' of ' + (URL_CAP - HEADROOM) + ', ' + (URL_CAP - HEADROOM - url.length)
+      + ' spare');
   }
-  assert.ok(url.length + reserve <= URL_CAP - HEADROOM,
-    'settings URL is ' + url.length + ' chars, and the app\'s presets may add ' + reserve + '; Android WebView refuses '
-    + 'more than ' + URL_CAP + ' (keep ' + HEADROOM + ' spare)');
+  assert.ok(url.length <= URL_CAP - HEADROOM,
+    'settings URL is ' + url.length + ' chars; Android WebView refuses more than ' + URL_CAP + ' (keep ' + HEADROOM
+    + ' spare)');
 });
 
 test('a Plugin value slot\'s values cost the page\'s URL what costOf counts, whatever they hold', () => {

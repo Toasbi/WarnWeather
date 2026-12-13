@@ -1,7 +1,8 @@
 // test/settings/domain/saved-presets.test.js
 // A preset's shape and its text (settings/domain/saved-presets.js): what every side keeps, what a text
-// reads as, and what it never lets in, whatever a text or a stored list holds. Which settings a
-// preset holds and which values fit them is the page's (test/page/settings/saved-presets-look.test.js).
+// reads as, and what it never lets in, whatever a text or a stored list holds; and Restore's rules,
+// which of the app's presets a list lacks and where they go back. Which settings a preset holds and
+// which values fit them is the page's (test/page/settings/saved-presets-look.test.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
@@ -203,4 +204,76 @@ test('a text, and a stored list, from before presets held the graphs as JSON rea
   assert.ok(text.indexOf('    "secondaryLine": "feels",') !== -1, 'the graphs read as JSON');
   assert.deepEqual(presets.fromText(text).preset, read.preset, 'and read back the same');
   assert.deepEqual(presets.cleanList([old])[0].values, { theme: 'light', graphStyles: graphs }, 'a stored list too');
+});
+
+// ── Restore: the app's presets a list lacks ───────────────────────────────
+
+/**
+ * One of the app's presets (app-presets.js), as a list keeps one.
+ * @param {string} id Its id. @param {string} name Its name. @param {Object} [values] Its values.
+ * @returns {Object}
+ */
+function appPreset(id, name, values) {
+  return { id: id, name: name, watch: 'basalt', version: '3.6.1', build: 'release', values: values || { theme: 'light' } };
+}
+
+const APP = [appPreset('a', 'Alpha'), appPreset('b', 'Bravo'), appPreset('c', 'Charlie')];
+
+test('a preset of the app\'s is missing when no preset of the list has its id, whatever the names', () => {
+  const list = APP.slice();
+  assert.deepEqual(presets.missing(list, APP), []);
+  list[1] = Object.assign({}, list[1], { name: 'My own name' });
+  assert.deepEqual(presets.missing(list, APP), [], 'a renamed one is still there');
+  assert.deepEqual(presets.missing([list[0], { id: '', name: 'Bravo', values: {} }], APP).map((p) => p.id), ['b', 'c'],
+    'a preset of the user\'s own under its name isn\'t it');
+  assert.deepEqual(presets.missing([], APP).map((p) => p.id), ['a', 'b', 'c']);
+});
+
+test('Restore puts back what a list lacks, each after the app\'s presets before it, and leaves the rest', () => {
+  const [a, b, c] = APP;
+  const own = { id: '', name: 'Mine', watch: 'emery', version: '', build: '', values: { theme: 'light' } };
+  const renamed = Object.assign({}, b, { name: 'B, renamed' });
+  let r = presets.restore([renamed, own], APP);
+  assert.deepEqual(r.list.map((p) => p.name), ['Alpha', 'B, renamed', 'Charlie', 'Mine']);
+  assert.deepEqual(r.restored.map((p) => p.id), ['a', 'c']);
+  assert.deepEqual(presets.missing(r.list, APP), [], 'none left missing');
+  assert.equal(r.list[1], renamed, 'one there stays as it is');
+  r = presets.restore([own], APP);
+  assert.deepEqual(r.list.map((p) => p.id), ['a', 'b', 'c', ''], 'all back at the top, in their order');
+  r = presets.restore([a, own, c], APP);
+  assert.deepEqual(r.list.map((p) => p.id), ['a', 'b', '', 'c'], 'after the one before it');
+  r = presets.restore([a, b, c], APP);
+  assert.deepEqual(r.restored, [], 'nothing to put back');
+  assert.deepEqual(r.list, [a, b, c]);
+  const list = [own];
+  presets.restore(list, APP);
+  assert.deepEqual(list, [own], 'the list given stays as it was');
+});
+
+test('Restore gives a preset it puts back a name no other preset has', () => {
+  const r = presets.restore([{ id: '', name: 'Alpha', watch: '', version: '', build: '', values: {} }], [APP[0]]);
+  assert.deepEqual(r.list.map((p) => [p.id, p.name]), [['a', 'Alpha 2'], ['', 'Alpha']]);
+});
+
+test('Restore puts back only what fits: up to MAX_PRESETS, within ROOM; the rest stays missing', () => {
+  const own = (n) => ({ id: '', name: 'Own ' + n, watch: '', version: '', build: '', values: {} });
+  const nine = [];
+  for (let i = 0; i < presets.MAX_PRESETS - 1; i += 1) { nine.push(own(i)); }
+  let r = presets.restore(nine, APP);
+  assert.deepEqual(r.restored.map((p) => p.id), ['a'], 'one place left: the first');
+  assert.deepEqual(presets.missing(r.list, APP).map((p) => p.name), ['Bravo', 'Charlie']);
+  assert.equal(r.list.length, presets.MAX_PRESETS);
+  r = presets.restore(r.list, APP);
+  assert.deepEqual(r.restored, [], 'a full list takes none');
+  assert.deepEqual(presets.missing(r.list, APP).map((p) => p.id), ['b', 'c']);
+  // No room left in ROOM for Bravo's big values (each value at most VALUE_MAX), but for Charlie's.
+  const heavy = { graphStyles: 'x'.repeat(presets.VALUE_MAX), statusBar4Name: 'x'.repeat(presets.VALUE_MAX),
+    statusBar5Name: 'x'.repeat(presets.VALUE_MAX) };
+  assert.ok(3 * presets.VALUE_MAX > presets.ROOM / 2);
+  const app = [APP[0], appPreset('b', 'Bravo', heavy), APP[2]];
+  const big = { id: '', name: 'Big', watch: '', version: '', build: '', values: heavy };
+  r = presets.restore([big], app);
+  assert.deepEqual(r.restored.map((p) => p.id), ['a', 'c']);
+  assert.deepEqual(presets.missing(r.list, app).map((p) => p.id), ['b']);
+  assert.ok(presets.usedRoom(r.list) <= presets.ROOM);
 });
