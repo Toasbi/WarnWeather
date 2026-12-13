@@ -1,9 +1,8 @@
 // src/pkjs/config-ui/lib/inline-script.js — ES5, PKJS only. How config-ui/index.js writes the parts
 // of the page's injected line that lib/script-literal.js inlineScriptLiteral doesn't: the schema,
 // with each string it repeats written once (inlineScriptShared), and the return target as JSON made
-// safe inside the element (inlineScriptJson). The settings page never loads this file
-// (scripts/build-config-page.js APP_FILES): it counts what a value costs with inlineScriptLiteral
-// alone.
+// safe inside the element (inlineScriptJson). The settings page never loads this file, nor
+// lib/script-literal.js (scripts/build-config-page.js APP_FILES).
 var scriptLiteral = require('../../lib/script-literal.js');
 var scriptSafe = scriptLiteral.scriptSafe;
 var leanString = scriptLiteral.leanString;

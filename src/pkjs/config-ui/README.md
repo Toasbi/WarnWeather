@@ -198,9 +198,8 @@ configUi.deriveDefaults(schema)      // { messageKey: defaultValue, … } — co
                                      // `defaultFrom` items are left out (resolved per watch)
 configUi.deriveColorKeys(schema)     // ['key', …] — all type:'color' messageKeys
 
-// Page injection (inlineScriptLiteral: src/pkjs/lib/script-literal.js, which a page that needs to
-// count what a value costs its line can load too, window.ScriptLiteral; inlineScriptShared and
-// inlineScriptJson: lib/inline-script.js, PKJS only)
+// Page injection, PKJS only (inlineScriptLiteral: src/pkjs/lib/script-literal.js; inlineScriptShared
+// and inlineScriptJson: lib/inline-script.js)
 configUi.inlineScriptLiteral(value)  // the value as a JavaScript literal: JSON.stringify's text
                                      // with bare keys and single-quoted strings ('"' costs the
                                      // page's data: URL three characters, so a schema costs
