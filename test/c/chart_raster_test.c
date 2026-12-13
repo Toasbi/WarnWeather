@@ -621,7 +621,33 @@ static void test_curved_lines(void) {
         printf("FAIL a GAP line's second run: it starts off its first vertex's corner\n");
         s_failures++;
     }
-    // Straight (curve 0): the HR line's open path, not one stroke a column.
+    // A sentinel (CHART_ABSENT: the HR line's hour without a reading, or off its scale) is no
+    // vertex: the end of a run beside it takes no corner there, as no fill runs under it. 90, 50
+    // and 70 dip to (7, 6), whose corner the run keeps (its column a row inside it, at row 5),
+    // and end on (13, 4), the stroke reaching that vertex's own row 4: a corner towards the
+    // sentinel's vertex on the zero row would bend it down to row 5.
+    static const int16_t SENTINEL_END[] = { 90, 50, 70, CHART_ABSENT };
+    draw_line(SENTINEL_END, 4, CHART_ZERO_DATA, CHART_CURVE_ON);
+    const GPoint sentinel_end[] = { GPoint(1, 2), GPoint(7, 6), GPoint(13, 4) };
+    expect_strokes("a run before a sentinel", sentinel_end, 3, CHART_CURVE_NO_END,
+                   CHART_CURVE_NO_END, 1, 13);
+    if (s_strokes < 1 || s_strokes > MAX_STROKES
+            || !same_point(s_stroke_to[s_strokes - 1], GPoint(13, 4))
+            || curve_row(sentinel_end, 3, 0, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 7) != 5) {
+        printf("FAIL a run before a sentinel: it ends off its last vertex, or its dip is sharp\n");
+        s_failures++;
+    }
+    // And a run after one starts on its first vertex, (7, 4), not on a corner bent towards it.
+    static const int16_t SENTINEL_START[] = { CHART_ABSENT, 70, 50, 90 };
+    draw_line(SENTINEL_START, 4, CHART_ZERO_DATA, CHART_CURVE_ON);
+    const GPoint sentinel_start[] = { GPoint(7, 4), GPoint(13, 6), GPoint(19, 2) };
+    expect_strokes("a run after a sentinel", sentinel_start, 3, CHART_CURVE_NO_END,
+                   CHART_CURVE_NO_END, 7, 19);
+    if (s_strokes < 1 || !same_point(s_stroke_from[0], GPoint(7, 4))) {
+        printf("FAIL a run after a sentinel: it starts off its first vertex\n");
+        s_failures++;
+    }
+    // Straight (curve 0): the open path of a line that sets no curve, not one stroke a column.
     draw_line(JOIN, 4, CHART_ZERO_JOIN, 0);
     if (s_strokes != 0 || !s_unmodelled) {
         printf("FAIL a straight line: %d strokes, %s\n", s_strokes,

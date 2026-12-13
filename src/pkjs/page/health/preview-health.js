@@ -8,6 +8,9 @@
 (function () {
     var PreviewSvg = (typeof require !== 'undefined') ? require('../settings/preview-svg.js') : window.PreviewSvg;
     var resolveInk = (typeof require !== 'undefined') ? require('../../theme/domain/resolve-ink.js') : window.ResolveInk;
+    // The heart-rate line's rounded corners, the watch's (chart_corner.h).
+    var chartCurve = (typeof require !== 'undefined')
+        ? require('../../forecast-graphs/domain/chart-curve.js') : window.ChartCurve;
     var rect = PreviewSvg.rect, txt = PreviewSvg.txt, svgFrame = PreviewSvg.svgFrame, previewInk = PreviewSvg.previewInk;
 
     // The sample: 24 hours ending at 18:00, one entry per hour (the watch's slots).
@@ -128,25 +131,36 @@
             }
         }
         // The heart-rate line on the scale: an hour outside it breaks the line and shows as
-        // a dot on the edge it left through.
+        // a dot on the edge it left through. Each run of hours on the scale is the watch's line
+        // through them (chart.c chart_render_line): a rounded corner at each hour, R of the
+        // picture's units (chart-curve.js path), and none at a run's ends, which an hour off
+        // the scale or the day's edge leaves straight (chart_corner.h THE NEIGHBOURS); straight
+        // segments previewing a watch that draws its lines straight (platform.js
+        // roundedCorners). A lone hour between two breaks is a square the line's width, as the
+        // watch marks one.
         var sc = hrScale(st.hrScale), yHi = PT + 3, yLo = PB - STRIPE - GAP;
-        var hrColor = hk.hr;
-        var path = '', dots = '', open = false;
+        var hrColor = hk.hr, hrW = 2.2;
+        var cornerSize = env && env.roundedCorners === false ? 0 : chartCurve.R;
+        var run = [], dots = '';
+        var drawRun = function () {
+            if (run.length > 1) {
+                e += '<path d="' + chartCurve.path(run, 0, run.length - 1, cornerSize) + '" fill="none" stroke="'
+                    + hrColor + '" stroke-width="' + hrW + '" stroke-linejoin="round" stroke-linecap="round"></path>';
+            } else if (run.length === 1) {
+                e += rect((run[0][0] - hrW / 2).toFixed(1), (run[0][1] - hrW / 2).toFixed(1), hrW, hrW, hrColor);
+            }
+            run = [];
+        };
         for (i = 0; i < n; i++) {
-            var cx = (PX0 + (i + 0.5) * pitch).toFixed(1);
+            var cx = +(PX0 + (i + 0.5) * pitch).toFixed(1);
             if (HR[i] > sc.hi || HR[i] < sc.lo) {
                 dots += rect((cx - 1.5).toFixed(1), ((HR[i] > sc.hi ? yHi : yLo) - 1.5).toFixed(1), 3, 3, hrColor);
-                open = false;
+                drawRun();
                 continue;
             }
-            var cy = (yLo - (HR[i] - sc.lo) / (sc.hi - sc.lo) * (yLo - yHi)).toFixed(1);
-            path += (open ? ' L' : ' M') + cx + ' ' + cy;
-            open = true;
+            run.push([cx, +(yLo - (HR[i] - sc.lo) / (sc.hi - sc.lo) * (yLo - yHi)).toFixed(1)]);
         }
-        if (path) {
-            e += '<path d="' + path.slice(1) + '" fill="none" stroke="' + hrColor + '" stroke-width="2.2"'
-                + ' stroke-linejoin="round" stroke-linecap="round"></path>';
-        }
+        drawRun();
         e += dots;
         // The frame (left and bottom) and the hour axis.
         e += '<path d="M' + PX0 + ' ' + PT + ' V' + PB + ' H' + PX1 + '" fill="none" stroke="' + furniture

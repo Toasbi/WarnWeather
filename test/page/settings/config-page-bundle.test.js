@@ -659,6 +659,12 @@ test('the graph-colour modules and the preview kit are bundled in dependency ord
     'theme-flip.js must precede theme-convert.js, which reads window.ThemeFlip at IIFE time');
   assert.ok(idx('page/settings/preview-svg.js') < idx('page/forecast-graphs/preview-rain.js'),
     'preview-svg.js must precede preview-rain.js, which reads window.PreviewSvg at IIFE time');
+  // The lines' rounded corners: the forecast's and the Health graph's pictures read
+  // window.ChartCurve at IIFE time, and only draw with it, so out of order a picture throws only
+  // once a line is drawn.
+  ['page/forecast-graphs/preview-forecast.js', 'page/health/preview-health.js'].forEach((file) =>
+    assert.ok(idx('forecast-graphs/domain/chart-curve.js') < idx(file),
+      'chart-curve.js must precede ' + file + ', which reads window.ChartCurve at IIFE time'));
   PREVIEW_BLOCK_FILES.forEach((file) => {
     assert.ok(idx('forecast-graphs/domain/line-style.js') < idx(file) &&
       idx('page/settings/preview-svg.js') < idx(file) &&

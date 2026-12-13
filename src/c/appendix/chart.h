@@ -221,8 +221,8 @@ typedef struct {
     uint8_t        curve;             // CHART_CURVE_* (chart_corner.h): a SOLID line with
                                       // rounded corners instead of straight segments, and
                                       // which samples past its ends give its end vertices
-                                      // theirs. The forecast's lines set it; the HR line
-                                      // draws straight (0).
+                                      // theirs. Every line sets it: the forecast's and the
+                                      // Health graph's HR line.
 #endif
 } ChartLineLayer;
 

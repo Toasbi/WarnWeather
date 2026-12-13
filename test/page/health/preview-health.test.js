@@ -1,9 +1,11 @@
 // test/page/health/preview-health.test.js — the health-graph preview (page/health/preview-health.js): drawn the
 // way health_graph_layer.c draws the real graph, the step bars standing on the axis over last
-// night's sleep stripe.
+// night's sleep stripe, and the heart-rate line in the watch's runs with its rounded corners.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const health = require('../../../src/pkjs/page/health/preview-health.js');
+const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const { commands, lineVertices } = require('../../helpers/line-path.js');
 
 const AXIS_Y = 94;   // the plot's bottom: the frame's bottom edge (preview-health.js PB)
 
@@ -83,4 +85,65 @@ test('on the dark colour theme each bar stands in a ring of the background, and 
     own.forEach((b) => assert.ok(!all.some((r) => near(r.x, b.x - 0.8) && near(r.w, b.w + 1.6)),
       what + ': no ring round the bar at ' + b.x));
   });
+});
+
+// The heart-rate line (health_graph_layer.c's LINE layer): each run of hours on the scale as the
+// watch draws it, rounded corners where the watch rounds every line's (chart-curve.js path).
+
+/**
+ * The heart-rate line's runs: the line-width paths, in drawing order.
+ * @param {string} svg The preview.
+ * @returns {string[]} Each run's path data.
+ */
+function hrRuns(svg) {
+  return [...svg.matchAll(/<path d="([^"]+)" fill="none" stroke="#[0-9A-F]{6}" stroke-width="2\.2"/g)].map((m) => m[1]);
+}
+
+/**
+ * An hour's column in the picture (the plot from x 20 to 180, 24 hours).
+ * @param {number} i The hour.
+ * @returns {number}
+ */
+const hourX = (i) => +(20 + (i + 0.5) * 160 / 24).toFixed(1);
+
+test('the heart-rate line turns the watch\'s corners, and runs straight previewing a watch that draws its lines straight', () => {
+  const round = hrRuns(health.healthPreview({}, { color: true }));
+  const straight = hrRuns(health.healthPreview({}, { color: true, roundedCorners: false }));
+  assert.equal(round.length, 1, 'premise: the sample day on the default scale is one run (and a lone hour)');
+  assert.equal(straight.length, 1);
+  assert.match(round[0], / Q/, 'a corner at its hours');
+  assert.doesNotMatch(straight[0], / Q/, 'straight segments');
+  assert.deepEqual(lineVertices(round[0]), lineVertices(straight[0]), 'through the same hours');
+  assert.equal(lineVertices(round[0]).length, 22, 'every hour of the run');
+  // The watches with a heart-rate sensor, the Pebble 2 and the Pebble Time 2, round their lines'
+  // corners (platform.js roundedCorners, as wscript builds them); Pebble Time draws them straight.
+  ['diorite', 'emery'].forEach((p) =>
+    assert.match(hrRuns(health.healthPreview({}, platform.computeEnv({ platform: p })))[0], / Q/, p));
+  assert.doesNotMatch(hrRuns(health.healthPreview({}, platform.computeEnv({ platform: 'basalt' })))[0], / Q/,
+    'basalt');
+});
+
+test('a run of hours ends straight beside an hour off the scale, and a lone hour is a square the line\'s width', () => {
+  // On 50 to 150 the sample's 49, 47 and 48 bpm (hours 5, 6 and 8) fall under the scale and its
+  // 162 (hour 22) over it: runs over hours 0 to 4 and 9 to 21, and hours 7 and 23 alone.
+  const svg = health.healthPreview({ hrScale: '50-150' }, { color: true });
+  const runs = hrRuns(svg);
+  assert.equal(runs.length, 2);
+  [[0, 4], [9, 21]].forEach(([from, to], r) => {
+    const cmds = commands(runs[r]);
+    assert.equal(lineVertices(runs[r]).length, to - from + 1, 'run ' + r + ': its hours');
+    // chart_corner.h THE NEIGHBOURS: an hour off the scale is no vertex, so the run's end beside
+    // it takes no corner: the path starts on its first hour and comes straight into its last.
+    assert.equal(cmds[0].op, 'M');
+    assert.equal(cmds[0].pts[0][0], hourX(from), 'run ' + r + ' starts on its first hour');
+    assert.equal(cmds[1].op, 'L', 'run ' + r + ': no corner at its first hour');
+    const last = cmds[cmds.length - 1];
+    assert.equal(last.op, 'L', 'run ' + r + ': no corner at its last hour');
+    assert.equal(last.pts[0][0], hourX(to), 'run ' + r + ' ends on its last hour');
+    assert.ok(cmds.some((c) => c.op === 'Q'), 'run ' + r + ': corners at its other hours');
+  });
+  // chart.c's run == 1 arm: a lone reading between two breaks is a small square, the line's width.
+  const squares = rects(svg, '#FF0000').filter((s) => s.w === 2.2);
+  assert.deepEqual(squares.map((s) => +(s.x + 1.1).toFixed(1)), [hourX(7), hourX(23)]);
+  assert.equal(rects(svg, '#FF0000').filter((s) => s.w === 3).length, 4, 'and a dot at each hour off the scale');
 });

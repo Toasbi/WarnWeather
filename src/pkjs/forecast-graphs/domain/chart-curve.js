@@ -1,8 +1,9 @@
-// src/pkjs/forecast-graphs/domain/chart-curve.js — ES5. The forecast lines' rounded corners: the
-// settings page's mirror of the watch's src/c/appendix/chart_corner.h (its comment states the
-// rules: THE CORNERS, INSIDE THE POINT, THE NEIGHBOURS, THE NUMBERS). Straight pieces from vertex to
-// vertex, and at each vertex a quadratic Bezier with the vertex as its control point, its arms R px
-// back along the piece before and on along the piece after, or half the shorter piece.
+// src/pkjs/forecast-graphs/domain/chart-curve.js — ES5. Every line's rounded corners, the
+// forecast's and the Health graph's heart rate (page/health/preview-health.js): the settings page's
+// mirror of the watch's src/c/appendix/chart_corner.h (its comment states the rules: THE CORNERS,
+// INSIDE THE POINT, THE NEIGHBOURS, THE NUMBERS). Straight pieces from vertex to vertex, and at each
+// vertex a quadratic Bezier with the vertex as its control point, its arms R px back along the piece
+// before and on along the piece after, or half the shorter piece.
 //
 // isqrt, len16 and cornerYq are the header's chart_corner_isqrt, chart_corner_len16 and
 // chart_corner_yq in the watch's own integer arithmetic, and rowAt is chart.c's

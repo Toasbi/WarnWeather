@@ -443,7 +443,10 @@ static void health_graph_update_proc(Layer *layer, GContext *ctx) {
         // overlaying it. Full top-view's graph band is shorter, so it uses a tighter
         // gap to avoid squashing the line.
         .inset_top    = hr_inset_top,
-        .inset_bottom = hr_inset_bottom } };
+        .inset_bottom = hr_inset_bottom
+        // Rounded corners where the watch rounds every line's (chart_corner.h; nothing on
+        // basalt): an hour without a reading leaves the run's end beside it straight.
+        CHART_LINE_CURVE(CHART_CURVE_ON) } };
     chart_layer(&cr, l);
 
     // Off-scale hours: dots on the edge the line left through, over the line itself.

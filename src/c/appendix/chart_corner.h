@@ -1,10 +1,10 @@
 #pragma once
-// The forecast lines' rounded corners (WW_LINE_CURVE: Pebble 2, Pebble 2 Duo and Pebble Time 2;
-// wscript) — pure, SDK-free, so the host suite pins them (test/c/chart_corner_test.c; the
-// chart_runs.h / chart_flip.h pattern), and the settings page's pictures draw the same corners
-// (src/pkjs/forecast-graphs/domain/chart-curve.js, held to this header by
-// scripts/check-chart-corner-lockstep.js over test/c/chart_corner_dump.c). chart.c draws every
-// curved line, the area under it and that area's night re-shade with them, column by column
+// Every line's rounded corners, the forecast's and the Health graph's heart rate (WW_LINE_CURVE:
+// Pebble 2, Pebble 2 Duo and Pebble Time 2; wscript) — pure, SDK-free, so the host suite pins them
+// (test/c/chart_corner_test.c; the chart_runs.h / chart_flip.h pattern), and the settings page's
+// pictures draw the same corners (src/pkjs/forecast-graphs/domain/chart-curve.js, held to this
+// header by scripts/check-chart-corner-lockstep.js over test/c/chart_corner_dump.c). chart.c draws
+// every curved line, the area under it and that area's night re-shade with them, column by column
 // (chart_curve_y_for_x), so a line rides the very rows its fill fills.
 //
 // THE CORNERS. One rule for every line: straight pieces from vertex to vertex, and at each vertex a
@@ -26,7 +26,9 @@
 // THE NEIGHBOURS. Every vertex of a layer takes its corner from the vertices beside it, as the
 // area under a line reads its samples: a JOIN line's zero, and a floating line's missing reading
 // on the zero row too, so a line rides the fill under it to its last reading. A run's breaks only
-// stop the stroke (chart_runs.h). A layer's first and last vertices take none, but where a layer
+// stop the stroke (chart_runs.h). A sentinel (CHART_ABSENT: the HR line's hour without a reading,
+// or off its scale) is no vertex, and has no fill under it: the end of a run beside one takes no
+// corner there. A layer's first and last vertices take none, but where a layer
 // is drawn in two parts (emery: a days graph's past and present temperature, forecast_layer.c)
 // each takes its end's corner from the sample past it (CHART_CURVE_BEFORE / CHART_CURVE_AFTER), so
 // the two parts meet on one corner.
