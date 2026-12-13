@@ -94,22 +94,27 @@ function heaviestList() {
     }
     return list;
   };
-  const fits = (list) => presets.packedSize(list) <= presets.ROOM;
+  const sizes = new Map();
+  const sizeOf = (length, last) => {
+    const key = length + '/' + last;
+    if (!sizes.has(key)) { sizes.set(key, presets.packedSize(make(length, last))); }
+    return sizes.get(key);
+  };
+  // The longest n up to max whose list fits ROOM (sizeAt(n) <= ROOM). Random wide characters, which
+  // no packer shortens, pack at a rate of their own, so the list's size grows with n in a line near
+  // enough to put n where the line through two packs meets ROOM; a pack on either side of it says
+  // it is the edge, and a step makes up for a line a little off.
+  const longest = (sizeAt, max) => {
+    const rate = (sizeAt(64) - sizeAt(0)) / 64;
+    let n = Math.max(0, Math.min(max, Math.floor((presets.ROOM - sizeAt(0)) / rate)));
+    while (n > 0 && sizeAt(n) > presets.ROOM) { n -= 1; }
+    while (n < max && sizeAt(n + 1) <= presets.ROOM) { n += 1; }
+    return n;
+  };
   // The longest value each fits with (fit), then the last one's longer still: each within
   // VALUE_MAX, which a longer one would be left out for (cleanValues).
-  let fit = 0;
-  let over = presets.VALUE_MAX + 1;
-  while (over - fit > 1) {
-    const mid = Math.floor((fit + over) / 2);
-    if (fits(make(mid, 0))) { fit = mid; } else { over = mid; }
-  }
-  let more = 0;
-  over = 64 * presets.MAX_PRESETS;
-  while (over - more > 1) {
-    const mid = Math.floor((more + over) / 2);
-    if (fits(make(fit, mid))) { more = mid; } else { over = mid; }
-  }
-  return make(fit, more);
+  const fit = longest((n) => sizeOf(n, 0), presets.VALUE_MAX);
+  return make(fit, longest((n) => sizeOf(fit, n), presets.VALUE_MAX - fit));
 }
 
 /**
