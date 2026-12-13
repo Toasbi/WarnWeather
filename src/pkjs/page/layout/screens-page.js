@@ -2077,15 +2077,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The days of a screen's forecast graph, as Daily summary's Days names them: '3' or '5' for a
-     * graph of 3 or 5 days (its shown length: lengthNow), else null (24 hours, or no forecast graph).
+     * graph of 3 or 5 days (its shown length: lengthNow; forecast-span-hours.js daysOfLength), else
+     * null (24 hours, or no forecast graph).
      * @param {Object} S Settings.
      * @param {Array<Object>} list The screen.
      * @returns {?string}
      */
     function graphDays(S, list) {
         var fc = list[M.idxOf(list, 'fc')];
-        var len = fc ? lengthNow(S, fc) : '';
-        return len === '72' ? '3' : len === '120' ? '5' : null;
+        return (fc && spanHours.daysOfLength(lengthNow(S, fc))) || null;
     }
 
     /**
@@ -3329,11 +3329,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         CSS: CSS,
         APLITE_LAYOUTS: APLITE_LAYOUTS,
         TOO_TALL: TOO_TALL,
-        NOTHING_YET: NOTHING_YET,
         NO_ROOM_FOR_CLOCK: NO_ROOM_FOR_CLOCK,
-        NO_GRAPH_ROOM: NO_GRAPH_ROOM,
         TEMPLATE_NOTE: TEMPLATE_NOTE,
-        LENGTH_CAP: LENGTH_CAP,
         LENGTH_DESC: LENGTH_DESC,
         lengthNow: lengthNow,
         REORDER_HINT: REORDER_HINT,
@@ -3363,15 +3360,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         radarSourcePicked: radarSourcePicked,
         barRenamed: barRenamed,
         barsCard: barsCard,
-        barDialogPicture: barDialogPicture,
-        dailyDialogPicture: dailyDialogPicture,
         dailyDaysOptions: dailyDaysOptions,
         dailyPicked: dailyPicked,
         keepDailyBold: keepDailyBold,
         DAILY_SHEET: DAILY_SHEET,
-        DAILY_ED: DAILY_ED,
         GRAPH_SHEET: GRAPH_SHEET,
-        GRAPH_ED: GRAPH_ED,
         graphSheetSettings: graphSheetSettings,
         graphPicked: graphPicked,
         DAILY_FOR_CAL: DAILY_FOR_CAL,

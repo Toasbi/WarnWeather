@@ -22,6 +22,7 @@ const WF = require('../../../src/pkjs/page/settings/wizard/wizard-forecast.js');
 const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const { APP_PRESET_SCREENS } = require('../../helpers/app-preset-screens.js');
 
@@ -55,15 +56,6 @@ function applied(preset, env) {
 }
 
 /**
- * A forecast graph's length group, as Add a screen groups its cards: hours, 3 days or 5 days.
- * @param {string} len A Forecast length (view-cycle.js GRAPH_LENGTHS).
- * @returns {string}
- */
-function lengthGroup(len) {
-  return len === '72' ? '3 days' : len === '120' ? '5 days' : 'hours';
-}
-
-/**
  * A screen as Add a screen's cards tell one from another (screen-presets.js THE APP'S PRESETS'
  * SCREENS): each row in its order, a calendar with its rows, a graph with its size and the forecast
  * graph's length group, Daily summary with its days, Weather icons, Weekdays, Bold values and Stack
@@ -77,7 +69,8 @@ function shapeOf(list, len) {
   return list.map((b) => {
     if (VC.extraBar(b.k)) { return 'bar'; }
     if (b.k === 'cal') { return 'cal ' + b.rows; }
-    if (b.k === 'fc') { return 'fc ' + b.size + ' ' + lengthGroup(len); }
+    // The length's group, as Add a screen groups its cards: hours, 3 days or 5 days.
+    if (b.k === 'fc') { return ['fc', b.size, spanHours.daysOfLength(len) || 'hours'].join(' '); }
     if (b.k === 'radar' || b.k === 'health') { return b.k + ' ' + b.size; }
     if (b.k === 'daily') { return ['daily', b.days, 'icons ' + b.icons, 'wd ' + b.wd, 'bold ' + b.bold, 'stack ' + b.stack].join(' '); }
     return b.k;

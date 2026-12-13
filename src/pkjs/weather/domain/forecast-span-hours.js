@@ -139,6 +139,16 @@
     }
 
     /**
+     * The days a Forecast length draws, as Daily summary's Days names them: '3' or '5' for a days
+     * graph's 72 or 120 hours (DAYS_CHOICES), '' for an hourly length.
+     * @param {?(string|number)} len A Forecast length (graph-styles.js LENGTHS), or none.
+     * @returns {string} '3' | '5' | ''
+     */
+    function daysOfLength(len) {
+        return DAYS_CHOICES.indexOf(String(len)) === -1 ? '' : String(parseInt(len, 10) / 24);
+    }
+
+    /**
      * The settings a graph draws its high and low by: a days graph (storedDays) has no axis strip,
      * so a stored On axis reads as On graph there (ADR 0014), as the phone packs it
      * (graph-style-wire.js packRecord) and the watch reads it (forecast_layer.c forecast_axis_opts);
@@ -319,6 +329,7 @@
         DAY_HOURS: DAY_HOURS,
         storedHours: storedHours,
         storedDays: storedDays,
+        daysOfLength: daysOfLength,
         axisDrawn: axisDrawn,
         option: option,
         wholeHours: wholeHours,
