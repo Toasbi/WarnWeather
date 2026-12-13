@@ -3,7 +3,9 @@
 // src/c/appendix/chart_corner.h). scripts/check-chart-corner-lockstep.js holds the path to the rows
 // the watch's walk draws over every pitch (test/c/chart_corner_dump.c); these hold it to the rows
 // test/c/chart_raster_test.c pins, and pin its own shape: a straight piece to each corner and a
-// quadratic through it, its ends on a corner where the next part meets it. And they hold the
+// quadratic through it, its ends on a corner where the next part meets it. They pin how a line's
+// runs are drawn (linePaths: lineRuns itself is held to the watch's run kernel by
+// test/page/settings/config-blocks.test.js) and the corners' gate (cornerSize). And they hold the
 // watches that draw the corners to wscript's.
 'use strict';
 const test = require('node:test');
@@ -127,6 +129,45 @@ test('a run that starts or ends on a vertex with neighbours does so on its corne
   assert.equal(inner.map((c) => c.op).join(''), 'MQLQLQLQ');
   assert.equal(inner[0].pts[0][0], 7);
   assert.equal(inner[inner.length - 1].pts[1][0], 28);
+});
+
+test('linePaths: a path per run through its own vertices, beside a missing reading no corner', () => {
+  // A floating line (pressure, feels-like, dew point: the watch's GAP lines) with a missing hour at
+  // slot 2: two runs, each through its own vertices alone (chart_runs.h chart_sample_missing). The
+  // first ends on its last vertex and the second starts on its first, where corners towards the
+  // missing hour's point would bend them.
+  const pts = vertices([4, 2, 10, 3, 5, 8], 6);
+  const absent = [false, false, true, false, false, false];
+  const parts = curve.linePaths(pts, absent, false, 3);
+  assert.deepEqual(parts, [{ d: curve.path(pts.slice(0, 2)) }, { d: curve.path(pts.slice(3)) }]);
+  assert.equal(parts[0].d, 'M0,4 L6,2', 'the first run: straight to its last vertex');
+  assert.deepEqual(commands(parts[1].d)[0].pts[0], [18, 3], 'the second: from its first vertex');
+  assert.notEqual(curve.path(pts, 0, 1), parts[0].d, 'premise: the missing hour\'s point would bend it');
+  // A joining line's zero is a reading of zero, on the zero row (10 here): a run's end takes its
+  // corner from the zero past it, as the fill under the line does, and ends on that corner, inside
+  // the zero row.
+  const join = vertices([4, 10, 10, 3], 6);
+  const runs = curve.linePaths(join, [false, true, true, false], true, 3);
+  assert.deepEqual(runs, [{ d: curve.path(join, 0, 1) }, { d: curve.path(join, 2, 3) }]);
+  const end = commands(runs[0].d).pop();
+  assert.equal(end.op, 'Q', 'the first run ends on its zero\'s corner');
+  assert.ok(end.pts[1][0] === 6 && end.pts[1][1] < 10, 'at the zero\'s column, inside the zero row: ' + end.pts[1]);
+  // A lone reading: its point, which the picture marks with a square.
+  assert.deepEqual(curve.linePaths(pts, [true, false, true, false, false, true], false, 3),
+    [{ lone: [6, 2] }, { d: curve.path(pts.slice(3, 5)) }]);
+  // No corners: straight segments.
+  assert.deepEqual(curve.linePaths(join, [false, true, true, false], true, 0),
+    [{ d: 'M0,4 L6,10' }, { d: 'M12,10 L18,3' }]);
+});
+
+test('cornerSize: R watch px in the picture\'s units, none previewing a watch that draws its lines straight', () => {
+  assert.equal(curve.cornerSize({ roundedCorners: true }), 3);
+  assert.equal(curve.cornerSize({ roundedCorners: true }, 1.5), 4.5, 'a watch px of 1.5 units');
+  assert.equal(curve.cornerSize(null, 2), 6, 'no env: the corners, as for an unknown watch');
+  assert.equal(curve.cornerSize({}, 2), 6, 'only an explicit false straightens');
+  assert.equal(curve.cornerSize({ roundedCorners: false }, 2), 0);
+  assert.equal(curve.cornerSize(platform.computeEnv({ platform: 'basalt' }), 2), 0, 'Pebble Time');
+  assert.equal(curve.cornerSize(platform.computeEnv({ platform: 'diorite' }), 2), 6, 'Pebble 2');
 });
 
 test('the Pebble 2s and the Pebble Time 2 round their lines\' corners; Pebble Time and the Classic draw them straight, as wscript builds them', () => {

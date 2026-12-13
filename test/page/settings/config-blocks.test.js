@@ -591,9 +591,10 @@ test('a metric line\'s corners never swing past the zero row it comes down to', 
 });
 
 // The polyline's runs: the watch's kernel (chart_runs.h chart_next_run) and the
-// preview's (lineRuns) are both held to the C test's LINE_RUN_VECTORS, parsed here
-// (the CITY_VECTORS pattern), so the two renderers cannot drift.
+// previews' (chart-curve.js lineRuns) are both held to the C test's LINE_RUN_VECTORS, parsed
+// here (the CITY_VECTORS pattern), so the two renderers cannot drift.
 test('lineRuns matches the watch\'s run kernel, vector for vector', () => {
+  const { lineRuns } = require('../../../src/pkjs/forecast-graphs/domain/chart-curve.js');
   const src = require('node:fs').readFileSync(
     require('node:path').join(__dirname, '..', '..', 'c', 'chart_absent_test.c'), 'utf8');
   const table = /LINE_RUN_VECTORS\[\] = \{([\s\S]*?)\n\};/.exec(src);
@@ -608,9 +609,9 @@ test('lineRuns matches the watch\'s run kernel, vector for vector', () => {
   rows.forEach(([vals, zero, runs]) => {
     const absent = vals.split(' ').map((v) => zero !== 'CHART_ZERO_DATA' && Number(v) <= 0);
     const want = runs ? runs.split(' ').map((p) => p.split('+').map(Number)) : [];
-    assert.deepEqual(FC.lineRuns(absent, zero === 'CHART_ZERO_JOIN'), want, '"' + vals + '" ' + zero);
+    assert.deepEqual(lineRuns(absent, zero === 'CHART_ZERO_JOIN'), want, '"' + vals + '" ' + zero);
   });
-  assert.deepEqual(FC.lineRuns([], true), []);
+  assert.deepEqual(lineRuns([], true), []);
 });
 
 test('Visible values: Alert — a stretch over the warn level rises off the warn row and comes back down', () => {

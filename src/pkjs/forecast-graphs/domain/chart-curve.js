@@ -1,14 +1,16 @@
-// src/pkjs/forecast-graphs/domain/chart-curve.js — ES5. Every line's rounded corners, the
+// src/pkjs/forecast-graphs/domain/chart-curve.js — ES5. Every line's runs and rounded corners, the
 // forecast's and the Health graph's heart rate (page/health/preview-health.js), as the watch draws
-// them (src/c/appendix/chart_corner.h; its comment states the rules: THE CORNERS, INSIDE THE POINT,
-// THE NEIGHBOURS). Straight pieces from vertex to vertex, and at each vertex a quadratic Bezier with
-// the vertex as its control point, its arms R px back along the piece before and on along the piece
-// after, or half the shorter piece. path draws them in the preview's own units, without rounding: a
-// straight piece to each corner and an SVG quadratic through it (Q, the vertex its control point),
-// so a picture of the watch turns where the watch turns. scripts/check-chart-corner-lockstep.js
-// holds it to the rows the watch draws (test/c/chart_corner_dump.c), within the watch's rounding.
-// Pebble Time and the Classic draw straight lines (no WW_LINE_CURVE: platform.js
-// NO_ROUNDED_CORNER_PLATFORMS), and their pictures draw this file's straight path.
+// them (src/c/appendix/chart_runs.h, and chart_corner.h, whose comment states the rules: THE
+// CORNERS, INSIDE THE POINT, THE NEIGHBOURS). Straight pieces from vertex to vertex, and at each
+// vertex a quadratic Bezier with the vertex as its control point, its arms R px back along the piece
+// before and on along the piece after, or half the shorter piece. path draws them in the preview's
+// own units, without rounding: a straight piece to each corner and an SVG quadratic through it (Q,
+// the vertex its control point), so a picture of the watch turns where the watch turns.
+// scripts/check-chart-corner-lockstep.js holds it to the rows the watch draws
+// (test/c/chart_corner_dump.c), within the watch's rounding. Pebble Time and the Classic draw
+// straight lines (no WW_LINE_CURVE: platform.js NO_ROUNDED_CORNER_PLATFORMS), and their pictures
+// draw this file's straight path (cornerSize 0). linePaths cuts a line into the runs the watch
+// strokes (lineRuns) and draws each.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script> in
 // the settings-page webview (window.ChartCurve), which has no require(). A leaf: it reads nothing.
@@ -99,9 +101,75 @@
         return d;
     }
 
+    /**
+     * The runs one line's polyline draws: chart_runs.h chart_next_run, both held to
+     * test/c/chart_absent_test.c's LINE_RUN_VECTORS (parsed by
+     * test/page/settings/config-blocks.test.js). A segment between two samples draws when both are
+     * readings, or on a joining line when one is: the line comes down to a zero next to a reading.
+     * Two zeros in a row never draw. A run of one is a lone reading no segment reaches
+     * (chart_render_line's small square).
+     * @param {Array.<boolean>} absent Per sample: draws nothing on its own (byte 0, or an hour
+     *     without a reading).
+     * @param {boolean} join A zero next to a reading is a vertex (CHART_ZERO_JOIN).
+     * @returns {Array.<Array.<number>>} [start, length] per run, left to right.
+     */
+    function lineRuns(absent, join) {
+        var n = absent.length, runs = [], i = 0, start;
+        function drawn(k) {
+            return join ? !(absent[k] && absent[k + 1]) : !(absent[k] || absent[k + 1]);
+        }
+        while (i < n) {
+            while (i < n && absent[i] && !(i + 1 < n && drawn(i))) { i += 1; }
+            if (i >= n) { break; }
+            start = i;
+            while (i + 1 < n && drawn(i)) { i += 1; }
+            runs.push([start, i + 1 - start]);
+            i += 1;
+        }
+        return runs;
+    }
+
+    /**
+     * The corners' size in a picture: R watch px, or none previewing a watch that draws its lines
+     * straight (env.roundedCorners false, the WW_LINE_CURVE mirror: platform.js). Only an explicit
+     * false straightens, as for the line styles.
+     * @param {?Object} env Config-UI environment facts.
+     * @param {number} [unit] A watch pixel in the picture's units (1).
+     * @returns {number} The size path takes.
+     */
+    function cornerSize(env, unit) {
+        return env && env.roundedCorners === false ? 0 : R * (unit || 1);
+    }
+
+    /**
+     * A line as the watch's solid line strokes it (chart.c chart_render_line): a path per run of
+     * lineRuns through its vertices, and a lone reading's point, which the picture marks with a
+     * square the line's width. A joining line's run reads the zero past each of its ends for that
+     * end's corner, as the fill under the line does; past any other line's run lies a missing
+     * reading (chart_runs.h chart_sample_missing), no vertex, and that end takes no corner
+     * (chart_corner.h THE NEIGHBOURS).
+     * @param {Array.<?Array.<number>>} pts [x, y] per sample, left to right: a joining line's zero
+     *     on the zero row; a missing reading's is never read.
+     * @param {Array.<boolean>} absent Per sample: draws nothing on its own.
+     * @param {boolean} join A zero next to a reading is a vertex (CHART_ZERO_JOIN).
+     * @param {number} size The corners' size (cornerSize).
+     * @returns {Array.<{d: (string|undefined), lone: (Array.<number>|undefined)}>} Per run, left to
+     *     right: its path data `d`, or the `lone` reading's [x, y].
+     */
+    function linePaths(pts, absent, join, size) {
+        return lineRuns(absent, join).map(function (run) {
+            var a = run[0], b = a + run[1] - 1;
+            if (b === a) { return { lone: pts[a] }; }
+            return { d: join ? path(pts, a, b, size) : path(pts.slice(a, b + 1), 0, b - a, size) };
+        });
+    }
+
     var api = {
         R: R,
-        path: path
+        path: path,
+        lineRuns: lineRuns,
+        cornerSize: cornerSize,
+        linePaths: linePaths
     };
 
     // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/temp-grid.js.
