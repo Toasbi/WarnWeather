@@ -18,13 +18,15 @@ var inlineScriptShared = scriptLiteral.inlineScriptShared;
  * placeholder there, and it is a few characters either way.
  *
  * @param {string} pageStr The built page, with its marker.
- * @param {{schema: *, cfg: *, env: *, userData: *, returnTo: string}} parts What each
- *   variable holds.
+ * @param {{schema: *, cfg: *, env: *, userData: *, returnTo: string, schemaText: (string|undefined)}} parts
+ *   What each variable holds. schemaText, where given, is the schema as inlineScriptShared wrote
+ *   it before (createConfig keeps it), so it is not written again.
  * @returns {string} The page.
  */
 function injectPage(pageStr, parts) {
+  var schemaText = typeof parts.schemaText === 'string' ? parts.schemaText : inlineScriptShared(parts.schema);
   var snippet =
-    'INJECTED_SCHEMA='   + inlineScriptShared(parts.schema)    + ';' +
+    'INJECTED_SCHEMA='   + schemaText                          + ';' +
     'INJECTED_CFG='      + inlineScriptLiteral(parts.cfg)      + ';' +
     'INJECTED_ENV='      + inlineScriptLiteral(parts.env)      + ';' +
     'INJECTED_USERDATA=' + inlineScriptLiteral(parts.userData) + ';' +
@@ -39,6 +41,9 @@ function createConfig(cfg) {
   var storeKey  = options.storageKey || 'clay-settings';  // Clay's key by default (drop-in)
   var emulatorConfigUrl = options.emulatorConfigUrl || null;  // hosted helper for emulator testing
   var colorKeys = defaults.deriveColorKeys(schema);     // schema items with type 'color'
+  // The schema as the page's injected line writes it (inlineScriptShared): this instance's schema
+  // is one object for good, so it is written at the first open only (it takes some 13 ms).
+  var schemaText = null;
   function isColorKey(k) { return colorKeys.indexOf(k) >= 0; }
 
   var instance = { meta: { userData: {} } };  // meta.userData: Clay-compatible
@@ -67,7 +72,8 @@ function createConfig(cfg) {
     var valuesHex = Object.assign({}, opts.values), i, ck;
     for (i = 0; i < colorKeys.length; i += 1) { ck = colorKeys[i];
       if (typeof valuesHex[ck] === 'number') { valuesHex[ck] = color.intToHex(valuesHex[ck]); } }
-    return injectPage(pageStr, { schema: schema, cfg: valuesHex, env: opts.env || null,
+    if (schemaText === null) { schemaText = inlineScriptShared(schema); }
+    return injectPage(pageStr, { schema: schema, schemaText: schemaText, cfg: valuesHex, env: opts.env || null,
       userData: opts.userData || null, returnTo: opts.returnTo || 'pebblejs://close#' });
   }
 

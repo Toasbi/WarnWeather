@@ -166,12 +166,15 @@ var CSS_TIGHT = '{};:,';
  * @returns {string} The same style sheet without those comments, blanks and semicolons.
  */
 function compactCss(css) {
-  var out = '';
+  // The output in pieces, joined once at the end, and its last character ('' while there is
+  // none): reading the end of a string built up by += copies all of it each time.
+  var parts = [];
+  var prev = '';
   var blank = false;
   var i = 0;
   var c;
   var end;
-  var prev;
+  var piece;
   while (i < css.length) {
     c = css.charAt(i);
     if (c === '/' && css.charAt(i + 1) === '*') {
@@ -193,14 +196,15 @@ function compactCss(css) {
     } else {
       end = i + 1;
     }
-    prev = out.charAt(out.length - 1);
-    if (blank && out !== '' && CSS_TIGHT.indexOf(prev) === -1 && (c === ':' || CSS_TIGHT.indexOf(c) === -1)) { out += ' '; }
-    if (c === '}' && prev === ';') { out = out.slice(0, -1); }
+    if (blank && prev !== '' && CSS_TIGHT.indexOf(prev) === -1 && (c === ':' || CSS_TIGHT.indexOf(c) === -1)) { parts.push(' '); }
+    if (c === '}' && prev === ';') { parts[parts.length - 1] = parts[parts.length - 1].slice(0, -1); }
     blank = false;
-    out += css.slice(i, end);
+    piece = css.slice(i, end);
+    parts.push(piece);
+    prev = piece.charAt(piece.length - 1);
     i = end;
   }
-  return out;
+  return parts.join('');
 }
 
 /**
