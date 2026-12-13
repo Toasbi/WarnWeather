@@ -110,15 +110,17 @@ From 3.7.0 the presets tip, `README.md` and `STORE_LISTING.md` promise presets t
 app, which the settings page's Discover presets shows, each watch its own
 (`src/pkjs/settings/domain/app-presets.js` forWatch):
 
-- Those made for each watch, first: the look of the owner's Keep it simple with screens from Add a
+- First the owner's own marked `first: true` in `ENTRIES` of `app-presets.js`, on the watch each was
+  saved on: WarnWeather creator's daily, on the Pebble Time 2.
+- Then those made for each watch: the look of the owner's Keep it simple with screens from Add a
   screen's cards, then a few of them again with the Bitham clock and Bold values off (Elegant), in
   `src/pkjs/settings/domain/app-presets.generated.js`, which `node scripts/gen-app-presets.js`
   writes from the settings page itself; never edit it by hand. Run the script after a change to Add
   a screen's cards, to Keep it simple or to a look setting's default:
   `test/settings/domain/app-presets-generated.test.js` fails while the module is stale. aplite gets
   none, and its Presets card no Discover presets row.
-- Then the owner's own, in `ENTRIES` of `app-presets.js`, each its text as a preset's Copy gives
-  it, shown on the watch it was saved on (the five are the Pebble Time 2's).
+- Then the owner's others, in `ENTRIES` of `app-presets.js`, each its text as a preset's Copy gives
+  it, shown on the watch it was saved on (all five are the Pebble Time 2's).
 
 Each watch's presets pack within `saved-presets.js` `SPARE` (`test/settings/domain/app-presets.test.js`),
 so a list that fits beside one watch's fits beside another's. To add more than that holds, raise

@@ -499,18 +499,21 @@ test('Discover presets shows the app\'s presets under From WarnWeather, each wit
     'a tap on the pictures tries it too');
 });
 
-test('Discover presets shows each watch the app\'s presets the phone hands it, those made for it first; aplite\'s card, '
-  + 'with none, has no Discover presets row', (t) => {
+test('Discover presets shows each watch the app\'s presets the phone hands it, the creator\'s daily first on the Pebble '
+  + 'Time 2, then those made for it; aplite\'s card, with none, has no Discover presets row', (t) => {
   const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
-  [['emery', 'Pebble Time 2 · '], ['basalt', 'Pebble Time · '], ['gabbro', '']].forEach(([platform, where]) => {
+  [['emery', 'Pebble Time 2 · ', ['WarnWeather creator\'s daily']], ['basalt', 'Pebble Time · ', []],
+    ['gabbro', '', []]].forEach(([platform, where, first]) => {
     const h = page(t, { platform: platform, phone: true, userData: { presets: [] } });
     assert.ok(presetsCard(h).html.indexOf('data-edit-sheet="discoverPresets"') !== -1, platform + ': the row');
     openDiscover(h);
     assert.deepEqual(namesIn(h), appPresets.forWatch(platform).map((p) => p.name), platform + ': its own, in their order');
     assert.equal(h.win().split('class="subhdr"').length, 2, platform + ': one section, From WarnWeather');
-    assert.deepEqual(rows(h).slice(0, 4).map((r) => [r.name, r.line]), [['24 hours', where + '1 screen'],
-      ['24 hours + Health', where + '2 screens'], ['24 hours + Radar', where + '2 screens'],
-      ['24 hours + Health + Radar', where + '3 screens']], platform + ': where each was made, and its screens');
+    assert.deepEqual(namesIn(h).slice(0, first.length), first, platform + ': the owner\'s marked first at the top');
+    assert.deepEqual(rows(h).slice(first.length, first.length + 4).map((r) => [r.name, r.line]), [['24 hours',
+      where + '1 screen'], ['24 hours + Health', where + '2 screens'], ['24 hours + Radar', where + '2 screens'],
+    ['24 hours + Health + Radar', where + '3 screens']], platform + ': then those made for it, where each was made, '
+      + 'and its screens');
   });
   const aplite = presetsCard(page(t, { platform: 'aplite', phone: true, userData: { presets: [] } }));
   assert.equal(aplite.html.indexOf('data-edit-sheet="discoverPresets"'), -1, 'aplite: no Discover presets');
@@ -522,14 +525,16 @@ test('Discover presets says one is in My presets only for a copy saved on the wa
   const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
   const store = require('../../../src/pkjs/settings/adapter/saved-presets-store.js');
   // 24 hours as Add to My presets keeps it on each watch: the app's preset with its id and watch.
-  const copy = (watch) => appPresets.forWatch(watch)[0];
+  const at = (watch) => appPresets.forWatch(watch).findIndex((p) => p.id === 'hours-24');
+  const copy = (watch) => appPresets.forWatch(watch)[at(watch)];
   assert.deepEqual([copy('basalt'), copy('emery'), copy('gabbro')].map((p) => [p.id, p.watch, p.name]),
     [['hours-24', 'basalt', '24 hours'], ['hours-24', 'emery', '24 hours'], ['hours-24', '', '24 hours']],
     'premise: the same id on every watch');
+  // Its row in Discover presets.
   const first = (platform, stored) => {
     const h = page(t, { platform: platform, phone: true, userData: { presets: stored } });
     openDiscover(h);
-    return { h, row: rows(h)[0] };
+    return { h, row: rows(h)[at(platform)] };
   };
   assert.equal(first('basalt', [copy('basalt')]).row.mine, true, 'the Pebble Time\'s copy, on the Pebble Time');
   assert.equal(first('basalt', [copy('')]).row.mine, false, 'one saved on a watch the page doesn\'t know');
@@ -538,8 +543,8 @@ test('Discover presets says one is in My presets only for a copy saved on the wa
   // On the Pebble Time 2, a Pebble Time copy leaves the Pebble Time 2's to add, under a name of its own.
   const { h, row } = first('emery', [copy('basalt')]);
   assert.deepEqual([row.name, row.mine, row.apply], ['24 hours', false, true]);
-  h.tapAction('presetAdd', 'app/0', 'modal');
-  assert.equal(rows(h)[0].mine, true, 'added');
+  h.tapAction('presetAdd', 'app/' + at('emery'), 'modal');
+  assert.equal(rows(h)[at('emery')].mine, true, 'added');
   h.backDialog();
   const saved = savedList(await h.save());
   assert.deepEqual(saved.map((p) => [p.id, p.watch, p.name]), [['hours-24', 'basalt', '24 hours'],

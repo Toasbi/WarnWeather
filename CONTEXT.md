@@ -245,22 +245,24 @@ preset tried is no stop. Add to My presets copies one into My presets. A watch w
 (aplite) has no Discover presets row on its Presets card.
 
 **App's presets**:
-The Saved presets WarnWeather comes with, each watch its own (`src/pkjs/settings/domain/app-presets.js`
-forWatch), shown in Discover presets under From WarnWeather. First come those made for the watch
-(`app-presets.generated.js`, which `scripts/gen-app-presets.js` makes on the settings page itself):
-the look of the owner's Keep it simple with screens from Add a screen's cards, a Default of each
-forecast length the watch has (where it has 24 hours alone, one without the calendar too), alone and
-with a Health screen, a Rain radar screen or both to flick to, each named for them ("24 hours +
-Health"), then a few of them again with the Bitham clock and Bold values off ("Elegant 24 hours").
-Then come those its owner made on the watch, the Pebble Time 2's five (each one's text as its Copy
-gives it, or as the dev builds' Copy gave it). aplite gets none, and a watch the page doesn't know
-those made for one. Each has an id that never changes, even when it is renamed, the same for the
-same idea on every watch; one that takes another's place takes a new id. They are never in My
-presets by themselves: Add to My presets copies one there, under its name (with a number where My
-presets has it already), where it is the user's own to apply, copy, rename and delete, counted
-towards the hundred. The copy keeps the id and the watch it was made for, so Discover presets on
-that watch says it is in My presets, renamed or not; a copy saved on another watch holds that
-watch's preset and doesn't count. A list a dev build stored keeps the App's presets it started with.
+The Saved presets WarnWeather comes with, each watch its own
+(`src/pkjs/settings/domain/app-presets.js` forWatch), shown in Discover presets under From
+WarnWeather. First come those its owner made on the watch and marked `first`: the Pebble Time 2's
+WarnWeather creator's daily. Then come those made for the watch (`app-presets.generated.js`, which
+`scripts/gen-app-presets.js` makes on the settings page itself): the look of the owner's Keep it
+simple with screens from Add a screen's cards, a Default of each forecast length the watch has
+(where it has 24 hours alone, one without the calendar too), alone and with a Health screen, a Rain
+radar screen or both to flick to, each named for them ("24 hours + Health"), then a few of them
+again with the Bitham clock and Bold values off ("Elegant 24 hours"). Then come the others its owner
+made on the watch, the Pebble Time 2's other four (each one's text as its Copy gives it, or as the
+dev builds' Copy gave it). aplite gets none, and a watch the page doesn't know those made for one.
+Each has an id that never changes, even when it is renamed, the same for the same idea on every
+watch; one that takes another's place takes a new id. They are never in My presets by themselves:
+Add to My presets copies one there, under its name (with a number where My presets has it already),
+where it is the user's own to apply, copy, rename and delete, counted towards the hundred. The copy
+keeps the id and the watch it was made for, so Discover presets on that watch says it is in My
+presets, renamed or not; a copy saved on another watch holds that watch's preset and doesn't count.
+A list a dev build stored keeps the App's presets it started with.
 _Avoid_: ready-made (the owner, 12 Dec: "keep it real"); built-in or default presets (a built-in
 preset is a layout's, Preset (layout); a default is a setting's value).
 

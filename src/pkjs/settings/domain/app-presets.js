@@ -8,6 +8,8 @@
 // install's list starts empty.
 //
 // A watch's are, in the order Discover presets shows them (forWatch):
+//  - the owner's own marked `first` (ENTRIES), each on the watch it was saved on: WarnWeather
+//    creator's daily, on the Pebble Time 2 (the owner, 13 Dec: "Move the creator preset to the top");
 //  - MADE: the presets made for it (app-presets.generated.js, which scripts/gen-app-presets.js
 //    writes; never edit it by hand): the owner's Keep it simple look, with the screens of Add a
 //    screen's cards, a Default of each forecast length the watch has (24 hours alone has a Default
@@ -15,8 +17,8 @@
 //    flick to, then a few of them again with the Bitham clock and Bold values off (Elegant), each as
 //    the settings page saves it on that watch. The same idea has the same id on every watch. aplite,
 //    whose Watchface tab has no screens, gets none; a watch MADE doesn't name gets those made for
-//    one the page doesn't know ('').
-//  - ENTRIES: the owner's own, each on the watch it was saved on (the watch its text names).
+//    one the page doesn't know ('');
+//  - ENTRIES: the owner's others, each on the watch it was saved on (the watch its text names).
 // Each is:
 //  - id: a name for it that never changes, even when the preset is renamed here later. A copy in a
 //    list keeps its id and the watch it was made for, and Discover presets goes by both to say the
@@ -24,6 +26,7 @@
 //    another's place takes a new id, so a copy of the one before isn't counted as it; the old id is
 //    never used again. Lower case letters, digits and '-', at most saved-presets.js ID_MAX
 //    characters.
+//  - first: true for one Discover presets shows before MADE (left out for the others).
 //  - text: the preset's text as its Copy gives it (saved-presets.js toText: the header line, then
 //    the preset packed in letters), or as the dev builds' Copy gave it (format 1: the header line,
 //    then the JSON, which reads as people can), pasted as is. In ES5 it is one string, a line of the
@@ -626,8 +629,9 @@
                 + '  "radarNoRainText": ""\n'
                 + ' }\n'
                 + '}\n' },
-        // In the place of Tobi Daily (id tobi-daily), the owner's, 13 Dec.
-        { id: 'creators-daily',
+        // In the place of Tobi Daily (id tobi-daily), the owner's, 13 Dec; at the top of Discover
+        // presets (first), above those made for the watch (the owner, 13 Dec).
+        { id: 'creators-daily', first: true,
             text: 'WarnWeather preset, format 2, v3.6.1 dev, watch emery\n'
                 + 'aakrr5seztpojwwc5bchizcyitomfwwkir2ejlwc4tok5swc5dimvzcay3swaq33se5zsazdbnfwhsirmej3wc5ddncyjlfn'
                 + 'vsxffapozsxe43jn5xlargmxdmlrr2mj2ws3dewa6zdfo2kb6ylmovsxgir2pmrgyylzn52xiudsmvzwlmn4rgg5ltorxw3f'
@@ -689,19 +693,23 @@
     }
 
     /**
-     * The app's presets Discover presets shows on a watch, in its order (the header): those made for
-     * it, then the owner's saved on it. Read at every call (the phone asks at each visit of the
-     * settings page), so each call hands out presets of its own.
+     * The app's presets Discover presets shows on a watch, in its order (the header): the owner's
+     * saved on it that are marked first, those made for it, then the owner's others saved on it. Read
+     * at every call (the phone asks at each visit of the settings page), so each call hands out
+     * presets of its own.
      * @param {*} watch The watch's platform ('emery'; '' for one the phone can't tell).
      * @returns {Array<Object>} New presets (saved-presets.js cleanPreset), the caller's to change;
      *   none on aplite.
      * @throws {Error} For one that doesn't read as a preset (withId).
      */
     function forWatch(watch) {
-        var w = typeof watch === 'string' ? watch : '', made = madeFor(w);
-        return (made ? presets.unpackList(made) : []).map(function (p) {
+        var w = typeof watch === 'string' ? watch : '', made = madeFor(w), first = [], rest = [];
+        all().forEach(function (p, i) {
+            if (p.watch === w) { (api.ENTRIES[i].first ? first : rest).push(p); }
+        });
+        return first.concat((made ? presets.unpackList(made) : []).map(function (p) {
             return withId(p, p && p.id);
-        }).concat(all().filter(function (p) { return p.watch === w; }));
+        }), rest);
     }
 
     /**

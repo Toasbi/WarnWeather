@@ -82,8 +82,8 @@ test('with no presets stored, the page gets an empty list and the app\'s presets
     assert.deepEqual(emptied.app, appPresets.forWatch('basalt'), 'the app\'s presets beside it still, each whole');
   });
 
-test('each watch\'s page gets the app\'s presets made for it, the Pebble Time 2\'s the owner\'s too; aplite\'s none, and '
-  + 'a watch the phone can\'t tell those made for one', (t) => {
+test('each watch\'s page gets the app\'s presets made for it, the Pebble Time 2\'s the owner\'s too, the creator\'s daily '
+  + 'first; aplite\'s none, and a watch the phone can\'t tell those made for one', (t) => {
   const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
   const ids = (watchInfo) => {
     const h = bootIndex(t, { watchInfo: watchInfo });
@@ -94,8 +94,10 @@ test('each watch\'s page gets the app\'s presets made for it, the Pebble Time 2\
   };
   const emery = ids({ platform: 'emery', model: 'qemu_platform_emery', language: 'en' });
   assert.deepEqual(emery, appPresets.forWatch('emery').map((p) => p.id));
-  assert.deepEqual(emery.slice(0, 2), ['hours-24', 'hours-24-health'], 'those made for it first');
-  assert.deepEqual(emery.slice(-5), appPresets.ENTRIES.map((e) => e.id), 'then the owner\'s, in their order');
+  assert.deepEqual(emery.slice(0, 3), ['creators-daily', 'hours-24', 'hours-24-health'],
+    'the creator\'s daily first, then those made for it');
+  assert.deepEqual(emery.slice(-4), appPresets.ENTRIES.filter((e) => !e.first).map((e) => e.id),
+    'then the owner\'s others, in their order');
   const basalt = ids({ platform: 'basalt', model: 'qemu_platform_basalt', language: 'en' });
   assert.deepEqual(basalt, appPresets.forWatch('basalt').map((p) => p.id));
   assert.equal(basalt.indexOf('keep-it-simple'), -1, 'the owner\'s are the Pebble Time 2\'s alone');

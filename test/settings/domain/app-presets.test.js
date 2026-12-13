@@ -154,6 +154,16 @@ test('each watch has the presets made for it: a Default of each forecast length 
   });
 });
 
+test('on the Pebble Time 2 WarnWeather creator\'s daily comes first, before those made for it, and the owner\'s others '
+  + 'after them', () => {
+  // The owner, 13 Dec: "Move the creator preset to the top".
+  assert.deepEqual(appPresets.ENTRIES.filter((e) => e.first).map((e) => e.id), ['creators-daily'], 'the one marked first');
+  const others = appPresets.ENTRIES.filter((e) => !e.first).map((e) => e.id);
+  assert.deepEqual(appPresets.forWatch('emery').map((p) => p.id), ['creators-daily'].concat(madeOf('emery').map((p) => p.id),
+    others), 'first, then those made for it, then the owner\'s others, in their order');
+  assert.equal(appPresets.forWatch('emery')[0].name, 'WarnWeather creator\'s daily');
+});
+
 test('each elegant preset is the one it is made from with the Bitham clock and Bold values off, and nothing else, '
   + 'after the others', () => {
   // The owner, 13 Dec: "Also add a few presets that are more elegant.. The other clock font, and no bold values".
@@ -178,7 +188,7 @@ test('each elegant preset is the one it is made from with the Bitham clock and B
     const made = madeOf(w).map((p) => p.id);
     const elegant = made.filter((id) => id.indexOf('elegant-') === 0);
     assert.deepEqual(made.slice(made.length - elegant.length), elegant, (w || '\'\'') + ': after the others, before the '
-      + 'owner\'s (forWatch)');
+      + 'owner\'s others (forWatch)');
   });
   assert.equal(seen, 4 + 3 * 4, 'four on the Pebble Time 2, three on every other watch but aplite');
 });
@@ -231,16 +241,18 @@ test('the app\'s presets read out in their order, each with its id and of its ow
       'nothing hands them out as a list to start');
   });
 
-test('each watch gets its own: those made for it, then the owner\'s saved on it; aplite none, a watch the page '
-  + 'doesn\'t know those made for one', (t) => {
+test('each watch gets its own: the owner\'s marked first, those made for it, then the owner\'s others saved on it; '
+  + 'aplite none, a watch the page doesn\'t know those made for one', (t) => {
   const made = (watch, id) => ({ id: id, name: id, watch: watch, version: '3.7.0', build: 'release',
     values: { theme: 'light' } });
   const basaltOwn = entry('basalt-own', 'Basalt own');
-  standIn(t, [TEST_APP_PRESET, basaltOwn], { emery: [made('emery', 'e-1'), made('emery', 'e-2')],
+  const basaltFirst = Object.assign({ first: true }, entry('basalt-first', 'Basalt first'));
+  standIn(t, [TEST_APP_PRESET, basaltOwn, basaltFirst], { emery: [made('emery', 'e-1'), made('emery', 'e-2')],
     basalt: [made('basalt', 'b-1')], aplite: [], '': [made('', 'u-1')] });
   const ids = (w) => appPresets.forWatch(w).map((p) => p.id);
   assert.deepEqual(ids('emery'), ['e-1', 'e-2', 'test-rain'], 'made first, then the owner\'s saved on it');
-  assert.deepEqual(ids('basalt'), ['b-1', 'basalt-own']);
+  assert.deepEqual(ids('basalt'), ['basalt-first', 'b-1', 'basalt-own'], 'one marked first before those made for it, '
+    + 'whatever its place among the owner\'s');
   assert.deepEqual(ids('aplite'), [], 'aplite: none');
   ['', 'gabbro', undefined, null].forEach((w) => assert.deepEqual(ids(w), ['u-1'], String(w) + ': those made for a watch '
     + 'the page doesn\'t know'));
@@ -253,6 +265,8 @@ test('each watch gets its own: those made for it, then the owner\'s saved on it;
   standIn(t, [basaltOwn], { aplite: [] });
   assert.equal(appPresets.offeredOn('basalt'), true, 'the owner\'s alone');
   assert.equal(appPresets.offeredOn('emery'), false);
+  standIn(t, [basaltFirst], { aplite: [] });
+  assert.equal(appPresets.offeredOn('basalt'), true, 'one marked first alone');
   // A made preset whose id a list doesn't keep is a bug in the generated module: it throws.
   standIn(t, [], { emery: [made('emery', 'Not an id!')] });
   assert.throws(() => appPresets.forWatch('emery'), { message: 'The app\'s preset Not an id! doesn\'t read as one' });

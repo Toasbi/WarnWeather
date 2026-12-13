@@ -1,8 +1,8 @@
 // scripts/gen-app-presets.js — makes the app's presets for each watch (CONTEXT.md, App's presets):
-// src/pkjs/settings/domain/app-presets.generated.js, which Discover presets shows before the
-// owner's own (settings/domain/app-presets.js forWatch). Run it by hand after a change to the
-// cards, the owner's Keep it simple or a setting's default: test/settings/domain/app-presets-generated.test.js
-// fails while the module is stale.
+// src/pkjs/settings/domain/app-presets.generated.js, which Discover presets shows after the owner's
+// marked first and before the owner's others (settings/domain/app-presets.js forWatch). Run it by
+// hand after a change to the cards, the owner's Keep it simple or a setting's default:
+// test/settings/domain/app-presets-generated.test.js fails while the module is stale.
 //
 // Each preset is what the settings page itself saves (the owner, 13 Dec: "Most users are not heavy
 // users and it's better if I cam give the a good preset"): the real page, built from source and
