@@ -119,11 +119,11 @@
 
   /**
    * What a screen is called (THE NAMES above): its place's name.
-   * @param {number} i View slot.
-   * @returns {string} '' for a slot past the last place
+   * @param {number} i View slot: a screen's place, 0 to MAX_SCREENS - 1.
+   * @returns {string}
    */
   function nameOf(i) {
-    return NAMES[i] || '';
+    return NAMES[i];
   }
 
   // Each status bar row's bar (on-demand.js BARS: its key prefix, so its slots and its name),

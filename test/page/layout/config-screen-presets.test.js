@@ -113,8 +113,6 @@ function names(S, env) {
 test('a screen is called by its place: Default, Flick 1, Flick 2 (the owner, 12 Dec); a bar\'s or a graph\'s name keeps 24 '
   + 'characters at most', () => {
   assert.deepEqual([0, 1, 2].map(M.nameOf), ['Default', 'Flick 1', 'Flick 2']);
-  assert.deepEqual(M.NAMES, ['Default', 'Flick 1', 'Flick 2']);
-  assert.equal(M.nameOf(3), '', 'no fourth place');
   assert.equal(PC.engine.hydrate(schema, {}, EMERY).viewName1, undefined, 'no setting holds a screen\'s name');
   assert.equal(M.cleanName('x'.repeat(30)).length, M.NAME_MAX);
   assert.equal(M.NAME_MAX, 24);
