@@ -68,6 +68,9 @@ test('the app\'s own presets read back whole, each under an id and a name of its
   assert.equal(new Set(all.map((p) => p.name)).size, all.length, 'one name each');
   assert.ok(all.length < presets.MAX_PRESETS, 'room for one of the user\'s own');
   assert.deepEqual(presets.cleanList(all), all, 'a list keeps them all, within ROOM');
+  // Each text's header names the watch its preset was saved on: what forWatch and offeredOn sort them
+  // by before any is read (saved-presets.js headerWatch).
+  appPresets.ENTRIES.forEach((e, i) => assert.equal(presets.headerWatch(e.text), all[i].watch, e.id + '\'s header'));
 });
 
 /**
@@ -263,6 +266,14 @@ test('each watch gets its own: the owner\'s marked first, those made for it, the
   assert.equal(appPresets.offeredOn('emery'), false);
   standIn(t, [basaltFirst], { aplite: [] });
   assert.equal(appPresets.offeredOn('basalt'), true, 'one marked first alone');
+  // A watch's own are the only ones read, by the watch their header names; whether it has any reads none.
+  standIn(t, [TEST_APP_PRESET, basaltOwn, basaltFirst], { aplite: [] });
+  const reads = t.mock.method(presets, 'fromText');
+  assert.deepEqual(ids('emery'), ['test-rain']);
+  assert.equal(reads.mock.callCount(), 1, 'the Pebble Time 2\'s one');
+  assert.deepEqual([appPresets.offeredOn('emery'), appPresets.offeredOn('chalk')], [true, false]);
+  assert.equal(reads.mock.callCount(), 1, 'none read to say whether it has any');
+  reads.mock.restore();
   // A made preset whose id a list doesn't keep is a bug in the generated module: it throws.
   standIn(t, [], { emery: [made('emery', 'Not an id!')] });
   assert.throws(() => appPresets.forWatch('emery'), { message: 'The app\'s preset Not an id! doesn\'t read as one' });

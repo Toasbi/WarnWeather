@@ -668,16 +668,35 @@
     }
 
     /**
-     * The owner's presets (ENTRIES), in their order: each entry's text read as a text is
-     * (saved-presets.js fromText), with the entry's id. Read at every call, so each call hands out
-     * presets of its own.
+     * One of the owner's presets (ENTRIES): its text read as a text is (saved-presets.js fromText),
+     * with the entry's id.
+     * @param {{id: string, text: string}} entry The entry.
+     * @returns {Object} A new preset (saved-presets.js cleanPreset), the caller's to change.
+     * @throws {Error} For an entry that doesn't read as a preset (withId).
+     */
+    function read(entry) {
+        return withId(presets.fromText(entry.text).preset, entry.id);
+    }
+
+    /**
+     * The owner's presets (ENTRIES), in their order, each read (read). Read at every call, so each
+     * call hands out presets of its own.
      * @returns {Array<Object>} New presets (saved-presets.js cleanPreset), the caller's to change.
      * @throws {Error} For an entry that doesn't read as a preset (withId).
      */
     function all() {
-        return api.ENTRIES.map(function (entry) {
-            return withId(presets.fromText(entry.text).preset, entry.id);
-        });
+        return api.ENTRIES.map(read);
+    }
+
+    /**
+     * The owner's entries saved on a watch, in their order, unread: those whose text's header line
+     * names it (saved-presets.js headerWatch; the module's test holds every header to the watch its
+     * preset names). What forWatch reads and offeredOn counts.
+     * @param {string} watch The watch's platform ('' for one the phone can't tell).
+     * @returns {Array<{id: string, text: string}>}
+     */
+    function entriesOn(watch) {
+        return api.ENTRIES.filter(function (entry) { return presets.headerWatch(entry.text) === watch; });
     }
 
     /**
@@ -703,23 +722,21 @@
      */
     function forWatch(watch) {
         var w = typeof watch === 'string' ? watch : '', made = madeFor(w), first = [], rest = [];
-        all().forEach(function (p, i) {
-            if (p.watch === w) { (api.ENTRIES[i].first ? first : rest).push(p); }
-        });
+        entriesOn(w).forEach(function (entry) { (entry.first ? first : rest).push(read(entry)); });
         return first.concat((made ? presets.unpackList(made) : []).map(function (p) {
             return withId(p, p && p.id);
         }), rest);
     }
 
     /**
-     * Whether Discover presets has any on a watch (forWatch), told without unpacking those made for
-     * it: what the new features' tip asks (notices/domain/feature-tips.js).
+     * Whether Discover presets has any on a watch (forWatch), told without reading any: what the new
+     * features' tip asks (notices/domain/feature-tips.js).
      * @param {*} watch The watch's platform.
      * @returns {boolean}
      */
     function offeredOn(watch) {
         var w = typeof watch === 'string' ? watch : '';
-        return madeFor(w) !== '' || all().some(function (p) { return p.watch === w; });
+        return madeFor(w) !== '' || entriesOn(w).length > 0;
     }
 
     api = {

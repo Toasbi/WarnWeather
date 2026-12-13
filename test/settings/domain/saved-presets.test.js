@@ -69,6 +69,16 @@ test('a text reads from its packed part wherever a paste put it, broken, blanked
   reads('Hi!\n' + letters + '\nCheers, Tobi', 'the letters among a message, the longest run of lines of letters');
 });
 
+test('a text\'s header says the watch its preset was saved on, read without the rest', () => {
+  assert.equal(presets.headerWatch(presets.toText(RAIN)), 'emery');
+  assert.equal(presets.headerWatch('Try this one:\n' + formatOne(Object.assign({}, RAIN, { watch: 'basalt' }))), 'basalt',
+    'format 1\'s, after a message');
+  assert.equal(presets.headerWatch(presets.toText(Object.assign({}, RAIN, { watch: '' }))), '', 'a header that names none');
+  [presets.toText(RAIN).split('\n')[1], 'WarnWeather preset, format 2, watch EMERY', '', null, 42].forEach((text) => {
+    assert.equal(presets.headerWatch(text), '', String(text).slice(0, 30));
+  });
+});
+
 test('a format 1 text, the dev builds\' JSON, still reads, wherever it sits in what was pasted', () => {
   const text = formatOne(RAIN);
   const json = text.split('\n').slice(1).join('\n');

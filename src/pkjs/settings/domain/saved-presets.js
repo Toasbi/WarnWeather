@@ -570,6 +570,17 @@
     }
 
     /**
+     * The watch a text's header line names (HEADER_RE), read without the rest of the text: what the
+     * app's presets are sorted by before any is read (app-presets.js).
+     * @param {*} text The text.
+     * @returns {string} The watch, '' for a header that names none, or for no header.
+     */
+    function headerWatch(text) {
+        var head = typeof text === 'string' ? HEADER_RE.exec(text) : null;
+        return head && head[2] ? head[2] : '';
+    }
+
+    /**
      * JSON.parse that answers undefined where it would throw; a second try reads typographic
      * double quotes (a phone's keyboard or chat app may have curled them) as plain ones.
      * @param {string} s JSON text.
@@ -617,7 +628,8 @@
         roomFor: roomFor,
         roomBeside: roomBeside,
         toText: toText,
-        fromText: fromText
+        fromText: fromText,
+        headerWatch: headerWatch
     };
 
     if (typeof module !== 'undefined' && module.exports) {
