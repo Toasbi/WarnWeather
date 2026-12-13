@@ -17,6 +17,7 @@ const kit = require('../../../src/pkjs/config-ui/lib/ui.js');
 const { rulesAt, declOf } = require('../../helpers/css-rules.js');
 const { TEST_APP_PRESET, handOver, listLeaving } = require('../../helpers/app-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
+const { unescHtml } = require('../../helpers/page-harness.js');
 const { SAVED, page, type, switcher, presetsCard, openMine, openDiscover, rows, namesIn, savedList } =
   require('../../helpers/presets-page.js');
 
@@ -405,6 +406,25 @@ test('Copy hands the preset\'s text to the clipboard and shows it in a box to se
   assert.ok(html.indexOf('The preset is copied. To share it, paste it where you want it.') !== -1);
   h.tapAction('presetCopyClose', null, 'modal');
   assert.equal(h.win().indexOf('readonly'), -1);
+});
+
+test('Copy packs the preset\'s text at the tap: its box shows that text at every render, a renamed preset\'s anew', (t) => {
+  const h = page(t);
+  openMine(h);
+  const texts = t.mock.method(h.window.SavedPresets, 'toText');
+  const shown = () => /<textarea class="pr-box" readonly[^>]*>([^<]*)<\/textarea>/.exec(h.win())[1];
+  h.tapAction('presetCopy', 1, 'modal');
+  ['light', 'dark'].forEach((theme) => {
+    h.S.theme = theme;
+    h.ctx.render();
+  });
+  assert.equal(texts.mock.callCount(), 1, 'once, at the tap');
+  assert.equal(unescHtml(shown()), presets.toText(SAVED[1]));
+  h.tapAction('presetRename', 1, 'modal');
+  type(h, 'name', 'Bright');
+  h.tapAction('presetNameOk', null, 'modal');
+  assert.equal(unescHtml(shown()), presets.toText(Object.assign({}, SAVED[1], { name: 'Bright' })), 'renamed: its own text');
+  assert.equal(texts.mock.callCount(), 2);
 });
 
 test('Copy without the clipboard API copies from inside the open window, which showModal() leaves the only part '

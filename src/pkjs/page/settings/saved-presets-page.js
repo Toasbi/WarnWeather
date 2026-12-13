@@ -111,11 +111,11 @@
      * words are for a screen reader (say: it moved); which window is open (open: its dialog, '' for
      * none); the app's presets as the page holds them, worked out once (app); what the phone handed
      * over, unpacked once (handed); what a list costs the phone's text, kept for the list it was
-     * counted for (used).
+     * counted for (used); the text Copy gave, kept for its preset while its box shows it (copied).
      */
     var UI = { ctx: null, mode: '', from: '', at: -1, copyAt: -1, name: '', text: '', error: '',
         toast: { v: null, t: null }, initial: null, listening: false, kept: null, went: null, tried: null,
-        say: false, open: '', app: null, handed: null, used: { list: null, size: 0 } };
+        say: false, open: '', app: null, handed: null, used: { list: null, size: 0 }, copied: { preset: null, text: '' } };
 
     /** @returns {Object} The engine's functions (PConf.engine), read when needed. */
     function engine() {
@@ -271,6 +271,20 @@
             UI.used.size = list === UI.initial ? handed().size : presets.packedSize(list);
         }
         return UI.used.size;
+    }
+
+    /**
+     * A preset's text, as Copy gives it (saved-presets.js toText), packed at the tap and kept for the
+     * preset (UI.copied), which the box under its row shows at every render while it is open.
+     * @param {Object} preset The preset.
+     * @returns {string}
+     */
+    function textOf(preset) {
+        if (UI.copied.preset !== preset) {
+            UI.copied.preset = preset;
+            UI.copied.text = presets.toText(preset);
+        }
+        return UI.copied.text;
     }
 
     /**
@@ -471,7 +485,7 @@
     // ── The windows (saved-presets-window.js) ──────────────────────────────
 
     var win = presetsWindow.create({ ui: UI, onCheck: onCheck, stateOf: stateOf, listOf: listOf,
-        sections: sections, inMine: inMine, errorHtml: errorHtml, nameForm: nameForm,
+        sections: sections, inMine: inMine, textOf: textOf, errorHtml: errorHtml, nameForm: nameForm,
         FULL_FOOT: FULL_FOOT, ROOM_FOOT: ROOM_FOOT });
 
     // ── The taps ───────────────────────────────────────────────────────────
@@ -733,11 +747,12 @@
         },
         /** A row's Copy: its text to the clipboard, and in a box to select. */
         presetCopy: function (arg, S) {
-            var list = listOf(S), i = indexOf(arg, list);
+            var list = listOf(S), i = indexOf(arg, list), text;
             if (i < 0) { return true; }
             closeForms();
             UI.copyAt = i;
-            if (typeof PConf.copyText === 'function') { PConf.copyText(presets.toText(list[i])); }
+            text = textOf(list[i]);
+            if (typeof PConf.copyText === 'function') { PConf.copyText(text); }
             return true;
         },
         /** Close under a preset's text. */

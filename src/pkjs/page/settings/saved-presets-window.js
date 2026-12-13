@@ -148,8 +148,9 @@
      * @param {Object} page What the windows read of the page: its state (ui: saved-presets-page.js
      *   UI), its on check (onCheck: saved-presets-on.js create's) and the state of the settings now
      *   (stateOf), the list (listOf), Discover presets' sections (sections) and whether the list
-     *   holds one of theirs (inMine), the parts the Presets card and the windows share (errorHtml,
-     *   nameForm) and the words they share (FULL_FOOT, ROOM_FOOT).
+     *   holds one of theirs (inMine), a preset's text as Copy gave it (textOf), the parts the Presets
+     *   card and the windows share (errorHtml, nameForm) and the words they share (FULL_FOOT,
+     *   ROOM_FOOT).
      * @returns {{myHtml: function(Object, Object, Object): string,
      *   discoverHtml: function(Object, Object, Object): string}}
      */
@@ -373,7 +374,7 @@
                 : headHtml(preset, { 'data-action': 'presetRename', 'data-action-arg': i }, on);
             var box = UI.copyAt === i
                 ? '<div class="pr-copy"><textarea class="pr-box" readonly rows="6" aria-label="Text of ' + esc(preset.name)
-                    + '">' + esc(presets.toText(preset)) + '</textarea><div class="ui-d">' + esc(COPY_NOTE) + '</div>'
+                    + '">' + esc(page.textOf(preset)) + '</textarea><div class="ui-d">' + esc(COPY_NOTE) + '</div>'
                     + '<button type="button" class="txt-act-btn" data-action="presetCopyClose">Close</button></div>'
                 : '';
             return '<div class="ui-row pr-row' + (on ? ' on' : '') + '" role="listitem">' + head
