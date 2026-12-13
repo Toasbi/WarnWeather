@@ -594,22 +594,41 @@ static void test_curved_lines(void) {
         s_failures++;
     }
     // A GAP line (pressure) with a missing reading: two vertices, a gap, a lone reading (its small
-    // square, no stroke). The missing reading's vertex on the zero row still gives the vertex
-    // beside it its corner (chart_corner.h THE NEIGHBOURS), as the fill under the line reads it:
-    // the stroke ends on that corner, under the reading's row 5.
+    // square, no stroke). A missing reading is no vertex (chart_runs.h chart_sample_missing): the
+    // run before it takes no corner there and ends on its last vertex's own row, at (7, 5), where
+    // a corner towards the zero row would end it a row under, on row 6.
     static const int16_t GAP[] = { 50, 60, 0, 40 };
     draw_line(GAP, 4, CHART_ZERO_GAP);
-    const GPoint gap[] = { GPoint(1, 6), GPoint(7, 5), GPoint(13, 11), GPoint(19, 7) };
-    expect_strokes("a curved GAP line", gap, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 7);
-    // A run after the missing reading starts on its first vertex's corner, which the zero row
-    // before it gives it: at (13, 6), a row under the reading's row 5.
+    const GPoint gap[] = { GPoint(1, 6), GPoint(7, 5) };
+    expect_strokes("a curved GAP line", gap, 2, CHART_CURVE_NO_END, CHART_CURVE_NO_END, 1, 7);
+    if (s_strokes < 1 || s_strokes > MAX_STROKES
+            || !same_point(s_stroke_to[s_strokes - 1], GPoint(7, 5))) {
+        printf("FAIL a curved GAP line: it ends off its last vertex\n");
+        s_failures++;
+    }
+    // And a run after a missing reading starts on its first vertex, (13, 5), where a corner
+    // towards the zero row would start it on row 6.
     static const int16_t GAP_FIRST[] = { 50, 0, 60, 40 };
     draw_line(GAP_FIRST, 4, CHART_ZERO_GAP);
-    const GPoint gap_first[] = { GPoint(1, 6), GPoint(7, 11), GPoint(13, 5), GPoint(19, 7) };
-    expect_strokes("a GAP line's second run", gap_first, 4, CHART_CURVE_NO_END, CHART_CURVE_NO_END,
+    const GPoint gap_first[] = { GPoint(13, 5), GPoint(19, 7) };
+    expect_strokes("a GAP line's second run", gap_first, 2, CHART_CURVE_NO_END, CHART_CURVE_NO_END,
                    13, 19);
-    if (s_strokes < 1 || s_stroke_from[0].y != 6) {
-        printf("FAIL a GAP line's second run: it starts off its first vertex's corner\n");
+    if (s_strokes < 1 || !same_point(s_stroke_from[0], GPoint(13, 5))) {
+        printf("FAIL a GAP line's second run: it starts off its first vertex\n");
+        s_failures++;
+    }
+    // A JOIN line's zero is a reading of zero, a vertex on the zero row: past a run's end it gives
+    // that end its corner, as the fill under the line reads it. 80, then a zero and a dry spell:
+    // the run comes down to its zero (7, 11) and ends on that vertex's corner, a row over it, at
+    // (7, 10).
+    static const int16_t JOIN_SPELL[] = { 80, 0, 0, 0 };
+    draw_line(JOIN_SPELL, 4, CHART_ZERO_JOIN);
+    const GPoint spell[] = { GPoint(1, 3), GPoint(7, 11), GPoint(13, 11) };
+    expect_strokes("a JOIN run before a dry spell", spell, 3, CHART_CURVE_NO_END,
+                   CHART_CURVE_NO_END, 1, 7);
+    if (s_strokes < 1 || s_strokes > MAX_STROKES
+            || !same_point(s_stroke_to[s_strokes - 1], GPoint(7, 10))) {
+        printf("FAIL a JOIN run before a dry spell: the zero past it gives its end no corner\n");
         s_failures++;
     }
     // A sentinel (CHART_ABSENT: the HR line's hour without a reading, or off its scale) is no

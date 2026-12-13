@@ -506,13 +506,16 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
             // vertices, every point a whole pixel: the stroke passes through the very rows the
             // area under it fills, from the run's first column (on its first vertex's corner,
             // where it has one). Past each end of the run the vertex beside it gives that end its
-            // corner (chart_corner.h THE NEIGHBOURS), but a sentinel's, which is no reading at all
-            // (the HR line's hour without one): that end joins straight.
+            // corner (chart_corner.h THE NEIGHBOURS), but a missing reading has no vertex
+            // (chart_sample_missing: the HR line's hour without one, a floating line's byte 0):
+            // that end joins straight.
             const int end = start + run;
-            const int b_row = start == 0 ? before : vals[start - 1] == CHART_ABSENT
-                                                    ? CHART_CURVE_NO_END : pts[start - 1].y;
-            const int e_row = end == count ? after : vals[end] == CHART_ABSENT
-                                                     ? CHART_CURVE_NO_END : pts[end].y;
+            const int b_row = start == 0 ? before
+                : chart_sample_missing(vals[start - 1], l->lo, l->zero_absent) ? CHART_CURVE_NO_END
+                : pts[start - 1].y;
+            const int e_row = end == count ? after
+                : chart_sample_missing(vals[end], l->lo, l->zero_absent) ? CHART_CURVE_NO_END
+                : pts[end].y;
             const GPoint *const own = &pts[start];
             const int16_t last = own[run - 1].x;
             GPoint a = GPoint(own[0].x, chart_curve_y_for_x(own, run, 0, b_row, e_row, own[0].x));

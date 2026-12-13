@@ -116,6 +116,19 @@ int main(void) {
     assert(!chart_sample_absent(0, 0, CHART_ZERO_DATA));
     assert(!chart_sample_absent(40, 40, CHART_ZERO_DATA));
 
+    // A missing reading (chart_sample_missing), past which a run's end takes no corner
+    // (chart.c): the sentinel on any line, and a GAP line's floor. A JOIN line's zero is a
+    // reading of zero, and a DATA line's floor is data.
+    assert(chart_sample_missing(CHART_ABSENT, 0, CHART_ZERO_DATA));
+    assert(chart_sample_missing(CHART_ABSENT, 40, CHART_ZERO_GAP));
+    assert(chart_sample_missing(CHART_ABSENT, 40, CHART_ZERO_JOIN));
+    assert(chart_sample_missing(0, 0, CHART_ZERO_GAP));
+    assert(chart_sample_missing(40, 40, CHART_ZERO_GAP));
+    assert(!chart_sample_missing(41, 40, CHART_ZERO_GAP));
+    assert(!chart_sample_missing(0, 0, CHART_ZERO_JOIN));
+    assert(!chart_sample_missing(0, 0, CHART_ZERO_DATA));
+    assert(!chart_sample_missing(CHART_ABSENT + 1, 0, CHART_ZERO_DATA));
+
     int starts[MAX_N], lens[MAX_N];
     char got[128];
 
@@ -167,6 +180,12 @@ int main(void) {
             const int n = collect_runs(vals, count, 0, zero, starts, lens);
             const int rn = reference_gap_runs(vals, count, 0, zero, rs, rl);
             assert(same_runs(n, starts, lens, rn, rs, rl));
+            // Such a run breaks only at a missing reading: the samples past its ends are one.
+            for (int k = 0; k < n; k++) {
+                const int end = starts[k] + lens[k];
+                assert(starts[k] == 0 || chart_sample_missing(vals[starts[k] - 1], 0, zero));
+                assert(end == count || chart_sample_missing(vals[end], 0, zero));
+            }
         }
         bool neighbour = false;
         for (int i = 0; i + 1 < count; i++) {
@@ -184,6 +203,13 @@ int main(void) {
                 if (i + 1 < starts[k] + lens[k]) { assert(vals[i] != 0 || vals[i + 1] != 0); }
             }
             assert(reading);
+            // Past a JOIN run's ends a zero, no missing reading: its corner reads it.
+            const int end = starts[k] + lens[k];
+            assert(starts[k] == 0 || (vals[starts[k] - 1] == 0
+                                      && !chart_sample_missing(vals[starts[k] - 1], 0,
+                                                               CHART_ZERO_JOIN)));
+            assert(end == count || (vals[end] == 0
+                                    && !chart_sample_missing(vals[end], 0, CHART_ZERO_JOIN)));
         }
     }
 

@@ -1142,7 +1142,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * stroke is one path per run of lineRuns (chart_runs.h), so two zeros in a
          * row stay a gap, a lone zero between readings is a dip and a lone reading
          * between zeros a peak. A floating metric (pressure, feels, dew) never has a
-         * zero here, and would keep a plain gap (the watch's GAP lines). A lone
+         * zero here, and would keep a plain gap, its runs' ends straight (the watch's
+         * GAP lines). A lone
          * reading no segment reaches would be a small stroke-width square, mirroring
          * chart_render_line's run == 1 arm. Each run is the watch's line through its
          * vertices (linePath: rounded corners, straight previewing Pebble Time or the
@@ -1160,14 +1161,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var absent = [];
             for (var i = 0; i < m.vals.length; i += 1) { absent.push(!sampleShown(m, i)); }
             // From the step that holds now on (a days graph's past draws no line).
-            var runs = lineRuns(absent.slice(from), !(m.tempAxis || m.curve)), out = '';
-            // Every vertex from now on, a zero's on the zero row: each run's corners read the
-            // vertices past its ends too, as the fill under the line does (chart_corner.h).
+            var join = !(m.tempAxis || m.curve);
+            var runs = lineRuns(absent.slice(from), join), out = '';
+            // Every vertex from now on, a zero's on the zero row: a joining line's runs read the
+            // zeros past their ends for their corners, as the fill under the line does; past a
+            // floating line's run lies a missing reading, no vertex, so its ends take no corner
+            // (chart_corner.h THE NEIGHBOURS, chart_runs.h chart_sample_missing).
             var pts = [];
             for (var k = from; k < m.vals.length; k += 1) { pts.push([tickX(k), metricY(m, k, false)]); }
             for (var r = 0; r < runs.length; r += 1) {
-                if (runs[r][1] >= 2) {
-                    out += '<path d="' + linePath(pts, runs[r][0], runs[r][0] + runs[r][1] - 1) + '" fill="none" stroke="' + color + '" stroke-width="' + w + '"></path>';
+                var a = runs[r][0], b = a + runs[r][1] - 1;
+                if (b > a) {
+                    out += '<path d="' + (join ? linePath(pts, a, b) : linePath(pts.slice(a, b + 1))) + '" fill="none" stroke="' + color + '" stroke-width="' + w + '"></path>';
                 } else {
                     // Lone reading between gaps: chart_render_line's run == 1
                     // small square. No series here reaches it (a zero-based line
