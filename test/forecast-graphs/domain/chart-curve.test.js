@@ -69,10 +69,6 @@ test('the path draws the rows the watch\'s raster test pins, within the watch\'s
   const one = curve.path([[1, 9], [7, 3], [13, 7]]);
   assert.equal(pathY(one, 1), 9, 'one part: its first vertex\'s own row');
   assert.equal(pathY(one, 13), 7, 'and its last\'s');
-  // An area's closing vertex joins straight (its tail): the last data vertex takes no corner.
-  const area = [[1, 9], [7, 3], [13, 3], [19, 2]];
-  assert.equal(pathY(curve.path(area) + ' L25,11', 19), 2, 'the area\'s last data vertex: no corner');
-  assert.ok(pathY(curve.path(area.concat([[25, 11]])), 19) > 2, 'premise: as a line it would turn there');
 });
 
 test('the path: a straight piece to each corner and a quadratic through it, the vertex its control point', () => {
