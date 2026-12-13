@@ -14,7 +14,10 @@ module.exports = {
     // no-calendar-health        No calendar + Health: 24-hour forecast, No calendar | Health, No calendar
     // no-calendar-radar         No calendar + Radar: 24-hour forecast, No calendar | Rain radar, No calendar
     // no-calendar-health-radar  No calendar + Health + Radar: 24-hour forecast, No calendar | Health, No calendar | Rain radar, No calendar
-    basalt: '~AAJQ0tvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFgkxMLmwtjpYIOzK5ObS3t1gkZlxuXGFgixOrS2SiO5MrY'
+    // elegant-hours-24          Elegant 24 hours: 24-hour forecast, Compact calendar
+    // elegant-no-calendar       Elegant, no calendar: 24-hour forecast, No calendar
+    // elegant-health-radar      Elegant + Health + Radar: 24-hour forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    basalt: '~AAMyOtvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFgkxMLmwtjpYIOzK5ObS3t1gkZlxuXGFgixOrS2SiO5MrY'
         + 'ysLmyyhGwtjqyuZEdPZE2MLy3urooOTK5srpYRMbq5uje22EMSBCZODqmysrIy2IDo5OrLYdtLK7p7kyMrkYWF6ohoKERRIJqje4'
         + 'KbS9MsoKmUWCSYytzO6NE4ImkWCSQ0s7QmN7vKCbO5MLg0RYLI7k0siY0tzK5mEKjNKCqtOVUoXt7MzRYWqbQwsjS3M8LhWiMLS2'
         + 'PKSxt7c5wQgsrsrK1sjC8wRgyhN7YyQQgqpujCxtcLgshN7I8mMqhMLIwuUWQqq4ODK5Q6Ck6MmOFDHCEoIwyi8JgjHolDYJxKIQ'
@@ -27,7 +30,9 @@ module.exports = {
         + 'Ct6YVr2cZ4Ja9gugEcJ8YX3Byb2KCeyYXDhpZofvqNBKG75moyTm9SuAlRleJMmyJ9lhOFtES1oZaz0aIINGCArIEiNBqAqtIZJ6'
         + 'UNvdW50iqtIMNMYkpE1vknitdGwigHq1Es3JMkG5vmkHhTVaPcaFtV4XBWCTViADozUWMpYgg1EUosGYD-1DnKKK1ChTPOAIS1Eg'
         + 'ZlpuADozUKIUq4MtSYhaOgNjVIzwYQAiktVWkRlhGBu15gAw21mbm8tY7L1uhbVxObyCEwUgOYpB7OUwhiwOCTSmABCuKQaEtFoe'
-        + 'KQmEtHYBRCkMgHc1JgCQlmCADO7UqGn8SGNSYBPikRgCENSYAO5CkQggWkoONToBdikWgCENaoAg5a0gAzEKRVdxTyt',
+        + 'KQmEtHYBRCkMgHc1JgCQlmCADO7UqGn8SGNSYBPikRgCENSYAO5CkQggWkoONToBdikWgCENaoAg5a0gAzUKRWs_mdhbnQtggE4f'
+        + 'RYkGSCAkBOJ4qY6yVQYTUqAGyhOPXRpbWVGb5kLtiaXRoYZdigAqq1LgmMmmK1OLCBugJQycoCU1SgBlwyiIAK0tUYKCAFjFqGAo'
+        + 'CABgWNVoCmIBeAGXhFLoAKstjl0DX-A',
     // hours-24                  24 hours: 24-hour forecast, Compact calendar
     // hours-24-health           24 hours + Health: 24-hour forecast, Compact calendar | Health, No calendar
     // hours-24-radar            24 hours + Radar: 24-hour forecast, Compact calendar | Rain radar, No calendar
@@ -36,7 +41,10 @@ module.exports = {
     // no-calendar-health        No calendar + Health: 24-hour forecast, No calendar | Health, No calendar
     // no-calendar-radar         No calendar + Radar: 24-hour forecast, No calendar | Rain radar, No calendar
     // no-calendar-health-radar  No calendar + Health + Radar: 24-hour forecast, No calendar | Health, No calendar | Rain radar, No calendar
-    diorite: '~AAI8UtvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFgkyNLe5NLoy2CLsyuTm0t7dYJmZcblxhYIsTq0tkokOTK'
+    // elegant-hours-24          Elegant 24 hours: 24-hour forecast, Compact calendar
+    // elegant-no-calendar       Elegant, no calendar: 24-hour forecast, No calendar
+    // elegant-health-radar      Elegant + Health + Radar: 24-hour forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    diorite: '~AAMWCtvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFgkyNLe5NLoy2CLsyuTm0t7dYJmZcblxhYIsTq0tkokOTK'
         + '2MrC5zhGwtjqyuZEdPZE2MLy3urooOTK5srpYRMbq5uje22EMSBCZODqmysrIy2IDo5OrLYdtLK7p7kyMrkYWF6ohoKERRIJqje4'
         + 'KbS9MsoKmUWCSYytzO6NE4ImkWCSQ0s7QmN7vKCbO5MLg0RYLI7k0siY0tzK5mEKjNKCqtOVUoXt7MzRYWqbQwsjS3M8LhWiMLS2'
         + 'PKSxt7c5wQgsrsrK1sjC8wRgyhN7YyQQgqpujCxtcLgshN7I8mMqhMLIwuUWQqq4ODK5Q6Ck6MmOFDHCEoIwyi8JgjHolDYJxKIQ'
@@ -49,7 +57,9 @@ module.exports = {
         + 'xnglmqC_sXCexV9wcm9ignnaFw4aWaH6njQShuppp305vUra9UZXiTEgifZXAhbL8taGVhbJ9qhrMYgKyBIjQagKzM-SZdDb3Vud'
         + 'IqmKDDN-JKVNb5JkLXVsIoB6s8rNyTD5ub5otYU0Ej3HhbQWFwVgk0GgA3mzzjKBYIM8lKLBmAQDPGco4rPCFMoYAhLPKBmV94AN'
         + '5s8IhQGgyz3iFeqA2tADPBhACKSwNaRGWEYG7SeAC5DRRuby1jsvW6FtCk5vIITBSA6Ce_s5jCGKsYJM14AEAgnvoSzEh4nwYSzL'
-        + 'gFGJ8SAdzPeAJCVvIAMSM-IaezoYz3gFAJ8mAIQz3gA4-J8iCBXug4z8gF4J86AIQ0YgCDlhCADB4nzV1Y5mQ',
+        + 'gFGJ8SAdzPeAJCVvIAMSM-IaezoYz3gFAJ8mAIQz3gA4-J8iCBXug4z8gF4J86AIQ0YgCDlhCADC4nzayrZ2FudC2CAS49FiQZII'
+        + 'CSEuXipPLJZBhNS4AbKEutdGltZUZvmQaWJpdGhhl2KACgTPmCYwz4rPwsIG6AljDYgJTQCAGXDDugAosz_gofD4xX9gKJ8LgWNB'
+        + 'ICmfIYAZeELwgAoM08Xd_crQ',
     // hours-24               24 hours: 24-hour forecast, Compact calendar
     // hours-24-health        24 hours + Health: 24-hour forecast, Compact calendar | Health, No calendar
     // hours-24-radar         24 hours + Radar: 24-hour forecast, Compact calendar | Rain radar, No calendar
@@ -62,23 +72,29 @@ module.exports = {
     // days-5-health          5 days + Health: 5-day forecast, Compact calendar | Health, No calendar
     // days-5-radar           5 days + Radar: 5-day forecast, Compact calendar | Rain radar, No calendar
     // days-5-health-radar    5 days + Health + Radar: 5-day forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
-    emery: '~AAPVAtvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFgkytrK5PNge7Mrk5tLe3WCJmXG5cYaYnVpbJRGcmVsZWF'
-        + 'zZZQjYWx1ZXMiOnsibGF5b3V0UHJlc2V0sImN1c3RvbbCGJAhMnB1TZWVkZbEB0cnVlsO2lld09yZGVyMLC9UQ0FCIokE1RvcFNp'
-        + 'emWUFTKLBJTdHlsnBA2zJjK3M7o0ThEaRYJJDSztCY3u8oJs7kwuDRFgsjuTSyJjS3MrmYQqO8oKq05dyhe3szNGjQ0MLI0tzPC4'
-        + 'VojC0tjyksbe3OcEILK7KytbIwvMEYMoTe2MkEIKqbowsbXC4LITeyPJjKqbCyMLlFkKquDgyuUOgpOlRjhQxxUSjMoIwyi8JgjH'
-        + 'olDYJxKIQmCkWhsJgjOYiJZ4SgmZkUOpAY4YsGWZhbHOHUhMcKmOPMsJmWEzLChlhAywgZYSMsJmWEDLCRlhQywwZYVMsKx4LObo'
-        + 'wujq5oTC5GiYys0u8ujK2uBFCoLps_9MjC6MsLgspWesoXsLi0wqC5rBWIxrlsw2RpdJIFoVBuNEtodW1psHnmGR_YWRlh8rTWCc'
-        + 'FTROiIlVNllGcgiIkSwidGioVmhBcWlPbo0Mp_imgWmh9kjNsCFuVhUxvbmcgZm9yZWNhc3SwPiQCQ6iylLQiXZRviQ3W251bGws'
-        + 'e7F9pcp3vnFCx_c3RyaXBluO7DBmqR50aJQdsGGZlZWxzhcFI0MmyUIJQYiR3SJpVDoiN5Z1Z42ToRL2NkuWwp08fYJSHgrFQxMj'
-        + 'CEwVQXhpc051bWJlnBuIjLg5HFib3SVVmdjqa5jaXCUKERhcmuwZIzU1RrACEwcRmlsbM5hYAGprDJVQmikGJfQmoLO6zspBCoDF'
-        + 'd2SUXtje6ziIjOVUf3Q87CO7S3QQgpDqLTUFQcnzFo7ZBzj00N7vLgLYyuUpJs7Ghxo-Qih0oAQiDcKobCYNo8WKEaDUqhmBhOlE'
-        + 'FMIQSkBKFrkwtLdeDobe2N7lp3aGl0gxlWCcRF19gdUYgJ1Ab2ufymFyeYbiyFwXgl3eBTgiFxLlKCOlKgremFa9nGeCWvYLoBHC'
-        + 'fGF9wcm9ignsmFw4aWaH76jQShu-Zqyk5vUrgJUZXiSU4ifZYThbbktaGVhbJ-9hrcAgKyBIjQagKjcmSoBDb3VudIq0uDDdmJKN'
-        + 'Nb5J4bXNsIoAgzeyztk04bm-aReFN_o91oW3_hcFYJOAIAPvN7YyvCCDexSiwZgPzeucoYreqFNioAjTeyBmX64APvN6ohXrgy3x'
-        + 'iF96A1t-jPBhACOi_1aRGWEYG7iGADWbg6SiEtM4Q3_MyCUEYCu3sgJgrnXQxh7bY3MsCDFRjQAbEFc_ARIiT4xKAl5a2N7e1xut'
-        + 'w2ATHG6pLq8AdpxhDxYLRHG8A0RYKQDScxwBITA3AB4NzJDRFNx3McAzhZFwDscxwAYzFkbACVXMMFBaCQ0xmQDkFoFAH1MdEAFK'
-        + 'xaCQAlN0KawhzwawC9Fr7ESdw1xjCBuCwAcZFr5EyLACJXGEPFr6a4DqgF85jgCQmJOADwjmSGiMUNYB0i19gGw5jgAy6LXyAEWO'
-        + 'YYKC19NcAg0AeEx0QAVVFr5ACHXQq7cmOY',
+    // elegant-hours-24       Elegant 24 hours: 24-hour forecast, Compact calendar
+    // elegant-days-3         Elegant 3 days: 3-day forecast, Compact calendar
+    // elegant-days-5         Elegant 5 days: 5-day forecast, Compact calendar
+    // elegant-health-radar   Elegant + Health + Radar: 24-hour forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    emery: '~AAFHQrb2RNLIRHRE0N7q5OZaZGhEWETcwtrLYImRoQTgpYIu7C6MbRYJMrayuTzYHuzK5ObS3t1giZlxuXGGmJ1aWyURnJlbGVh'
+        + 'c2WUI2FsdWVzIjp7ImxheW91dFByZXNldLCJjdXN0b22whiQITJwdU2VlZGWxAdHJ1ZbDtpZXdPcmRlcjCwvVENBQiKJBNUb3BTa'
+        + 'XpllBUyiwSU3R5bJwQNsyYytzO6NE4RGkWCSQ0s7QmN7vKCbO5MLg0RYLI7k0siY0tzK5mEKjvKCqtOXcoXt7MzRo0NDCyNLczwu'
+        + 'FaIwtLY8pLG3tznBCCyuysrWyMLzBGDKE3tjJBCCqm6MLG1wuCyE3sjyYyqmwsjC5RZCqrg4MrlDoKTpUY4UMcVEozKCMMovCYIx'
+        + '6JQ2CcSiEJgpFobCYIzmIiWeEoJmZFDqQGOGLBlmYWxzh1ITHCpjjzLCZlhMywoZYQMsIGWEjLCZlhAywkZYUMsMGWFTLCseCzm6'
+        + 'MLo6uaEwuRomMrNLvLoytrgRQqC6bP_TIwujLC4LKVnrKF7C4tMKguawViMa5bMNkaXSSBaFQbjRLaHVtabB55hkf2FkZYfK01gn'
+        + 'BU0ToiJVTZZRnIIiJEsInRoqFZoQXFpT26NDKf4poFpofZIzbAhblYVMb25nIGZvcmVjYXN0sD4kAkOospS0Il2Ub4kN1tudWxsL'
+        + 'HuxfaXKd75xQsf3N0cmlwZbjuwwZqkedGiUHbBhmZWVsc4XBSNDJslCCUGIkd0iaVQ6IjeWdWeNk6ES9jZLlsKdPH2CUh4KxUMTI'
+        + 'whMFUF4aXNOdW1iZZwbiIy4ORxYm90lVZnY6muY2lwlChEYXJrsGSM1NUawAhMHEZpbGzOYWABqawyVUJopBiX0JqCzus7KQQqAx'
+        + 'XdklF7Y3us4iIzlVH90POwju0t0EIKQ6i01BUHJ8xaO2Qc49NDe7y4C2MrlKSbOxocaPkIodKAEIg3CqGwmDaPFihGg1KoZgYTpR'
+        + 'BTCEEpASha5MLS3Xg6G3tje5ad2hpdIMZVgnERdfYHVGICdQG9rn8phcnmG4shcF4Jd3gU4IhcS5SgjpSoK3phWvZxnglr2C6ARw'
+        + 'nxhfcHJvYoJ7JhcOGlmh--o0EobvmaspOb1K4CVGV4klOIn2WE4W25LWhlYWyfvYa3AICsgSI0GoCo3JkqAQ291bnSKtLgw3ZiSj'
+        + 'TW-SeG1zbCKAIM3ss7ZNOG5vmkXhTf6PdaFt_4XBWCTgCAD7ze2Mrwgg3sUosGYD83rnKGK3qhTYqAI03sgZl-uAD7zeqIV64Mt8'
+        + 'YhfegNbfozwYQAjov9WkRlhGBu4hgA1m4OkohLTOEN_zMglBGArt7ICYK510MYe22NzLAgxUY0AGxBXPwESIk-MSgJeWtje3tcbr'
+        + 'cNgExxuqS6vAHacYQ8WC0RxvANEWCkA0nMcASEwNwAeDcyQ0RTcdzHAM4WRcA7HMcAGMxZGwAlVzDBQWgkNMZkA5BaBQB9THRABS'
+        + 'sWgkAJTdCmsIc8GsAvRa-xEncNcYwgbgsAHGRa-RMiwAiVxhDxa-muA6oBfOY4AkJiTgA8I5khojFDWAdItfYBsOY4AMui18gBFj'
+        + 'mGCgtfTXAINAHhMdEAFVRa-QAiV0LXEbOwtzoWwQD9SosSDJBARw_VsVQPZKIMJqTADdg_Ybo0trKjN8yPgxNLo0MLaRQAQQc2wB'
+        + '3W-cODB7xm-MBFDB_wHpvfADEgwisAEIm-MAJOCDuQtzUa4RgIoQeyARrmqAF_BCAoAImOaYARcIsmCYtUIznCAni1RgWOeoBBi1'
+        + 'ngBiAf-iACETrCAOa42XXkWkg',
     // hours-24                  24 hours: 24-hour forecast, Compact calendar
     // hours-24-health           24 hours + Health: 24-hour forecast, Compact calendar | Health, No calendar
     // hours-24-radar            24 hours + Radar: 24-hour forecast, Compact calendar | Rain radar, No calendar
@@ -87,7 +103,10 @@ module.exports = {
     // no-calendar-health        No calendar + Health: 24-hour forecast, No calendar | Health, No calendar
     // no-calendar-radar         No calendar + Radar: 24-hour forecast, No calendar | Rain radar, No calendar
     // no-calendar-health-radar  No calendar + Health + Radar: 24-hour forecast, No calendar | Health, No calendar | Rain radar, No calendar
-    flint: '~AAI70tvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFgkzNjS3Olge7Mrk5tLe3WCJmXG5cYaYnVpbJRGcmVsZWF'
+    // elegant-hours-24          Elegant 24 hours: 24-hour forecast, Compact calendar
+    // elegant-no-calendar       Elegant, no calendar: 24-hour forecast, No calendar
+    // elegant-health-radar      Elegant + Health + Radar: 24-hour forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    flint: '~AAMVWtvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFgkzNjS3Olge7Mrk5tLe3WCJmXG5cYaYnVpbJRGcmVsZWF'
         + 'zZZQjYWx1ZXMiOnsibGF5b3V0UHJlc2V0sImN1c3RvbbCGJAhMnB1TZWVkZbEB0cnVlsO2lld09yZGVyMLC9UQ0FCIokE1RvcFNp'
         + 'emWUFTKLBJMZW5ndGicETSLBJIaWdoTG93lBNncmFwaIsFkdyaWRMaW5lczCFRmlBVWnKqUL29mZosLVNoYWRpbmeFwrRGFpbHlJ'
         + 'Y29uc4IQWV2Vla2RheYIwZQm9sZIIQVU3RhY2uFwWQm9keTGVQmFkYXKLIVVcHBlcodBSdGTHChjhCUEYZReEwRj0ShsE4lEITBS'
@@ -100,7 +119,9 @@ module.exports = {
         + 'Es1QX9i4T2KvuDk3sUE87QuHDSzQ_U8aCUN1NNO-nN6lbXqjK8SYkET7K4ELZelrQysLZPtUNZiEBWQJEaDUBUZmyTKobe62KMRT'
         + 'BBhm7ElGmt8kx1rm2EUA9WeFm5Jh43N80WcKaBR7iwtoHC4KwSaCQAbzZ4xlAsEGeClFgzAfmd85QxWd0KZPwBCWeEDMr5wAbzZ3'
         + 'RCgJBlnrEK80BrZ_GeDCAEUlgK0iMsIwN2ksAFyGiTc3lrHZet0LaEJzeQQmCkByE9vZyGEMVXwSZqwAIBBPbQlmFDxPcwlmTAKE'
-        + 'T3kA7mesASErcQAYkZ7Q09kQxnrAJ4T4MAQhnrABx8T4EECvVBxn1ALoT40AQhotAEHLBkAGDxPiroVs6A',
+        + 'T3kA7mesASErcQAYkZ7Q09kQxnrAJ4T4MAQhnrABx8T4EECvVBxn1ALoT40AQhotAEHLBkAGFxPi1lWzsLc6FsEAlv6LEgyQQEcJ'
+        + 'cPFSdWSiDCakwA2UJc66NLayozfMgzsTS6NDDLsUAFAme8ExhixWfRYQN0BJGGdASmf0AMuGHJABRZn7BQ-ExivzATz4LAsaBQFM'
+        + '-NwAy8IXFABQZp0u_fdaA',
     // hours-24                  24 hours: 24-hour forecast, Compact calendar
     // hours-24-health           24 hours + Health: 24-hour forecast, Compact calendar | Health, No calendar
     // hours-24-radar            24 hours + Radar: 24-hour forecast, Compact calendar | Rain radar, No calendar
@@ -109,7 +130,10 @@ module.exports = {
     // no-calendar-health        No calendar + Health: 24-hour forecast, No calendar | Health, No calendar
     // no-calendar-radar         No calendar + Radar: 24-hour forecast, No calendar | Rain radar, No calendar
     // no-calendar-health-radar  No calendar + Health + Radar: 24-hour forecast, No calendar | Health, No calendar | Rain radar, No calendar
-    '': '~AAJPUtvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFglYFOzK5ObS3t1gYZlxuXGFgixOrS2SiC5MrYysLmyyhG'
+    // elegant-hours-24          Elegant 24 hours: 24-hour forecast, Compact calendar
+    // elegant-no-calendar       Elegant, no calendar: 24-hour forecast, No calendar
+    // elegant-health-radar      Elegant + Health + Radar: 24-hour forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    '': '~AAMwKtvZE0shEdETQ3urk5lpkaERYRNzC2stgiZGhBOClgi7sLoxtFglYFOzK5ObS3t1gYZlxuXGFgixOrS2SiC5MrYysLmyyhG'
         + 'wtjqyuZEdPZE2MLy3urooOTK5srpYRMbq5uje22EMSBCZODqmysrIy2IDo5OrLYdtLK7p7kyMrkYWF6ohoKERRIJqje4KbS9MsoK'
         + 'mUWCSYytzO6NE4ImkWCSQ0s7QmN7vKCbO5MLg0RYLI7k0siY0tzK5mEKjNKCqtOVUoXt7MzRYWqbQwsjS3M8LhWiMLS2PKSxt7c5'
         + 'wQgsrsrK1sjC8wRgyhN7YyQQgqpujCxtcLgshN7I8mMqhMLIwuUWQqq4ODK5Q6Ck6MmOFDHCBjFtjCKLwmCMeiUNgnEohCYKRaGw'
@@ -122,5 +146,7 @@ module.exports = {
         + '9nGeCWvYLoBHCfGF9wcm9ignsmFw4aWaH76jQShu-ZqMk5vUrgJUZXiTJsifZYThbQstaGVhbJ-9hrRIgKyBIjQagJ7RuSeNDb3V'
         + 'udIqq6DDSuJJ5Nb5J3LW5sIoB6tPrNyTIpub5pAYU1Qj3AhbVGFwVgk1SgA6M0_jKWIINPlKLBmA8tPZycitPIUztgCEtPoGZaPg'
         + 'A6M08iFKWDLUOIWgoDM1MM8GEAIpLT1pEZYRgbtc4AMNtYG5vLWOy9boW1WTm8ghMFIDaKO-zfMIYr9gk0jgAQrijuhLRCHijxhL'
-        + 'ReATgo9IB3NQ4AkJZUgAzu1Ehp-yhjUOATIo-YAhDUOADuQo-IIFoaDjUiAWoo_oAhDWSAIOWqIAMxCj9XcmbOg'
+        + 'ReATgo9IB3NQ4AkJZUgAzu1Ehp-yhjUOATIo-YAhDUOADuQo-IIFoaDjUiAWoo_oAhDWSAIOWqIAM1Cj9rP5nYW50LYIBN70WJBk'
+        + 'ggIQTfeKmIsj0GE1EgBsoTg10aW1lRm-ZC1Yml0aGGXYoAKqtRYJjJLitSCwgboCIMlSAlNTIAZcMmqACtLUuCh_zjFpWAlH--BY'
+        + '1QgKYgBYAZeEUEgAqy2IXa_H7g'
 };

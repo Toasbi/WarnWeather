@@ -19,7 +19,11 @@
 // screens its cards offer (FLICKS: none, Health, Rain radar, both), in that order. A card is
 // offered as Add a screen offers it (screen-presets.js cards: its kind's needs, against the watch's
 // env). A watch the page doesn't know ('', as the phone names one whose platform it can't tell)
-// gets the presets made on such a page: the page reads it as capable, as everywhere.
+// gets the presets made on such a page: the page reads it as capable, as everywhere. Then come the
+// elegant ones (ELEGANT: the owner, 13 Dec: "Also add a few presets that are more elegant.. The
+// other clock font, and no bold values"): a few of those above, each with the Clock font Bitham and
+// Bold values off, set on the page after the look as a user sets them, where the watch has the
+// preset each is made from.
 //
 // Usage: node scripts/gen-app-presets.js          writes the module
 //        node scripts/gen-app-presets.js --list   prints each watch's presets and their screens
@@ -67,6 +71,21 @@ const FLICKS = [
 ];
 // Each Default's sets of flick screens, in order.
 const FLICK_SETS = [[], [FLICKS[0]], [FLICKS[1]], [FLICKS[0], FLICKS[1]]];
+// The elegant presets, in their order, after the others: each the preset of the id `of` above, with
+// ELEGANT_LOOK set over it. An id starts with 'elegant-' and names the preset it is made from, but the
+// one with both flicks, whose 'elegant-hours-24-health-radar' would pass saved-presets.js ID_MAX: its
+// name leaves the 24 hours out too.
+const ELEGANT = [
+  { id: 'elegant-hours-24', name: 'Elegant 24 hours', of: 'hours-24' },
+  { id: 'elegant-days-3', name: 'Elegant 3 days', of: 'days-3' },
+  { id: 'elegant-days-5', name: 'Elegant 5 days', of: 'days-5' },
+  { id: 'elegant-no-calendar', name: 'Elegant, no calendar', of: 'no-calendar' },
+  { id: 'elegant-health-radar', name: 'Elegant + Health + Radar', of: 'hours-24-health-radar' }
+];
+// What an elegant preset sets over the look, as the Watchface tab sets it: the Clock font's Bitham
+// (Montserrat Medium on the colour watches, Bitham 42 Medium on the black and white ones; Roboto Bold
+// is the default) and Bold values off.
+const ELEGANT_LOOK = { timeFont: 'bitham', statusBoldAll: false };
 
 /**
  * The version the presets name (FIRST_RELEASE): the newest release a preset migration came with,
@@ -118,7 +137,8 @@ function cardLabel(P, card) {
  * The presets a watch gets (WHICH PRESETS), each as its parts: the Default's card and the flick
  * screens' cards, and their names in Add a screen.
  * @param {string} watch The watch.
- * @returns {Array<{id: string, name: string, def: Object, flicks: Array<Object>, cards: string[]}>}
+ * @returns {Array<{id: string, name: string, def: Object, flicks: Array<Object>, cards: string[], elegant: ?boolean}>}
+ *   The elegant ones (ELEGANT) last, each with its preset's parts.
  */
 function planFor(watch) {
   const page = bootFor(watch);
@@ -136,14 +156,21 @@ function planFor(watch) {
       name: [def.name].concat(flicks.map((f) => f.name)).join(' + '), def, flicks,
       cards: [def].concat(flicks).map((c) => cardLabel(P, c)) });
   }));
-  return out;
+  // The elegant ones last, each where the watch has the preset it is made from.
+  const elegant = ELEGANT.map((e) => {
+    const of = out.filter((plan) => plan.id === e.of)[0];
+    return of ? Object.assign({}, of, { id: e.id, name: e.name, elegant: true }) : null;
+  }).filter(Boolean);
+  return out.concat(elegant);
 }
 
 /**
  * A plan's preset, made on the page as a user makes it: Keep it simple applied from Discover
- * presets, the Default's Change layout, each flick screen's Add a screen, then New preset.
+ * presets, the Default's Change layout, each flick screen's Add a screen, an elegant one's Clock font
+ * and Bold values (ELEGANT_LOOK) on the Watchface tab, then New preset.
  * @param {string} watch The watch.
- * @param {{name: string, def: Object, flicks: Array<Object>}} plan The preset's parts (planFor).
+ * @param {{name: string, def: Object, flicks: Array<Object>, elegant: ?boolean}} plan The preset's parts
+ *   (planFor).
  * @returns {{preset: Object, screens: Array<Array<Object>>}} The preset as New preset saved it
  *   (plain data), and its screens' rows (screens.js screensOf).
  */
@@ -165,6 +192,7 @@ function make(watch, plan) {
     page.tapAction('addScreen');
     pick(card);
   });
+  if (plan.elegant) { elegantOn(page); }
   page.tapAction('presetSave', 'card');
   page.docDispatch('input', { target: { getAttribute: (n) => (n === 'data-preset-field' ? 'name' : null),
     value: plan.name } });
@@ -177,6 +205,28 @@ function make(watch, plan) {
   const want = 1 + plan.flicks.length;
   if (screens.length !== want) { throw new Error(plan.name + ' made ' + screens.length + ' screens, not ' + want); }
   return { preset, screens: JSON.parse(JSON.stringify(screens)) };
+}
+
+/**
+ * An elegant preset's look over the page's (ELEGANT_LOOK), set as a user sets it on the Watchface
+ * tab: Bitham picked as the Clock font, and Bold values switched off. A screen with Daily summary
+ * would show its own Bold values, which none of them has (the generator stops at one).
+ * @param {Object} page The page (bootFor), its screens made.
+ * @returns {void}
+ * @throws {Error} Where the page didn't take them, or a screen shows Daily summary.
+ */
+function elegantOn(page) {
+  page.tapSegment('timeFont', ELEGANT_LOOK.timeFont);
+  if (page.S.statusBoldAll !== ELEGANT_LOOK.statusBoldAll) { page.clickToggle('statusBoldAll'); }
+  Object.keys(ELEGANT_LOOK).forEach((k) => {
+    if (page.S[k] !== ELEGANT_LOOK[k]) { throw new Error('The page didn\'t take ' + k + ' ' + ELEGANT_LOOK[k]); }
+  });
+  const env = page.ctx.ENV;
+  page.window.Screens.screensOf(page.window.PConf.hooks.runNormalize(page.S, env), env).forEach((rows, i) => {
+    if (rows.some((r) => r.k === 'daily')) {
+      throw new Error('Screen ' + i + ' shows Daily summary: switch its own Bold values off too');
+    }
+  });
 }
 
 /**
@@ -266,5 +316,5 @@ if (require.main === module) {
   }
 }
 
-module.exports = { OUT, WATCHES, DEFAULTS, FLICKS, presetVersion, envOf, planFor, make, makeAll, packedOf, moduleText,
-  build };
+module.exports = { OUT, WATCHES, DEFAULTS, FLICKS, ELEGANT, ELEGANT_LOOK, presetVersion, envOf, planFor, make,
+  makeAll, packedOf, moduleText, build };

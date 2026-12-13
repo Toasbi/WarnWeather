@@ -113,18 +113,20 @@ test('each watch\'s app\'s presets pack within the room New preset leaves free, 
 });
 
 test('each watch has the presets made for it: a Default of each forecast length it has, alone and with Health, Rain '
-  + 'radar or both; aplite none, and a watch the page doesn\'t know those made for one', () => {
+  + 'radar or both, then a few elegant ones; aplite none, and a watch the page doesn\'t know those made for one', () => {
   const four = (d) => [d, d + '-health', d + '-radar', d + '-health-radar'];
   const ids = {};
   gen.WATCHES.forEach((w) => { ids[w] = madeOf(w).map((p) => p.id); });
   // The ids never change (app-presets.js: a copy in My presets keeps its id): pinned here.
+  const elegant = ['elegant-hours-24', 'elegant-no-calendar', 'elegant-health-radar'];
   assert.deepEqual(ids, {
     aplite: [],
-    basalt: four('hours-24').concat(four('no-calendar')),
-    diorite: four('hours-24').concat(four('no-calendar')),
-    emery: four('hours-24').concat(four('days-3'), four('days-5')),
-    flint: four('hours-24').concat(four('no-calendar')),
-    '': four('hours-24').concat(four('no-calendar'))
+    basalt: four('hours-24').concat(four('no-calendar'), elegant),
+    diorite: four('hours-24').concat(four('no-calendar'), elegant),
+    emery: four('hours-24').concat(four('days-3'), four('days-5'),
+      ['elegant-hours-24', 'elegant-days-3', 'elegant-days-5', 'elegant-health-radar']),
+    flint: four('hours-24').concat(four('no-calendar'), elegant),
+    '': four('hours-24').concat(four('no-calendar'), elegant)
   });
   assert.deepEqual(Object.keys(appPresets.MADE).sort(), gen.WATCHES.slice().sort(), 'every watch the app is built for, '
     + 'and one the page doesn\'t know');
@@ -141,8 +143,9 @@ test('each watch has the presets made for it: a Default of each forecast length 
   }));
   assert.deepEqual(Object.keys(names).map((id) => names[id]), ['24 hours', '24 hours + Health', '24 hours + Radar',
     '24 hours + Health + Radar', 'No calendar', 'No calendar + Health', 'No calendar + Radar',
-    'No calendar + Health + Radar', '3 days', '3 days + Health', '3 days + Radar', '3 days + Health + Radar', '5 days',
-    '5 days + Health', '5 days + Radar', '5 days + Health + Radar'], 'the owner\'s style: "Weathergraph + Health"');
+    'No calendar + Health + Radar', 'Elegant 24 hours', 'Elegant, no calendar', 'Elegant + Health + Radar', '3 days',
+    '3 days + Health', '3 days + Radar', '3 days + Health + Radar', '5 days', '5 days + Health', '5 days + Radar',
+    '5 days + Health + Radar', 'Elegant 3 days', 'Elegant 5 days'], 'the owner\'s style: "Weathergraph + Health"');
   gen.WATCHES.forEach((w) => {
     const all = appPresets.forWatch(w);
     assert.equal(new Set(all.map((p) => p.id)).size, all.length, (w || '\'\'') + ': one id each, the owner\'s too');
@@ -151,19 +154,48 @@ test('each watch has the presets made for it: a Default of each forecast length 
   });
 });
 
+test('each elegant preset is the one it is made from with the Bitham clock and Bold values off, and nothing else, '
+  + 'after the others', () => {
+  // The owner, 13 Dec: "Also add a few presets that are more elegant.. The other clock font, and no bold values".
+  assert.deepEqual(gen.ELEGANT_LOOK, { timeFont: 'bitham', statusBoldAll: false });
+  let seen = 0;
+  gen.WATCHES.forEach((w) => {
+    const all = appPresets.forWatch(w);
+    const at = (id) => all.findIndex((p) => p.id === id);
+    gen.ELEGANT.forEach((e) => {
+      if (at(e.id) === -1) {
+        assert.equal(at(e.of), -1, (w || '\'\'') + ': ' + e.id + ' wherever ' + e.of + ' is');
+        return;
+      }
+      seen += 1;
+      const p = all[at(e.id)];
+      const of = all[at(e.of)];
+      assert.notEqual(of.values.timeFont, 'bitham', 'premise: ' + e.of + ' draws another clock');
+      assert.deepEqual(p.values, Object.assign({}, of.values, gen.ELEGANT_LOOK), p.id + ' on ' + (w || '\'\'') + ': '
+        + e.of + '\'s values but the clock font and Bold values');
+      assert.equal(p.name, e.name, p.id);
+    });
+    const made = madeOf(w).map((p) => p.id);
+    const elegant = made.filter((id) => id.indexOf('elegant-') === 0);
+    assert.deepEqual(made.slice(made.length - elegant.length), elegant, (w || '\'\'') + ': after the others, before the '
+      + 'owner\'s (forWatch)');
+  });
+  assert.equal(seen, 4 + 3 * 4, 'four on the Pebble Time 2, three on every other watch but aplite');
+});
+
 // The switcher's name (page/settings/saved-presets-window.js .prs-name: Inter, which the page carries,
 // bold at 15 px), measured in Chromium: each character's advance, in px, which add up to a name's
 // width within a pixel. A character not listed counts as the widest one listed, the W.
-const ADVANCE = { ' ': 3.56, '+': 10.19, '2': 9.45, '3': 9.69, '4': 10.15, '5': 9.34, 'B': 9.93, 'C': 11.1,
-  'D': 10.84, 'H': 11.21, 'K': 10.79, 'N': 11.44, 'O': 11.56, 'R': 9.86, 'T': 10.02, 'W': 15.57, 'a': 8.71,
-  'b': 9.46, 'c': 8.83, 'd': 9.46, 'e': 8.94, 'g': 9.48, 'h': 9.34, 'i': 4.07, 'l': 4.07, 'm': 13.69, 'n': 9.34,
-  'o': 9.2, 'p': 9.46, 'r': 6.11, 's': 8.41, 't': 5.5, 'u': 9.34, 'w': 12.76, 'y': 9.04 };
+const ADVANCE = { ' ': 3.56, '\'': 5.09, '+': 10.19, ',': 5.01, '2': 9.45, '3': 9.69, '4': 10.15, '5': 9.34,
+  'B': 9.93, 'C': 11.1, 'D': 10.84, 'E': 9.12, 'H': 11.21, 'K': 10.79, 'N': 11.44, 'O': 11.56, 'R': 9.86, 'T': 10.02,
+  'W': 15.57, 'a': 8.71, 'b': 9.46, 'c': 8.83, 'd': 9.46, 'e': 8.94, 'g': 9.48, 'h': 9.34, 'i': 4.07, 'l': 4.07,
+  'm': 13.69, 'n': 9.34, 'o': 9.2, 'p': 9.46, 'r': 6.11, 's': 8.41, 't': 5.5, 'u': 9.34, 'w': 12.76, 'y': 9.04 };
 // The name's room in the switcher on a 320 px screen, the narrowest the page is laid out for, as
 // Chromium lays it out: the pinned watch's width less the two 40 px arrows, the switcher reaching
 // 10 px past it on each side.
 const NAME_ROOM_320 = 228;
 
-test('each name made for a watch fits the switcher on one line at 320 px, as Chromium draws it', () => {
+test('each name of a watch\'s app\'s presets fits the switcher on one line at 320 px, as Chromium draws it', () => {
   // What the room above was measured with: the switcher's margins, its arrows and the name's font.
   const css = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'pkjs', 'page', 'settings',
     'saved-presets-window.js'), 'utf8');
@@ -173,7 +205,8 @@ test('each name made for a watch fits the switcher on one line at 320 px, as Chr
   const widthOf = (name) => name.split('').reduce((sum, c) => sum + (ADVANCE[c] || widest), 0);
   // The measure holds: the longest name, as Chromium drew it, 213.97 px.
   assert.ok(Math.abs(widthOf('No calendar + Health + Radar') - 213.97) < 1, String(widthOf('No calendar + Health + Radar')));
-  gen.WATCHES.forEach((w) => madeOf(w).forEach((p) => {
+  // Those made for each watch, and the owner's.
+  gen.WATCHES.forEach((w) => appPresets.forWatch(w).forEach((p) => {
     assert.ok(widthOf(p.name) <= NAME_ROOM_320, p.name + ': ' + Math.ceil(widthOf(p.name)) + ' px of ' + NAME_ROOM_320);
   }));
 });

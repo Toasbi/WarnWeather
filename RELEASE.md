@@ -111,11 +111,12 @@ app, which the settings page's Discover presets shows, each watch its own
 (`src/pkjs/settings/domain/app-presets.js` forWatch):
 
 - Those made for each watch, first: the look of the owner's Keep it simple with screens from Add a
-  screen's cards, in `src/pkjs/settings/domain/app-presets.generated.js`, which
-  `node scripts/gen-app-presets.js` writes from the settings page itself; never edit it by hand. Run
-  the script after a change to Add a screen's cards, to Keep it simple or to a look setting's
-  default: `test/settings/domain/app-presets-generated.test.js` fails while the module is stale.
-  aplite gets none, and its Presets card no Discover presets row.
+  screen's cards, then a few of them again with the Bitham clock and Bold values off (Elegant), in
+  `src/pkjs/settings/domain/app-presets.generated.js`, which `node scripts/gen-app-presets.js`
+  writes from the settings page itself; never edit it by hand. Run the script after a change to Add
+  a screen's cards, to Keep it simple or to a look setting's default:
+  `test/settings/domain/app-presets-generated.test.js` fails while the module is stale. aplite gets
+  none, and its Presets card no Discover presets row.
 - Then the owner's own, in `ENTRIES` of `app-presets.js`, each its text as a preset's Copy gives
   it, shown on the watch it was saved on (the five are the Pebble Time 2's).
 

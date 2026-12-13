@@ -251,15 +251,16 @@ forWatch), shown in Discover presets under From WarnWeather. First come those ma
 the look of the owner's Keep it simple with screens from Add a screen's cards, a Default of each
 forecast length the watch has (where it has 24 hours alone, one without the calendar too), alone and
 with a Health screen, a Rain radar screen or both to flick to, each named for them ("24 hours +
-Health"). Then come those its owner made on the watch, the Pebble Time 2's five (each one's text as
-its Copy gives it, or as the dev builds' Copy gave it). aplite gets none, and a watch the page
-doesn't know those made for one. Each has an id that never changes, even when it is renamed, the
-same for the same idea on every watch. They are never in My presets by themselves: Add to My presets
-copies one there, under its name (with a number where My presets has it already), where it is the
-user's own to apply, copy, rename and delete, counted towards the hundred. The copy keeps the id and
-the watch it was made for, so Discover presets on that watch says it is in My presets, renamed or
-not; a copy saved on another watch holds that watch's preset and doesn't count. A list a dev build
-stored keeps the App's presets it started with.
+Health"), then a few of them again with the Bitham clock and Bold values off ("Elegant 24 hours").
+Then come those its owner made on the watch, the Pebble Time 2's five (each one's text as its Copy
+gives it, or as the dev builds' Copy gave it). aplite gets none, and a watch the page doesn't know
+those made for one. Each has an id that never changes, even when it is renamed, the same for the
+same idea on every watch. They are never in My presets by themselves: Add to My presets copies one
+there, under its name (with a number where My presets has it already), where it is the user's own to
+apply, copy, rename and delete, counted towards the hundred. The copy keeps the id and the watch it
+was made for, so Discover presets on that watch says it is in My presets, renamed or not; a copy
+saved on another watch holds that watch's preset and doesn't count. A list a dev build stored keeps
+the App's presets it started with.
 _Avoid_: ready-made (the owner, 12 Dec: "keep it real"); built-in or default presets (a built-in
 preset is a layout's, Preset (layout); a default is a setting's value).
 

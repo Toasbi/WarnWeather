@@ -128,10 +128,12 @@ test('every screen of the presets made for each watch is the card of Add a scree
     const list = appPresets.MADE[w] ? presets.unpackList(appPresets.MADE[w]) : [];
     const want = [];
     list.forEach((p) => {
-      // Its id names its Default, then its flick screens (scripts/gen-app-presets.js).
-      const def = gen.DEFAULTS.filter((d) => p.id === d.id || p.id.indexOf(d.id + '-') === 0)
+      // Its id names its Default, then its flick screens (scripts/gen-app-presets.js), or, an elegant
+      // one's, the preset it is made from.
+      const id = (gen.ELEGANT.filter((e) => e.id === p.id)[0] || { of: p.id }).of;
+      const def = gen.DEFAULTS.filter((d) => id === d.id || id.indexOf(d.id + '-') === 0)
         .sort((a, b) => b.id.length - a.id.length)[0];
-      const flicks = p.id.slice(def.id.length).split('-').filter(Boolean)
+      const flicks = id.slice(def.id.length).split('-').filter(Boolean)
         .map((id) => gen.FLICKS.filter((f) => f.id === id)[0]);
       [def].concat(flicks).forEach((card, i) => want.push([p.name, M.nameOf(i), card.kind + ':' + card.cal]));
     });

@@ -12,9 +12,10 @@
 //    writes; never edit it by hand): the owner's Keep it simple look, with the screens of Add a
 //    screen's cards, a Default of each forecast length the watch has (24 hours alone has a Default
 //    without its calendar too), alone and with a Health screen, a Rain radar screen or both to
-//    flick to, each as the settings page saves it on that watch. The same idea has the same id on
-//    every watch. aplite, whose Watchface tab has no screens, gets none; a watch MADE doesn't name
-//    gets those made for one the page doesn't know ('').
+//    flick to, then a few of them again with the Bitham clock and Bold values off (Elegant), each as
+//    the settings page saves it on that watch. The same idea has the same id on every watch. aplite,
+//    whose Watchface tab has no screens, gets none; a watch MADE doesn't name gets those made for
+//    one the page doesn't know ('').
 //  - ENTRIES: the owner's own, each on the watch it was saved on (the watch its text names).
 // Each is:
 //  - id: a name for it that never changes, even when the preset is renamed here later. A copy in a
