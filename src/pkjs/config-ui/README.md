@@ -1138,14 +1138,14 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 | `undoToast(text, at)` | The Undo after a delete, in the list the thing went from. `flash(box, v, ms, repaint)` keeps its text in `box` for `ms`, then repaints without it; `unflash(box)` removes it early. |
 | `newRow(label, note, at)` | A list's New row at its foot: the plus and what it makes in the accent, how many there are on the right. A note too long for the row wraps there; the words stay on one line. |
 | `listRow(o)` | A list's row that opens something of its own (a picker, a dialog): its name, the line under it and the red arrow, then the × that takes it out where it can go (`o.x`, its attributes with its `aria-label`; `null` for none). The rows' wrapper carries `role="list"`. |
-| `chip(label, at, {icon, on})` | A chip: an Add chip (the plus first) or a toggle chip (tinted and ticked while on). |
+| `chip(label, at, {icon, on, nav})` | A chip: an Add chip (the plus first), a toggle chip (tinted and ticked while on) or a chip that opens a screen of its own (`nav`: the red arrow after its label, All presets). |
 | `dropdown(label, at, picture)` | A dropdown: its picture (`picture`, optional markup: the icon a select of pictures shows), what is picked, then the ▾ that opens its picker. A `select` row's trigger is this, and so is a value an app's own view picks through a sheet (`ctx.openSheet`). |
 | `editButton(label, at)` | An Edit button: the outlined text button beside a value that opens what changes it (a row's edit sheet, a dialog an app's own view opens). |
 | `spinner()`, `waitButton(name)` | A ring that turns while something loads (a fade with reduced motion), silent to a screen reader; and an Edit button that waits: the spinner in its place, which can't be pressed, `name` its accessible name. |
 | `penButton(name, at)`, `renameField(o)` | The pencil after a name that renames it, and the name field with OK beside it. |
 | `header(o)` | A full-screen view's header: the way out (× or ‹), the kicker over the title with its pencil, Done; while renaming, the name field with OK. |
 | `popupHeader(title, closeAt)` | A popup over the page: its title and the × that closes it, in a `.ui-pop` holding a `.ui-pop-card`. |
-| `note(text)`, `icon(name)`, `attrs(map)` | A note in the page's info look; a line icon (plus, pen, check, x, grip); a tag's attributes, each escaped. |
+| `note(text)`, `icon(name)`, `attrs(map)` | A note in the page's info look; a line icon (plus, pen, check, x, grip, swap, and prev and next, the presets' switcher's arrows); a tag's attributes, each escaped. |
 
 `at` is always a tag's attributes as a map (what a tap does, `aria-*`), escaped by `attrs`.
 `true` gives a bare attribute, and `null`, `undefined` and `false` leave it out.

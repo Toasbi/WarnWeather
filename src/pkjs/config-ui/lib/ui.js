@@ -26,7 +26,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     check: 'M5 12.5l4.5 4.5L19 7.5',
     x: 'M6 6l12 12M18 6L6 18',
     grip: 'M5 8.5h14M5 12h14M5 15.5h14',
-    swap: 'M5 8h13M14 4.5L18 8l-4 3.5M19 16H6M10 12.5L6 16l4 3.5'
+    swap: 'M5 8h13M14 4.5L18 8l-4 3.5M19 16H6M10 12.5L6 16l4 3.5',
+    prev: 'M15 5l-7 7 7 7',
+    next: 'M9 5l7 7-7 7'
   };
 
   /**
@@ -141,21 +143,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * A chip: an Add chip (the screen editor's Add row: the plus in the accent before what it
-   * adds) or a toggle chip (Graphs' Show on: on, tinted and ticked). Its group carries the
+   * adds), a toggle chip (Graphs' Show on: on, tinted and ticked) or a chip that opens a screen of
+   * its own (the presets' All presets: the red arrow after its label). Its group carries the
    * caption (a .ui-cap) and the role. A disabled chip takes no tap; a dim one looks greyed out
    * and is marked so (aria-disabled) but still takes a tap (the screen editor's graph chip that
    * says why it cannot be added).
    * @param {string} label What it says.
    * @param {Object} at Its attributes (what a tap does, aria-pressed, aria-disabled, disabled).
-   * @param {{icon: ?string, on: boolean, dim: boolean}} [o] An icon before the label, whether it
-   *   is on, and whether it looks greyed out.
+   * @param {{icon: ?string, on: boolean, dim: boolean, nav: boolean}} [o] An icon before the label,
+   *   whether it is on, whether it looks greyed out, and whether it opens a screen (navArrow).
    * @returns {string} Markup
    */
   function chip(label, at, o) {
     var opt = o || {};
     var all = opt.dim ? Object.assign({}, at, { 'aria-disabled': 'true' }) : at;
     return '<button type="button" class="ui-chip' + (opt.on ? ' on' : '') + (opt.dim ? ' dim' : '') + '"' + attrs(all) + '>'
-      + (opt.icon ? icon(opt.icon) : '') + esc(label) + '</button>';
+      + (opt.icon ? icon(opt.icon) : '') + esc(label) + (opt.nav ? navArrow() : '') + '</button>';
   }
 
   /**
