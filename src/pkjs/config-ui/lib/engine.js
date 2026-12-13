@@ -4693,15 +4693,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       legacyCopy(text);
     }
+    // The textarea goes into the open dialog when there is one: showModal() makes everything
+    // outside it inert, so a textarea on the body can't be selected and copies nothing (My presets'
+    // Copy, a sheet's [data-copy]).
     function legacyCopy(text) {
+      var dlg = document.getElementById('modal');
+      var host = dlg && dlg.open ? dlg : document.body;
+      var before = document.activeElement;
       try {
         var ta = document.createElement('textarea');
         ta.value = text; ta.setAttribute('readonly', '');
         ta.style.position = 'fixed'; ta.style.top = '-1000px';
-        document.body.appendChild(ta);
+        host.appendChild(ta);
         ta.select(); ta.setSelectionRange(0, text.length);
         var done = document.execCommand('copy');
-        document.body.removeChild(ta);
+        host.removeChild(ta);
+        if (before && before.focus) { before.focus(); }
         return done;
       } catch (e) { return false; }
     }

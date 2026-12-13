@@ -396,6 +396,35 @@ test('Copy hands the preset\'s text to the clipboard and shows it in a box to se
   assert.equal(h.win().indexOf('readonly'), -1);
 });
 
+test('Copy without the clipboard API copies from inside the open window, which showModal() leaves the only part '
+  + 'that can be selected', (t) => {
+  // The page's own copyText (engine.js): this harness has no navigator.clipboard, as a webview that
+  // refuses it, so the text goes through a hidden textarea and execCommand('copy'). The owner, 13 Dec:
+  // "the copy button doesn't copy anymore" once Copy moved into My presets' window, because the
+  // textarea sat on the body, which a modal <dialog> makes inert.
+  const h = page(t);
+  const body = h.window.document.body;
+  const copies = [];
+  let last = null;
+  h.modal.appendChild = (c) => { c.parentNode = h.modal; last = c; return c; };
+  h.modal.removeChild = (c) => { c.parentNode = null; return c; };
+  const onBody = body.appendChild;
+  body.appendChild = (c) => { last = c; return onBody(c); };
+  h.window.document.execCommand = (cmd) => {
+    copies.push({ cmd, text: last.value, in: last.parentNode === h.modal ? 'window' : last.parentNode === body ? 'body' : '' });
+    return true;
+  };
+  openMine(h);
+  h.modal.open = true;   // the native <dialog> after showModal()
+  h.tapAction('presetCopy', 1, 'modal');
+  assert.deepEqual(copies, [{ cmd: 'copy', text: presets.toText(SAVED[1]), in: 'window' }]);
+  assert.equal(last.parentNode, null, 'the textarea is gone again');
+  // With no window open (the setup's copy buttons), it copies from the body as before.
+  h.modal.open = false;
+  h.window.PConf.copyText('a link');
+  assert.deepEqual(copies[1], { cmd: 'copy', text: 'a link', in: 'body' });
+});
+
 test('Delete takes a preset off the list, with an Undo where its row was', async (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light', timeFont: 'bitham' } });
   openMine(h);

@@ -318,6 +318,7 @@ function makeNode(tag) {
     parentNode: null, children: [], value: '', focuses: 0,
     focus() { node.focuses += 1; },
     select() {},
+    setSelectionRange() {},
     classList: { add() {}, remove() {}, contains() { return false; } },
     setAttribute(n, v) { attrs[n] = String(v); },
     getAttribute(n) { return Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null; },
