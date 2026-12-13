@@ -8,6 +8,9 @@
 (function () {
     var PreviewSvg = (typeof require !== 'undefined') ? require('../settings/preview-svg.js') : window.PreviewSvg;
     var resolveInk = (typeof require !== 'undefined') ? require('../../theme/domain/resolve-ink.js') : window.ResolveInk;
+    // The heart-rate line's rounded corners, the watch's (chart_corner.h).
+    var chartCurve = (typeof require !== 'undefined')
+        ? require('../../forecast-graphs/domain/chart-curve.js') : window.ChartCurve;
     var rect = PreviewSvg.rect, txt = PreviewSvg.txt, svgFrame = PreviewSvg.svgFrame, previewInk = PreviewSvg.previewInk;
 
     // The sample: 24 hours ending at 18:00, one entry per hour (the watch's slots).
@@ -99,7 +102,9 @@
         // over the sleep stripe as the watch draws them (its BARS layer maps a value from
         // the plot's bottom): green on a colour theme, the background on B&W, and — on
         // every theme but colour-dark — an outline in the ink round the top and sides
-        // (chart.c's bar outline; the axis closes the bottom).
+        // (chart.c's bar outline; the axis closes the bottom). Colour-dark draws chart.c's halo
+        // alone: a ring of the background round the top and sides, in the room the picture
+        // leaves beside each bar, between it and the stripe and gridlines.
         var peak = 0;
         STEPS.forEach(function (v) { if (v > peak) { peak = v; } });
         var barTop = PT + 6, barSpan = PB - barTop;
@@ -115,6 +120,10 @@
             if (!STEPS[i]) { continue; }
             var h = Math.max(1.5, STEPS[i] / (peak * 1.1) * barSpan);
             var x0 = PX0 + i * pitch + 0.8, y0 = PB - h, x1 = x0 + bw, yb = PB;
+            if (!outlined) {
+                e += rect((x0 - 0.8).toFixed(1), (y0 - 0.8).toFixed(1), (bw + 1.6).toFixed(1), (h + 0.8).toFixed(1),
+                    ink.bg);
+            }
             e += rect(x0.toFixed(1), y0.toFixed(1), bw.toFixed(1), h.toFixed(1), hk.steps);
             if (outlined) {
                 e += '<path d="M' + x0.toFixed(1) + ' ' + yb + ' V' + y0.toFixed(1) + ' H' + x1.toFixed(1) + ' V' + yb
@@ -122,25 +131,29 @@
             }
         }
         // The heart-rate line on the scale: an hour outside it breaks the line and shows as
-        // a dot on the edge it left through.
+        // a dot on the edge it left through. Each run of hours on the scale is the watch's line
+        // through them (chart.c chart_render_line, chart-curve.js linePaths): a rounded corner at
+        // each hour, R of the picture's units, and none at a run's ends, which an hour off the
+        // scale or the day's edge leaves straight (chart_corner.h THE NEIGHBOURS); straight
+        // segments previewing a watch that draws its lines straight (chart-curve.js cornerSize).
+        // A lone hour between two breaks is a square the line's width, as the watch marks one.
         var sc = hrScale(st.hrScale), yHi = PT + 3, yLo = PB - STRIPE - GAP;
-        var hrColor = hk.hr;
-        var path = '', dots = '', open = false;
+        var hrColor = hk.hr, hrW = 2.2;
+        var hrPts = [], offScale = [], dots = '';
         for (i = 0; i < n; i++) {
-            var cx = (PX0 + (i + 0.5) * pitch).toFixed(1);
-            if (HR[i] > sc.hi || HR[i] < sc.lo) {
+            var cx = +(PX0 + (i + 0.5) * pitch).toFixed(1);
+            var off = HR[i] > sc.hi || HR[i] < sc.lo;
+            offScale.push(off);
+            hrPts.push(off ? null : [cx, +(yLo - (HR[i] - sc.lo) / (sc.hi - sc.lo) * (yLo - yHi)).toFixed(1)]);
+            if (off) {
                 dots += rect((cx - 1.5).toFixed(1), ((HR[i] > sc.hi ? yHi : yLo) - 1.5).toFixed(1), 3, 3, hrColor);
-                open = false;
-                continue;
             }
-            var cy = (yLo - (HR[i] - sc.lo) / (sc.hi - sc.lo) * (yLo - yHi)).toFixed(1);
-            path += (open ? ' L' : ' M') + cx + ' ' + cy;
-            open = true;
         }
-        if (path) {
-            e += '<path d="' + path.slice(1) + '" fill="none" stroke="' + hrColor + '" stroke-width="2.2"'
-                + ' stroke-linejoin="round" stroke-linecap="round"></path>';
-        }
+        chartCurve.linePaths(hrPts, offScale, false, chartCurve.cornerSize(env)).forEach(function (part) {
+            e += part.lone ? rect((part.lone[0] - hrW / 2).toFixed(1), (part.lone[1] - hrW / 2).toFixed(1), hrW, hrW, hrColor)
+                : '<path d="' + part.d + '" fill="none" stroke="' + hrColor + '" stroke-width="' + hrW
+                    + '" stroke-linejoin="round" stroke-linecap="round"></path>';
+        });
         e += dots;
         // The frame (left and bottom) and the hour axis.
         e += '<path d="M' + PX0 + ' ' + PT + ' V' + PB + ' H' + PX1 + '" fill="none" stroke="' + furniture

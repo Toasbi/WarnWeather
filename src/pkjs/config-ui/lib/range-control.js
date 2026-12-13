@@ -303,10 +303,21 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * Resolve a threshold slider's two stored values (display-unit strings; comma
-   * decimals tolerated) into track order. Roles map to thumbs by the kind's
-   * direction: the WORSE end owns the danger thumb — below-is-worse puts danger
-   * on the left (lo) and warn on the right (hi); above-is-worse the reverse.
+   * One of a threshold slider's stored values as a number: a display-unit string, its blanks
+   * dropped and a comma read as the decimal point ('7,5' is 7.5).
+   * @param {*} v Stored value.
+   * @returns {number} The number; NaN for '' or a value that is no number.
+   */
+  function thresholdNumber(v) {
+    var s = String(v == null ? '' : v).replace(/,/g, '.').replace(/\s/g, '');
+    return s === '' ? NaN : Number(s);
+  }
+
+  /**
+   * Resolve a threshold slider's two stored values (thresholdNumber) into track
+   * order. Roles map to thumbs by the kind's direction: the WORSE end owns the
+   * danger thumb — below-is-worse puts danger on the left (lo) and warn on the
+   * right (hi); above-is-worse the reverse.
    * Unset/garbage values fall back to the item's seeds and everything is clamped
    * into [min, max] so a stale stored value can't strand a thumb off the track.
    * @param {Object} item Resolved range item (rangeFrom config merged).
@@ -317,8 +328,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function thresholdValues(item, warnRaw, dangerRaw) {
     var min = Number(item.min), max = Number(item.max);
     function num(v, dflt) {
-      var s = String(v == null ? '' : v).replace(/,/g, '.').replace(/\s/g, '');
-      var n = s === '' ? NaN : Number(s);
+      var n = thresholdNumber(v);
       if (!isFinite(n)) { n = dflt; }
       if (n < min) { n = min; }
       if (n > max) { n = max; }
@@ -875,6 +885,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     parseRange: parseRange,
     moveThumb: moveThumb,
     pickThumb: pickThumb,
+    thresholdNumber: thresholdNumber,
     thresholdValues: thresholdValues,
     renderThresholdRange: renderThresholdRange,
     paintThresholdRange: paintThresholdRange,

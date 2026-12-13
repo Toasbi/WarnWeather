@@ -16,6 +16,7 @@ const E = require('../../../src/pkjs/config-ui/lib/engine.js');
 require('../../../src/pkjs/page/settings/blocks.js');
 const FH = require('../../../src/pkjs/page/forecast-graphs/forecast-hints.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
+const { lineVertices } = require('../../helpers/line-path.js');
 
 const PICKERS = ['secondaryLine', 'thirdLine', 'fourthLine', 'fifthLine'];
 const METRICS = ['precip_prob', 'cloud', 'wind', 'gust', 'uv', 'pressure', 'feels', 'dew'];
@@ -318,8 +319,16 @@ test('the preview draws an Alert line where its sample reaches warn, and aplite\
   const only = uvPaths(FC.forecastPreview(Object.assign({ uvLineShow: 'alert' }, base), { color: true }));
   assert.equal(only.length, 1, 'one run: the morning above warn');
   assert.match(only[0], /^M20,/, 'starting on slot 0');
-  assert.equal((only[0].match(/ C/g) || []).length, 3, 'four vertices: slots 0 to 2, then slot 3');
-  assert.match(only[0], /,94$/, 'down to the warn row (the plot\'s baseline) on slot 3');
+  const vertices = lineVertices(only[0]);
+  assert.deepEqual(vertices.map((v) => Math.round((v[0] - 20) / (177 / 11))), [0, 1, 2, 3],
+    'four vertices: slots 0 to 2, then slot 3');
+  // Down to the warn row (the plot's baseline) on slot 3: onto it where the lines are straight
+  // (Pebble Time), else on slot 3's corner, which the zeros past it give it, over the row by
+  // less than the corners' 3 units.
+  const straight = uvPaths(FC.forecastPreview(Object.assign({ uvLineShow: 'alert' }, base),
+    { color: true, roundedCorners: false }));
+  assert.match(straight[0], /,94$/, 'down to the warn row (the plot\'s baseline) on slot 3');
+  assert.ok(94 - vertices[3][1] > 0 && 94 - vertices[3][1] < 3, 'on its corner: ' + vertices[3][1]);
   // aplite draws All whatever is stored (B&W: the line's stroke is the theme's ink).
   const apliteSvg = (over) => FC.forecastPreview(Object.assign({}, base, over), APLITE);
   assert.equal(apliteSvg({ uvLineShow: 'alert' }), apliteSvg({}), 'aplite: Alert previews as All');

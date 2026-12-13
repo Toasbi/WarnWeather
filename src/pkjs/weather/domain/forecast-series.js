@@ -33,22 +33,69 @@ function permilleToByte(pm) {
 }
 
 /**
+ * The lowest and highest value of a series, a value that is no finite number skipped.
+ * @param {Array} values The series.
+ * @returns {?{min: number, max: number}} null when it holds no finite number.
+ */
+function rangeOf(values) {
+    var min = Infinity, max = -Infinity, i, v;
+    for (i = 0; i < values.length; i += 1) {
+        v = values[i];
+        if (typeof v !== 'number' || !isFinite(v)) { continue; }
+        if (v < min) { min = v; }
+        if (v > max) { max = v; }
+    }
+    return isFinite(min) ? { min: min, max: max } : null;
+}
+
+/**
+ * THE TEMPERATURE AXIS: the one value space the air's curve and the feels-like and dew point lines
+ * are drawn in, worked out once from the air's temperatures as exact as the provider gave them
+ * (applyForecastSeries). The coolest hour lands on its rounded value (min) and the warmest on its own
+ * (max), the whole degrees TEMP_MIN and TEMP_MAX name, and every temperature between them as far
+ * along as its exact value lies: the curves keep the shape the forecast has between whole degrees
+ * (rounded, a narrow day's hours share a handful of rows: steps where the temperature glides), while
+ * the air's lowest and highest byte still name the labels' whole degrees, as the watch's grid lines
+ * and numbers read them (temp_grid.h). A feels-like or dew point value the air never reaches keeps
+ * its distance in degrees from the end it passes, as the watch's numbers read it back
+ * (temp_axis_pad.h temp_axis_byte_temp): stretched as the air between its ends is, a narrow day
+ * would move it by degrees. A flat air series sits on its whole degree.
+ * @param {Array} exact The air, °F, unrounded; a value that is no finite number is skipped.
+ * @returns {?{min: number, max: number, at: function(*): *}} The air's whole-degree ends, and where a
+ *   °F value lies on the axis (a value that is no finite number as it is); null when the air holds no
+ *   finite number.
+ */
+function tempAxisOf(exact) {
+    var range = rangeOf(exact);
+    if (!range) { return null; }
+    var lo = range.min, hi = range.max, min = Math.round(lo), max = Math.round(hi);
+    return {
+        min: min,
+        max: max,
+        at: function (t) {
+            if (typeof t !== 'number' || !isFinite(t)) { return t; }
+            if (t <= lo) { return min + (t - lo); }
+            if (t >= hi) { return max + (t - hi); }
+            // (t - lo) / (hi - lo) runs from 0 to 1 between the ends, which land on whole degrees.
+            return min + (max - min) * ((t - lo) / (hi - lo));
+        }
+    };
+}
+
+/**
  * Scale a temperature series to 0..250 bytes across its own min..max — or, when a
  * band is supplied, across the union of that band and the series — and report the
  * band actually used (for the watch's hi/lo labels). Callers without a band get
  * today's behaviour unchanged; the band arm exists for the joint temp∪feels axis
  * (see applyForecastSeries).
- * @param {number[]} temps Whole-degree temperatures.
+ * @param {number[]} temps Temperatures, °F, on the temperature axis (tempAxisOf).
  * @param {{min: number, max: number}} [band] Optional wider scaling band.
  * @returns {{bytes: number[], min: number, max: number}} Scaled bytes + used range.
  */
 function tempTrendToBytes(temps, band) {
-    var min = Infinity, max = -Infinity, i;
-    for (i = 0; i < temps.length; i += 1) {
-        if (temps[i] < min) { min = temps[i]; }
-        if (temps[i] > max) { max = temps[i]; }
-    }
-    if (!isFinite(min)) { return { bytes: [], min: 0, max: 0 }; }
+    var own = rangeOf(temps), i;
+    if (!own) { return { bytes: [], min: 0, max: 0 }; }
+    var min = own.min, max = own.max;
     if (band) {
         if (band.min < min) { min = band.min; }
         if (band.max > max) { max = band.max; }
@@ -288,9 +335,9 @@ function tempAxisLineDrawn(settings, watchInfo, metric) {
 // Where each temperature-axis metric's series rides: its transient payload key
 // (getPayload, already cut to the graph's window) and its key in
 // buildForecastSeries' raw input. `atMostTemp`: the metric can never exceed the
-// air temperature, so each hour is capped at that hour's temp -- dew point comes
-// unrounded against whole-degree temps, and on Open-Meteo from a different model
-// than the temps, so in saturated air it would draw above the temp curve.
+// air temperature, so each hour is capped at that hour's temp, both on the axis --
+// dew point comes on Open-Meteo from a different model than the temps, so in
+// saturated air it would draw above the temp curve.
 var TEMP_AXIS_SERIES = {
     feels: { payload: 'FEELS_TREND', raw: 'feels' },
     dew: { payload: 'DEW_TREND', raw: 'dews', atMostTemp: true }
@@ -306,15 +353,13 @@ var TEMP_AXIS_SERIES = {
  * @returns {{min: number, max: number}} Joint band.
  */
 function jointTempAxisBand(tempMin, tempMax, series) {
-    var min = tempMin, max = tempMax, i, v;
-    for (i = 0; i < series.length; i += 1) {
-        if (typeof series[i] !== 'number' || !isFinite(series[i])) { continue; }
-        v = series[i];
-        if (v < min) { min = v; }
-        if (v > max) { max = v; }
+    var range = rangeOf(series), min = tempMin, max = tempMax;
+    if (range) {
+        min = Math.min(min, range.min);
+        max = Math.max(max, range.max);
     }
-    // Whole degrees, widening outward: a fractional edge (Steadman output, fixture
-    // data) must still cover both series after truncation.
+    // Whole degrees, widening outward: a fractional edge (an exact feels-like or dew
+    // point) must still cover every series after truncation.
     return { min: Math.floor(min), max: Math.ceil(max) };
 }
 
@@ -469,31 +514,6 @@ function buildForecastSeries(raw, settings) {
 }
 
 /**
- * The temperature scale's ends (the left axis's 'High/low includes feels-like & dew point'):
- * the lowest and highest finite value over the air temps and the drawn temperature-axis
- * series, widened outward to whole degrees (TEMP_MIN / TEMP_MAX are whole °F int32s) --
- * jointTempAxisBand's own rule, so the ends are exactly the band the bytes were scaled
- * against and the watch's label readback (temp_axis_pad.h temp_axis_byte_temp, emery's
- * 12 h and long spans) maps them onto whole degrees exactly. A missing reading (null, NaN)
- * is skipped.
- * @param {number[]} temps Whole-degree air temps (°F).
- * @param {Array} series The drawn feels-like / capped dew point values (°F), concatenated.
- * @returns {?{min: number, max: number}} The whole-degree ends, or null when no value is finite.
- */
-function tempScaleRange(temps, series) {
-    var all = (temps || []).concat(series || []);
-    var lo = Infinity, hi = -Infinity;
-    for (var i = 0; i < all.length; i++) {
-        var v = all[i];
-        if (typeof v !== 'number' || !isFinite(v)) { continue; }
-        if (v < lo) { lo = v; }
-        if (v > hi) { hi = v; }
-    }
-    if (!isFinite(lo)) { return null; }
-    return { min: Math.floor(lo), max: Math.ceil(hi) };
-}
-
-/**
  * Replace a payload's raw precip/rain/wind/gust/uv trend keys with the render-ready
  * secondary + third + bar wire series. Mutates and returns the payload. Both the
  * live-fetch and fixture send paths call this so the two can't drift.
@@ -515,13 +535,14 @@ function applyForecastSeries(payload, settings, watchInfo) {
     // (emery), the shown styles' union (forecast-graphs/domain/graph-style-wire.js weatherSettings),
     // else the settings themselves.
     settings = graphStyleWire.weatherSettings(settings, watchInfo);
-    // THE one temp encode: getPayload ships whole-degree temps (TEMP_RAW_TREND,
-    // transient) and this is where they become wire bytes — with settings in
-    // hand. Joint temp∪feels∪dew axis: the curves only read as one graph if they
-    // share one value space, so with a feels or dew line selected the temps
-    // encode against the joint band (the lowest and highest value of the three,
-    // unpadded), and tempAxisPermille maps those against that same band via
-    // raw.tempBand. The FITTING is the watch's: it reads the lowest and highest
+    // THE one temp encode: getPayload ships the temps as exact as the provider gave
+    // them (TEMP_RAW_TREND, transient), and the feels-like and dew point unrounded too,
+    // and this is where they become wire bytes — with settings in hand. All of them go
+    // on THE TEMPERATURE AXIS first (tempAxisOf, worked out from the air): the curves
+    // only read as one graph if they share one value space, so with a feels or dew
+    // line selected the temps encode against the joint band (the lowest and highest
+    // value of the three, unpadded), and tempAxisPermille maps those against that
+    // same band via raw.tempBand. The FITTING is the watch's: it reads the lowest and highest
     // byte of the temperature and of every feels or dew line back and lands them
     // on its margin rows, so a feels peak or a dew trough beyond the temperature
     // takes the margin row and the temperature curve sits inside it (owner,
@@ -531,8 +552,10 @@ function applyForecastSeries(payload, settings, watchInfo) {
     //
     // TEMP_MIN/TEMP_MAX are NOT the scaling band: the watch scales purely from
     // the bytes and reads these two only to print the hi/lo labels
-    // (text_labels_refresh). So they carry the ACTUAL air temperature range,
-    // over the very window the watch's fit reads off the bytes — a "lo" of 52
+    // (text_labels_refresh). So they carry the ACTUAL air temperature range (the
+    // axis's whole-degree ends: whole °F int32s, which for °C the watch's f_to_c
+    // rounds a second time, so a label can sit a degree off the single-rounded temp
+    // slot), over the very window the watch's fit reads off the bytes — a "lo" of 52
     // on a day whose air never dropped below 60 would be a plain lie — unless a
     // known emery has the left axis's 'High/low includes feels-like & dew point' option on
     // (forecast-axis.js bakesScale): then the labels name the temperature
@@ -543,27 +566,31 @@ function applyForecastSeries(payload, settings, watchInfo) {
     //
     // A line the watch cannot draw (aplite, see tempAxisLineDrawn) takes the
     // empty-series path: no joint band, and its channel renders off.
-    var rawTemps = payload.TEMP_RAW_TREND || [];
-    var tempBand = (typeof payload.TEMP_MIN === 'number' && typeof payload.TEMP_MAX === 'number')
-        ? { min: payload.TEMP_MIN, max: payload.TEMP_MAX } : null;
+    var axis = tempAxisOf(payload.TEMP_RAW_TREND || []);
+    var onAxis = function (series) { return axis ? series.map(axis.at) : series; };
+    var temps = onAxis(payload.TEMP_RAW_TREND || []);
+    payload.TEMP_MIN = axis ? axis.min : 0;
+    payload.TEMP_MAX = axis ? axis.max : 0;
+    var tempBand = axis ? { min: axis.min, max: axis.max } : null;
     var raw = { precips: payload.PRECIP_TREND_UINT8, clouds: payload.CLOUD_TREND,
         rains: payload.RAIN_TREND_UINT8,
         winds: payload.WIND_TREND_UINT8, gusts: payload.GUST_TREND_UINT8,
         uvs: payload.UV_TREND_UINT8, pressures: payload.PRESSURE_TREND };
     var drawnAxis = [];
     lineStyle.TEMP_AXIS_METRIC_IDS.forEach(function (m) {
-        var series = tempAxisLineDrawn(settings, watchInfo, m)
-            ? (payload[TEMP_AXIS_SERIES[m].payload] || []) : [];
+        // A new series on the axis: the status bake reads DEW_TREND as it came.
+        var series = onAxis(tempAxisLineDrawn(settings, watchInfo, m)
+            ? (payload[TEMP_AXIS_SERIES[m].payload] || []) : []);
         if (TEMP_AXIS_SERIES[m].atMostTemp) {
             series = series.map(function (v, i) {
-                return (typeof v === 'number' && typeof rawTemps[i] === 'number')
-                    ? Math.min(v, rawTemps[i]) : v;
+                return (typeof v === 'number' && typeof temps[i] === 'number')
+                    ? Math.min(v, temps[i]) : v;
             });
         }
         raw[TEMP_AXIS_SERIES[m].raw] = series;
         drawnAxis = drawnAxis.concat(series);
     });
-    if (drawnAxis.length && tempBand && rawTemps.length) {
+    if (drawnAxis.length && tempBand) {
         // The scaling band the metric channels must share; TEMP_MIN/TEMP_MAX stay put.
         tempBand = jointTempAxisBand(tempBand.min, tempBand.max, drawnAxis);
     }
@@ -580,16 +607,16 @@ function applyForecastSeries(payload, settings, watchInfo) {
     raw.lineStyles = env.lineStyles;
     // emery's left axis (forecast-axis.js): the numbers name the temperature scale's
     // ends -- the air and every drawn feels-like / capped dew point value, over the window
-    // the watch fits (getPayload's payloadEntries hours). tempBand read the air pair above,
-    // so no byte changes; with no line drawn the ends are the air's own.
-    if (forecastAxis.bakesScale(settings, env) && rawTemps.length) {
-        var ends = tempScaleRange(rawTemps, drawnAxis);
-        if (ends) {
-            payload.TEMP_MIN = ends.min;
-            payload.TEMP_MAX = ends.max;
-        }
+    // the watch fits (getPayload's payloadEntries hours): tempBand, the very band the bytes
+    // are scaled against, widened outward to whole degrees (jointTempAxisBand), so the
+    // watch's label readback (temp_axis_pad.h temp_axis_byte_temp, emery's 12 h and long
+    // spans) maps the bytes onto these ends exactly. Only the labels' values change, no
+    // byte; with no line drawn the band is the air's own.
+    if (forecastAxis.bakesScale(settings, env) && tempBand) {
+        payload.TEMP_MIN = tempBand.min;
+        payload.TEMP_MAX = tempBand.max;
     }
-    payload.TEMP_TREND_UINT8 = tempTrendToBytes(rawTemps, tempBand || undefined).bytes;
+    payload.TEMP_TREND_UINT8 = tempTrendToBytes(temps, tempBand || undefined).bytes;
     var series = buildForecastSeries(raw, settings);
     // This file's own inputs go once read; none is the status bake's.
     delete payload.TEMP_RAW_TREND; // transient PKJS-only; encoded into TEMP_TREND_UINT8 above, never wired
@@ -713,8 +740,7 @@ module.exports = {
     needsPollen: needsPollen,
     permilleToByte: permilleToByte,
     tempTrendToBytes: tempTrendToBytes,
-    // The left axis's scale bake, for the tests.
-    tempScaleRange: tempScaleRange,
+    tempAxisOf: tempAxisOf,
     // Re-exported from line-style.js, which owns them now: theme/domain/preview-palette.js
     // and the colour tests read them through this module.
     PRESSURE_SCALE_CURVE_HPA: PRESSURE_SCALE_CURVE_HPA,

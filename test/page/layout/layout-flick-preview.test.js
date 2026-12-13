@@ -27,12 +27,7 @@ const onbuild = require('../../../src/pkjs/page/settings/onbuild.js');
 function watchfaceTab(overrides, platformName) {
   const S = Object.assign(eng.hydrate(schema, {}), overrides);
   const ENV = plat.computeEnv({ platform: platformName || 'basalt' });
-  onbuild.onLoad({
-    env: ENV,
-    get: function (k) { return S[k]; },
-    set: function (k, v) { S[k] = v; },
-    getInitial: function (k) { return S[k]; },
-  });
+  onbuild.onHeal(S, ENV);
   const cx = {
     S: S, ENV: ENV, USERDATA: {}, openColor: null, openSelect: null,
     selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: ENV }), schema: schema,
@@ -102,7 +97,7 @@ test('engine renders a blockBefore hosted on a staticText item', () => {
   global.PConf.blocks.register('tprev', function () { return '<svg data-tprev></svg>'; });
   const synthetic = {
     appName: 'X', versionLabel: 'v0',
-    tabs: [{ id: 't', label: 'T', sections: [{ items: [
+    tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
       { type: 'staticText', text: 'CAP', blockBefore: 'tprev', blockBeforeSticky: true },
     ] }] }],
   };

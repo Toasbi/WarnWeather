@@ -31,7 +31,7 @@ require('../lib/show-when.js');
 const E = require('../lib/engine.js');
 
 const SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'Body', items: [
+  { id: 'body', title: 'Body', items: [
     { type: 'select', messageKey: 'metric', label: 'Metric', defaultValue: 'rain',
       options: [['Rain', 'rain'], ['Wind', 'wind']] },
     { type: 'select', messageKey: 'style', label: 'Style', defaultValue: 'line',
@@ -146,7 +146,7 @@ test('a resolver that adds to the row\'s own copy: the row shows the copy with t
   E.hintResolvers.register('addLine', function (S, env, args) {
     return args.value === 'b' ? args.staticHint + '<br>more' : null;
   });
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'select', messageKey: 'pick', label: 'Pick', defaultValue: 'b',
       hintByValue: { a: 'WHY A', b: 'WHY B' }, hintFrom: { resolver: 'addLine' },
       options: [['A', 'a'], ['B', 'b']] }
@@ -160,7 +160,7 @@ test('a resolver that adds to the row\'s own copy: the row shows the copy with t
 test('resolveHint: the shown value is the display-snapped one', () => {
   let got;
   E.hintResolvers.register('snapSpy', function (S, env, args) { got = args.value; return 'h'; });
-  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ items: [
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'select', messageKey: 'pick', label: 'Pick', defaultValue: 'b',
       optionsFrom: { resolver: 'twoOnly' }, hintFrom: { resolver: 'snapSpy' } }
   ] }] }] };
@@ -202,7 +202,7 @@ test('renderEditModal: the hook reaches a row inside an edit sheet', () => {
 // re-resolved in place instead. Proven through a real boot: the wiring is boot-local.
 
 const NUDGE_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'Body', items: [
+  { id: 'body', title: 'Body', items: [
     { type: 'segmented', messageKey: 'mode', label: 'Mode', defaultValue: 'a',
       hint: 'STATIC', hintFrom: { resolver: 'bandHint' }, options: [['A', 'a'], ['B', 'b']] },
     { type: 'segmented', messageKey: 'other', label: 'Other', defaultValue: 'x',
@@ -340,7 +340,7 @@ test('boot: an arrow-key nudge re-resolves the derived hints in place, without a
 // level: 5 % steps on emery, 10 % elsewhere). A nudge must move by the step of the row
 // on screen — findItem's last match alone would hand every watch the other row's step.
 const SHARED_SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-  { title: 'Body', items: [
+  { id: 'body', title: 'Body', items: [
     { type: 'range', single: true, messageKey: 'lvl', label: 'Warn level', min: 10, max: 30, step: 10,
       unit: '%', defaultValue: '10', showWhen: { not: { env: 'fine' } } },
     { type: 'range', single: true, messageKey: 'lvl', label: 'Warn level', min: 5, max: 30, step: 5,

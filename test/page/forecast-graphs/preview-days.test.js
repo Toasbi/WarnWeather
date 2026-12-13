@@ -19,6 +19,7 @@ const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js')
 const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
 const days = require('../../../src/pkjs/forecast-graphs/domain/days-graph.js');
 const WT = require('../../../src/pkjs/page/layout/watch-text.js');
+const { splitRings } = require('../../helpers/page-rows.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
 const BASALT = platform.computeEnv({ platform: 'basalt' });
@@ -87,14 +88,23 @@ test('5 days: a rain bar 2 px wide each 5 px step, past its tick and pad, from t
   const svg = draw({}, { bare: true, axisY: 100, bleed: false, watch: WATCH });
   const plain = draw({ barSource: 'off' }, { bare: true, axisY: 100, bleed: false, watch: WATCH });
   const had = new Set(plain.match(/<rect [^>]*><\/rect>/g));
-  const bars = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r));
+  const added = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r));
+  // On the dark theme, each bar's ring: the background a pixel each side of it and over it.
+  const { rings, others: bars } = splitRings(added);
   assert.ok(bars.length > 0, 'premise: the rainy steps\' bars');
   const s = days.span(5, 41, 200);
+  const xs = new Set();
   bars.forEach((r) => {
     const x = Number(/ x="([\d.]+)"/.exec(r)[1]);
     assert.equal(Number(/width="([\d.]+)"/.exec(r)[1]), s.bar);
     const i = (x - s.tickW - s.pad) / s.pitch;
     assert.ok(Number.isInteger(i) && i >= 5 && i < 40, 'step ' + i + ': a bar on a step after the past');
+    xs.add(x);
+  });
+  assert.equal(rings.length, xs.size, 'a ring a bar');
+  rings.forEach((r) => {
+    assert.ok(xs.has(Number(/ x="([\d.]+)"/.exec(r)[1]) + 1), 'from a pixel left of its bar');
+    assert.equal(Number(/width="([\d.]+)"/.exec(r)[1]), s.bar + 2, 'to a pixel right of it');
   });
 });
 
@@ -106,8 +116,12 @@ test('every tick and every midnight line stands in the middle column of its gap,
     const plain = draw({ forecastHours: hours, dayNightShading: true, barSource: 'off' },
       { bare: true, axisY: 100, bleed: false, watch: WATCH });
     const had = new Set(plain.match(/<rect [^>]*><\/rect>/g));
-    const bars = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r))
-      .map((r) => [Number(/ x="([\d.]+)"/.exec(r)[1]), Number(/width="([\d.]+)"/.exec(r)[1])]);
+    const added = (svg.match(/<rect [^>]*><\/rect>/g) || []).filter((r) => !had.has(r));
+    const xw = (r) => [Number(/ x="([\d.]+)"/.exec(r)[1]), Number(/width="([\d.]+)"/.exec(r)[1])];
+    // The rings round the bars (the dark theme's background), which fill the pads beside them.
+    const split = splitRings(added);
+    const rings = split.rings.map(xw);
+    const bars = split.others.map(xw);
     assert.ok(bars.length > 0, d + ' days: premise, the bars');
     const t = ticks(svg, 100).map((k) => k[0]);
     const midnights = [...svg.matchAll(/<line x1="([\d.]+)" y1="0" x2="\1" y2="[\d.]+" stroke="[^"]+" stroke-width="0.7">/g)]
@@ -117,6 +131,7 @@ test('every tick and every midnight line stands in the middle column of its gap,
     t.concat(midnights).forEach((x) => {
       assert.equal(x % s.pitch, 0, d + ' days: ' + x + ' on a step\'s tick column');
       bars.forEach(([bx, w]) => assert.ok(bx > x + 1 || bx + w < x, d + ' days: ' + x + ' a pad clear of the bars'));
+      rings.forEach(([sx, w]) => assert.ok(sx > x || sx + w <= x, d + ' days: ' + x + ' clear of the rings too'));
     });
     bars.forEach(([bx, w]) => {
       assert.equal(w, s.bar);

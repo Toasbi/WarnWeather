@@ -68,9 +68,10 @@ Preview the copy locally with `forceShowReleaseNotificationOnBoot` in `src/pkjs/
 ### Feature tip (feature releases only)
 
 The settings page opens on a card, "New in this update", that names what is new and says how
-to switch it on, with a Show me button that opens the dialog or the tab it is set in. It is
-for a feature the user only gets by changing a setting, such as the watch battery's days
-left. What changes on its own needs no tip: the toast and the news row say that.
+to switch it on, with a Show me button that opens the dialog it is set in, or its tab with the
+card it is set in brought into view. It is for a feature the user only gets by changing a
+setting, such as the watch battery's days left. What changes on its own needs no tip: the toast
+and the news row say that.
 
 The card is kept for feature releases (`x.y.0`). A patch release brings no tip, even for a
 switch it adds; its changelog and news row name it (the owner, 12 Dec 2026: "this is reserved
@@ -89,15 +90,48 @@ on top of the list:
 - `title` fits one line. `html` says in two or three sentences where the setting is and what
   to pick, in the page's own words for its tabs, rows and options: each feature of a group gets
   its step.
-- `open` is the dialog (`sheet`) or the tab (`tab`) Show me opens.
+- `open` is the dialog (`sheet`) Show me opens, or the card (`section`) the feature sits in, by
+  its section's `id` in `src/pkjs/page/settings/schema.js`: Show me brings that card into view, on
+  its tab and pane, and opens it where it folds. Name a card every watch and phone the tip is for
+  shows.
 - `when(env)` limits the tip to the watches and phones that can use the feature.
 
 An install sees the tips it has not seen yet, three at most at a time, until its Got it is
 saved. A fresh install sees none. `test/notices/domain/feature-tips.test.js` fails on a tip
-whose dialog or tab the page does not have, or whose text runs long. `PREVIEW_TIPS=1 mise
-preview-config` shows the card on a desktop. Drop a tip a few feature releases after its
-own, or fold it into a newer one that says the same (3.5.0's Plugin value tip took in 3.4.0's).
+whose dialog the page does not have, whose card does not show on a watch the tip is for, or
+whose text runs long. `PREVIEW_TIPS=1 mise preview-config` shows the card on a desktop. Drop a
+tip a few feature releases after its own, or fold it into a newer one that says the same (3.5.0's
+Plugin value tip took in 3.4.0's).
 A dropped tip that a release shipped goes into `RETIRED_IDS`, so its `id` is never used again.
+
+### The app's presets (3.7.0)
+
+From 3.7.0 the presets tip, `README.md` and `STORE_LISTING.md` promise presets that come with the
+app, which the settings page's Discover presets shows, each watch its own
+(`src/pkjs/settings/domain/app-presets.js` forWatch):
+
+- First the owner's own marked `first: true` in `ENTRIES` of `app-presets.js`, on the watch each was
+  saved on: WarnWeather creator's daily, on the Pebble Time 2.
+- Then those made for each watch: the look of the owner's Keep it simple with screens from Add a
+  screen's cards, then a few of them again with the Bitham clock and Bold values off (Elegant), in
+  `src/pkjs/settings/domain/app-presets.generated.js`, which `node scripts/gen-app-presets.js`
+  writes from the settings page itself; never edit it by hand. Run the script after a change to Add
+  a screen's cards, to Keep it simple or to a look setting's default:
+  `test/settings/domain/app-presets-generated.test.js` fails while the module is stale. aplite gets
+  none, and its Presets card no Discover presets row.
+- Then the owner's others, in `ENTRIES` of `app-presets.js`, each its text as a preset's Copy gives
+  it, shown on the watch it was saved on (all five are the Pebble Time 2's).
+
+Each watch's presets pack within `saved-presets.js` `APP_ROOM`
+(`test/settings/domain/app-presets.test.js`), which the settings URL budget counts them at; they
+ride apart from the user's list, whose room is its own on every watch. To add more than that holds,
+raise `APP_ROOM` within the URL budget (`test/settings/adapter/settings-url-budget.test.js`). The
+*Release Notification Required* workflow also runs `scripts/check-app-presets.js`, which fails a
+release at or past the presets tip's `since` while no watch has app's presets and one of the three
+still promises them. Before that release the version is the last one's, so the branch passes
+(`test/scripts/check-app-presets.test.js` runs the check in `mise test` too) while the presets are
+still to come. To pass, make the presets or add the owner's to `ENTRIES`, or take the promise out of
+the three texts.
 
 ### News row (every release)
 

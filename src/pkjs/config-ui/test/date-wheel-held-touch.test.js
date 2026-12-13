@@ -22,7 +22,7 @@ require('../../lib/color.js');
 require('../lib/show-when.js');
 
 const SCHEMA = { appName: 'X', versionLabel: 'v0', tabs: [
-  { id: 't', label: 'T', sections: [{ items: [
+  { id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'date', messageKey: 'trip', label: 'Target date', defaultValue: '2026-03-01' }
   ] }] }
 ] };

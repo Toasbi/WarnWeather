@@ -310,6 +310,12 @@ A few environment switches stand in for what the phone hands the page as it open
 - `PREVIEW_TIPS=1`: the "New in this update" card with every tip this watch and phone can use.
 - `PREVIEW_PLUGINS=0`: a Pebble app that can't read plugins.
 - `PREVIEW_PHONE_BATTERY=0`: a phone that can't tell its charge.
+- `PREVIEW_PRESETS=1`: two saved presets in My presets (the switcher over the Watchface tab's
+  watch, and the My presets window). Without it the presets are what a new install sees: none in
+  My presets, so no switcher, and the app's presets (`src/pkjs/settings/domain/app-presets.js`)
+  in Discover presets.
+- `PREVIEW_BUILD_PROFILE=release` (or `dev`): the page of that build. It is `package.json`'s
+  `buildProfile` by default; a preset saved on the page names it.
 
 ```bash
 PREVIEW_NOTICES=1 mise preview-config -- emery
@@ -330,6 +336,48 @@ PCONF_MINIFY=0 WW_SKIP_TESTS=1 mise install-emulator
 
 Each file's minified script is kept in `node_modules/.cache/pebble-config-ui/`, so a build
 minifies only the files that changed. `npm ci`, which `mise build` runs, clears it.
+
+### Load a preset
+
+A preset's text is what a preset's Copy gives (settings page, Watchface tab, Presets, My presets):
+a header line, then the preset packed in letters and digits
+(`src/pkjs/settings/domain/saved-presets.js` toText; the dev builds' texts, the JSON itself, load
+too). Save someone's text to a file, as it came (line breaks and words around it don't matter), and
+`mise load-preset` applies it the way the settings page's Apply does, through the page's own code,
+then saves it as its Save does. It prints what it applied, and what it left out: settings the watch
+doesn't have, values that don't fit it, and anything the page refused at import.
+
+The settings it makes, on a fresh install's settings for everything the preset leaves out, to
+`build/preset-settings.json` (as the phone stores them: colors as numbers), and the settings page
+opened on them, the preset alone in My presets and on in the switcher, to
+`build/preset-preview.html` (open it in a desktop browser):
+```bash
+mise load-preset -- preset.txt
+```
+
+On another watch than the one the preset was saved on (it keeps only the settings that watch has):
+```bash
+mise load-preset -- preset.txt basalt
+```
+
+Into the running emulator, over the settings stored there, as the settings page's Save: the
+emulator's phone stores them and sends them to the watch. Install this build first and keep
+WarnWeather the watchface it shows; run it with the `TMPDIR` the emulator was started with
+(pebble-tool keeps its emulators in `$TMPDIR/pb-emulator.json`), and name the platform when more
+than one emulator runs:
+```bash
+mise install-emulator emery
+mise load-preset -- preset.txt --push
+```
+
+The text can also come from stdin: `pbpaste | node scripts/load-preset.js -`.
+
+To make a preset one of the app's presets (the ones Discover presets shows under From WarnWeather),
+add its text to `ENTRIES` in `src/pkjs/settings/domain/app-presets.js`, under an id of its own that
+never changes: a copy someone added to My presets keeps it, and Discover presets goes by it to show
+the preset is there (the module's header shows the shape). `mise test` then checks that it reads
+back whole, that the watch it was saved on keeps every value, and that it packs into a small share
+of the room the settings page's URL leaves the presets.
 
 ### Kill emulator
 

@@ -11,7 +11,8 @@
 // view-cycle.js buildCustomCycle puts it on the view's spec as graphStyle, its index, and
 // screens.js carries it on the forecast block). settingsFor(S, k) is THE reading of a style:
 // the settings with style k's values laid over the flat keys, for every packer, preview and
-// picture.
+// picture. The forms the item takes beside the one the page writes (a saved preset's, a visit's)
+// are graph-style-forms.js's.
 //
 // THE WATCH'S SLOTS. The watch keeps three styles (WATCH_SLOTS: three records, a 2-bit code
 // in the view word's ext bits 9-10), one per screen at most, while the phone keeps up to six
@@ -163,19 +164,39 @@
         return k >= MAX_STYLES && k < ALL_STYLES;
     }
 
+    // The last graphStyles item parsed, as stored and as parsed (itemOf): a render of the
+    // settings page reads it some fifty times.
+    var lastRaw = null, lastItem = null;
+
+    /**
+     * The graphStyles item's JSON parsed, the last one kept: the same string reads as the same
+     * object, so what parse hands out of it is shared and never written into.
+     * @param {string} raw The item as stored.
+     * @returns {*} Its value, null when it is no JSON.
+     */
+    function itemOf(raw) {
+        if (raw !== lastRaw) {
+            try { lastItem = JSON.parse(raw); } catch (e) { lastItem = null; }
+            lastRaw = raw;
+        }
+        return lastItem;
+    }
+
     /**
      * The graphStyles item read: the six names ('' when unnamed; a template graph has none),
      * the styles, the first always null (the flat keys hold it), another null when it does not
      * exist, the six and then the template graphs, and the template each template graph was
      * made from ('' for the six). A malformed item reads as no extra styles; an item stored
-     * before there were six reads its own.
+     * before there were six reads its own. The lists are this read's own; the styles in them
+     * are shared with every read of the same item (itemOf), so a caller copies one to change
+     * it (withStyle does).
      * @param {?Object} S Settings.
      * @returns {{names: string[], styles: Array<?Object>, looks: string[]}}
      */
     function parse(S) {
         var raw = S && S.graphStyles, o = null;
         if (typeof raw === 'string' && raw) {
-            try { o = JSON.parse(raw); } catch (e) { o = null; }
+            o = itemOf(raw);
         } else if (isRecord(raw)) {
             o = raw;
         }
@@ -284,6 +305,29 @@
         var out = { names: o.names, styles: o.styles.slice(0, templates ? ALL_STYLES : MAX_STYLES) };
         if (templates) { out.looks = o.looks.slice(0, ALL_STYLES); }
         return JSON.stringify(out);
+    }
+
+    /**
+     * Rewrite every extra style the graphStyles item holds (2 to 6 and the template graphs; the
+     * first is null, the flat keys hold it) in place, the item as stored: written again only
+     * when a style changed, so an untouched one stays byte for byte. For a rewrite of the flat
+     * keys that every style holds its own copy of: a theme's flip (theme-flip.js) and a
+     * built-in colour's re-tune (settings/domain/migrations/precip-colors.js).
+     * @param {Object} S Settings: the page's, or the phone's stored blob (mutated).
+     * @param {function(Object): boolean} fn Rewrites one style's values in place, and answers
+     *   whether it changed them.
+     * @returns {boolean} Whether a style changed.
+     */
+    function rewriteStoredStyles(S, fn) {
+        var o = null, i, changed = false;
+        if (typeof S.graphStyles !== 'string' || !S.graphStyles) { return false; }
+        try { o = JSON.parse(S.graphStyles); } catch (e) { return false; }
+        if (!o || !Array.isArray(o.styles)) { return false; }
+        for (i = 1; i < o.styles.length; i += 1) {
+            if (o.styles[i] && typeof o.styles[i] === 'object' && fn(o.styles[i])) { changed = true; }
+        }
+        if (changed) { S.graphStyles = JSON.stringify(o); }
+        return changed;
     }
 
     /**
@@ -897,6 +941,7 @@
         settingsFor: settingsFor,
         valuesOf: valuesOf,
         stringify: stringify,
+        rewriteStoredStyles: rewriteStoredStyles,
         withStyle: withStyle,
         withName: withName,
         isTemplate: isTemplate,

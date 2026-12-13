@@ -20,6 +20,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { preferencesPlugin } = require('../../helpers/plugin-host.js');
 const { userDataOf } = require('../../helpers/settings-url.js');
+const { standIn, heaviestList } = require('../../helpers/app-presets.js');
+const { heavyEntries } = require('../../helpers/heavy-look.js');
 
 const URL_CAP = 2 * 1024 * 1024;  // Chromium url::kMaxURLChars
 // Margin for what the worst case below can't foresee (longer news bodies, a host
@@ -225,6 +227,23 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     held['pluginGone:' + slotKey + ':' + v] = { since: now - DAY_MS, seen: false, hidden: false };
   }));
   store[KEYS.WARNINGS_KEY] = JSON.stringify(held);
+  // The saved presets at their heaviest (settings/domain/saved-presets.js): MAX_PRESETS of them, as
+  // little as the codec packs them (each field at its longest, their names and values random
+  // characters: test/helpers/app-presets.js heaviestList), which fill ROOM, the list's text the phone
+  // hands the page (saved-presets-store.js pageData), the same on every watch. Apart from it ride the
+  // watch's app's presets, whole, for Discover presets: the Pebble Time 2's (those made for it, and
+  // five as heavy as users' heaviest standing in for the owner's), counted at APP_ROOM below, the
+  // most test/settings/domain/app-presets.test.js lets any watch's pack to.
+  const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
+  const appEntries = heavyEntries();
+  standIn(t, appEntries);
+  const app = require('../../../src/pkjs/settings/domain/app-presets.js').forWatch('emery');
+  assert.ok(app.length > appEntries.length, 'those made for the Pebble Time 2 too');
+  const saved = heaviestList();
+  assert.ok(presets.packedSize(saved) > presets.ROOM - 8, 'the presets fill ROOM');
+  assert.deepEqual(presets.cleanList(saved).map((p) => p.id), saved.map((p) => p.id),
+    'the phone keeps every one, ids and all');
+  store[KEYS.SETTINGS_PRESETS_KEY] = presets.packList(saved);
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);
   store[KEYS.PLUGIN_VALUE_READS] = JSON.stringify(reads);
   store[KEYS.PLUGIN_INSTANCES] = JSON.stringify(instances);
@@ -296,10 +315,28 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     slotKeys[20]).values]))) !== -1, 'the slots\' values really rode along');
   assert.ok(decoded.indexOf(settings[slotCatalog.pluginValueKeys('countdownInpostor').values]) !== -1,
     'the countdowns\' values really rode along');
-  if (process.env.URL_BUDGET_PRINT) { console.log('settings URL: ' + url.length + ' of ' + (URL_CAP - HEADROOM)); }
-  assert.ok(url.length <= URL_CAP - HEADROOM,
-    'settings URL is ' + url.length + ' chars; Android WebView refuses more than ' + URL_CAP
-    + ' (keep ' + HEADROOM + ' spare)');
+  const data = userDataOf(url);
+  const mine = presets.unpackList(data.presets);
+  assert.ok(data.presets.length > presets.ROOM - 8, 'the presets\' text, ROOM filled, really rode along');
+  assert.equal(mine.length, presets.MAX_PRESETS, 'every preset');
+  assert.deepEqual(mine.map((p) => p.id), saved.map((p) => p.id), 'with their ids');
+  const apps = presets.unpackList(data.appPresets);
+  assert.deepEqual(apps.map((p) => p.id + ':' + Object.keys(p.values).length),
+    app.map((p) => p.id + ':' + Object.keys(p.values).length),
+    'every one of the Pebble Time 2\'s app\'s presets really rode along, whole');
+  assert.deepEqual(apps.slice(-appEntries.length).map((p) => p.id), appEntries.map((e) => e.id),
+    'the heavy ones among them');
+  // The app's presets counted at APP_ROOM: each character of their text is one of the URL's
+  // (test/settings/domain/saved-presets.test.js).
+  assert.ok(data.appPresets.length <= presets.APP_ROOM, 'premise: ' + data.appPresets.length + ' characters');
+  const worst = url.length + presets.APP_ROOM - data.appPresets.length;
+  if (process.env.URL_BUDGET_PRINT) {
+    console.log('settings URL: ' + worst + ' of ' + (URL_CAP - HEADROOM) + ', ' + (URL_CAP - HEADROOM - worst)
+      + ' spare (the app\'s presets at APP_ROOM; ' + url.length + ' as they are)');
+  }
+  assert.ok(worst <= URL_CAP - HEADROOM,
+    'settings URL is ' + worst + ' chars; Android WebView refuses more than ' + URL_CAP + ' (keep ' + HEADROOM
+    + ' spare)');
 });
 
 test('a Plugin value slot\'s values cost the page\'s URL what costOf counts, whatever they hold', () => {

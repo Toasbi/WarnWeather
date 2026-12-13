@@ -108,7 +108,7 @@ test('each screen is named and spoken band by band, and a tap opens its editor',
   // Each is a button that opens its screen's editor (screens-page.js openScreen).
   assert.deepEqual((html.match(/<button type="button" class="wpv-v wpv-btn" data-action="openScreen" data-action-arg="\d"/g)
     || []).map((b) => b.slice(-2, -1)), ['0', '1', '2']);
-  assert.match(html, /<\/div><span class="wpv-tap">Tap a screen to edit it<\/span>$/, 'and the pin says so');
+  assert.match(html, /<\/div><span class="wpv-tap">Tap a screen to edit it\.<\/span>$/, 'and the pin says so');
   assert.deepEqual(labels(pw.watchPreview(settings({ layoutPreset: 'fullCal', radarMode: 'off', healthMode: 'off' }), env, {})),
     ['Edit Default: Watch bar, Calendar (3 rows), Clock, Forecast bar, Forecast'], 'one view, one screen');
   assert.match(html, /^<div class="wpv n3" role="group" aria-label="Your watch">/);
@@ -199,13 +199,41 @@ test('the pinned screens keep room above them for the ring round each card', () 
   assert.ok(room >= ring, room + ' px above the cards for a ' + ring + ' px ring');
 });
 
+test('the hint under the watch: a tap on a screen edits it, and a swipe changes the preset while one does', (t) => {
+  // The owner, 13 Dec: "extend the info tip below the preview where it says to press a screen to
+  // edit: Or swipe to change the preset." The presets' switcher answers whether a swipe goes
+  // anywhere (when-resolver presetSwipes: saved-presets-page.js swipes).
+  const swipes = (fn) => global.PConf.whenResolvers.register('presetSwipes', fn);
+  t.after(() => swipes(undefined));
+  const emery = plat.computeEnv({ platform: 'emery' });
+  const apliteEnv = plat.computeEnv({ platform: 'aplite' });
+  const three = settings({ layoutPreset: 'custom', viewCount: '3' });
+  const aplite = Object.assign({}, three);
+  onbuild.onHeal(aplite, apliteEnv);
+  const hint = (S, env) => {
+    const html = pw.watchPreview(S, env, {});
+    assert.ok((html.match(/class="wpv-tap"/g) || []).length <= 1, 'one hint at most');
+    const m = /<\/div><span class="wpv-tap">([^<]*)<\/span>$/.exec(html);
+    return m ? m[1] : null;
+  };
+  const asked = [];
+  swipes((S, env) => { asked.push([S.viewCount, env.platform]); return true; });
+  assert.equal(hint(three, emery), 'Tap a screen to edit it, or swipe to change the preset.');
+  assert.equal(hint(aplite, apliteEnv), 'Swipe to change the preset.', 'aplite: no screen to tap');
+  assert.deepEqual(asked, [['3', 'emery'], [aplite.viewCount, 'aplite']], 'asked for the settings now, on every watch');
+  swipes(() => false);
+  assert.equal(hint(three, emery), 'Tap a screen to edit it.', 'no swipe goes anywhere');
+  assert.equal(hint(aplite, apliteEnv), null, 'aplite: nothing to say');
+  swipes(undefined);
+  assert.equal(hint(three, emery), 'Tap a screen to edit it.', 'nothing asks: the presets\' page not loaded');
+});
+
 test('aplite draws a single Default view; emery its own 200×228 screen', () => {
   const S = settings({ layoutPreset: 'compactDense', radarMode: 'graph', healthMode: 'all' });
   // The page's load normalises what aplite cannot draw, as it does before any block renders.
   const apliteEnv = plat.computeEnv({ platform: 'aplite' });
   const onAplite = Object.assign({}, S);
-  onbuild.onLoad({ env: apliteEnv, get: (k) => onAplite[k], set: (k, v) => { onAplite[k] = v; },
-    getInitial: (k) => onAplite[k] });
+  onbuild.onHeal(onAplite, apliteEnv);
   const aplite = pw.watchPreview(onAplite, apliteEnv, {});
   assert.equal(labels(aplite).length, 1);
   assert.match(labels(aplite)[0], /^Default: /);
@@ -357,7 +385,7 @@ test('a graph\'s pattern and clip ids carry its band\'s suffix, so two graphs ne
  * @returns {string} HTML.
  */
 function watchfaceBody(S, env) {
-  onbuild.onLoad({ env: env, get: (k) => S[k], set: (k, v) => { S[k] = v; }, getInitial: (k) => S[k] });
+  onbuild.onHeal(S, env);
   return eng.renderBody(schema, 'watchface', { S: S, ENV: env, USERDATA: {}, collapsed: {},
     evalCtx: Object.assign({}, S, { env: env }) });
 }
@@ -590,11 +618,11 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
   assert.equal(bold(Object.assign({ viewDailyDays0: '3' }, REGULAR)).look, 3 | ICONS | G(2),
     'regular: the weekday over the icon and the high|low');
   // °F: a bold pair of two digits (44 px) doesn't fit beside the '|' in a 40 px column: each icon
-  // beside its high over its low, the sample's partly cloudy day in its 13 px drawing (17 + 20 =
-  // 37 of 39), the others at 17. Regular, 45|37 fills the column: no gap.
+  // beside its high over its low, the sample's partly cloudy day in its 15 px drawing (19 + 20 =
+  // 39 of 39), the others at 17. Regular, 45|37 fills the column: no gap.
   const f5 = bold({ viewDailyBold0: true, temperatureUnits: 'f' });
   assert.equal(f5.look, 5 | ICONS | DSL.LOOK.STACKED | DSL.LOOK.BESIDE);
-  assert.deepEqual(f5.shown.map((d) => DSL.x(d.w, f5.look, 0, 40).iconPx), [17, 13, 17, 17, 17]);
+  assert.deepEqual(f5.shown.map((d) => DSL.x(d.w, f5.look, 0, 40).iconPx), [17, 15, 17, 17, 17]);
   assert.equal(bold(Object.assign({ temperatureUnits: 'f' }, REGULAR)).look, 5 | ICONS);
   // Drawn: in Gothic 24 Bold, each '|' 2 px after its high and 2 px before its low.
   const band = pw.dailyBand(bare5, { x: 0, y: 30, w: 200, h: 35 }, CX);
@@ -610,18 +638,18 @@ test('Daily summary\'s numbers: bold with its screen\'s Bold values, at 5 days a
 test('Daily summary at 5 days bold: the icon beside its high over its low, the two centred in the column, a day\'s icon a box smaller where it must', () => {
   const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
   // The sample's °F days: the partly cloudy day's 23 px icon fits beside its high over its low in
-  // its 13 px drawing alone.
+  // its 15 px drawing alone (19 px).
   const s = dailyScreen('0', { viewDailyBold0: true, temperatureUnits: 'f' });
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
   const tall5 = 5 | DSL.LOOK.ICONS | DSL.LOOK.STACKED | DSL.LOOK.BESIDE;
   assert.equal(dp.look & ~DSL.LOOK.GAP, tall5);
   assert.equal(DSL.height(dp.look), 52);
   const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 52 }, CX);
-  // The partly cloudy day's 13 px drawing, at its place and centred on the look's 17 px icon row.
+  // The partly cloudy day's 15 px drawing, at its place and centred on the look's 17 px icon row.
   const pc = dp.shown[1], xp = DSL.x(pc.w, dp.look, 40, 40), rp = DSL.rows(dp.look);
-  assert.equal(xp.iconPx, 13);
-  assert.ok(band.indexOf('translate(' + xp.icon + ' ' + (30 + rp.icon + Math.trunc((17 - pc.smallest.rows.length) / 2))
-    + ')" fill="#FFFFFF" d="' + PixelIcon.path(pc.smallest) + '"') !== -1, 'the 13 px drawing in the 17 px row');
+  assert.equal(xp.iconPx, 15);
+  assert.ok(band.indexOf('translate(' + xp.icon + ' ' + (30 + rp.icon + Math.trunc((17 - pc.small.rows.length) / 2))
+    + ')" fill="#FFFFFF" d="' + PixelIcon.path(pc.small) + '"') !== -1, 'the 15 px drawing in the 17 px row');
   const rows = DSL.rows(dp.look), x = DSL.x(dp.shown[0].w, dp.look, 0, 40);
   // The high on the weekday's next row, the low under it; the icon to their left.
   const textAt = (str, xx) => new RegExp('<text x="' + xx + '" y="(\\d+)"[^>]*>' + str + '</text>').exec(band);
@@ -729,8 +757,8 @@ test('Daily summary\'s high over its low by their digits, a minus hanging to the
   const band = pw.dailyBand(dp5, { x: 0, y: 30, w: 200, h: 52 }, CX), texts = bandTexts(band);
   const at = (str, col) => texts.filter((x) => x.s === str && x.x >= col * 40 && x.x < (col + 1) * 40)[0].x;
   assert.deepEqual([at('12', 0), at('-1', 0)], [19, 18], '12 over -1: the 1 from 24, 5 px into the 12');
-  assert.deepEqual([at('9', 1), at('-1', 1)], [70, 64]);
-  assert.deepEqual([at('11', 2), at('4', 2)], [99, 104], 'no minus: as before');
+  assert.deepEqual([at('9', 1), at('-1', 1)], [68, 62]);
+  assert.deepEqual([at('11', 2), at('4', 2)], [100, 105], 'no minus: the 4 under the 11\'s last digit');
   assert.deepEqual([at('3', 3), at('-2', 3)], [148, 142]);
   assert.ok(band.indexOf('translate(2 ') !== -1 && band.indexOf('d="' + PixelIcon.path(dp5.shown[0].small) + '"') !== -1,
     'the sun\'s 15 px drawing at 2');
@@ -786,16 +814,16 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
   // Beside a graph of other days, or standing alone, the graph names its own days.
   assert.equal(labels(dailyScreen('2', { forecastHours: '72', viewDailyWeekdays0: false })), true, 'a 3-day graph');
   assert.equal(labels(dailyScreen('1', { forecastHours: '120', viewDailyWeekdays0: false })), true, 'standing alone');
-  // The screen's Weekdays on: 5 days bold in °F with a cloud (test/c/daily_summary_test.c test_join)
-  // leave out the band's icons and keep its weekdays (the owner, 12 Dec: the icons go before the
-  // weekdays), so the graph shows its ticks alone. With Weather icons off the band has no room for
-  // its weekdays over each high over its low: the same days fit only with each high over its low in
-  // the weekdays' row, the fit's own drop, and the graph keeps its weekdays, so the days stay named.
-  // Daily summary's days from the sample's own, with these numbers.
+  // The screen's Weekdays on: 5 days bold in °F with a cloudy 104 (test/c/daily_summary_test.c
+  // test_join) leave out the band's icons and keep its weekdays (the owner, 12 Dec: the icons go
+  // before the weekdays), so the graph shows its ticks alone. With Weather icons off the band has no
+  // room for its weekdays over each high over its low: the same days fit only with each high over
+  // its low in the weekdays' row, the fit's own drop, and the graph keeps its weekdays, so the days
+  // stay named. Daily summary's days from the sample's own, with these numbers.
   const days = FS.days;
   t.mock.method(FS, 'days', function (n, units, now) {
     const out = days.call(FS, n, units, now);
-    out.daily = [[0, 45, 37], [9, 43, 30], [2, 41, 33], [3, 44, 36], [4, 40, 31]].map((d, i) => ({
+    out.daily = [[0, 45, 37], [9, 43, 30], [2, 41, 33], [3, 44, 36], [4, 104, 81]].map((d, i) => ({
       weekday: out.daily[i].weekday, cond: d[0], high: d[1], low: d[2] }));
     return out;
   });
@@ -816,7 +844,7 @@ test('Daily summary with its Weekdays off over or under a days graph of its days
 });
 
 test('Daily summary draws the days the watch last took (userData.dailySummary), so it fits the look the watch fits: '
-  + 'the owner\'s 5 days bold over a 5-day graph leave out their icons, which the sample\'s keep', () => {
+  + 'the owner\'s 5 days bold over a 5-day graph with a cloudy 104 leave out their icons, which the sample\'s keep', () => {
   const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
   const COND_SUN = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js').ICONS.COND_SUN;
   const labels = (s, ud) => /class="days-labels"/.test(pw.screenSvg(s.spec, 0, s.S, s.env, ud, 1, NOW, 't').svg);
@@ -833,12 +861,17 @@ test('Daily summary draws the days the watch last took (userData.dailySummary), 
   const dpSample = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, {});
   assert.deepEqual([dpSample.look & DSL.LOOK.SET, dpSample.ticks], [STACKED, true]);
   assert.equal(labels(s, {}), false);
-  // The watch's days: a cloudy day's two-digit pair doesn't fit beside its icon even at 13 px (20 +
-  // 20 px of a 39 px column), so the watch leaves out the band's icons and keeps its weekdays (the
-  // owner, 12 Dec), each high over its low under its weekday; the graph shows its ticks alone.
-  const owner = sent(today, false, [[4, 43, 30], [2, 45, 33], [8, 41, 35], [4, 39, 28], [0, 44, 31]]);
+  // A cloudy day's two-digit pair fits beside the narrower cloud (19 + 20 px of a 39 px column, since
+  // 12 Dec): the owner's cloudy week keeps its icons, as the sample's days do.
+  const week = sent(today, false, [[4, 43, 30], [2, 45, 33], [8, 41, 35], [4, 39, 28], [0, 44, 31]]);
+  const dpWeek = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, week);
+  assert.deepEqual([dpWeek.look & DSL.LOOK.SET, dpWeek.ticks], [STACKED, true]);
+  // The watch's days: a cloudy 104 over 81 doesn't fit beside its icon even at 13 px (16 + 30 px of
+  // a 39 px column), so the watch leaves out the band's icons and keeps its weekdays (the owner, 12
+  // Dec), each high over its low under its weekday; the graph shows its ticks alone.
+  const owner = sent(today, false, [[4, 104, 81], [2, 45, 33], [8, 41, 35], [4, 39, 28], [0, 44, 31]]);
   const dp = pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, owner);
-  assert.deepEqual(dp.shown.map((d) => [d.t.wd, d.t.hi, d.t.lo]), [['Mon', '43', '30'], ['Tue', '45', '33'],
+  assert.deepEqual(dp.shown.map((d) => [d.t.wd, d.t.hi, d.t.lo]), [['Mon', '104', '81'], ['Tue', '45', '33'],
     ['Wed', '41', '35'], ['Thu', '39', '28'], ['Fri', '44', '31']], 'from today, as the watch took them');
   assert.equal(dp.shown[0].big.w, PixelIcon.forBox(PixelIcon.keyOfIcon(COND_SUN + 4), 'emery', DSL.ICON_PX).w,
     'each day measured with its own icon');
@@ -847,9 +880,9 @@ test('Daily summary draws the days the watch last took (userData.dailySummary), 
   // In °C on the page the phone's °F days are drawn as it bakes them, the same days.
   const c = dailyScreen('2', { forecastHours: '120', temperatureUnits: 'c', viewDailyBold0: true });
   assert.deepEqual(pw.dailyOf(c.spec, c.S, c.env, c.S, NOW, owner).shown.map((d) => d.t.hi + '|' + d.t.lo),
-    ['6|-1', '7|1', '5|2', '4|-2', '7|-1']);
-  assert.deepEqual(pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, sent(today, true, [[4, 6, -1], [2, 7, 1], [8, 5, 2],
-    [4, 4, -2], [0, 7, -1]])).shown.map((d) => d.t.hi + '|' + d.t.lo), ['43|30', '45|34', '41|36', '39|28', '45|30']);
+    ['40|27', '7|1', '5|2', '4|-2', '7|-1']);
+  assert.deepEqual(pw.dailyOf(s.spec, s.S, s.env, s.S, NOW, sent(today, true, [[4, 40, 27], [2, 7, 1], [8, 5, 2],
+    [4, 4, -2], [0, 7, -1]])).shown.map((d) => d.t.hi + '|' + d.t.lo), ['104|81', '45|34', '41|36', '39|28', '45|30']);
   // Days gone by drop out: from yesterday, a 3-day screen draws today's three.
   const yesterday = sent(today - 86400, false, [[3, 50, 40], [4, 43, 30], [2, 45, 33], [8, 41, 35], [4, 39, 28]]);
   const s3 = dailyScreen('1', { temperatureUnits: 'f', viewDailyDays0: '3' });

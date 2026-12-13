@@ -66,7 +66,7 @@ function words(S) {
  */
 function cardRows(html) {
   const out = [];
-  const re = /<div class="ui-row scr-row" data-scr-row="\d+">[\s\S]*?<span class="ui-n">([^<]*)(?:<span class="scr-pill">[^<]*<\/span>)?<\/span><span class="ui-d">([^<]*)<\/span>[\s\S]*?(<button type="button" class="scr-x"|<span class="scr-xpad")/g;
+  const re = /<div class="ui-row scr-row" data-scr-row="\d+">[\s\S]*?<span class="ui-n">([^<]*)<\/span><span class="ui-d">([^<]*)<\/span>[\s\S]*?(<button type="button" class="scr-x"|<span class="scr-xpad")/g;
   let m;
   while ((m = re.exec(html))) { out.push([m[1], m[2], m[3].indexOf('scr-x"') !== -1]); }
   return out;
@@ -331,7 +331,7 @@ test('a new install: the Default screen alone; + Add screen adds a screen and op
   assert.equal(page.S.viewCount, '2');
   assert.equal(page.S.layoutPreset, 'custom');
   let ed = editorOf(page);
-  assert.equal(ed.title, 'Health');
+  assert.equal(ed.title, 'Flick 1', 'called by its place');
   assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock', 'Health bar', 'Health graph · Fill']);
   // Its rows taken off one by one: the Watch bar and the Clock left.
   page.tapEditor({ se: 'rm', j: 3 });
@@ -1349,6 +1349,7 @@ test('the forecast graph\'s sheet: each screen its own display, saved on the scr
     viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast', viewStyle0: '2', viewTop1: 'none', viewBody1: 'forecast',
     viewStyle1: '2', graphStyles: GS.withName({ graphStyles: GS.withStyle({}, 1, { forecastHours: '48' }) }, 1, 'Long') };
   const page = bootGeneratedPage(two, 'emery');
+  const opened = GS.parse(page.S).styles[1];
   page.tapAction('openScreen', 1);
   const j = M.idxOf(M.screensOf(page.S, platform.computeEnv({ platform: 'emery' }))[1], 'fc');
   page.tapEditor({ se: 'editgraph', j: j });
@@ -1359,8 +1360,7 @@ test('the forecast graph\'s sheet: each screen its own display, saved on the scr
   const blob = await page.save();
   assert.deepEqual([blob.viewGridLines1, blob.viewGridValues1, blob.viewHighLow1, blob.viewShading1], [true, 'both', '', '']);
   assert.equal(GD.ofScreen(blob, 0), null, 'the Default screen draws Long\'s');
-  const long = GS.parse(blob).styles[1];
-  assert.deepEqual(['gridLines' in long, 'gridValues' in long], [false, false], 'Long stores none of it');
+  assert.deepEqual(GS.parse(blob).styles[1], opened, 'Long stores none of it');
   assert.equal(blob.gridLines, false, 'nor the first graph');
   // The phone sends each screen's graph at its display: two records, one per look (graph-styles.js graphsIn).
   const env = platform.computeEnv({ platform: 'emery' });

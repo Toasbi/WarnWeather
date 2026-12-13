@@ -39,10 +39,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // A screen's graph display (Pebble Time 2, docs/adr/0017): a look's High and low, shading and
     // grid lines go onto the forecast step's screen, as its length does.
     var GD = node ? require('../../../forecast-graphs/domain/graph-display.js') : window.GraphDisplay;
+    // The days a Forecast length draws (forecast-span-hours.js daysOfLength).
+    var spanHours = node ? require('../../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
     var FINISH = node ? require('./wizard-finish.js') : window.WizardFinish;
     var UPSELL = node ? require('./wizard-upsell.js') : window.WizardUpsell;
     // The page's history entries, one per layer open: the phone's Back steps back through setup.
     var BACK = node ? require('../../../config-ui/lib/back-steps.js') : PConf.backSteps;
+    // The page's shared parts (config-ui/lib/ui.js): the overlay's styles go on the page through it.
+    var kit = node ? require('../../../config-ui/lib/ui.js') : PConf.ui;
 
     /**
      * The steps. `when` names the env fact a step needs: the Screens step where the watch has a
@@ -436,7 +440,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {Array<Object>} the screen to write
      */
     function layoutAt(list, len) {
-        var days = SCREENS.daysOf(len), layout = SCREENS.layoutOf(list), next = null;
+        var days = spanHours.daysOfLength(len), layout = SCREENS.layoutOf(list), next = null;
         var daily = layout === 'daily' || layout === 'dailyTop';
         if (!run.env.forecastSpan || !(daily || (layout === 'noCal' && PRESETS.graphOf(list) === 'fc'))) { return list; }
         if (days) {
@@ -448,12 +452,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * The days the Default screen's forecast graph draws, on a watch with a Forecast length
-     * (emery): 3 or 5 at a days length (wizard-screens.js daysOf), '' for an hourly graph or none.
+     * (emery): 3 or 5 at a days length (forecast-span-hours.js daysOfLength), '' for an hourly graph
+     * or none.
      * @returns {string} '3' | '5' | ''
      */
     function defaultDays() {
         var list = screens()[0] || [], at = M.idxOf(list, 'fc');
-        return run.env.forecastSpan && at >= 0 ? SCREENS.daysOf(SP.lengthNow(run.ctx.S, list[at])) : '';
+        return run.env.forecastSpan && at >= 0 ? spanHours.daysOfLength(SP.lengthNow(run.ctx.S, list[at])) : '';
     }
     /**
      * The second forecast screen as it goes in now (wizard-screens.js listOf): the forecast step's
@@ -474,7 +479,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     /**
      * The second forecast screen (added in this run) as the forecast step's (secondScreen): the
-     * same graph with the same display, at the other length, the screen named for it. The two draw one graph, so a look,
+     * same graph with the same display, at the other length. The two draw one graph, so a look,
      * a theme or a colour picked shows on both; a length picked for the Default turns the second to
      * the other one, and a calendar picked for it moves the second's along.
      * @returns {void}
@@ -487,7 +492,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (JSON.stringify(M.compileKeys(next, i)) !== JSON.stringify(M.compileKeys(list[i], i))) {
             SP.writeScreen(S, i, next, run.env);
         }
-        S['viewName' + i] = SCREENS.forecastName(secondLength());
     }
     /**
      * The second forecast screen's Forecast length: the other one than the forecast step's screen
@@ -589,7 +593,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             svg: i >= 0 ? screenPic(run.ctx.S, i, 'wf' + i + '-', at.cycle).svg
                 : FORECAST.previewSvg(run.ctx.S, run.env, run.ctx.USERDATA),
             label: 'Forecast preview: ' + forecastLabel()
-                + (i >= 0 ? ', on the ' + SCREENS.nameOf(list[i], i, run.ctx.S) + ' screen' : ''),
+                + (i >= 0 ? ', on the ' + M.nameOf(i) + ' screen' : ''),
             onScreen: i >= 0
         };
     }
@@ -828,10 +832,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Put a screen setup offers in where it goes (screens-page.js insertScreen, as + Add screen
      * writes one), on the Default screen's calendar (the Layout step's: the owner's ask,
-     * 2026-11-09), named after its template. The second forecast screen draws the forecast step's
-     * graph at the other length (secondScreen: the length is the screen's, docs/adr/0016; beside 24
-     * hours 5 days with Daily summary over it), named after it. Writes top-level keys only, so a
-     * shallow copy of the settings takes it as the live ones do.
+     * 2026-11-09). The second forecast screen draws the forecast step's graph at the other length
+     * (secondScreen: the length is the screen's, docs/adr/0016; beside 24 hours 5 days with Daily
+     * summary over it). Writes top-level keys only, so a shallow copy of the settings takes it as
+     * the live ones do.
      * @param {Object} S Settings (the live ones, or a copy to draw it).
      * @param {string} id A template.
      * @param {Array<Array<Object>>} list The watch's screens.
@@ -841,7 +845,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var t = SCREENS.byId(id), at = SCREENS.insertAt(list, id), second = id === 'forecast2';
         var screen = second ? secondScreen(list) : SCREENS.listOf(t, PRESETS.calOf(list[0]));
         if (!SP.insertScreen(S, at, screen, run.env)) { return -1; }
-        S['viewName' + at] = second ? SCREENS.forecastName(secondLength()) : t.name;
         return at;
     }
     /**
@@ -877,7 +880,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {string} HTML.
      */
     function bigScreenHtml(list, cycle) {
-        var i = run.screenIdx, many = list.length > 1, name = SCREENS.nameOf(list[i], i, run.ctx.S);
+        var i = run.screenIdx, many = list.length > 1, name = M.nameOf(i);
         var pic = screenPic(run.ctx.S, i, 'wz' + i + '-', cycle);
         return '<div class="wiz-stage big"><div class="wiz-flick-watch" data-wiz-flick-watch' + (many ? ' data-wiz-flick' : '') + '>'
             + '<div class="wiz-watch" data-wiz-screen role="img" aria-label="' + esc(name + ': ' + pic.label) + '">'
@@ -897,7 +900,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function smallScreensHtml(list, cycle) {
         var h = '';
         list.forEach(function (scr, i) {
-            var name = SCREENS.nameOf(scr, i, run.ctx.S), pic = screenPic(run.ctx.S, i, 'ws' + i + '-', cycle);
+            var name = M.nameOf(i), pic = screenPic(run.ctx.S, i, 'ws' + i + '-', cycle);
             h += '<div class="wiz-scr-it"><div class="wiz-watch sm" role="img" aria-label="' + esc(name + ': ' + pic.label)
                 + '">' + pic.svg + '</div>'
                 + (i > 0 ? '<button type="button" class="wiz-scr-x" data-wiz-scr-rm="' + i + '" aria-label="Remove the '
@@ -977,7 +980,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!run || !run.overlay || run.steps[run.idx] !== 'screens') { return; }
         var list = screens();
         if (idx >= list.length) { return; }
-        var pic = screenPic(run.ctx.S, idx, 'wz' + idx + '-'), name = SCREENS.nameOf(list[idx], idx, run.ctx.S);
+        var pic = screenPic(run.ctx.S, idx, 'wz' + idx + '-'), name = M.nameOf(idx);
         var scr = run.overlay.querySelector('[data-wiz-screen]');
         if (scr) {
             scr.innerHTML = pic.svg;
@@ -1106,7 +1109,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function screensRows() {
         var list = screens();
-        return [{ k: 'Screens', v: list.map(function (scr, i) { return SCREENS.nameOf(scr, i, run.ctx.S); }).join(', '),
+        return [{ k: 'Screens', v: list.map(function (scr, i) { return M.nameOf(i); }).join(', '),
             step: 'screens' }];
     }
     /**
@@ -1334,9 +1337,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         selectOption(group, to, true);
     }
 
-    // A sideways swipe across the picker's preview steps to the neighbouring option (no wrap).
-    // Mostly-vertical drags are scrolls, and left alone.
-    var SWIPE_MIN_PX = 40;
+    // A sideways swipe across the picker's preview steps to the neighbouring option (no wrap): the
+    // kit's swipe (ui.js swipeStep). Mostly-vertical drags are scrolls, and left alone.
     function onTouchStart(e) {
         var t = e.target.closest('[data-wiz-preview]');
         run.touch = (t && e.touches && e.touches.length === 1)
@@ -1345,10 +1347,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function onTouchEnd(e) {
         var start = run.touch;
         run.touch = null;
-        if (!start || !e.changedTouches || !e.changedTouches.length) { return; }
-        var dx = e.changedTouches[0].clientX - start.x, dy = e.changedTouches[0].clientY - start.y;
-        if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) { return; }
-        var to = indexOfCode(optsFor(start.group), highlighted(start.group)) + (dx < 0 ? 1 : -1);
+        var step = kit.swipeStep(start, e.changedTouches && e.changedTouches[0]);
+        if (!step) { return; }
+        var to = indexOfCode(optsFor(start.group), highlighted(start.group)) + step;
         if (to < 0 || to >= optsFor(start.group).length) { return; }
         selectOption(start.group, to, false);
     }
@@ -1401,14 +1402,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return CD.countryFromLocale(lang);
     }
 
-    function ensureStyle() {
-        if (document.getElementById('wiz-style')) { return; }
-        var st = document.createElement('style');
-        st.id = 'wiz-style';
-        st.textContent = CSS.CSS;
-        document.head.appendChild(st);
-    }
-
     /**
      * Open setup: a new run over the page's ctx, replacing one already up ("Run setup again" while it
      * shows never stacks two).
@@ -1450,7 +1443,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 }
             }
         }
-        ensureStyle();
+        kit.style('wiz-style', CSS.CSS);
         var overlay = document.createElement('div');
         overlay.id = 'wizard';
         // emery's screen is 200 px wide, the others 144: the CSS sizes each by its own width.

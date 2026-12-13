@@ -5,7 +5,7 @@
 // one file per release or feature. A new migration is one entry here (append it) plus
 // one body.
 //
-// An entry is { key, markOn, markOnReset, run }:
+// An entry is { key, markOn, markOnReset, run }, with presets where it says so:
 //   key          Its marker (storage-keys.js). APPEND-ONLY: a shipped marker string is
 //                the on-flash record that the entry ran, so it is never reused, renamed
 //                or renumbered.
@@ -21,6 +21,13 @@
 //   run          (blob, ctx) -> {changed, send}. Mutates the parsed blob in place and
 //                never touches storage; ctx is described on clay-migrations.js
 //                runMigrations.
+//   presets      true on an entry whose body re-tunes look values a saved preset holds
+//                too (a built-in colour moved, say): the settings page runs it over the
+//                values of a preset saved before its release as it applies or imports one,
+//                so the preset can't bring the old values back (migrations/saved-presets.js,
+//                which lists these entries with their release; its test holds the two
+//                lists together). Such a body reads no ctx and changes only the look's
+//                values, in the form it finds them. Absent on every other entry.
 //
 // The ORDER is load-bearing where an entry says so. Entries later in the list see the
 // blob as the earlier ones left it, exactly as when each one saved before the next read.
@@ -37,6 +44,7 @@ var v124 = require('./v1_24.js');
 var alertDefaults = require('./alert-defaults.js');
 var screens = require('./screens.js');
 var bold = require('./bold.js');
+var precipColors = require('./precip-colors.js');
 
 module.exports = [
     // 1.20.0. Marks on every boot that finds it unset, fresh installs included (see the
@@ -185,5 +193,15 @@ module.exports = [
     // for a send (see clay-migrations.js on the scheduler). Reset-safe: the blob a reset seeds
     // holds none of the old settings, and the page no longer saves them.
     { key: KEYS.BOLD_ALL_VALUES_MIGRATION_KEY, markOn: 'now', markOnReset: true,
-      run: bold.migrateToBoldAllValues }
+      run: bold.migrateToBoldAllValues },
+    // 3.7.0: Chance of rain's dark colours re-tuned (the owner, 12 Dec: "everybody"). Each of the
+    // three still on its old built-in takes the new one, in the flat keys and in every graph; a
+    // colour the user picked stays. After the carried-tint release, as the light re-tune is, and
+    // for its reason: a carried old fill would strand its night cell as a pick. Always a send,
+    // marked on the ACK (light-theme.js's header). Reset-safe: the next blob is seeded with the
+    // new colours, so an old one the page saves before the next boot is a pick. A saved preset
+    // from before 3.7.0 (a dev build's, or a text made then) holds the old colours: it takes the
+    // re-tune as it is applied or imported (presets).
+    { key: KEYS.DARK_PRECIP_COLORS_MIGRATION_KEY, markOn: 'ack', markOnReset: true, presets: true,
+      run: precipColors.migrateDarkPrecipColors }
 ];

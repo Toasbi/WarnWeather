@@ -23,6 +23,30 @@ test('combinators: all/any/not/array-shorthand', () => {
   assert.equal(W.evaluate([{ key: 'provider', eq: 'dwd' }, { key: 'devStatsEnabled' }], ctx), true);
 });
 
+test('decide: three answers, a leaf\'s null kept where the combinators can\'t tell', () => {
+  // A leaf that tells only the env facts: a setting's value can't be told (null).
+  const leaf = (p, c) => (Object.prototype.hasOwnProperty.call(p, 'env') ? Boolean(c[p.env]) : null);
+  const env = { color: true, round: false };
+  const open = { key: 'x' }, yes = { env: 'color' }, no = { env: 'round' };
+  assert.equal(W.decide(null, leaf, env), true, 'no predicate');
+  assert.equal(W.decide(open, leaf, env), null, 'a leaf that can\'t tell');
+  assert.equal(W.decide({ all: [yes, open] }, leaf, env), null, 'all: can\'t tell while a part can\'t');
+  assert.equal(W.decide({ all: [open, no] }, leaf, env), false, 'all: false at a false part');
+  assert.equal(W.decide({ all: [yes, yes] }, leaf, env), true);
+  assert.equal(W.decide({ any: [no, open] }, leaf, env), null, 'any: can\'t tell while a part can\'t');
+  assert.equal(W.decide({ any: [open, yes] }, leaf, env), true, 'any: true at a true part');
+  assert.equal(W.decide({ any: [no, no] }, leaf, env), false);
+  assert.equal(W.decide({ not: open }, leaf, env), null, 'not keeps null');
+  assert.equal(W.decide({ not: no }, leaf, env), true);
+  assert.equal(W.decide([yes, open], leaf, env), null, 'an array is all');
+  assert.equal(W.decide([yes, no], leaf, env), false);
+  // evaluate is decide with every leaf told.
+  const calls = [];
+  assert.equal(W.decide({ any: [{ key: 'provider', eq: 'dwd' }, { env: 'color' }] },
+    (p, c) => { calls.push(p); return W.evaluate(p, c); }, ctx), true);
+  assert.deepEqual(calls, [{ key: 'provider', eq: 'dwd' }], 'stops at the first true part');
+});
+
 test('itemPredicate AND-merges COLOR capability; isVisible hides COLOR on b&w', () => {
   assert.deepEqual(W.itemPredicate({ capabilities: ['COLOR'] }), { env: 'color' });
   assert.deepEqual(W.itemPredicate({ showWhen: { key: 'barSource', eq: 'rain' }, capabilities: ['COLOR'] }),

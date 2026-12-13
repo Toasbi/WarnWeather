@@ -467,7 +467,7 @@ build/host/line_style_decode_test
 # The solid line's gap/run kernel (chart_runs.h, header-only): segmentation of
 # a polyline across absent samples, incl. the metric lines' zero_absent
 # "wire byte 0 draws nothing" reading and the zero a JOIN line still comes down
-# to next to a reading. The preview's twin (lineRuns) runs the same
+# to next to a reading. The previews' twin (chart-curve.js lineRuns) runs the same
 # LINE_RUN_VECTORS in test/page/settings/config-blocks.test.js.
 cc $CFLAGS test/c/chart_absent_test.c -o build/host/chart_absent_test
 build/host/chart_absent_test
@@ -482,6 +482,33 @@ build/host/chart_stripe_test
 # the palette's Top flag. Mirrored by the previews (test/page/forecast-graphs/config-draw-from.test.js).
 cc $CFLAGS test/c/chart_flip_test.c -o build/host/chart_flip_test
 build/host/chart_flip_test
+# Every line's rounded corners (chart_corner.h, header-only): the quadratic corner its rule
+# describes against a floating point one, never past a peak or a trough, within R px and half of
+# each piece, over every pitch the watch draws; then the settings page's path
+# (src/pkjs/forecast-graphs/domain/chart-curve.js) against the rows the header's walk draws, over
+# test/c/chart_corner_dump.c (scripts/check-chart-corner-lockstep.js). The corner suite is built
+# with -O2: its floating point corners, 2.6 million columns, take a second unoptimised.
+cc $CFLAGS -O2 test/c/chart_corner_test.c -lm -o build/host/chart_corner_test
+build/host/chart_corner_test
+cc $CFLAGS test/c/chart_corner_dump.c -o build/host/chart_corner_dump
+build/host/chart_corner_dump > build/host/chart_corner.txt
+node scripts/check-chart-corner-lockstep.js build/host/chart_corner.txt
+# The chart engine's pixels (appendix/chart.c over hatch.c, and theme.c over a fake config):
+# the bars' ring and outline in the dark, light and black-and-white themes, standing and
+# hanging, the hatch under a contour, and the rounded corners' area and strokes, each drawn
+# onto a small canvas and compared with the watch's picture. Built as basalt is (straight
+# lines), as Pebble 2 and Pebble 2 Duo are (black and white, with the corners), and as emery is.
+cc $CFLAGS -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR test/c/chart_raster_test.c \
+   src/c/appendix/chart.c src/c/appendix/hatch.c src/c/appendix/theme.c -o build/host/chart_raster_test
+build/host/chart_raster_test
+cc $CFLAGS -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR -DWW_LINE_CURVE \
+   test/c/chart_raster_test.c src/c/appendix/chart.c src/c/appendix/hatch.c src/c/appendix/theme.c \
+   -o build/host/chart_raster_test_bw
+build/host/chart_raster_test_bw
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR \
+   -DWW_LINE_CURVE test/c/chart_raster_test.c src/c/appendix/chart.c src/c/appendix/hatch.c \
+   src/c/appendix/theme.c -o build/host/chart_raster_test_emery
+build/host/chart_raster_test_emery
 # The radar sky blob decode + bolt glyph (radar_sky.h, header-only), mirrored
 # against radar-sky.js's packSky pin in test/weather/domain/radar/radar-sky.test.js.
 cc $CFLAGS test/c/radar_sky_test.c -o build/host/radar_sky_test
@@ -531,6 +558,13 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/daily_summary
    src/c/appendix/daily_summary.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
    -o build/host/daily_summary_persist_test
 build/host/daily_summary_persist_test
+# The graph style on screen and its record (emery, appendix/graph_style_view.c): every load reads
+# the record stored now, the same style's too (graph_style_view.h says why); a change only when
+# the style or its record changed.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/graph_style_view_test.c \
+   src/c/appendix/graph_style_view.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   -o build/host/graph_style_view_test
+build/host/graph_style_view_test
 # persist_store.c's RAM copy of the store (emery only): a key's second read costs no flash
 # call, absent keys too, and every write keeps the copy exact. Built again with an arena the
 # test fills, so the way back to the flash runs too.

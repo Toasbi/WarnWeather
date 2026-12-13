@@ -7,7 +7,8 @@
 // the hidden ones and its Show brings them back. On the real page: OK, Don't show again and Show
 // are written into warningsAck, which lights Save and rides the Save return; a fix closes the list
 // and opens its dialog; a warning fixed on the page leaves at once; Allow now has the Calendar
-// read, so the Pebble app asks; Back closes the list as its × does.
+// read, so the Pebble app asks; Back closes the list as its × does; Enter a place brings Setup's
+// Location card into view.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -22,8 +23,8 @@ const countdownSettings = require('../../../src/pkjs/alerts/domain/countdown-set
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 const { MIN, keptValue, keptEvent } = require('../../helpers/countdown-fixtures.js');
 const { nextTap } = require('../../../src/pkjs/config-ui/test/fake-history.js');
-const { inOrder } = require('../../helpers/page-rows.js');
-const { rulesAt, declOf } = require('../../helpers/css-rules.js');
+const { inOrder, activeTab } = require('../../helpers/page-rows.js');
+const { rulesAt, declOf, shellCss } = require('../../helpers/css-rules.js');
 const { calendarValueSlot } = require('../../helpers/status-slots.js');
 
 /**
@@ -165,14 +166,15 @@ test('a warning at the top of the dialog its fix opens, in the dialog\'s words, 
 });
 
 test('the tabs holding what the warnings are about get a dot, hidden ones aside', () => {
-  const tabOf = (sheet) => ({ [catalog.editSheet('pluginValue', 'statusTopMid')]: 'statusBars',
-    providerKeyOwm: 'setup' })[sheet] || null;
+  // The tab a place is on (engine.js tabOfPlace), for the places these warnings name.
+  const tabOf = (place) => ({ [catalog.editSheet('pluginValue', 'statusTopMid')]: 'statusBars',
+    providerKeyOwm: 'setup', location: 'setup' })[place.sheet || place.section] || null;
   assert.deepEqual(panel.tabDots(itemsOf([ITEM, NOTE, KEY]), tabOf), { statusBars: '1 warning', setup: '1 warning' },
     'notifications: nothing on the page to set up');
   const place = { id: 'placeNotFound', kind: 'placeNotFound', since: at(9, 0) };
   const typed = Object.assign({}, S, { location: 'Atlantis', locationMode: 'manual' });
   assert.deepEqual(panel.tabDots(panel.itemsOf([place, KEY], typed, { opened: typed, keySources: keySources }, {}),
-    tabOf), { setup: '2 warnings' }, 'a fix on a tab, and one in a dialog of it');
+    tabOf), { setup: '2 warnings' }, 'a fix on a card, and one in a dialog, both on Setup');
   assert.deepEqual(panel.tabDots(itemsOf([ITEM, KEY], { [ITEM.id]: 's' }), tabOf),
     { statusBars: '1 warning', setup: '1 warning' }, 'OK\'d: the dot stays until it is fixed');
   assert.deepEqual(panel.tabDots(itemsOf([Object.assign({}, NOTE, { hidden: true })]), tabOf), {});
@@ -210,8 +212,7 @@ function px(value, side) {
 
 test('the header holds the title, the bell, the mug, the warnings icon, Revert and Save, from 320 px', () => {
   const root = path.join(__dirname, '..', '..', '..', 'src', 'pkjs');
-  const shell = fs.readFileSync(path.join(root, 'config-ui', 'lib', 'shell.html'), 'utf8');
-  const css = /<style>([\s\S]*?)<\/style>/.exec(shell)[1];
+  const css = shellCss();
   const bell = Number(/#newsHint \{[^}]*width: (\d+)px/.exec(fs.readFileSync(path.join(root, 'page', 'notices',
     'news.js'), 'utf8'))[1]);
   const mug = Number(/#bmcHint \{[^}]*width: (\d+)px/.exec(fs.readFileSync(path.join(root, 'page', 'settings',
@@ -349,6 +350,22 @@ test('the page: a fix closes the list and opens its dialog, and the warning leav
   tap(list(), { 'data-warn-sheet': catalog.editSheet('pluginValue', 'statusTopMid') });
   assert.ok(p.modal.innerHTML.indexOf('id="esheet-ttl-' + catalog.editSheet('pluginValue', 'statusTopMid') + '"') !== -1,
     'the slot\'s dialog');
+});
+
+test('the page: Enter a place closes the list and brings Setup\'s Location card into view', () => {
+  const CARD = [380, 260];
+  const location = { id: 'location', kind: 'location', since: at(9, 0), reason: 'off' };
+  const { p, icon, list } = page([location], { provider: 'dwd' },
+    { harness: { layout: { at: { '[data-sec~="location"]': CARD } } } });
+  assert.equal(activeTab(p), 'watchface', 'the page opens on the Watchface tab');
+  icon.onclick();
+  tap(list(), { 'data-warn-section': 'location' });
+  assert.equal(list().style.display, 'none', 'the list closes');
+  assert.equal(activeTab(p), 'setup');
+  assert.equal(p.scroll.scrollTop, CARD[0], 'the card at the top of the tab: the Setup tab pins nothing');
+  assert.deepEqual(p.focused(), { sec: 'location', part: 'title', text: 'Location', tabindex: '-1' },
+    'focus on its title');
+  assert.deepEqual(p.rings(), [{ sec: 'location', cls: 'sec-hit' }], 'the card lights up once');
 });
 
 test('the page: Allow now has the Calendar read, so the Pebble app asks; its OK takes the warning away', async () => {

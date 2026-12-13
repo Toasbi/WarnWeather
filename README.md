@@ -79,6 +79,7 @@ Icons that show only when something needs your attention:
 ### Settings
 
 - Live preview of every screen
+- Presets: save how your watch looks, switch between looks, and share them as text; try ones that come with the app, made for your watch*
 - 5-day forecast for your saved places
 - First-run setup with defaults for your country and watch
 - Warnings when something needs fixing

@@ -90,8 +90,8 @@ or a metric picker. Closing it means own-key guards in all three lookups.
 
 ## 4. The night tint cascades at resolve time
 
-The watch paints the night band opaquely over the filled area (`chart.c`'s `has_underlay` loop
-strokes from the curve down to the axis), so the tint replaces the day fill for the night hours
+The watch paints the night band opaquely over the filled area (`chart.c`'s contour arm fills
+from the curve down to the axis), so the tint replaces the day fill for the night hours
 instead of shading it. A tint left on its built-in while the fill moved would paint over a
 colour the user chose with one they never chose.
 
@@ -157,6 +157,39 @@ Two rules the code carries comments about:
   that shortcut strands the install on the old colours until someone opens and saves the
   settings page.
 
+### The dark Chance of rain re-tune
+
+On 12 December 2026 the owner moved Chance of rain's dark built-ins, so the multicoloured rain
+bars read over its fill: the line from Picton blue (`0x55AAFF`) to Cyan (`0x00FFFF`), the fill
+from Cobalt blue (`0x0055AA`) to Duke blue (`0x0000AA`), and the night tint from Duke blue to
+Oxford blue (`0x000055`; its pair's hatch from Blue to Duke blue, which the watch doesn't draw
+here, since the night base differs from the fill). The light and B&W arms did not move.
+
+Every install takes them (the owner: "everybody"). A new install and a reset get them from
+`seedDefaults`. `migrateDarkPrecipColors` (`src/pkjs/settings/domain/migrations/precip-colors.js`,
+marker `v3.7.0_dark_precip_colors_migration`) moves an existing install the way the light re-tune
+does:
+
+- Its `SUPERSEDED_DARK_PRECIP_COLORS` is the frozen table of the three cells: `gcPrecipLineDark`
+  `0x55AAFF`, `gcPrecipFillDark` `0x0055AA` and `gcPrecipNightDark` `0x0000AA`.
+- It rewrites a cell only while it still holds that value, so a colour the user picked for any of
+  the three stays. It does so in the flat keys and in each style of `graphStyles`, because the
+  Pebble Time 2's graphs hold the colour keys too (`graph-styles.js` `GOVERNED`).
+- It runs after `migrateCarriedGraphNightTints`, for the reason above, and it always asks for the
+  Clay resend, with its marker riding the ACK.
+- "Reset watchface" marks it done: the next blob is seeded with the new colours, so an old colour
+  that the page saves before the next boot is a pick.
+- A saved preset takes it too. One saved before 3.7.0, or a text made then, can hold the old
+  colours (`graphStyles` keeps every graph's whole), and Apply or Import would bring them back.
+  The settings page runs the re-tune over a copy of such a preset's values as it applies or
+  imports one, the app's presets included (`migrations/saved-presets.js`, the registry entry's
+  `presets`). A preset saved by 3.7.0 or later holds what the page held after the boot re-tune,
+  so an old colour in it is a pick and stays: the preset's version does what the marker does.
+
+It moves the night cell together with the fill. With both on the old built-ins, the night drew
+the built-in pair. With the fill picked, the night carried the fill's colour (§4). Left on its old
+value, the night cell would read as claimed and stop following the fill.
+
 ## 5. The night area pair
 
 For the dark polarity: hand-tuned `{base, hatch}` pairs, keyed by metric (`NIGHT_AREA_COLORS`).
@@ -175,7 +208,8 @@ For the light polarity: a base per metric (`NIGHT_AREA_LIGHT_BASE`), whose hatch
 five light bases were tuned on hardware in the light theme by picking them in the settings sheet,
 as stored tints, which is the path that derives. Deriving therefore reproduces what was signed
 off; a hand-written pair here would repaint it. A metric absent from the light table (only
-`feels`, which never fills) keeps its dark pair in both polarities.
+`feels`, which never fills) keeps its dark pair in both polarities. The light theme draws none of
+the derived hatches: inside the fill it draws the night hatch's colour (§7).
 
 Both tables are read through the same `nightAreaColorsFor(metric, tint, theme)`, and the "tint
 equals the built-in base" short-circuit compares against the base of the polarity in hand.
@@ -228,7 +262,7 @@ wind yellow, pressure orange, gust the greys, cloud a grey-blue.
   and they do not sit at a uniform distance from their dark counterparts. Do not "restore
   symmetry" with a dark neighbour or re-derive one from a recipe. Note that `0x55FFFF` is
   `GColorElectricBlue`; the constant named `GColorCyan` is `0x00FFFF` and is precip's light night
-  base.
+  base and, since December 2026, its dark line (§4).
 
 ## 7. The wire
 
@@ -244,6 +278,25 @@ weather send. One array tuple is also the cheap shape: four scalar tuples would 
 
 Bytes `[4..7]` are byte-for-byte the watch's `NIGHT_COLORS` persist blob (`persist.h`,
 `NIGHT_COLOR_BYTES = 4`); `app_message.c` stores the tail straight through with no repacking.
+Since December 2026 the filled area covers the night hatch with the area base, so the night
+shows there by the base's colour (the owner's call). Where the base is the fill's own colour,
+nothing but a hatch can show the night, so the area keeps one: on the dark theme the pair's own
+hatch, on the light theme the night hatch's colour `[4]` (Dark gray unless picked), the dots the
+watch drew there before the base covered the night hatch (the owner, 12 December 2026). That
+covers the dark built-ins for wind, gust and pressure, the light ones for cloud, uv, gust and
+pressure, and a fill picked with its night left to follow it.
+
+The phone decides this once, in `line-style.js` `nightAreaHatch`, and sends the answer as `[7]`:
+the hatch's colour, or for no hatch the base's own colour `[6]`, whose dots draw nothing over
+the base. The watch draws `[7]` over the base at the night hatch's stride with no test of its
+own (`forecast_layer.c` `night_under`), and the settings page's pictures draw the same
+(`preview-forecast.js`). The base's colour as "no hatch" needs no code on the watch: dots in the
+colour they are drawn over change no pixel (`test/c/chart_raster_test.c`), where a flag would
+need a test there. The decision compares the base with the fill a colour render draws, so the
+night tail stays the polarity's on a B&W render too (below). The watch trusts `[7]`, so bytes an
+older phone sent (the pair's hatch over every base) must not outlive the update: the 3.7.0
+migration sends every install's Clay settings on its first start
+(`settings/domain/migrations/precip-colors.js`).
 
 Growing the tuple: `LINE_STYLE_BYTES` is a minimum length. Append a new block with its own
 `length >= offset + size` check; widening the minimum would start rejecting shorter tuples.
@@ -257,10 +310,11 @@ layout.
 
 ### No B&W arm in the night tail
 
-Every one of these bytes reaches the render through `theme_pick(colour_arm, bw_arm)`, and the
-underlay through `has_underlay = !theme_is_bw()`. A B&W watch or a bw/bw-light theme discards all
-four and paints `theme_fg()` over a LightGray underlay from its own constants. A "B&W-honest" set
-would be bytes no watch reads.
+Bytes `[4]` and `[5]` reach the render through `theme_pick(colour_arm, bw_arm)`, and `[6]` and
+`[7]` through `NIGHT_C` in `forecast_layer.c`'s night re-shade, which runs only on a colour theme
+(gated on `!theme_is_bw()`). A B&W watch or a bw/bw-light theme discards all four and paints
+`theme_fg()` over a LightGray fill from its own constants. A "B&W-honest" set would be bytes no
+watch reads.
 
 Accepted consequence: on a bw theme these bytes carry whatever the user picked for that
 polarity. That is expected: they describe colours this render mode ignores.

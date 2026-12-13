@@ -16,7 +16,7 @@ var ON_DEMAND = require('../../status-bars/domain/on-demand.js');
 var gates = require('../settings/schema-gates.js');
 var ON_DEMAND_WHEN = gates.ON_DEMAND_WHEN;
 var FINE_BATTERY_WHEN = gates.FINE_BATTERY_WHEN;
-var tabLink = gates.tabLink;
+var sectionLink = gates.sectionLink;
 var linkRow = gates.linkRow;
 var pollenSourceWhen = gates.pollenSourceWhen;
 var levelRowsSchema = require('./level-rows-schema.js');
@@ -121,7 +121,8 @@ function rainRadarOffNote() {
     return {
         type: 'staticText',
         style: 'info',
-        text: 'The rain alert needs the rain radar. Turn it on in ' + tabLink('setup', 'Setup › Data sources') + '.',
+        text: 'The rain alert needs the rain radar. Turn it on in '
+            + sectionLink('dataSources', 'Setup › Data sources') + '.',
         showWhen: {key: 'radarEnabled', eq: false}
     };
 }
@@ -479,10 +480,11 @@ var ALERT_KINDS = [
         icon: 'wind', why: ALERT_LEVEL_CARDS.Wind}
 ];
 /**
- * A bar's Alerts row, after its three slots: a nav row to the Alerts tab, storing nothing
- * (the owner, 2026-10-01). Its summary shows the icons of the items placed on each side
- * ("Left" + icons, "Right" + icons; alerts-page.js onDemandBarIcons), or "None". No key and no
- * Edit button: each item's sheet on the Alerts tab places it.
+ * A bar's Alerts row, after its three slots: a nav row to the Alerts tab's list of alerts (its
+ * System info, Weather alerts and Sky cards), storing nothing (the owner, 2026-10-01). Its
+ * summary shows the icons of the items placed on each side ("Left" + icons, "Right" + icons;
+ * alerts-page.js onDemandBarIcons), or "None". No key and no Edit button: each item's sheet on
+ * the Alerts tab places it.
  * @param {string} prefix The bar's key prefix, e.g. 'statusTop'.
  * @param {?Object} barWhen The bar's gate (RADAR_BAR_WHEN …), or null.
  * @returns {Object} The row.
@@ -491,11 +493,11 @@ function onDemandRow(prefix, barWhen) {
     var bar = null;
     ON_DEMAND.BARS.forEach(function (b) { if (b.prefix === prefix) { bar = b.bar; } });
     // A nav row: its summary shows the icons of the alerts placed on each side, and a tap
-    // brings the Alerts tab, where each alert's dialog places it, to the front.
+    // brings the list of alerts, where each alert's dialog places it, into view.
     return {
         type: 'button',
         label: 'Alerts',
-        gotoTab: 'alerts',
+        gotoTab: {section: 'onDemandItems'},
         navNote: 'Alerts',
         hintFrom: {resolver: 'onDemandBarIcons', args: {bar: bar, where: 'None'}},
         showWhen: gates.bothWhen(ON_DEMAND_WHEN, barWhen)
@@ -784,14 +786,14 @@ function onDemandCardItems() {
 // settings and where each shows; blocks.js resetOnDemand). Its second paragraph (the
 // owner, 2026-10-04) carries the warn level onto the graph: a wind, gust or UV line's
 // Visible values: Alert (forecast-lines-schema.js), set in a graph's metric dialogs (Graphs ›
-// Forecast lists the graphs; a tap opens one).
+// Forecast lists the graphs; a tap opens one). Its link brings that list's card into view.
 var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it reaches its warn level or is '
     + 'active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is '
     + 'disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose '
     + 'which status bars show it, on the left or the right.'
     + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV '
-    + 'line to Alert (' + tabLink('graphs', 'Graphs › Forecast › a graph', 'forecast') + '), and the line shows only in the '
-    + 'hours that reach the warn level.</p>';
+    + 'line to Alert (' + sectionLink('graphStyle', 'Graphs › Forecast › a graph')
+    + '), and the line shows only in the hours that reach the warn level.</p>';
 /**
  * The Alerts tab's cards: About alerts (the intro behind its '?', Double flick to dismiss on a
  * watch whose big alerts answer a flick, the card's reset — the items' settings and where each

@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const preview = require('../../scripts/preview-config-page.js');
 const build = require('../../scripts/build-config-page.js');
+const { installFakeStorage } = require('../helpers/clay-harness.js');
 
 test('dev preview page injects the preview palette into userData', () => {
   const html = preview.run({ platform: 'basalt' });
@@ -84,4 +85,40 @@ test('the preview\'s Plugin value dialog shows the value read last for a slot on
   assert.ok(shown && shown !== '--', 'the value\'s row shows it, handed as the phone hands it: ' + shown);
   assert.notEqual(page.barText(S, 19, 'statusTopLeft'), '--', 'and in the bars\' pictures');
   assert.deepEqual(preview.previewPlugins(preview.envFor('aplite')), {}, 'none on aplite');
+});
+
+test('the preview hands the page the build\'s profile, the app\'s presets, and PREVIEW_PRESETS=1 two saved presets', (t) => {
+  const keep = { PREVIEW_BUILD_PROFILE: process.env.PREVIEW_BUILD_PROFILE, PREVIEW_PRESETS: process.env.PREVIEW_PRESETS };
+  t.after(() => {
+    Object.keys(keep).forEach((k) => {
+      if (keep[k] === undefined) { delete process.env[k]; } else { process.env[k] = keep[k]; }
+    });
+  });
+  delete process.env.PREVIEW_BUILD_PROFILE;
+  let pkgProfile = 'release';
+  try { pkgProfile = require('../../package.json').buildProfile || 'release'; } catch (e) { /* no package.json */ }
+  assert.equal(preview.envFor('emery').buildProfile, pkgProfile, 'package.json\'s profile by default');
+  process.env.PREVIEW_BUILD_PROFILE = 'dev';
+  assert.equal(preview.envFor('emery').buildProfile, 'dev');
+  delete process.env.PREVIEW_PRESETS;
+  // What the phone hands over (saved-presets-store.js forPage), with nothing stored: a new install's.
+  installFakeStorage();
+  t.after(() => { delete global.localStorage; });
+  const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
+  const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
+  assert.deepEqual(preview.previewPresets('emery'), store.forPage('emery'), 'by default what a new install gets');
+  assert.deepEqual(presets.unpackList(preview.previewPresets('emery').presets), [], 'none of its own');
+  process.env.PREVIEW_PRESETS = '1';
+  const handed = preview.previewPresets('emery');
+  assert.equal(handed.appPresets, store.forPage('emery').appPresets,
+    'the watch\'s app\'s presets apart from them, for Discover presets');
+  assert.notEqual(handed.appPresets, preview.previewPresets('basalt').appPresets, 'each watch\'s own');
+  assert.deepEqual(presets.unpackList(handed.presets).map((p) => [p.id, p.name]), [['', 'Rain focus'], ['', 'Daylight']],
+    'cleaned as the phone hands them over');
+  const html = preview.run({ platform: 'emery', cfg: { onboardingDone: true } });
+  ['presets', 'appPresets'].forEach((key) => assert.ok(html.indexOf(key + ":'" + handed[key] + "'") !== -1,
+    key + ' rides userData, packed as the phone hands it over'));
+  const basalt = preview.run({ platform: 'basalt', cfg: { onboardingDone: true } });
+  assert.ok(basalt.indexOf("appPresets:'" + preview.previewPresets('basalt').appPresets + "'") !== -1,
+    'a Pebble Time\'s page gets its own');
 });

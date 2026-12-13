@@ -10,6 +10,8 @@ const B = require('../../../src/pkjs/page/settings/blocks.js');
 // machinery + small resolvers, and requiring it registers every block.
 // The watch preview has its own files — test/page/layout/preview-watch.test.js and test/page/layout/watch-preview-cycle.test.js.
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
+const { svgRects } = require('../../helpers/page-rows.js');
+const { commands, lineVertices, near: pathNear, pathY } = require('../../helpers/line-path.js');
 const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const DG = require('../../../src/pkjs/page/telemetry/preview-diagnostics.js');
 const RAIN = require('../../../src/pkjs/page/forecast-graphs/preview-rain.js');
@@ -197,7 +199,7 @@ test('the preview\'s feels and dew curves share the temperature\'s scale, all th
   const ysOf = (stroke) => {
     const m = new RegExp('<path d="([^"]+)" fill="none" stroke="' + stroke + '"').exec(svg);
     assert.ok(m, stroke + ' curve path found');
-    return [...m[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((p) => Number(p[2])).filter((_, i) => i === 0 || i % 3 === 0);
+    return lineVertices(m[1]).map((p) => p[1]);
   };
   const near = (a, b) => Math.abs(a - b) < 1e-9;
   const temp = ysOf('#FF0000');
@@ -245,7 +247,7 @@ test('forecastPreview: feels-like draws no area fill even with secondaryLineFill
   // assertion above is about feels and not about the fixture being fill-less.
   const precip = FC.forecastPreview(
     Object.assign({}, CURVE_BASE, { secondaryLine: 'precip_prob', secondaryLineFill: true }), { color: true });
-  assert.ok(/<path d="[^"]+" fill="#0055AA"><\/path>/.test(precip), 'precip still fills');
+  assert.ok(/<path d="[^"]+" fill="#0000AA"><\/path>/.test(precip), 'precip still fills');
 });
 
 test('forecastMetricFill hook clears the stored fill when feels-like is picked', () => {
@@ -524,62 +526,70 @@ test('the second metric (dots) spans the full plot width (no early stop)', () =>
   assert.ok(Math.max.apply(null, xs) > 180, 'a dot reaches the right edge (>180); got ' + Math.max.apply(null, xs));
 });
 
-// A stroke path's vertices: the M point and the last point of every C segment.
-const pathVertices = (d) => d.split(' C').map((seg) => {
-  const pairs = seg.replace(/^M/, '').trim().split(' ');
-  return pairs[pairs.length - 1].split(',').map(Number);
-});
-
 test('UV line comes down to the zero row next to its zero stretch and skips the rest of it', () => {
   // The demo UV series is [8,6,4,2,1, 0,0,0,0,0, 1,3]: zeros are "no UV", not a
   // reading, so the stretch between the zeros next to a reading draws nothing, but
   // the line comes down to the baseline at slot 5 and rises from it at slot 9 — the
   // watch's JOIN metric lines (chart_runs.h), mirrored here. Hanging (Draw from:
   // Top) the zero row is the plot's top.
+  // Previewing Pebble Time, whose lines are straight, the runs' ends sit on the zero row; with
+  // the rounded corners (the Pebble 2s, Pebble Time 2) on their corners over it, the last test.
   const tick = (i) => 20 + i * (177 / 11);
   [['bottom', 94], ['top', 4]].forEach(([from, zeroY]) => {
     const svg = FC.forecastPreview(
       { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from },
-      { color: true, platform: 'basalt', lineStyles: true });
-    const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => pathVertices(m[1]));
+      { color: true, platform: 'basalt', lineStyles: true, roundedCorners: false });
+    const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => lineVertices(m[1]));
     assert.equal(paths.length, 2, from + ': two runs around the zero stretch; got ' + paths.length);
     assert.equal(paths[0].length, 6, from + ': slots 0-5');
     assert.equal(paths[0][0][0], 20, from + ': the first run starts on slot 0');
-    assert.ok(Math.abs(paths[0][5][0] - tick(5)) < 1e-9 && paths[0][5][1] === zeroY,
+    assert.ok(pathNear(paths[0][5][0], tick(5)) && paths[0][5][1] === zeroY,
       from + ': it comes down to the zero row on slot 5; got ' + paths[0][5]);
     assert.equal(paths[1].length, 3, from + ': slots 9-11');
-    assert.ok(Math.abs(paths[1][0][0] - tick(9)) < 1e-9 && paths[1][0][1] === zeroY,
+    assert.ok(pathNear(paths[1][0][0], tick(9)) && paths[1][0][1] === zeroY,
       from + ': the second run rises from the zero row on slot 9; got ' + paths[1][0]);
     paths.forEach((p) => p.slice(1, -1).forEach((v) => assert.notEqual(v[1], zeroY,
       from + ': only a run\'s ends sit on the zero row here')));
-  });
-});
-
-test('a metric line\'s smoothed curve never swings past the zero row it comes down to', () => {
-  // UV drawn Alert at warn 6, its sample redrawn against the levels (alertSamples): slot 2
-  // (the sample's middle, at the warn level) sits just off the warn row, slots 0-1 well
-  // above it, and the run ends on the warn row on slot 3. Unclamped, the smoothing's
-  // control points would carry the curve below the baseline between slots 2 and 3; the
-  // watch strokes straight segments, which never do. Every control point stays on the
-  // plot side of the zero row, so the curve (inside their hull) does too.
-  [['bottom', (y) => y <= 94], ['top', (y) => y >= 4]].forEach(([from, inside]) => {
-    const svg = FC.forecastPreview(
-      { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from,
-        uvLineShow: 'alert', threshUvWarn: '6', threshUvDanger: '8' },
-      { color: true, platform: 'basalt', lineStyles: true });
-    const d = /d="(M[^"]+)" fill="none" stroke="#FF00FF"/.exec(svg);
-    assert.ok(d, from + ': the line draws');
-    d[1].replace(/[MC]/g, ' ').trim().split(/\s+/).forEach((pt) => {
-      const y = Number(pt.split(',')[1]);
-      assert.ok(inside(y), from + ': ' + pt + ' stays on the plot side of the zero row');
+    // With the corners: the same runs, from the same columns, each end on its vertex's corner
+    // (the zero rows beside it give it one), which cuts inside the vertex: over the zero row, by
+    // less than the corners' 3 px (a unit a px in this preview).
+    const curved = FC.forecastPreview(
+      { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from },
+      { color: true, platform: 'diorite', lineStyles: true, roundedCorners: true });
+    const runs = [...curved.matchAll(/d="(M[^"]+)" fill="none" stroke="#FF00FF"/g)].map((m) => lineVertices(m[1]));
+    assert.deepEqual(runs.map((p) => p.map((v) => Math.round((v[0] - 20) / (177 / 11)))),
+      [[0, 1, 2, 3, 4, 5], [9, 10, 11]], from + ': the corners keep the runs');
+    [runs[0][5][1], runs[1][0][1]].forEach((y) => {
+      const off = from === 'bottom' ? zeroY - y : y - zeroY;
+      assert.ok(off > 0 && off < 3, from + ': an end on its corner, ' + off + ' inside the zero row');
     });
   });
 });
 
+test('a metric line\'s corners never swing past the zero row it comes down to', () => {
+  // UV drawn Alert at warn 6, its sample redrawn against the levels (alertSamples): slot 2
+  // (the sample's middle, at the warn level) sits just off the warn row, slots 0-1 well
+  // above it, and the run ends on the warn row on slot 3. Each corner's quadratic lies inside
+  // the triangle of its ends and its vertex (chart_corner.h INSIDE THE POINT), so every point
+  // of the path, control points included, stays on the plot side of the zero row.
+  [['bottom', (y) => y <= 94], ['top', (y) => y >= 4]].forEach(([from, inside]) => {
+    const svg = FC.forecastPreview(
+      { barSource: 'off', secondaryLine: 'uv', windScale: 'mid', dayNightShading: false, uvLineFrom: from,
+        uvLineShow: 'alert', threshUvWarn: '6', threshUvDanger: '8' },
+      { color: true, platform: 'diorite', lineStyles: true, roundedCorners: true });
+    const d = /d="(M[^"]+)" fill="none" stroke="#FF00FF"/.exec(svg);
+    assert.ok(d, from + ': the line draws');
+    assert.match(d[1], / Q/, from + ': premise: it turns its corners');
+    commands(d[1]).forEach((c) => c.pts.forEach((pt) =>
+      assert.ok(inside(pt[1]), from + ': ' + pt + ' stays on the plot side of the zero row')));
+  });
+});
+
 // The polyline's runs: the watch's kernel (chart_runs.h chart_next_run) and the
-// preview's (lineRuns) are both held to the C test's LINE_RUN_VECTORS, parsed here
-// (the CITY_VECTORS pattern), so the two renderers cannot drift.
+// previews' (chart-curve.js lineRuns) are both held to the C test's LINE_RUN_VECTORS, parsed
+// here (the CITY_VECTORS pattern), so the two renderers cannot drift.
 test('lineRuns matches the watch\'s run kernel, vector for vector', () => {
+  const { lineRuns } = require('../../../src/pkjs/forecast-graphs/domain/chart-curve.js');
   const src = require('node:fs').readFileSync(
     require('node:path').join(__dirname, '..', '..', 'c', 'chart_absent_test.c'), 'utf8');
   const table = /LINE_RUN_VECTORS\[\] = \{([\s\S]*?)\n\};/.exec(src);
@@ -594,9 +604,9 @@ test('lineRuns matches the watch\'s run kernel, vector for vector', () => {
   rows.forEach(([vals, zero, runs]) => {
     const absent = vals.split(' ').map((v) => zero !== 'CHART_ZERO_DATA' && Number(v) <= 0);
     const want = runs ? runs.split(' ').map((p) => p.split('+').map(Number)) : [];
-    assert.deepEqual(FC.lineRuns(absent, zero === 'CHART_ZERO_JOIN'), want, '"' + vals + '" ' + zero);
+    assert.deepEqual(lineRuns(absent, zero === 'CHART_ZERO_JOIN'), want, '"' + vals + '" ' + zero);
   });
-  assert.deepEqual(FC.lineRuns([], true), []);
+  assert.deepEqual(lineRuns([], true), []);
 });
 
 test('Visible values: Alert — a stretch over the warn level rises off the warn row and comes back down', () => {
@@ -610,8 +620,8 @@ test('Visible values: Alert — a stretch over the warn level rises off the warn
   const svg = FC.forecastPreview(
     { barSource: 'off', secondaryLine: 'wind', windScale: 'mid', windUnits: 'kph', dayNightShading: false,
       windLineShow: 'alert', threshWindWarn: '25', threshWindDanger: '40' },
-    { color: true, platform: 'basalt', lineStyles: true });
-  const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FFFF00"/g)].map((m) => pathVertices(m[1]));
+    { color: true, platform: 'basalt', lineStyles: true, roundedCorners: false });
+  const paths = [...svg.matchAll(/d="(M[^"]+)" fill="none" stroke="#FFFF00"/g)].map((m) => lineVertices(m[1]));
   const slots = (p) => p.map((v) => Math.round((v[0] - 20) / (177 / 11)));
   assert.equal(paths.length, 2, 'two runs');
   assert.deepEqual(slots(paths[0]), [1, 2, 3, 4, 5], 'slots 1-5');
@@ -657,9 +667,10 @@ test('forecast grid: temp line spans the first tick to the last tick (edge to ed
   assert.ok(m, 'temp curve present');
   const d = m[1];
   assert.equal(d.indexOf('M20,'), 0, 'temp line starts on the first tick (PX0=20); got ' + d.slice(0, 14));
-  const tokens = d.replace(/[MC]/g, ' ').trim().split(/\s+/);
-  const lastX = parseFloat(tokens[tokens.length - 1].split(',')[0]);
+  const vertices = lineVertices(d);
+  const lastX = vertices[vertices.length - 1][0];
   assert.equal(lastX, 197, 'temp line ends on the last tick (PX1=197); got ' + lastX);
+  assert.equal(pathY(d, 197), vertices[vertices.length - 1][1], 'its last vertex takes no corner');
 });
 
 test('forecastPreview draws the day line on midnight, in its colour, with the shading', () => {
@@ -957,15 +968,15 @@ test('the rain alert icon is the rain cloud in the theme\'s foreground, whatever
   });
 });
 
-test('precip secondary line draws the cobalt fill on color and a dither on B&W', () => {
+test('precip secondary line draws the Duke blue fill on color and a dither on B&W', () => {
   const base = { barSource: 'off', secondaryLine: 'precip_prob', secondaryLineFill: true, windScale: 'mid', dayNightShading: false };
   const color = FC.forecastPreview(base, { color: true });
-  assert.ok(/<path d="[^"]+" fill="#0055AA"><\/path>/.test(color),
-    'color: the cobalt precip fill, solid as the watch paints it (no alpha on its display)');
+  assert.ok(/<path d="[^"]+" fill="#0000AA"><\/path>/.test(color),
+    'color: the Duke blue precip fill, solid as the watch paints it (no alpha on its display)');
   assert.equal(color.indexOf('fill-opacity'), -1, 'never a translucent stand-in');
   const bw = FC.forecastPreview(base, { color: false });
   assert.ok(bw.indexOf('fill="url(#fillhatch)"') >= 0, 'B&W: precip fill uses the dither stipple pattern');
-  assert.equal(bw.indexOf('fill="#0055AA"'), -1, 'B&W: no solid cobalt fill');
+  assert.equal(bw.indexOf('fill="#0000AA"'), -1, 'B&W: no solid Duke blue fill');
 });
 
 test('area fill works for every main metric, in its palette fill color', () => {
@@ -994,7 +1005,7 @@ test('precip line + fill take their light-theme variants', () => {
   const base = { barSource: 'off', windScale: 'mid', dayNightShading: false, secondaryLine: 'precip_prob', theme: 'light' };
   const line = FC.forecastPreview(base, { color: true });
   assert.ok(line.indexOf('stroke="#0000AA"') >= 0, 'precip light line = DukeBlue');
-  assert.equal(line.indexOf('stroke="#55AAFF"'), -1, 'not the dark-theme PictonBlue line');
+  assert.equal(line.indexOf('stroke="#00FFFF"'), -1, 'not the dark-theme Cyan line');
   const filled = FC.forecastPreview(Object.assign({}, base, { secondaryLineFill: true }), { color: true });
   assert.ok(filled.indexOf('fill="#55FFFF"') >= 0, 'precip light fill = ElectricBlue');
   assert.equal(filled.indexOf('fill="#AAFFFF"'), -1, 'not the pre-fix Celeste fill');
@@ -1132,12 +1143,14 @@ test('forecastPreview: the night tint re-shades the filled area in both polariti
   // pick; it now re-shades off NIGHT_AREA_LIGHT_BASE like dark does.
   const dark = FC.forecastPreview(GC_BASE, { color: true });
   assert.ok(dark.indexOf('<clipPath id="nightclip">') >= 0, 'the night band becomes a clip');
-  assert.ok(/<path d="([^"]+)" fill="#555500" clip-path="url\(#nightclip\)"><\/path><path d="\1" fill="url\(#nha\)" clip-path="url\(#nightclip\)"><\/path>/.test(dark),
-    "the area is re-drawn in wind's built-in night base, solid, its hatch over it, clipped to the night hours");
-  assert.ok(/<pattern id="nha"[^>]*>[\s\S]*?stroke="#AAAA00"/.test(dark), "the hatch in wind's own night hatch colour (Limerick)");
+  assert.ok(/<path d="[^"]+" fill="#555500" clip-path="url\(#nightclip\)"><\/path>/.test(dark),
+    "the area is re-drawn in wind's built-in night base, solid, clipped to the night hours");
+  // Wind's dark night base is its fill's own colour, so the area's hatch draws over it (the
+  // test below); a base of another colour shows the night alone.
   assert.ok(/fill="#555500"><\/path>/.test(dark), 'the day fill is still there underneath');
   const darkTuned = FC.forecastPreview(Object.assign({}, GC_BASE, { gcWindNightDark: '#0000AA' }), { color: true });
   assert.ok(/fill="#0000AA" clip-path="url\(#nightclip\)"/.test(darkTuned), 'a tuned tint paints verbatim');
+  assert.equal(darkTuned.indexOf('url(#nha)'), -1, 'with no hatch over it: its colour shows the night');
   const light = FC.forecastPreview(Object.assign({}, GC_BASE, { theme: 'light' }), { color: true });
   assert.ok(/fill="#FFAA55" clip-path="url\(#nightclip\)"/.test(light),
     "the light theme re-shades in wind's light night base (Rajah), no pick needed");
@@ -1155,6 +1168,47 @@ test('forecastPreview: the night tint re-shades the filled area in both polariti
     'feels-like never fills, so it never tints');
   assert.equal(FC.forecastPreview(GC_BASE, { color: false }).indexOf('nightclip'), -1,
     'and a B&W preview paints no night bytes at all');
+});
+
+test('forecastPreview: a dark wind fill at night shows the hatch inside the fill, and Chance of rain doesn\'t', () => {
+  // The area's hatch the resolver decided (line-style.js nightAreaHatch), as forecast_layer.c
+  // night_under draws the byte it is sent: over a night base that is the fill's own colour,
+  // nothing but a hatch shows the night, so the area's hatch draws over the underlay (the owner,
+  // 2026-12-12), on the light theme in the night hatch's colour. A base of another colour shows
+  // the night alone.
+  /**
+   * The night area's hatch a preview draws inside the fill.
+   * @param {Object} more Settings over GC_BASE.
+   * @param {Object} [env] The watch, a colour one by default.
+   * @returns {?string} The hatch's colour, or null when none is drawn.
+   */
+  const areaHatch = (more, env) => {
+    const svg = FC.forecastPreview(Object.assign({}, GC_BASE, more), env || { color: true });
+    const pattern = /<pattern id="nha"[^>]*>[\s\S]*?stroke="(#[0-9A-F]{6})"/.exec(svg);
+    const drawn = /<path d="[^"]+" fill="url\(#nha\)" clip-path="url\(#nightclip\)"><\/path>/.test(svg);
+    assert.equal(Boolean(pattern), drawn, 'the pattern is defined exactly when it is drawn');
+    if (drawn) {
+      assert.ok(svg.indexOf('fill="url(#nha)"') > svg.indexOf('clip-path="url(#nightclip)"'),
+        'over the night base');
+    }
+    return drawn ? pattern[1] : null;
+  };
+  assert.equal(areaHatch({}), '#AAAA00', 'wind: Army green over Army green, so the Limerick hatch');
+  assert.equal(areaHatch({ secondaryLine: 'gust' }), '#AAAAAA', 'gust: Dark gray over Dark gray, so Light gray');
+  assert.equal(areaHatch({ secondaryLine: 'pressure' }), '#FF5500', 'pressure: Windsor tan, so Orange');
+  assert.equal(areaHatch({ secondaryLine: 'precip_prob' }), null,
+    'Chance of rain: Oxford blue under a Duke blue fill shows the night by its colour alone');
+  assert.equal(areaHatch({ gcWindFillDark: '#AA00AA' }), '#FF55FF',
+    'a picked fill with its night left to follow it: the hatch a level lighter');
+  assert.equal(areaHatch({ gcWindNightDark: '#0000AA' }), null, 'a night picked apart from the fill: none');
+  assert.equal(areaHatch({ gcWindFillDark: '#FFFFFF' }), null,
+    'a white fill: a level lighter is white again, the base\'s own colour, so none');
+  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud' }), '#555555',
+    'the light theme\'s cloud: Baby blue eyes over Baby blue eyes, so the night hatch\'s Dark gray');
+  assert.equal(areaHatch({ theme: 'light', secondaryLine: 'cloud', gcNightHatchLight: '#FF0000' }), '#FF0000',
+    'or the night hatch\'s picked colour');
+  assert.equal(areaHatch({ theme: 'light' }), null, 'the light theme\'s wind: Rajah under Yellow, none');
+  assert.equal(areaHatch({}, { color: false }), null, 'a black and white watch: none');
 });
 
 // The night tint cascades from the fill at RESOLVE time (line-style.js' graphNightTint),
@@ -1320,6 +1374,137 @@ test('forecastPreview: bw rain bars draw above (after) the dithered metric-area 
   assert.ok(fillIdx >= 0, 'the dithered metric-area fill is present');
   assert.ok(barIdx >= 0, 'an outlined rain bar is present');
   assert.ok(fillIdx < barIdx, 'the dithered area fill is drawn before the bars, so bars paint over it (watch z-order: AREA then BARS)');
+});
+
+// forecast_layer.c line_behind: the Main metric drawn as a line (Line or Bold) without its area
+// fill draws before the rain bars, so the bars read over it (the owner, 2026-12-12: "the
+// precipitation metric, if its not the area fill, always behind the rain bars"). Over its fill,
+// or drawn as marks (which sit in the bars' own columns), it draws over the bars, and the third
+// metric's marks ride over the bars in every case.
+test('forecastPreview: the Main metric\'s line without its fill draws behind the rain bars', () => {
+  const base = { barSource: 'rain', rainBarColor: 'multicolor', windScale: 'mid', dayNightShading: false,
+    secondaryLine: 'wind', thirdLine: 'uv', secondaryLineFill: false, gcWindLineDark: '#5500AA' };
+  const order = (over) => {
+    const svg = FC.forecastPreview(Object.assign({}, base, over), { color: true });
+    const at = (re) => { const m = re.exec(svg); return m ? m.index : -1; };
+    const o = {
+      bar: at(/<rect [^>]*width="9" height="[^"]*" fill="#AAAAAA">/),
+      line: at(/<path d="M[^"]*" fill="none" stroke="#5500AA"/),
+      marks: at(/<rect [^>]*width="9" height="4" fill="#5500AA">/),
+      third: at(/<rect [^>]*width="9" height="4" fill="#FF00FF">/)
+    };
+    assert.ok(o.bar >= 0 && o.third >= 0, 'the rain bars and the third metric\'s dots draw');
+    return o;
+  };
+  const line = order({});
+  assert.ok(line.line >= 0 && line.line < line.bar, 'a Line draws before the bars');
+  assert.ok(line.bar < line.third, 'the third metric\'s dots after them');
+  const bold = order({ secondaryLineStyle: 'bold' });
+  assert.ok(bold.line >= 0 && bold.line < bold.bar, 'so does a Bold line');
+  const filled = order({ secondaryLineFill: true });
+  assert.ok(filled.bar < filled.line, 'over its fill, the line draws after the bars');
+  const dots = order({ secondaryLineStyle: 'dots' });
+  assert.ok(dots.bar < dots.marks, 'drawn as dots, the Main metric draws after the bars');
+  assert.ok(dots.marks < dots.third, 'and before the third metric, as a line does');
+});
+
+/**
+ * The bars a picture draws in a ring: each rect of the dark theme's background (#000000) a bar's
+ * width and a watch pixel on each side, with the rects drawn right after it in its bar's columns
+ * (the bar's tier bands, or its Solid rect), and their top and foot.
+ * @param {Array<{x: number, y: number, w: number, h: number, fill: string}>} rects svgRects' rects.
+ * @param {number} barW A bar's width.
+ * @param {number} px A watch pixel in the picture's units.
+ * @returns {Array<{ring: Object, bands: Object[], top: number, foot: number}>} In drawing order.
+ */
+function ringedBars(rects, barW, px) {
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  const out = [];
+  rects.forEach((r, i) => {
+    if (r.fill !== '#000000' || !near(r.w, barW + 2 * px)) return;
+    const bands = [];
+    for (let k = i + 1; k < rects.length && near(rects[k].w, barW) && near(rects[k].x, r.x + px); k += 1) {
+      bands.push(rects[k]);
+    }
+    out.push({ ring: r, bands,
+      top: Math.min.apply(null, bands.map((b) => b.y)),
+      foot: Math.max.apply(null, bands.map((b) => b.y + b.h)) });
+  });
+  return out;
+}
+
+// The owner, 2026-12-12, of the dark colour theme: "The 1 px gap beside the multicoloured rain
+// bars, in black (the theme background)", then of a ring on every bar "maybe that's not wrong?".
+// There the watch draws every bar in chart.c's halo, its one outline: a pixel of the background on
+// each side and a row past its free end, under the bar, over the fill or without it, multicoloured
+// or Solid. The light colour theme draws its outline over the bar, black and white its silhouette.
+test('forecastPreview: on the dark theme every rain bar stands in a ring of the background a watch pixel wide', () => {
+  const base = { barSource: 'rain', rainBarColor: 'multicolor', windScale: 'mid', dayNightShading: true,
+    secondaryLine: 'precip_prob', thirdLine: 'off', secondaryLineFill: true };
+  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  // Here a bar is 9 units wide and a watch pixel 1.
+  const bars = (over) => ringedBars(svgRects(FC.forecastPreview(Object.assign({}, base, over), { color: true })), 9, 1);
+  // A rect a bar's width and 2 more: the ring, which no other part of the graph draws.
+  const RING = /<rect [^>]*width="11" [^>]*><\/rect>/g;
+  const standing = (what, over, band) => {
+    const drawn = bars(over);
+    assert.ok(drawn.length > 3, 'sanity: ' + what + ', the bars draw');
+    drawn.forEach((b) => {
+      assert.ok(b.bands.length > 0 && b.bands[0].fill === band, what + ': the bar over its ring');
+      assert.ok(near(b.ring.y, b.top - 1), what + ': a watch pixel over its top (' + b.ring.y + ' vs ' + b.top + ')');
+      assert.ok(b.ring.y + b.ring.h >= b.foot && b.ring.y + b.ring.h <= b.foot + 0.5 + 1e-9, what + ': down to its foot');
+    });
+    const svg = FC.forecastPreview(Object.assign({}, base, over), { color: true });
+    assert.equal(svg.match(RING).length, drawn.length, what + ': one ring a bar');
+    return drawn;
+  };
+  const overFill = standing('over the fill', {}, '#AAAAAA');
+  standing('without the fill', { secondaryLineFill: false }, '#AAAAAA');
+  standing('Solid', { rainBarColor: 'white' }, '#FFFFFF');
+  // Bars from: Top hangs them, so the free end, and the ring past it, is at the bottom.
+  const hanging = bars({ rainBarFrom: 'top' });
+  assert.equal(hanging.length, overFill.length, 'sanity: the hanging bars draw');
+  hanging.forEach((b) => {
+    assert.ok(b.ring.y <= b.top && b.ring.y > b.top - 1, 'from the anchored top');
+    assert.ok(near(b.ring.y + b.ring.h, b.foot + 1), 'a watch pixel past its free end, at the bottom');
+  });
+  const noRing = (what, over, env, drawn) => {
+    const svg = FC.forecastPreview(Object.assign({}, base, over), env || { color: true });
+    assert.ok(drawn.test(svg), 'sanity: ' + what + ', the bars draw');
+    assert.equal(svg.match(RING), null, what + ': no ring round the bars');
+  };
+  const OUTLINED = /<path d="M[^"]+" fill="#[0-9A-F]{6}" stroke="#[0-9A-F]{6}" stroke-width="1"><\/path>/;
+  noRing('in the light theme', { theme: 'light' }, null, /width="9" height="[^"]+" fill="#AAAAAA"/);
+  noRing('in the black and white theme', { theme: 'bw' }, null, OUTLINED);
+  noRing('on a black and white watch', {}, { color: false }, OUTLINED);
+});
+
+// The radar's exact bars are chart bars too (rain_radar_layer.c): on the dark theme each stands in
+// the same ring, a watch pixel wide on each side and over its top, cut through the nearby rain's
+// outline beside it.
+test('radarPreview: on the dark theme every exact bar stands in a ring of the background a watch pixel wide', () => {
+  const step = (196 - 11) / 24, bw = step - 1.6;   // preview-radar.js: its slots and bars
+  const rings = (over, env, px) => svgRects(RD.radarPreview(Object.assign({ radarProvider: 'dwd' }, over), env))
+    .filter((r) => Math.abs(r.w - (bw + 2 * px)) < 1e-9);
+  [['basalt', 6], ['emery', 8]].forEach(([platform, pitch]) => {
+    const px = step / pitch;   // the watch's slots are 6 px, 8 on emery
+    const env = { color: true, platform };
+    [['multicolor', '#AAAAAA'], ['white', '#FFFFFF']].forEach(([radarColor, band]) => {
+      const what = platform + ', ' + radarColor;
+      const drawn = ringedBars(svgRects(RD.radarPreview({ radarProvider: 'dwd', radarColor }, env)), bw, px);
+      assert.ok(drawn.length > 10, 'sanity: ' + what + ', the bars draw');
+      drawn.forEach((b) => {
+        assert.ok(b.bands.length > 0 && b.bands[0].fill === band, what + ': the bar over its ring');
+        assert.ok(Math.abs(b.ring.y - (b.top - px)) < 1e-9, what + ': a watch pixel over its top');
+      });
+      assert.equal(rings({ radarColor }, env, px).length, drawn.length, what + ': one ring a bar');
+    });
+    assert.deepEqual(rings({ radarColor: 'multicolor', theme: 'light' }, env, px), [], platform + ': none in the light theme');
+    assert.deepEqual(rings({ radarColor: 'multicolor', theme: 'bw' }, env, px), [],
+      platform + ': none in the black and white theme');
+  });
+  assert.deepEqual(rings({ radarColor: 'multicolor' }, { color: false, platform: 'diorite' }, step / 6), [],
+    'none on a black and white watch');
 });
 
 test('radarPreview: radarColor=Solid in the light theme uses DarkGray, not black', () => {
@@ -1654,10 +1839,10 @@ test('each pressure curve places the same reading at its own pinned height', () 
   // PB=94. (The narrowest curve reads highest for a core-upper value; the wide
   // curve's y for THIS value happens to land between them — curve geometry, not a bug.)
   // Pinned as the same float expressions the preview computes, so the assert is
-  // exact without hand-copied rounded literals.
-  assert.equal(yFor('low'), 94 - (570 / 1000) * 87);
-  assert.equal(yFor('mid'), 94 - (535 / 1000) * 87);
-  assert.equal(yFor('high'), 94 - (568 / 1000) * 87);
+  // exact, to the path's hundredth (line-path.js near), without hand-copied rounded literals.
+  assert.ok(pathNear(yFor('low'), 94 - (570 / 1000) * 87), 'low: ' + yFor('low'));
+  assert.ok(pathNear(yFor('mid'), 94 - (535 / 1000) * 87), 'mid: ' + yFor('mid'));
+  assert.ok(pathNear(yFor('high'), 94 - (568 / 1000) * 87), 'high: ' + yFor('high'));
 });
 
 // --- the Graph-colors sheet reset (blocks.js resetGraphColors) ---------------
@@ -1712,12 +1897,12 @@ test('forecastPreview: a stripe draws hourly cells shaded like the watch, and no
   assert.ok(cells.length >= 10, 'one cell per hour column');
   // Tints: level 1 -> none (the background), level 2 -> blend 1, level 3 -> blend 2,
   // level 4 -> the solid line colour.
-  ['#000000', '#005555', '#5555AA', '#55AAFF'].forEach((c) => {
+  ['#000000', '#005555', '#00AAAA', '#00FFFF'].forEach((c) => {
     assert.ok(cells.some((r) => r.indexOf(c) >= 0), c + ' (a chart_stripe_blend tint) is used');
   });
   // The full-colour vertical lines over the tints (levels 1-3).
   const lines = stripeLines(svg);
-  assert.ok(lines.length > 0 && lines.every((r) => r.indexOf('#55AAFF') >= 0),
+  assert.ok(lines.length > 0 && lines.every((r) => r.indexOf('#00FFFF') >= 0),
     'the pattern lines are drawn in the full line colour');
   // Bottom stripes live BELOW the zero line: the plot's baseline lifts from the
   // axis row (94) by the band (1 stripe: 5 + 1 free row = 6) to 88, and every
@@ -1726,7 +1911,7 @@ test('forecastPreview: a stripe draws hourly cells shaded like the watch, and no
   assert.ok(svg.indexOf('y1="88" x2="197" y2="88"') >= 0, 'the zero line moved up to 88');
   assert.ok(/<line x1="20" y1="94" x2="20" y2="98"/.test(svg), 'the hour ticks still hang from 94');
   assert.equal(svg.indexOf('fill-opacity="0.25"'), -1, 'a stripe main line never fills');
-  assert.equal(svg.indexOf('stroke="#55AAFF"'), -1, 'and draws no stroke');
+  assert.equal(svg.indexOf('stroke="#00FFFF"'), -1, 'and draws no stroke');
 });
 
 test('forecastPreview: stripes stack per edge, top and bottom, and B&W dithers them', () => {
@@ -1832,16 +2017,14 @@ test('forecastPreview: a feels line on any metric line fits the temperature and 
   const env = { color: true, platform: 'basalt', lineStyles: true };
   const plain = tempCurvePath(FC.forecastPreview(base, env));
   const onThird = FC.forecastPreview(Object.assign({}, base, { thirdLine: 'feels', thirdLineStyle: 'line' }), env);
-  // The curve's vertex rows (the M point and each cubic's end point). Alone the air's 14..24
-  // fills the margin rows 19..82; with the feels-like line the joint 13..24 does, so the air's
-  // high stays on 19 and its low, 14, sits a degree (63 / 11 units) over the floor row.
-  const rowsOf = (path) => [...path.matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((p) => Number(p[2]))
-    .filter((_, i) => i === 0 || i % 3 === 0);
-  const near = (a, b) => Math.abs(a - b) < 1e-9;
+  // The curve's vertex rows (line-path.js lineVertices). Alone the air's 14..24 fills the
+  // margin rows 19..82; with the feels-like line the joint 13..24 does, so the air's high stays
+  // on 19 and its low, 14, sits a degree (63 / 11 units) over the floor row.
+  const rowsOf = (path) => lineVertices(path).map((p) => p[1]);
   const plainRows = rowsOf(plain), thirdRows = rowsOf(tempCurvePath(onThird));
-  assert.ok(near(Math.min.apply(null, plainRows), 19) && near(Math.max.apply(null, plainRows), 82),
+  assert.ok(pathNear(Math.min.apply(null, plainRows), 19) && pathNear(Math.max.apply(null, plainRows), 82),
     'premise: alone the air fills the margins');
-  assert.ok(near(Math.min.apply(null, thirdRows), 19) && near(Math.max.apply(null, thirdRows), 82 - 63 / 11),
+  assert.ok(pathNear(Math.min.apply(null, thirdRows), 19) && pathNear(Math.max.apply(null, thirdRows), 82 - 63 / 11),
     'the second metric line: the feels low lifts the air\'s off the floor');
   [{ fourthLine: 'feels', fourthLineStyle: 'line' }, { fifthLine: 'feels', fifthLineStyle: 'line' }].forEach((over) => {
     const svg = FC.forecastPreview(Object.assign({}, base, over), env);
@@ -1862,12 +2045,8 @@ test('forecastPreview: a top stripe puts the plot below its band, the temperatur
   const base = { dayNightShading: false, barSource: 'off', windScale: 'mid', secondaryLine: 'precip_prob',
     secondaryLineFill: false, thirdLine: 'off', fourthLine: 'off', fifthLine: 'off' };
   const env = { color: true, platform: 'basalt', lineStyles: true };
-  // The curve's vertices (the smoothing's control points overshoot them): the M point
-  // and the last point of every C segment.
-  const topY = (svg) => Math.min.apply(null, tempCurvePath(svg).split(' C').map((seg) => {
-    const pairs = seg.replace(/^M/, '').trim().split(' ');
-    return Number(pairs[pairs.length - 1].split(',')[1]);
-  }));
+  // The curve's vertices (line-path.js lineVertices).
+  const topY = (svg) => Math.min.apply(null, lineVertices(tempCurvePath(svg)).map((p) => p[1]));
   const plain = topY(FC.forecastPreview(base, env));
   const striped = topY(FC.forecastPreview(Object.assign({}, base, { fifthLine: 'cloud', fifthLineStyle: 'stripeTop' }), env));
   const bandBottom = 4 + 5 + 2;   // PT + one stripe + the 2-unit gap
@@ -1904,9 +2083,6 @@ test('radarPreview: the sky rows show with the toggle in graph mode, never on ap
 const PS = require('../../../src/pkjs/page/forecast-graphs/preview-stripe.js');
 const RADAR_PX0 = 11;
 const RADAR_STEP = (196 - 11) / 24;
-const svgRects = (svg) => [...svg.matchAll(
-  /<rect x="([-0-9.e]+)" y="([-0-9.e]+)" width="([-0-9.e]+)" height="([-0-9.e]+)" fill="([^"]+)"><\/rect>/g)]
-  .map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], fill: m[5] }));
 const near = (a, b) => Math.abs(a - b) < 1e-6;
 
 [['basalt', 6], ['emery', 8]].forEach(([platform, pitch]) => {

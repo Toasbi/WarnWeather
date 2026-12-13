@@ -9,10 +9,11 @@
 // keeps its triangle), amber with a count while a warning is new, grey once every one is seen,
 // gone while nothing needs fixing. A tap opens the list below the header: whole cards, the new
 // ones first and then those seen, each with when it came, what's wrong, what it means on the
-// watch, and its fix: a button to its dialog or tab, or Allow now where the Pebble app can ask
-// for a permission while the page is open (CountdownPage.allowNow, as a countdown's dialog has it
-// ask). OK files a warning under Seen; Don't show again, which only a kind it is fair to live with
-// offers, hides it; the footer counts the hidden ones, and its Show brings them back.
+// watch, and its fix: a button to its dialog or to the card it is set in, or Allow now where the
+// Pebble app can ask for a permission while the page is open (CountdownPage.allowNow, as a
+// countdown's dialog has it ask). OK files a warning under Seen; Don't show again, which only a
+// kind it is fair to live with offers, hides it; the footer counts the hidden ones, and its Show
+// brings them back.
 //
 // OK, Don't show again and Show write warningsAck (warning-texts.js formatAck), a hidden setting
 // that rides the Save return to the phone (notices/adapter/warnings-store.js acknowledge), as the
@@ -42,6 +43,8 @@
         : null;
     var texts = NODE ? require('../../notices/domain/warning-texts.js') : window.WarningTexts;
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
+    // The page's shared parts (config-ui/lib/ui.js): the icon's styles go on the page through it.
+    var kit = NODE ? require('../../config-ui/lib/ui.js') : PConf.ui;
 
     /** The Pebble app's shield, drawn where a text says to tap it (warning-texts.js SHIELD). */
     var SHIELD_HTML = '<span class="warn-shield" role="img" aria-label="Permissions">'
@@ -132,7 +135,7 @@
             acts.push(button('Allow now', fresh ? 'pri' : '', 'data-warn-allow="' + esc(w.countdown) + '"'));
         } else if (t.fix) {
             acts.push(button(t.fix.label, fresh ? 'pri' : '', t.fix.sheet ? 'data-warn-sheet="' + esc(t.fix.sheet) + '"'
-                : 'data-warn-tab="' + esc(t.fix.tab) + '"'));
+                : 'data-warn-section="' + esc(t.fix.section) + '"'));
         }
         if (fresh) { acts.push(button('OK', '', ack + ' data-warn-do="s"')); }
         if (t.hide) { acts.push(button('Don’t show again', 'flat', ack + ' data-warn-do="h"')); }
@@ -217,7 +220,8 @@
      * The tabs that hold what the warnings are about (present: at), hidden ones aside, each with
      * its note for a screen reader.
      * @param {Array<WarningItem>} items itemsOf's.
-     * @param {function(string): ?string} tabOf The tab whose sections hold a dialog.
+     * @param {function(Object): ?string} tabOf The tab a place is on: a dialog's ({sheet}) or a
+     *   card's ({section}).
      * @returns {Object<string, string>} {<tab id>: '1 warning'}.
      */
     function tabDots(items, tabOf) {
@@ -225,7 +229,7 @@
         var out = {};
         items.forEach(function (it) {
             var at = it.hidden ? null : it.text.at;
-            var tab = at ? (at.sheet ? tabOf(at.sheet) : at.tab) : null;
+            var tab = at ? tabOf(at) : null;
             if (tab) { counts[tab] = (counts[tab] || 0) + 1; }
         });
         Object.keys(counts).forEach(function (tab) {
@@ -457,9 +461,9 @@
                 ready.openDialog(hit.getAttribute('data-warn-sheet'), { kicker: 'Warnings', focusBack: '#warnHint' });
                 return;
             }
-            if ((hit = t.closest('[data-warn-tab]'))) {
+            if ((hit = t.closest('[data-warn-section]'))) {
                 close(false);
-                ready.gotoTab(hit.getAttribute('data-warn-tab'));
+                ready.gotoSection(hit.getAttribute('data-warn-section'));
                 return;
             }
             if ((hit = t.closest('[data-warn-allow]')) && window.CountdownPage) {
@@ -510,11 +514,8 @@
             var hdr = document.querySelector('.hdr');
             var left = hdr ? hdr.querySelector('.news-hdr-left') || hdr.querySelector('.bmc-hdr-left') : null;
             var title = hdr ? hdr.querySelector('h1') : null;
-            var style;
             if (!hdr) { return; }
-            style = document.createElement('style');
-            style.appendChild(document.createTextNode(WARN_CSS));
-            document.head.appendChild(style);
+            kit.style('warn-style', WARN_CSS);
             icon = document.createElement('button');
             icon.id = 'warnHint';
             icon.type = 'button';
@@ -550,8 +551,9 @@
             if (ready && keepAsking(ready.set)) { ready.render(); }
             return false;
         });
-        // Revert takes back what the phone hasn't taken: its answer still says what it took.
-        PConf.hooks.onRevert(function () { asking = null; });
+        // Revert (or a preset's Apply) takes back what the phone hasn't taken: its answer still says
+        // what it took.
+        PConf.hooks.onReplaced(function () { asking = null; });
         // A warning at the top of the dialog its fix opens, and a dot on the tab holding what it is
         // about, each from the settings now: one fixed leaves at once.
         PConf.hooks.onDialogTop(function (ctx) {

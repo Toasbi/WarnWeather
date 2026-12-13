@@ -126,16 +126,24 @@
     }
 
     /**
-     * The days a days graph draws (DAYS_CHOICES): 3 or 5 for a style stored at 72 or 120 hours on a
+     * The days a days graph draws (daysOfLength): 3 or 5 for a style stored at 72 or 120 hours on a
      * span watch (a known emery), else 0, an hourly graph.
      * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
      * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
      * @returns {number} 0, 3 or 5.
      */
     function storedDays(settings, env) {
-        var v = settings && settings.forecastHours;
-        if (!(env && env.forecastSpan) || DAYS_CHOICES.indexOf(String(v)) === -1) { return 0; }
-        return parseInt(v, 10) / 24;
+        return env && env.forecastSpan ? Number(daysOfLength(settings && settings.forecastHours)) : 0;
+    }
+
+    /**
+     * The days a Forecast length draws, as Daily summary's Days names them: '3' or '5' for a days
+     * graph's 72 or 120 hours (DAYS_CHOICES), '' for an hourly length.
+     * @param {?(string|number)} len A Forecast length (graph-styles.js LENGTHS), or none.
+     * @returns {string} '3' | '5' | ''
+     */
+    function daysOfLength(len) {
+        return DAYS_CHOICES.indexOf(String(len)) === -1 ? '' : String(parseInt(len, 10) / 24);
     }
 
     /**
@@ -319,6 +327,7 @@
         DAY_HOURS: DAY_HOURS,
         storedHours: storedHours,
         storedDays: storedDays,
+        daysOfLength: daysOfLength,
         axisDrawn: axisDrawn,
         option: option,
         wholeHours: wholeHours,

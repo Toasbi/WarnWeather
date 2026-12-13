@@ -18,7 +18,7 @@ test('attrs: each value escaped, true a bare attribute, null, undefined and fals
 });
 
 test('the icons: a line drawing in the text colour, hidden from assistive tech; an unknown name draws nothing', () => {
-  ['plus', 'pen', 'check', 'x', 'grip'].forEach((name) => {
+  ['plus', 'pen', 'check', 'x', 'grip', 'swap', 'prev', 'next'].forEach((name) => {
     assert.match(ui.icon(name), /^<svg class="ui-ic" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M[^"]+"\/><\/svg>$/,
       name);
   });
@@ -69,23 +69,23 @@ test('a list row that opens something and its ×: escaped, the line and the × l
 });
 
 test('the header of a full-screen view: the way out, the kicker over the title and its pencil, Done; renamed, the field with OK', () => {
-  const o = { titleId: 't1', title: 'Flick <1>', kicker: 'Screens', way: { glyph: '&#8249;', label: 'Back', at: { 'data-se': 'close' } },
-    pen: { 'data-se': 'rename' }, done: { 'data-se': 'close' }, rename: null };
-  assert.equal(ui.header(o), '<div class="dlg-hdr"><button type="button" class="dlg-x" data-se="close" aria-label="Back">&#8249;</button>'
-    + '<div class="dlg-ttlwrap"><span class="dlg-kick">Screens</span><span class="dlg-ttlline"><span class="ssel-modal-ttl dlg-ttl" '
-    + 'id="t1">Flick &lt;1&gt;</span>' + ui.penButton('Flick <1>', { 'data-se': 'rename' }) + '</span></div>'
-    + '<button type="button" class="dlg-done" data-se="close">Done</button></div>');
+  const o = { titleId: 't1', title: 'Bar <4>', kicker: 'Your status bars', way: { glyph: '&#8249;', label: 'Back',
+    at: { 'data-dlg-back': true } }, pen: { 'data-dlg-rename': true }, done: { 'data-dlg-done': true }, rename: null };
+  assert.equal(ui.header(o), '<div class="dlg-hdr"><button type="button" class="dlg-x" data-dlg-back aria-label="Back">&#8249;</button>'
+    + '<div class="dlg-ttlwrap"><span class="dlg-kick">Your status bars</span><span class="dlg-ttlline"><span class="ssel-modal-ttl dlg-ttl" '
+    + 'id="t1">Bar &lt;4&gt;</span>' + ui.penButton('Bar <4>', { 'data-dlg-rename': true }) + '</span></div>'
+    + '<button type="button" class="dlg-done" data-dlg-done>Done</button></div>');
   const bare = ui.header(Object.assign({}, o, { pen: null, done: null, kicker: '' }));
   assert.equal(bare.indexOf('ui-pen'), -1, 'no pencil');
   assert.equal(bare.indexOf('Done'), -1, 'no Done: a view that only picks');
   assert.equal(bare.indexOf('dlg-kick'), -1, 'no kicker');
-  assert.ok(ui.header(Object.assign({}, o, { titleHtml: 'Flick <b>1</b>' })).indexOf('id="t1">Flick <b>1</b></span>') !== -1,
+  assert.ok(ui.header(Object.assign({}, o, { titleHtml: 'Bar <b>4</b>' })).indexOf('id="t1">Bar <b>4</b></span>') !== -1,
     'titleHtml is markup (the engine glues its \'?\' on)');
-  const renaming = ui.header(Object.assign({}, o, { rename: { at: { 'data-se-name': true }, okAt: { 'data-se': 'renameok' },
-    label: 'Screen name', maxlength: 24, placeholder: 'Flick 1', value: 'Flick <1>' } }));
-  assert.equal(renaming, '<div class="dlg-hdr renaming"><button type="button" class="dlg-x" data-se="close" aria-label="Back">&#8249;'
-    + '</button><span class="ssel-modal-ttl sr-only" id="t1">Flick &lt;1&gt;</span>' + ui.renameField({ at: { 'data-se-name': true },
-    okAt: { 'data-se': 'renameok' }, label: 'Screen name', maxlength: 24, placeholder: 'Flick 1', value: 'Flick <1>' }) + '</div>');
+  const field = { at: { 'data-dlg-rename-in': true }, okAt: { 'data-dlg-rename-ok': true }, label: 'Status bar name', maxlength: 24,
+    placeholder: 'Status bar 4', value: 'Bar <4>' };
+  const renaming = ui.header(Object.assign({}, o, { rename: field }));
+  assert.equal(renaming, '<div class="dlg-hdr renaming"><button type="button" class="dlg-x" data-dlg-back aria-label="Back">&#8249;'
+    + '</button><span class="ssel-modal-ttl sr-only" id="t1">Bar &lt;4&gt;</span>' + ui.renameField(field) + '</div>');
 });
 
 test('a popup\'s header: its title escaped, then the × that closes it, named for assistive tech', () => {
@@ -116,11 +116,90 @@ test('flash keeps a message for a while, then repaints without it; a new one rep
   assert.equal(paints, 1, 'taken early: no repaint left');
 });
 
+test('swipeStep: a touch 40 px across at least, and half again as far across as up or down, steps on (left) or back '
+  + '(right); a shorter one, a scroll or none is no swipe', () => {
+  const from = { x: 100, y: 200 };
+  const to = (dx, dy) => ({ clientX: 100 + dx, clientY: 200 + dy });
+  assert.equal(ui.swipeStep(from, to(-40, 0)), 1, 'to the left: on to the next');
+  assert.equal(ui.swipeStep(from, to(60, -40)), -1, 'to the right, as far again across as up: back');
+  assert.equal(ui.swipeStep(from, to(-39, 0)), 0, 'shorter: a tap');
+  assert.equal(ui.swipeStep(from, to(60, 41)), 0, 'more up or down than half again across: a scroll');
+  assert.equal(ui.swipeStep(null, to(-80, 0)), 0, 'no touch that may be one');
+  assert.equal(ui.swipeStep(from, undefined), 0, 'no lift');
+});
+
+test('layer: the open dialog, else the body; announce speaks from it once the page is drawn, a moment after its region '
+  + 'is put there', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const node = (tag) => {
+    const n = { tagName: tag, id: '', className: '', children: [], parentNode: null, textContent: '', attrs: {},
+      setAttribute(k, v) { n.attrs[k] = v; },
+      appendChild(c) {
+        if (c.parentNode) { c.parentNode.children = c.parentNode.children.filter((x) => x !== c); }
+        c.parentNode = n;
+        n.children.push(c);
+        return c;
+      } };
+    return n;
+  };
+  const body = node('BODY'), modal = node('DIALOG');
+  let live = null;
+  global.document = { body, getElementById: (id) => (id === 'modal' ? modal : id === 'ui-live' ? live : null),
+    createElement: (tag) => (live = node(tag.toUpperCase())) };
+  t.after(() => { delete global.document; });
+  assert.equal(ui.layer(), body, 'no dialog open: the body');
+  modal.open = true;
+  assert.equal(ui.layer(), modal, 'the open dialog: showModal() leaves the rest inert');
+  modal.open = false;
+  ui.announce('One');
+  ui.announce('Two');
+  assert.equal(live, null, 'nothing while the page is drawn');
+  t.mock.timers.tick(0);
+  assert.deepEqual([live.parentNode, live.id, live.className, live.attrs.role, live.attrs['aria-live'], live.textContent],
+    [body, 'ui-live', 'sr-only', 'status', 'polite', ''], 'the region, put in the body');
+  t.mock.timers.tick(ui.LIVE_GAP);
+  assert.equal(live.textContent, 'Two', 'then the last words asked for');
+  ui.announce('Three');
+  t.mock.timers.tick(0);
+  assert.equal(live.textContent, 'Three', 'a region in place speaks at once');
+  modal.open = true;
+  ui.announce('Four');
+  t.mock.timers.tick(0);
+  assert.deepEqual([live.parentNode, live.textContent, body.children.length], [modal, '', 0], 'moved into the dialog');
+  t.mock.timers.tick(ui.LIVE_GAP);
+  assert.equal(live.textContent, 'Four');
+  delete global.document;
+  assert.doesNotThrow(() => ui.announce('Five'), 'without a document: nothing');
+  assert.equal(ui.layer(), null);
+});
+
+test('style puts a page module\'s styles in the head once, under its id; without a document or its head, nothing', (t) => {
+  const added = [];
+  t.after(() => { delete global.document; });
+  global.document = {
+    head: { appendChild: (el) => { added.push(el); } },
+    getElementById: (id) => added.find((el) => el.id === id) || null,
+    createElement: (tag) => ({ tag })
+  };
+  assert.equal(ui.style('a-style', '.a{color:red}'), true);
+  assert.equal(ui.style('a-style', '.a{color:blue}'), true, 'on the page already');
+  assert.equal(ui.style('b-style', '.b{margin:0}'), true);
+  assert.deepEqual(added, [
+    { tag: 'style', id: 'a-style', textContent: '.a{color:red}' },
+    { tag: 'style', id: 'b-style', textContent: '.b{margin:0}' }
+  ], 'each once, the first rules kept');
+  delete global.document.head;
+  assert.equal(ui.style('c-style', '.c{}'), false, 'no head to put them in');
+  delete global.document;
+  assert.equal(ui.style('c-style', '.c{}'), false, 'Node draws the markup only');
+  assert.equal(added.length, 2);
+});
+
 // --- the engine draws its own with them ----------------------------------------------
 
 test('the engine: a nav row ends on the red arrow, a folding card\'s header on the ▸/▾', () => {
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'Nav', items: [{ type: 'button', action: 'go', label: 'Go' }] },
+    { id: 'nav', title: 'Nav', items: [{ type: 'button', action: 'go', label: 'Go' }] },
     { id: 'fold', title: 'Fold', collapsible: true, items: [{ type: 'toggle', messageKey: 'f', defaultValue: false }] }
   ] }] };
   const S = E.hydrate(SCH, {});
@@ -136,7 +215,7 @@ test('the engine: a Delete item (style \'delete\') is drawn under its card, outs
   E.hintResolvers.register('probeDeleteLabel', (S) => 'Delete ' + (S.probeName || 'it'));
   E.whenResolvers.register('probeDeletable', (S) => S.probeName !== 'first');
   const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [
-    { title: 'Main', items: [
+    { id: 'main', title: 'Main', items: [
       { type: 'hidden', messageKey: 'probeName', defaultValue: 'Long' },
       { type: 'toggle', messageKey: 'flag', label: 'Flag', defaultValue: false },
       { type: 'button', style: 'delete', action: 'deleteIt', actionArg: 2, label: 'Delete',

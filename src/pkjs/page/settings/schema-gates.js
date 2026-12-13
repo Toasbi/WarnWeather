@@ -4,7 +4,7 @@
 // forecast-lines-schema.js) can read them without requiring each other: the named
 // showWhen predicates (the capability gates and the setting gates several rows repeat),
 // the one-pass gateAll and its siblings that combine predicates (bothWhen, alsoWhen), the
-// link that brings a tab to the front, the link row a reset rides and the After a flick row
+// link that brings a card into view, the link row a reset rides and the After a flick row
 // two alert dialogs offer. Plain CommonJS with an
 // unguarded require(), like schema.js itself (custom-layout-schema.js's precedent): the
 // schema is evaluated in PKJS and injected into the page as data, never concatenated into
@@ -13,6 +13,8 @@
 var pollenDays = require('../../weather/domain/pollen-days.js');
 // The readings and the providers (feedWhen below): the readings table, a leaf.
 var providerReadings = require('../../weather/domain/provider-readings.js');
+// A link's attribute to a place on the page (sectionLink below): the page's one writer.
+var placeAttrs = require('../../config-ui/lib/html.js').placeAttrs;
 
 // "A health item shows on a screen" — the gate for settings that are inert otherwise (the
 // health threshold sub-sections): the watch has health and healthMode isn't 'off', which
@@ -51,18 +53,16 @@ var THRESHOLD_WHEN = {env: 'thresholds'};
 // keeps under the opposite gate.
 var ON_DEMAND_WHEN = {env: 'onDemand'};
 /**
- * A link in copy that brings a tab to the front (engine.js [data-goto-tab]: from the tab
- * body or from inside a sheet, which closes; never to a tab whose showWhen hides it). Same
- * markup and look as an inline text link (shell.html .txt-link).
- * @param {string} tab The tab's id, e.g. 'alerts'.
+ * A link in copy that brings the card its words name into view (engine.js [data-goto-section]),
+ * on its tab and pane, opened where it folds: from the tab body or from inside a dialog, which
+ * closes. Show the copy only where the card shows (config-section-links.test.js checks it on
+ * every watch). Same markup and look as an inline text link (shell.html .txt-link).
+ * @param {string} section The card's section id, e.g. 'dataSources' for Setup › Data sources.
  * @param {string} label The link's text (a constant here, printed as is).
- * @param {string} [pane] The pane to open the tab on (a tab with panes, e.g. 'forecast'
- *     on the Graphs tab); without it the tab shows the pane it showed last.
  * @returns {string} The link's HTML.
  */
-function tabLink(tab, label, pane) {
-    return '<button type="button" class="txt-link" data-goto-tab="' + tab + '"'
-        + (pane ? ' data-goto-pane="' + pane + '"' : '') + '>' + label + '</button>';
+function sectionLink(section, label) {
+    return '<button type="button" class="txt-link" ' + placeAttrs({section: section}) + '>' + label + '</button>';
 }
 // "This watch reports its battery charge in 5 % steps" (emery): the Battery item's warn
 // level steps by 5 there and by 10 everywhere else.
@@ -273,7 +273,7 @@ module.exports = {
     gateAll: gateAll,
     alsoWhen: alsoWhen,
     bothWhen: bothWhen,
-    tabLink: tabLink,
+    sectionLink: sectionLink,
     linkRow: linkRow,
     noteCards: noteCards
 };

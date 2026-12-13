@@ -98,49 +98,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     var hexColor = (typeof require !== 'undefined')
         ? require('../../lib/color.js').intToHex : PConf.color.intToHex;
 
-    /**
-     * Catmull-Rom-ish smoothing: a cubic Bezier path through every point.
-     * @param {Array.<Array.<number>>} pts [x, y] vertices in draw order.
-     * @param {function(number): number} [hold] Clamps each control point's y, so the
-     *   curve (inside its control points' hull) never swings past a line's zero row.
-     * @returns {string} SVG path data ('' for fewer than two points).
-     */
-    function smooth(pts, hold) {
-        if (pts.length < 2) { return ''; }
-        var h = hold || function (y) { return y; };
-        var d = 'M' + pts[0][0] + ',' + pts[0][1];
-        for (var i = 0; i < pts.length - 1; i++) {
-            var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-            d += ' C' + (p1[0] + (p2[0] - p0[0]) / 6) + ',' + h(p1[1] + (p2[1] - p0[1]) / 6) + ' ' + (p2[0] - (p3[0] - p1[0]) / 6) + ',' + h(p2[1] - (p3[1] - p1[1]) / 6) + ' ' + p2[0] + ',' + p2[1];
-        }
-        return d;
-    }
+    // The forecast lines' runs and rounded corners, the watch's (chart_runs.h, chart_corner.h; in
+    // the page bundle ahead of this file): straight pieces and a quadratic at each vertex, which
+    // cuts inside it, so past no peak, no zero row and out of no plot.
+    var chartCurve = (typeof require !== 'undefined')
+        ? require('../../forecast-graphs/domain/chart-curve.js') : window.ChartCurve;
 
     /**
-     * The runs one line's polyline draws — the preview half of chart_runs.h's
-     * chart_next_run, both held to test/c/chart_absent_test.c's LINE_RUN_VECTORS
-     * (parsed by test/page/settings/config-blocks.test.js). A segment between two samples draws
-     * when both are readings, or on a joining line when one is: the line comes down
-     * to a zero next to a reading. Two zeros in a row never draw. A run of one is a
-     * lone reading no segment reaches (chart_render_line's small square).
-     * @param {Array.<boolean>} absent Per sample: draws nothing on its own (byte 0).
-     * @param {boolean} join A zero next to a reading is a vertex (CHART_ZERO_JOIN).
-     * @returns {Array.<Array.<number>>} [start, length] per run, left to right.
+     * The night hatch's pattern: 45-degree strokes 4 units apart.
+     * @param {string} id The pattern's id.
+     * @param {string} stroke Its strokes' colour.
+     * @returns {string} SVG markup.
      */
-    function lineRuns(absent, join) {
-        var n = absent.length, runs = [], i = 0, start;
-        function drawn(k) {
-            return join ? !(absent[k] && absent[k + 1]) : !(absent[k] || absent[k + 1]);
-        }
-        while (i < n) {
-            while (i < n && absent[i] && !(i + 1 < n && drawn(i))) { i += 1; }
-            if (i >= n) { break; }
-            start = i;
-            while (i + 1 < n && drawn(i)) { i += 1; }
-            runs.push([start, i + 1 - start]);
-            i += 1;
-        }
-        return runs;
+    function hatchPattern(id, stroke) {
+        return '<pattern id="' + id + '" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">'
+            + '<line x1="0" y1="0" x2="0" y2="4" stroke="' + stroke + '" stroke-width="0.7"></line></pattern>';
     }
 
     /**
@@ -664,7 +636,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var tLabelMin = Math.min.apply(null, temps), tLabelMax = Math.max.apply(null, temps);
         var axisRange = tempAxisRange(temps, axisLines.map(function (a) { return a.samples; }));
         // 'High/low includes feels-like & dew point' (left axis): the numbers name the scale's ends,
-        // as the bake puts them in TEMP_MIN / TEMP_MAX (forecast-series.js tempScaleRange).
+        // as the bake puts them in TEMP_MIN / TEMP_MAX (forecast-series.js applyForecastSeries: the
+        // joint band the bytes are scaled against, jointTempAxisBand).
         // ax.scale already asks for such a line (forecast-axis.js tempAxisLineDrawn); where none
         // is drawn here, the range is the temperature's own whole degrees, the labels' anyway.
         if (ax.scale) {
@@ -712,6 +685,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var plotW = PX1 - PX0, plotH = PB - PTL;
         // A watch pixel in frame units: a screen picture's `u`, one unit in the other previews.
         var pxU = watch ? watch.u : 1;
+        // The lines' corners (linePath): the watch's R px, none previewing a watch that draws its
+        // lines straight.
+        var cornerSize = chartCurve.cornerSize(env, pxU);
         // One watch-faithful slot grid (chart.c): N hourly slots, one tick per slot. Slot 0 is
         // 12:00; hour = 12 + i. Line vertices sit ON the ticks (so a line spans the first tick to
         // the last), and rain bars / second-metric dots sit centred in the hour COLUMN between two
@@ -773,17 +749,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // the plot's content rows, from where a full-height metric value lands (MT: under a
         // top stripe band, never into its gap) down to one watch row over the zero line. A
         // safety net, as on the watch: every value the range covers lies between the margin
-        // rows, so only a smoothed stretch's control point could ever reach the plot's edge.
+        // rows, and the line between two of them never runs past either (its corners cut
+        // inside their vertices: chart-curve.js).
         var yTTop = MT, yTBottom = PB - (watch ? watch.u : CURVE_INSET_PREV / WATCH_INSET_PX);
         /**
-         * A temperature-axis value's y: the scale through the margin rows (the net: held in
-         * the plot).
-         * @param {number} y An unheld y.
-         * @returns {number} y inside [yTTop, yTBottom].
+         * A temperature-axis value's y: the scale through the margin rows, held in the plot (the
+         * net).
+         * @param {number} t A temperature-axis value.
+         * @returns {number} Its y, inside [yTTop, yTBottom].
          */
-        var holdT = function (y) { return Math.min(yTBottom, Math.max(yTTop, y)); };
         var yT = function (t) {
-            return holdT(tmax > tmin ? ybot - (t - tmin) / (tmax - tmin) * (ybot - ytop) : (ybot + ytop) / 2);
+            var y = tmax > tmin ? ybot - (t - tmin) / (tmax - tmin) * (ybot - ytop) : (ybot + ytop) / 2;
+            return Math.min(yTBottom, Math.max(yTTop, y));
         };
         // The night bands, [x0, x1] each: sunset to sunrise, held to the ticks drawn.
         var nightXs = nights.map(function (nt) {
@@ -864,14 +841,27 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 return '<line x1="' + x + '" y1="' + PT + '" x2="' + x + '" y2="' + PB + '" stroke="' + stroke + '" stroke-width="0.7"></line>';
             }).join('');
         }
+        /**
+         * A line's path from vertex i0 to vertex i1 of pts: straight pieces with the watch's rounded
+         * corner at each vertex (chart-curve.js path), or straight segments previewing Pebble Time
+         * or the Classic, which draw no corners (chart-curve.js cornerSize 0).
+         * @param {Array.<Array.<number>>} pts [x, y] vertices, left to right.
+         * @param {number} [i0] The first vertex drawn (0).
+         * @param {number} [i1] The last vertex drawn (the last of pts).
+         * @returns {string} SVG path data ('' for fewer than two vertices).
+         */
+        function linePath(pts, i0, i1) {
+            return chartCurve.path(pts, i0, i1, cornerSize);
+        }
         function drawTempCurve() {
             var pts = temps.map(function (t, i) { return [tickX(i), yT(t)]; });
             // A days graph's steps before now: the curve up to the step that holds now, in the past
-            // colour and a pixel thinner, under the rest (forecast_layer.c).
-            var past = from ? '<path class="past" d="' + smooth(pts.slice(0, from + 1)) + '" fill="none" stroke="'
+            // colour and a pixel thinner, under the rest (forecast_layer.c). Both parts read the
+            // whole curve's vertices, so they meet on now's corner (chart_corner.h THE NEIGHBOURS).
+            var past = from ? '<path class="past" d="' + linePath(pts, 0, from) + '" fill="none" stroke="'
                 + (isColor ? DAYS_PAST_COLOR : ink.fg) + '" stroke-width="' + (tempW - pxU)
                 + '" stroke-linecap="round"></path>' : '';
-            return past + '<path d="' + smooth(pts.slice(from))
+            return past + '<path d="' + linePath(pts, from)
                 + '" fill="none" stroke="' + tempColor + '" stroke-width="' + tempW + '" stroke-linecap="round"></path>';
         }
         function drawAxis() {
@@ -1054,7 +1044,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             if (!pts) { return null; }
             // The fill closes on its line's zero edge: the plot's top for a hanging line.
             var edge = hangs(metric) ? PTL : PB;
-            return smooth(pts) + ' L' + pts[pts.length - 1][0] + ',' + edge + ' L' + pts[0][0] + ',' + edge + ' Z';
+            return linePath(pts) + ' L' + pts[pts.length - 1][0] + ',' + edge + ' L' + pts[0][0] + ',' + edge + ' Z';
         }
         // Whether the main metric draws a filled area at all — the resolver's own fill
         // flag, which is the authoritative gate (feels-like never fills: it rides the
@@ -1082,17 +1072,22 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 ? '<path d="' + area + '" fill="' + mainFill + '"></path>'
                 : '<path d="' + area + '" fill="url(#fillhatch)"></path>';
         }
+        // Whether the night tint carries the area's hatch, as the resolver decided it: none comes
+        // in the night base's own colour, whose dots would draw nothing (line-style.js
+        // nightAreaHatch, docs/adr/0003-graph-colour-model.md §7).
+        var nightAreaHatched = gc.night.areaHatch !== gc.night.areaBase;
         /**
          * The night fill tint: the same area path re-drawn clipped to the night band, in
-         * the resolved night-area base, solid, with the night hatch over it in the area's
-         * hatch colour (`nha`) — the watch's night UNDERLAY and its hatch (chart.c
-         * chart_render_hatch), which re-shade the filled area during the night hours.
+         * the resolved night-area base, solid — the watch's night UNDERLAY (chart.c
+         * chart_render_hatch), which re-shades the filled area during the night hours and
+         * covers the night hatch there. Where nightAreaHatched, the area's hatch over it, in
+         * the area's hatch colour (`nha`), as the watch draws it.
          *
          * The gate is that underlay's, from forecast_layer.c: a night band and a filled
-         * area to re-shade (`night_on && fill_on`) and colour only (`has_underlay =
-         * !theme_is_bw()`, folded into nightPicksApply). Both polarities re-shade — light
-         * used to be skipped unless the tint was an explicit pick, until NIGHT_AREA_COLORS
-         * grew a light arm tuned on hardware.
+         * area to re-shade (`night_on && fill_on`) and colour only (`!theme_is_bw()`,
+         * folded into nightPicksApply). Both polarities re-shade — light used to be skipped
+         * unless the tint was an explicit pick, until NIGHT_AREA_COLORS grew a light arm
+         * tuned on hardware.
          * @returns {string} SVG markup, or '' when nothing is tinted.
          */
         function nightFillTint() {
@@ -1100,24 +1095,27 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var area = areaPathFor(state.secondaryLine);
             if (!area) { return ''; }
             // areaBase is the metric's hand-tuned night base, or the user's tint verbatim
-            // once moved off it (nightAreaColorsFor); areaHatch the watch's overlay on it.
+            // once moved off it (nightAreaColorsFor).
             return '<path d="' + area + '" fill="' + hexColor(gc.night.areaBase) + '" clip-path="url(#nightclip)"></path>'
-                + '<path d="' + area + '" fill="url(#nha)" clip-path="url(#nightclip)"></path>';
+                + (nightAreaHatched
+                    ? '<path d="' + area + '" fill="url(#nha)" clip-path="url(#nightclip)"></path>'
+                    : '');
         }
         /**
          * One metric as a line whose vertices sit on the hour ticks. A zero-based
          * metric's zero draws nothing on its own (sampleShown — the wire's byte 0),
          * but the line still comes down to the zero row at a zero next to a reading,
          * the vertex the fill's contour has there (metricY, skipZero false): the
-         * stroke is one path per run of lineRuns (chart_runs.h), so two zeros in a
-         * row stay a gap, a lone zero between readings is a dip and a lone reading
-         * between zeros a peak. A floating metric (pressure, feels, dew) never has a
-         * zero here, and would keep a plain gap (the watch's GAP lines). A lone
-         * reading no segment reaches would be a small stroke-width square, mirroring
-         * chart_render_line's run == 1 arm. The watch strokes straight segments; a
-         * run with a zero vertex keeps its smoothed curve on the plot side of the zero
-         * row (smooth's hold), so it never swings past it either. The fill (if any) is
-         * drawn separately by areaFillFor() — see its doc comment for why.
+         * stroke is one path per run (chart-curve.js linePaths, chart_runs.h), so two
+         * zeros in a row stay a gap, a lone zero between readings is a dip and a lone
+         * reading between zeros a peak. A floating metric (pressure, feels, dew) never
+         * has a zero here, and would keep a plain gap, its runs' ends straight (the
+         * watch's GAP lines). A lone reading no segment reaches would be a small
+         * stroke-width square, mirroring chart_render_line's run == 1 arm. Each run is
+         * the watch's line through its vertices (rounded corners, straight previewing
+         * Pebble Time or the Classic), whose corners cut inside their vertices, so past
+         * no zero row either. The fill (if any) is drawn separately by areaFillFor() —
+         * see its doc comment for why.
          * @param {string} metric The metric the colour was resolved for.
          * @param {string} color Resolved stroke colour (hex).
          * @param {number} w Stroke width (mainW for 'line', boldW for 'bold').
@@ -1126,33 +1124,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var lineFor = function (metric, color, w) {
             var m = METRIC[metric];
             if (!m) { return ''; }
-            var absent = [];
-            for (var i = 0; i < m.vals.length; i += 1) { absent.push(!sampleShown(m, i)); }
-            // From the step that holds now on (a days graph's past draws no line).
-            var runs = lineRuns(absent.slice(from), !(m.tempAxis || m.curve)), out = '';
-            // A temperature-axis curve's smoothed stretch is held inside the plot too
-            // (holdT), the way the watch's straight segments are.
-            var hold = m.tempAxis ? holdT : hangs(metric)
-                ? function (y) { return Math.max(y, PTL); }
-                : function (y) { return Math.min(y, PB); };
-            for (var r = 0; r < runs.length; r += 1) {
-                var run = [], zeroVertex = false;
-                for (var k = from + runs[r][0]; k < from + runs[r][0] + runs[r][1]; k += 1) {
-                    run.push([tickX(k), metricY(m, k, false)]);
-                    if (absent[k]) { zeroVertex = true; }
-                }
-                if (run.length >= 2) {
-                    out += '<path d="' + smooth(run, (zeroVertex || m.tempAxis) ? hold : null) + '" fill="none" stroke="' + color + '" stroke-width="' + w + '"></path>';
-                } else {
-                    // Lone reading between gaps: chart_render_line's run == 1
-                    // small square. No series here reaches it (a zero-based line
-                    // joins its zeros, a floating one has none), so this arm is
-                    // pinned via lineRuns' GAP vectors and the C kernel's
-                    // (test/c/chart_absent_test.c LINE_RUN_VECTORS).
-                    out += rect(run[0][0] - w / 2, run[0][1] - w / 2, w, w, color);
-                }
+            // From the step that holds now on (a days graph's past draws no line), every vertex,
+            // a zero's on the zero row.
+            var absent = [], pts = [];
+            for (var k = from; k < m.vals.length; k += 1) {
+                absent.push(!sampleShown(m, k));
+                pts.push([tickX(k), metricY(m, k, false)]);
             }
-            return out;
+            return chartCurve.linePaths(pts, absent, !(m.tempAxis || m.curve), cornerSize).map(function (part) {
+                // A lone reading: no series here reaches one (a zero-based line joins its zeros,
+                // a floating one has none), so this arm is pinned through linePaths' tests and
+                // the C kernel's (test/c/chart_absent_test.c LINE_RUN_VECTORS).
+                return part.lone ? rect(part.lone[0] - w / 2, part.lone[1] - w / 2, w, w, color)
+                    : '<path d="' + part.d + '" fill="none" stroke="' + color + '" stroke-width="' + w + '"></path>';
+            }).join('');
         };
         /**
          * A metric as bar-aligned squares centred in the hour column (same columns as
@@ -1606,9 +1591,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             return previewStripe.ditherDefs(ink.fg, 'sd');
         }
 
-        // The night clip is the one conditional def: it exists only when there is a tint
-        // to clip. The hatch pattern is unconditional — its stroke, not its presence,
-        // carries the night colour.
+        // The night hatch (nh) is unconditional: its stroke, not its presence, carries the
+        // night colour. The night clip and the night area's hatch (nha) exist only with a tint
+        // to clip, the B&W stripes' dither (sd) only where a B&W picture draws a stripe.
         var nightTint = nightFillTint();
         // Legend layout runs first: its row count sets the frame height, which the
         // background rect below needs before any chart markup is emitted.
@@ -1620,9 +1605,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var e = '';
         e += rect(0, 0, 200, frameH, ink.bg);
         e += '<defs>'
-            + '<pattern id="nh" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="' + nightHatchStroke + '" stroke-width="0.7"></line></pattern>'
-            // The night area's hatch: the same hatch in the area's own hatch colour.
-            + (nightTint ? '<pattern id="nha" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="' + hexColor(gc.night.areaHatch) + '" stroke-width="0.7"></line></pattern>' : '')
+            + hatchPattern('nh', nightHatchStroke)
+            // The night area's hatch: the same hatch in the area's own hatch colour, only
+            // where the tint draws it (nightAreaHatched).
+            + (nightTint && nightAreaHatched ? hatchPattern('nha', hexColor(gc.night.areaHatch)) : '')
             + stripeDitherDefs()
             + '<pattern id="fillhatch" width="2" height="2" patternUnits="userSpaceOnUse"><rect width="1" height="1" fill="' + ink.rgba('0.55') + '" shape-rendering="crispEdges"></rect><rect x="1" y="1" width="1" height="1" fill="' + ink.rgba('0.55') + '" shape-rendering="crispEdges"></rect></pattern>'
             + (nightTint
@@ -1637,7 +1623,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         }
         // Z-order matches forecast_layer.c: AREA fill, then BARS, then the LINE strokes —
         // so the bars paint over the (possibly dithered) area fill, and the lines paint over
-        // the bars. See areaFillFor()'s doc comment.
+        // the bars, all but the Main metric's line without its fill (mainBehind, below). See
+        // areaFillFor()'s doc comment.
         e += areaFillFor(state.secondaryLine);
         // The night tint sits on top of the day fill and under the bars — the watch's
         // night-area underlay, which re-shades the filled area during the night hours.
@@ -1660,21 +1647,30 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                     stripeSlots[sTop ? 'top' : 'bottom']++);
             }
         }
+        // The Main metric's line without its fill draws behind the rain bars, so the bars read
+        // over it (forecast_layer.c line_behind; the owner, 2026-12-12). Drawn as marks, or over
+        // its fill, it draws over the bars with the other lines, below.
+        var mainLine = LINES[0];
+        var mainBehind = mainLine.on && !fillsArea && lineStyle.isSolidValue(mainLine.style);
+        if (mainBehind) {
+            e += seriesFor(mainLine.metric, mainLine.style, mainLine.color);
+        }
         if (state.barSource === 'rain') {
             // White (or theme-flipped) when the setting says so OR effectively-B&W. The watch
             // draws every one of these bars with chart.c's bar outline: B&W as a theme_bg()-filled
             // silhouette, colour-light as the palette/Solid interior with the theme_fg()
-            // silhouette over it (barEdge), colour-dark with no outline at all.
+            // silhouette over it (barEdge), colour-dark with no outline, in its halo alone (a watch
+            // pixel of the background round each bar: rainBars' ring).
             var rainWhite = state.rainBarColor === 'white' || !isColor;
             // Bars from: Top hangs them from the plot's top (PTL: under a top stripe band),
             // the way the watch anchors them under its content's top row.
             var barsTop = drawFrom.barsFromTop(state, 'rain', env);
             for (var i = from; i < n - 1; i += 1) {
                 e += rainBars(rain[i], gapCenter(i) - bw / 2, bw, barsTop ? PTL : PB, plotH, rainWhite,
-                    P.rainTiers, !isColor, barFg, ink.bg, barEdge, barsTop);
+                    P.rainTiers, !isColor, barFg, ink.bg, barEdge, barsTop, pxU);
             }
         }
-        for (var li = 0; li < LINES.length; li += 1) {
+        for (var li = mainBehind ? 1 : 0; li < LINES.length; li += 1) {
             if (LINES[li].on) {
                 e += seriesFor(LINES[li].metric, LINES[li].style, LINES[li].color);
             }
@@ -1753,8 +1749,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         PX0_AXIS: PX0_AXIS,
         PX0_NO_AXIS: PX0_NO_AXIS,
         alertSamples: alertSamples,
-        pressureCurves: PRESSURE_CURVES,
-        lineRuns: lineRuns
+        pressureCurves: PRESSURE_CURVES
     };
     // Dual-context export: the setup wizard calls forecastPreview with its options directly
     // (window.PreviewForecast), not through the block registry's three-argument contract.

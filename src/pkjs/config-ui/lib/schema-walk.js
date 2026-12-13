@@ -75,16 +75,61 @@ function sectionsOf(tab) {
 }
 
 /**
+ * The pane of a tab a section shows in: the tab's pane (tab.panes) its pane names.
+ * @param {Object} tab A schema tab.
+ * @param {Object} sec One of its sections.
+ * @returns {?Object} The pane, or null for a section in no pane.
+ */
+function paneOf(tab, sec) {
+  var panes = sec.pane ? (tab.panes || []).filter(function (p) { return p.id === sec.pane; }) : [];
+  return panes.length ? panes[0] : null;
+}
+
+/**
  * Visit every item in the schema, walking tabs -> sections (sectionsOf) -> items. A dialog with
  * an argument's items come once per argument, bound: a change made to one is the bound copy's.
  * @param {Object} schema The config schema with a .tabs array.
- * @param {function(Object, Object, Object): void} fn Callback invoked as (item, section, tab) per item.
+ * @param {function(Object, Object, Object, ?Object): void} fn Callback invoked as (item, section,
+ *   tab, pane) per item: pane is the tab's pane the section shows in (paneOf), null for none.
  * @returns {void}
  */
 function eachItem(schema, fn) {
   schema.tabs.forEach(function (t) {
-    sectionsOf(t).forEach(function (sec) { sec.items.forEach(function (it) { fn(it, sec, t); }); });
+    sectionsOf(t).forEach(function (sec) {
+      var pane = paneOf(t, sec);
+      sec.items.forEach(function (it) { fn(it, sec, t, pane); });
+    });
   });
 }
-PConf.schemaWalk = { eachItem: eachItem, sectionsOf: sectionsOf, ARG: ARG };
+
+/**
+ * The first section on any tab that passes a test (sectionsOf: a dialog with an argument once per
+ * argument), with the tab it is on.
+ * @param {Object} schema The config schema with a .tabs array.
+ * @param {function(Object): boolean} pred The test.
+ * @returns {?{tab: Object, section: Object}} Where it is; null when no section passes.
+ */
+function findSection(schema, pred) {
+  var ti, si, secs;
+  for (ti = 0; ti < schema.tabs.length; ti++) {
+    secs = sectionsOf(schema.tabs[ti]);
+    for (si = 0; si < secs.length; si++) {
+      if (pred(secs[si])) { return { tab: schema.tabs[ti], section: secs[si] }; }
+    }
+  }
+  return null;
+}
+
+/**
+ * A tab's section by its id, with its tab: the section a section link names. A dialog's section is
+ * none, its sheetId naming it.
+ * @param {Object} schema The config schema with a .tabs array.
+ * @param {string} id The section's id.
+ * @returns {?{tab: Object, section: Object}} Where it is; null for an id no tab's section has.
+ */
+function findTabSection(schema, id) {
+  return findSection(schema, function (sec) { return !sec.sheetOnly && sec.id === id; });
+}
+PConf.schemaWalk = { eachItem: eachItem, sectionsOf: sectionsOf, findSection: findSection,
+  findTabSection: findTabSection, ARG: ARG };
 if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.schemaWalk; }

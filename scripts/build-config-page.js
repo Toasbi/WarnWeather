@@ -84,7 +84,8 @@ var APP_FILES = [
   // test/page/settings/config-page-bundle.test.js pins the order.
   path.join(ROOT, 'src/pkjs/alerts/domain/status-thresholds.js'),
   // theme-flip.js publishes window.ThemeFlip (the polarity-flip rules);
-  // theme-convert.js reads it at IIFE time to register the onChange hooks.
+  // theme-convert.js reads it at IIFE time to register the onChange hooks. It reads
+  // window.GraphStyles (graph-styles.js, later) only when a theme converts.
   path.join(ROOT, 'src/pkjs/theme/domain/theme-flip.js'),
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/line-style.js'),
   // The wind, gust and UV lines' Show [All | Alert] (window.LineAlert): the band the
@@ -121,6 +122,10 @@ var APP_FILES = [
   // window.Screens and window.ForecastSpanHours, and forecast-hints.js and screens-page.js bind
   // the page module while THEIRS run, so both sit here, ahead of all of those.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/graph-styles.js'),
+  // The graphs' item's other forms (window.GraphStyleForms: a preset's, a visit's): it binds
+  // GraphStyles while its body runs, and graph-styles-page.js (its heal) and saved-presets-look.js
+  // bind it while theirs run — test/forecast-graphs/domain/graph-style-forms.test.js pins the order.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/graph-style-forms.js'),
   // Where the weather comes from (Setup › Data sources): what the watch draws
   // (window.DrawnReadings: reads LineStyle, GraphStyles, StatusLineCatalog and StatusThresholds,
   // all above) and the words the page names the weather with (window.WeatherWords), then the
@@ -177,6 +182,10 @@ var APP_FILES = [
   // forecast_days.h mirrored, a leaf): the forecast preview binds it while its body runs, so it
   // precedes it.
   path.join(ROOT, 'src/pkjs/forecast-graphs/domain/days-graph.js'),
+  // The rounded corners of the forecast's lines and the heart rate line (window.ChartCurve, the
+  // watch's chart_corner.h mirrored, a leaf): the forecast preview binds it while its body runs, so
+  // it precedes it, and the health preview after it reads it too.
+  path.join(ROOT, 'src/pkjs/forecast-graphs/domain/chart-curve.js'),
   // Daily summary's look (window.DailySummaryLook, the watch's daily_summary.h mirrored): it binds
   // DaysGraph while its body runs, and preview-watch.js binds it while its own does.
   path.join(ROOT, 'src/pkjs/layout/domain/daily-summary-look.js'),
@@ -402,7 +411,48 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-charts.js'),
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-interact.js'),
   path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab-css.js'),
-  path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab.js')
+  path.join(ROOT, 'src/pkjs/page/weather/weather-tab/weather-tab.js'),
+  // The Watchface tab's presets (page/settings/saved-presets-page.js: the switcher, block
+  // 'presetSwitcher', the Presets card's New preset, block 'presetsNew', and the My presets and
+  // Discover presets windows, blocks 'myPresets' and 'discoverPresets', saved-presets-window.js).
+  // The private settings (window.PrivateSettings) bind StatusLineCatalog, PluginValueSlots,
+  // WeatherTabModel, CountdownPlugins and CountdownSettings while their body runs, so they follow
+  // all five; the packer the presets come in and leave in (window.TextPack, lib/text-pack.js),
+  // which reads nothing at load; the saved presets' shape (window.SavedPresets), which binds
+  // PrivateSettings, PluginValues and TextPack (the list and a preset's text, packed) while its body
+  // runs; the watches' facts (PConf.platform,
+  // platform.js: the env of the watch a preset was saved on); the dark Chance of rain re-tune
+  // (window.PrecipColors, migrations/precip-colors.js), which binds LineStyle and GraphStyles,
+  // from further up, while its body runs; the migrations a preset's values take as it is applied
+  // or imported (window.SavedPresetMigrations, migrations/saved-presets.js), which binds
+  // PrecipColors, the body it runs, while its own body runs; what a preset holds
+  // (window.SavedPresetsLook, saved-presets-look.js), which binds SavedPresets,
+  // SavedPresetMigrations, PrivateSettings and PConf.platform while its body runs (with the status
+  // bars' catalog, the goals' kinds and the graphs' forms, window.StatusLineCatalog, StatusThresholds and
+  // GraphStyleForms, from further up); which preset is on (window.SavedPresetsOn,
+  // saved-presets-on.js), which binds SavedPresets, PrivateSettings and SavedPresetsLook while its
+  // body runs; the window (window.SavedPresetsWindow, saved-presets-window.js), which binds
+  // SavedPresets and the screens' VIEW_CYCLE, Screens, ScreenFrame and ScreensPage, from further
+  // up, while its body runs; and then the presets' page, which binds SavedPresetsOn,
+  // SavedPresetsWindow, SavedPresetsLook, SavedPresets, PrivateSettings and ScreensPage while its
+  // body runs.
+  // Without the presets' page nothing throws: the blocks are unregistered and the switcher never
+  // shows. Without a file it binds, it throws as it loads or the switcher as it draws; without a
+  // migration's, Apply and Import throw, or the page does as it loads.
+  // The app's presets (settings/domain/app-presets.js) stay on the phone, which hands the page
+  // every one of them, packed apart from the list (userData.appPresets: saved-presets.js packList).
+  // test/page/settings/saved-presets-page.test.js pins all ten into the page, in this order,
+  // and applies and imports a preset there.
+  path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
+  path.join(ROOT, 'src/pkjs/lib/text-pack.js'),
+  path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'),
+  path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),
+  path.join(ROOT, 'src/pkjs/settings/domain/migrations/precip-colors.js'),
+  path.join(ROOT, 'src/pkjs/settings/domain/migrations/saved-presets.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/saved-presets-look.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/saved-presets-on.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/saved-presets-window.js'),
+  path.join(ROOT, 'src/pkjs/page/settings/saved-presets-page.js')
 ];
 
 function run() {

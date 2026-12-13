@@ -13,48 +13,17 @@
 var settings = require('../../page/settings');
 var KEYS = require('../domain/storage-keys');
 var statusCatalog = require('../../status-bars/domain/status-line-catalog.js');
-var pluginSlots = require('../../status-bars/domain/plugin-value-slots.js');
-var weatherTabModel = require('../../weather/domain/weather-tab-model.js');
-var countdownPlugins = require('../../alerts/domain/countdown-plugins.js');
-var countdownSettings = require('../../alerts/domain/countdown-settings.js');
+var privateSettings = require('../domain/private-settings.js');
 
 var STORAGE_KEY = 'clay-settings';
 
-// Credentials "Reset watchface" deliberately KEEPS (the forecast providers' keys,
-// and the Rainbow own-key radar key). The reset is about the face; making someone
-// dig out an API key again — one they may have paid for, or waited on an
-// activation email for — is a different and far more annoying kind of reset than
-// the one they asked for. The Weather Underground key is scraped rather than typed
-// and already lives outside the blob (KEYS.WU_API_KEY), so it is preserved
-// separately below.
-var PRESERVED_SETTING_KEYS = ['owmApiKey', 'yandexApiKey', 'tomorrowioApiKey', 'rainbowApiKey'];
+// Credentials "Reset watchface" deliberately KEEPS (private-settings.js CREDENTIAL_KEYS, where
+// the reason is written down): the forecast providers' keys and the Rainbow own-key radar key.
+var PRESERVED_SETTING_KEYS = privateSettings.CREDENTIAL_KEYS;
 
-/**
- * The calendar the Next event slots of 3.5.0's test builds showed events from, the name the user gave
- * it. The slot went before the release (status-slots.js RETIRED_SLOT_ITEMS), and the page no longer
- * stores the setting, but a test build's blob keeps it until its next Save, and the settings log the
- * blob as stored.
- */
-var RETIRED_NEXT_EVENT_CALENDARS = 'nextEventCalendars';
-
-/**
- * The settings a log line hides (redactForLog): the credentials, each place the user typed, the
- * watch's location and the Weather tab's saved places, since a log never says where the user is,
- * and of each slot's Plugin value (status-line-catalog.js pluginValueKeys) the values, which name
- * another app's rooms, devices or places, its data, and the slot text, the user's own words; the
- * plugins' Updates (plugin-value-slots.js EVERY_KEY), which names the other apps' plugins the slots
- * read; the calendar a test build's Next event slots showed (RETIRED_NEXT_EVENT_CALENDARS); and of
- * the settings a slot kept before it had values, the instance it picks and the label. Each
- * countdown's text card is kept in the same settings, under its own key (countdown-settings.js
- * keyOf), so it hides the same way.
- */
-var LOG_HIDDEN_KEYS = PRESERVED_SETTING_KEYS.concat(['location', pluginSlots.EVERY_KEY, RETIRED_NEXT_EVENT_CALENDARS],
-    weatherTabModel.SLOT_KEYS, statusCatalog.everySlotKey().concat(countdownPlugins.KINDS.map(function (kind) {
-        return countdownSettings.keyOf(kind.id);
-    })).reduce(function (hidden, slotKey) {
-        var keys = statusCatalog.pluginValueKeys(slotKey);
-        return hidden.concat([keys.values, keys.text, keys.instance, keys.label]);
-    }, []));
+// The settings a log line hides (redactForLog): private-settings.js HIDDEN_KEYS, the one list the
+// settings page's presets leave out too, which says what each one is.
+var LOG_HIDDEN_KEYS = privateSettings.HIDDEN_KEYS;
 
 /**
  * Wipe phone-side PKJS localStorage — the settings blob and every cache /
@@ -63,7 +32,10 @@ var LOG_HIDDEN_KEYS = PRESERVED_SETTING_KEYS.concat(['location', pluginSlots.EVE
  * reopens), so there is nothing pre-migrated to double-apply.
  *
  * The exception is PRESERVED_SETTING_KEYS plus the scraped Weather Underground
- * key: see the note there for why credentials survive a reset.
+ * key: see the note there for why credentials survive a reset. The saved presets
+ * (storage-keys.js SETTINGS_PRESETS_KEY) survive it too, as the API keys do (the
+ * owner, 12 Dec 2026): they are the user's own looks, and a reset is about the
+ * watchface.
  *
  * @param {string[]} resetSafeMarkers Migration markers to set after the wipe
  *   (clay-migrations.js RESET_SAFE_MARKERS; passed in so this module never
@@ -80,6 +52,7 @@ function resetAll(resetSafeMarkers) {
     var keep = {};
     var kept = false;
     var wuKey = localStorage.getItem(KEYS.WU_API_KEY);
+    var savedPresets = localStorage.getItem(KEYS.SETTINGS_PRESETS_KEY);
     var i;
     var k;
     for (i = 0; i < PRESERVED_SETTING_KEYS.length; i++) {
@@ -101,10 +74,11 @@ function resetAll(resetSafeMarkers) {
     // Putting the kept credentials straight back would make that boot read as an
     // existing install and silently skip the first-time setup this reset
     // promises. They wait in their own entry instead, and seedDefaults folds them
-    // into the fresh blob on the next boot. The WU key never lived in the blob,
-    // so it just goes back.
+    // into the fresh blob on the next boot. The WU key and the saved presets never
+    // lived in the blob, so they just go back.
     if (kept) { localStorage.setItem(KEYS.PRESERVED_KEYS_KEY, JSON.stringify(keep)); }
     if (wuKey) { localStorage.setItem(KEYS.WU_API_KEY, wuKey); }
+    if (savedPresets) { localStorage.setItem(KEYS.SETTINGS_PRESETS_KEY, savedPresets); }
     // Migrations that would misread a blob the page saves before the next boot are
     // marked done; the ledger says which (each entry's markOnReset says why).
     for (i = 0; i < resetSafeMarkers.length; i++) {
@@ -192,7 +166,7 @@ function restorePreserved(target) {
 
 /**
  * A copy of a settings blob fit for console.log: each key of LOG_HIDDEN_KEYS, the user's
- * API keys (PRESERVED_SETTING_KEYS, the one list of credential keys), each place the
+ * API keys (PRESERVED_SETTING_KEYS, private-settings.js CREDENTIAL_KEYS), each place the
  * user typed and each Plugin value's instance, becomes '<set>' or ''. PKJS logs end up in bug
  * reports and pasted issues, so they must not carry a key someone may have paid for, where
  * the user is, or another app's data. Logging only -- the copy must never be saved or sent, and the

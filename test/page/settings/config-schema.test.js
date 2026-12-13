@@ -90,6 +90,9 @@ const EXPECTED_KEYS = [
   // shared window and no mode key selecting between one, so sleepNightMode /
   // sleepNightStartHour / sleepNightEndHour / backlightDimMode are gone.
   'fetchIntervalMin','gpsCacheMin','sleepNightEnabled','sleepStartHour','sleepEndHour','fetch','warningsAck','featureTipsAck','locationMode','location',
+  // The saved presets' list (page/settings/saved-presets-page.js): it rides a Save to the phone, which
+  // stores it apart from the settings (settings/adapter/saved-presets-store.js).
+  'presets',
   'backlightDim','backlightDimStartHour','backlightDimEndHour','backlightDimColor',
   'temperatureUnits','aqiSource','aqiScale','windUnits','distanceUnits','feelsFormula','dayNightShading','healthMode','hrScale','secondaryLine','secondaryLineFill','secondaryLineStyle','windScale','pressureScale','thirdLine','thirdLineStyle','fourthLine','fourthLineStyle','fifthLine','fifthLineStyle','tempSlotDisplay',
   'windLineShow','gustLineShow','uvLineShow',
@@ -142,9 +145,8 @@ const EXPECTED_KEYS = [
   'viewDaily0','viewDaily1','viewDaily2','viewDailyDays0','viewDailyDays1','viewDailyDays2',
   'viewDailyIcons0','viewDailyIcons1','viewDailyIcons2','viewDailyWeekdays0','viewDailyWeekdays1','viewDailyWeekdays2',
   'viewDailyBold0','viewDailyBold1','viewDailyBold2','viewDailyStack0','viewDailyStack1','viewDailyStack2',
-  // The screens' names (3.0): page-only, never compiled or sent (screens.js nameOf).
-  'viewName0','viewName1','viewName2',
-  // The status bars' names (3.0): page-only too (screens.js barName).
+  // The status bars' names (3.0): page-only, never compiled or sent (screens.js barName). A screen
+  // has no name of its own: it is called by its place (screens.js nameOf).
   'statusForecastName','statusRadarName','statusHealthName',
   // Bars 4 to 6 (Pebble Time 2, New status bar): each one's made flag, name, slots and their
   // countdown dates (its side lists are on-demand.js DEFAULTS', ALERT_KEYS).
@@ -656,8 +658,27 @@ test('the Theme & night card sits between the screens\' cards and Time, and open
   assert.deepEqual(cards.slice(0, 1).map((c) => [c.block, c.beforePin]), [['featureTips', true]]);
   assert.deepEqual(wf.sections[0], { sheetOnly: true, sheetId: 'warningsAck',
     items: [{ type: 'hidden', messageKey: 'warningsAck', defaultValue: '' }] });
-  assert.deepEqual(cards.slice(1, nightIndex).map((c) => c.id), ['screens', 'layout', 'screenSwitching'],
-    'the Screens card (Layout on aplite) and Screen switching above it');
+  assert.deepEqual(cards.slice(2, nightIndex).map((c) => c.id), ['screens', 'layout', 'presets', 'screenSwitching'],
+    'the Screens card (Layout on aplite) first under the watch, then Presets and Screen switching');
+  // The presets' switcher draws over the pinned watch and scrolls away with the page (the owner, 13 Dec:
+  // "moving it above the screens"): a bare section, no card (saved-presets-page.js), under the tips.
+  assert.deepEqual([wf.pinBlock, wf.pinThrough], ['watchPreview', 'screenSwitching']);
+  assert.deepEqual(cards[1], { id: 'presetSwitcher', block: 'presetSwitcher', bare: true, beforePin: true, items: [] });
+  // The Presets card, on every build and every watch: My presets with how many there are, Discover
+  // presets, and New preset; the list rides its hidden item.
+  const card = cards.find((c) => c.id === 'presets');
+  assert.deepEqual([card.title, card.block, card.showWhen, card.labelAction], ['Presets', undefined, undefined, undefined]);
+  assert.deepEqual(card.items.map((i) => [i.type, i.sheetId || i.block || i.messageKey, i.label]), [
+    ['sheet', 'myPresets', 'My presets'], ['sheet', 'discoverPresets', 'Discover presets'],
+    ['block', 'presetsNew', undefined], ['hidden', 'presets', undefined]]);
+  assert.deepEqual([card.items[0].navNoteFrom, card.items[1].navNoteFrom], [{ resolver: 'presetsCount' }, undefined]);
+  // Their windows: what a preset holds under the title, and a × that keeps what was changed in them.
+  [['myPresets', 'My presets'], ['discoverPresets', 'Discover presets']].forEach(([id, title]) => {
+    const w = wf.sections.find((s) => s.sheetId === id);
+    assert.deepEqual([w.sheetOnly, w.title, w.block, w.closeKeeps, w.labelAction], [true, title, id, true, undefined], id);
+    assert.match(w.intro, /^A preset saves how the watch looks: /, id);
+  });
+  assert.equal(wf.sections.find((s) => s.sheetId === 'presetsAll'), undefined, 'All presets is My presets now');
   assert.equal(cards[nightIndex + 1].id, 'time', 'Time follows Theme & night');
   // The theme pickers moved here from General's top card; the location rows did not.
   assert.deepEqual(night.items.slice(0, 2).map((i) => i.messageKey), ['theme', 'theme']);
@@ -2013,13 +2034,13 @@ test('the Rain radar pane: why it draws nothing, then the look rows a screen sho
   const radarCard = graphsTab().sections.find((sec) => sec.id === 'radar');
   // While the radar is off: a note with the way to Setup › Data sources.
   assert.deepEqual(radarCard.items[0], { type: 'staticText', style: 'info',
-    text: 'The rain radar is off. Turn it on in <button type="button" class="txt-link" data-goto-tab="setup">'
-      + 'Setup › Data sources</button>.', showWhen: { key: 'radarEnabled', eq: false } });
+    text: 'The rain radar is off. Turn it on in <button type="button" class="txt-link"'
+      + ' data-goto-section="dataSources">Setup › Data sources</button>.', showWhen: { key: 'radarEnabled', eq: false } });
   // While it runs but no screen shows the radar graph (the worked-out mode is not Graph): a
-  // note with the way to the screens.
+  // note with the way to the screens, the Screens card.
   assert.equal(radarCard.items[1].type, 'staticText');
   assert.equal(radarCard.items[1].text, 'No screen shows the rain radar. Add it to a screen on the <button type="button"'
-    + ' class="txt-link" data-goto-tab="watchface">Watchface tab</button>.');
+    + ' class="txt-link" data-goto-section="screens">Watchface tab</button>.');
   assert.deepEqual(radarCard.items[1].showWhen, { all: [{ key: 'radarEnabled', ne: false }, { key: 'radarMode', ne: 'graph' }] });
   // The preview is no row's block: it is the radar pane's pinned header, which draws
   // whatever the mode shows (a "Radar off" frame included).
@@ -2466,8 +2487,9 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
     + ' disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose'
     + ' which status bars show it, on the left or the right.'
     + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV'
-    + ' line to Alert (<button type="button" class="txt-link" data-goto-tab="graphs" data-goto-pane="forecast">'
-    + 'Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>');
+    + ' line to Alert (<button type="button" class="txt-link"'
+    + ' data-goto-section="graphStyle">Graphs › Forecast › a graph</button>), and the line shows only in the hours'
+    + ' that reach the warn level.</p>');
   assert.equal(sec.intro.indexOf('data-action'), -1, 'no inline reset in the intro any more');
   const ctx = (p) => ({ env: platform.computeEnv({ platform: p }) });
   const rowsSec = onDemandItemsSection();

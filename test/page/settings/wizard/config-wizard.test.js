@@ -251,9 +251,7 @@ test('the Screens step\'s screens: a second forecast, Health and Rain radar wher
   // beside an hourly graph, 24 hours beside 3 or 5 days (the owner's, 11 Dec, in place of the long
   // span).
   assert.deepEqual(['12', '24', '48', '72', '120'].map(SCREENS.otherSpan), ['120', '120', '120', '24', '24']);
-  assert.deepEqual(['24', '48', '72', '120'].map(SCREENS.forecastName), ['24 h forecast', 'Long forecast', '3-day forecast',
-    '5-day forecast']);
-  assert.deepEqual(['12', '24', '48', '72', '120'].map(SCREENS.daysOf), ['', '', '', '3', '5']);
+  assert.deepEqual(['24', '120'].map(SCREENS.forecastName), ['24 h forecast', '5-day forecast']);
   assert.deepEqual(SCREENS.offered(platform.computeEnv({ platform: 'aplite' })), []);
   const b = (k, o) => Object.assign({ k }, o || {});
   assert.deepEqual(SCREENS.listOf(SCREENS.byId('health'), ''),
@@ -283,8 +281,8 @@ test('the Screens step\'s screens: a second forecast, Health and Rain radar wher
   assert.equal(SCREENS.insertAt([[], SCREENS.listOf(SCREENS.byId('health'), '')], 'forecast2'), 1, 'before the Health screen');
   // An upgraded install's flick screens ARE the two (today's Flick 1 and Flick 2).
   const three = M.screensOf({ layoutPreset: 'compactCal', healthMode: 'all', radarMode: 'graph' }, basalt);
-  assert.deepEqual(three.map((l, i) => SCREENS.nameOf(l, i)), ['Default', 'Health', 'Rain radar']);
-  assert.equal(SCREENS.nameOf([b('strip'), b('clock')], 2), 'Flick 2', 'a screen of the user\'s own: its place');
+  assert.deepEqual(three.slice(1).map((l) => SCREENS.templateOf(l).id), ['health', 'radar']);
+  assert.equal(SCREENS.templateOf([b('strip'), b('clock')]), null, 'a screen of the user\'s own');
   // Health goes in before a Rain radar screen, the Rain radar screen after the others.
   assert.equal(SCREENS.insertAt([three[0], three[2]], 'health'), 1);
   assert.equal(SCREENS.insertAt([three[0]], 'health'), 1);

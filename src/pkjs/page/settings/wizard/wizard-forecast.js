@@ -244,8 +244,7 @@
      */
     function howOf(over, line, env) {
         var style = drawFrom.capable(env) ? lineStyle.lineStyleValue(over, line.styleKey) : 'line';
-        var solid = style === 'line' || style === 'bold';
-        return solid && line.key === 'secondaryLine' && lineStyle.mainLineFills(over, env) ? 'area' : style;
+        return lineStyle.isSolidValue(style) && line.key === 'secondaryLine' && lineStyle.mainLineFills(over, env) ? 'area' : style;
     }
 
     /**

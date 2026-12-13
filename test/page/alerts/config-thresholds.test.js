@@ -168,7 +168,7 @@ test('threshold color pickers are COLOR + bw-theme gated (goal kinds: + toggle),
       assert.deepEqual(it.disabledWhen, alert ? undefined : { not: { key: 'thresh' + stem + 'On' } },
         it.messageKey + (alert ? ' is always live (it styles the alert icon too)'
           : ' must disable (not hide) while the highlight is off'));
-      // Weather kinds hydrate '' (auto -> onLoad derives the theme fg, the packer
+      // Weather kinds hydrate '' (auto -> the open's heal derives the theme fg, the packer
       // resolves it the same way). Goal kinds hydrate the green celebration
       // default. Whether warn draws a box is the warn look, not the colour.
       const goal = ['Steps', 'Sleep', 'Distance'].indexOf(stem) >= 0;
@@ -394,9 +394,9 @@ test('switching a highlight on writes no numbers: a blank pair keeps following t
   assert.deepEqual([page.S.threshWindWarn, page.S.threshWindDanger], ['60', '30']);
 });
 
-// --- stored toggle state (onbuild.js onLoad) --------------------------------
+// --- stored toggle state (onbuild.js onHeal) --------------------------------
 
-test('onLoad leaves the stored toggle alone and still heals colours', () => {
+test('the open\'s heal leaves the stored toggle alone and still heals colours', () => {
   // The toggle is STORED state since the levels/highlight split: the page used to
   // re-derive it from the pair on every open, which would now undo a user's OFF
   // (the pair lives on while off). The pre-split backfill is the phone-side
@@ -408,17 +408,12 @@ test('onLoad leaves the stored toggle alone and still heals colours', () => {
     threshUvOn: false, threshUvWarn: '6', threshUvDanger: '8',              // ordered, stored off
     location: ''
   };
-  onbuild.onLoad({
-    env: { platform: 'basalt' },
-    get: k => S[k],
-    set: (k, v) => { S[k] = v; },
-    getInitial: k => S[k]
-  });
+  onbuild.onHeal(S, { platform: 'basalt' });
   assert.strictEqual(S.threshStepsOn, false, 'an OFF over an ordered pair survives the open');
   assert.strictEqual(S.threshUvOn, false);
   assert.strictEqual(S.threshWindOn, true, 'an ON over a blank pair survives the open');
   assert.strictEqual(S.threshSleepOn, true);
-  assert.ok(!('threshAqiOn' in S), 'onLoad writes no toggle it was not given');
+  assert.ok(!('threshAqiOn' in S), 'the heal writes no toggle it was not given');
   // The pairs are not touched either.
   assert.equal(S.threshStepsWarn, '2500');
   assert.equal(S.threshSleepWarn, '7');
@@ -429,18 +424,13 @@ test('onLoad leaves the stored toggle alone and still heals colours', () => {
   assert.equal(S.threshStepsDangerColor, '#55FF00', 'goal fill colour seeded green');
 });
 
-test('onLoad derives auto colors from the theme; user picks survive', () => {
+test('the open\'s heal derives auto colors from the theme; user picks survive', () => {
   /**
-   * @param {Object} S settings state to run onLoad against (mutated)
-   * @returns {Object} the same S, after the hook
+   * @param {Object} S settings state to heal as the page opens (mutated)
+   * @returns {Object} the same S, after the heal
    */
   function loaded(S) {
-    onbuild.onLoad({
-      env: { platform: 'basalt' },
-      get: k => S[k],
-      set: (k, v) => { S[k] = v; },
-      getInitial: k => S[k]
-    });
+    onbuild.onHeal(S, { platform: 'basalt' });
     return S;
   }
   // Fresh install, dark (default) theme: WARN lands on the theme fg — whether warn
@@ -496,8 +486,7 @@ test('the on-open heal, the page\'s colours and the packer follow ONE colour rul
       const S = { theme };
       if (v !== undefined) { S[key] = v; }
       const before = wire.buildSettingsBlob(Object.assign({}, S), { color: true });
-      onbuild.onLoad({ env: { platform: 'basalt' }, get: k => S[k], set: (k, x) => { S[k] = x; },
-        getInitial: k => S[k] });
+      onbuild.onHeal(S, { platform: 'basalt' });
       const label = theme + ' ' + key + '=' + JSON.stringify(v);
       assert.deepEqual(wire.buildSettingsBlob(S, { color: true }), before, label + ': same bytes');
       const drawn = PC.color.intToHex(thresholds.thresholdColor(S, stem, which));
@@ -875,10 +864,10 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
   off.openEditSheet('bar-top');
   // The status bars' slot pencils only: the Alerts tab's Weather alerts card badges the
   // placed alerts' colours of its own (alertLevelBadge), and the bar's Alerts row (a link
-  // to the Alerts tab) carries no badge.
+  // to the list of alerts) carries no badge.
   const statusCard = off.modal.innerHTML;
   assert.equal(statusCard.indexOf(cardTitle('Weather alerts')), -1, 'the Weather alerts card is not in the dialog');
-  assert.ok(statusCard.indexOf('data-goto-tab="alerts"') !== -1, 'the bar\'s Alerts row is');
+  assert.ok(statusCard.indexOf('data-goto-section="onDemandItems"') !== -1, 'the bar\'s Alerts row is');
   assert.ok(statusCard.indexOf('data-edit-sheet="threshAqi"') !== -1, 'the status card is in the slice');
   assert.equal(statusCard.indexOf('pen-dot'), -1,
     'no badge while every kind is disabled');
@@ -1498,20 +1487,18 @@ test("a kind's reset never reaches outside that kind", () => {
   });
 });
 
-test('onLoad keeps an auto warn color tracking the theme fg and never touches the look', () => {
+test('the open\'s heal keeps an auto warn color tracking the theme fg and never touches the look', () => {
   // The warn look decides whether warn draws a box; the colour only paints it. So an
   // auto warn colour — blank, the old null, or an fg value — heals to the CURRENT
   // theme's fg on every open, whatever the look, and the look itself is left alone.
   ['', null, '#FFFFFF', '#000000'].forEach((rawColor) => {
     ['none', 'outline', 'fill', undefined].forEach((look) => {
       const S = { theme: 'dark', threshWindWarnColor: rawColor, threshWindWarnLook: look };
-      const ctx = { env: { platform: 'basalt' },
-        get: (k) => S[k], set: (k, v) => { S[k] = v; }, getInitial: (k) => S[k] };
-      onbuild.onLoad(ctx);
+      onbuild.onHeal(S, { platform: 'basalt' });
       assert.equal(S.threshWindWarnColor, '#FFFFFF', JSON.stringify(rawColor) + ' ' + look);
       assert.strictEqual(S.threshWindWarnLook, look, 'the look is untouched');
       S.theme = 'light';
-      onbuild.onLoad(ctx);
+      onbuild.onHeal(S, { platform: 'basalt' });
       assert.equal(S.threshWindWarnColor, '#000000', 'auto re-derives for the light theme');
     });
   });
@@ -1762,7 +1749,7 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
       + ' room, the alerts lower in the Alerts tab’s list are hidden first.' });
   assert.deepEqual(s.items[1], { type: 'staticText', style: 'info',
     text: 'The rain alert needs the rain radar. Turn it on in <button type="button" class="txt-link"'
-      + ' data-goto-tab="setup">Setup › Data sources</button>.',
+      + ' data-goto-section="dataSources">Setup › Data sources</button>.',
     showWhen: { key: 'radarEnabled', eq: false } });
   assert.equal(s.items[2].text, 'Rain isn’t on any status bar yet, so the rain icon won’t show. Tick a side below.');
   const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
@@ -2370,8 +2357,7 @@ test("a goal kind's legacy null warn color heals to the auto green on page open"
   ['', null, undefined].forEach((raw) => {
     const S = { theme: 'dark', threshSleepWarn: '360', threshSleepDanger: '480',
       threshSleepWarnColor: raw, threshSleepWarnLook: 'none' };
-    onbuild.onLoad({ env: { platform: 'basalt' },
-      get: (k) => S[k], set: (k, v) => { S[k] = v; }, getInitial: (k) => S[k] });
+    onbuild.onHeal(S, { platform: 'basalt' });
     assert.equal(S.threshSleepWarnColor, '#55FF00', JSON.stringify(raw) + ': the auto green');
     assert.equal(S.threshSleepWarnLook, 'none', 'the none look survives the open');
     assert.equal(S.threshSleepWarnOutlineOn, undefined, 'no outline toggle is derived');

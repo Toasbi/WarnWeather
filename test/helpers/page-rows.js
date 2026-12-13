@@ -1,6 +1,6 @@
 // test/helpers/page-rows.js — reading the settings page's rendered markup the way the page
 // tests do: one row's markup, the hint under it, the open screen editor's body and its rows,
-// and the open select sheet's title and options.
+// the open select sheet's title and options, and a picture's rects and the rain bars' rings.
 'use strict';
 const assert = require('node:assert');
 
@@ -179,4 +179,26 @@ function inOrder(html, texts) {
   });
 }
 
-module.exports = { rowOf, hintOf, editorBody, editorTitle, editorRows, editorAddChips, editorAddGroups, editorRow, sheetTitle, sheetOptions, activeTab, inOrder };
+/**
+ * A picture's plain rects, `<rect x y width height fill></rect>` in that order, as numbers.
+ * @param {string} svg A picture's markup.
+ * @returns {Array<{x: number, y: number, w: number, h: number, fill: string}>} In drawing order.
+ */
+function svgRects(svg) {
+  return [...svg.matchAll(
+    /<rect x="([-0-9.e]+)" y="([-0-9.e]+)" width="([-0-9.e]+)" height="([-0-9.e]+)" fill="([^"]+)"><\/rect>/g)]
+    .map((m) => ({ x: +m[1], y: +m[2], w: +m[3], h: +m[4], fill: m[5] }));
+}
+
+/**
+ * The rain bars' rings on the dark theme (preview-rain.js: rects of its background, #000000, round
+ * each bar) apart from the other rects.
+ * @param {string[]} rects Rects' markup.
+ * @returns {{rings: string[], others: string[]}} The rings, and the rest, in their order.
+ */
+function splitRings(rects) {
+  const ring = (r) => /fill="#000000"/.test(r);
+  return { rings: rects.filter(ring), others: rects.filter((r) => !ring(r)) };
+}
+
+module.exports = { rowOf, hintOf, editorBody, editorTitle, editorRows, editorAddChips, editorAddGroups, editorRow, sheetTitle, sheetOptions, activeTab, inOrder, svgRects, splitRings };

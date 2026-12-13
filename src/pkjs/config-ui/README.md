@@ -39,10 +39,11 @@ WarnWeather's own settings page, which uses it, is described in `src/pkjs/page/R
    - [Action registry (PConf.actions)](#action-registry-pconfactions)
    - [Hook registry (PConf.hooks)](#hook-registry-pconfhooks)
 6. [Shared parts (PConf.ui)](#shared-parts-pconfui)
-7. [Build step (buildPage)](#build-step-buildpage)
-8. [Clay compatibility](#clay-compatibility)
-9. [Extraction to an npm package](#extraction-to-an-npm-package)
-10. [ES5 constraint](#es5-constraint)
+7. [Whether a row takes a value (PConf.acceptsValue)](#whether-a-row-takes-a-value-pconfacceptsvalue)
+8. [Build step (buildPage)](#build-step-buildpage)
+9. [Clay compatibility](#clay-compatibility)
+10. [Extraction to an npm package](#extraction-to-an-npm-package)
+11. [ES5 constraint](#es5-constraint)
 
 ## Installation
 
@@ -197,13 +198,14 @@ configUi.deriveDefaults(schema)      // { messageKey: defaultValue, … } — co
                                      // `defaultFrom` items are left out (resolved per watch)
 configUi.deriveColorKeys(schema)     // ['key', …] — all type:'color' messageKeys
 
-// Page injection
+// Page injection, PKJS only (inlineScriptLiteral: src/pkjs/lib/script-literal.js; inlineScriptShared
+// and inlineScriptJson: lib/inline-script.js)
 configUi.inlineScriptLiteral(value)  // the value as a JavaScript literal: JSON.stringify's text
                                      // with bare keys and single-quoted strings ('"' costs the
                                      // page's data: URL three characters, so a schema costs
                                      // about a fifth less this way), and '<', U+2028/2029
                                      // escaped. generateUrl and scripts/build-page.js
-                                     // previewPage write the stored values, the env and
+                                     // fillPreview write the stored values, the env and
                                      // userData with it
 configUi.inlineScriptShared(value)   // the same literal with each string it repeats written
                                      // once: the source calls a function with those strings,
@@ -253,6 +255,7 @@ Schema
        ├─ pinBare       boolean (the pinned block draws its own cards: no card around it)
        ├─ panes         [{id, label, showWhen?, pinBlock?}] (a segmented switcher; see Panes)
        └─ sections[]
+            ├─ id           string  (every section but a sheetOnly one; unique on the page; the card a section link brings into view)
             ├─ title        string
             ├─ intro        string  (HTML — the card's info text; behind its header's '?' in the '?' mode)
             ├─ block        string  (custom-block id — rendered below the items)
@@ -263,6 +266,7 @@ Schema
             ├─ groupCard    string  (consecutive sections sharing an id merge into one card)
             ├─ pane         string  (renders only while its tab shows that pane)
             ├─ beforePin    boolean (renders first in the tab, above its pinned header; scrolls away)
+            ├─ bare         boolean (its block alone, with no card around it; see Section fields)
             ├─ sheetOnly / sheetId  (a full-screen dialog, not a card; see Dialogs)
             ├─ sheetArgs    string[] (sheetOnly only: the arguments one dialog opens with; see Dialogs)
             ├─ pinBlock     string  (sheetOnly only: block pinned under the dialog's header)
@@ -305,8 +309,10 @@ their current levels). Unlike a value row's hint, it is always in view (no '?').
 gets no row value (`args.value` is `undefined`, since the row stores nothing) and reads whatever
 it describes from `S`. `summaryFaintFrom` (a showWhen predicate) dims the summary while it holds
 (e.g. "Not in any status bar"). `navNote` prints a short muted note before the chevron
-("Alerts", a count). `labelFrom: {resolver, args}` (a hint resolver) derives the label from the
-settings ("Tomorrow.io API key" for the picked provider). The dialog comes from `sheetId`, or
+("Alerts", a count), and `navNoteFrom: {resolver, args}` (a hint resolver) reads it off the
+settings (how many presets My presets holds), `navNote` where it reads none. `labelFrom:
+{resolver, args}` (a hint resolver) derives the label from the settings ("Tomorrow.io API key"
+for the picked provider). The dialog comes from `sheetId`, or
 from `editSheetFrom` (a sheet resolver; the row hides itself while it answers none).
 
 A row can also have `editBadgeFrom: { resolver, args }`, a named resolver `fn(S, env, args)`
@@ -318,8 +324,9 @@ finds the dialog ready (a Plugin value slot's, while the page asks for the plugi
 row must be passed in its args. A summary is not repainted in place after a range nudge (it has no key to be
 found by); the dialog the nudge happens in re-renders the page when it closes.
 
-A `button` item is the same nav row. It dispatches `action`, or, with `gotoTab: '<tab id>'`,
-brings that tab to the front like a tab link. With `style: 'link'` it is a single line of
+A `button` item is the same nav row. It dispatches `action`, or, with `gotoTab` a place
+(`{section: '<section id>'}` or `{tab: '<tab id>'}`, written by `html.js` `placeAttrs`), leads there
+like a section link or a tab link. With `style: 'link'` it is a single line of
 link-coloured text instead (a reset). With `style: 'delete'` it is Delete
 ([`ui.deleteButton`](#shared-parts-pconfui)): drawn under its card, outside it, centred in the
 accent, the last thing under what it deletes (a status bar's *Delete status bar* under its
@@ -457,6 +464,7 @@ Section fields:
 
 | Field | Type | Description |
 |-------|------|-------------|
+| `id` | string | The section's name, unique on the page. A tab's section marks its first card with it (`data-sec`; a `groupCard` card names each of its sections, apart by spaces), so a section link finds the card (see [Action registry](#action-registry-pconfactions)). It also keys the section's fold (`collapsible`) and its More options. A tab's section must have one: `renderBody` throws on a tab with a section without; a `sheetOnly` section needs none (its `sheetId` names it). |
 | `title` | string | Section heading |
 | `intro` | string | HTML rendered above items |
 | `style` | `'info'` \| `'error'` | The section's first card is a note card in that look (`.card.info`, `.card.error`); any other value is a plain card. |
@@ -467,9 +475,12 @@ Section fields:
 | `titleFrom` | `{resolver, args?}` | Collapsible sections only: a `PConf.displayResolvers` id whose `fn(S, env, args)` result is painted next to the title while the card is collapsed (e.g. the current pick of a select inside), so a closed card still says what is selected. Open cards show the plain `title`. `args` pass through verbatim (no messageKey merge, since sections have none). |
 | `noteFrom` | `{resolver, args?}` | A short note on the right of the card's header (the Your graphs card's "4/5 metrics active"): a `PConf.displayResolvers` id whose `fn(S, env, args)` answers `{text, label?, info?}`, or null for none. `text` shows (escaped), `label` is what a screen reader says instead (else `text`), and `info` (HTML, like `intro`) waits behind a '?' after the note and shows first in the card while that info is on. The '?' is drawn whatever the page's info mode, so the note asks for little attention and its meaning is always a tap away. Not on a collapsible card, whose header is one button. `args` pass through verbatim. |
 | `rename` | `{key, label, placeholder?, placeholderBy?, maxlength?, showWhen?}` | `sheetOnly` only: a pencil beside the dialog's title turns it into a text field for the setting `key` (`label` its accessible name, `placeholder` the name an empty field stands for, `maxlength` 40 unless given), with an OK button in Done's place. OK or Enter stores the text and fires the key's item `onChange`; Escape or × puts the title back. `placeholderBy` (`{resolver, args?}`, a `PConf.displayResolvers` id) answers the placeholder from the settings as `titleBy` answers the title (a graph's default name); `showWhen` gates the pencil (a predicate, as on an item). See [Dialogs](#dialogs). |
+| `labelAction` | `{action, arg?, label?, text?}` | An action at the right of the card's header (a dialog's: beside its title), a dim line of text that dispatches the `PConf.actions` id `action` with `arg`: "Reset" unless `text` says otherwise, `label` naming it for a screen reader (a reset to defaults). A `subheader` and a row take a `labelAction` too. |
 | `kickerBy` | `{resolver, args?}` | `sheetOnly` only: the dialog's kicker, over its title, follows the settings, as `titleBy` the title (a value's screen names its slot's dialog and its plugin); no answer keeps where the dialog opened from. |
+| `closeKeeps` | boolean | `sheetOnly` only: the dialog keeps what it changed however it closes. It has no Done, and its × closes it as ‹ and Done do, keeping the changes, never putting the settings back. For a dialog where each tap is a change made at once (My presets: Apply, which closes it, Delete with its Undo). See [Dialogs](#dialogs). |
 | `onDone` | string | `sheetOnly` only: a `PConf.actions` id that runs as the dialog closes keeping its changes (Done, ‹, Escape, the phone's Back), never on ×, handed `onDoneArg` (bound to the dialog's argument) and what every action is handed. A dialog whose ticks wait until it closes applies them so (a Plugin value slot's Add values). |
 | `groupCard` | string | Consecutive sections sharing a `groupCard` id render into one card: titles become in-card sub-headers, and each section's intro, items and `block` stack inside it. Empty sub-sections drop out. |
+| `bare` | boolean | The section draws its `block` as it comes, with no card, title or row around it, in a plain box that carries its `id` (`data-sec`) for a section link; a block that draws nothing leaves nothing there. With `beforePin`, it sits over the tab's pinned header and scrolls away with the page (the Watchface tab's presets switcher over its watch). Not with `sheetOnly` or `groupCard`. |
 | `items` | Item[] | The items to render |
 
 Item fields:
@@ -510,9 +521,9 @@ Item fields:
 | `pickGrid` | boolean | `select` with `pictureFrom` only: the picker draws each option as a tile, its picture over its name, as many to a row as fit; each group's tiles (`groupHeader` options start a group) sit in a grid under its header, and a header's `desc` is the group's note under its tiles. The tile picked is framed in the accent; there is no check mark. |
 | `initFrom` | `{resolver, args?}` | `uiOnly` only: a display resolver `fn(S, env, args)` giving the value the page opens on (else `defaultValue`). |
 | `groupLabel` | string | On the first member of an `inline` group: renders the group as one labelled row, the members side by side joined by a dash (a From/To row). |
-| `gotoTab` | string | `button` only: the row brings that tab to the front. |
+| `gotoTab` | object | `button` only: the place the row leads to, `{section: '<section id>'}` (its card comes into view, as a section link brings it) or `{tab: '<tab id>'}`. |
 | `style` | `'link'` \| `'delete'` | `button` only: a line of link text instead of a nav row (`'link'`), or Delete under its card (`'delete'`, see the `button` type above). |
-| `navNote`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
+| `navNote`, `navNoteFrom`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
 | `labelFrom` | `{ resolver, args }` | Any row: its label from a named hint resolver, read off the settings (see the `sheet` type above); none from it keeps `label`. |
 | `searchNames` | boolean | `searchSelect` only: its search finds an option by its name alone, where the values mean nothing to the user (a plugin's uuid, which nearly any letter from a to f would find). |
 | `captionsOnly` | boolean | `checklist` only: its header row shows only the column captions (the card's title already names the grid). |
@@ -574,7 +585,8 @@ under the header, and its items render as cards like a tab's. Edits reach the wa
 the main Save. Select pickers, the date wheel and the Save confirm stay bottom sheets. A dialog
 whose section renders nothing (its `showWhen` turned false, e.g. after a Delete inside it)
 closes itself, and the focus goes to the Undo the Delete left in the tab body (`kit.undoToast`),
-if one shows.
+if one shows. A section with `closeKeeps` (My presets, where every tap is a change made at once)
+has no Done, and its × closes it keeping the changes, as ‹, Done and Escape do.
 
 A dialog that several things open, each for itself (a status slot's dialog, for each slot), is
 one `sheetOnly` section with `sheetArgs`, the arguments it opens with. Each opens it under its
@@ -1023,12 +1035,26 @@ button in the tab bar. A tab whose `showWhen` hides it is never opened this way 
 nothing), so link only to a tab that exists wherever the copy shows (gate the copy with the
 tab).
 
-Keep both kinds of link out of copy that sits inside a tap target of its own. Which tap wins
+A section link names one of a tab's sections by its `id` alone, unique on the page:
+`data-goto-section="<section id>"` (`html.js` `placeAttrs({section})` writes it). The section's tab
+comes to the front, also when it is already there, on the section's pane (from the pane's top when
+the tab showed another), and a `collapsible` section opens. Its card scrolls up to the top of the
+tab body, just under the tab's pinned preview where that stays over the card (a `pinThrough` tab's,
+up to the end of its stretch), focus moves to the card's title (a collapsible card's header button),
+and the card's edge lights up once in the accent (`.card.sec-hit`; not where the phone asks for
+reduced motion). A section that does not show on this watch (its `showWhen`, its pane's or its
+tab's) changes nothing, as a link to a hidden tab doesn't, so link only to a card that shows
+wherever the copy does; one whose card has nothing to show stops on its pane.
+`lib/section-links.js` finds the section (`sectionOf`) and brings its card into view
+(`revealSection`). The ready hook's `gotoTab(tab)` and `gotoSection(id)` do the same for a page
+module's own link (the warnings list's fixes).
+
+Keep tab and section links out of copy that sits inside a tap target of its own. Which tap wins
 depends on the target. A chevron `sheet` row, a select or date trigger and a card header are
 matched before the shared controls, so they take the tap and the link never fires. Inside a
-`button` row (`data-action`) the link wins instead (`controlClick` checks `[data-goto-tab]`
-before `[data-action]`, and an inline action link is the nearer `[data-action]`), so the row's
-own action never runs.
+`button` row (`data-action`) the link wins instead (`controlClick` checks `[data-goto-tab]` and
+`[data-goto-section]` before `[data-action]`, and an inline action link is the nearer
+`[data-action]`), so the row's own action never runs.
 
 ### Hook registry (PConf.hooks)
 
@@ -1037,7 +1063,7 @@ live settings state, and `getInitial` for the values present when the page loade
 
 ```js
 PConf.hooks.onLoad(function (ctx) {
-  // Fires after the page finishes rendering with the initial values.
+  // Fires as the page opens, after the heals, before the first render.
   // Use to reset transient toggles that should start false each time the page opens.
   ctx.set('fetch', false);
 });
@@ -1061,16 +1087,32 @@ PConf.hooks.onSubmit(function (ctx) {
 
 Several `onLoad`/`onSubmit` registrations are allowed; they fire in registration order.
 
+A heal puts a stored value the way every visit holds it (a colour left to the theme, a list in
+its order). It names the keys it may write, and it is pure and idempotent: it reads the settings
+and the env, and writes only those keys. The engine runs the heals as the page opens, before the
+`onLoad` hooks, and then reads the page-only rows (`uiOnly` with `initFrom`) off the settings
+again: `PConf.engine.heal(schema, S, env)`, which the presets also run on the settings an Apply
+would leave (`page/settings/saved-presets-on.js` `settle`). `PConf.hooks.healKeys()` lists every
+key the heals name.
+
+```js
+PConf.hooks.onHeal(['listItems'], function (S, env) {
+  // S: the settings, written in place; env: the platform env. Write only the keys named above.
+  if (typeof S.listItems !== 'string') { S.listItems = ''; }
+});
+```
+
 **Save and Revert.** The page takes the settings it holds once it is ready (after the `onReady`
 hooks) as where it started. Save looks quiet and Revert hides while the settings Save would
 store (normalized, then serialized; `stamp` items left out) equal that start. The check runs
 after every render and after every `click`, `input`, `change`, `keyup` and `pointerup` on the
 document, so a control that paints in place, a module's own overlay or a dialog never leaves the
-two behind. Revert asks first, then puts every setting back and runs the `onRevert` hooks before
-it repaints:
+two behind. Revert asks first, then puts every setting back and runs the `onReplaced` hooks before
+it repaints (a page module that replaces every setting at once runs them too, `runReplaced`: the
+presets' Apply):
 
 ```js
-PConf.hooks.onRevert(function (ctx) {
+PConf.hooks.onReplaced(function (ctx) {
   // ctx: {S, env}, the settings already put back. Drop what the module holds beside them
   // that a later tap would write back, such as the Undo after a delete.
   undoBox.v = null;
@@ -1087,7 +1129,8 @@ PConf.hooks.onDialogTop(function (ctx) {
 });
 
 PConf.hooks.onTabDots(function (ctx) {
-  // ctx: {S, env, tabOf}, tabOf(sheetId) the tab whose sections hold a dialog. The tabs to
+  // ctx: {S, env, tabOf}, tabOf(place) the tab a place is on ({sheet}, {section} or {tab}, as
+  // html.js placeAttrs takes it: the tab whose sections hold a dialog, a card's tab). The tabs to
   // mark, each with its note: the attention dot and aria-label (an attention row's note
   // first), never the Save button's confirm dialog.
   return { setup: '1 warning' };
@@ -1122,10 +1165,35 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 | `penButton(name, at)`, `renameField(o)` | The pencil after a name that renames it, and the name field with OK beside it. |
 | `header(o)` | A full-screen view's header: the way out (× or ‹), the kicker over the title with its pencil, Done; while renaming, the name field with OK. |
 | `popupHeader(title, closeAt)` | A popup over the page: its title and the × that closes it, in a `.ui-pop` holding a `.ui-pop-card`. |
-| `note(text)`, `icon(name)`, `attrs(map)` | A note in the page's info look; a line icon (plus, pen, check, x, grip); a tag's attributes, each escaped. |
+| `note(text)`, `icon(name)`, `attrs(map)` | A note in the page's info look; a line icon (plus, pen, check, x, grip, swap, and prev and next, the presets' switcher's arrows); a tag's attributes, each escaped. |
 
 `at` is always a tag's attributes as a map (what a tap does, `aria-*`), escaped by `attrs`.
 `true` gives a bare attribute, and `null`, `undefined` and `false` leave it out.
+
+`swipeStep(from, to)` says whether a touch was a sideways swipe: 40 px across at least, and half
+again as far across as up or down. It answers 1 for a swipe to the left (on to the next), -1 for
+one to the right (back) and 0 for none, from where the touch went down (`{x, y}`) and where it
+lifted (the `touchend`'s `changedTouches[0]`). WarnWeather's setup and its presets' switcher
+both read swipes with it.
+
+`layer()` is the part of the page that can be read and reached now: the open dialog, which
+`showModal()` leaves the only one, else the body. The engine's copy fallback puts its textarea
+there. `announce(text)` tells a screen reader what a tap did where the page draws it anew (where
+WarnWeather's presets' switcher went): the page's one live region (`#ui-live`, role `status`)
+speaks from `layer()` once the render is done, `LIVE_GAP` ms after it is put there the first time
+or again (a dialog's render draws its markup anew, the region with it).
+
+## Whether a row takes a value (PConf.acceptsValue)
+
+`acceptsValue(item, value, S, env)` (`lib/accepts-value.js`) says whether a row takes a value
+that came from somewhere other than its control, such as a look an app saved or a text the user
+pasted, by the rules its control reads a stored value by: its default always; a toggle a
+boolean; a color one of its picker's swatches; a row of choices one of its options over the
+settings `S` the value lands in, or one of its `dormantValues`; a range what its slider reads
+as stored, inside the bounds the row resolves to (`rangeFrom`) and `minSpan` apart; an `rgb`
+"r,g,b"; a date a day the calendar has; a text no longer than `attributes.maxlength`. A hidden
+item, which no control reads, takes a value of its default's kind: only its type is checked.
+The engine must have loaded first (`PConf.engine`).
 
 ## Build step (buildPage)
 
@@ -1183,6 +1251,8 @@ file.
      three single-thumb channel tracks, and its in-place repaint (`PConf.rgbControl`)
    - `lib/checklist.js`: the `checklist` control's renderer, the grid of ticks and the list
      codes it reads (`PConf.checklist`); a tap stays with the engine
+   - `lib/accepts-value.js`: whether a row takes a value that came from elsewhere, by the
+     rules its control reads a stored value by (`PConf.acceptsValue`, above)
    - `lib/links.js`: the page's links to other sites, opened through the Pebble app's
      `Pebble.openUrl` where the page has it (`PConf.links`); `engine.js`'s boot wires it
    - `lib/back-steps.js`: one history entry for each layer the page has open, so the phone's Back
@@ -1190,6 +1260,9 @@ file.
      (`PConf.backSteps`); the engine's dialogs and the app's overlays add their layers to it,
      and the engine adds the page itself below them: Back with nothing open goes back to the tab
      the page opened on, and there asks before leaving changes not saved
+   - `lib/section-links.js`: a link to a section of the page: where the section is, on which tab
+     and pane, while the watch shows it (`sectionOf`), and bringing its card into view
+     (`revealSection`) (`PConf.sectionLinks`); `engine.js`'s boot follows the links with it
    - `lib/engine.js`: render engine, registries, hooks, modal shell, event wiring
    - each file in `appFiles`: the app's blocks and hooks
    - `PConf.engine.boot();`, which runs last, after all registrations
@@ -1253,9 +1326,9 @@ var clay = new Clay(clayConfigArray, customFn, options);
 
 It would normalize a literal Clay config array (flat sections, `options:[{label,value}]`,
 `type:'input'/'radiogroup'/'heading'/'submit'`, `description`, hex color defaults) into this
-library's schema and return a `createConfig` instance. An existing Clay app could then swap the
-`require`, keep its `config.js`, and have it render. Tabs, `segmented` and blocks could be
-adopted later by migrating the schema.
+library's schema, giving each section the id it lacks, and return a `createConfig` instance. An
+existing Clay app could then swap the `require`, keep its `config.js`, and have it render. Tabs,
+`segmented` and blocks could be adopted later by migrating the schema.
 
 It would be an edge adapter over the core and can be added without touching the engine when a
 second project needs it. It is not built because WarnWeather writes the new schema directly for
@@ -1283,7 +1356,7 @@ complexity back and make the engine's internal HTML a public contract.
 
 A Layer 2 adapter would not execute a Clay `customFn` either; dynamic behavior has to be
 rewritten declaratively. `showWhen` handles all conditional visibility, `PConf.hooks.onLoad`/
-`onSubmit` handle transient resets and derived changes, and `PConf.blocks` handles arbitrary
+`onHeal`/`onSubmit` handle transient resets, healed values and derived changes, and `PConf.blocks` handles arbitrary
 HTML/SVG. Apps migrating from Clay's imperative hooks translate them to `showWhen` predicates
 and hook callbacks.
 
@@ -1334,7 +1407,7 @@ All library files under `lib/` and `index.js` must be written in ES5:
   `lib/shell.html`'s inline script, which runs before every lib and app file.
   `String.prototype.includes` is not polyfilled anywhere.
 
-PKJS-parsed files (`index.js`, `lib/platform.js`, `lib/defaults.js`, and the shared `color.js` it requires) must be ES5
+PKJS-parsed files (`index.js`, `lib/platform.js`, `lib/defaults.js`, `lib/inline-script.js`, and the shared `color.js` and `script-literal.js` it requires) must be ES5
 because aplite runs the PKJS phone-side JS on a pre-ES6 JavaScriptCore. WebView-only files
 (`lib/show-when.js`, `lib/engine.js`) must be ES5 to protect old Android WebViews. The SDK build
 does not catch stray ES6, so failures stay silent until runtime.

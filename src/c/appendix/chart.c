@@ -6,8 +6,12 @@
 #include "chart_stripe.h"
 
 // Each graph builds its layers in one of these in the paint scratch: the from_top byte
-// sits in the padding after the 1-byte type, so a layer must not grow past 28 B.
+// sits in the padding after the 1-byte type, so a layer must not grow past 28 B. 28 B of
+// the watch's 4-byte pointers: the host suite builds this file with 8-byte ones
+// (test/c/chart_raster_test.c).
+#if UINTPTR_MAX == UINT32_MAX
 _Static_assert(sizeof(ChartLayer) <= 28, "ChartLayer grew: narrow the new field (chart.h)");
+#endif
 
 static void graph_frame_draw(GContext *ctx, ChartFrameLayer f, GRect outer) {
     if (f.left == 0 && f.bottom == 0) { return; }
@@ -184,6 +188,20 @@ static int chart_scale_h(int v, int lo, int hi, int plot_h) {
     return (int)(((int32_t)(v - lo) * plot_h) / range);
 }
 
+// Bar-separation halo: a 1px ring of theme_bg() outside a bar's left/right/free-end edges,
+// painted before the segment fills so the colored segments keep their full width/height on
+// top. Not expanded past the anchored end — the x-axis baseline sits there standing
+// (painting over it would notch the axis), and hanging it would reach above the plot's top.
+// Every theme draws it, colour-dark too: a pixel of the background between the bar and
+// whatever it stands over (the forecast's fill, night shading and grid lines, the radar's
+// rain nearby, the health graph's sleep stripe and step lines).
+static void chart_bar_halo(const ChartRender *r, int bar_x, int w, int bar_h, int zero, int dir) {
+    graphics_context_set_fill_color(r->ctx, theme_bg());
+    graphics_fill_rect(r->ctx,
+        GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1),
+        0, GCornerNone);
+}
+
 // Bars in height space (chart_flip.h): a bar h px tall covers rows 1..h out from the
 // layer's zero row, standing on the plot's bottom or hanging from its top. Standing,
 // every rect below is the one the "baseline minus height" code drew.
@@ -194,11 +212,11 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
     const int  w           = r->def->bar_w;   // every bar: every pitch is whole px
     const int  count       = chart_clamp_count(r, b->count);
     if (plot_h <= 0 || b->num_stops < 1) return;
-    // Every theme gets the same halo + bar outline anatomy below; only the interior
-    // differs (multicolor/solid palette in the color themes, theme_bg() fill in the B&W
-    // ones). Color-dark opts out of both — no halo, no silhouette: the exact pre-theme
-    // look the user tuned before theming existed. On B&W builds theme_is_bw() is
-    // constant-true, so the dark-only skips compile out.
+    // Every theme draws the halo (chart_bar_halo), and every theme but colour-dark the bar
+    // outline over the bar; only the interior differs (multicolor/solid palette in the color
+    // themes, theme_bg() fill in the B&W ones). Colour-dark keeps the look the user tuned
+    // before theming existed: no outline. On B&W builds theme_is_bw() is constant-true, so
+    // `dark` folds to false and the outline always draws.
     const bool dark = !theme_is_bw() && !theme_is_light();
 
     for (int i = 0; i < count; ++i) {
@@ -208,17 +226,7 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
         if (bar_h < 1) bar_h = 1;
         const int bar_x   = chart_slot_bar_x(&r->geo, i);
 
-        // Bar-separation halo: a 1px ring outside the bar's left/right/free-end edges,
-        // painted before the segment fills so the colored segments keep their full
-        // width/height on top. Not expanded past the anchored end — the x-axis baseline
-        // sits there standing (painting over it would notch the axis), and hanging it
-        // would reach above the plot's top.
-        if (!dark) {
-            graphics_context_set_fill_color(r->ctx, theme_bg());
-            graphics_fill_rect(r->ctx,
-                GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1),
-                0, GCornerNone);
-        }
+        chart_bar_halo(r, bar_x, w, bar_h, zero, dir);
 
         // One rect per tier segment, h0..h1 px out, clamped to the bar: a stop under
         // lo (the palette's Top flag is a negative stop 0) starts on the zero row.
@@ -238,12 +246,12 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
 
         if (!dark) {
             // theme_fg() silhouette around the bar interior — the shared bar look in
-            // every theme (all three call sites: rain bars, radar bars, health step
-            // bars). Draw only the free-end + side walls and leave the anchored end
-            // open — standing, the x-axis baseline already closes the bar, so a bottom
-            // edge would double the axis line; hanging, the open end is the radar's
-            // existing look. Composes with the theme_bg() halo above: fg outline on
-            // the bar's outer pixels, bg ring outside it; only the interior differs
+            // every theme but colour-dark (all three call sites: rain bars, radar bars,
+            // health step bars). Draw only the free-end + side walls and leave the
+            // anchored end open — standing, the x-axis baseline already closes the bar,
+            // so a bottom edge would double the axis line; hanging, the open end is the
+            // radar's existing look. Composes with the halo (chart_bar_halo): fg outline
+            // on the bar's outer pixels, bg ring outside it; only the interior differs
             // per theme (multicolor/solid palette on color, theme_bg() fill on B&W).
             const int x0     = bar_x;
             const int x1     = bar_x + w - 1;
@@ -281,6 +289,18 @@ static int chart_value_y(int16_t v, int lo, int range, int inner_h,
         h = (int)(((int32_t)(v - lo) * inner_h) / range);
     }
     return CHART_VERTEX_Y(zero, dir, h + inset_zero, true);
+}
+
+// A SOLID line's row for sample v (chart_value_y: the layer's range over inner_h px, out from its
+// zero row in direction dir), the caller's loop-invariant reads passed in. A sample at or below
+// the floor lands where lo does: the zero row a JOIN line comes down to next to a reading
+// (chart_next_run), held on the plot's first row when it hangs, like any vertex. Any other one is
+// never drawn; the clamp only keeps the CHART_ABSENT sentinel's arithmetic in range.
+static inline __attribute__((always_inline)) int chart_line_row(const ChartLineLayer *l,
+                                                                 int16_t v, int range,
+                                                                 int inner_h, int zero, int dir) {
+    return chart_value_y(v < l->lo ? (int16_t)l->lo : v, l->lo, range, inner_h, zero, dir,
+                         l->inset_bottom);
 }
 
 // Draw a metric as one little mark per slot, column-aligned to the rain bars:
@@ -407,6 +427,17 @@ static void chart_draw_bar_marks(const ChartRender *r, const ChartLineLayer *l) 
     }
 }
 
+#if defined(WW_LINE_CURVE)
+// The curve's row at absolute pixel x (chart_corner.h THE WALK), one copy for its callers: a curved
+// line's columns, and a contour's (the area's fill, its night re-shade and its bw-theme dither), so
+// the line over the area rides the area's very rows.
+__attribute__((noinline)) static int16_t chart_curve_y_for_x(const GPoint *pts, int count,
+                                                             int tail, int before, int after,
+                                                             int16_t x) {
+    return chart_corner_row(pts, count, tail, before, after, x);
+}
+#endif
+
 static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
     const int count = chart_clamp_count(r, l->count);
     if (count < 2) return;
@@ -428,18 +459,34 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
     const int  zero        = CHART_ZERO(r);
     const int  range       = l->hi - l->lo;
     for (int i = 0; i < count; ++i) {
-        // A sample at or below the floor lands where lo does: the zero row a JOIN line
-        // comes down to next to a reading (chart_next_run), held on the plot's first row
-        // when it hangs, like any vertex. Any other one is never drawn; the clamp only
-        // keeps the CHART_ABSENT sentinel's arithmetic in range.
-        const int16_t v = vals[i] < l->lo ? (int16_t)l->lo : vals[i];
         pts[i] = GPoint(chart_slot_tick_x(&r->geo, i),
-                        chart_value_y(v, l->lo, range, inner_h,
-                                      zero, CHART_DIR(r), l->inset_bottom));
+                        chart_line_row(l, vals[i], range, inner_h, zero, CHART_DIR(r)));
     }
 
     graphics_context_set_stroke_color(r->ctx, l->color);
     graphics_context_set_stroke_width(r->ctx, l->width);
+#if defined(WW_LINE_CURVE)
+    // The rows of the samples past the layer's ends that give a curve's first and last vertices
+    // their corners (CHART_CURVE_BEFORE / CHART_CURVE_AFTER), by the vertices' own mapping: none
+    // but on emery.
+    int before = CHART_CURVE_NO_END, after = CHART_CURVE_NO_END;
+#endif
+#if defined(PBL_PLATFORM_EMERY) && defined(WW_LINE_CURVE)
+    // emery: a days graph's temperature drawn in two parts, its past and its present. Each end
+    // takes its corner from the sample past it (values[-1] before, values[count] after) where the
+    // line's kind has a vertex there, as past a run's end below: a JOIN line's zero, on the zero
+    // row, but no absent sample of any other line. One pass per end, so the row's arithmetic is
+    // built once.
+    for (int e = 0; e < 2; ++e) {
+        const int k = e ? count : -1;
+        if ((l->ends & (e ? CHART_CURVE_AFTER : CHART_CURVE_BEFORE))
+                && (l->zero_absent == CHART_ZERO_JOIN
+                    || !chart_sample_absent(vals[k], l->lo, l->zero_absent))) {
+            const int row = chart_line_row(l, vals[k], range, inner_h, zero, CHART_DIR(r));
+            if (e) { after = row; } else { before = row; }
+        }
+    }
+#endif
 
     // Break the polyline across absent buckets: each run of drawn points is its own
     // open path (chart_next_run, chart_runs.h — host-pinned by
@@ -461,6 +508,28 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
             for (int k = start; k + 1 < start + run; ++k) {
                 graphics_draw_line(r->ctx, pts[k], pts[k + 1]);
             }
+#elif defined(WW_LINE_CURVE)
+            // Column by column along the curve (chart_curve_y_for_x) through the run's own
+            // vertices, every point a whole pixel: the stroke passes through the very rows the
+            // area under it fills, from the run's first column (on its first vertex's corner,
+            // where it has one). Past each end of the run the vertex beside it gives that end its
+            // corner (chart_corner.h THE NEIGHBOURS), where the line's kind has one: a JOIN run
+            // breaks only at a zero after a zero, a vertex on the zero row; any other run only at
+            // an absent sample (the HR line's hour without a reading, a floating line's byte 0),
+            // no vertex, so that end joins straight.
+            const bool join = l->zero_absent == CHART_ZERO_JOIN;
+            const int end = start + run;
+            const int b_row = start == 0 ? before : join ? pts[start - 1].y : CHART_CURVE_NO_END;
+            const int e_row = end == count ? after : join ? pts[end].y : CHART_CURVE_NO_END;
+            const GPoint *const own = &pts[start];
+            const int16_t last = own[run - 1].x;
+            GPoint a = GPoint(own[0].x, chart_curve_y_for_x(own, run, 0, b_row, e_row, own[0].x));
+            while (a.x < last) {
+                const int16_t x = a.x + 1;
+                const GPoint b = GPoint(x, chart_curve_y_for_x(own, run, 0, b_row, e_row, x));
+                graphics_draw_line(r->ctx, a, b);
+                a = b;
+            }
 #else
             GPath path = { .num_points = (uint32_t)run, .points = &pts[start] };
             gpath_draw_outline_open(r->ctx, &path);
@@ -478,7 +547,18 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
     }
 }
 
-// Linear-interpolate the contour's top y at absolute pixel x.
+#if defined(WW_LINE_CURVE)
+// A contour's row at absolute pixel x where the watch rounds corners: the curve's
+// (chart_curve_y_for_x), its last `tail` points joined straight (the area's closing vertex), which
+// chart_contour_columns takes there only. Every other watch's preprocessed chart.c is the
+// straight one's, as the store build has it.
+#define CHART_CONTOUR_Y(pts, count, tail, x) \
+    chart_curve_y_for_x(pts, count, tail, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x)
+#define CHART_TAIL_PARAM , int tail
+#define CHART_TAIL_ARG(n) , (n)
+#elif defined(PBL_COLOR) || defined(PBL_PLATFORM_APLITE)
+// Linear-interpolate the contour's top y at absolute pixel x. Its callers: the area's
+// night re-shade and its bw-theme dither (colour builds), aplite's column fill.
 static int16_t chart_contour_y_for_x(const GPoint *pts, int count, int16_t x) {
     if (x <= pts[0].x) {
         return pts[0].y;
@@ -498,6 +578,33 @@ static int16_t chart_contour_y_for_x(const GPoint *pts, int count, int16_t x) {
     }
     return pts[count - 1].y;
 }
+#define CHART_CONTOUR_Y(pts, count, tail, x) chart_contour_y_for_x(pts, count, x)
+#define CHART_TAIL_PARAM
+#define CHART_TAIL_ARG(n)
+#endif
+
+#if defined(PBL_COLOR) || defined(WW_LINE_CURVE)
+// The columns between the zero row and a contour, x from x0 up to x1 (excluded), each at most
+// max_h rows: filled in `base`, then hatched in `ink` at `stride` (0: the base alone;
+// hatch_fill returns at once). The bare emitter leaves the fill colour alone, so it is set
+// once. The night re-shade's underlay and the B&W themes' area dither (colour builds), and a
+// curved area's fill (WW_LINE_CURVE: the contour's last `tail` points straight).
+static void chart_contour_columns(const ChartRender *r, const GPoint *pts, int count CHART_TAIL_PARAM,
+                                  int16_t x0, int16_t x1, int max_h, GColor base, GColor ink,
+                                  int stride) {
+    const int zero = CHART_ZERO(r);
+    const int dir  = CHART_DIR(r);
+    graphics_context_set_fill_color(r->ctx, base);
+    for (int16_t x = x0; x < x1; ++x) {
+        int h = chart_flip_h(zero, dir, CHART_CONTOUR_Y(pts, count, tail, x));
+        if (h > max_h) h = max_h;   // never past the plot's far edge
+        if (h <= 0) continue;       // a zero stretch: nothing
+        const GRect col = GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h);
+        graphics_fill_rect(r->ctx, col, 0, GCornerNone);
+        hatch_fill_rect_raw(r->ctx, col, ink, stride);
+    }
+}
+#endif
 
 static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl) {
     if (!hl->bands || hl->num_bands == 0) {
@@ -506,49 +613,36 @@ static void chart_render_hatch(const ChartRender *r, const ChartHatchLayer *hl) 
     GContext *ctx = r->ctx;
     const GRect   c                   = r->geo.content;
     const int16_t y_top               = c.origin.y;
-    const int     zero                = CHART_ZERO(r);
-    const int     dir                 = CHART_DIR(r);
-    // Hatch fill (+ optional per-column underlay).
+    // Full-height hatch bands, or the filled area's underlay under a contour.
     for (int i = 0; i < hl->num_bands; ++i) {
         const int16_t x0 = hl->bands[i].x0;
         const int16_t x1 = hl->bands[i].x1;
         if (x1 <= x0) {
             continue;
         }
-        if (hl->contour == NULL) {
-#if defined(WW_LINE_STYLE)
-            // The rows above the content first, as bare dots (no-op when extend_top
-            // is 0). The phase is absolute (x + y), so they run on seamlessly into
-            // the content's hatch below. No B&W backing: nothing lies under these
-            // rows yet, and the backing run under the last row would reach one row
-            // into the content, over a fill the layers before this one drew there.
-            hatch_fill_rect_raw(ctx, GRect(x0, y_top - hl->extend_top, x1 - x0, hl->extend_top),
-                                hl->hatch_color, hl->spacing);
-#endif
-            hatch_fill_rect(ctx, GRect(x0, y_top, x1 - x0, c.size.h),
-                            hl->hatch_color, hl->spacing);
+#if defined(PBL_COLOR)
+        if (hl->contour != NULL) {
+            // The re-shade of the filled area, one column at a time: the underlay over
+            // the rows between the zero row and the contour (standing: contour..axis;
+            // hanging: plot top..contour), then the hatch over it when the layer has a
+            // spacing. Colour builds only: B&W has no underlay.
+            chart_contour_columns(r, hl->contour, hl->contour_count
+                                  CHART_TAIL_ARG(hl->contour_tail), x0, x1, c.size.h,
+                                  hl->underlay_color, hl->hatch_color, hl->spacing);
             continue;
         }
-        // The re-shade of the filled area, one column at a time: the rows between the
-        // zero row and the contour (standing: contour..axis; hanging: plot top..contour),
-        // the underlay first, then the hatch over it. One loop for both: interleaving the
-        // two per column paints the pixels the two passes did. Each column sets the
-        // underlay's colour itself, since hatch_fill_rect's B&W backing (a bw theme)
-        // changes the fill colour, whatever has_underlay the caller passed. Colour
-        // builds only: no caller asks for an underlay on B&W hardware.
-        const bool underlay = PBL_IF_COLOR_ELSE(hl->has_underlay, false);
-        for (int16_t x = x0; x < x1; ++x) {
-            int h = chart_flip_h(zero, dir,
-                                 chart_contour_y_for_x(hl->contour, hl->contour_count, x));
-            if (h > c.size.h) h = c.size.h;   // never past the plot's far edge
-            if (h <= 0) continue;             // a zero stretch: nothing, either way
-            const GRect col = GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h);
-            if (underlay) {
-                graphics_context_set_fill_color(ctx, hl->underlay_color);
-                graphics_fill_rect(ctx, col, 0, GCornerNone);
-            }
-            hatch_fill_rect(ctx, col, hl->hatch_color, hl->spacing);
-        }
+#endif
+#if defined(WW_LINE_STYLE)
+        // The rows above the content first, as bare dots (no-op when extend_top
+        // is 0). The phase is absolute (x + y), so they run on seamlessly into
+        // the content's hatch below. No B&W backing: nothing lies under these
+        // rows yet, and the backing run under the last row would reach one row
+        // into the content, over a fill the layers before this one drew there.
+        hatch_fill_rect_raw(ctx, GRect(x0, y_top - hl->extend_top, x1 - x0, hl->extend_top),
+                            hl->hatch_color, hl->spacing);
+#endif
+        hatch_fill_rect(ctx, GRect(x0, y_top, x1 - x0, c.size.h),
+                        hl->hatch_color, hl->spacing);
     }
 }
 
@@ -595,28 +689,16 @@ static void chart_render_area(const ChartRender *r, const ChartAreaLayer *a) {
     if (theme_is_bw()) {
         const int16_t x_lo = pts[0].x;
         const int16_t x_hi = pts[count - 1].x;
-        graphics_context_set_fill_color(r->ctx, theme_bg());
-        for (int16_t x = x_lo; x <= x_hi; ++x) {
-            // The column between the zero row and the contour, h rows of it.
-            const int h = chart_flip_h(zero, dir, chart_contour_y_for_x(pts, count, x));
-            if (h > 0) {
-                const GRect col = GRect(x, chart_flip_span_y(zero, dir, 0, h), 1, h);
-                graphics_fill_rect(r->ctx, col, 0, GCornerNone);
-                hatch_fill_rect_raw(r->ctx, col, theme_fg(), 2);
-            }
-        }
-#if defined(PBL_PLATFORM_EMERY)
-        // emery: the outline's closing vertex, as the GPath arm below exports it: this
-        // fill stops at the last vertex, so its outline drops straight to the zero row
-        // there. A contour hatch that reads count + 1 points (the forecast's night
-        // re-shade, whose bands reach past the last vertex on emery) ends where it does.
-        pts[count] = GPoint(x_hi, zero);
-#endif
+        // Every column from the first vertex to the last, as tall as the contour makes it.
+        chart_contour_columns(r, pts, count CHART_TAIL_ARG(0), x_lo, x_hi + 1, INT16_MAX,
+                              theme_bg(), theme_fg(), 2);
         return;
     }
 #endif
 
+#if !defined(WW_LINE_CURVE)   // a curved area's columns set it themselves
     graphics_context_set_fill_color(r->ctx, a->fill_color);
+#endif
 #ifdef PBL_PLATFORM_APLITE
     const int plot_bottom = c.origin.y + c.size.h;   // aplite has no Top: its zero row
     // aplite: fill the area under the contour with 1 px columns rather than a GPath.
@@ -637,8 +719,16 @@ static void chart_render_area(const ChartRender *r, const ChartAreaLayer *a) {
     pts[count]     = GPoint(chart_slot_tick_x(&r->geo, r->def->num_slots), zero);
     pts[count + 1] = GPoint(r->geo.anchor_x, zero);
 
+#if defined(WW_LINE_CURVE)
+    // The curve's columns (the line over the fill rides them: chart_render_line), then straight
+    // down to the closing vertex, as the path would close it. Columns, not a GPath: a path
+    // through the vertices would turn their corners sharp.
+    chart_contour_columns(r, pts, count + 1, 1, pts[0].x, pts[count].x + 1, c.size.h,
+                          a->fill_color, a->fill_color, 0);
+#else
     GPath path = { .num_points = (uint32_t)(count + 2), .points = pts };
     gpath_draw_filled(r->ctx, &path);
+#endif
 #endif
 }
 

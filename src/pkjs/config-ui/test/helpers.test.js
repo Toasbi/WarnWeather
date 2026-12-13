@@ -65,11 +65,11 @@ test('isColorBacklightPlatform: emery only; colour SCREEN is not a colour backli
 });
 
 test('computeEnv from watchInfo', () => {
-  assert.deepEqual(platform.computeEnv({ platform: 'flint' }), { color: false, platform: 'flint', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: true });
-  assert.deepEqual(platform.computeEnv({ platform: 'aplite' }), { color: false, platform: 'aplite', health: false, radar: false, themePolarity: false, hr: false, thresholds: false, colorBacklight: false, lineStyles: false, onDemand: false, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: false });
-  assert.deepEqual(platform.computeEnv({ platform: 'emery' }), { color: true, platform: 'emery', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: true, lineStyles: true, onDemand: true, fineBattery: true, forecastSpan: true, graphStyles: true, extraBars: true, countdowns: true, alertFlick: true, highLow: true, slotIcons: true });
-  assert.deepEqual(platform.computeEnv({ platform: 'diorite' }), { color: false, platform: 'diorite', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: true });
-  assert.deepEqual(platform.computeEnv(null), { color: true, platform: '', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: false });
+  assert.deepEqual(platform.computeEnv({ platform: 'flint' }), { color: false, platform: 'flint', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, roundedCorners: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: true });
+  assert.deepEqual(platform.computeEnv({ platform: 'aplite' }), { color: false, platform: 'aplite', health: false, radar: false, themePolarity: false, hr: false, thresholds: false, colorBacklight: false, lineStyles: false, roundedCorners: false, onDemand: false, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: false });
+  assert.deepEqual(platform.computeEnv({ platform: 'emery' }), { color: true, platform: 'emery', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: true, lineStyles: true, roundedCorners: true, onDemand: true, fineBattery: true, forecastSpan: true, graphStyles: true, extraBars: true, countdowns: true, alertFlick: true, highLow: true, slotIcons: true });
+  assert.deepEqual(platform.computeEnv({ platform: 'diorite' }), { color: false, platform: 'diorite', health: true, radar: true, themePolarity: true, hr: true, thresholds: true, colorBacklight: false, lineStyles: true, roundedCorners: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: true });
+  assert.deepEqual(platform.computeEnv(null), { color: true, platform: '', health: true, radar: true, themePolarity: true, hr: false, thresholds: true, colorBacklight: false, lineStyles: true, roundedCorners: true, onDemand: true, fineBattery: false, forecastSpan: false, graphStyles: false, extraBars: false, countdowns: false, alertFlick: false, highLow: false, slotIcons: false });
 });
 
 test('isSlotIconPlatform: every watch but aplite, fail closed for an unknown watch', () => {
@@ -145,4 +145,17 @@ test('andList: names as a sentence lists them, with a comma before the last word
   assert.equal(html.andList(['Default', 'Flick 1', 'Flick 2']), 'Default, Flick 1, and Flick 2');
   assert.equal(html.andList(['the calendar', 'the clock'], 'or'), 'the calendar or the clock');
   assert.equal(html.andList(['UV', 'gusts', 'pollen'], 'or'), 'UV, gusts, or pollen');
+});
+
+test('placeAttrs: a link\'s attribute to one dialog, section or tab, escaped; anything else throws', () => {
+  const html = require('../lib/html.js');
+  assert.equal(html.placeAttrs({ sheet: 'bar-top' }), 'data-edit-sheet="bar-top"');
+  assert.equal(html.placeAttrs({ section: 'presets' }), 'data-goto-section="presets"');
+  assert.equal(html.placeAttrs({ tab: 'setup' }), 'data-goto-tab="setup"');
+  assert.equal(html.placeAttrs({ section: 'a"><i>' }), 'data-goto-section="a&quot;&gt;&lt;i&gt;"', 'a value, never markup');
+  // A link leads to one place the page has: two, none, a pane alone or an empty name is a mistake.
+  [null, {}, { tab: 'graphs', section: 'graphStyle' }, { pane: 'forecast' }, { section: '' }, { tab: 3 },
+    { constructor: 'x' }].forEach((place) => {
+    assert.throws(() => html.placeAttrs(place), /A place is one dialog, section or tab/, JSON.stringify(place));
+  });
 });

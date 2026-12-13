@@ -474,7 +474,8 @@
     /** How a slot's warning says what the watch shows, in the slot's own dialog (present: here). */
     var THIS_SLOT = 'This slot shows <b>--</b> on your watch';
 
-    var PLACE_FIX = { label: 'Enter a place', tab: 'setup' };
+    // Setup's Location card, where the place is entered (page/settings/schema.js 'location').
+    var PLACE_FIX = { label: 'Enter a place', section: 'location' };
     var PROVIDER_FIX = { label: 'Select another provider', sheet: 'weatherSources' };
 
     // What each kind says (TEXTS), under the settings the page has now: null where it no longer
@@ -531,7 +532,7 @@
             if (!place || trimmed((S || {}).location) !== place || (S && S.locationMode === 'gps')) { return null; }
             return { title: 'WarnWeather can’t find “' + esc(place) + '”', body: 'The weather can’t update until you '
                 + 'enter a place it can find, for example a city and its country.',
-                fix: { label: 'Edit location', tab: 'setup' } };
+                fix: { label: 'Edit location', section: 'location' } };
         },
         pluginsOff: function () {
             return { title: 'Your Pebble app can’t read plugins', body: 'Slots with plugin values show <b>--</b>, and '
@@ -718,8 +719,8 @@
      *   watch shows, SHIELD where the Pebble app's shield goes), the body as the dialog its fix
      *   opens says it (here: a slot's speaks of this slot), the tone, whether it offers Don't show
      *   again (where its kind does, but while it names a slot that shows --), its fix ({label,
-     *   sheet} or {label, tab}), Allow now, and where the page sets up
-     *   what it is about (at: {sheet} a dialog, or {tab}): its fix's dialog or tab, else the
+     *   sheet} a dialog or {label, section} a tab's card), Allow now, and where the page sets up
+     *   what it is about (at: {sheet} or {section}): its fix's dialog or card, else the
      *   dialog of the slot or the countdown it is of; null where the page has nothing of it (a
      *   permission of the Pebble app's, a limit). Null for a warning that no longer holds, and for
      *   a kind this page doesn't know.
@@ -732,7 +733,8 @@
         fix = text.fix || null;
         return { title: text.title, body: text.body, here: text.here || text.body, tone: KINDS[kind].tone,
             hide: Boolean(KINDS[kind].hide) && text.hide !== false, fix: fix, allow: text.allow === true,
-            at: text.at || (fix && fix.sheet ? { sheet: fix.sheet } : fix && fix.tab ? { tab: fix.tab } : null) };
+            at: text.at || (fix && fix.sheet ? { sheet: fix.sheet } : fix && fix.section ? { section: fix.section }
+                : null) };
     }
 
     var api = {

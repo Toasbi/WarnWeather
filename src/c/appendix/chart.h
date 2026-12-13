@@ -141,8 +141,8 @@ typedef struct {
 } ChartAxisLayer;
 
 typedef struct { int16_t from; GColor color; } ChartColorStop; // value-space threshold
-// Bars, each with the bar outline (chart.c): a 1 px theme_fg() silhouette in every
-// theme but colour-dark.
+// Bars, each in a 1 px theme_bg() halo in every theme, with the bar outline inside it in
+// every theme but colour-dark: a 1 px theme_fg() silhouette (chart.c).
 typedef struct {
     const int16_t        *values;
     const ChartColorStop *stops;      // >=1, ascending, stops[0].from <= lo: a negative
@@ -159,6 +159,16 @@ typedef struct {
 // SDK-free header so the host suite can pin them (chart.h itself pulls in
 // pebble.h and cannot host-compile; the hr_scale.h param-passing precedent).
 #include "c/appendix/chart_runs.h"
+#if defined(WW_LINE_CURVE)
+// The rounded corners every SOLID line, the area under it and that area's re-shade draw at their
+// vertices (Pebble 2, Pebble 2 Duo and Pebble Time 2: wscript): pure, beside the run kernel.
+#include "c/appendix/chart_corner.h"
+// A contour HATCH layer's closing points in its literal, after its last field, where the watch
+// rounds corners (nothing on aplite and basalt).
+#define CHART_CONTOUR_TAIL(n) , .contour_tail = (n)
+#else
+#define CHART_CONTOUR_TAIL(n)
+#endif
 
 // How a LINE layer strokes its series. SOLID is the polyline (width = stroke
 // px); DOTS and X are per-slot marks aligned to the bar columns (width = mark
@@ -203,6 +213,12 @@ typedef struct {
                                       // (forecast-series.js metricBytes); the temperature
                                       // curve and the HR line leave it DATA (0) — their
                                       // floor is real data.
+#if defined(PBL_PLATFORM_EMERY)
+    uint8_t        ends;              // emery: CHART_CURVE_BEFORE / CHART_CURVE_AFTER
+                                      // (chart_corner.h), the samples past the layer's ends
+                                      // that give its end vertices their corners: a line
+                                      // drawn in two parts (a days graph's temperature).
+#endif
 } ChartLineLayer;
 
 typedef struct {
@@ -221,9 +237,13 @@ typedef struct {
 
 typedef struct {
     const ChartBand *bands;
-    const GPoint    *contour;            // NULL => full-height bands; else per-column top y
+    const GPoint    *contour;            // NULL => full-height hatch bands; else (colour
+                                         // builds only) the underlay, per column from the
+                                         // zero row to the contour's y, with the hatch over
+                                         // it when spacing is not 0
     uint16_t         contour_count;
-    uint16_t         spacing;            // hatch stride
+    uint16_t         spacing;            // hatch stride; 0: no hatch (a contour band's
+                                         // underlay alone)
 #if defined(WW_LINE_STYLE)
     int16_t          extend_top;         // full-height bands only: rows ABOVE the content
                                          // that the hatch covers too
@@ -233,8 +253,12 @@ typedef struct {
 #endif
     uint8_t          num_bands;
     GColor           hatch_color;
-    GColor           underlay_color;     // per-column solid fill before hatch (area re-shade)
-    bool             has_underlay;
+    GColor           underlay_color;     // contour bands only: their solid fill
+#if defined(WW_LINE_CURVE)
+    uint8_t          contour_tail;       // the contour's last points that close it (the area's
+                                         // closing vertex), joined straight; the points before
+                                         // them take their corners, as the fill's do
+#endif
 } ChartHatchLayer;
 
 #if defined(WW_LINE_STYLE)

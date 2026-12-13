@@ -38,6 +38,8 @@
     var PixelIcon = NODE ? require('../weather/pixel-icon.js') : window.PixelIcon;
     var dateFormat = NODE ? require('../../calendar/domain/date-format.js') : window.DateFormat;
     var esc = NODE ? require('../../config-ui/lib/html.js').esc : PConf.html.esc;
+    // The page's shared parts (config-ui/lib/ui.js): the block's styles go on the page through it.
+    var kit = NODE ? require('../../config-ui/lib/ui.js') : PConf.ui;
     // The frame every screen picture sits in: the screen on its own ground, with a margin of it.
     var screenFrame = NODE ? require('./screen-frame.js') : window.ScreenFrame;
     // Daily summary (Pebble Time 2): the watch's rules for its look (daily_summary.h, mirrored),
@@ -1054,22 +1056,37 @@
         + '.wpv-tap{display:block;margin-top:8px;text-align:center;font:500 11px Inter,-apple-system,system-ui,sans-serif;color:var(--faint)}';
 
     /**
-     * Put the block's styles on the page once.
-     * @returns {void}
+     * Whether a swipe on the watch changes the preset for the settings now: the presets' switcher has
+     * somewhere to go (when-resolver 'presetSwipes', saved-presets-page.js; never where it isn't
+     * loaded).
+     * @param {Object} S Live settings.
+     * @param {Object} env Platform env.
+     * @returns {boolean}
      */
-    function ensureStyle() {
-        if (typeof document === 'undefined' || !document.getElementById || document.getElementById('wpv-style')) { return; }
-        var el = document.createElement('style');
-        el.id = 'wpv-style';
-        el.textContent = CSS;
-        document.head.appendChild(el);
+    function presetSwipes(S, env) {
+        var swipes = PConf && PConf.whenResolvers ? PConf.whenResolvers.get('presetSwipes') : null;
+        return Boolean(swipes && swipes(S, env));
     }
 
     /**
-     * The block: every screen as the watch draws it, side by side and named. On every watch
-     * but aplite each is a button that opens its editor (screens-page.js openScreen), a
-     * screen with nothing on it too (its bare screen: the watch skips it); aplite draws its
-     * one screen.
+     * The hint under the watch: a tap on a screen opens its editor (every watch but aplite), and a
+     * swipe changes the preset (presetSwipes), each where it does.
+     * @param {boolean} editable Whether a tap on a screen opens its editor.
+     * @param {boolean} swipes Whether a swipe changes the preset.
+     * @returns {string} The hint, '' for none.
+     */
+    function hintText(editable, swipes) {
+        if (editable) {
+            return swipes ? 'Tap a screen to edit it, or swipe to change the preset.' : 'Tap a screen to edit it.';
+        }
+        return swipes ? 'Swipe to change the preset.' : '';
+    }
+
+    /**
+     * The block: every screen as the watch draws it, side by side and named, and the hint under
+     * them (hintText). On every watch but aplite each is a button that opens its editor
+     * (screens-page.js openScreen), a screen with nothing on it too (its bare screen: the watch
+     * skips it); aplite draws its one screen.
      * @param {Object} S Live settings.
      * @param {Object} env Platform env.
      * @param {Object} [userData] Page userData.
@@ -1081,10 +1098,10 @@
         var editable = !(env && env.platform === 'aplite');
         var f = env && env.platform === 'emery' ? 1 : 0, now = new Date();
         var bg = svgLib.previewInk(themeOf(st, env)).bg;
-        var n = 0, figs = '';
+        var n = 0, figs = '', hint;
         views.forEach(function (spec, i) {
             if (!spec && !editable) { return; }
-            var name = screens.nameOf(st, i) || 'View ' + (i + 1);
+            var name = screens.nameOf(i);
             var scr = spec ? screenSvg(spec, i, st, env, userData || {}, f, now) : viewScreen(st, env, i, userData);
             var inner = '<div class="wpv-card" style="background:' + bg + '">' + scr.svg + '</div>'
                 + '<span class="wpv-cap" aria-hidden="true">' + esc(name) + '</span>';
@@ -1095,9 +1112,10 @@
                 : '<div class="wpv-v" role="img" aria-label="' + esc(name + ': ' + scr.label) + '">' + inner + '</div>';
         });
         if (!figs) { return ''; }
-        ensureStyle();
+        kit.style('wpv-style', CSS);
+        hint = hintText(editable, presetSwipes(st, env));
         return '<div class="wpv n' + n + '" role="group" aria-label="Your watch">' + figs + '</div>'
-            + (editable ? '<span class="wpv-tap">Tap a screen to edit it</span>' : '');
+            + (hint ? '<span class="wpv-tap">' + hint + '</span>' : '');
     }
 
     /**

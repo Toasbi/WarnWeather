@@ -335,8 +335,8 @@ test('Separate hours off and straight back on gives every feature its own hours 
 });
 
 test('More options stays folded for colours the light theme set and alert colours the page filled in', async () => {
-  // Pick Light (the theme conversion rewrites the time colour and the rain bars), save,
-  // save once more (the page writes the alerts' automatic colours back), reopen.
+  // Pick Light (the theme conversion rewrites the time colour, behind the Time card's More
+  // options), save, save once more (the page writes the alerts' automatic colours back), reopen.
   const p = bootGeneratedPage({ provider: 'dwd' }, 'basalt');
   p.clickTab('watchface');
   p.openSelect('theme');
@@ -347,10 +347,6 @@ test('More options stays folded for colours the light theme set and alert colour
   const r = bootGeneratedPage(twice, 'basalt');
   r.clickTab('watchface');
   assert.ok(r.scroll.innerHTML.indexOf('data-more="watchface:time/0#more" aria-expanded="false"') !== -1, 'Time');
-  r.clickTab('graphs');
-  r.tapAction('openGraph', 1);
-  assert.ok(/data-more="dlg:graph\/\d+#more" aria-expanded="false"/.test(r.modal.innerHTML), 'the graph\'s Rain bars');
-  r.doneDialog();
   r.clickTab('alerts');
   r.openEditSheet('alertGust');
   assert.ok(/data-more="dlg:alertGust\/\d+#more" aria-expanded="false"/.test(r.modal.innerHTML), 'the gust alert');
@@ -358,4 +354,15 @@ test('More options stays folded for colours the light theme set and alert colour
   const own = bootGeneratedPage(Object.assign({}, twice, { colorTime: '#FF0000' }), 'basalt');
   own.clickTab('watchface');
   assert.ok(own.scroll.innerHTML.indexOf('data-more="watchface:time/0#more" aria-expanded="true"') !== -1);
+});
+
+test('the graph dialog folds no row behind More options: its display settings went to the screens, so '
+  + 'every row it keeps shows', () => {
+  // The owner, 12 Dec: "the graph settings can be all extended.. since a lot of settings moved out of
+  // there we can extend for example the rain bar colors again". Bar color and Bars from were the last.
+  const { graphDialog } = require('../../helpers/graph-dialog.js');
+  const folded = graphDialog(schema).items.filter((it) => it.more);
+  assert.deepEqual(folded.map((it) => it.messageKey || it.label || it.type), []);
+  const bars = graphDialog(schema).items.filter((it) => it.messageKey === 'rainBarColor' || it.messageKey === 'rainBarFrom');
+  assert.equal(bars.length, 2, 'Bar color and Bars from are in the dialog');
 });

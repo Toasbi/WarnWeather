@@ -56,6 +56,11 @@ var LINE_STYLES_WHEN = gates.LINE_STYLES_WHEN;
 var EMERY_WHEN = gates.EMERY_WHEN;
 var GRAPH_STYLES_WHEN = gates.GRAPH_STYLES_WHEN;
 var DAILY_SUMMARY_WHEN = gates.DAILY_SUMMARY_WHEN;
+// The hidden item the saved presets ride a Save in (page/settings/saved-presets-page.js), named once.
+var PRESETS_KEY = require('../../settings/domain/private-settings.js').PRESETS_KEY;
+// What a preset holds, over My presets and Discover presets alike.
+var PRESET_INTRO = 'A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out '
+    + 'how the watch behaves and your own settings, such as your location, API keys, and goals.';
 // Every watch without graph styles (all but the Pebble Time 2, and one the page cannot name): its one
 // graph's dialog keeps Day / night shading, which the Pebble Time 2 sets on each screen
 // (docs/adr/0017).
@@ -63,7 +68,7 @@ var NO_GRAPH_STYLES_WHEN = {not: GRAPH_STYLES_WHEN};
 var gateAll = gates.gateAll;
 var alsoWhen = gates.alsoWhen;
 var bothWhen = gates.bothWhen;
-var tabLink = gates.tabLink;
+var sectionLink = gates.sectionLink;
 var linkRow = gates.linkRow;
 // A kind's level group (its Alert levels or Goals: the header, the slider, the warn look
 // and the colours), the group's two voices and the next-day mark options
@@ -78,7 +83,7 @@ var levelRows = levelRowsSchema.levelRows;
 // leaf).
 var alertsSchema = require('../alerts/alerts-schema.js');
 var ON_DEMAND = require('../../status-bars/domain/on-demand.js');
-// The longest name a bar, a screen or a graph keeps (screens.js cleanName).
+// The longest name a bar or a graph keeps (screens.js cleanName).
 var SCREENS = require('../../layout/domain/screens.js');
 var NAME_MAX = SCREENS.NAME_MAX;
 var ALERT_KINDS = alertsSchema.ALERT_KINDS;
@@ -697,8 +702,9 @@ function alertLevelsRow(keyStem) {
 // comes from with the settings), and the high and low's rows (highLowRows). The phone bakes each
 // from the forecast (status-lines.js formatValue).
 // The link to Setup › Data sources: its Weather dialog takes a source for a reading a slot or the
-// graph's bars go without, and its Rain radar row turns the radar back on.
-var DATA_SOURCES_LINK = tabLink('setup', 'Setup › Data sources');
+// graph's bars go without, and its Rain radar row turns the radar back on. It brings the Data
+// sources card into view.
+var DATA_SOURCES_LINK = sectionLink('dataSources', 'Setup › Data sources');
 /**
  * @param {string} code The item's code, e.g. 'humidity'.
  * @param {string} intro What the slot shows (HTML).
@@ -1523,7 +1529,6 @@ function graphDialog() {
         // VALUE stays 'white' for wire compatibility (the watch resolves it to the
         // right polarity color itself — see rain-tier.js); only the label changes.
         options: [['Multicolor', 'multicolor'], ['Solid', 'white']],
-        more: true,
         showWhen: {all: [{key: 'barSource', eq: 'rain'}, COLOR_THEME_WHEN]}
     }, {
         // Bars from [Bottom | Top] (draw-from.js rainBarFrom): while the bars are
@@ -1535,7 +1540,6 @@ function graphDialog() {
         defaultValue: DRAW_FROM.BOTTOM,
         hintByValue: {top: BARS_TOP_HINT},
         options: [['Bottom', DRAW_FROM.BOTTOM], ['Top', DRAW_FROM.TOP]],
-        more: true,
         showWhen: {all: [{key: 'barSource', eq: 'rain'}, LINE_STYLES_WHEN]}
     }];
     // Other: the graph-wide rows that belong to no line and no bars: on every watch but the Pebble
@@ -1667,6 +1671,7 @@ module.exports = {
             // Chips + graphs render as ONE card: two untitled sections sharing
             // a groupCard, each contributing its block (hidden items draw
             // nothing but still hydrate/serialize the tab's blob-only keys).
+            id: 'weatherLocations',
             groupCard: 'weatherMain',
             block: 'weatherLocations',
             items: [{
@@ -1679,6 +1684,7 @@ module.exports = {
                 type: 'hidden', messageKey: 'savedLocation3', defaultValue: ''
             }]
         }, {
+            id: 'weatherGraphs',
             groupCard: 'weatherMain',
             block: 'weatherGraphs',
             items: [{
@@ -1691,9 +1697,12 @@ module.exports = {
         }]
     }, {
         // Watchface — what decides how the face looks: the screens and how the watch switches
-        // them, the theme and what changes at night, the time and the calendar. The page opens
-        // here. The watch stays pinned at the top while the Screens and Screen switching cards
-        // scroll under it; past them it scrolls away with the page (owner, 2026-10-04).
+        // them, the presets, the theme and what changes at night, the time and the calendar. The
+        // page opens here. The watch stays pinned at the top while the Screens, Presets and Screen
+        // switching cards scroll under it; past them it scrolls away with the page (owner,
+        // 2026-10-04). Over the watch, the presets' switcher (section presetSwitcher) scrolls away
+        // with the page, so the pinned watch shows what its arrows did (the owner, 13 Dec: "moving it
+        // above the screens").
         id: 'watchface', label: 'Watchface', icon: 'tab-watchface', openDefault: true, pinBlock: 'watchPreview', pinBare: true,
         pinThrough: 'screenSwitching', sections: [{
             // The warnings' OK, Don't show again and Show (page/notices/warnings-panel.js: the
@@ -1712,6 +1721,7 @@ module.exports = {
             // What is new to try on this watch (feature-tips-panel.js), the tab's first card,
             // above the pinned preview: the card draws only while the phone hands over
             // tips this install has not seen, and until its Got it. Its card is an info note.
+            id: 'featureTips',
             title: 'New in this update',
             block: 'featureTips',
             style: 'info',
@@ -1721,6 +1731,42 @@ module.exports = {
                 messageKey: 'featureTipsAck',
                 defaultValue: false
             }]
+        }, {
+            // The presets' switcher (saved-presets-page.js, block presetSwitcher): the preset's name
+            // between ‹ and ›, as it comes, with no card around it (bare), under the tips and over
+            // the pinned watch, scrolling away with the page (beforePin).
+            id: 'presetSwitcher',
+            block: 'presetSwitcher',
+            bare: true,
+            beforePin: true,
+            items: []
+        }, {
+            // My presets (saved-presets-window.js, block myPresets), from the Presets card: the
+            // user's own presets in a column, the one on first, each with the screens it makes,
+            // Apply, Copy, a pencil and a ×; New preset and Import preset at the top. Its × keeps
+            // what it changed (closeKeeps): the window has no Done, and Apply closes it.
+            sheetOnly: true,
+            sheetId: 'myPresets',
+            id: 'myPresets',
+            title: 'My presets',
+            closeKeeps: true,
+            intro: PRESET_INTRO,
+            block: 'myPresets',
+            items: []
+        }, {
+            // Discover presets (saved-presets-window.js, block discoverPresets), from the Presets
+            // card: presets to try, in sections of their own (From WarnWeather: the app's presets,
+            // settings/domain/app-presets.js), each with the screens it makes, Apply (which tries it
+            // on the page, nothing saved, and closes the window) and Add to My presets. Its × keeps
+            // what it changed, as My presets' does.
+            sheetOnly: true,
+            sheetId: 'discoverPresets',
+            id: 'discoverPresets',
+            title: 'Discover presets',
+            closeKeeps: true,
+            intro: PRESET_INTRO,
+            block: 'discoverPresets',
+            items: []
         }, {
             // The screens (screens-page.js): one row per screen, what it shows, a ✕ on each
             // flick screen and "+ Add screen". The pinned watch above draws them and opens
@@ -1801,6 +1847,40 @@ module.exports = {
                 hint: 'Move the status row below the clock, next to the forecast.',
                 more: true,
                 showWhen: {key: 'layoutPreset', nin: ['fullCal', 'noCal']}
+            }]
+        }, {
+            // The presets (page/settings/saved-presets-page.js), right after the Screens card (on
+            // aplite, after Layout): My presets, with how many there are, and Discover presets, which
+            // open their windows above; New preset, which keeps how the watch looks under a name (its
+            // name field in the row's place). A link to the presets (the 3.7.0 tip's Show me) lands
+            // here. The list rides the hidden presets item on Save (copy on write: '' while
+            // untouched); the phone takes it out of the settings and stores it
+            // (settings/adapter/saved-presets-store.js). On every build and every watch (the owner,
+            // 12 Dec: "lets enable the presets for all").
+            id: 'presets',
+            title: 'Presets',
+            items: [{
+                type: 'sheet',
+                sheetId: 'myPresets',
+                label: 'My presets',
+                navNoteFrom: {resolver: 'presetsCount'}
+            }, {
+                // Where the phone handed over app's presets for this watch: none on aplite
+                // (settings/domain/app-presets.js forWatch).
+                type: 'sheet',
+                sheetId: 'discoverPresets',
+                label: 'Discover presets',
+                showWhen: {when: 'discoverHas'}
+            }, {
+                type: 'block',
+                block: 'presetsNew'
+            }, {
+                type: 'hidden',
+                messageKey: PRESETS_KEY,
+                defaultValue: '',
+                // Absent from the Save until the list is edited, so an untouched list costs the
+                // Save nothing and never overwrites the stored one.
+                sticky: false
             }]
         }, {
             // How the watch switches screens, once there is a screen to flick to.
@@ -2694,11 +2774,12 @@ module.exports = {
                 text: 'The rain radar is off. Turn it on in ' + DATA_SOURCES_LINK + '.',
                 showWhen: {key: 'radarEnabled', eq: false}
             }, {
-                // On, but no screen shows the rain radar: its look has nothing to show yet.
+                // On, but no screen shows the rain radar: its look has nothing to show yet. The
+                // link brings the Screens card into view, where a screen is picked to add it to.
                 type: 'staticText',
                 style: 'info',
                 text: 'No screen shows the rain radar. Add it to a screen on the '
-                    + tabLink('watchface', 'Watchface tab') + '.',
+                    + sectionLink('screens', 'Watchface tab') + '.',
                 showWhen: {all: [{key: 'radarEnabled', ne: false}, {key: 'radarMode', ne: 'graph'}]}
             }, {
                 // The rain radar's Off, kept apart from its source (2.6): off, the phone fetches
@@ -2813,10 +2894,11 @@ module.exports = {
                 // is permanently absent, so a scale for it would be inert.
                 showWhen: {all: [{env: 'hr'}, {key: 'healthMode', eq: 'all'}]}
             }, {
+                // Its link brings the Screens card into view, as the radar pane's note's does.
                 type: 'staticText',
                 style: 'info',
                 text: 'The heart-rate line is part of the health graph. Add the Health graph to a screen on the '
-                    + tabLink('watchface', 'Watchface tab') + '.',
+                    + sectionLink('screens', 'Watchface tab') + '.',
                 showWhen: {all: [{env: 'hr'}, {key: 'healthMode', ne: 'all'}]}
             }]
         }])
@@ -3073,6 +3155,7 @@ module.exports = {
                 hint: ICONS_TEXT
             }]
         }, {
+            id: 'advanced',
             title: 'Advanced', collapsible: true, items: [{
                 type: 'select',
                 messageKey: 'configTheme',
@@ -3098,9 +3181,10 @@ module.exports = {
                 messageKey: 'reset',
                 label: 'Reset watchface',
                 defaultValue: false,
-                hint: 'When you save, this erases all settings and cached data and re-runs first-time setup. Your API keys are kept. This cannot be undone.'
+                hint: 'When you save, this erases all settings and cached data and re-runs first-time setup. It keeps your API keys and saved presets. This can\'t be undone.'
             }]
         }, {
+            id: 'connectionStats',
             title: 'Connection stats', collapsible: true, block: 'devStats', items: [{
                 type: 'toggle',
                 messageKey: 'devStatsClear',

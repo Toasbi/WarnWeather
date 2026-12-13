@@ -28,7 +28,6 @@ const SPAGE = require('../../../../src/pkjs/page/layout/screens-page.js');
 const M = require('../../../../src/pkjs/layout/domain/screens.js');
 const VC = require('../../../../src/pkjs/layout/domain/view-cycle.js');
 const PW = require('../../../../src/pkjs/page/layout/preview-watch.js');
-const spanHours = require('../../../../src/pkjs/weather/domain/forecast-span-hours.js');
 const GS = require('../../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
 const platform = require('../../../../src/pkjs/config-ui/lib/platform.js');
 const { openSetup } = require('../../../helpers/wizard-dom.js');
@@ -42,11 +41,15 @@ const PConf = global.PConf;
  */
 const defaultLayout = (ctx) => SCREENS.layoutOf(M.screensOf(ctx.S, ctx.ENV)[0]);
 /**
- * The screens' names, as the Screens step calls them.
+ * What each screen is: the Default, the screen setup offers that it is (wizard-screens.js
+ * templateOf: its id), or '' for one of the user's own. The step calls each by its place.
  * @param {Object} ctx The wizard's ctx.
  * @returns {string[]}
  */
-const screenNames = (ctx) => M.screensOf(ctx.S, ctx.ENV).map((l, i) => SCREENS.nameOf(l, i, ctx.S));
+const screenKinds = (ctx) => M.screensOf(ctx.S, ctx.ENV).map((l, i) => {
+  const t = i > 0 ? SCREENS.templateOf(l) : null;
+  return i === 0 ? 'Default' : t ? t.id : '';
+});
 // The Forecast length a screen draws (docs/adr/0016): its own, else the one its graph stores.
 const lengthOn = (ctx, i) => GS.screenLength(ctx.S, i || 0);
 /**
@@ -454,23 +457,23 @@ test('the Screens step on a new install: the Default alone, Try a flick off, Hea
   // The big screen is the watch's own Default, drawn as the Watchface tab draws it.
   const pic = PW.screenSvg(VC.screensCycle(ctx.S, ctx.ENV)[0], 0, ctx.S, ctx.ENV, {}, 0, new Date(), 'wz0-');
   assert.equal(dom.find('[data-wiz-screen]').getAttribute('aria-label'), 'Default: ' + pic.label);
-  assert.deepEqual(screenNames(ctx), ['Default']);
+  assert.deepEqual(screenKinds(ctx), ['Default']);
 });
 
 test('+ puts a screen in where it goes and shows it big; ✕ takes it out again', () => {
   const { ctx, dom } = openSetup();
   walkToTitle(dom, 'Flick to switch screens');
   addScreen(dom, 'radar');
-  assert.deepEqual(screenNames(ctx), ['Default', 'Rain radar']);
-  assert.equal(dom.find('[data-wiz-flick-label]').textContent, 'Rain radar', 'shown big');
+  assert.deepEqual(screenKinds(ctx), ['Default', 'radar']);
+  assert.equal(dom.find('[data-wiz-flick-label]').textContent, 'Flick 1', 'shown big, called by its place');
   assert.doesNotMatch(dom.body.innerHTML, /data-wiz-flick disabled/, 'a screen to flick to');
   assert.equal(ctx.S.radarMode, 'graph', 'the modes follow the screens');
   // Health goes in before the Rain radar screen, whatever the order of the taps.
   addScreen(dom, 'health');
-  assert.deepEqual(screenNames(ctx), ['Default', 'Health', 'Rain radar']);
-  assert.deepEqual([ctx.S.viewName1, ctx.S.viewName2], ['Health', 'Rain radar'],
-    'each named as it goes in (3.0: the names move with the screens)');
-  assert.equal(dom.find('[data-wiz-flick-label]').textContent, 'Health');
+  assert.deepEqual(screenKinds(ctx), ['Default', 'health', 'radar']);
+  assert.equal(dom.find('[data-wiz-flick-label]').textContent, 'Flick 1', 'the Health screen shown big, in its place');
+  assert.match(dom.find('[data-wiz-screen]').getAttribute('aria-label'), /^Flick 1: .*Health/);
+  assert.match(dom.body.innerHTML, /aria-label="Remove the Flick 2 screen"/, 'the Rain radar screen, Flick 2 now');
   assert.equal(ctx.S.healthMode, 'all');
   assert.equal(dom.findAll('[data-wiz-scr-add]').length, 0, 'three screens: nothing more to add');
   assert.deepEqual(dom.findAll('[data-wiz-scr-rm]').map((b) => b.getAttribute('data-wiz-scr-rm')), ['1', '2']);
@@ -479,12 +482,12 @@ test('+ puts a screen in where it goes and shows it big; ✕ takes it out again'
   assert.deepEqual(M.screensOf(ctx.S, ctx.ENV).slice(1), [SCREENS.listOf(SCREENS.byId('health'), '2'),
     SCREENS.listOf(SCREENS.byId('radar'), '2')]);
   removeScreen(dom, 1);
-  assert.deepEqual(screenNames(ctx), ['Default', 'Rain radar']);
+  assert.deepEqual(screenKinds(ctx), ['Default', 'radar']);
   assert.equal(ctx.S.healthMode, 'off', 'no screen shows health');
   assert.deepEqual(dom.findAll('[data-wiz-scr-add]').map((b) => b.getAttribute('data-wiz-scr-add')), ['health'],
     'its + is back');
   removeScreen(dom, 1);
-  assert.deepEqual(screenNames(ctx), ['Default']);
+  assert.deepEqual(screenKinds(ctx), ['Default']);
   assert.equal(ctx.S.radarMode, 'countdown', 'the rain alert on the Watch bar still fetches the radar');
   assert.equal(ctx.S.viewCount, '1');
 });
@@ -501,7 +504,6 @@ test('the screens setup offers show the Layout\'s calendar; a layout picked late
   dom.nav('back');
   dom.pick('layoutPreset', 'fullCal');
   assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[1], SCREENS.listOf(SCREENS.byId('health'), '3'), 'the full calendar now');
-  assert.equal(ctx.S.viewName1, 'Health', 'still named');
   dom.pick('layoutPreset', 'compactCal');
   assert.deepEqual(M.screensOf(ctx.S, ctx.ENV)[1], SCREENS.listOf(SCREENS.byId('health'), '2'));
   // A screen of the user's own is left as it is.
@@ -524,8 +526,7 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
     'offered by the screen it adds');
   const styles = ctx.S.graphStyles;
   addScreen(dom, 'forecast2');
-  assert.deepEqual(screenNames(ctx), ['Default', '5-day forecast']);
-  assert.equal(ctx.S.viewName1, '5-day forecast');
+  assert.deepEqual(screenKinds(ctx), ['Default', 'forecast2']);
   assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.dailyListOf('over', '5'), '120'),
     'Daily summary over the graph, the Forecast bar at the bottom: Add a screen\'s 5-day card\'s rows');
   assert.deepEqual(GDISPLAY.ofScreen(ctx.S, 1), GDISPLAY.ofScreen(ctx.S, 0), 'the Default\'s display (docs/adr/0017)');
@@ -536,7 +537,7 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   assert.deepEqual([ctx.S.viewDailyDays1, ctx.S.viewDailyBold1], ['5', false]);
   // Health goes in after it.
   addScreen(dom, 'health');
-  assert.deepEqual(screenNames(ctx), ['Default', '5-day forecast', 'Health']);
+  assert.deepEqual(screenKinds(ctx), ['Default', 'forecast2', 'health']);
   // Back on the forecast step: a look shows on both (one graph); a days length on the Default turns
   // the second to 24 hours, on the Default's calendar.
   const lookOf = (id) => FORECAST.looks(ctx.S, ctx.ENV, PConf.engine.themedDefaults(ctx.schema, ctx.S, ctx.ENV), null)
@@ -547,13 +548,13 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   assert.equal(ctx.S.viewStyle1, '1', 'the second draws it too');
   assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['24', '120']);
   dom.pick('forecastHours', '120');
-  assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1), ctx.S.viewName1], ['120', '24', '24 h forecast']);
+  assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['120', '24']);
   assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.listOf('fc', '2'), '24'),
     'the 24-hour forecast on the Default\'s calendar, the compact one');
   dom.pick('forecastHours', '72');
   assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['72', '24'], 'beside 3 days too');
   dom.pick('forecastHours', '24');
-  assert.deepEqual([lengthOn(ctx, 1), ctx.S.viewName1], ['120', '5-day forecast'], 'and back');
+  assert.equal(lengthOn(ctx, 1), '120', 'and back');
   assert.equal(PRESETS.placeOf(M.screensOf(ctx.S, ctx.ENV)[1]), 'over');
   // A layout picked after leaves Daily summary's screen as it is: it has no calendar.
   dom.goto('layout');
@@ -568,7 +569,7 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   // Taken out again: nothing else goes with it.
   dom.goto('screens');
   removeScreen(dom, 1);
-  assert.deepEqual(screenNames(ctx), ['Default', 'Health']);
+  assert.deepEqual(screenKinds(ctx), ['Default', 'health']);
   assert.equal(GS.count(ctx.S), 1, 'one graph all along');
   assert.equal(lengthOn(ctx), '120');
 });
@@ -580,7 +581,7 @@ test('on emery a Default of your own gets the second forecast at the other lengt
     walkToTitle(dom, 'Flick to switch screens');
     assert.equal(dom.find('[data-wiz-scr-add="forecast2"]').getAttribute('aria-label'), 'Add the ' + name + ' screen', span);
     addScreen(dom, 'forecast2');
-    assert.deepEqual(screenNames(ctx), ['Default', name], span);
+    assert.deepEqual(screenKinds(ctx), ['Default', 'forecast2'], span);
     assert.deepEqual([lengthOn(ctx, 0), ctx.S.forecastHours], [span, span], span + ': the Default as it was');
     assert.equal(lengthOn(ctx, 1), other, span);
     removeScreen(dom, 1);
@@ -658,7 +659,8 @@ test('setup\'s 5 days with Daily summary, as the owner asked: saved as Add a scr
   assert.equal(dom.find('[data-wiz-scr-add="forecast2"]').getAttribute('aria-label'), 'Add the 24 h forecast screen');
   addScreen(dom, 'forecast2');
   dom.walkToSummary();
-  assert.deepEqual(['Forecast', 'Layout', 'Screens'].map(dom.summaryRow), ['Clean, 5 days', 'Daily summary', 'Default, 24 h forecast']);
+  assert.deepEqual(['Forecast', 'Layout', 'Screens'].map(dom.summaryRow), ['Clean, 5 days', 'Daily summary', 'Default, Flick 1'],
+    'each screen by its place');
   dom.nav('save');
   assert.equal(calls.save, 1);
   const lists = M.screensOf(ctx.S, ctx.ENV);
@@ -724,11 +726,11 @@ test('Try a flick steps through the screens and back to Default', () => {
     assert.equal(dom.findAll('[data-wiz-scr-add]').length, 0, 'Health and Rain radar are its flick screens');
     dom.flick();
     mock.timers.tick(160);
-    assert.equal(label(), 'Health');
-    assert.match(dom.find('[data-wiz-screen]').getAttribute('aria-label'), /^Health: /);
+    assert.equal(label(), 'Flick 1', 'the Health screen, by its place');
+    assert.match(dom.find('[data-wiz-screen]').getAttribute('aria-label'), /^Flick 1: .*Health/);
     dom.flick();
     mock.timers.tick(160);
-    assert.equal(label(), 'Rain radar');
+    assert.equal(label(), 'Flick 2', 'the Rain radar screen');
     dom.flick();
     mock.timers.tick(160);
     assert.equal(label(), 'Default', 'back to the Default');
@@ -754,7 +756,7 @@ test('taking out the Rain radar screen setup added with the radar off turns the 
   addScreen(dom, 'radar');
   assert.equal(ctx.S.radarEnabled, true);
   removeScreen(dom, 1);
-  assert.deepEqual(screenNames(ctx), ['Default']);
+  assert.deepEqual(screenKinds(ctx), ['Default']);
   assert.equal(ctx.S.radarEnabled, false, 'as it was');
   assert.equal(ctx.S.radarSource, 'off', 'Setup\'s Rain radar picker reads Off');
   assert.equal(ctx.S.radarProvider, 'dwd', 'the source kept');
@@ -774,25 +776,26 @@ test('with the rain radar off, a Rain radar screen is drawn as the watch draws i
     M.compileKeys(M.screensOf(base.S, base.ENV)[0], 0), M.compileKeys(SCREENS.listOf(SCREENS.byId('radar'), ''), 1));
   const { ctx, dom } = openSetup({ saved });
   walkToTitle(dom, 'Flick to switch screens');
-  assert.deepEqual(screenNames(ctx), ['Default', 'Rain radar']);
+  assert.deepEqual(screenKinds(ctx), ['Default', 'radar']);
   const drawn = SP.screenPicture(ctx.S, 1, ctx.ENV, ctx.USERDATA, 'x').label;
   assert.equal(drawn, 'Watch bar, Clock, Radar bar, Forecast', 'the radar graph folds to the forecast');
-  assert.ok(dom.body.innerHTML.indexOf('aria-label="Rain radar: ' + drawn + '"') >= 0, 'the small screen is that picture');
+  assert.ok(dom.body.innerHTML.indexOf('aria-label="Flick 1: ' + drawn + '"') >= 0, 'the small screen is that picture');
   assert.equal(ctx.S.radarEnabled, false, 'drawing it turns nothing on');
 });
 
-test('a screen of the user\'s own keeps its place\'s name, and only what fits is offered', () => {
+test('a screen of the user\'s own is called by its place, as every screen, and only what fits is offered', () => {
   const own = { layoutPreset: 'custom', customLayoutSeeded: true, viewCount: '2', viewTop0: 'cal', viewTopSize0: '2',
     viewBody0: 'forecast', viewUpper0: 'weather', viewLower0: 'off', viewTop1: 'none', viewBody1: 'forecast',
     viewUpper1: 'weather', viewLower1: 'off', viewClockOff1: false, viewStripOff1: false };
   const { ctx, dom } = openSetup({ saved: own });
   walkToTitle(dom, 'Flick to switch screens');
-  assert.deepEqual(screenNames(ctx), ['Default', 'Flick 1']);
+  assert.deepEqual(screenKinds(ctx), ['Default', '']);
   assert.match(dom.body.innerHTML, /aria-label="Remove the Flick 1 screen"/);
   assert.deepEqual(dom.findAll('[data-wiz-scr-add]').map((b) => b.getAttribute('data-wiz-scr-add')), ['health', 'radar'],
     'room for one more: either');
   addScreen(dom, 'radar');
-  assert.deepEqual(screenNames(ctx), ['Default', 'Flick 1', 'Rain radar']);
+  assert.deepEqual(screenKinds(ctx), ['Default', '', 'radar']);
+  assert.match(dom.body.innerHTML, /aria-label="Remove the Flick 2 screen"/, 'the Rain radar screen by its place');
   assert.equal(dom.findAll('[data-wiz-scr-add]').length, 0);
 });
 

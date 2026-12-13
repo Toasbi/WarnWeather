@@ -38,6 +38,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // The page's history entries, one per layer open: the phone's Back closes the city search.
     var backSteps = (typeof require !== 'undefined')
         ? require('../../../config-ui/lib/back-steps.js') : PConf.backSteps;
+    // The page's shared parts (config-ui/lib/ui.js): the tab's styles go on the page through it.
+    var kit = (typeof require !== 'undefined')
+        ? require('../../../config-ui/lib/ui.js') : PConf.ui;
 
     // Module state: the engine re-renders blocks wholesale, so everything
     // async or cross-render lives here.
@@ -1374,12 +1377,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     if (PConf.hooks && PConf.hooks.onReady) {
         PConf.hooks.onReady(function (engineCtx) {
             ctx = engineCtx;
-            if (typeof document !== 'undefined' && !document.getElementById('wx-style')) {
-                var style = document.createElement('style');
-                style.id = 'wx-style';
-                style.textContent = css.WX_CSS + css.OVERLAY_CSS;
-                document.head.appendChild(style);
-            }
+            kit.style('wx-style', css.WX_CSS + css.OVERLAY_CSS);
         });
     }
 

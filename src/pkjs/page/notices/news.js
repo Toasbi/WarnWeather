@@ -304,9 +304,7 @@
                 +   ' margin: 0 6px 6px 0; }'
                 + '.news-choice.on { border-color: #FA4A35; box-shadow: 0 0 0 1px #FA4A35; }'
                 + '.news-vote-status { color: var(--muted); font-size: 12px; min-height: 14px; }';
-            var style = document.createElement('style');
-            style.appendChild(document.createTextNode(css));
-            document.head.appendChild(style);
+            kit.style('news-style', css);
         };
         var sendNewsVote = function (btn) {
             // Re-tapping the already-selected option is a no-op: it would burn a

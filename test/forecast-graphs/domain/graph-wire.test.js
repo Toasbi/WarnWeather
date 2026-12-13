@@ -299,10 +299,57 @@ test('the full-height night hatch and boundary default to DarkGray in both polar
 
 test('the seeded default sends the metric pair on bytes 6..7', () => {
   const bytes = graphWire.buildLineStyleBytes(
-    { secondaryLine: 'uv', thirdLine: 'off', secondaryLineFill: true, theme: 'dark' }, emery);
-  const uv = lineStyle.nightAreaColorsFor('uv', null);
-  assert.equal(bytes[6], rainTier.rgbToGColor8(uv.base));
-  assert.equal(bytes[7], rainTier.rgbToGColor8(uv.hatch));
+    { secondaryLine: 'wind', thirdLine: 'off', secondaryLineFill: true, theme: 'dark' }, emery);
+  const wind = lineStyle.nightAreaColorsFor('wind', null);
+  assert.equal(bytes[6], rainTier.rgbToGColor8(wind.base));
+  assert.equal(bytes[7], rainTier.rgbToGColor8(wind.hatch), 'its base is the fill\'s colour (the next test)');
+});
+
+// The filled area's night hatch, decided on the phone once (line-style.js nightAreaHatch,
+// docs/adr/0003-graph-colour-model.md §7). The watch draws [7] over the night base [6] inside the
+// fill at night with no test of its own (forecast_layer.c night_under), and the settings page's
+// pictures draw the same. Only over a base in the fill's own colour does a hatch show the night
+// there; elsewhere [7] is the base's own colour, whose dots draw nothing
+// (test/c/chart_raster_test.c).
+test('byte [7] hatches the filled area at night only over a night base in the fill\'s colour', () => {
+  /**
+   * The filled area's night hatch on the wire.
+   * @param {string} theme The theme.
+   * @param {string} metric The Main metric, filled.
+   * @param {Object} [more] Settings over the built-ins.
+   * @param {Object} [watch] The watch, emery unless given.
+   * @returns {?number} Byte [7], or null where it is byte [6]'s colour: no hatch.
+   */
+  const areaHatch = (theme, metric, more, watch) => {
+    const bytes = graphWire.buildLineStyleBytes(Object.assign({ theme, secondaryLine: metric,
+      thirdLine: 'off', secondaryLineFill: true }, more), watch || emery);
+    return bytes[7] === bytes[6] ? null : bytes[7];
+  };
+  const g8 = rainTier.rgbToGColor8;
+  // The dark theme: the pair's own hatch.
+  assert.equal(areaHatch('dark', 'wind'), g8(COLORS.GColorLimerick), 'wind: Army green over Army green, so Limerick');
+  assert.equal(areaHatch('dark', 'gust'), g8(COLORS.GColorLightGray), 'gust: Dark gray over Dark gray, so Light gray');
+  assert.equal(areaHatch('dark', 'pressure'), g8(COLORS.GColorOrange), 'pressure: Windsor tan over Windsor tan, so Orange');
+  assert.equal(areaHatch('dark', 'precip_prob'), null, 'Chance of rain: Oxford blue under a Duke blue fill, none');
+  assert.equal(areaHatch('dark', 'cloud'), null, 'cloud: Oxford blue under a Liberty fill, none');
+  assert.equal(areaHatch('dark', 'wind', { gcWindFillDark: '#AA00AA' }), g8(COLORS.GColorShockingPink),
+    'a picked fill with its night left to follow it: the hatch a level lighter');
+  assert.equal(areaHatch('dark', 'wind', { gcWindNightDark: '#0000AA' }), null, 'a night picked apart from the fill: none');
+  assert.equal(areaHatch('dark', 'wind', { gcNightHatchDark: '#FF0000' }), g8(COLORS.GColorLimerick),
+    'a picked night hatch leaves the pair\'s');
+  // The light theme: the night hatch's colour, Dark gray unless picked, as the watch drew it
+  // before the base covered the night hatch (the owner, 12 Dec).
+  ['cloud', 'uv', 'gust', 'pressure'].forEach((metric) => {
+    assert.equal(areaHatch('light', metric), g8(COLORS.GColorDarkGray), metric + ': Dark gray');
+  });
+  assert.equal(areaHatch('light', 'cloud', {}, { platform: 'basalt' }), g8(COLORS.GColorDarkGray),
+    'on every colour watch');
+  assert.equal(areaHatch('light', 'cloud', { gcNightHatchLight: '#FF0000' }), g8(COLORS.GColorRed),
+    'a picked night hatch carries into the fill');
+  assert.equal(areaHatch('light', 'wind', { gcWindFillLight: '#AA00AA' }), g8(COLORS.GColorDarkGray),
+    'a picked fill with its night left to follow it: Dark gray');
+  assert.equal(areaHatch('light', 'wind'), null, 'wind: Rajah under a Yellow fill, none');
+  assert.equal(areaHatch('light', 'precip_prob'), null, 'Chance of rain: Cyan under an Electric blue fill, none');
 });
 
 // --- The user's picks --------------------------------------------------------
@@ -408,7 +455,7 @@ test('the night picks reach bytes 4..7', () => {
   assert.equal(bytes[4], rainTier.rgbToGColor8(0x00AA00));
   assert.equal(bytes[5], rainTier.rgbToGColor8(0xFFFF00));
   assert.equal(bytes[6], rainTier.rgbToGColor8(derived.base));
-  assert.equal(bytes[7], rainTier.rgbToGColor8(derived.hatch));
+  assert.equal(bytes[7], rainTier.rgbToGColor8(derived.base), 'apart from the fill: no area hatch');
 });
 
 // Telemetry's "did the user pick this?" must stay clear while the tint sits on its built-in,
@@ -480,12 +527,13 @@ test('a night tint deliberately picked EQUAL to its fill is a real pick, not a h
 
 // resolveGraphColors is TOTAL over secondaryLine: 'off', absent, and an unknown id all
 // have to answer something. They land on the metric-less arm of nightAreaColorsFor — the
-// precip pair for the polarity in hand, verbatim — rather than running the lighten
-// recipe over the theme foreground. Nothing renders it (forecast_layer.c gates the
-// underlay on a present, filled second line), but the bytes have to be stable, so they are
-// pinned here. bw/bw-light follow their polarity like any other theme: the watch discards
-// all four night bytes in B&W, so the only requirement is that they stay deterministic.
-test('an off, absent or unknown secondary metric packs the metric-less night pair', () => {
+// precip pair's base for the polarity in hand, verbatim, with no area hatch over it (no
+// fill is in its colour) — rather than running the lighten recipe over the theme
+// foreground. Nothing renders it (forecast_layer.c gates the underlay on a present, filled
+// second line), but the bytes have to be stable, so they are pinned here. bw/bw-light
+// follow their polarity like any other theme: the watch discards all four night bytes in
+// B&W, so the only requirement is that they stay deterministic.
+test('an off, absent or unknown secondary metric packs the metric-less night base', () => {
   ['off', undefined, 'foo'].forEach((secondaryLine) => {
     ['dark', 'light', 'bw', 'bw-light'].forEach((theme) => {
       const pair = lineStyle.nightAreaColorsFor('nope', null, theme);
@@ -493,7 +541,7 @@ test('an off, absent or unknown secondary metric packs the metric-less night pai
         { secondaryLine, thirdLine: 'off', secondaryLineFill: true, theme }, emery);
       const where = `${secondaryLine} / ${theme}`;
       assert.equal(bytes[6], rainTier.rgbToGColor8(pair.base), `${where} base`);
-      assert.equal(bytes[7], rainTier.rgbToGColor8(pair.hatch), `${where} hatch`);
+      assert.equal(bytes[7], rainTier.rgbToGColor8(pair.base), `${where} no area hatch`);
     });
   });
 });
@@ -516,8 +564,8 @@ test('a Light night-fill pick paints on the light polarity too', () => {
 
 // The three LINE bytes are painted on every render mode, so a B&W render must resolve
 // them through the B&W arms. The four NIGHT bytes are not: every night colour reaches
-// the render through theme_pick(colour_arm, bw_arm) and the underlay through
-// has_underlay = !theme_is_bw() (forecast_layer.c), so a bw theme discards all of them
+// the render through theme_pick(colour_arm, bw_arm) and the underlay only on a colour
+// theme (forecast_layer.c night_under, !theme_is_bw()), so a bw theme discards all of them
 // and paints theme_fg() over LightGray from its own constants. They are therefore left
 // unpinned here — deliberately, since pinning them was bytes of ceremony no watch
 // ever read — and simply carry the polarity's picks.
@@ -547,8 +595,12 @@ test('a B&W theme takes the B&W line arms; its night tail is discarded, not spec
 // --- Draw from: Top in bit 5 of each line's style byte (LINE_BIT) ---------------
 // Bytes [9], [10], [11], [13] carry their line's flag (persist.h LINE_STYLE_FROM_TOP,
 // 0x20). Every other byte is untouched, and with every key on Bottom (or absent, or
-// junk) the fourteen bytes are the ones the build before Draw from sent: pinned per
-// platform below, captured from that build.
+// junk) the fourteen bytes are the ones pinned per platform below: what the build before
+// Draw from sent, but for the shipped look's colours, today's built-ins (Chance of rain's
+// Cyan line over a Duke blue fill on the dark theme, Oxford blue at night, where that build
+// sent Picton blue, Cobalt blue and Duke blue), and for [7], the filled area's night hatch,
+// which the phone decides now: the night base's own colour where the area has none
+// (line-style.js nightAreaHatch).
 const DRAW_FROM_PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
 const DRAW_FROM_KEYS = ['precipLineFrom', 'cloudLineFrom', 'windLineFrom', 'uvLineFrom', 'rainBarFrom', 'radarBarFrom'];
 const STYLE_BYTE_OF = { secondaryLine: 9, thirdLine: 10, fourthLine: 11, fifthLine: 13 };
@@ -558,11 +610,11 @@ const PRE_DRAW_FROM = {
     settings: { secondaryLine: 'precip_prob', thirdLine: 'uv', fourthLine: 'off', fifthLine: 'off',
       secondaryLineFill: true, theme: 'dark', rainBarColor: 'multicolor' },
     bytes: {
-      aplite: [255, 234, 255, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2],
-      basalt: [219, 198, 243, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2],
-      diorite: [255, 234, 255, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2],
-      emery: [219, 198, 243, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2],
-      flint: [255, 234, 255, 1, 213, 213, 194, 195, 255, 4, 1, 2, 255, 2]
+      aplite: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
+      basalt: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
+      diorite: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
+      emery: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
+      flint: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2]
     }
   },
   amounts: {
@@ -571,10 +623,10 @@ const PRE_DRAW_FROM = {
       secondaryLineFill: true, theme: 'light', rainBarColor: 'white' },
     bytes: {
       aplite: [255, 234, 255, 1, 213, 213, 212, 232, 255, 12, 1, 2, 255, 4],
-      basalt: [248, 252, 192, 1, 213, 213, 249, 254, 214, 12, 1, 2, 226, 4],
-      diorite: [192, 234, 192, 1, 213, 213, 249, 254, 192, 12, 1, 2, 192, 4],
-      emery: [248, 252, 192, 1, 213, 213, 249, 254, 214, 12, 1, 2, 226, 4],
-      flint: [192, 234, 192, 1, 213, 213, 249, 254, 192, 12, 1, 2, 192, 4]
+      basalt: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4],
+      diorite: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4],
+      emery: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4],
+      flint: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4]
     }
   }
 };

@@ -1,18 +1,18 @@
 // src/pkjs/page/layout/screens-page.js — ES5, WebView (+ Node for tests). The Watchface tab's
-// screens: the Screens card (one row per screen by its name, ending on the red arrow that opens
-// its editor, dragged by its ≡ or moved with the arrow keys, the top one the Default; a ✕ with
-// Undo on each other; "+ Add screen"), Add a screen (Blank, then a group of cards for each graph,
-// each group a row that scrolls sideways: screen-presets.js; a card's screen big, under it for a
-// screen that picks its forecast graph a roll of your graphs and the templates, the one in its
-// middle on the picture), the screen editor (a full-screen view under a dialog's
-// header: the screen's name, which its pencil renames with an OK button, its picture with
-// Change layout under it (Add a screen's cards for this screen, whose pick takes its place, its
-// name kept), and its rows top to bottom, each by its name, dragged by its ≡ or moved with the
-// arrow keys, the calendar's rows and a graph's size as a dropdown that opens its picker, a
-// status bar's Edit opening the bar's dialog over the editor, the forecast graph's Edit its
-// sheet (its High and low, grid lines and night shading over its screen's picture, and Edit graph,
-// its graph's dialog; on a watch with one graph its graph's dialog), Daily summary's Edit its own
-// (its days, Weather icons and Weekdays over its screen's picture); then the Add chips,
+// screens: the Screens card (one row per screen, called by its place: Default, Flick 1, Flick 2,
+// screens.js nameOf; ending on the red arrow that opens its editor, dragged by its ≡ or moved with
+// the arrow keys, the top one the Default; a ✕ with Undo on each other; "+ Add screen"), Add a
+// screen (Blank, then a group of cards for each graph, each group a row that scrolls sideways:
+// screen-presets.js; a card's screen big, under it for a screen that picks its forecast graph a
+// roll of your graphs and the templates, the one in its middle on the picture), the screen editor
+// (a full-screen view under a dialog's header: the screen's place, its picture with Change layout
+// under it (Add a screen's cards for this screen, whose pick takes its place), and its rows top to
+// bottom, each by its name, dragged by its ≡ or moved with the arrow keys, the calendar's rows
+// and a graph's size as a dropdown that opens its picker, a status bar's Edit opening the bar's
+// dialog over the editor, the forecast graph's Edit its sheet (its High and low, grid lines and
+// night shading over its screen's picture, and Edit graph, its graph's dialog; on a watch with one
+// graph its graph's dialog), Daily summary's Edit its own (its days, Weather icons and Weekdays
+// over its screen's picture); then the Add chips,
 // one per thing the screen can take: each of your status bars, New status bar, and with
 // several graphs each graph, or, once the screen has its forecast graph, Switch graph's chip
 // per other graph, which puts that one in its place; and Delete screen under the card), the
@@ -79,17 +79,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // dropdowns, its chips and Delete screen, the icons.
     var kit = (typeof require !== 'undefined') ? require('../../config-ui/lib/ui.js') : PConf.ui;
 
-    // The places' names, the Default first (a screen's own name: screens.js nameOf).
-    var NAMES = M.NAMES;
     // The per-view keys a screen owns (custom-layout-schema.js customViewItems): a moved, deleted
     // or restored screen takes all of them along, its graph style (viewStyle), its Forecast length
     // (viewLength), its graph display (viewHighLow, viewGridLines, viewGridValues, viewShading:
     // view-cycle.js GRAPH_DISPLAY), Daily summary's place, days, Weather icons, Weekdays, Bold
     // values and Stack high and low (viewDaily, viewDailyDays, viewDailyIcons, viewDailyWeekdays,
-    // viewDailyBold, viewDailyStack) and name too.
+    // viewDailyBold, viewDailyStack) too.
     var VIEW_STEMS = ['Top', 'Body', 'Upper', 'Lower', 'Order', 'TopSize', 'BodySize', 'Align', 'ClockOff', 'StripOff',
         'Style', 'Length', 'HighLow', 'GridLines', 'GridValues', 'Shading', 'Daily', 'DailyDays', 'DailyIcons',
-        'DailyWeekdays', 'DailyBold', 'DailyStack', 'Name'];
+        'DailyWeekdays', 'DailyBold', 'DailyStack'];
     var TOO_TALL = 'Too tall for the watch. Remove a row or make a graph smaller.';
     var NOTHING_YET = 'Nothing on this screen yet, so the watch skips it.';
     var RADAR_OFF = 'The rain radar is off.';
@@ -163,7 +161,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // Change layout (the owner's pick, 2026-11-10): its title, what its cards say first, and its
     // last button.
     var CHANGE_LAYOUT = 'Change layout';
-    var RELAYOUT_FINE = 'The screen keeps its name and its place.';
+    var RELAYOUT_FINE = 'The screen keeps its place.';
     var USE_LAYOUT = 'Use this layout';
     // A screen's Forecast length (Pebble Time 2, docs/adr/0016: the owner's, 2026-12-07, "set the
     // forecast length of the graph in the screen edit screen"): the forecast graph's row has it as a
@@ -224,6 +222,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         S.radarMode = m.radarMode;
         S.healthMode = m.healthMode;
     }
+    /**
+     * @returns {string[]} The settings applyModes may write: ensureCustom's (the layout, its seed
+     *   flag, the screen count and each screen's own keys, view-cycle.js specToKeys) and the modes.
+     */
+    function modeKeys() {
+        var out = ['layoutPreset', 'customLayoutSeeded', 'viewCount', 'radarMode', 'healthMode'];
+        for (var i = 0; i < M.MAX_SCREENS; i++) {
+            VIEW_STEMS.forEach(function (stem) { out.push('view' + stem + i); });
+        }
+        return out;
+    }
+    var MODE_KEYS = modeKeys();
 
     /**
      * Give a bar that has just come onto a screen its default slots (status-line-catalog.js
@@ -415,7 +425,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function deleteWithUndo(S, i, env) {
         ensureCustom(S, env);
-        var snap = snapshot(S), name = M.nameOf(S, i);
+        var snap = snapshot(S), name = M.nameOf(i);
         if (!deleteScreen(S, i, env)) { return false; }
         showToast(name + ' deleted.', snap);
         return true;
@@ -423,9 +433,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Put a new screen in at a slot: the screens from that slot on move down one, keys and
-     * all, and the new one starts at the default position with its place's name (a list has
-     * neither, compileKeys leaves viewAlign as stored, and a slot a deleted screen left can
-     * still hold its). Mutates S.
+     * all, and the new one starts at the default position (a list has none, compileKeys leaves
+     * viewAlign as stored, and a slot a deleted screen left can still hold its). Mutates S.
      * @param {Object} S Settings.
      * @param {number} at View slot (1 or 2).
      * @param {Array<Object>} list The screen.
@@ -438,7 +447,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             if (n >= M.MAX_SCREENS || at < 1 || at > n) { return false; }
             for (var j = n; j > at; j--) { copyView(S, j - 1, j); }
             S['viewAlign' + at] = 'clock';
-            S['viewName' + at] = '';
             S.viewCount = String(n + 1);
             putScreen(S, at, list);
             return true;
@@ -474,11 +482,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Move a screen to another place (the Screens card's drag and arrow keys): the screens in
-     * between shift a place, keys and all, their names and graphs too. The top screen is the
-     * Default, which always shows the clock (the watch keeps it): a screen moved there without
-     * one gets it, and one with no room for it, its forecast graph at its full size
-     * (fitsFullGraph), stays where it was. The Default has no
-     * viewClockOff, so the screen that leaves the top shows the clock it had. Mutates S.
+     * between shift a place, keys and all, their graphs too. The top screen is the Default, which
+     * always shows the clock (the watch keeps it): a screen moved there without one gets it, and
+     * one with no room for it, its forecast graph at its full size (fitsFullGraph), stays where it
+     * was. The Default has no viewClockOff, so the screen that leaves the top shows the clock it
+     * had. Mutates S.
      * @param {Object} S Settings.
      * @param {number} from The screen's place.
      * @param {number} to Its new place.
@@ -495,7 +503,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             var top = lists[order[0]], clock = M.idxOf(top, 'clock') < 0;
             if (clock) {
                 top = M.add(top, 'clock');
-                if (!fitsFullGraph(top, 0, env)) { why = M.nameOf(S, order[0]) + NO_ROOM_FOR_CLOCK; return false; }
+                if (!fitsFullGraph(top, 0, env)) { why = M.nameOf(order[0]) + NO_ROOM_FOR_CLOCK; return false; }
             }
             var keys = order.map(function (o) { return viewKeys(S, o); });
             keys.forEach(function (k, slot) {
@@ -506,34 +514,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             return true;
         });
         return why;
-    }
-
-    /**
-     * Name a screen (the editor's title): '' for its place's name. Mutates S.
-     * @param {Object} S Settings.
-     * @param {number} i View slot.
-     * @param {*} text The name typed.
-     * @returns {void}
-     */
-    function renameScreen(S, i, text) {
-        var name = M.cleanName(text);
-        S['viewName' + i] = name === NAMES[i] ? '' : name;
-    }
-
-    /**
-     * A screen's name that no other screen has: the name, else the name with the first free
-     * number ("Classic 2"), so a screen added twice is told apart.
-     * @param {Object} S Settings (the screen in slot n already).
-     * @param {?Object} env Platform env.
-     * @param {string} name The name it would have.
-     * @param {number} n Its slot.
-     * @returns {string}
-     */
-    function freeName(S, env, name, n) {
-        var taken = M.screensOf(S, env).map(function (l, i) { return i === n ? '' : M.nameOf(S, i); });
-        if (taken.indexOf(name) === -1) { return name; }
-        for (var k = 2; taken.indexOf(name + ' ' + k) !== -1; k++) { /* the first free number */ }
-        return name + ' ' + k;
     }
 
     // ── Add a screen ────────────────────────────────────────────────────────
@@ -575,37 +555,16 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The name a screen Add a screen adds takes (freeName tells it apart): Blank none (its place's),
-     * a kind's own screen name where it has one (screen-presets.js KINDS screen: "5-day forecast",
-     * "Radar + forecast"), a layout's screen (KINDS layouts: its card is named after its calendar)
-     * its template's or your graph's own name (Forecast for a graph still on its default name), the
-     * others their kind's.
-     * @param {Object} N Settings as stored.
-     * @param {?Object} env Platform env.
-     * @param {Object} kind A screen-presets.js KINDS entry.
-     * @param {string} look The template its forecast graph draws, '' for none.
-     * @param {number} k The graph its forecast graph draws (-1 for none).
-     * @returns {string}
-     */
-    function screenName(N, env, kind, look, k) {
-        if (!kind.graph) { return ''; }
-        if (kind.screen) { return kind.screen; }
-        if (!kind.layouts) { return kind.name; }
-        if (look) { return PRESETS.template(look, env).label; }
-        return (k >= 0 && GS.parse(N).names[k]) || kind.name;
-    }
-
-    /**
      * One screen Add a screen can add: a kind on a calendar and, for a screen with a forecast
      * graph, the graph it draws (graphOfValue) at its Forecast length, as the screen it adds after
-     * the others, or, for Change layout (the owner's pick, 2026-11-10), in screen `into`'s place,
-     * keeping its name. A template's graph is a template graph at the length picked
-     * (graph-styles-page.js templateGraph: never one of the six, so no screen waits for a free
-     * graph; the screen it replaces lets its own go), which is the screen's length too; one of
-     * yours is at the length picked, 24 hours without (a graph newly put on a screen: screens.js
-     * NEW_LENGTH). A card with a graph of its own (screen-presets.js CARD GRAPHS) brings its
-     * template at its length, whatever graph and length are asked, with its own changes and its
-     * display values (screen-presets.js cardGraph). `W` is the settings with it added, which its
+     * the others, or, for Change layout (the owner's pick, 2026-11-10), in screen `into`'s place. A
+     * template's graph is a template graph at the length picked (graph-styles-page.js
+     * templateGraph: never one of the six, so no screen waits for a free graph; the screen it
+     * replaces lets its own go), which is the screen's length too; one of yours is at the length
+     * picked, 24 hours without (a graph newly put on a screen: screens.js NEW_LENGTH). A card with
+     * a graph of its own (screen-presets.js CARD GRAPHS) brings its template at its length,
+     * whatever graph and length are asked, with its own changes and its display values
+     * (screen-presets.js cardGraph). `W` is the settings with it added, which its
      * picture draws (the radar on where the screen shows it, as adding it turns it on; what the
      * card sets for every screen, as adding it sets it: screen-presets.js setsOf, a Rain radar
      * card's bars from the top; the modes the screens need with it: applyModes, so its picture
@@ -620,7 +579,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      *   (or one its template does not offer: screen-presets.js spanOptions), 24 hours for yours.
      * @param {number} [into] The screen it takes the place of (Change layout); after the others
      *   without.
-     * @returns {{id: string, kind: Object, name: string, look: string, cal: string, span: string,
+     * @returns {{id: string, kind: Object, look: string, cal: string, span: string,
      *   list: Array<Object>, graph: ?{k: number, values: Object}, k: number, W: Object, n: number}}
      *   k: the graph its forecast graph draws (-1 for none); span: its Forecast length ('' for no
      *   forecast graph)
@@ -651,9 +610,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         putScreen(W, n, list);
         applyModes(W, env);
         W['viewAlign' + n] = 'clock';
-        var name = n < lists.length ? N['viewName' + n] || '' : screenName(N, env, kind, look, k);
-        W['viewName' + n] = name;
-        return { id: kind.id, kind: kind, name: name, look: look, cal: cal,
+        return { id: kind.id, kind: kind, look: look, cal: cal,
             span: at >= 0 ? list[at].len : '', list: list, graph: graph, k: k, W: W, n: n };
     }
 
@@ -711,9 +668,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * graph v where it has a forecast graph, a template's graph stored first (graph-styles.js
      * TEMPLATE GRAPHS), the rain radar turned on where the screen shows it, what the card sets for
      * every screen set once it is in (screen-presets.js setsOf: a Rain radar card's bars from the
-     * top), the screen named after its graph or its kind (screenName, freeName). With `into`
-     * (Change layout, the owner's pick, 2026-11-10) it takes that screen's place instead, its name
-     * and place kept, and a template's graph only it drew goes (editScreens). Mutates S.
+     * top). With `into` (Change layout, the owner's pick, 2026-11-10) it takes that screen's place
+     * instead, and a template's graph only it drew goes (editScreens). Mutates S.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {string} id A kind's id.
@@ -758,7 +714,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             return -1;
         }
         Object.assign(S, PRESETS.setsOf(kind));
-        S['viewName' + c.n] = c.name ? freeName(S, env, c.name, c.n) : '';
         return c.n;
     }
 
@@ -866,7 +821,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Where a bar shows, by the screens' names: "On Default and Steps", "On no screen" (under
+     * Where a bar shows, by the screens' names: "On Default and Flick 1", "On no screen" (under
      * its picture in its dialog).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
@@ -875,7 +830,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {string}
      */
     function barWhere(S, env, bar, cycle) {
-        return GSP.onScreens(barPlaces(S, env, bar, cycle).map(function (i) { return M.nameOf(S, i); }));
+        return GSP.onScreens(barPlaces(S, env, bar, cycle).map(function (i) { return M.nameOf(i); }));
     }
 
     // ── New status bar and Delete status bar (Pebble Time 2) ────────────────
@@ -964,7 +919,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var st = S || {}, cycle = hasScreens(env) ? VC.screensCycle(st, env) : null;
         var h = ['top'].concat(M.yourBars(st, env)).map(function (bar) {
             var name = M.barName(st, bar), places = cycle ? barPlaces(st, env, bar, cycle) : null;
-            var where = !places ? '' : places.length ? places.map(function (i) { return M.nameOf(st, i); }).join(', ')
+            var where = !places ? '' : places.length ? places.map(function (i) { return M.nameOf(i); }).join(', ')
                 : 'No screen';
             var sheet = M.barSheet(bar), alerts = barAlerts(st, env, bar);
             return '<div class="ui-row bl-bar"><button type="button" class="bl-open" data-edit-sheet="' + sheet + '">'
@@ -1039,8 +994,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.scr-grip{flex:none;width:42px;display:flex;align-items:center;justify-content:center;margin:0;padding:0 0 0 4px;'
         + 'border:none;background:none;color:var(--faint);cursor:grab;touch-action:none;-webkit-appearance:none;appearance:none}'
         + '.scr-grip:focus-visible{outline:2px solid var(--link);outline-offset:-6px;border-radius:12px}'
-        + '.scr-pill{display:inline-block;margin-left:8px;padding:2px 7px;border-radius:999px;background:var(--ctl);'
-        + 'color:var(--muted);font:700 10.5px/1.3 Inter,system-ui,sans-serif;vertical-align:1px}'
         // The Your status bars card: a row is one button (its dialog), a bar's name line and its
         // alerts over its picture, and the red arrow in a column of its own, in the middle of the
         // whole row as on a nav row.
@@ -1200,11 +1153,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {void}
      */
     function ensureStyle() {
-        if (typeof document === 'undefined' || !document.getElementById || document.getElementById('scr-style')) { return; }
-        var el = document.createElement('style');
-        el.id = 'scr-style';
-        el.textContent = CSS + LEGEND.CSS;
-        document.head.appendChild(el);
+        kit.style('scr-style', CSS + LEGEND.CSS);
     }
 
     // ── The Screens card ────────────────────────────────────────────────────
@@ -1222,10 +1171,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The Screens card's rows, in the page's shared parts (kit): one per screen, its name (the
-     * top one's "Default" pill when it has a name of its own) over what it shows and the red
-     * arrow of a row that opens a screen of its own (the editor); with two screens or more a ≡
-     * that drags it (the arrow keys move it too) and the line that says so; a ✕ on each flick
+     * The Screens card's rows, in the page's shared parts (kit): one per screen, its place's name
+     * (screens.js nameOf) over what it shows and the red arrow of a row that opens a screen of its
+     * own (the editor); with two screens or more a ≡ that drags it (the arrow keys move it too)
+     * and the line that says so; a ✕ on each flick
      * screen; Add screen while there are fewer than three; why a move snapped back; the Undo
      * after a delete. The card draws it in its rows' place, above Bold values (schema.js), so it
      * comes in a .blockrow of its own, the padding its list's rows reach over (shell.html .ui-list),
@@ -1239,13 +1188,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ensureStyle();
         var s = S || {}, lists = M.screensOf(s, env), many = lists.length > 1;
         var rows = lists.map(function (list, i) {
-            var name = esc(M.nameOf(s, i));
-            var pill = i === 0 && M.nameOf(s, 0) !== NAMES[0] ? '<span class="scr-pill">' + NAMES[0] + '</span>' : '';
+            var name = esc(M.nameOf(i));
             return '<div class="ui-row scr-row" data-scr-row="' + i + '">'
                 + (many ? '<button type="button" class="scr-grip" data-scr-grip="' + i + '" aria-label="Move ' + name
                     + ' (arrow keys)" aria-describedby="scrHint">' + kit.icon('grip') + '</button>' : '')
                 + '<button type="button" class="scr-main' + (many ? ' g' : '') + '" data-action="openScreen" data-action-arg="' + i
-                + '"><span class="scr-mid"><span class="ui-n">' + name + pill + '</span><span class="ui-d">'
+                + '"><span class="scr-mid"><span class="ui-n">' + name + '</span><span class="ui-d">'
                 + esc(contents(list, s)) + '</span></span>' + kit.navArrow() + '</button>'
                 + (i > 0 ? '<button type="button" class="scr-x" data-action="deleteScreen" data-action-arg="' + i
                     + '" aria-label="Delete ' + name + '">' + kit.icon('x') + '</button>' : '<span class="scr-xpad" aria-hidden="true"></span>')
@@ -1348,8 +1296,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     // The overlay's state: what it shows ('edit' a screen, or 'add': Add a screen), the slot,
     // the row whose picker is open and which one ('len' its Forecast length, else its Rows or
-    // Size), the snap-back message, the drag in progress,
-    // the name's input while the title is being renamed; Add a screen's pick while it shows one (a
+    // Size), the snap-back message, the drag in progress; Add a screen's pick while it shows one (a
     // new one for each card picked: its kind, calendar, graph and length, addPick, and how far the
     // cards were scrolled down then, backToCards), the graph last picked while it is open (a
     // layout picked after another keeps it: backToCards), whether its cards and the picked
@@ -1361,7 +1308,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // graph has to roll to the middle, the frame asked for).
     // into: the screen Change layout replaces while Add a screen's cards show for it, -1 while they
     // add one.
-    var ED = { overlay: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null, nameEl: null,
+    var ED = { overlay: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null,
         pick: null, graph: null, drawn: false, drawing: null, frame: null, items: null, roll: { timer: null, settle: null }, into: -1 };
 
     /**
@@ -1563,7 +1510,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         S[DAILY_ED.wd] = dailyOn(b, 'wd');
         S[DAILY_ED.bold] = dailyOn(b, 'bold');
         S[DAILY_ED.stack] = dailyStackShown(b);
-        UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, overlay: true });
+        UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(ED.i), onClose: renderEditor, overlay: true });
     }
 
     /**
@@ -1749,7 +1696,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var St = S || {}, cycle = VC.screensCycle(St, env), list = M.screensOf(St, env, cycle)[ED.i] || [];
         ensureStyle();
         return '<div class="ds-pin"><span class="se-pic-card" role="img" aria-label="'
-            + esc(M.nameOf(St, ED.i) + ': ' + contents(list, St)) + '">'
+            + esc(M.nameOf(ED.i) + ': ' + contents(list, St)) + '">'
             + screenPicture(St, ED.i, env, userData, tag + ED.i + '-', cycle).svg + '</span>'
             + (fitsWatch(list, ED.i, env) ? '' : kit.note(TOO_TALL)) + '</div>';
     }
@@ -1781,7 +1728,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!UI.ctx || !UI.ctx.openDialog) { return; }
         var shown = GSP.blockDisplay(S, b);
         Object.keys(GRAPH_ED).forEach(function (key) { S[GRAPH_ED[key]] = shown[key]; });
-        UI.ctx.openDialog(GRAPH_SHEET, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, overlay: true });
+        UI.ctx.openDialog(GRAPH_SHEET, { kicker: M.nameOf(ED.i), onClose: renderEditor, overlay: true });
     }
 
     /**
@@ -2138,36 +2085,41 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The days of a screen's forecast graph, as Daily summary's Days names them: '3' or '5' for a
-     * graph of 3 or 5 days (its shown length: lengthNow), else null (24 hours, or no forecast graph).
+     * graph of 3 or 5 days (its shown length: lengthNow; forecast-span-hours.js daysOfLength), else
+     * null (24 hours, or no forecast graph).
      * @param {Object} S Settings.
      * @param {Array<Object>} list The screen.
      * @returns {?string}
      */
     function graphDays(S, list) {
         var fc = list[M.idxOf(list, 'fc')];
-        var len = fc ? lengthNow(S, fc) : '';
-        return len === '72' ? '3' : len === '120' ? '5' : null;
+        return (fc && spanHours.daysOfLength(lengthNow(S, fc))) || null;
     }
 
     /**
-     * Each screen's Daily summary Bold values, stored at the page's first visit (onLoad): a screen
-     * that has none takes the Bold values switch as it is stored (view-cycle.js dailyBoldOf, as the
-     * phone reads it until then), so a summary that was bold stays bold, and from then on the
-     * switch no longer moves it: a summary's Bold values is its own, in its editor (the owner, 7
-     * Dec). A known Pebble Time 2 only (env.graphStyles), the one watch that draws Daily summary.
-     * @param {{env: ?Object, get: function(string): *, set: function(string, *)}} ctx The load
-     *   hook's context.
+     * Each screen's Daily summary Bold values, stored at the page's first visit (a heal,
+     * DAILY_BOLD_KEYS): a screen that has none takes the Bold values switch as it is stored
+     * (view-cycle.js dailyBoldOf, as the phone reads it until then), so a summary that was bold stays
+     * bold, and from then on the switch no longer moves it: a summary's Bold values is its own, in
+     * its editor (the owner, 7 Dec). A known Pebble Time 2 only (env.graphStyles), the one watch
+     * that draws Daily summary.
+     * @param {Object} S Settings (changed in place).
+     * @param {?Object} env Platform env.
      * @returns {void}
      */
-    function keepDailyBold(ctx) {
-        if (!(ctx.env && ctx.env.graphStyles)) { return; }
-        var S = {};
-        S[VC.BOLD_VALUES_KEY] = ctx.get(VC.BOLD_VALUES_KEY);
-        for (var i = 0; i < NAMES.length; i++) {
-            var key = VC.DAILY_KEYS.bold + i;
-            if (typeof ctx.get(key) !== 'boolean') { ctx.set(key, VC.dailyBoldOf(S, i)); }
-        }
+    function keepDailyBold(S, env) {
+        if (!(env && env.graphStyles)) { return; }
+        DAILY_BOLD_KEYS.forEach(function (key, i) {
+            if (typeof S[key] !== 'boolean') { S[key] = VC.dailyBoldOf(S, i); }
+        });
     }
+    /** @returns {string[]} The settings keepDailyBold may write: each screen's Daily summary Bold values. */
+    function dailyBoldKeys() {
+        var out = [];
+        for (var i = 0; i < M.MAX_SCREENS; i++) { out.push(VC.DAILY_KEYS.bold + i); }
+        return out;
+    }
+    var DAILY_BOLD_KEYS = dailyBoldKeys();
 
     /**
      * What the editor's Add groups offer screen i (the owner's ask, 2026-11-09: a chip for each
@@ -2247,7 +2199,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // two rows or more can move (as the Screens card says it), the Add groups, and Delete
         // screen under the card, as a dialog's Delete (kit.deleteButton).
         var movable = list.filter(moves).length;
-        return '<div class="se-pic"><span class="se-pic-card" role="img" aria-label="' + esc(M.nameOf(S, i) + ': ' + contents(list, S))
+        return '<div class="se-pic"><span class="se-pic-card" role="img" aria-label="' + esc(M.nameOf(i) + ': ' + contents(list, S))
             + '">' + pic + '</span></div>'
             // Change layout (the owner's pick, 2026-11-10): Add a screen's cards for this screen.
             + '<div class="se-relayout">' + kit.chip(CHANGE_LAYOUT, { 'data-se': 'relayout', 'aria-haspopup': 'dialog' },
@@ -2683,69 +2635,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * The overlay's header, a dialog's (kit.header): ‹ back to the page (the edits stay: the
      * page's Save and Revert decide), the kicker over the title, and Done. The title is the
-     * screen's name with the pencil that renames it, or "Add a screen" (no pencil, no Done).
-     * While the name is renamed (ED.nameEl) the header is its field with OK and a repaint
-     * leaves it alone, so typing goes on.
-     * @param {Object} S Settings.
-     * @param {boolean} [renaming] Draw the name field (startRename).
+     * screen's place (screens.js nameOf), or "Add a screen" (no Done).
      * @returns {void}
      */
-    function renderHeader(S, renaming) {
-        if (ED.nameEl) { return; }
+    function renderHeader() {
         var add = ED.mode === 'add', kind = add && ED.pick ? PRESETS.byId(ED.pick.id) : null;
         // Change layout: Add a screen's cards for screen ED.i, ‹ back to its editor.
         var into = add && ED.into >= 0, what = into ? CHANGE_LAYOUT : 'Add a screen';
-        var name = kind ? PRESETS.cardName(kind, ED.pick.cal) : add ? what : M.nameOf(S, ED.i);
+        var name = kind ? PRESETS.cardName(kind, ED.pick.cal) : add ? what : M.nameOf(ED.i);
         ED.overlay.querySelector('[data-se-head]').innerHTML = kit.header({
-            titleId: 'seTitle', title: name, kicker: kind ? what : into ? M.nameOf(S, ED.i) : 'Screens',
+            titleId: 'seTitle', title: name, kicker: kind ? what : into ? M.nameOf(ED.i) : 'Screens',
             way: { glyph: '&#8249;', label: 'Back', at: { 'data-se': kind ? 'addback' : into ? 'relayoutback' : 'close' } },
-            pen: add ? null : { 'data-se': 'rename' },
-            done: add ? null : { 'data-se': 'close' },
-            rename: renaming ? { at: { 'data-se-name': true }, okAt: { 'data-se': 'renameok' }, label: 'Screen name',
-                maxlength: M.NAME_MAX, placeholder: NAMES[ED.i] || '', value: name } : null
+            done: add ? null : { 'data-se': 'close' }
         });
-    }
-
-    /**
-     * Rename the screen: the title becomes its name field, focused and selected, with OK in
-     * Done's place (as every rename on the page). OK, Enter or leaving it stores the name,
-     * Escape keeps the old one (endRename).
-     * @param {Object} S Settings.
-     * @returns {void}
-     */
-    function startRename(S) {
-        renderHeader(S, true);
-        var input = ED.nameEl = ED.overlay.querySelector('[data-se-name]');
-        input.addEventListener('keydown', function (e) {
-            if (e.key === 'Enter') { e.preventDefault(); endRename(input.value); }
-            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); endRename(null); }
-        });
-        input.addEventListener('blur', function (e) {
-            var to = e.relatedTarget;
-            if (to && to.getAttribute && to.getAttribute('data-se') === 'renameok') { return; }
-            endRename(input.value);
-        });
-        input.focus();
-        input.select();
-        backSteps.sync();
-    }
-
-    /**
-     * End the rename: the name typed stored (renameScreen), or with null nothing changed; the
-     * focus back on the pencil.
-     * @param {?string} text The name typed, or null to cancel.
-     * @returns {void}
-     */
-    function endRename(text) {
-        if (!ED.nameEl || !ED.overlay || !UI.ctx) { return; }
-        ED.nameEl = null;
-        if (text !== null) {
-            renameScreen(UI.ctx.S, ED.i, text);
-            UI.ctx.render();
-        }
-        renderEditor();
-        var b = ED.overlay.querySelector('[data-se="rename"]');
-        if (b) { b.focus(); }
     }
 
     /**
@@ -2755,7 +2657,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function renderEditor() {
         if (!ED.overlay || !UI.ctx) { return; }
         var ctx = UI.ctx, body = ED.overlay.querySelector('[data-se-body]');
-        renderHeader(ctx.S);
+        renderHeader();
         if (ED.mode === 'add') {
             renderAdd(ctx.S, ctx.ENV, ctx.USERDATA);
         } else {
@@ -2809,7 +2711,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ED.overlay = null;
         ED.drawn = false;
         ED.drag = null;
-        ED.nameEl = null;
         document.removeEventListener('keydown', onKeydown);
         if (UI.ctx && changed) { UI.ctx.render(); }
         backSteps.sync();
@@ -2817,24 +2718,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * How many layers the editor has open, for the phone's Back (back-steps.js): the overlay, then
-     * Change layout's cards over the screen's editor, a screen picked in Add a screen, the name
-     * being typed.
+     * Change layout's cards over the screen's editor, a screen picked in Add a screen.
      * @returns {number}
      */
     function editorLayers() {
         if (!ED.overlay) { return 0; }
         var add = ED.mode === 'add';
-        return 1 + (add && ED.into >= 0 ? 1 : 0) + (add && ED.pick ? 1 : 0) + (ED.nameEl ? 1 : 0);
+        return 1 + (add && ED.into >= 0 ? 1 : 0) + (add && ED.pick ? 1 : 0);
     }
 
     /**
-     * Close the editor's top layer, as its ‹ does (the phone's Back, Escape): the name being typed
-     * (kept, as leaving the field keeps it), a picked screen back to Add a screen's cards, Change
-     * layout's cards back to the screen's editor, else the editor.
+     * Close the editor's top layer, as its ‹ does (the phone's Back, Escape): a picked screen back
+     * to Add a screen's cards, Change layout's cards back to the screen's editor, else the editor.
      * @returns {void}
      */
     function editorBack() {
-        if (ED.nameEl) { endRename(ED.nameEl.value); return; }
         if (ED.mode === 'add' && ED.pick) { backToCards(); return; }
         if (ED.mode === 'add' && ED.into >= 0) { relayoutBack(); return; }
         closeEditor();
@@ -2856,14 +2754,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The editor's keys (not under a dialog, nor while the name is renamed): Escape closes its top
-     * layer (editorBack); ArrowUp / ArrowDown on a focused ≡ move its row a place (editorMove), the
-     * ≡ keeping the focus.
+     * The editor's keys (not under a dialog): Escape closes its top layer (editorBack); ArrowUp /
+     * ArrowDown on a focused ≡ move its row a place (editorMove), the ≡ keeping the focus.
      * @param {KeyboardEvent} e The key.
      * @returns {void}
      */
     function onKeydown(e) {
-        if (ED.nameEl || !UI.ctx) { return; }
+        if (!UI.ctx) { return; }
         var modal = document.getElementById('modal');
         if (modal && modal.open) { return; }
         if (e.key === 'Escape') { editorBack(); return; }
@@ -2940,7 +2837,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var made = makeBar(S, env);
         if (!made) { return; }
         commit(M.add(list, M.KIND_OF_BAR[made]));
-        openBar(made, true, M.nameOf(S, ED.i), renderEditor);
+        openBar(made, true, M.nameOf(ED.i), renderEditor);
     }
 
     /**
@@ -2958,6 +2855,34 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
+     * The graph Change layout's roll starts on for a screen (startRelayout): the one its forecast
+     * graph draws, with its Forecast length (graphValueOf); null for a screen without one.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {Array<Object>} list The screen.
+     * @returns {?{v: string, span: string}}
+     */
+    function relayoutGraph(S, env, list) {
+        var at = M.idxOf(list, 'fc');
+        return at >= 0 ? graphValueOf(GSP.asStored(S), env, list[at]) : null;
+    }
+
+    /**
+     * What a card of Add a screen picks (its tap, onClick's 'pick'): the kind on the card's
+     * calendar, and where the kind takes its graph from the roll (screen-presets.js rolls) the one
+     * the roll starts on: `graph`, the one picked last or the screen's own on Change layout
+     * (relayoutGraph), else your first; none where the kind brings its own.
+     * @param {Object} kind A kind (screen-presets.js KINDS).
+     * @param {?string} cal The card's calendar ('' or none for none).
+     * @param {?{v: string, span: string}} graph The roll's graph so far (ED.graph), null for none.
+     * @returns {{id: string, cal: string, v: string, span: string}} addChosen's id, cal, v and span.
+     */
+    function pickOf(kind, cal, graph) {
+        var g = PRESETS.rolls(kind) ? graph || { v: '1', span: '' } : null;
+        return { id: kind.id, cal: cal || '', v: g ? g.v : '', span: g ? g.span : '' };
+    }
+
+    /**
      * Change layout (the owner's pick, 2026-11-10: a screen takes a layout and a graph the way a
      * new one does): Add a screen's cards for the screen being edited, the roll starting on the
      * graph it draws; the screen picked takes its place (addNow).
@@ -2967,11 +2892,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {void}
      */
     function startRelayout(S, env, list) {
-        var at = M.idxOf(list, 'fc');
         ED.mode = 'add';
         ED.into = ED.i;
         ED.pick = null;
-        ED.graph = at >= 0 ? graphValueOf(GSP.asStored(S), env, list[at]) : null;
+        ED.graph = relayoutGraph(S, env, list);
         ED.drawn = false;
         ED.frame = null;
         ED.items = null;
@@ -3013,7 +2937,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The editor's taps: close, rename, Add a screen's pick, remove, an Add chip (addTap), a
+     * The editor's taps: close, Add a screen's pick, remove, an Add chip (addTap), a
      * row's dropdown (its picker), a bar's Edit (its dialog), turn the radar on, delete the
      * screen. A tap a drag ends in is no tap.
      * @param {MouseEvent} e The click.
@@ -3026,8 +2950,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var act = t.getAttribute('data-se'), j = Number(t.getAttribute('data-j'));
         var list = M.screensOf(S, env)[ED.i] || [];
         if (act === 'close') { closeEditor(); return; }
-        if (act === 'rename') { startRename(S); return; }
-        if (act === 'renameok') { if (ED.nameEl) { endRename(ED.nameEl.value); } return; }
         // Add a screen's card: Blank goes in at once; another shows its screen big, on its card's
         // calendar (Rain radar's from none, Health's from its card's), with the graph picked last
         // while it is open, else your first (the roll's first: graph-styles.js exists), or its own
@@ -3036,10 +2958,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             var kind = PRESETS.byId(t.getAttribute('data-id'));
             if (!kind) { return; }
             if (!kind.graph) { addNow(kind.id, '', '', ''); return; }
-            var g = PRESETS.rolls(kind) ? ED.graph || { v: '1', span: '' } : null;
             var body = ED.overlay.querySelector('[data-se-body]');
-            ED.pick = { id: kind.id, cal: t.getAttribute('data-cal') || '', v: g ? g.v : '', span: g ? g.span : '',
-                cardsAt: body.scrollTop || 0 };
+            ED.pick = pickOf(kind, t.getAttribute('data-cal'), ED.graph);
+            ED.pick.cardsAt = body.scrollTop || 0;
             body.scrollTop = 0;
             renderEditor();
             return;
@@ -3070,7 +2991,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (act === 'editgraph') {
             if (!list[j] || list[j].k !== 'fc') { return; }
             if (env && env.graphStyles) { openGraphSheet(S, list[j]); return; }
-            GSP.openGraph(S, 0, false, { kicker: M.nameOf(S, ED.i), onClose: renderEditor, length: lengthNow(S, list[j]) });
+            GSP.openGraph(S, 0, false, { kicker: M.nameOf(ED.i), onClose: renderEditor, length: lengthNow(S, list[j]) });
             return;
         }
         // Daily summary's Edit: its editor over the editor, which repaints as it closes.
@@ -3081,7 +3002,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // A status bar's Edit: the bar's dialog over the editor, which repaints as it closes.
         if (act === 'editbar') {
             var bar = M.barOfBlock(list[j]);
-            if (bar) { openBar(bar, false, M.nameOf(S, ED.i), renderEditor); }
+            if (bar) { openBar(bar, false, M.nameOf(ED.i), renderEditor); }
             return;
         }
         // A row's Rows or Size, or the forecast graph's Forecast length: its picker opens over the
@@ -3240,7 +3161,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ED.sizeRow = -1;
         ED.sizeKey = '';
         ED.toast.v = null;
-        ED.nameEl = null;
         ED.pick = null;
         ED.graph = null;
         ED.drawn = false;
@@ -3337,7 +3257,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             PConf.blocks.register('dailyPicture', dailyDialogPicture);
             PConf.blocks.register('screenGraphPicture', graphDialogPicture);
         }
-        if (PConf.hooks && PConf.hooks.onLoad) { PConf.hooks.onLoad(keepDailyBold); }
+        if (PConf.hooks && PConf.hooks.onHeal) { PConf.hooks.onHeal(DAILY_BOLD_KEYS, keepDailyBold); }
         if (PConf.hooks && PConf.hooks.onReady) {
             PConf.hooks.onReady(function (ctx) {
                 UI.ctx = ctx;
@@ -3351,11 +3271,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 }
             });
         }
-        if (PConf.hooks && PConf.hooks.onRevert) {
-            // Revert puts the page back as it opened: the Undo of a deleted screen or status bar
-            // would write the settings from before the delete back over it, and a note on why a
-            // move went back speaks of a move no longer there.
-            PConf.hooks.onRevert(function () {
+        if (PConf.hooks && PConf.hooks.onReplaced) {
+            // Revert (or a preset's Apply) replaces every setting: the Undo of a deleted screen or
+            // status bar would write the settings from before the delete back over it, and a note on
+            // why a move went back speaks of a move no longer there.
+            PConf.hooks.onReplaced(function () {
                 kit.unflash(UI.toast);
                 kit.unflash(BAR_UNDO);
                 kit.unflash(UI.note);
@@ -3446,14 +3366,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     var api = {
         CSS: CSS,
-        NAMES: NAMES,
         APLITE_LAYOUTS: APLITE_LAYOUTS,
         TOO_TALL: TOO_TALL,
-        NOTHING_YET: NOTHING_YET,
         NO_ROOM_FOR_CLOCK: NO_ROOM_FOR_CLOCK,
-        NO_GRAPH_ROOM: NO_GRAPH_ROOM,
         TEMPLATE_NOTE: TEMPLATE_NOTE,
-        LENGTH_CAP: LENGTH_CAP,
         LENGTH_DESC: LENGTH_DESC,
         lengthNow: lengthNow,
         REORDER_HINT: REORDER_HINT,
@@ -3461,6 +3377,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         hasScreens: hasScreens,
         ensureCustom: ensureCustom,
         applyModes: applyModes,
+        MODE_KEYS: MODE_KEYS,
         editScreens: editScreens,
         writeScreen: writeScreen,
         snapshot: snapshot,
@@ -3468,12 +3385,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         deleteScreen: deleteScreen,
         insertScreen: insertScreen,
         moveScreen: moveScreen,
-        renameScreen: renameScreen,
         addChoices: addChoices,
         addPreview: addPreview,
         addChosen: addChosen,
+        pickOf: pickOf,
+        relayoutGraph: relayoutGraph,
         rollItems: rollItems,
-        freeName: freeName,
         contents: contents,
         drawnView: drawnView,
         screenPicture: screenPicture,
@@ -3485,15 +3402,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         radarSourcePicked: radarSourcePicked,
         barRenamed: barRenamed,
         barsCard: barsCard,
-        barDialogPicture: barDialogPicture,
-        dailyDialogPicture: dailyDialogPicture,
         dailyDaysOptions: dailyDaysOptions,
         dailyPicked: dailyPicked,
         keepDailyBold: keepDailyBold,
         DAILY_SHEET: DAILY_SHEET,
-        DAILY_ED: DAILY_ED,
         GRAPH_SHEET: GRAPH_SHEET,
-        GRAPH_ED: GRAPH_ED,
         graphSheetSettings: graphSheetSettings,
         graphPicked: graphPicked,
         DAILY_FOR_CAL: DAILY_FOR_CAL,

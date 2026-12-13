@@ -16,6 +16,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
 const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
+const { splitRings } = require('../../helpers/page-rows.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
 // 24 hours under emery's left axis, its high and low regular, as an upgraded install keeps them
@@ -122,7 +123,7 @@ test('with a sample the preview draws its hours from its first hour, a night ban
 test('a longer sample draws narrower bars, never wider than the 12-point scenario\'s', () => {
   /**
    * The widths of the rain bars a render draws: its rects in the plot that a render with the bars
-   * off lacks.
+   * off lacks, but the rings round them (the dark theme's background: preview-rain.js).
    * @param {Object} S Settings.
    * @param {Object} [sample] The sample.
    * @returns {number[]} Distinct widths.
@@ -130,7 +131,8 @@ test('a longer sample draws narrower bars, never wider than the 12-point scenari
   const barWidths = (S, sample) => {
     const rects = (svg) => svg.match(/<rect [^>]*><\/rect>/g) || [];
     const off = new Set(rects(FC.forecastPreview(Object.assign({}, S, { barSource: 'off' }), EMERY, {}, sample && { sample })));
-    const bars = rects(FC.forecastPreview(Object.assign({}, S, { barSource: 'rain' }), EMERY, {}, sample && { sample }))
+    const bars = splitRings(rects(FC.forecastPreview(Object.assign({}, S, { barSource: 'rain' }), EMERY, {},
+      sample && { sample }))).others
       .filter((r) => !off.has(r) && !/fill="url/.test(r) && Number(/ y="([\d.-]+)"/.exec(r)[1]) < 94);
     return Array.from(new Set(bars.map((r) => Number(/width="([\d.]+)"/.exec(r)[1]))));
   };

@@ -22,12 +22,36 @@ const vm = require('vm');
 const schema = require('../../src/pkjs/page/settings/schema.js');
 const platformLib = require('../../src/pkjs/config-ui/lib/platform.js');
 const { installHistory } = require('../../src/pkjs/config-ui/test/fake-history.js');
+const build = require('../../src/pkjs/config-ui/scripts/build-page.js');
+const configUi = require('../../src/pkjs/config-ui/index.js');
+const { APP_FILES } = require('../../scripts/build-config-page.js');
+
+// Every boot starts from the same page and the same schema, so each is made once per test file:
+// the page as build-page.js builds it, before a boot's settings go in, for each list of app files
+// and each way of building (PCONF_MINIFY); and the schema as the page's injected line writes it
+// (config-ui/index.js inlineScriptShared, as createConfig keeps it for the phone). Each boot fills
+// them in through build-page.js fillPreview, as the dev preview's page is.
+const builtPages = {};
+let schemaText = null;
+
+/**
+ * The page before its settings go in (build-page.js buildPage), built once for each list of app
+ * files and each way of building.
+ * @param {string[]} appFiles The app's page files.
+ * @returns {string} The page.
+ */
+function builtPage(appFiles) {
+  const key = JSON.stringify([appFiles, build.minifies()]);
+  if (!Object.prototype.hasOwnProperty.call(builtPages, key)) { builtPages[key] = build.buildPage({ appFiles }); }
+  return builtPages[key];
+}
 
 // A select trigger as engine.js renderSelectTrigger writes it; the groups the fake below
 // reads and rewrites are 2 (the data-select key), 4 (the aria-label) and 6 (the label).
 const TRIGGER_RE = /(<button type="button" class="sel-wrap" data-select=")([^"]*)(" aria-label=")([^"]*)("[^>]*><span>)([^<]*)(<\/span>)/g;
 const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
   .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+/** @param {string} s Markup. @returns {string} Its text, as the page escaped it (html.js esc). */
 const unescHtml = (s) => String(s).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
   .replace(/&#39;/g, "'").replace(/&amp;/g, '&');
 // A derived (hintFrom) hint as engine.js renderRow writes it; group 2 is its row key,
@@ -56,10 +80,15 @@ const TITLE_RE = /(<span class="ttl" data-title-by=")([^"]*)(">)([^<]*)(<\/span>
  *
  * `focuses` counts focus() calls; `document.querySelector('#save')` answers the Save
  * button's stub, so a test can see the Save dialog hand focus back to it.
+ *
+ * With a layout (bootGeneratedPage's opts.layout), #scroll also answers what a link to a section
+ * asks it (layoutQuery), and has a box and a scroll offset.
  * @param {string} id element id
+ * @param {Object} fields what a test typed into a name field, by its selector
+ * @param {?Object} [layout] where the tab body's parts sit (layoutOf), or none
  * @returns {Object} stub exposing addEventListener/dispatch + an innerHTML counter
  */
-function makeEl(id, fields) {
+function makeEl(id, fields, layout) {
   let raw = '';
   const handlers = {};
   // The current markup match for one trigger, by its data-select key (null once gone).
@@ -141,7 +170,7 @@ function makeEl(id, fields) {
     types() { return Object.keys(handlers); },
     // A name field the page reads back when OK is tapped (a dialog title's): what the test
     // typed into it (typeName), while the markup holds one.
-    querySelector(sel) { return fieldStub(fields, sel, raw, el); },
+    querySelector(sel) { return (layout && layoutQuery(layout, el, raw, sel)) || fieldStub(fields, sel, raw, el); },
     querySelectorAll(sel) {
       if (sel === '.ttl[data-title-by]') {
         const ids = [];
@@ -172,7 +201,88 @@ function makeEl(id, fields) {
     get() { return raw; },
     set(v) { raw = v; el.writes += 1; }
   });
+  if (layout && id === 'scroll') {
+    el.scrollTop = 0;
+    el.getBoundingClientRect = () => ({ top: layout.top, bottom: layout.top + layout.height, height: layout.height,
+      left: 0, right: layout.width, width: layout.width });
+  }
   return el;
+}
+
+/**
+ * A test's layout (opts.layout: {at: {[selector]: [top, height]}}, the tab body's parts by the selector
+ * the page asks for them, in px from the top of the scrolled content) as the fake DOM reads it: #scroll
+ * sits 56 px down a 360 x 600 px screen, and every focus() the layout's cards take is recorded.
+ * @param {Object} given opts.layout.
+ * @returns {{top: number, height: number, width: number, at: Object, focused: ?Object, rings: Object[]}}
+ */
+function layoutOf(given) {
+  return { top: 56, height: 600, width: 360, at: given.at || {}, focused: null, rings: [] };
+}
+
+/**
+ * What a section link asks the tab body (section-links.js revealSection), as a layout places it, while
+ * the markup holds it: the tab's pinned header ('.pin'), whose box holds every card a test places (a
+ * card past a pinThrough tab's .pin-scope is section-links.test.js's), and a section's card
+ * ('[data-sec~="<id>"]', its header button or its title). A box is its place less the scroll offset;
+ * focus() records what took it (layout.focused), the card's classes the rings.
+ * @param {Object} layout layoutOf's.
+ * @param {Object} host The host stub.
+ * @param {string} raw Its markup.
+ * @param {string} sel The selector asked for.
+ * @returns {?Object} The stub, or null for one the layout doesn't answer.
+ */
+function layoutQuery(layout, host, raw, sel) {
+  if (host.id !== 'scroll') { return null; }
+  const box = (key) => {
+    const [top, height] = layout.at[key] || [0, 0];
+    const y = layout.top + top - host.scrollTop;
+    return { top: y, bottom: y + height, height, left: 16, right: layout.width - 16, width: layout.width - 32 };
+  };
+  if (sel === '.pin') {
+    return /<div class="pin(?: [^"]*)?">/.test(raw)
+      ? { getBoundingClientRect: () => box('.pin'), parentNode: { contains: () => true } } : null;
+  }
+  const want = /^\[data-sec~="([^"]+)"\]$/.exec(sel);
+  const re = /<div class="card[^"]*" data-sec="([^"]*)">/g;
+  let m;
+  while (want && (m = re.exec(raw))) {
+    if (unescHtml(m[1]).split(' ').indexOf(want[1]) !== -1) { return cardStub(layout, raw, m, want[1], () => box(sel)); }
+  }
+  return null;
+}
+
+/**
+ * A section's card, found at `m` in the markup: its header button (a folding card's) or its
+ * title, what the markup right after its opening tag holds, each recording focus() as
+ * {sec, part: 'header' | 'title' | 'card', text, tabindex}.
+ * @param {Object} layout layoutOf's.
+ * @param {string} raw The markup.
+ * @param {Array} m The card's opening tag's match.
+ * @param {string} sec The section's id asked for.
+ * @param {function(): Object} box Its box.
+ * @returns {Object} The stub.
+ */
+function cardStub(layout, raw, m, sec, box) {
+  const head = raw.slice(m.index + m[0].length);
+  const folds = /^<button class="cardHdr coll"[^>]*>[\s\S]*?<span class="ttl"[^>]*>([^<]*)<\/span>/.exec(head);
+  const plain = /^<div class="cardHdr">[\s\S]*?<span class="ttl"[^>]*>([^<]*)<\/span>/.exec(head);
+  const part = (name, tagName, text) => {
+    const attrs = {};
+    const attr = (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null);
+    return { tagName, setAttribute(n, v) { attrs[n] = String(v); }, getAttribute: attr,
+      focus() { layout.focused = { sec, part: name, text, tabindex: attr('tabindex') }; } };
+  };
+  const card = Object.assign(part('card', 'DIV', null), {
+    getBoundingClientRect: box,
+    classList: { add(c) { layout.rings.push({ sec, cls: c }); }, remove() {}, contains() { return false; } },
+    querySelector(sel) {
+      if (sel === '.cardHdr.coll') { return folds ? part('header', 'BUTTON', unescHtml(folds[1])) : null; }
+      if (sel === '.cardHdr .ttl') { return plain ? part('title', 'SPAN', unescHtml(plain[1])) : null; }
+      return null;
+    }
+  });
+  return card;
 }
 
 /**
@@ -208,6 +318,7 @@ function makeNode(tag) {
     parentNode: null, children: [], value: '', focuses: 0,
     focus() { node.focuses += 1; },
     select() {},
+    setSelectionRange() {},
     classList: { add() {}, remove() {}, contains() { return false; } },
     setAttribute(n, v) { attrs[n] = String(v); },
     getAttribute(n) { return Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null; },
@@ -227,7 +338,8 @@ function makeNode(tag) {
  * @param {Object} [cfg] stored settings to hydrate from (onboardingDone defaults to true)
  * @param {string} [platformName] Pebble platform for the injected env (default basalt)
  * @param {{userData: (Object|undefined), dialog: (boolean|undefined), history: (boolean|Object|undefined),
- *   env: (Object|undefined), header: (boolean|undefined)}} [opts]
+ *   env: (Object|undefined), header: (boolean|undefined), beforeBoot: (function(Object)|undefined),
+ *   layout: (Object|undefined)}} [opts]
  *   `userData`: what the phone injects (default {}); `env`: what the phone adds to the platform's
  *   env (index.js: `plugins` where the Pebble app reads plugins); `dialog`: give #modal a native <dialog>'s
  *   showModal()/close()/open, so the Save button's confirm dialog can open (without it
@@ -238,11 +350,17 @@ function makeNode(tag) {
  *   entries); `header`: give the page its header (shell.html .hdr) and the document's head, so the
  *   modules that put a button in the header put it in (support.js's mug, warnings-panel.js's
  *   icon, in the group news.js builds: the header's '.news-hdr-left'); without it the page has
- *   no header and they put in nothing.
- * @returns {{S: Object, scroll: Object, modal: Object, tabs: Object, window: Object, phone: ?Object,
+ *   no header and they put in nothing. `beforeBoot`: called with the page's global once its scripts
+ *   ran, before it boots, for a test that stands in data a module holds or adds a hook of its own
+ *   (PConf.hooks). `layout`: {at: {[selector]: [top, height]}}, where the tab body's
+ *   parts sit, by the selector the page asks for them ('.pin', '[data-sec~="presets"]'), in px
+ *   from the top of the scrolled content: #scroll then has a box and a scroll offset, and answers
+ *   a link to a section with those parts while its markup holds them (layoutQuery); `focused` and
+ *   `rings` say what took focus and which cards lit up. Without it the page finds none of them.
+ * @returns {{S: Object, ctx: Object, scroll: Object, modal: Object, tabs: Object, window: Object, phone: ?Object,
  *   clickTab: function, openEditSheet: function, clickModalToggle: function,
  *   clickToggle: function, tapSegment: function, typeText: function, openSelect: function, openModalSelect: function,
- *   pickOption: function,
+ *   pickOption: function, tapLink: function, focused: function, rings: function,
  *   save: function, tapSave: function, saved: function, closed: function, asked: string[]}}
  *   `window` is the sandbox's global, for a test that stubs a browser API the page
  *   reads at call time (navigator.clipboard). `header` is the page's header (opts.header), else
@@ -251,14 +369,14 @@ function makeNode(tag) {
  */
 function bootGeneratedPage(cfg, platformName, opts) {
   opts = opts || {};
-  const html = require('../../src/pkjs/config-ui/scripts/build-page.js').previewPage({
-    appFiles: require('../../scripts/build-config-page.js').APP_FILES,
-    schema, env: Object.assign(platformLib.computeEnv({ platform: platformName || 'basalt' }), opts.env || {}),
+  if (schemaText === null) { schemaText = configUi.inlineScriptShared(schema); }
+  const html = build.fillPreview(builtPage(APP_FILES), {
+    schemaText, env: Object.assign(platformLib.computeEnv({ platform: platformName || 'basalt' }), opts.env || {}),
     // An installed, already-onboarded config: the real boot injects a seeded blob,
     // and without onboardingDone the first-run wizard would auto-open over the page
     // (wizard.js shouldShow). A caller can still pass onboardingDone: false.
     cfg: Object.assign({ onboardingDone: true }, cfg || { provider: 'dwd' }),
-    userData: opts.userData || {}, returnTo: '#'
+    userData: opts.userData
   });
   const src = html.match(/<script>([\s\S]*)<\/script>/)[1]
     .replace(/PConf\.engine\.boot\(\);\s*$/, '');   // boot explicitly, after wiring onReady
@@ -274,10 +392,12 @@ function bootGeneratedPage(cfg, platformName, opts) {
   const asked = [];
   // The page's header, where the page's modules put their buttons (opts.header).
   const header = opts.header ? makeNode('div') : null;
+  // Where the tab body's parts sit (opts.layout).
+  const layout = opts.layout ? layoutOf(opts.layout) : null;
   const sandbox = { console, setTimeout, clearTimeout };
   sandbox.window = sandbox;
   sandbox.document = {
-    getElementById(id) { return (els[id] = els[id] || makeEl(id, fields)); },
+    getElementById(id) { return (els[id] = els[id] || makeEl(id, fields, layout)); },
     // The Save button; a name field in the page or the open dialog (the Your graphs card's).
     querySelector(sel) {
       asked.push(sel);
@@ -332,10 +452,13 @@ function bootGeneratedPage(cfg, platformName, opts) {
     els.modal.dispatch('click', { target: t });
   }
   sandbox.PConf.hooks.onReady(ctx => { ready = ctx; });   // the only handle on the live S
+  if (opts.beforeBoot) { opts.beforeBoot(sandbox); }
   sandbox.PConf.engine.boot();
   assert.ok(ready, 'onReady ran (boot completed against the fake DOM)');
   return {
     S: ready.S,
+    // The engine's ready context (the schema, ENV, render): what a page module's onReady gets.
+    ctx: ready,
     scroll: els.scroll,
     modal: els.modal,
     tabs: els.tabs,
@@ -510,6 +633,18 @@ function bootGeneratedPage(cfg, platformName, opts) {
       };
       els.modal.dispatch('click', { target: t });
     },
+    // Tap a link to a place in a host, by its attributes (config-ui/lib/html.js placeAttrs:
+    // data-goto-section, data-goto-tab or data-edit-sheet), as a Show me, a link in copy or a nav
+    // row is tapped: each selector that names one of them finds the link.
+    tapLink(attrs, host) {
+      const t = { getAttribute: (n) => (Object.prototype.hasOwnProperty.call(attrs, n) ? attrs[n] : null),
+        closest: (sel) => (Object.keys(attrs).some((n) => sel === '[' + n + ']') ? t : null) };
+      els[host || 'scroll'].dispatch('click', { target: t });
+    },
+    // With a layout (opts.layout): what took focus last ({sec, part, text, tabindex} for a card's
+    // header button, title or the card), and each card lit up ({sec, cls}).
+    focused() { return layout.focused; },
+    rings() { return layout.rings; },
     // Tap a [data-action] button in a host (the Screens card's rows, + Add screen, a ✕,
     // Undo; the pinned watch's screens): the engine runs the action with its arg.
     tapAction(action, arg, host) {
@@ -595,4 +730,4 @@ function bootGeneratedPage(cfg, platformName, opts) {
   };
 }
 
-module.exports = { bootGeneratedPage };
+module.exports = { bootGeneratedPage, unescHtml };

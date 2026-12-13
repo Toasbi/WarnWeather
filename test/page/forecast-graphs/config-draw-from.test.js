@@ -237,15 +237,13 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
     assert.equal(it.label, 'Bars from');
     assert.deepEqual(it.options, [['Bottom', 'bottom'], ['Top', 'top']]);
     assert.equal(it.defaultValue, def, it.messageKey + '\'s default');
-    // A rarely changed row: it waits under its card's More options, a row of its own.
-    assert.equal(it.more, true, 'under the card\'s More options');
     assert.equal(it.joinPrevious, undefined);
     assert.deepEqual(it.hintByValue, { top: BARS_HINT }, 'only Top has a hint');
   });
-  // Placement: right under Bar color (the Rain bars card's other More option); the
-  // radar card's only More option, after Radar color.
+  // Placement: right under Bar color (the graph dialog folds nothing: settings-restructure.test.js);
+  // the radar card's only More option, after Radar color.
   assert.equal(barItems[barItems.indexOf(rain) - 1].messageKey, 'rainBarColor');
-  assert.equal(barItems[barItems.indexOf(rain) - 1].more, true, 'Bar color is a More option too');
+  assert.equal(radar.more, true, 'the radar\'s waits under its card\'s More options');
   assert.deepEqual(radarItems.filter((i) => i.more).map((i) => i.messageKey), ['radarBarFrom']);
   assert.ok(radarItems.indexOf(radar) > radarItems.findIndex((i) => i.messageKey === 'radarColor'));
   const forecastHtml = body('forecast', { barSource: 'rain' }, BASALT);
@@ -253,10 +251,10 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
   const radarHtml = body('radar', { radarMode: 'graph' }, BASALT);
   assert.ok(radarHtml.indexOf('>Radar color<') !== -1
     && radarHtml.indexOf('>Radar color<') < radarHtml.indexOf('>Bars from<'), 'Bars from follows Radar color');
-  // Folded as the page opens on the default (the forecast's Bottom, the radar's Top); the other
-  // value opens the card's More options, so a chart's row is never out of sight while it draws
-  // otherwise than a new install's: a hanging forecast, an existing install's standing radar.
-  assert.equal(count(body('forecast', { barSource: 'rain' }, BASALT, true), '>Bars from<'), 0, 'folded');
+  // The forecast's shows as the page opens, either way. The radar's is folded as the page opens on
+  // its default (Top); Bottom opens the card's More options, so the row is never out of sight while
+  // the radar draws otherwise than a new install's: an existing install's standing radar.
+  assert.equal(count(body('forecast', { barSource: 'rain' }, BASALT, true), '>Bars from<'), 1, 'shown');
   assert.equal(count(body('forecast', { barSource: 'rain', rainBarFrom: 'top' }, BASALT, true), '>Bars from<'), 1);
   assert.equal(count(body('radar', { radarMode: 'graph' }, BASALT, true), '>Bars from<'), 0, 'folded');
   assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'top' }, BASALT, true), '>Bars from<'), 0,
@@ -353,7 +351,7 @@ const BASE = { thirdLine: 'off', fourthLine: 'off', fifthLine: 'off', barSource:
 const ALL_TOP = { precipLineFrom: 'top', cloudLineFrom: 'top', windLineFrom: 'top', uvLineFrom: 'top',
   rainBarFrom: 'top', radarBarFrom: 'top' };
 // The dark colour theme's line colours (line-style.js LINE_COLORS).
-const STROKE = { precip_prob: '#55AAFF', cloud: '#AAAAFF', wind: '#FFFF00', gust: '#FFFFFF', uv: '#FF00FF' };
+const STROKE = { precip_prob: '#00FFFF', cloud: '#AAAAFF', wind: '#FFFF00', gust: '#FFFFFF', uv: '#FF00FF' };
 
 /**
  * The y coordinates of one stroke's paths, in order.
@@ -417,7 +415,7 @@ test('forecast preview: a Visible values: Alert line hangs from its band too', (
 
 test('forecast preview: the hanging Area fill closes on the plot\'s top, the night tint with it', () => {
   const S = Object.assign({}, BASE, { secondaryLine: 'precip_prob', secondaryLineFill: true, dayNightShading: true });
-  const area = (svg) => /<path d="(M[^"]+)" fill="#0055AA"><\/path>/.exec(svg)[1];
+  const area = (svg) => /<path d="(M[^"]+)" fill="#0000AA"><\/path>/.exec(svg)[1];
   assert.match(area(FC.forecastPreview(S, COLOR)), / L197,94 L20,94 Z$/);
   const hung = FC.forecastPreview(Object.assign({ precipLineFrom: 'top' }, S), COLOR);
   assert.match(area(hung), / L197,4 L20,4 Z$/);
@@ -433,9 +431,10 @@ test('rainBars: a hanging bar is the exact mirror of a standing one over its anc
   const tiers = PR.FALLBACK_PALETTE.rainTiers;
   const B0 = 94, T0 = 4, plotH = 90;
   [0.05, 0.4, 1.5, 7, 12, 40].forEach((mm) => {
-    // Tier bands: the same rects, the same order, mirrored over the anchor.
-    const stand = PR.rainBars(mm, 10, 9, B0, plotH, false, tiers, false);
-    const hang = PR.rainBars(mm, 10, 9, T0, plotH, false, tiers, false, null, null, null, true);
+    // The dark theme's ring and the tier bands in it: the same rects, the same order, mirrored
+    // over the anchor.
+    const stand = PR.rainBars(mm, 10, 9, B0, plotH, false, tiers, false, null, null, null, false, 1);
+    const hang = PR.rainBars(mm, 10, 9, T0, plotH, false, tiers, false, null, null, null, true, 1);
     const parse = (svg) => [...svg.matchAll(/<rect x="([\d.]+)" y="([\d.-]+)" width="([\d.]+)" height="([\d.]+)" fill="([^"]+)"/g)]
       .map((m) => ({ y: Number(m[2]), h: Number(m[4]), fill: m[5] }));
     const s = parse(stand), h = parse(hang);
@@ -447,18 +446,19 @@ test('rainBars: a hanging bar is the exact mirror of a standing one over its anc
       assert.ok(near(h[i].y - T0, B0 - (r.y + r.h)), mm + ' mm band ' + i + ' mirrored');
       assert.ok(h[i].y >= T0, mm + ' mm band ' + i + ' never above the anchor');
     });
-    // Solid: one rect from the anchor down.
-    const solid = parse(PR.rainBars(mm, 10, 9, T0, plotH, true, tiers, false, '#FFFFFF', null, null, true));
-    assert.equal(solid.length, 1);
-    assert.ok(near(solid[0].y, T0), 'the solid bar starts on its anchor');
+    // Solid: its ring, and one rect from the anchor down, the ring a watch pixel past its end.
+    const solid = parse(PR.rainBars(mm, 10, 9, T0, plotH, true, tiers, false, '#FFFFFF', null, null, true, 1));
+    assert.equal(solid.length, 2);
+    assert.ok(near(solid[1].y, T0), 'the solid bar starts on its anchor');
+    assert.ok(near(solid[0].y, T0) && near(solid[0].h, solid[1].h + 1), 'its ring too, a pixel longer');
     // The B&W silhouette: walls out from the anchor and back, the anchored edge open.
     const H = PR.barPermille(Math.round(mm * 10)) / 1000 * plotH;
     const walls = /<path d="([^"]+)"/.exec(PR.rainBars(mm, 10, 9, T0, plotH, true, tiers, true, '#FFF', '#000', null, true))[1];
     assert.equal(walls, 'M10,4 L10,' + (T0 + H) + ' L19,' + (T0 + H) + ' L19,4', mm + ' mm walls');
   });
   // Omitted, the bar stands as before.
-  assert.equal(PR.rainBars(3, 10, 9, B0, plotH, false, tiers, false, null, null, null, false),
-    PR.rainBars(3, 10, 9, B0, plotH, false, tiers, false));
+  assert.equal(PR.rainBars(3, 10, 9, B0, plotH, false, tiers, false, null, null, null, false, 1),
+    PR.rainBars(3, 10, 9, B0, plotH, false, tiers, false, null, null, null, undefined, 1));
 });
 
 /**

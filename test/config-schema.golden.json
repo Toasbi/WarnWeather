@@ -39,6 +39,7 @@
             ]
           },
           {
+            "id": "weatherLocations",
             "groupCard": "weatherMain",
             "block": "weatherLocations",
             "items": [
@@ -65,6 +66,7 @@
             ]
           },
           {
+            "id": "weatherGraphs",
             "groupCard": "weatherMain",
             "block": "weatherGraphs",
             "items": [
@@ -99,6 +101,7 @@
             ]
           },
           {
+            "id": "featureTips",
             "title": "New in this update",
             "block": "featureTips",
             "style": "info",
@@ -110,6 +113,33 @@
                 "defaultValue": false
               }
             ]
+          },
+          {
+            "id": "presetSwitcher",
+            "block": "presetSwitcher",
+            "bare": true,
+            "beforePin": true,
+            "items": []
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "myPresets",
+            "id": "myPresets",
+            "title": "My presets",
+            "closeKeeps": true,
+            "intro": "A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.",
+            "block": "myPresets",
+            "items": []
+          },
+          {
+            "sheetOnly": true,
+            "sheetId": "discoverPresets",
+            "id": "discoverPresets",
+            "title": "Discover presets",
+            "closeKeeps": true,
+            "intro": "A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.",
+            "block": "discoverPresets",
+            "items": []
           },
           {
             "id": "screens",
@@ -191,6 +221,38 @@
                     "noCal"
                   ]
                 }
+              }
+            ]
+          },
+          {
+            "id": "presets",
+            "title": "Presets",
+            "items": [
+              {
+                "type": "sheet",
+                "sheetId": "myPresets",
+                "label": "My presets",
+                "navNoteFrom": {
+                  "resolver": "presetsCount"
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "discoverPresets",
+                "label": "Discover presets",
+                "showWhen": {
+                  "when": "discoverHas"
+                }
+              },
+              {
+                "type": "block",
+                "block": "presetsNew"
+              },
+              {
+                "type": "hidden",
+                "messageKey": "presets",
+                "defaultValue": "",
+                "sticky": false
               }
             ]
           },
@@ -386,11 +448,6 @@
               },
               {
                 "type": "hidden",
-                "messageKey": "viewName0",
-                "defaultValue": ""
-              },
-              {
-                "type": "hidden",
                 "messageKey": "viewStripOff0",
                 "defaultValue": false
               },
@@ -484,11 +541,6 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyStack1"
-              },
-              {
-                "type": "hidden",
-                "messageKey": "viewName1",
-                "defaultValue": ""
               },
               {
                 "type": "hidden",
@@ -590,11 +642,6 @@
               {
                 "type": "hidden",
                 "messageKey": "viewDailyStack2"
-              },
-              {
-                "type": "hidden",
-                "messageKey": "viewName2",
-                "defaultValue": ""
               },
               {
                 "type": "hidden",
@@ -4142,7 +4189,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -4390,7 +4439,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -4601,7 +4652,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -4822,7 +4875,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -5091,7 +5146,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -5383,7 +5440,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -5675,7 +5734,9 @@
               {
                 "type": "button",
                 "label": "Alerts",
-                "gotoTab": "alerts",
+                "gotoTab": {
+                  "section": "onDemandItems"
+                },
                 "navNote": "Alerts",
                 "hintFrom": {
                   "resolver": "onDemandBarIcons",
@@ -9522,7 +9583,7 @@
                     "provider": ""
                   }
                 },
-                "text": "The Open-Meteo weather model you selected doesn't send the precipitation amount, so the slot shows <b>--</b>. To show it, select a source for Precipitation amount in <button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\">Setup › Data sources</button>."
+                "text": "The Open-Meteo weather model you selected doesn't send the precipitation amount, so the slot shows <b>--</b>. To show it, select a source for Precipitation amount in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>."
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -10792,7 +10853,7 @@
             "showWhen": {
               "env": "onDemand"
             },
-            "intro": "An alert shows at the edge of a status bar only when it reaches its warn level or is active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars show it, on the left or the right.<p class=\"intro-more\">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV line to Alert (<button type=\"button\" class=\"txt-link\" data-goto-tab=\"graphs\" data-goto-pane=\"forecast\">Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>",
+            "intro": "An alert shows at the edge of a status bar only when it reaches its warn level or is active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars show it, on the left or the right.<p class=\"intro-more\">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV line to Alert (<button type=\"button\" class=\"txt-link\" data-goto-section=\"graphStyle\">Graphs › Forecast › a graph</button>), and the line shows only in the hours that reach the warn level.</p>",
             "items": [
               {
                 "type": "toggle",
@@ -11884,7 +11945,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "The rain alert needs the rain radar. Turn it on in <button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\">Setup › Data sources</button>.",
+                "text": "The rain alert needs the rain radar. Turn it on in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>.",
                 "showWhen": {
                   "key": "radarEnabled",
                   "eq": false
@@ -14846,7 +14907,7 @@
                 "hintTailFrom": {
                   "resolver": "weatherAmountBarsTail",
                   "args": {
-                    "link": "<button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\">Setup › Data sources</button>"
+                    "link": "<button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>"
                   }
                 },
                 "options": [
@@ -14882,7 +14943,6 @@
                     "white"
                   ]
                 ],
-                "more": true,
                 "showWhen": {
                   "all": [
                     {
@@ -14917,7 +14977,6 @@
                     "top"
                   ]
                 ],
-                "more": true,
                 "showWhen": {
                   "all": [
                     {
@@ -15203,7 +15262,7 @@
                 "messageKey": "gcPrecipLineDark",
                 "label": "Line",
                 "hint": null,
-                "defaultValue": 5614335,
+                "defaultValue": 65535,
                 "capabilities": [
                   "COLOR"
                 ],
@@ -15239,7 +15298,7 @@
                 "messageKey": "gcPrecipFillDark",
                 "label": "Area fill",
                 "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
-                "defaultValue": 21930,
+                "defaultValue": 170,
                 "capabilities": [
                   "COLOR"
                 ],
@@ -15275,7 +15334,7 @@
                 "messageKey": "gcPrecipNightDark",
                 "label": "Night fill tint",
                 "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
-                "defaultValue": 170,
+                "defaultValue": 85,
                 "capabilities": [
                   "COLOR"
                 ],
@@ -18750,7 +18809,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "The rain radar is off. Turn it on in <button type=\"button\" class=\"txt-link\" data-goto-tab=\"setup\">Setup › Data sources</button>.",
+                "text": "The rain radar is off. Turn it on in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>.",
                 "showWhen": {
                   "key": "radarEnabled",
                   "eq": false
@@ -18759,7 +18818,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "No screen shows the rain radar. Add it to a screen on the <button type=\"button\" class=\"txt-link\" data-goto-tab=\"watchface\">Watchface tab</button>.",
+                "text": "No screen shows the rain radar. Add it to a screen on the <button type=\"button\" class=\"txt-link\" data-goto-section=\"screens\">Watchface tab</button>.",
                 "showWhen": {
                   "all": [
                     {
@@ -18947,7 +19006,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "The heart-rate line is part of the health graph. Add the Health graph to a screen on the <button type=\"button\" class=\"txt-link\" data-goto-tab=\"watchface\">Watchface tab</button>.",
+                "text": "The heart-rate line is part of the health graph. Add the Health graph to a screen on the <button type=\"button\" class=\"txt-link\" data-goto-section=\"screens\">Watchface tab</button>.",
                 "showWhen": {
                   "all": [
                     {
@@ -19962,6 +20021,7 @@
             ]
           },
           {
+            "id": "advanced",
             "title": "Advanced",
             "collapsible": true,
             "items": [
@@ -20010,11 +20070,12 @@
                 "messageKey": "reset",
                 "label": "Reset watchface",
                 "defaultValue": false,
-                "hint": "When you save, this erases all settings and cached data and re-runs first-time setup. Your API keys are kept. This cannot be undone."
+                "hint": "When you save, this erases all settings and cached data and re-runs first-time setup. It keeps your API keys and saved presets. This can't be undone."
               }
             ]
           },
           {
+            "id": "connectionStats",
             "title": "Connection stats",
             "collapsible": true,
             "block": "devStats",

@@ -10,42 +10,41 @@
 // the Daily summary layouts (dailyListOf). Each kind's `group` is the heading Add a screen lists it
 // under.
 //
-// THE GROUPS, each in its row's order (cards; the owner's, 11 Dec: "no calendar options should
-// come last... first compact and then daily summary in the columns layouts"): the compact
-// calendar first, then Daily summary beside the graph and above the clock, then the full calendar,
-// Dense and No calendar. 24-hour forecast: the forecast screen on the compact calendar, Daily
-// summary above the clock, the forecast screen on the full calendar, Dense, and on none. 3-day
-// forecast: the compact calendar; Daily summary under the graph (Clean, Stripes, then Stripes with
-// its rain bars from the bottom: the owner's, 11 Dec, "the stripe template should add another
-// layout where the bars come from the bottom"), under it again with its Weekdays off and with its
-// Bold values off (Clean; the owner's, 11 Dec: "the daily summary should also show options where
-// the weekdays are disabled and where the bold values are disabled"), above the clock; the full
-// calendar. 5-day forecast: the compact calendar; Daily summary over the graph (Clean, Stripes
-// with its Weekdays off: the owner's, 11 Dec, "this daily summary should be without weekdays
-// enabled...just so we have more variety", Stripes with its bars from the bottom, Stripes without
-// the clouds' stripe: the owner's, 11 Dec, "they're pretty dominant", then Clean with its Weekdays
-// off; its Bold values are off on every 5-day card), above the clock; the full calendar. Rain
-// radar: the graph under the clock, two rows over the forecast graph (24 hours, unless another
-// length is picked), then above it, three rows in the calendar's seat, then the graph alone.
-// Health, in the owner's order (11 Dec: "the layout for health should show first: a compact
-// calender layout, where instead of the forecast graph the health graph is shown.. then the no
-// calender view with health, then health graph above the clock WITHOUT watch bar and the forecast
-// graph below the clock"): the health graph alone on the compact calendar, then on none (its
-// Calendar picked after either), then above the clock without the Watch bar, then under the clock.
-// A Classic card would draw as the Clean one beside it (CARD GRAPHS: Solid bars, and the high and
-// low set by the card), so there is none.
+// THE GROUPS: Blank, then a group for each graph, each a row of cards in KINDS' order, but for a
+// layout's cards, which go around the group's others by their calendar (CARD_RANK). The owner's
+// words that shaped a group or a card stand beside it in KINDS.
+//
+// THE APP'S PRESETS' SCREENS (the owner's, 12 Dec: "Also make the screens in the presets selectable
+// in the layouts selection if they don't already exist there"). Every screen of the app's presets
+// (settings/domain/app-presets.js) is a card's: one with the same rows in the same order (the Watch
+// bar or not, the calendar, the clock, the bars, the graphs, Daily summary's place, days and
+// values) at a forecast length of the same group (hours, 3 days or 5 days), whatever its graph
+// draws. Those no card showed have a card each, as the presets show them: Daily summary above the
+// clock without the Watch bar, bold, over 24 hours; over the 5-day graph without its icons, bold
+// and stacked, then the same with the Health bar in the Watch bar's place, without its icons and
+// with them; the Rain radar above the clock under its bar, in the Watch bar's place; the health
+// graph over its Health bar. The first four bring Clean's graph, which is the presets' (the rain
+// chance's line over its shaded area, Solid bars), with the presets' display values. A bar 4 to 6
+// on a preset's screen, which only New status bar makes and no card brings, stands for the card's
+// bar in its place: the Rain radar and its bar above the clock with a bar of yours under the clock
+// is that card's.
+// test/page/layout/app-preset-screens.test.js holds every screen of the app's presets to a card.
 //
 // A SCREEN'S ROWS (screenOf): the Watch bar, a calendar of none, two or three rows, the clock, the
-// graph's bar and the graph filling the rest (listOf; screens.js THE LIST); Blank the Watch bar and
-// the clock; Daily summary above the clock (in the calendar's seat), over the graph (between the
-// clock and the graph, the Forecast bar at the bottom) or under it (dailyListOf); a second graph
-// under the clock and the Forecast bar, two rows over the forecast graph (UNDER_SIZE), or above the
-// clock, three rows in the calendar's seat (UPPER_SIZE; screens.js: one row sits there), so neither
-// has a calendar (calendars); Health's above the clock goes without the Watch bar (`strip`). Dense
-// (the owner's ask, 2026-11-10: more status bars at once) is the compact calendar with the radar
-// bar right under it and the graph's own bar under the clock (the forecast bar under the Rain
-// radar's), on a watch with the rain radar. Every card fits on every watch that is offered it
-// (test/page/layout/config-screen-presets.test.js).
+// graph's bar and the graph filling the rest (listOf; screens.js THE LIST), or Daily summary above
+// the clock (in the calendar's seat), over the graph (between the clock and the graph, the Forecast
+// bar at the bottom) or under it (dailyListOf). A screen neither makes is its kind's own `rows`,
+// copied: Blank's Watch bar and clock; a second graph under the clock and the Forecast bar, two
+// rows over the forecast graph (UNDER_SIZE), or above the clock without the Watch bar, three rows
+// in the calendar's seat (UPPER_SIZE; screens.js: one row sits there), the Health graph's over its
+// bar, or two rows under its bar in the Watch bar's place (UNDER_SIZE), the Rain radar's; Daily
+// summary above the clock without the Watch bar; the health graph over its bar; and the 5-day
+// screens of Daily summary over the graph with the Health bar in the Watch bar's place
+// (healthBarOver). A screen whose rows leave no seat for a calendar has none
+// (calendars). Dense (the owner's ask, 2026-11-10: more status bars at once) is the compact
+// calendar with the radar bar right under it and the graph's own bar under the clock (the forecast
+// bar under the Rain radar's), on a watch with the rain radar. Every card fits on every watch that
+// is offered it (test/page/layout/config-screen-presets.test.js).
 //
 // WHAT A SCREEN BRINGS. Its rows, and on a watch with graph styles (Pebble Time 2) the graph its
 // forecast graph draws, as a template graph (graph-styles.js TEMPLATE GRAPHS: none of your six
@@ -67,12 +66,16 @@
 // percentage is in a top or bottom stripe, so it doesnt clash with the color there. otherwise solid
 // is okay"), and its display values (`display`): Grid lines on, their values on both sides, and
 // High and low On graph on a 3-day graph, Off on the others (the owner's 3-day cards under the
-// graph and 5-day cards over it set them so; the group's other cards take its values). They are
-// written through one place, writeDisplay, onto the screen's forecast graph row: the screen holds
-// how it shows its graph (graph-display.js, docs/adr/0017), the graph its lines and colors. Daily
-// summary's Bold values is on with 3 days and off with 5 (the owner's 3-day and 5-day cards), its Weather icons and Weekdays on, but where a card turns one off (`summary`:
-// Weekdays off, or a 3-day card's Bold values off). Right over or under its days graph with its
-// Weekdays off, the graph keeps its ticks alone too (docs/adr/0015), so such a card names no day.
+// graph and 5-day cards over it set them so; the group's other cards take its values); a card made
+// for a screen of the app's presets shows it as its preset does (above the clock: Grid lines
+// without their values, High and low On graph; THE APP'S PRESETS' SCREENS). They are written
+// through one place, writeDisplay, onto the screen's forecast graph row: the screen holds how it
+// shows its graph (graph-display.js, docs/adr/0017), the graph its lines and colors. Daily
+// summary's Bold values is on with 3 days and off with 5 (the owner's 3-day and 5-day cards), its
+// Weather icons and Weekdays on and its Stack high and low off, but where a card turns one off or
+// on (`summary`: Weekdays off, a 3-day card's Bold values off, or as an app's preset has them).
+// Right over or under its days graph with its Weekdays off, the graph keeps its ticks alone too
+// (docs/adr/0015), so such a card names no day.
 //
 // WHAT A SCREEN SHOWS. A card shows its screen with your graph, or its own (CARD GRAPHS), its name
 // over its template's, with what sets it apart from the card of that template beside it (cardSub:
@@ -85,7 +88,8 @@
 // every watch, Dense and the Rain radar group on one with the rain radar, the Health group on one
 // with health, the cards with a graph of their own (the 3-day and 5-day groups, Daily summary above
 // the clock) on a known Pebble Time 2 alone (fail closed: an unknown watch may draw no Daily summary,
-// screens.js capable); the templates on a watch with graph styles (templates). aplite has no screens.
+// screens.js capable), and the 5-day ones with the Health bar only where the watch has health too;
+// the templates on a watch with graph styles (templates). aplite has no screens.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings-page
 // webview (scripts/build-config-page.js' APP_FILES, after screens.js and ahead of the modules that
@@ -104,100 +108,131 @@
     // (GRID) or On graph (GRID_HIGH_LOW, on a 3-day graph).
     var GRID = { gridLines: true, gridValues: 'both', highLow: 'off' };
     var GRID_HIGH_LOW = { gridLines: true, gridValues: 'both', highLow: 'graph' };
-    // Stripes without the clouds' stripe (the owner's, 11 Dec): the rain chance alone along the top.
+    // Stripes without the clouds' stripe: the rain chance alone along the top.
     var NO_CLOUDS = { secondaryLine: 'precip_prob', secondaryLineStyle: 'stripeTop', thirdLine: 'off' };
-    // Stripes with its rain bars from the bottom (the owner's, 11 Dec: "another layout where the bars
-    // come from the bottom"): Multicolor still, the rain chance being a stripe (cardGraph).
+    // Stripes with its rain bars from the bottom: Multicolor still, the rain chance being a stripe
+    // (cardGraph).
     var BARS_FROM_BOTTOM = { rainBarFrom: 'bottom' };
-    // Daily summary with its Weekdays off, or its Bold values off (the owner's, 11 Dec: "options
-    // where the weekdays are disabled and where the bold values are disabled"): over its days'
-    // values (dailyListOf).
+    // Daily summary with its Weekdays off, or its Bold values off: over its days' values (dailyListOf).
     var NO_WEEKDAYS = { wd: false };
     var NO_BOLD = { bold: false };
+    // Daily summary as the app's presets show it over a 5-day graph (THE APP'S PRESETS' SCREENS): its
+    // Weather icons off and its Bold values and Stack high and low on (healthBarOver turns the icons on).
+    var NO_ICONS_STACKED = { icons: false, bold: true, stack: true };
+    // The display of the app's presets' 24-hour screen with Daily summary above the clock: Grid
+    // lines on without their values, High and low On graph.
+    var GRID_NO_VALUES = { gridLines: true, gridValues: 'off', highLow: 'graph' };
     // What a Rain radar card sets for every screen (setsOf): the radar's bars from the top (the
     // owner's, 11 Dec: "The rain radar bars should be drawn top to bottom"; draw-from.js radarBarFrom).
     var RADAR_FROM_TOP = { radarBarFrom: 'top' };
-    // What a screen of the forecast graph is called at a length (a card's screen; setup's second
-    // forecast screen: wizard-screens.js forecastName).
-    var SCREEN_NAMES = { '24': '24 h forecast', '72': '3-day forecast', '120': '5-day forecast' };
+    // A screen with nothing but the Watch bar and the clock: Blank.
+    var BLANK = [{ k: 'strip' }, { k: 'clock' }];
+    // A second graph's rows, the forecast filling the rest under the clock on every watch (the fit
+    // test): three at the top, in the calendar's seat; two under a bar, the Forecast bar under the
+    // clock or its own in the Watch bar's place.
+    var UPPER_SIZE = '3';
+    var UNDER_SIZE = '2';
+    // Each graph's bar, the row over it.
+    var BAR_OF = { fc: 'fcbar', health: 'healthbar', radar: 'radarbar' };
+    // Daily summary's places, as their cards are named.
+    var ABOVE = 'Daily summary above the clock';
+    var OVER = 'Daily summary over the graph';
+    var UNDER = 'Daily summary under the graph';
+    // The 3-day and 5-day groups' cards bring their own graph (CARD GRAPHS): Clean at the group's
+    // length, its high and low On graph at 3 days and Off at 5, and Daily summary under a 3-day graph
+    // and over a 5-day one (NEAR). Each card names what it changes. A Classic card would draw as the
+    // Clean one beside it (Solid bars, the high and low set by the card), so there is none.
+    var DAYS3 = { graph: 'fc', needs: OWN_GRAPH, group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW };
+    var DAYS5 = { graph: 'fc', needs: OWN_GRAPH, group: 'days5', look: 'clean', len: '120', display: GRID };
+    var UNDER3 = like(DAYS3, { name: UNDER, daily: 'under', days: '3' });
+    var OVER5 = like(DAYS5, { name: OVER, daily: 'over', days: '5' });
+    // OVER5's screens of the app's presets with the Health bar at the top, in rows of their own
+    // (healthBarOver).
+    var OVER5_HEALTH_BAR = like(DAYS5, { name: OVER, needs: OWN_GRAPH.concat(['health']), note: 'Health bar at the top' });
     // In the order Add a screen lists them, but for a layout's cards, which go around the others of
     // their group by their calendar (cards, CARD_RANK). `graph` is the graph the screen shows (screens.js
-    // kinds; none on Blank); `upper` the one above the clock on a screen of two graphs, `under` the
-    // one under the clock; `daily` Daily summary's place (dailyListOf) with its `days` and the values
-    // the card turns off (`summary`); `needs` names the env facts (config-ui/lib/platform.js
-    // computeEnv) the watch must have; `group` the heading it is listed under (GROUPS). `layouts`:
-    // its cards are its layouts, one per calendar (cards; all of them, or its `cals`), named after it
-    // (cardName); another kind's calendar is picked after its card, which shows none, or each of its
-    // `cardCals` (one card each, named after it too: Health's and Rain radar's). `strip: false` leaves out the Watch
-    // bar (A SCREEN'S ROWS). A card with a `look` brings its own graph (CARD GRAPHS) at `len`, with
+    // kinds; none on Blank), the forecast graph on a screen of two graphs; `daily` Daily summary's place
+    // (dailyListOf) with its `days` and the values the card sets over its days' (`summary`); `needs`
+    // names the env facts (config-ui/lib/platform.js computeEnv) the watch must have; `group` the heading
+    // it is listed under (GROUPS). `layouts`: its cards are its layouts, one per calendar (cards; all of
+    // them, or its `cals`), named after it (cardName); another kind's calendar is picked after its card,
+    // which shows none, or each of its `cardCals` (one card each, named after it too: Health's and Rain
+    // radar's). `rows` are the screen's rows as they are, for a screen neither listOf nor dailyListOf
+    // makes (A SCREEN'S ROWS). A card with a `look` brings its own graph (CARD GRAPHS) at `len`, with
     // `over` and `display`, named `sub`, or after its template and its `note`, under its name
-    // (cardSub); the others pick the graph next (rolls). `screen` is the name the screen takes
-    // (screens-page.js screenName); `sets` what the card sets for every screen (setsOf).
+    // (cardSub); the others pick the graph next (rolls). `sets` is what the card sets for every
+    // screen (setsOf).
     var KINDS = [
-        { id: 'blank', name: 'Blank', graph: '', needs: [], group: 'start' },
+        { id: 'blank', name: 'Blank', graph: '', rows: BLANK, needs: [], group: 'start' },
         { id: 'forecast', name: 'Forecast', graph: 'fc', needs: [], group: 'day', layouts: true },
-        { id: 'dayTop', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '5', needs: ['graphStyles'],
-            group: 'day', look: 'clean', len: '24', display: GRID, screen: SCREEN_NAMES['24'] },
-        { id: 'days3Under', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3', needs: OWN_GRAPH,
-            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
-        { id: 'days3UnderStripes', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
-            needs: OWN_GRAPH, group: 'days3', look: 'stripes', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
-        { id: 'days3UnderStripesBottom', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
-            needs: OWN_GRAPH, group: 'days3', look: 'stripes', over: BARS_FROM_BOTTOM, note: 'bars from the bottom', len: '72',
-            display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
-        { id: 'days3UnderNoWeekdays', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
-            summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days3', look: 'clean', note: 'no weekdays', len: '72',
-            display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
-        { id: 'days3UnderNoBold', name: 'Daily summary under the graph', graph: 'fc', daily: 'under', days: '3',
-            summary: NO_BOLD, needs: OWN_GRAPH, group: 'days3', look: 'clean', note: 'no bold values', len: '72',
-            display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
-        { id: 'days3Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '3', needs: OWN_GRAPH,
-            group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
-        { id: 'days3Cal', name: '3-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days3', layouts: true,
-            cals: ['2', '3'], look: 'clean', len: '72', display: GRID_HIGH_LOW, screen: SCREEN_NAMES['72'] },
-        { id: 'days5Over', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
-            group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
-        { id: 'days5OverStripes', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
-            summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days5', look: 'stripes', note: 'no weekdays', len: '120',
-            display: GRID, screen: SCREEN_NAMES['120'] },
-        { id: 'days5OverStripesBottom', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
-            needs: OWN_GRAPH, group: 'days5', look: 'stripes', over: BARS_FROM_BOTTOM, note: 'bars from the bottom', len: '120',
-            display: GRID, screen: SCREEN_NAMES['120'] },
-        { id: 'days5OverRain', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5', needs: OWN_GRAPH,
-            group: 'days5', look: 'stripes', over: NO_CLOUDS, sub: 'Stripes without clouds', len: '120', display: GRID,
-            screen: SCREEN_NAMES['120'] },
-        { id: 'days5OverNoWeekdays', name: 'Daily summary over the graph', graph: 'fc', daily: 'over', days: '5',
-            summary: NO_WEEKDAYS, needs: OWN_GRAPH, group: 'days5', look: 'clean', note: 'no weekdays', len: '120',
-            display: GRID, screen: SCREEN_NAMES['120'] },
-        { id: 'days5Top', name: 'Daily summary above the clock', graph: 'fc', daily: 'top', days: '5', needs: OWN_GRAPH,
-            group: 'days5', look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
-        { id: 'days5Cal', name: '5-day forecast', graph: 'fc', needs: OWN_GRAPH, group: 'days5', layouts: true,
-            cals: ['2', '3'], look: 'clean', len: '120', display: GRID, screen: SCREEN_NAMES['120'] },
+        { id: 'dayTop', name: ABOVE, graph: 'fc', daily: 'top', days: '5', needs: ['graphStyles'], group: 'day',
+            look: 'clean', len: '24', display: GRID },
+        // A screen of the app's presets (THE APP'S PRESETS' SCREENS): Daily summary above the clock, its Bold values
+        // and Stack high and low on, without the Watch bar.
+        { id: 'dayTopNoStrip', name: ABOVE, graph: 'fc', needs: ['graphStyles'], group: 'day', look: 'clean',
+            note: 'bold values, no Watch bar', len: '24', display: GRID_NO_VALUES,
+            rows: [{ k: 'daily', days: '5', icons: true, wd: true, bold: true, stack: true }, { k: 'clock' }, { k: 'fcbar' },
+                { k: 'fc', size: 'fill' }] },
+        like(UNDER3, { id: 'days3Under' }),
+        like(UNDER3, { id: 'days3UnderStripes', look: 'stripes' }),
+        // The owner's, 11 Dec: "the stripe template should add another layout where the bars come from the bottom".
+        like(UNDER3, { id: 'days3UnderStripesBottom', look: 'stripes', over: BARS_FROM_BOTTOM,
+            note: 'bars from the bottom' }),
+        // Clean with its Weekdays off, then its Bold values (the owner's, 11 Dec: "the daily summary should also
+        // show options where the weekdays are disabled and where the bold values are disabled").
+        like(UNDER3, { id: 'days3UnderNoWeekdays', summary: NO_WEEKDAYS, note: 'no weekdays' }),
+        like(UNDER3, { id: 'days3UnderNoBold', summary: NO_BOLD, note: 'no bold values' }),
+        like(DAYS3, { id: 'days3Top', name: ABOVE, daily: 'top', days: '3' }),
+        like(DAYS3, { id: 'days3Cal', name: '3-day forecast', layouts: true, cals: ['2', '3'] }),
+        like(OVER5, { id: 'days5Over' }),
+        // The owner's, 11 Dec: "this daily summary should be without weekdays enabled...just so we have more variety".
+        like(OVER5, { id: 'days5OverStripes', look: 'stripes', summary: NO_WEEKDAYS, note: 'no weekdays' }),
+        like(OVER5, { id: 'days5OverStripesBottom', look: 'stripes', over: BARS_FROM_BOTTOM,
+            note: 'bars from the bottom' }),
+        // Without the clouds' stripe (the owner's, 11 Dec: "they're pretty dominant").
+        like(OVER5, { id: 'days5OverRain', look: 'stripes', over: NO_CLOUDS, sub: 'Stripes without clouds' }),
+        like(OVER5, { id: 'days5OverNoWeekdays', summary: NO_WEEKDAYS, note: 'no weekdays' }),
+        // Three screens of the app's presets (THE APP'S PRESETS' SCREENS), the second and third with the Health bar in
+        // the Watch bar's place, the third with the Weather icons.
+        like(OVER5, { id: 'days5OverStacked', summary: NO_ICONS_STACKED, note: 'no icons, stacked bold values' }),
+        like(OVER5_HEALTH_BAR, { id: 'days5OverHealthBar', rows: healthBarOver(false) }),
+        like(OVER5_HEALTH_BAR, { id: 'days5OverHealthBarIcons', note: 'Health bar at the top, weather icons',
+            rows: healthBarOver(true) }),
+        like(DAYS5, { id: 'days5Top', name: ABOVE, daily: 'top', days: '5' }),
+        like(DAYS5, { id: 'days5Cal', name: '5-day forecast', layouts: true, cals: ['2', '3'] }),
         // The Rain radar row as the Health one (the owner's, 11 Dec: "i want a compact calendar rain
         // radar version similar to the health and calendar as well"): the radar alone on the compact
         // calendar, then on none, then above the clock, then under it.
         { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar', cardCals: ['2', ''],
             sets: RADAR_FROM_TOP },
-        { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', upper: 'radar', strip: false, needs: ['radar'], group: 'radar',
-            screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
-        { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', under: 'radar', needs: ['radar'], group: 'radar',
-            screen: 'Radar + forecast', sets: RADAR_FROM_TOP },
+        { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP,
+            rows: [{ k: 'radar', size: UPPER_SIZE }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }] },
+        { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP,
+            rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'radar', size: UNDER_SIZE }, { k: 'fc', size: 'fill' }] },
+        // A screen of the app's presets (THE APP'S PRESETS' SCREENS): the radar above the clock, two rows under its bar
+        // in the Watch bar's place.
+        { id: 'radarfcBar', name: 'Rain radar and its bar above the clock', graph: 'fc', needs: ['radar'], group: 'radar',
+            sets: RADAR_FROM_TOP,
+            rows: [{ k: 'radarbar' }, { k: 'radar', size: UNDER_SIZE }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }] },
+        // In the owner's order (11 Dec: "the layout for health should show first: a compact calender layout, where
+        // instead of the forecast graph the health graph is shown.. then the no calender view with health, then
+        // health graph above the clock WITHOUT watch bar and the forecast graph below the clock"), then a screen of
+        // the app's presets (THE APP'S PRESETS' SCREENS).
         { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health', cardCals: ['2', ''] },
-        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', upper: 'health', strip: false, upperBar: true,
-            needs: ['health'], group: 'health', screen: 'Health + forecast' },
-        { id: 'healthUnder', name: 'Health graph under the clock', graph: 'fc', under: 'health', needs: ['health'],
-            group: 'health', screen: 'Health + forecast' }
+        // With its bar between it and the clock (the owner's, 11 Dec: "health graph above the clock should also show
+        // the health bar between health graph and clock").
+        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', needs: ['health'], group: 'health',
+            rows: [{ k: 'health', size: UPPER_SIZE }, { k: 'healthbar' }, { k: 'clock' }, { k: 'fcbar' },
+                { k: 'fc', size: 'fill' }] },
+        { id: 'healthUnder', name: 'Health graph under the clock', graph: 'fc', needs: ['health'], group: 'health',
+            rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'health', size: UNDER_SIZE }, { k: 'fc', size: 'fill' }] },
+        { id: 'healthBarUnder', name: 'Health bar under the graph', graph: 'health', needs: ['health'], group: 'health',
+            rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'health', size: 'fill' }, { k: 'healthbar' }] }
     ];
     // Add a screen's headings, in order, each over the cards of its group: Blank under none, then
     // the graphs' (THE GROUPS).
     var GROUPS = [{ id: 'start', name: '' }, { id: 'day', name: '24-hour forecast' }, { id: 'days3', name: '3-day forecast' },
         { id: 'days5', name: '5-day forecast' }, { id: 'radar', name: 'Rain radar' }, { id: 'health', name: 'Health' }];
-    // Each graph's bar, the row over it.
-    var BAR_OF = { fc: 'fcbar', health: 'healthbar', radar: 'radarbar' };
-    // A second graph's rows: three above the clock, two under it, the forecast filling the rest
-    // under it on every watch (the fit test).
-    var UPPER_SIZE = '3';
-    var UNDER_SIZE = '2';
     // Where Daily summary goes beside a days graph: under a 3-day one, over a 5-day one (the
     // owner's cards, 11 Dec), and setup's Daily summary layout with it.
     var NEAR = { '3': 'under', '5': 'over' };
@@ -214,8 +249,6 @@
     var CARD_RANK = { '2': 0, '3': 2, dense: 3, '': 4 };
     var OTHERS = 1;
     var LAYOUT_NAME = { '': 'No calendar', '2': 'Compact calendar', '3': 'Full calendar', dense: 'Dense' };
-    // A screen with nothing but the Watch bar and the clock: Blank.
-    var BLANK = [{ k: 'strip' }, { k: 'clock' }];
     // The rain bars' colours (resolve-ink.js): Multicolor, and Solid.
     var MULTICOLOR = 'multicolor';
     var SOLID = 'white';
@@ -243,6 +276,16 @@
     }
 
     /**
+     * A kind like another (a group's base in KINDS), with its own fields over it.
+     * @param {Object} base The fields it shares.
+     * @param {Object} own Its own.
+     * @returns {Object} a new KINDS entry
+     */
+    function like(base, own) {
+        return Object.assign({}, base, own);
+    }
+
+    /**
      * A kind by its id.
      * @param {string} id A kind's id.
      * @returns {?Object}
@@ -255,17 +298,12 @@
     /**
      * A screen's rows (A SCREEN'S ROWS above).
      * @param {string} graph The graph it shows: 'fc' | 'health' | 'radar'.
-     * @param {string} cal Its calendar's rows: '' (none), '2' or '3', or DENSE; none under an upper
-     *   graph.
-     * @param {string} [upper] The graph above the clock, on a screen of two graphs: 'health' |
-     *   'radar'.
+     * @param {string} cal Its calendar's rows: '' (none), '2' or '3', or DENSE.
      * @returns {Array<Object>} a new list
      */
-    function listOf(graph, cal, upper) {
+    function listOf(graph, cal) {
         var list = [{ k: 'strip' }], bar = BAR_OF[graph];
-        if (upper) {
-            list.push({ k: upper, size: UPPER_SIZE });
-        } else if (cal === DENSE) {
+        if (cal === DENSE) {
             // The radar bar under the compact calendar, the graph's own under the clock: the
             // forecast bar under the Rain radar's, whose bar is up top.
             list.push({ k: 'cal', rows: '2' }, { k: BAR_OF.radar });
@@ -281,11 +319,11 @@
      * calendar's seat), over the graph ('over': between the clock and the graph, the Forecast bar
      * at the bottom) or under it ('under'), its Bold values on with 3 days and off with 5, its
      * Weather icons and Weekdays on and its Stack high and low off, but for the values a card
-     * turns off (CARD GRAPHS).
+     * sets (CARD GRAPHS).
      * @param {string} place 'top' | 'over' | 'under'.
      * @param {string} days Its days: '3' | '5'.
-     * @param {{wd: boolean, bold: boolean}} [own] Its Weekdays or Bold values, over its days' (a
-     *   KINDS `summary`).
+     * @param {{icons: boolean, wd: boolean, bold: boolean, stack: boolean}} [own] Its Weather icons,
+     *   Weekdays, Bold values or Stack high and low, over its days' (a KINDS `summary`).
      * @returns {Array<Object>} a new list
      */
     function dailyListOf(place, days, own) {
@@ -298,36 +336,42 @@
     }
 
     /**
-     * A kind's screen with a calendar (A SCREEN'S ROWS): Daily summary's where it has one, its
-     * second graph under or above the clock where it has one (no calendar then), else its graph
-     * on the calendar; Blank's Watch bar and clock.
+     * A 5-day screen of the app's presets (THE APP'S PRESETS' SCREENS): Daily summary over the graph
+     * with its Bold values and Stack high and low on (dailyListOf), the Health bar in the Watch bar's
+     * place.
+     * @param {boolean} icons Its Weather icons.
+     * @returns {Array<Object>} a new list
+     */
+    function healthBarOver(icons) {
+        var rows = dailyListOf('over', '5', like(NO_ICONS_STACKED, { icons: icons }));
+        rows[0] = { k: BAR_OF.health };
+        return rows;
+    }
+
+    /**
+     * A kind's screen with a calendar (A SCREEN'S ROWS): a copy of its own rows where it has them
+     * (Blank's and the screens of two graphs among them: no calendar then), else Daily summary's
+     * where it has one, else its graph on the calendar.
      * @param {Object} kind A KINDS entry.
      * @param {string} cal Its calendar's rows: '' | '2' | '3' | DENSE.
      * @returns {Array<Object>} a new list
      */
     function screenOf(kind, cal) {
-        if (!kind.graph) { return M.copy(BLANK); }
-        if (kind.daily) { return dailyListOf(kind.daily, kind.days, kind.summary); }
-        if (kind.under) {
-            return [{ k: 'strip' }, { k: 'clock' }, { k: BAR_OF.fc }, { k: kind.under, size: UNDER_SIZE }, { k: 'fc', size: 'fill' }];
-        }
-        var list = listOf(kind.graph, kind.upper ? '' : cal, kind.upper);
-        // The upper graph's own bar between it and the clock (`upperBar`: the owner's, 11 Dec, "health
-        // graph above the clock should also show the health bar between health graph and clock").
-        if (kind.upperBar) { list.splice(M.idxOf(list, kind.upper) + 1, 0, { k: BAR_OF[kind.upper] }); }
-        return kind.strip === false ? list.filter(function (x) { return x.k !== 'strip'; }) : list;
+        return kind.rows ? M.copy(kind.rows) : kind.daily ? dailyListOf(kind.daily, kind.days, kind.summary)
+            : listOf(kind.graph, cal);
     }
 
     /**
      * The calendars a kind can have: every one, Dense only on a watch with the rain radar (an
-     * unknown one too), a kind's `cals` alone where it names them; none on Blank, nor on a screen
-     * of two graphs (its second graph or Daily summary has the calendar's seat, or the room).
+     * unknown one too), a kind's `cals` alone where it names them; none where its screen leaves no
+     * seat for one, as its rows say when one is asked for (Blank, a screen of two graphs or with
+     * Daily summary, a kind's own rows: the seat or the room is taken).
      * @param {Object} kind A KINDS entry.
      * @param {?Object} [env] Platform env.
      * @returns {Array<Array<string>>} [name, rows] pairs
      */
     function calendars(kind, env) {
-        if (!kind.graph || kind.upper || kind.under || kind.daily) { return []; }
+        if (M.idxOf(screenOf(kind, '2'), 'cal') === -1) { return []; }
         if (kind.cals) { return CALENDARS.filter(function (c) { return kind.cals.indexOf(c[1]) !== -1; }); }
         return !env || env.radar ? CALENDARS : CALENDARS.filter(function (c) { return c[1] !== DENSE; });
     }
@@ -406,14 +450,14 @@
     }
 
     /**
-     * Whether a kind's screen shows the rain radar, its graph or, Dense, its bar (adding it turns
-     * the radar on).
+     * Whether a kind's screen shows the rain radar, its graph among the screen's rows or, Dense, its
+     * bar (adding it turns the radar on).
      * @param {Object} kind A KINDS entry.
      * @param {string} [cal] Its calendar: DENSE shows the radar bar, on a kind that can have it.
      * @returns {boolean}
      */
     function showsRadar(kind, cal) {
-        return kind.graph === 'radar' || kind.upper === 'radar' || kind.under === 'radar'
+        return M.idxOf(screenOf(kind, ''), 'radar') !== -1
             || (cal === DENSE && calendars(kind).some(function (c) { return c[1] === DENSE; }));
     }
 
@@ -618,7 +662,6 @@
         DENSE: DENSE,
         BLANK: BLANK,
         NEAR: NEAR,
-        SCREEN_NAMES: SCREEN_NAMES,
         drawable: drawable,
         offered: offered,
         byId: byId,

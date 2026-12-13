@@ -15,6 +15,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   var swatchReadout = htmlLib.swatchReadout;
   // A joined row's no-divider class (' nb' / ' nbl'), shared with the checklist's rows.
   var nbClass = htmlLib.nbClass;
+  // A link's attributes to a place on the page (a dialog, a tab's section or a tab), escaped:
+  // the nav rows', as a link in copy and a tip's Show me write theirs.
+  var placeAttrs = htmlLib.placeAttrs;
   // The page's shared parts (lib/ui.js, concatenated before this file): the nav rows' red
   // arrow, the folding cards' chevron, the dialogs' header and their Delete are drawn with the
   // builders the page modules draw theirs with.
@@ -50,6 +53,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // The page's history entries, one per layer open (lib/back-steps.js): the phone's Back closes
   // the top layer. Inert under Node and in a WebView without history.pushState.
   var backSteps = (typeof require !== 'undefined') ? require('./back-steps.js') : PConf.backSteps;
+  // A link to a section: where the section is, and bringing its card into view (lib/section-links.js).
+  var sectionLinks = (typeof require !== 'undefined') ? require('./section-links.js') : PConf.sectionLinks;
   var formatDateValue = datePicker.formatDateValue;
   var parseDateParts = datePicker.parseDateParts;
   var dateValueFromParts = datePicker.dateValueFromParts;
@@ -61,6 +66,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   var eachItem = PConf.schemaWalk.eachItem;
   // A tab's sections with each dialog with an argument once per argument (schema-walk.js).
   var sectionsOf = PConf.schemaWalk.sectionsOf;
+  // The first section on any tab that passes a test, with its tab, and a tab's section by its id
+  // (schema-walk.js).
+  var findSection = PConf.schemaWalk.findSection;
+  var findTabSection = PConf.schemaWalk.findTabSection;
 
   /**
    * One register/get pair backed by a private map — the shape every extension
@@ -214,10 +223,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   PConf.checkWriters = makeRegistry();
 
   // --- hook registry ---
-  var loadFns = [], submitFns = [], readyFns = [], renderFns = [], normalizeFns = [], revertFns = [], backFns = [];
-  var dialogTopFns = [], tabDotFns = [];
+  var loadFns = [], healFns = [], submitFns = [], readyFns = [], renderFns = [], normalizeFns = [], replacedFns = [];
+  var backFns = [], dialogTopFns = [], tabDotFns = [];
   PConf.hooks = {
+    // onLoad runs as the page opens, after the heals, with {env, get, set, getInitial}: what a
+    // visit starts afresh (a one-shot toggle back off, a picker read off a stored value).
     onLoad: function (fn) { loadFns.push(fn); },
+    // onHeal(keys, fn): fn(S, env) heals the settings in place, as the page holds them at every
+    // visit (a colour left to the theme, an On demand list out of order). Pure and idempotent: it
+    // reads S and env, and writes only the keys it names. The engine runs the heals as the page
+    // opens, before the onLoad hooks (heal), and the presets run them on the settings an Apply
+    // would leave (page/settings/saved-presets-on.js), so a preset of the page's look is on.
+    onHeal: function (keys, fn) { healFns.push({ keys: keys.slice(), fn: fn }); },
     onSubmit: function (fn) { submitFns.push(fn); },
     // onReady runs at the end of boot() (after the first render) with a rich ctx that
     // exposes render()/save() so an overlay (e.g. the onboarding wizard) can push state
@@ -238,10 +255,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // compare the normalized state (blobOf), so a value only moved for the screen never
     // lights them, and save() settles S into it before the submit hooks run.
     onNormalize: function (fn) { normalizeFns.push(fn); },
-    // onRevert runs when Revert has put every setting back, before the repaint, with {S, env}:
-    // a page module drops what it holds beside the settings that a later tap would write back
-    // (the Undo after a delete restores the settings as they were before the delete).
-    onRevert: function (fn) { revertFns.push(fn); },
+    // onReplaced runs once every setting was replaced at once, before the repaint, with {S, env}:
+    // by Revert, or by a preset's Apply and Your settings' look coming back
+    // (page/settings/saved-presets-page.js applyToPage, restoreKept). A page module drops what it
+    // holds beside the settings that a later tap would write back (the Undo after a delete
+    // restores the settings as they were before the delete).
+    onReplaced: function (fn) { replacedFns.push(fn); },
     // onBack: fn() runs on the phone's Back with nothing open on the page (back-steps.js' base),
     // before the page answers it. A page module whose overlay stands for the page answers it
     // itself and returns true (setup opened by itself: its first step leaves the page).
@@ -253,14 +272,29 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     onDialogTop: function (fn) { dialogTopFns.push(fn); },
     // onTabDots: fn({S, env, tabOf}) returns {<tab id>: note} for the tabs a page module marks
     // beside the attention rows' (PConf.attentionResolvers): the same dot, its note in the tab's
-    // aria-label, never the Save button's confirm dialog. tabOf(sheetId) names the tab whose
-    // sections hold a dialog. Read at every render.
+    // aria-label, never the Save button's confirm dialog. tabOf(place) names the tab a place is on
+    // (html.js placeAttrs's shape: a dialog, a tab's section or a tab). Read at every render.
     onTabDots: function (fn) { tabDotFns.push(fn); },
     runLoad: function (ctx) { loadFns.forEach(function (fn) { fn(ctx); }); },
+    /**
+     * Run every heal, in registration order.
+     * @param {Object} S Settings (changed in place).
+     * @param {Object} [env] Platform env.
+     * @returns {void}
+     */
+    runHeal: function (S, env) { healFns.forEach(function (h) { h.fn(S, env); }); },
+    /** @returns {string[]} Every key a heal names, each once, in registration order. */
+    healKeys: function () {
+      var out = [];
+      healFns.forEach(function (h) {
+        h.keys.forEach(function (k) { if (out.indexOf(k) === -1) { out.push(k); } });
+      });
+      return out;
+    },
     runSubmit: function (ctx) { submitFns.forEach(function (fn) { fn(ctx); }); },
     runReady: function (ctx) { readyFns.forEach(function (fn) { fn(ctx); }); },
     runRender: function (ctx) { renderFns.forEach(function (fn) { fn(ctx); }); },
-    runRevert: function (ctx) { revertFns.forEach(function (fn) { fn(ctx); }); },
+    runReplaced: function (ctx) { replacedFns.forEach(function (fn) { fn(ctx); }); },
     runBack: function () { return backFns.some(function (fn) { return fn() === true; }); },
     /**
      * @param {{S: Object, env: Object, dialog: string}} ctx The settings, the env and the open dialog's id.
@@ -269,8 +303,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     runDialogTop: function (ctx) { return dialogTopFns.map(function (fn) { return fn(ctx) || ''; }).join(''); },
     /**
      * The tabs marked, the first note given for each.
-     * @param {{S: Object, env: Object, tabOf: function(string): ?string}} ctx The settings, the env and
-     *   the tab whose sections hold a dialog.
+     * @param {{S: Object, env: Object, tabOf: function(Object): ?string}} ctx The settings, the env and
+     *   the tab a place is on.
      * @returns {Object<string, string>} {<tab id>: note}.
      */
     runTabDots: function (ctx) {
@@ -346,6 +380,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * Put every setting back as a copy holds it, IN PLACE: S is shared by reference (the
+   * date and range wiring, every block), so it must stay the same object. A key the copy
+   * lacks goes; every key it holds takes its value.
+   * @param {Object} S Settings (changed in place).
+   * @param {Object} snap What they become (a copy of S, Object.assign).
+   * @returns {void}
+   */
+  function restoreState(S, snap) {
+    var k;
+    for (k in S) {
+      if (Object.prototype.hasOwnProperty.call(S, k) && !Object.prototype.hasOwnProperty.call(snap, k)) { delete S[k]; }
+    }
+    for (k in snap) { if (Object.prototype.hasOwnProperty.call(snap, k)) { S[k] = snap[k]; } }
+  }
+
+  /**
    * A page-only item's value on open (item.uiOnly): its initFrom display resolver's
    * answer fn(S, env, args) over the hydrated settings, else its defaultValue. A page-only
    * item is a control the page keeps for its own sake (e.g. "Separate hours", whose
@@ -361,6 +411,53 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var fn = spec && PConf.displayResolvers.get(spec.resolver);
     var v = fn ? fn(S, env, Object.assign({ messageKey: item.messageKey }, spec.args || {})) : undefined;
     return typeof v === 'undefined' ? item.defaultValue : v;
+  }
+
+  var rowsCache = { schema: null, items: [] };
+
+  /**
+   * The page-only rows that read their value off the settings (uiOnly, initFrom), kept for the
+   * schema.
+   * @param {Object} schema Config schema.
+   * @returns {Array<Object>} Their items, in the schema's order.
+   */
+  function initFromItems(schema) {
+    if (rowsCache.schema !== schema) {
+      rowsCache.schema = schema;
+      rowsCache.items = [];
+      eachItem(schema, function (it) {
+        if (it.uiOnly && it.messageKey && it.initFrom) { rowsCache.items.push(it); }
+      });
+    }
+    return rowsCache.items;
+  }
+
+  /**
+   * Read each page-only row that reads its value off the settings (uiOnly, initFrom) off them
+   * again, as hydrate does as the page opens: after a change of many settings at once (a preset's
+   * Apply). A page-only row without initFrom keeps its value.
+   * @param {Object} schema Config schema.
+   * @param {Object} S Settings (changed in place).
+   * @param {Object} [env] Platform env.
+   * @returns {Object} S
+   */
+  function deriveRows(schema, S, env) {
+    initFromItems(schema).forEach(function (it) { S[it.messageKey] = resolveInitFrom(it, S, env); });
+    return S;
+  }
+
+  /**
+   * The settings as the page holds them at a visit: every heal over them (PConf.hooks.onHeal),
+   * then the page-only rows read off them again (deriveRows). boot() runs it as the page opens,
+   * and the presets on the settings an Apply would leave.
+   * @param {Object} schema Config schema.
+   * @param {Object} S Settings (changed in place).
+   * @param {Object} [env] Platform env.
+   * @returns {Object} S
+   */
+  function heal(schema, S, env) {
+    PConf.hooks.runHeal(S, env);
+    return deriveRows(schema, S, env);
   }
 
   /**
@@ -1510,7 +1607,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // The kicker: where the dialog opened from, or its kickerBy answer, which names what it is
     // part of (a value's screen: its slot's dialog and its plugin).
     return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
-        introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec), rename)
+        introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec), rename,
+        Boolean(sec.closeKeeps))
       + '<div class="ssel-list esheet">' + pin + top
       + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
       + body + '</div>' + renderPickSheet(schema, cx);
@@ -1546,58 +1644,37 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The first section on any tab that passes a test; null when none does.
-   * @param {Object} schema Config schema.
-   * @param {function(Object): boolean} pred The test.
-   * @returns {?Object} The section.
+   * The test for the sheetOnly section a sheet id names. A dialog with an argument's id names the
+   * section bound to that argument (schema-walk.js boundSections).
+   * @param {string} id The sheetId.
+   * @returns {function(Object): boolean} The test.
    */
-  function findSection(schema, pred) {
-    var ti, si, tabs = schema.tabs || [], secs;
-    for (ti = 0; ti < tabs.length; ti++) {
-      secs = sectionsOf(tabs[ti]);
-      for (si = 0; si < secs.length; si++) {
-        if (pred(secs[si])) { return secs[si]; }
-      }
-    }
-    return null;
+  function isSheet(id) {
+    return function (sec) { return Boolean(sec.sheetOnly) && sec.sheetId === id; };
   }
 
   /**
-   * The section an id names (its id, else its title, as a card header marks it), on any tab;
-   * null when none does.
-   * @param {Object} schema Config schema.
-   * @param {string} id The section's id.
-   * @returns {?Object} The section.
-   */
-  function findSectionById(schema, id) {
-    return findSection(schema, function (sec) { return (sec.id || sec.title) === id; });
-  }
-
-  /**
-   * The sheetOnly section a sheet id names, on any tab; null when none does. A dialog with an
-   * argument's id names the section bound to that argument (schema-walk.js boundSections).
+   * The sheetOnly section a sheet id names, on any tab; null when none does.
    * @param {Object} schema Config schema.
    * @param {string} id The sheetId.
    * @returns {?Object} The section.
    */
   function findSheetSection(schema, id) {
-    return findSection(schema, function (sec) { return Boolean(sec.sheetOnly) && sec.sheetId === id; });
+    var at = findSection(schema, isSheet(id));
+    return at ? at.section : null;
   }
 
   /**
-   * The tab whose sections hold the dialog a sheet id names (findSheetSection's); null for none.
+   * The tab a place is on (html.js placeAttrs's shape): the tab whose sections hold a dialog
+   * (findSheetSection's), a tab section's tab, or the tab itself; null for a place no tab holds.
    * @param {Object} schema Config schema.
-   * @param {string} id The sheetId.
+   * @param {({sheet: string}|{section: string}|{tab: string})} place The place.
    * @returns {?string} The tab's id.
    */
-  function tabOfSheet(schema, id) {
-    var tabs = schema.tabs || [], ti;
-    for (ti = 0; ti < tabs.length; ti++) {
-      if (sectionsOf(tabs[ti]).some(function (sec) { return Boolean(sec.sheetOnly) && sec.sheetId === id; })) {
-        return tabs[ti].id;
-      }
-    }
-    return null;
+  function tabOfPlace(schema, place) {
+    if (place.tab) { return place.tab; }
+    var at = place.sheet ? findSection(schema, isSheet(place.sheet)) : findTabSection(schema, place.section);
+    return at ? at.tab.id : null;
   }
 
   /**
@@ -1605,7 +1682,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * out — × (close and discard what was changed since the dialog opened) on a dialog opened
    * from a tab, ‹ (back to the dialog it was opened from, keeping the changes) on a nested
    * one — then the kicker (where it was opened from) over the title, with the title's '?' and
-   * reset beside it, and Done (keep the changes) on the right.
+   * reset beside it, and Done (keep the changes) on the right. A dialog whose section keeps
+   * what it changed as it closes (closeKeeps: a list that applies each change as it is made,
+   * My presets) has no Done, and its × closes it keeping the changes, as ‹ and Done do.
    * @param {string} titleId DOM id of the title.
    * @param {string} title The dialog's title (plain text).
    * @param {string} kicker Where it opened from (plain text, '' for none).
@@ -1616,16 +1695,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    *   value: string, editing: boolean}} [rename] A title that renames (renderEditModal): a pencil after it,
    *   or while it is renamed a field holding the name and OK in Done's place (the title stays
    *   for assistive tech, as the dialog's label).
+   * @param {boolean} [keeps] The section's closeKeeps: no Done, and a × that keeps the changes.
    * @returns {string} Header HTML.
    */
-  function dialogHeader(titleId, title, kicker, nested, info, afterTitle, rename) {
+  function dialogHeader(titleId, title, kicker, nested, info, afterTitle, rename, keeps) {
     return ui.header({
       titleId: titleId, title: title, titleHtml: labelWithInfo(title, info || ''), kicker: kicker,
       way: nested ? { glyph: '&#8249;', label: 'Back', at: { 'data-dlg-back': true } }
+        : keeps ? { glyph: '&#215;', label: 'Close', at: { 'data-dlg-back': true } }
         : { glyph: '&#215;', label: 'Close and discard changes', at: { 'data-dlg-close': true } },
       pen: rename ? { 'data-dlg-rename': true } : null,
       afterTitle: afterTitle || '',
-      done: { 'data-dlg-done': true },
+      done: keeps ? null : { 'data-dlg-done': true },
       rename: rename && rename.editing ? { at: { 'data-dlg-rename-in': true }, okAt: { 'data-dlg-rename-ok': true },
         label: rename.label, maxlength: rename.maxlength, placeholder: rename.placeholder, value: rename.value } : null
     });
@@ -1858,6 +1939,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return html ? '<div class="blockrow' + (sticky ? ' sticky' : '') + '">' + html + '</div>' : '';
   }
 
+  /**
+   * A block's markup as it comes, with no row around it: a tab's pinned block (renderPin) and a
+   * bare section's (renderSection). '' without a block or a render context, for a block nobody
+   * registered, and where it draws nothing.
+   * @param {?string} id A block id.
+   * @param {?Object} cx Render context ({S, ENV, USERDATA}).
+   * @returns {string} HTML.
+   */
+  function drawnBlock(id, cx) {
+    var fn = id && cx ? PConf.blocks.get(id) : null;
+    return fn ? fn(cx.S, cx.ENV, cx.USERDATA) || '' : '';
+  }
+
   // The single-value pickers an optionsFrom list can feed: the value is one of the options,
   // so a derived list that drops it snaps it (resolveRowItem, snapShownOptions). A checklist
   // is not one: its rows are its options and it has no value of its own.
@@ -1959,20 +2053,45 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * A text an item reads off the settings through the hint-resolver registry (its labelFrom or
+   * navNoteFrom: {resolver, args}, the args handed over as a copy), else its static one: without
+   * the field or a render context, with the resolver unregistered, or where it answers null or ''.
+   * (A staticText's textFrom keeps its own rule: there '' means no note, resolveStaticText.)
+   * @param {?{resolver: string, args: ?Object}} from The item's field.
+   * @param {?Object} cx Render context ({S, ENV}).
+   * @param {string} fallback The item's static text.
+   * @returns {string} The text (plain).
+   */
+  function fromResolver(from, cx, fallback) {
+    if (from && cx) {
+      var fn = PConf.hintResolvers.get(from.resolver);
+      var v = fn ? fn(cx.S, cx.ENV, Object.assign({}, from.args || {})) : null;
+      if (v != null && v !== '') { return String(v); }
+    }
+    return fallback;
+  }
+
+  /**
    * An item's label: the one read off the settings when it has labelFrom (e.g. "Tomorrow.io
-   * API key" for the picked provider, "Delete Graph 2"), through the hint-resolver registry
-   * like a hint, else its static label.
+   * API key" for the picked provider, "Delete Graph 2"), else its static label (fromResolver).
    * @param {Object} item Schema item (label, optional labelFrom: {resolver, args}).
    * @param {?Object} cx Render context.
    * @returns {string} The label (plain text).
    */
   function itemLabel(item, cx) {
-    if (item.labelFrom && cx) {
-      var fn = PConf.hintResolvers.get(item.labelFrom.resolver);
-      var v = fn ? fn(cx.S, cx.ENV, Object.assign({}, item.labelFrom.args || {})) : null;
-      if (v != null && v !== '') { return String(v); }
-    }
-    return item.label;
+    return fromResolver(item.labelFrom, cx, item.label);
+  }
+
+  /**
+   * A nav row's note on the right, before its chevron: the one read off the settings when it has
+   * navNoteFrom (e.g. how many presets My presets holds), else its static navNote (how many rows a
+   * sheet holds; fromResolver).
+   * @param {Object} item Schema item (navNote, optional navNoteFrom: {resolver, args}).
+   * @param {?Object} cx Render context.
+   * @returns {string} The note (plain text), '' for none.
+   */
+  function navNoteOf(item, cx) {
+    return fromResolver(item.navNoteFrom, cx, item.navNote || '');
   }
 
   /**
@@ -1996,17 +2115,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * here it stayed at the DARK link color when the page flipped to the light theme.
    *
    * @param {Object} item Schema item; uses `label` and the optional `hint` / `icon`.
-   * @param {string} attr Data attribute the click delegate matches ('data-action' or
-   *   'data-edit-sheet').
-   * @param {string} value That attribute's value — the action id or the sheet id.
+   * @param {string} attrs What a tap on it does, as the attributes the click delegate matches,
+   *   escaped: a place's (html.js placeAttrs: a dialog, a tab's section or a tab) or an
+   *   action's (actionAttrs).
    * @param {(string|boolean)} noDivider Join mode from nextVisibleJoins(), for nbClass().
-   * @param {Object} [cx] Render context (hintFrom / labelFrom / summaryFaintFrom).
+   * @param {Object} [cx] Render context (hintFrom / labelFrom / navNoteFrom / summaryFaintFrom).
    * @param {string} [swatch] The badge's preview (editSwatchHtml), before the chevron.
    * @param {string} [ariaNote] The badge's state in words (badge.ariaNote, e.g. the hex the
    *   aria-hidden swatch shows), said to a screen reader as visually hidden text.
    * @returns {string} Row HTML.
    */
-  function chevronRow(item, attr, value, noDivider, cx, swatch, ariaNote) {
+  function chevronRow(item, attrs, noDivider, cx, swatch, ariaNote) {
     // A nav row's sub-line is a SUMMARY of what it leads to (the live state a hintFrom
     // resolver reads off the settings, else the static hint), so it stays in view — no '?'.
     var summary = item.hint || '';
@@ -2014,26 +2133,34 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       var derived = resolveHint(item, cx.S, cx.ENV, undefined);
       if (derived !== undefined) { summary = derived; }
     }
-    var label = itemLabel(item, cx);
+    var label = itemLabel(item, cx), note = navNoteOf(item, cx);
     var faint = item.summaryFaintFrom && cx
       && PConf.showWhen.evaluate(item.summaryFaintFrom, cx.evalCtx);
     var sub = summary ? '<div class="hint' + (faint ? ' faint' : '') + '">' + summary + '</div>' : '';
-    // An action row's argument (item.actionArg), handed to its action as data-action-arg.
-    var arg = attr === 'data-action' && item.actionArg != null
-      ? ' data-action-arg="' + esc(String(item.actionArg)) + '"' : '';
     // A link row (style: 'link'): the action as a line of link-coloured text, no chevron —
     // a reset or an outside link, which leads nowhere inside the page.
     if (item.style === 'link') {
       return '<div class="row linkrow' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '">'
-        + '<button type="button" class="txt-link" ' + attr + '="' + esc(value) + '"' + arg + '>' + esc(label) + '</button>'
+        + '<button type="button" class="txt-link" ' + attrs + '>' + esc(label) + '</button>'
         + '</div>';
     }
-    return '<div class="row nav' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '" ' + attr + '="'
-      + esc(value) + '"' + arg + ' role="button" tabindex="0" style="cursor:pointer">'
+    return '<div class="row nav' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '" ' + attrs
+      + ' role="button" tabindex="0" style="cursor:pointer">'
       + '<div class="lft"><div class="lbl">' + labelIconHtml(item) + esc(label) + '</div>' + sub
       + (ariaNote ? '<span class="sr-only">' + esc(String(ariaNote)) + '</span>' : '') + '</div>'
-      + '<div class="rgt">' + (swatch || '') + (item.navNote ? '<span class="nav-note">' + esc(item.navNote) + '</span>' : '')
+      + '<div class="rgt">' + (swatch || '') + (note ? '<span class="nav-note">' + esc(note) + '</span>' : '')
       + ui.navArrow() + '</div></div>';
+  }
+
+  /**
+   * An action row's attributes: its action (data-action), and its argument (item.actionArg),
+   * handed to the action as data-action-arg.
+   * @param {Object} item The `button` item.
+   * @returns {string} The attributes, escaped.
+   */
+  function actionAttrs(item) {
+    return 'data-action="' + esc(item.action) + '"'
+      + (item.actionArg != null ? ' data-action-arg="' + esc(String(item.actionArg)) + '"' : '');
   }
 
   // Render one schema item honoring showWhen. Returns { html, kind } with kind in
@@ -2057,11 +2184,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (item.type === 'button' && item.style === 'delete') { return { kind: 'control', html: deleteItemHtml(item, cx) }; }
     // A tappable action row: dispatches to PConf.actions[item.action] via the scroll click handler.
     if (item.type === 'button') {
-      // gotoTab: a nav row that brings another tab to the front (a tab link's
-      // [data-goto-tab] path), e.g. a status bar's Alerts row opening the Alerts tab.
-      return { kind: 'control', html: item.gotoTab
-        ? chevronRow(item, 'data-goto-tab', item.gotoTab, noDivider, cx)
-        : chevronRow(item, 'data-action', item.action, noDivider, cx) };
+      // gotoTab: a nav row that leads to a place on the page (html.js placeAttrs: a tab's
+      // section, or a tab), as a link to it does.
+      return { kind: 'control', html: chevronRow(item, item.gotoTab ? placeAttrs(item.gotoTab) : actionAttrs(item),
+        noDivider, cx) };
     }
     // A row whose only job is to open a sheetOnly section — the button row's shape,
     // dispatching to the edit-sheet handler instead of PConf.actions. Use it for a sheet
@@ -2084,7 +2210,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         badgeSwatch = editSwatchHtml({ editSheet: sId, editBadge: navBadge });
         badgeNote = (navBadge && navBadge.ariaNote) ? String(navBadge.ariaNote) : '';
       }
-      return { kind: 'control', html: chevronRow(item, 'data-edit-sheet', sId, noDivider, cx, badgeSwatch, badgeNote) };
+      return { kind: 'control', html: chevronRow(item, placeAttrs({ sheet: sId }), noDivider, cx, badgeSwatch,
+        badgeNote) };
     }
     if (item.type === 'staticText') {
       // a joinPrevious static acts as the control's description, so the join modifier tightens its
@@ -2501,8 +2628,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * stored key's default, then — for each item flagged `convertsDefaults` (the Theme
    * row) whose value at open differs from its default — that value with the item's
    * onChange hooks run over the defaults, as picking it would have run them. So the
-   * colours a light theme converted (the time colour, the rain bars) count as defaults
-   * for a light-theme page, not as the user's own picks.
+   * colours a light theme converted (the time colour, the calendar's weekend colours) count
+   * as defaults for a light-theme page, not as the user's own picks.
    * @param {Object} schema Config schema.
    * @param {Object} initial The settings as the page opened.
    * @param {Object} env Platform env.
@@ -2591,7 +2718,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * card's header. Inside every card, the items flagged `more: true` render after a
    * "More options · N more" row that opens them; the card opens with them already out
    * when one of them holds a customised value (moreDiffers). The section's block closes
-   * its last card. Empty cards drop out.
+   * its last card. Empty cards drop out. A tab's section marks its first card with its id
+   * (data-sec), which a link to the section finds (section-links.js revealSection).
    * @param {Object} sec The section.
    * @param {Object} cx Render context (infoOpen / moreOpen are the page's UI-only maps).
    * @param {string} secKey A key for the section unique on the page (cards and their
@@ -2602,6 +2730,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function buildCards(sec, cx, secKey, untitled) {
     if (sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx)) { return []; }
     var hosted = hostedToggleKeys(sec, cx);
+    // A dialog's cards (untitled) are no link's target.
+    var mark = untitled ? '' : secMark([sec.id]);
     var groups = [{ head: null, items: [] }], i, it;
     for (i = 0; i < sec.items.length; i++) {
       it = sec.items[i];
@@ -2650,8 +2780,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       introOpen = Boolean(introId && infoOpen[introId]);
       intro = head.intro && (!introId || introOpen) ? '<div class="intro">' + head.intro + '</div>' : '';
       var isCollapsible = gi === 0 && Boolean(sec.collapsible) && !untitled;
-      var collId = sec.id || sec.title;
-      var isOpen = isCollapsible ? !(cx.collapsed || {})[collId] : true;
+      var isOpen = isCollapsible ? !(cx.collapsed || {})[sec.id] : true;
       // The section's note (noteFrom) rides its own card's header; its info text shows at the
       // top of the card while its '?' is on.
       var note = !g.head && !untitled && !isCollapsible ? sectionNote(sec, cx) : null;
@@ -2660,7 +2789,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         note.open = Boolean(note.info && infoOpen[note.id]);
         if (note.open) { intro += '<div class="intro">' + note.info + '</div>'; }
       }
-      var hdr = cardHeaderHtml({ title: head.title, secId: collId, collapsible: isCollapsible, open: isOpen,
+      var hdr = cardHeaderHtml({ title: head.title, secId: sec.id, collapsible: isCollapsible, open: isOpen,
         introId: introId, introOpen: introOpen, labelAction: head.labelAction, note: note,
         toggle: head.toggle, titleFrom: sec.titleFrom, titleBy: Boolean(sec.titleBy && !g.head && !untitled) }, cx);
       var body = intro + mainR.html + blockHtml;
@@ -2688,11 +2817,23 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // without a subheader.
       var look = cardLook(g.head ? g.head.style : sectionStyle(sec, cx));
       cards.push({ isEmpty: false, html: '<div class="card' + (hdr ? '' : ' nohdr')
-        + (look ? ' ' + look : '') + '">' + hdr
+        + (look ? ' ' + look : '') + '"' + mark + '>' + hdr
         + (isOpen ? '<div>' + body + '</div>' : '') + '</div>'
         + dels.map(function (d) { return renderItem(d, null, cx, false).html; }).join('') });
+      mark = '';
     }
     return cards;
+  }
+
+  /**
+   * The mark on a tab's card that names the sections it shows (data-sec: their ids, apart by
+   * spaces, as a card of several sections, a groupCard, holds them), which a link to one of them
+   * finds by [data-sec~="<id>"] (section-links.js revealSection).
+   * @param {string[]} ids The ids.
+   * @returns {string} The attribute.
+   */
+  function secMark(ids) {
+    return ' data-sec="' + esc(ids.join(' ')) + '"';
   }
 
   /**
@@ -2715,15 +2856,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * Render one section as its card(s) (buildCards).
+   * Render one of a tab's sections as its card(s) (buildCards).
    * @param {Object} sec The schema section.
    * @param {Object} cx Render context.
-   * @param {string} [secKey] The key its cards and their More options are remembered
-   *   under; 'sec:' + its id or title when omitted.
+   * @param {Object} tab Its tab: its cards and their More options are remembered under the tab's
+   *   id and the section's.
    * @returns {string} Card HTML, or '' when every card is empty.
    */
-  function renderSection(sec, cx, secKey) {
-    return buildCards(sec, cx, secKey || ('sec:' + (sec.id || sec.title || ''))).map(function (c) { return c.html; }).join('');
+  function renderSection(sec, cx, tab) {
+    // sec.bare: the section's block as it comes, with no card, title or row around it, in a plain
+    // box that names the section for a link; nothing where it draws nothing (the presets' switcher
+    // over the Watchface tab's pinned watch).
+    if (sec.bare) {
+      var html = sec.showWhen && !PConf.showWhen.isVisible(sec, cx.evalCtx) ? '' : drawnBlock(sec.block, cx);
+      return html ? '<div' + secMark([sec.id]) + '>' + html + '</div>' : '';
+    }
+    return buildCards(sec, cx, tab.id + ':' + sec.id).map(function (c) { return c.html; }).join('');
   }
 
   // Render a run of consecutive sections that share a groupCard id as ONE card: each
@@ -2731,16 +2879,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // and their intros/items stack inside a single card. An empty sub-section (all items
   // gated off — e.g. a disabled feature) drops out entirely, sub-header and all, via the
   // same emptiness rule renderSection uses, so the group collapses cleanly. '' if all empty.
+  // The card names the sections it shows (secMark).
   function renderSectionGroup(sections, cx) {
-    var inner = '', i, sec, built;
+    var inner = '', ids = [], i, sec, built;
     for (i = 0; i < sections.length; i++) {
       sec = sections[i];
       built = buildSectionBody(sec, cx);
       if (built.isEmpty) { continue; }
+      ids.push(sec.id);
       if (sec.title) { inner += '<div class="subhdr">' + esc(sec.title) + '</div>'; }
       inner += built.body;
     }
-    return inner ? '<div class="card nohdr">' + inner + '</div>' : '';
+    return inner ? '<div class="card nohdr"' + secMark(ids) + '>' + inner + '</div>' : '';
   }
 
   /**
@@ -2749,14 +2899,14 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * first click expands.
    *
    * @param {Object} schema Config schema.
-   * @returns {Object} Map of sectionId/title -> true for collapsible sections.
+   * @returns {Object} Map of section id -> true for collapsible sections.
    */
   function initialCollapsed(schema) {
     var map = {}, ti, si, sec, tabs = schema.tabs || [];
     for (ti = 0; ti < tabs.length; ti++) {
       for (si = 0; si < tabs[ti].sections.length; si++) {
         sec = tabs[ti].sections[si];
-        if (sec.collapsible) { map[sec.id || sec.title] = true; }
+        if (sec.collapsible) { map[sec.id] = true; }
       }
     }
     return map;
@@ -2788,8 +2938,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function renderTabBar(schema, activeTab, cx) {
     var h = '', i, tab, att, note, aria, svg, dot;
     // The tabs a page module marks (PConf.hooks.onTabDots), beside the attention rows'.
-    var marks = cx ? PConf.hooks.runTabDots({ S: cx.S, env: cx.ENV, tabOf: function (sheetId) {
-      return tabOfSheet(schema, sheetId);
+    var marks = cx ? PConf.hooks.runTabDots({ S: cx.S, env: cx.ENV, tabOf: function (place) {
+      return tabOfPlace(schema, place);
     } }) : {};
     for (i = 0; i < schema.tabs.length; i++) {
       tab = schema.tabs[i];
@@ -2826,6 +2976,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       var t = schema.tabs[ti];
       if (cx && !PConf.showWhen.isVisible(t, cx.evalCtx)) { continue; }
       if (t.id !== activeTab) { continue; }
+      // A tab's section has an id, unique on the page: its cards are kept and found by it (its
+      // fold, its More options, a link to it: section-links.js), so one without is a mistake in
+      // the schema, not a card to draw.
+      t.sections.forEach(function (sec) {
+        if (!sec.sheetOnly && !sec.id) { throw new Error('A section of the ' + t.id + ' tab has no id'); }
+      });
       // The tab's panes (tab.panes: a segmented switcher at the top, e.g. Forecast · Rain
       // radar · Health) and its pinned preview (tab.pinBlock, or the active pane's
       // pinBlock): the switcher scrolls away, the preview stays in view while the cards
@@ -2834,8 +2990,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // and including that one share a .pin-scope box, and a sticky element never leaves its
       // parent, so past that section the header scrolls away with the page.
       // A section with beforePin renders into `lead` instead: above all of that, first in
-      // the tab, scrolling away with the page (the fetch-error notices: the news the page
-      // opens on).
+      // the tab, scrolling away with the page (the Watchface tab's feature tips, then its
+      // presets' switcher, a bare section, over the pinned watch).
       var pane = activePaneOf(t, cx);
       var scoped = Boolean(t.pinThrough), passedPin = false;
       var lead = '', pin = renderPin(t, pane, cx), body = '';
@@ -2852,7 +3008,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         if (sec.sheetOnly) { continue; }
         if (sec.pane && pane && sec.pane !== pane.id) { continue; }
         if (sec.beforePin) {
-          lead += renderSection(sec, cx, t.id + ':' + (sec.id || si));
+          lead += renderSection(sec, cx, t);
           continue;
         }
         // Consecutive sections sharing a groupCard id render into one card (titles become
@@ -2865,7 +3021,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           }
           body += renderSectionGroup(group, cx);
         } else {
-          body += renderSection(sec, cx, t.id + ':' + (sec.id || si));
+          body += renderSection(sec, cx, t);
         }
       }
       if (scoped) { body += '</div>'; }
@@ -2928,13 +3084,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       seg += '</div>';
     }
-    var blockId = (pane && pane.pinBlock) || tab.pinBlock;
-    var block = '';
-    if (blockId && cx) {
-      var fn = PConf.blocks.get(blockId);
-      block = fn ? (fn(cx.S, cx.ENV, cx.USERDATA) || '') : '';
-    }
-    // The switcher rides above the pinned header, not in it, so it scrolls away and the
+    var block = drawnBlock((pane && pane.pinBlock) || tab.pinBlock, cx);
+    // The pane switcher rides above the pinned header, not in it, so it scrolls away and the
     // pinned preview alone keeps the top of the screen (owner, 2026-10-04).
     // tab.pinBare: the block draws its own cards (the Watchface tab's watch, one card per view),
     // so the pin gives it no card of its own.
@@ -2945,7 +3096,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * Page entry point (browser only): hydrate state from the injected schema/config,
-   * wire the DOM event handlers, run onLoad hooks, and render. Never called from the
+   * wire the DOM event handlers, run the heals and the onLoad hooks, and render. Never called from the
    * Node tests, which exercise the pure helpers above.
    *
    * @returns {void}
@@ -3330,19 +3481,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       if (close.onClose) { close.onClose(); }
     }
     /**
-     * Put every setting back as the snapshot holds it, IN PLACE: S is shared by
-     * reference with the date and range wiring, so it must stay the same object.
-     * @param {Object} snap A copy of S (Object.assign).
-     * @returns {void}
-     */
-    function restoreState(snap) {
-      var k;
-      for (k in S) {
-        if (Object.prototype.hasOwnProperty.call(S, k) && !Object.prototype.hasOwnProperty.call(snap, k)) { delete S[k]; }
-      }
-      for (k in snap) { if (Object.prototype.hasOwnProperty.call(snap, k)) { S[k] = snap[k]; } }
-    }
-    /**
      * The label a tab shows in the bar, for a dialog's kicker.
      * @param {string} id Tab id.
      * @returns {string} Its label, or ''.
@@ -3472,7 +3610,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     function cancelDialog() {
       dateWiring.flushPending();
       var root = editStack[0];
-      if (root && root.snap) { restoreState(root.snap); }
+      if (root && root.snap) { restoreState(S, root.snap); }
       closeModal();
     }
     /**
@@ -3752,7 +3890,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     /**
      * Put every setting back as the page held it once ready (restoreState keeps S the same
      * object), stamps aside; let the page modules drop what they hold beside the settings
-     * (PConf.hooks.onRevert: an Undo would write a deleted thing's settings back), repaint, and
+     * (PConf.hooks.onReplaced: an Undo would write a deleted thing's settings back), repaint, and
      * say so.
      * @returns {void}
      */
@@ -3760,11 +3898,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // A stamp keeps its newest value: it records what the page did, not a pick to undo.
       var stamps = {}, i;
       for (i = 0; i < stampKeys.length; i++) { stamps[stampKeys[i]] = S[stampKeys[i]]; }
-      restoreState(readySnap);
+      restoreState(S, readySnap);
       for (i = 0; i < stampKeys.length; i++) {
         if (stamps[stampKeys[i]] !== undefined) { S[stampKeys[i]] = stamps[stampKeys[i]]; }
       }
-      PConf.hooks.runRevert({ S: S, env: ENV });
+      PConf.hooks.runReplaced({ S: S, env: ENV });
       render();
       var el = document.getElementById('toast');
       if (el && el.classList) {
@@ -3779,12 +3917,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // wherever the previous tab's offset happened to clamp.
     var tabScroll = {};
     /**
-     * THE tab switch: a tab-bar tap, a [data-goto-tab] link in an intro, a hint, a note or
-     * an open sheet, and the Save dialog's fix (confirmChoice), which opens thenSheet over
-     * the tab. It closes whatever is open as closeModal does (a pending date settle lands,
-     * render() closes the dialog on that edge, the sheet's onClose runs) but leaves focus to
-     * the caller. A switch keeps the old tab's scroll offset and restores the new one's; the
-     * tab bar then scrolls so the tab shows, unless a fix stays on the tab already showing.
+     * THE tab switch: a tab-bar tap, a tab or section link (data-goto-tab, data-goto-section) in
+     * an intro, a hint, a note or an open sheet, and the Save dialog's fix (confirmChoice), which
+     * opens thenSheet over the tab. It closes whatever is open as closeModal does (a pending date
+     * settle lands, render() closes the dialog on that edge, the sheet's onClose runs) but leaves
+     * focus to the caller. A switch keeps the old tab's scroll offset and restores the new one's;
+     * the tab bar then scrolls so the tab shows, unless a fix stays on the tab already showing.
      * @param {string} id The tab to bring to the front.
      * @param {?Object} [thenSheet] The sheet to open over it (the `sheet` shape), or none.
      * @returns {void}
@@ -3856,21 +3994,38 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       return false;
     }
     /**
-     * A tab link's switch (a [data-goto-tab] link in copy, or an overlay's: the ready ctx's
-     * gotoTab): bring the tab to the front, closing whatever is open (switchTab), on a pane
-     * when one is named — from its top when it was showing another — and put focus on the
-     * tab. A tab the bar hides stays put.
+     * A tab link's switch (a [data-goto-tab] link, or a page module's: the ready ctx's
+     * gotoTab): bring the tab to the front, closing whatever is open (switchTab), and put focus
+     * on the tab. A tab the bar hides stays put.
      * @param {string} id The tab.
-     * @param {?string} [pane] Its pane to show (data-goto-pane), or none.
      * @returns {void}
      */
-    function gotoTab(id, pane) {
+    function gotoTab(id) {
       if (!tabShown(id)) { return; }
-      var paneMoved = Boolean(pane) && activePane[id] !== pane;
-      if (paneMoved) { activePane[id] = pane; tabScroll[id] = 0; }
       switchTab(id);
-      if (paneMoved) { document.getElementById('scroll').scrollTop = 0; }
       focusActiveTab();
+    }
+    /**
+     * A section link's switch (a [data-goto-section] link, or a page module's: the ready ctx's
+     * gotoSection): bring the section's tab to the front on the section's pane, from the pane's
+     * top when the tab was showing another, closing whatever is open (switchTab); open the card
+     * where it folds and bring it into view (section-links.js revealSection), also on the tab
+     * already in front. A section this watch doesn't show (sectionOf) changes nothing, as a tab
+     * link to a tab the bar hides doesn't; one whose card has nothing to show stops on its pane,
+     * focus on the tab.
+     * @param {string} id The section's id.
+     * @returns {void}
+     */
+    function gotoSection(id) {
+      var at = sectionLinks.sectionOf(SCHEMA, id, evalCtx());
+      if (!at) { return; }
+      var tab = at.tab.id, pane = at.section.pane, scroll = document.getElementById('scroll');
+      var paneMoved = Boolean(pane) && activePane[tab] !== pane;
+      if (paneMoved) { activePane[tab] = pane; tabScroll[tab] = 0; }
+      if (at.section.collapsible) { collapsed[id] = false; }
+      switchTab(tab);
+      if (paneMoved) { scroll.scrollTop = 0; }
+      if (!sectionLinks.revealSection(scroll, id)) { focusActiveTab(); }
     }
     // Tab bar: a tap switches to its tab.
     function wireTabBar() {
@@ -3931,7 +4086,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // hand-curated duplicate of #scroll's list. Returns true when handled.
     // (The two hosts used to check these in different orders; no element matches
     // two of the selectors — data-action rides button rows, .lbl-act, .txt-act-btn
-    // and the intros' .txt-link, data-goto-tab the copy's tab links (.txt-link too),
+    // and the intros' .txt-link, data-goto-tab and data-goto-section the copy's links (.txt-link
+    // too) and the nav rows that lead to a place,
     // data-copy the hints' .copybtn, none nested in toggle/data-v/color controls — so
     // one canonical order serves both.)
     function controlClick(e) {
@@ -3998,12 +4154,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         setValue(t.getAttribute('data-k'), t.getAttribute('data-v'));
         render(); return true;
       }
-      // A tab link (.txt-link data-goto-tab) in copy: brings its tab to the front, from the
-      // tab body or from inside an open sheet (which closes). A tab the bar hides stays put.
-      // A link that names a pane (data-goto-pane, e.g. Graphs › Forecast) opens the tab on
-      // that pane, from its top when it was showing another.
-      if ((t = e.target.closest('[data-goto-tab]'))) {
-        gotoTab(t.getAttribute('data-goto-tab'), t.getAttribute('data-goto-pane'));
+      // A tab link (data-goto-tab) brings its tab to the front, and a section link
+      // (data-goto-section: in copy, a Show me, a nav row) its section's card into view, on its
+      // tab and pane: from the tab body or from inside an open sheet (which closes). One to a
+      // tab or a section this watch doesn't show changes nothing.
+      if ((t = e.target.closest('[data-goto-tab]'))) { gotoTab(t.getAttribute('data-goto-tab')); return true; }
+      if ((t = e.target.closest('[data-goto-section]'))) {
+        gotoSection(t.getAttribute('data-goto-section'));
         return true;
       }
       if ((t = e.target.closest('[data-action]'))) {
@@ -4071,10 +4228,10 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     function retitleCards() {
       var host = document.getElementById('scroll');
       var els = (host && host.querySelectorAll) ? host.querySelectorAll('.ttl[data-title-by]') : [];
-      var cx = { S: S, ENV: ENV }, i, sec, title;
+      var cx = { S: S, ENV: ENV }, i, at, title;
       for (i = 0; i < els.length; i++) {
-        sec = findSectionById(SCHEMA, els[i].getAttribute('data-title-by'));
-        title = sec ? sectionTitle(sec, cx) : null;
+        at = findTabSection(SCHEMA, els[i].getAttribute('data-title-by'));
+        title = at ? sectionTitle(at.section, cx) : null;
         if (title !== null && els[i].textContent !== title) { els[i].textContent = title; }
       }
     }
@@ -4550,15 +4707,21 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       legacyCopy(text);
     }
+    // The textarea goes into the open dialog when there is one (ui.js layer): showModal() makes
+    // everything outside it inert, so a textarea on the body can't be selected and copies nothing
+    // (My presets' Copy, a sheet's [data-copy]).
     function legacyCopy(text) {
+      var host = ui.layer() || document.body;
+      var before = document.activeElement;
       try {
         var ta = document.createElement('textarea');
         ta.value = text; ta.setAttribute('readonly', '');
         ta.style.position = 'fixed'; ta.style.top = '-1000px';
-        document.body.appendChild(ta);
+        host.appendChild(ta);
         ta.select(); ta.setSelectionRange(0, text.length);
         var done = document.execCommand('copy');
-        document.body.removeChild(ta);
+        host.removeChild(ta);
+        if (before && before.focus) { before.focus(); }
         return done;
       } catch (e) { return false; }
     }
@@ -4572,7 +4735,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // S as Save stores it (PConf.hooks.onNormalize), in place: the submit hooks and the blob
       // read the stored settings, not what a pane holds for the screen.
       var settled = PConf.hooks.runNormalize(S, ENV);
-      if (settled !== S) { restoreState(settled); }
+      if (settled !== S) { restoreState(S, settled); }
       PConf.hooks.runSubmit(hookCtx);
       var blob = serialize(SCHEMA, S, ENV);
       var el = document.getElementById('toast');
@@ -4699,6 +4862,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     }
 
     document.getElementById('appTitle').textContent = SCHEMA.appName;
+    heal(SCHEMA, S, ENV);
     PConf.hooks.runLoad(hookCtx);
     wireTabBar();
     wireInputs();
@@ -4744,9 +4908,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // block repainting from an async completion can skip a repaint no one would see
       // (and that would tear down a field the user is typing in on another tab).
       activeTab: function () { return activeTab; },
-      // Bring a tab (and one of its panes) to the front, as a tab link does: an overlay's
-      // own link (the screen editor's "Edit <style> on the Graphs tab").
+      // Bring a tab to the front, or a tab's section into view on its tab and pane, as a tab link
+      // or a section link does: a page module's own link, outside the tab body and the dialogs
+      // (the warnings list's fixes, warnings-panel.js).
       gotoTab: gotoTab,
+      gotoSection: gotoSection,
       // Open a schema select/searchSelect in the shared bottom-sheet dialog. Used by the wizard,
       // which lives in its own overlay: the sheet is a showModal() top-layer dialog, so it renders
       // above that overlay. The engine sets S[key] on pick; onClose fires after any close.
@@ -4831,7 +4997,15 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // Defaults as stored (storedDefault), and as a theme converts them (moreBaseline: the
     // colours and bar mode a light theme starts on count as its defaults), for the setup
     // wizard's forecast looks.
-    storedDefault: storedDefault, themedDefaults: moreBaseline
+    storedDefault: storedDefault, themedDefaults: moreBaseline,
+    // Settings put back in place (the presets' Apply and its Undo, a graph style's settle).
+    restoreState: restoreState,
+    // The settings as a visit holds them (the heals, then the page-only rows): the presets' Apply
+    // and on check.
+    heal: heal,
+    // What a choice row offers and a color row's swatches, as its control reads them: whether a
+    // row takes a value (accepts-value.js) reads them too.
+    optionHasValue: optionHasValue, palette: PALETTE
   };
 })();
 if (typeof module !== 'undefined' && module.exports) {
@@ -4875,6 +5049,8 @@ if (typeof module !== 'undefined' && module.exports) {
     resolveStaticText: PConf.engine.resolveStaticText,
     resolveAttention: PConf.engine.resolveAttention,
     findAttention: PConf.engine.findAttention,
-    renderConfirmModal: PConf.engine.renderConfirmModal
+    renderConfirmModal: PConf.engine.renderConfirmModal,
+    restoreState: PConf.engine.restoreState,
+    heal: PConf.engine.heal
   };
 }

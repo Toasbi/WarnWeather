@@ -1,8 +1,9 @@
 // test/page/settings/config-onbuild.test.js
 const test = require('node:test');
 const assert = require('node:assert/strict');
-var _L = [], _S = [];
-global.PConf = { hooks: { onLoad: function (fn) { _L.push(fn); }, onSubmit: function (fn) { _S.push(fn); } } };
+var _L = [], _H = [], _S = [];
+global.PConf = { hooks: { onLoad: function (fn) { _L.push(fn); }, onSubmit: function (fn) { _S.push(fn); },
+    onHeal: function (keys, fn) { _H.push({ keys: keys, fn: fn }); } } };
 const OB = require('../../../src/pkjs/page/settings/onbuild.js');
 
 function loadContext(store, platform) {
@@ -39,19 +40,39 @@ test('onLoad derives locationMode from the stored location', function () {
     assert.equal(gps.locationMode, 'gps');
 });
 
-test('onLoad forces radar and health off on aplite', function () {
+test('the heal forces radar and health off on aplite', function () {
     var store = { radarProvider: 'dwd', healthMode: 'all', radarMode: 'graph' };
-    OB.onLoad(loadContext(store, 'aplite'));
+    OB.onHeal(store, { platform: 'aplite' });
     assert.equal(store.healthMode, 'off');
     assert.equal(store.radarMode, 'off');
 });
 
-test('onLoad preserves radar and health settings on non-aplite platforms', function () {
+test('the heal preserves radar and health settings on non-aplite platforms', function () {
     var store = { radarProvider: 'dwd', healthMode: 'all', radarMode: 'graph' };
-    OB.onLoad(loadContext(store, 'basalt'));
+    OB.onHeal(store, { platform: 'basalt' });
     assert.equal(store.radarProvider, 'dwd');
     assert.equal(store.healthMode, 'all');
     assert.equal(store.radarMode, 'graph');
+});
+
+test('onLoad starts the visit afresh and heals nothing: the heal is onHeal\'s, which writes only the keys it names', function () {
+    var stale = { theme: 'light', threshAqiWarnColor: '#FFFFFF', statusTopOnDemandLeftItems: 'snooze,bt,bt',
+        radarMode: 'graph', healthMode: 'all', location: '' };
+    var loaded = Object.assign({}, stale);
+    OB.onLoad({ env: { platform: 'aplite' }, get: function (k) { return loaded[k]; },
+        set: function (k, v) { loaded[k] = v; }, getInitial: function (k) { return stale[k]; } });
+    ['threshAqiWarnColor', 'statusTopOnDemandLeftItems', 'radarMode', 'healthMode']
+        .forEach(function (k) { assert.equal(loaded[k], stale[k], k + ' is no visit\'s'); });
+    var healed = Object.assign({}, stale);
+    OB.onHeal(healed, { platform: 'aplite' });
+    var moved = Object.keys(healed).filter(function (k) { return healed[k] !== stale[k]; });
+    ['threshAqiWarnColor', 'statusTopOnDemandLeftItems', 'radarMode', 'healthMode']
+        .forEach(function (k) { assert.ok(moved.indexOf(k) !== -1, k + ' healed'); });
+    assert.equal(healed.theme, 'light');
+    moved.forEach(function (k) { assert.ok(OB.HEAL_KEYS.indexOf(k) !== -1, k + ' is a key the heal names'); });
+    var again = Object.assign({}, healed);
+    OB.onHeal(again, { platform: 'aplite' });
+    assert.deepEqual(again, healed, 'idempotent');
 });
 
 test('onSubmit clears location in GPS mode and that change forces a refetch', function () {
@@ -115,6 +136,9 @@ test('onSubmit leaves fetch alone when rainbowApiKey is unchanged', function () 
 test('registers into PConf.hooks', function () {
     assert.equal(_L.length, 1);
     assert.equal(_S.length, 1);
+    assert.equal(_H.length, 1);
+    assert.equal(_H[0].fn, OB.onHeal);
+    assert.deepEqual(_H[0].keys, OB.HEAL_KEYS, 'the heal names the keys it may write');
 });
 
 test('onSubmit raises a GPS cache below the update interval up to the interval', function () {

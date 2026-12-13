@@ -23,6 +23,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const PA = require('../../../src/pkjs/page/forecast-graphs/preview-axis.js');
 const { readC, cDefine } = require('../../helpers/c-source.js');
+const { lineVertices } = require('../../helpers/line-path.js');
 
 const HEADER = readC('src/c/appendix/temp_axis_pad.h');
 const EMERY = platform.computeEnv({ platform: 'emery' });
@@ -83,8 +84,7 @@ const graphNumbers = (svg) => (svg.match(/stroke-width="2" stroke-linejoin="roun
 function curve(svg) {
   const m = /<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="3" stroke-linecap="round">/.exec(svg);
   assert.ok(m, 'premise: the curve draws');
-  const ys = [...m[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].filter((p, i) => i === 0 || i % 3 === 0)
-    .map((p) => Number(p[2]));
+  const ys = lineVertices(m[1]).map((p) => p[1]);
   return { top: Math.min.apply(null, ys), bottom: Math.max.apply(null, ys), first: ys[0] };
 }
 

@@ -6,10 +6,11 @@ var path = require('path');
 var configUi = require('../index.js');
 var LIB = path.join(__dirname, '..', 'lib');
 // ui.js (the shared parts) reads html.js's esc while its body runs and engine.js reads PConf.ui
-// while its own runs, so it sits between them. color.js is the phone app's shared library
+// while its own runs, so it sits between them. accepts-value.js reads the date, range and rgb
+// controls while its body runs, so it follows them. color.js is the phone app's shared library
 // (src/pkjs/lib), which the engine uses as PConf.color.
 var LIB_PAGE_FILES = ['schema-walk.js', '../../lib/color.js', 'show-when.js', 'html.js', 'ui.js', 'date-picker.js', 'range-control.js',
-  'rgb-control.js', 'checklist.js', 'links.js', 'back-steps.js', 'engine.js'];
+  'rgb-control.js', 'checklist.js', 'accepts-value.js', 'links.js', 'back-steps.js', 'section-links.js', 'engine.js'];
 
 /**
  * Drop the whole-line comments, the blank lines, the leading indentation and the blanks
@@ -165,12 +166,15 @@ var CSS_TIGHT = '{};:,';
  * @returns {string} The same style sheet without those comments, blanks and semicolons.
  */
 function compactCss(css) {
-  var out = '';
+  // The output in pieces, joined once at the end, and its last character ('' while there is
+  // none): reading the end of a string built up by += copies all of it each time.
+  var parts = [];
+  var prev = '';
   var blank = false;
   var i = 0;
   var c;
   var end;
-  var prev;
+  var piece;
   while (i < css.length) {
     c = css.charAt(i);
     if (c === '/' && css.charAt(i + 1) === '*') {
@@ -192,14 +196,15 @@ function compactCss(css) {
     } else {
       end = i + 1;
     }
-    prev = out.charAt(out.length - 1);
-    if (blank && out !== '' && CSS_TIGHT.indexOf(prev) === -1 && (c === ':' || CSS_TIGHT.indexOf(c) === -1)) { out += ' '; }
-    if (c === '}' && prev === ';') { out = out.slice(0, -1); }
+    if (blank && prev !== '' && CSS_TIGHT.indexOf(prev) === -1 && (c === ':' || CSS_TIGHT.indexOf(c) === -1)) { parts.push(' '); }
+    if (c === '}' && prev === ';') { parts[parts.length - 1] = parts[parts.length - 1].slice(0, -1); }
     blank = false;
-    out += css.slice(i, end);
+    piece = css.slice(i, end);
+    parts.push(piece);
+    prev = piece.charAt(piece.length - 1);
     i = end;
   }
-  return out;
+  return parts.join('');
 }
 
 /**
@@ -413,16 +418,37 @@ function writeGenerated(opts) {
   return opts.out;
 }
 
-// Build the page and fill the INJECTED_* runtime marker, yielding a standalone HTML page that
-// renders itself in a browser (no watch / Clay host needed). schema/cfg/env/userData are
-// written by the same writer the page a phone opens gets (config-ui/index.js injectPage).
-// For dev preview, not shipping.
+/**
+ * A built page (buildPage) with its INJECTED_* runtime marker filled in: a standalone HTML page
+ * that renders itself in a browser (no watch / Clay host needed), its line written by the same
+ * writer the page a phone opens gets (config-ui/index.js injectPage). For the dev preview
+ * (previewPage) and the tests' page harness (test/helpers/page-harness.js), which keeps one build
+ * and one schema text for every boot; not shipping.
+ * @param {string} page The built page, with its marker.
+ * @param {{schemaText: string, cfg: (Object|undefined), env: (Object|undefined),
+ *   userData: (Object|undefined), returnTo: (string|undefined)}} parts The schema as
+ *   inlineScriptShared writes it; the stored values ({} without), the env (null), userData ({})
+ *   and the return target ('#').
+ * @returns {string} The page.
+ */
+function fillPreview(page, parts) {
+  if (page.indexOf('/*__PCONF_INJECT__*/') === -1) { throw new Error('shell.html missing /*__PCONF_INJECT__*/'); }
+  return configUi.injectPage(page, { schemaText: parts.schemaText, cfg: parts.cfg || {}, env: parts.env || null,
+    userData: parts.userData || {}, returnTo: parts.returnTo || '#' });
+}
+
+/**
+ * The dev preview: the page built (buildPage) and filled in (fillPreview), its schema written as
+ * the page a phone opens writes it. For dev preview, not shipping.
+ * @param {{appFiles: (string[]|undefined), schema: *, cfg: (Object|undefined), env: (Object|undefined),
+ *   userData: (Object|undefined), returnTo: (string|undefined)}} [opts] The app's page files and
+ *   the schema (null without); the rest as fillPreview takes them.
+ * @returns {string} The page.
+ */
 function previewPage(opts) {
   opts = opts || {};
-  var page = buildPage({ appFiles: opts.appFiles });
-  if (page.indexOf('/*__PCONF_INJECT__*/') === -1) { throw new Error('shell.html missing /*__PCONF_INJECT__*/'); }
-  return configUi.injectPage(page, { schema: opts.schema || null, cfg: opts.cfg || {},
-    env: opts.env || null, userData: opts.userData || {}, returnTo: opts.returnTo || '#' });
+  return fillPreview(buildPage({ appFiles: opts.appFiles }), { schemaText: configUi.inlineScriptShared(opts.schema || null),
+    cfg: opts.cfg, env: opts.env, userData: opts.userData, returnTo: opts.returnTo });
 }
 
 if (require.main === module) {
@@ -430,5 +456,5 @@ if (require.main === module) {
   var out = process.argv[2], appFiles = process.argv.slice(3);
   console.log('wrote ' + writeGenerated({ out: out, appFiles: appFiles }));
 }
-module.exports = { buildPage: buildPage, writeGenerated: writeGenerated, previewPage: previewPage,
+module.exports = { buildPage: buildPage, writeGenerated: writeGenerated, fillPreview: fillPreview, previewPage: previewPage,
   stripJs: stripJs, compactCss: compactCss, minifyJs: minifyJs, minifies: minifies, LIB_PAGE_FILES: LIB_PAGE_FILES };

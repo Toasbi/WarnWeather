@@ -463,7 +463,7 @@ test('Add a screen\'s Add screen: the new screen\'s editor replaces the cards, o
   await nextTap();
   page.tapEditor({ se: 'addnow' });
   assert.equal(page.S.viewCount, '2', 'the screen went in');
-  assert.equal(editorTitle(page), 'Health', 'its editor in Add a screen\'s place');
+  assert.equal(editorTitle(page), 'Flick 1', 'its editor in Add a screen\'s place');
   page.phone.back();
   assert.equal(page.editor(), null);
   assert.equal(page.S.viewCount, '2', 'and stays');
@@ -484,19 +484,6 @@ test('Change layout: Back goes back to the screen\'s editor, changing nothing', 
   assert.equal(editorTitle(page), 'Change layout', 'Back: Change layout\'s cards');
   page.phone.back();
   assert.equal(editorTitle(page), 'Flick 1', 'Back: the screen\'s editor');
-  assert.equal(page.phone.layers, 1);
-});
-
-test('the screen\'s name being typed: Back keeps it and the editor', async () => {
-  const page = boot(THREE);
-  page.tapAction('openScreen', 1);
-  await nextTap();
-  page.tapEditor({ se: 'rename' });
-  assert.equal(page.phone.layers, 2, 'the name field has an entry');
-  page.editor().querySelector('[data-se-name]').value = 'Steps';
-  page.phone.back();
-  assert.equal(page.S.viewName1, 'Steps', 'Back kept the name typed');
-  assert.equal(editorTitle(page), 'Steps', 'in the editor');
   assert.equal(page.phone.layers, 1);
 });
 

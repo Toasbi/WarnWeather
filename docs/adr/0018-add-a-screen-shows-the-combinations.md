@@ -129,7 +129,8 @@ screen).
   ("3-day forecast"), and a screen of two graphs after both ("Radar + forecast"). The health graph
   alone is named after its calendar, as the forecast's layouts are ("Compact calendar", "No
   calendar" under the Health heading); its screen is called Health. So is the radar alone, under
-  the Rain radar heading; its screen is called Rain radar.
+  the Rain radar heading; its screen is called Rain radar. (The cards keep their names; the screens
+  they add are called by their places since the amendment below.)
 - **Who gets them.** The card graphs need graph styles and a Forecast length: a known Pebble Time
   2. An unknown watch might draw no Daily summary, so it isn't offered them. The other watches get
   the 24-hour, Rain radar and Health groups. aplite has no screens.
@@ -197,3 +198,41 @@ screen).
     them under 2; without snapping they went 7.6 to 7.8, one 4.9.
   - A phone's Chrome flings on a curve of its own and ends a snap sooner (each frame 0.9 of the
     last, 0.92 on a desktop). The phone wasn't measured.
+
+## Amendment, 2026-12-12: a screen is called by its place
+
+The owner, 12 Dec: "just remove the name in the ui and just call in default, flick 1 and flick 2".
+A screen has no name of its own: every label calls it by its place, Default, Flick 1 or Flick 2
+(`screens.js` `nameOf`), on every watch with screens, and the screen editor's title has no pencil.
+A card no longer names the screen it adds, nor does setup; a screen moved takes its new place's
+name. The `viewName<i>` keys are gone from the schema and from a preset's look: a name stored
+before is read by nothing and left out of the settings the page saves, and Import drops one an old
+preset's text holds.
+
+## Amendment, 2026-12-13: the app's presets' screens
+
+The owner, 12 Dec: "Also make the screens in the presets selectable in the layouts selection if
+they don't already exist there".
+
+- Every screen of the app's presets (the owner's five, made on a Pebble Time 2) is one of Add a
+  screen's cards. A card shows a screen when it has the same rows in the same order (the Watch bar
+  or not, the calendar, the clock, the bars, the graphs, Daily summary's place, days and values) at
+  a length of the same group (hours, 3 days or 5 days), whatever the graph draws.
+- Four of their screens had no card, and each has one now, as the preset shows it:
+  - 24-hour forecast, after Daily summary above the clock: the same without the Watch bar, its
+    Bold values and Stack high and low on, Grid lines without their values and High and low On
+    graph ("Clean, bold values, no Watch bar").
+  - 5-day forecast, after the owner's cards over the graph: Daily summary over the graph without
+    its Weather icons, its Bold values and Stack high and low on ("Clean, no icons, stacked bold
+    values"), then the same with the Health bar in the Watch bar's place ("Clean, Health bar at
+    the top"; only on a watch with health).
+  - Health, after the owner's four: the health graph over the Health bar, in the calendar's seat
+    ("Health bar under the graph").
+- Their forecast graphs draw the presets' graph, which is Clean (the rain chance's line over its
+  shaded area, Solid bars from the bottom), so the cards bring Clean.
+- A bar 4 to 6 on a preset's screen stands for the card's bar in its place: only New status bar
+  makes one, and no card brings it. A preset's Rain radar under the clock with bar 5 over it is the
+  Rain radar under the clock card's.
+- None of them is a layout of setup's Layout step.
+- Add a screen shows 33 cards on the Pebble Time 2 and 13 on the other watches with screens.
+- `test/page/layout/app-preset-screens.test.js` holds every screen of the app's presets to a card.

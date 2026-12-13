@@ -42,7 +42,8 @@ function payloadEntries(forecast) {
  * fields. Trend byte-scaling and sun-event encoding live in their own helpers
  * (wire-units.js scaleTrendToBytes, sun-events.js encodeSunEvents) so this
  * stays a flat assembly of the wire object. It carries payloadEntries()
- * hours, so TEMP_MIN/TEMP_MAX name the window the graph shows.
+ * hours, so the TEMP_MIN/TEMP_MAX applyForecastSeries reads off its temps name the
+ * window the graph shows.
  *
  * @param {Object} forecast The provider's fields (the series, current values, sun events,
  *   city, earlierPeaks).
@@ -51,9 +52,6 @@ function payloadEntries(forecast) {
  */
 function buildPayload(forecast, nowEpoch) {
     var numEntries = payloadEntries(forecast);
-    var temps = forecast.tempTrend.slice(0, numEntries).map(function(temperature) {
-        return Math.round(temperature);
-    });
     // An hour without a chance (Met.no outside the Nordics, a gap in another provider's)
     // draws as 0.
     var precips = forecast.precipTrend.slice(0, numEntries).map(function(probability) {
@@ -65,28 +63,15 @@ function buildPayload(forecast, nowEpoch) {
     var uvs = (forecast.uvTrend && forecast.uvTrend.length)
         ? scaleTrendToBytes(forecast.uvTrend, numEntries, 10) // UV index ×10 (tenths); forecast-series scales vs UV 11.0
         : [];
-    // Whole-degree temps ride as a TRANSIENT series: applyForecastSeries encodes
-    // them ONCE, where settings are in hand — against temp's own band, or the
-    // joint temperature, feels-like and dew point band when such a line is
-    // selected. (An early encode here forced a decode-and-re-encode round trip
+    // The temps ride as a TRANSIENT series, as exact as they came: applyForecastSeries
+    // lays them on the temperature axis with the feels-like and dew point
+    // (forecast-series.js tempAxisOf), sets TEMP_MIN/TEMP_MAX (the air's whole-degree
+    // ends) and encodes them ONCE, where settings are in hand — against temp's own
+    // band, or the joint temperature, feels-like and dew point band when such a line
+    // is selected. (An early encode here forced a decode-and-re-encode round trip
     // downstream.)
-    // TEMP_MIN/TEMP_MAX carry the ACTUAL air range either way: the watch reads
-    // them only for the hi/lo labels; the scaling band travels in the bytes. (One
-    // exception, made later in applyForecastSeries: a known emery with the left
-    // axis's 'High/low includes feels-like & dew point' option on gets the temperature
-    // scale's ends instead -- forecast-axis.js bakesScale.)
-    // They are whole °F int32s, so for °C the watch's f_to_c rounds them a second
-    // time — a label can sit a degree off the single-rounded temp slot.
-    var tempMin = Infinity, tempMax = -Infinity, ti;
-    for (ti = 0; ti < temps.length; ti += 1) {
-        if (temps[ti] < tempMin) { tempMin = temps[ti]; }
-        if (temps[ti] > tempMax) { tempMax = temps[ti]; }
-    }
-    if (!isFinite(tempMin)) { tempMin = 0; tempMax = 0; }
     var payload = {
-        TEMP_RAW_TREND: temps, // Transient PKJS-only: whole-degree temps; forecast-series encodes + deletes before send
-        TEMP_MIN: tempMin,
-        TEMP_MAX: tempMax,
+        TEMP_RAW_TREND: forecast.tempTrend.slice(0, numEntries), // Transient PKJS-only: °F as exact as they came; forecast-series encodes + deletes before send
         PRECIP_TREND_UINT8: precips, // Holds values within [0,100]
         RAIN_TREND_UINT8: rains, // Holds values within [0,255], representing 0.0..25.5 mm/h (5 mm cap on the watch; >5 mm signals overflow)
         WIND_TREND_UINT8: winds, // Transient PKJS-only: km/h integers; read by the bake and the series; render-payload removes it before send
@@ -116,11 +101,8 @@ function buildPayload(forecast, nowEpoch) {
     // always-present empty array) so a feels-less payload has no keys to strip.
     // Transient PKJS-only: forecast-series removes the trend, render-payload the current value.
     if (forecast.feelsTrend && forecast.feelsTrend.length) {
-        // °F, whole degrees: Steadman/apparent values are fractional, but the joint
-        // band they widen lands in the int32 TEMP_MIN/TEMP_MAX wire keys.
-        payload.FEELS_TREND = forecast.feelsTrend.slice(0, numEntries).map(function (v) {
-            return Math.round(v);
-        });
+        // °F, unrounded like the temps: it goes on their axis (forecast-series.js tempAxisOf).
+        payload.FEELS_TREND = forecast.feelsTrend.slice(0, numEntries);
     }
     if (typeof forecast.currentFeels === 'number') {
         payload.FEELS_CURRENT = forecast.currentFeels; // °F, unrounded like CURRENT_TEMP

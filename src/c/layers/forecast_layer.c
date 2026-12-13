@@ -21,6 +21,7 @@
 #include "c/appendix/forecast_days.h"   // emery: the days graph's columns
 #include "c/appendix/days_series.h"     // emery: and its series
 #include "c/appendix/daily_summary.h"   // emery: Daily summary joined to it
+#include "c/appendix/graph_style_view.h"   // emery: the style on screen and its record
 #include "c/services/watch_services.h"  // emery: the watch's now, which a days graph's past ends at
 #endif
 #include "paint_scratch.h"
@@ -46,11 +47,14 @@
 // (line-style.js resolveNightColors) and reaches the watch as the NIGHT_COLORS
 // blob (layout in persist.h), read into s_night_ink below. Left on Auto the
 // phone sends exactly what this file used to hardcode, so the render is
-// unchanged. The B&W arms still live here, in the theme_pick() calls at the two
-// call sites: B&W has no range, so the night-area path draws the theme fg over
-// the LightGray fill (has_underlay gated to colour), and the day line keeps
-// its polarity swap (bw-dark LightGray; bw-light DarkGray — a LightGray line
-// reads too faint against a white bw-light background).
+// unchanged. The B&W arms still live here, in the theme_pick() calls at the
+// call sites: B&W has no range, so the full-height hatch draws the theme fg over
+// the LightGray fill too (the area's re-shade is colour only), and the day line
+// keeps its polarity swap (bw-dark LightGray; bw-light DarkGray — a LightGray
+// line reads too faint against a white bw-light background). A colour theme
+// re-shades the filled area with its underlay, over the full-height hatch, and
+// draws the area's hatch over it in the colour the phone decided
+// (docs/adr/0003-graph-colour-model.md §7, night_under).
 #define FORECAST_TREND_FULL_SCALE 250  // uint8 wire range (PKJS sends 0..250)
 
 // Named indices into the NIGHT_COLORS blob the phone resolved (canonical layout
@@ -63,11 +67,11 @@ enum night_ink {
     NIGHT_INK_HATCH = 0,      // full-height night hatch
     NIGHT_INK_DAY_LINE,       // the line at midnight
     NIGHT_INK_AREA_BASE,      // filled area's night underlay
-    NIGHT_INK_AREA_HATCH      // filled area's night hatch
+    NIGHT_INK_AREA_HATCH      // filled area's night hatch (night_under)
 };
 
 // B&W builds never read the blob — theme_pick() is the macro `(bw_arm)` there
-// (theme.h) and has_underlay is false — so both the load and the store compile
+// (theme.h) and the area's re-shade is colour only — so both the load and the store compile
 // out entirely and NIGHT_C() expands to a constant that is never evaluated. That
 // is what keeps this feature free on aplite.
 #if defined(PBL_COLOR)
@@ -79,35 +83,27 @@ static uint8_t s_night_ink[NIGHT_COLOR_BYTES];
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the graph style the view on screen draws (forecast_layer_set_style; graph_style.h)
-// and its record, re-read on every refresh and style change, never per paint. s_style_len is
-// 0 while the style has no valid record: the forecast then draws the look the other tuples
-// carry over every hour sent, as before graph styles.
-static uint8_t s_style;
-static uint8_t s_style_rec[GRAPH_STYLE_MAX_BYTES];
-static int s_style_len;
-
-static void style_reload(void) {
-    const int n = persist_get_graph_style(s_style, s_style_rec, sizeof(s_style_rec));
-    s_style_len = graph_style_valid(s_style_rec, n) ? n : 0;
-}
+// and its record (graph_style_view.h: when it is read, and why). s_style.len is 0 while the
+// style has no valid record: the forecast then draws the look the other tuples carry over every
+// hour sent, as before graph styles.
+static GraphStyleView s_style;
 
 // emery: whether the graph on screen draws grid lines (temp_grid.h): its style's record turns
 // them on for the temperature, the one metric this watch draws them for. No record, none.
 static inline bool grid_on(void) {
-    return s_style_len && graph_style_grid_on(s_style_rec)
-           && graph_style_grid_metric(s_style_rec) == GS_GRID_METRIC_TEMP;
+    return s_style.len && graph_style_grid_on(s_style.rec)
+           && graph_style_grid_metric(s_style.rec) == GS_GRID_METRIC_TEMP;
 }
 
 // emery: whether its grid lines carry numbers (Grid line values not Off).
 static inline bool grid_numbers_on(void) {
-    return grid_on() && graph_style_grid_values(s_style_rec) != GS_GRID_VALUES_OFF;
+    return grid_on() && graph_style_grid_values(s_style.rec) != GS_GRID_VALUES_OFF;
 }
 
-// emery: the days the graph on screen draws (forecast_days.h): its style's record's hours byte
-// over FORECAST_MAX_ENTRIES makes it a days graph, which draws the days series
-// (days_series.h), never the hourly one. 0: an hourly graph.
+// emery: the days the graph on screen draws (graph_style_view_days): a days graph draws the days
+// series (days_series.h), never the hourly one. 0: an hourly graph.
 static inline int style_days(void) {
-    return s_style_len ? forecast_days_count(s_style_rec[GS_HOURS]) : 0;
+    return graph_style_view_days(&s_style);
 }
 
 // emery: whether a days graph prints its weekdays under its ticks: not while Daily summary of as
@@ -139,13 +135,13 @@ static int forecast_temp_max(void) {
 #if defined(PBL_PLATFORM_EMERY)
 // emery: its graph style's record's, while it has one.
 static inline bool forecast_night_on(void) {
-    if (s_style_len) { return (s_style_rec[GS_FLAGS] & GS_FLAG_NIGHT) != 0; }
+    if (s_style.len) { return (s_style.rec[GS_FLAGS] & GS_FLAG_NIGHT) != 0; }
     return config_get()->day_night_shading;
 }
 
 static inline uint8_t forecast_axis_opts(void) {
-    if (!s_style_len) { return config_forecast_axis(); }
-    const uint8_t opts = s_style_rec[GS_FLAGS] & GS_FLAG_AXIS_MASK;
+    if (!s_style.len) { return config_forecast_axis(); }
+    const uint8_t opts = s_style.rec[GS_FLAGS] & GS_FLAG_AXIS_MASK;
     // A days graph has no axis strip: High and low On axis reads as On graph (ADR 0014).
     if (style_days() && !(opts & GRAPH_OPT_NUMS_MASK)) { return opts | GRAPH_OPT_NUMS_GRAPH; }
     return opts;
@@ -277,7 +273,7 @@ static void load_days(ForecastDataset *ds, const uint8_t *rec, int days) {
         if (bytes) { days_values(ds->series[s].line.values, bytes, n); }
     }
     const uint8_t *const bars = days_series_trend(d, DAYS_SERIES_BIT_BARS);
-    ds->series[SERIES_BARS].present = bars && graph_style_bars(s_style_len);
+    ds->series[SERIES_BARS].present = bars && graph_style_bars(s_style.len);
     if (ds->series[SERIES_BARS].present) {
         days_values(ds->series[SERIES_BARS].bars.values, bars, n);
     }
@@ -382,18 +378,18 @@ static void load_dataset(ForecastDataset *ds) {
     // the labels' readback runs through them all (forecast_numbers.h).
     ds->sent_entries = n;
     ds->step_s = SLOT_X_STEP_S;
-    const uint8_t *const rec = s_style_len ? s_style_rec : NULL;
+    const uint8_t *const rec = s_style.len ? s_style.rec : NULL;
     if (rec) {
         style_apply(ds, rec);
         // A days graph draws the days series, never the hourly one (ADR 0014).
-        const int days = forecast_days_count(rec[GS_HOURS]);
+        const int days = style_days();
         if (days) {
             load_days(ds, rec, days);
             return;
         }
         ds->num_entries = graph_style_shown(n, rec[GS_HOURS]);
         // A style without a bar palette draws no rain bars, though another style may.
-        ds->series[SERIES_BARS].present &= graph_style_bars(s_style_len);
+        ds->series[SERIES_BARS].present &= graph_style_bars(s_style.len);
     }
 #endif
     if (n > 0) {
@@ -451,10 +447,12 @@ static void load_dataset(ForecastDataset *ds) {
 /**
  * Draw one metric line into chart `cr`, through the forecast's scratch layer: the Main
  * metric's line or a bar-aligned mark line (SERIES_THIRD..SERIES_FIFTH), the one place
- * their layer literal exists, before or after the marks as the fill decides. `frozen` is
- * the style where the line has no selectable one (series_style_pick, series.h): aplite's
- * mark line (only SERIES_THIRD is reachable there) draws DOTS, its Main metric SOLID.
- * `hi` is the line's full scale, LINE_HI: its rows on the temperature axis, else 250.
+ * their layer literal exists. Without its fill the Main metric's line draws behind the
+ * rain bars; over its fill, and as marks, it draws over them, as the mark lines always do
+ * (forecast_update_proc's line_behind). `frozen` is the style where the line has no
+ * selectable one (series_style_pick, series.h): aplite's mark line (only SERIES_THIRD is
+ * reachable there) draws DOTS, its Main metric SOLID. `hi` is the line's full scale,
+ * LINE_HI: its rows on the temperature axis, else 250.
  */
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the steps of a days graph before now (forecast_days.h forecast_days_past), set by each
@@ -463,9 +461,14 @@ static void load_dataset(ForecastDataset *ds) {
 static int s_paint_past;
 #define FROM_NOW(v) ((v) + s_paint_past)
 #define FROM_NOW_N(n) ((n) - s_paint_past)
+// emery: a days graph's present temperature curve reads the step before now (chart_corner.h THE
+// NEIGHBOURS), so its first vertex takes the corner its past part's last takes: the last field of
+// its layer literal (chart.h ChartLineLayer.ends). Every other line reads only its own vertices.
+#define TEMP_ENDS , .ends = s_paint_past ? CHART_CURVE_BEFORE : 0
 #else
 #define FROM_NOW(v) (v)
 #define FROM_NOW_N(n) (n)
+#define TEMP_ENDS
 #endif
 
 static void draw_metric_line(ChartRender *cr, const Series *s, int count, int hi,
@@ -724,7 +727,7 @@ static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const Tem
                                                : BOTTOM_VIEW_LABEL_FONT_KEY)
         : numbers_font();
     const int ink_h = temp_grid_ink_h(small);
-    const int side = graph_style_grid_values(s_style_rec);
+    const int side = graph_style_grid_values(s_style.rec);
     char text[8];
     for (int i = 0; i < n; ++i) {
         if (lines[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
@@ -1070,8 +1073,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     const ChartColorStop *bar_stops = palette_bar_stops(&bar_num_stops);
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a graph style's record carries its own rain-bar palette (graph_style.h).
-    if (s_style_len) {
-        const int k = palette_parse_stops(s_style_rec + GS_PALETTE, s_style_len - GS_PALETTE,
+    if (s_style.len) {
+        const int k = palette_parse_stops(s_style.rec + GS_PALETTE, s_style.len - GS_PALETTE,
                                           paint->style_bar_stops);
         if (k > 0) {
             bar_stops = paint->style_bar_stops;
@@ -1179,27 +1182,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .fill_color = second->line.fill_color } };
         chart_layer(fr, l);
     }
-    // night_under re-shades the filled area, so it needs the AREA layer's
-    // exported contour and only runs when the fill is present. Both polarities
-    // re-shade: light used to skip this entirely, because the built-in pairs
-    // were tuned for dark grounds and re-shading a light fill with them muddied
-    // it. line-style.js now carries a light arm of NIGHT_AREA_COLORS tuned on
-    // hardware, so the reason for the skip is gone and light paints like dark.
-    // bw themes were never skipped (their fg hatch dots below the contour are
-    // B&W's night texture; the underlay is color-only anyway).
-    if (night_on && fill_on) {
-        *l = (ChartLayer){ CHART_LAYER_HATCH, .from_top = second_top, .hatch = {
-            .bands = under_bands, .num_bands = num_night_bands,
-            .hatch_color    = theme_pick(NIGHT_C(NIGHT_INK_AREA_HATCH), theme_fg()),
-            .spacing        = night_hatch_spacing,
-            .underlay_color = NIGHT_C(NIGHT_INK_AREA_BASE),
-            .has_underlay   = !theme_is_bw(),
-            .contour        = area_pts,
-            .contour_count  = FROM_NOW_N(ds->num_entries) + FORECAST_NIGHT_PAST_LAST } };
-        chart_layer(fr, l);
-    }
-    // night_over is the full-height day/night hatch, then the day line over it, behind the
-    // bars and lines — independent of line/bars.
+    // night_over is the full-height night hatch, independent of line/bars: over the fill, then
+    // re-shaded where the fill is (night_under, below).
     if (night_on) {
         *l = (ChartLayer){ CHART_LAYER_HATCH, .hatch = {
             .bands = night_bands, .num_bands = num_night_bands,
@@ -1214,6 +1198,29 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 #endif
             .contour        = NULL } };
         chart_layer(&cr, l);
+    }
+    // night_under re-shades the filled area over that hatch, so it needs the AREA layer's
+    // exported contour and only runs when the fill is present. A colour theme lays the night
+    // underlay over the night hours, which covers the hatch there, and the area's hatch over it
+    // in the colour the phone decided (docs/adr/0003-graph-colour-model.md §7: the underlay's
+    // own where the area has none, whose dots draw nothing); the hatch runs on above the fill.
+    // Both polarities re-shade (line-style.js carries a light arm of NIGHT_AREA_COLORS tuned on
+    // hardware). A black-and-white theme has no underlay and keeps night_over's hatch in the
+    // fill, its night texture there, so B&W hardware compiles this out (theme_is_bw() is true
+    // there).
+    if (night_on && fill_on && !theme_is_bw()) {
+        *l = (ChartLayer){ CHART_LAYER_HATCH, .from_top = second_top, .hatch = {
+            .bands = under_bands, .num_bands = num_night_bands,
+            .underlay_color = NIGHT_C(NIGHT_INK_AREA_BASE),
+            .hatch_color    = NIGHT_C(NIGHT_INK_AREA_HATCH),
+            .spacing        = night_hatch_spacing,
+            .contour        = area_pts,
+            .contour_count  = FROM_NOW_N(ds->num_entries) + FORECAST_NIGHT_PAST_LAST
+            CHART_CONTOUR_TAIL(FORECAST_NIGHT_PAST_LAST) } };
+        chart_layer(fr, l);
+    }
+    // Then the day line over the night shading, behind the bars and lines.
+    if (night_on) {
         day_lines_draw(&cr, ds);
     }
 #if defined(PBL_PLATFORM_EMERY)
@@ -1224,6 +1231,17 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
     }
 #endif
+    // The Main metric's line without a fill draws behind the rain bars, so the bars read over
+    // it and it shows between them (the owner, 2026-12-12: "the precipitation metric, if its
+    // not the area fill, always behind the rain bars"). Its marks (dots, x) stay over the bars,
+    // as every metric's marks do: they sit in the bars' own columns and would vanish behind
+    // them. aplite's Main metric is always a line (series.h series_style_pick).
+    const bool line_behind = line_on && !fill_on
+        && series_style_pick(second->line, CHART_LINE_SOLID) == CHART_LINE_SOLID;
+    if (line_behind) {
+        draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
+                         LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
+    }
     if (bars_on) {
         // "Bars from: Top" rides the bar palette (palette.h palette_from_top); the
         // scaled copy's stop 0 is negative too, and the renderer clamps it.
@@ -1234,21 +1252,17 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .stops = scaled_bar_stops, .num_stops = bar_num_stops } };
         chart_layer(fr, l);
     }
-    // Mark lines (second + third metric): bar-aligned marks whose styles are
-    // user-selectable off the LINE_STYLES blob on capable platforms. The loop
-    // over [SERIES_THIRD, SERIES_BARS) is the platform-correct set straight
-    // from the enum — {THIRD} on aplite, {THIRD, FOURTH} elsewhere. Z-order
-    // vs. the main-metric line depends on the fill: with an opaque area fill
-    // the marks ride ABOVE the line so the fill can't hide them; with no fill
-    // (a thin stroke) they sit BELOW so the main line stays the dominant
-    // series. Per-metric color on color watches; white on B&W, where the mark
-    // shape (not color) distinguishes them from the main-metric line. So the Main
-    // metric's line draws before the marks with a fill (fill_on implies line_on), after
-    // them without. Over a fill too, the line computes its vertices by the AREA layer's
-    // own mapping, so it rides the fill's contour; only its zero vertex differs, held on
-    // the plot's first row when it hangs (chart_flip_vertex_y) where the fill's zero
-    // stretch stays on the zero row.
-    if (fill_on) {
+    // Over the bars: the Main metric's line over its fill, or its marks, then the mark lines
+    // (third metric on), bar-aligned marks whose styles are user-selectable off the
+    // LINE_STYLES blob on capable platforms. The loop over [SERIES_THIRD, SERIES_BARS) is the
+    // platform-correct set straight from the enum — {THIRD} on aplite, {THIRD, FOURTH}
+    // elsewhere. The marks ride above the Main metric, so neither its opaque fill nor its line
+    // can hide them. Per-metric color on color watches; white on B&W, where the mark shape
+    // (not color) distinguishes them from the main-metric line. Over a fill (fill_on implies
+    // line_on), the line computes its vertices by the AREA layer's own mapping, so it rides
+    // the fill's contour; only its zero vertex differs, held on the plot's first row when it
+    // hangs (chart_flip_vertex_y) where the fill's zero stretch stays on the zero row.
+    if (line_on && !line_behind) {
         draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
                          LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
     }
@@ -1258,10 +1272,6 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
                              LINE_HI(ds->series[sid].line.inset_y), CHART_LINE_DOTS);
         }
     }
-    if (line_on && !fill_on) {
-        draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
-                         LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
-    }
 
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a days graph's steps before now: the curve up to the step that holds now, in the
@@ -1270,7 +1280,9 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
             .values = first->line.values, .points = area_pts, .count = s_paint_past + 1,
             .lo = 0, .hi = TEMP_HI,
-            .color = theme_pick(GColorRoseVale, theme_fg()), .width = first->line.width - 1 } };
+            .color = theme_pick(GColorRoseVale, theme_fg()), .width = first->line.width - 1,
+            // the step after now too, so its last vertex takes the present curve's corner
+            .ends = s_paint_past + 1 < ds->num_entries ? CHART_CURVE_AFTER : 0 } };
         chart_layer(&cr, l);
     }
     // emery: a days graph's empty frame (no series yet) draws no curve.
@@ -1282,7 +1294,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = TEMP_HI,
             .inset_top = LINE_INSET(first->line.inset_y),
             .inset_bottom = LINE_INSET(first->line.inset_y),
-            .color = first->line.color, .width = first->line.width } };
+            .color = first->line.color, .width = first->line.width TEMP_ENDS } };
         chart_layer(fr, l);
     }
     *l = (ChartLayer){ CHART_LAYER_FRAME, .frame = {
@@ -1440,8 +1452,7 @@ void forecast_layer_create(Layer *parent_layer, GRect frame)
     layer_set_update_proc(s_forecast_layer, forecast_update_proc);
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the first style until main_window renders a view (forecast_layer_set_style).
-    s_style = 0;
-    style_reload();
+    graph_style_view_load(&s_style, 0);
 #endif
     text_labels_refresh();
 #if defined(PBL_PLATFORM_EMERY)
@@ -1454,13 +1465,12 @@ void forecast_layer_create(Layer *parent_layer, GRect frame)
 }
 
 #if defined(PBL_PLATFORM_EMERY)
-// emery: a flick to a view of another graph style re-reads its record, the label strip it
-// claims (its left axis's options) and repaints.
+// emery: every render of a view reads its graph style's record again, the style already on screen
+// too (graph_style_view_load says why). What changed re-measures the label strip it claims (its
+// left axis's options) and repaints.
 void forecast_layer_set_style(uint8_t k)
 {
-    if (k == s_style) { return; }
-    s_style = k;
-    style_reload();
+    if (!graph_style_view_load(&s_style, k)) { return; }
     text_labels_refresh();
     layer_mark_dirty(s_forecast_layer);
 }
@@ -1487,8 +1497,8 @@ void forecast_layer_set_weekdays(bool on)
 GColor forecast_layer_day_line_color(void)
 {
     uint8_t ink[NIGHT_COLOR_BYTES];
-    if (s_style_len) {
-        memcpy(ink, s_style_rec + GS_LINE_STYLE + GS_LS_NIGHT, NIGHT_COLOR_BYTES);
+    if (s_style.len) {
+        memcpy(ink, s_style.rec + GS_LINE_STYLE + GS_LS_NIGHT, NIGHT_COLOR_BYTES);
     } else {
         persist_get_night_colors(ink);
     }
@@ -1502,7 +1512,7 @@ void forecast_layer_refresh()
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the style on screen's record, re-read with everything else (a Clay message may
     // have replaced or deleted it).
-    style_reload();
+    graph_style_view_load(&s_style, s_style.k);
 #endif
     text_labels_refresh();
     layer_mark_dirty(s_forecast_layer);

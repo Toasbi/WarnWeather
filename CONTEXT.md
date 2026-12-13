@@ -89,9 +89,9 @@ alert on screen answers the flick first (layout.h `flick_route`; *After a flick*
 
 **Screen (settings page)**:
 One view of the flick cycle as the settings page edits it: a list of rows, top to bottom
-(`src/pkjs/layout/domain/screens.js`), compiled to the custom layout's per-view keys. Its name belongs to the
-page (`viewName{i}`: never compiled, sent or in telemetry) and moves with the screen; '' reads
-as its place: Default, Flick 1 or Flick 2. The top screen is the Default, the one the watch
+(`src/pkjs/layout/domain/screens.js`), compiled to the custom layout's per-view keys. It is called
+by its place, Default, Flick 1 or Flick 2 (`screens.js` nameOf), and has no name of its own: one
+moved to another place takes that place's name. The top screen is the Default, the one the watch
 returns to, and it always shows the clock. On emery a screen sets its forecast graph's Forecast
 length (`viewLength{i}`, ADR 0016) and its **Graph display** (ADR 0017). A screen moved there gets the clock, or stays where
 it was when the clock does not fit (`src/pkjs/page/layout/screens-page.js` moveScreen).
@@ -197,6 +197,75 @@ watch never gets more than that. Emery and an unknown watch get the number once 
 option leaves its default. The scale option is the only one that also touches the weather
 message: on a known emery, `TEMP_MIN`/`TEMP_MAX` carry the scale's ends instead of the air's.
 _Avoid_: a new message key per graph option.
+
+**Saved preset**:
+A named snapshot of how the watch looks, which the settings page saves, applies, copies as text
+and adds from text: the switcher over the Watchface tab's watch, whose arrows and swipes apply
+each preset of My presets, and the Presets card under the Screens card, with My presets, Discover
+presets and New preset (`src/pkjs/page/settings/saved-presets-page.js` and
+`saved-presets-window.js`; its shape and its text, a header line and the preset packed in letters
+and digits, `src/pkjs/settings/domain/saved-presets.js`, where the dev builds' text, the JSON itself,
+still reads). There are at most 100, which the phone hands the settings page packed, in the room its
+URL leaves them, the same on every watch, and apart from them the watch's App's presets
+(`saved-presets.js` ROOM and APP_ROOM, `lib/text-pack.js`).
+A preset is on while an Apply of it would change none of the page's settings
+(`saved-presets-on.js`); with none on, the page's look is Your
+settings, not saved as a preset. It holds how the watch looks and nothing else (the owner,
+12 Dec: "just the looks"): the settings of the Watchface, Status bars and Graphs tabs and of the
+bars' On demand items that are off their default, but for those that say how the watch behaves
+(screen switching, the battery saver, the dim backlight, the night theme's hours) or hold the
+user's own values (the goals, the heart-rate scale, a slot's countdown date, the week's first day,
+12h or 24h) (`saved-presets-look.js` lookKeys, the one place that says which, pinned per watch by
+`test/saved-presets-look.golden.json`). It never holds a private setting
+(`src/pkjs/settings/domain/private-settings.js`: the API keys, the location, the user's own words,
+another app's data). Apply sets what it holds, puts the look it left out back to its default and
+leaves the rest of the page; a watch other than the one it was saved on takes only the settings
+both have. Apply and Import take its values as the app holds the look now: a colour whose built-in
+moved after it was saved is moved in it too, as in the stored settings
+(`src/pkjs/settings/domain/migrations/saved-presets.js`). The phone keeps the presets apart from
+the settings (`settingsPresets`, `src/pkjs/settings/adapter/saved-presets-store.js`), so they
+never reach the watch, the Clay bundle, the logs or telemetry, and Reset watchface keeps them, as
+it keeps the API keys. `scripts/load-preset.js` loads a preset's text for a developer (DEV.md).
+_Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset); export, for its text
+(its Copy).
+
+**My presets**:
+The user's own Saved presets, the list the phone stores: those New preset saved, Import preset
+added and Add to My presets copied from Discover presets, in the window of that name, which lists
+the one on first, each with its pictures, Apply, Copy, its pencil and its ×. A new install's is
+empty, and with it empty the switcher shows nothing. The switcher's stops are My presets' and Your
+settings'.
+_Avoid_: All presets, the window's name in the dev builds before 3.7.0.
+
+**Discover presets**:
+The window of presets to try, in sections, each under its heading: From WarnWeather, the watch's
+App's presets, for now (`saved-presets-page.js` sections). Its Apply tries a preset: it puts the
+preset's look on the page as an arrow does, saves nothing to My presets, and the switcher names it
+with "Not in My presets" until the look changes or an arrow goes on, from Your settings' place; a
+preset tried is no stop. Add to My presets copies one into My presets. A watch with no App's presets
+(aplite) has no Discover presets row on its Presets card.
+
+**App's presets**:
+The Saved presets WarnWeather comes with, each watch its own
+(`src/pkjs/settings/domain/app-presets.js` forWatch), shown in Discover presets under From
+WarnWeather. First come those its owner made on the watch and marked `first`: the Pebble Time 2's
+WarnWeather creator's daily. Then come those made for the watch (`app-presets.generated.js`, which
+`scripts/gen-app-presets.js` makes on the settings page itself): the look of the owner's Keep it
+simple with screens from Add a screen's cards, a Default of each forecast length the watch has
+(where it has 24 hours alone, one without the calendar too), alone and with a Health screen, a Rain
+radar screen or both to flick to, each named for them ("24 hours + Health"), then a few of them
+again with the Bitham clock and Bold values off ("Elegant 24 hours"). Then come the others its owner
+made on the watch, the Pebble Time 2's other four (each one's text as its Copy gives it, or as the
+dev builds' Copy gave it). aplite gets none, and a watch the page doesn't know those made for one.
+Each has an id that never changes, even when it is renamed, the same for the same idea on every
+watch; one that takes another's place takes a new id. They are never in My presets by themselves:
+Add to My presets copies one there, under its name (with a number where My presets has it already),
+where it is the user's own to apply, copy, rename and delete, counted towards the hundred. The copy
+keeps the id and the watch it was made for, so Discover presets on that watch says it is in My
+presets, renamed or not; a copy saved on another watch holds that watch's preset and doesn't count.
+A list a dev build stored keeps the App's presets it started with.
+_Avoid_: ready-made (the owner, 12 Dec: "keep it real"); built-in or default presets (a built-in
+preset is a layout's, Preset (layout); a default is a setting's value).
 
 ## Channel
 
@@ -613,10 +682,11 @@ phone bakes the status bars again then, between fetches (`status-rebake.js`).
 
 **Feature tip**:
 One entry of the settings page's "New in this update" card: a feature the user has to switch
-on, or a few switched on in the same place, how to do it, and the dialog or tab its Show me
-opens (`notices/domain/feature-tips.js`). An install is shown the tips it has not seen, kept by
-id (`feature-tips-seen.js`), until the card's Got it is saved. A fresh install has seen them
-all. A shipped tip that a later release drops keeps its id retired (`RETIRED_IDS`).
+on, or a few switched on in the same place, how to do it, and the dialog its Show me opens or
+the card it brings into view (`notices/domain/feature-tips.js`). An install is shown the tips it
+has not seen, kept by id (`feature-tips-seen.js`), until the card's Got it is saved. A fresh
+install has seen them all. A shipped tip that a later release drops keeps its id retired
+(`RETIRED_IDS`).
 _Avoid_: news (the server's changelog rows behind the bell), release toast (the watch's
 notification after an update).
 

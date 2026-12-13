@@ -82,6 +82,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     'use strict';
     var node = typeof require !== 'undefined';
     var GS = node ? require('../../forecast-graphs/domain/graph-styles.js') : window.GraphStyles;
+    // The graphs' item in the one form a visit holds it (its heal, healItem).
+    var forms = node ? require('../../forecast-graphs/domain/graph-style-forms.js') : window.GraphStyleForms;
     var M = node ? require('../../layout/domain/screens.js') : window.Screens;
     var spanHours = node ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
     // A screen's graph display (THE DISPLAY): its own values, laid over its graph's.
@@ -213,17 +215,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Put S into its stored shape in place (normalize): the swap undone. S stays the same
-     * object (the engine and every block share it).
+     * object (the engine and every block share it: engine.js restoreState).
      * @param {Object} S Settings.
      * @returns {void}
      */
     function settle(S) {
         var n = normalize(S);
-        if (n === S) { return; }
-        Object.keys(S).forEach(function (k) {
-            if (!has(n, k)) { delete S[k]; }
-        });
-        Object.assign(S, n);
+        if (n !== S) { PConf.engine.restoreState(S, n); }
     }
 
     /**
@@ -467,7 +465,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         M.screensOf(S, env).forEach(function (list, i) {
             var fc = list[M.idxOf(list, 'fc')], k = drawnBy(S, fc);
             if (k >= 0) {
-                (out[k] = out[k] || []).push({ name: M.nameOf(S, i), len: blockLength(S, fc), display: GD.ofBlock(fc) });
+                (out[k] = out[k] || []).push({ name: M.nameOf(i), len: blockLength(S, fc), display: GD.ofBlock(fc) });
             }
         });
         return out;
@@ -1256,11 +1254,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {void}
      */
     function ensureStyle() {
-        if (typeof document === 'undefined' || !document.getElementById || document.getElementById('gs-style')) { return; }
-        var el = document.createElement('style');
-        el.id = 'gs-style';
-        el.textContent = CSS;
-        document.head.appendChild(el);
+        kit.style('gs-style', CSS);
     }
 
     /**
@@ -1389,7 +1383,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ensureStyle();
         var k = pickIndex(S), lists = M.screensOf(S, env), none = [], full = false, kept = false;
         var chips = lists.map(function (list, i) {
-            var name = M.nameOf(S, i), drawn = drawnBy(S, list[M.idxOf(list, 'fc')]);
+            var name = M.nameOf(i), drawn = drawnBy(S, list[M.idxOf(list, 'fc')]);
             if (drawn < 0) { none.push(name); return kit.chip(name, { disabled: true }); }
             if (drawn === k) {
                 // The first graph's tick stays: a screen draws it unless it has another graph.
@@ -1501,11 +1495,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     if (PConf) {
         if (PConf.hooks && PConf.hooks.onRender) { PConf.hooks.onRender(onRender); }
         if (PConf.hooks && PConf.hooks.onNormalize) { PConf.hooks.onNormalize(normalize); }
+        // The graphs' item in one form at every visit (graph-style-forms.js healItem).
+        if (PConf.hooks && PConf.hooks.onHeal) { PConf.hooks.onHeal(['graphStyles'], forms.healItem); }
         if (PConf.hooks && PConf.hooks.onReady) { PConf.hooks.onReady(function (ctx) { UI.ctx = ctx; }); }
-        // Revert puts the page back as it opened: the Undo of a deleted graph, and the line a
-        // pick over the limit would put back, would write settings from before it back over it.
-        if (PConf.hooks && PConf.hooks.onRevert) {
-            PConf.hooks.onRevert(function () {
+        // Revert (or a preset's Apply) replaces every setting: the Undo of a deleted graph, and the
+        // line a pick over the limit would put back, would write settings from before it back over it.
+        if (PConf.hooks && PConf.hooks.onReplaced) {
+            PConf.hooks.onReplaced(function () {
                 kit.unflash(UI.toast);
                 UI.last = null;
             });

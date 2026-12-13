@@ -70,10 +70,7 @@ function customViewItems(i) {
         {type: 'hidden', messageKey: 'viewDailyIcons' + i},
         {type: 'hidden', messageKey: 'viewDailyWeekdays' + i},
         {type: 'hidden', messageKey: 'viewDailyBold' + i},
-        {type: 'hidden', messageKey: 'viewDailyStack' + i},
-        // The screen's name ('' = its place's: Default, Flick 1, Flick 2). The page's own:
-        // never compiled, never sent to the watch, never in telemetry (screens.js nameOf).
-        {type: 'hidden', messageKey: 'viewName' + i, defaultValue: ''}
+        {type: 'hidden', messageKey: 'viewDailyStack' + i}
     ];
     // The Default view always keeps its clock; any view may drop its top bar.
     if (i > 0) { items.push({type: 'hidden', messageKey: 'viewClockOff' + i, defaultValue: false}); }

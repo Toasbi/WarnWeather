@@ -545,7 +545,7 @@ test('the fixture adopts its UV and feels whatever the settings select or the fo
   const raw = capturePreTransform(
     makeFixture({ uvIndex: [1, 2, 3], feelsTemps: [40.4, 41, 42], currentFeels: 39.5 }), settings);
   assert.deepEqual(raw.UV_TREND_UINT8, [10, 20, 30], 'UV tenths, with no UV line or slot selected');
-  assert.deepEqual(raw.FEELS_TREND, [40, 41, 42], 'the fixture values, not Steadman');
+  assert.deepEqual(raw.FEELS_TREND, [40.4, 41, 42], 'the fixture values, not Steadman');
   assert.equal(raw.FEELS_CURRENT, 39.5);
 });
 

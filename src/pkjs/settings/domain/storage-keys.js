@@ -72,6 +72,9 @@ module.exports = {
     // 3.5.0 too: Bold is one setting, Bold values; the Bold rows' own settings go
     // (settings/domain/migrations/bold.js migrateToBoldAllValues).
     BOLD_ALL_VALUES_MIGRATION_KEY: 'v3.5.0_bold_all_values_migration',
+    // 3.7.0: Chance of rain's dark colours, each one still on its old built-in onto the new one
+    // (settings/domain/migrations/precip-colors.js migrateDarkPrecipColors).
+    DARK_PRECIP_COLORS_MIGRATION_KEY: 'v3.7.0_dark_precip_colors_migration',
     FETCH_ATTEMPT_KEY: 'weather_fetch_attempt',
     LAST_FETCH_SUCCESS_KEY: 'lastFetchSuccess',
     LAST_FETCH_ATTEMPT_KEY: 'lastFetchAttempt',
@@ -298,5 +301,12 @@ module.exports = {
     // request, startTime, fields}]}), so a fetch soon after asks nobody again;
     // weather/domain/forecast-snapshot.js says what is kept and how long it serves. The
     // Force weather fetch toggle drops it (index.js), as does a reset.
-    FORECAST_SNAPSHOTS_KEY: 'forecastSnapshots'
+    FORECAST_SNAPSHOTS_KEY: 'forecastSnapshots',
+    // The settings page's saved presets ([{id, name, watch, version, build, values}], at most 100,
+    // packed: settings/domain/saved-presets.js cleanList and packList; settings/adapter/saved-presets-store.js,
+    // which reads a list the dev builds stored as JSON too): how the watch looked when each was
+    // saved, never a private setting (private-settings.js). The page gets them as userData.presets
+    // and hands them back with its Save; they never reach the watch.
+    // Reset watchface keeps them, as it keeps the API keys (clay-settings.js resetAll).
+    SETTINGS_PRESETS_KEY: 'settingsPresets'
 };

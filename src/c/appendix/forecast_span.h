@@ -45,8 +45,8 @@
 // pitch, forecast_span below; 24 h is pixel-identical): the graph's end lies num_entries - 1 + this
 // many hours past its start. Past the last vertex the fill's re-shade follows the fill's own
 // outline, not the last value held flat: it also reads the area's closing vertex,
-// area_pts[n] (chart.c; the colour fill's diagonal to the zero row, the bw checkerboard's
-// straight drop at the last vertex), so its contour runs num_entries + this many points.
+// area_pts[n] (chart.c: the colour fill's diagonal to the zero row; only a colour theme
+// re-shades), so its contour runs num_entries + this many points.
 #define FORECAST_NIGHT_PAST_LAST 1
 #else
 #define FORECAST_MAX_ENTRIES 24

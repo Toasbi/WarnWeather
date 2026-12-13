@@ -25,6 +25,7 @@ require('../../../src/pkjs/config-ui/lib/engine.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const PA = require('../../../src/pkjs/page/forecast-graphs/preview-axis.js');
 const { cDefine } = require('../../helpers/c-source.js');
+const { lineVertices, near: pathNear } = require('../../helpers/line-path.js');
 
 const ROOT = path.join(__dirname, '..', '..', '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
@@ -55,7 +56,8 @@ const UV_HIGH = { uvLineShow: 'alert', threshUvWarn: 10, threshUvDanger: 11 };
 const UV_SOME = { uvLineShow: 'alert', threshUvWarn: 3, threshUvDanger: 11 };
 
 /**
- * The temperature curve's vertices (the M point and each cubic's end point), in order.
+ * The temperature curve's vertices, in order (line-path.js lineVertices: its corners' control
+ * points, or its straight segments' ends previewing a watch without the corners).
  * @param {string} svg Preview markup.
  * @returns {number[][]} [x, y] per hour.
  */
@@ -63,8 +65,7 @@ function tempVertices(svg) {
   // The one path with a round cap: red 2.2 on colour, the foreground 3 wide on B&W.
   const m = /<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="[\d.]+" stroke-linecap="round">/.exec(svg);
   assert.ok(m, 'premise: the temperature curve draws');
-  const pairs = [...m[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((p) => [Number(p[1]), Number(p[2])]);
-  return pairs.filter((p, i) => i === 0 || i % 3 === 0);
+  return lineVertices(m[1]);
 }
 
 /**
@@ -103,6 +104,8 @@ function zeroLine(svg) {
   return Number(m[1]);
 }
 
+// Numbers the page works out agree exactly; a position read back from a path agrees at the path's
+// precision (pathNear: the page writes its points to a hundredth of a unit).
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 // The noon scenario on every watch: these tests place the numbers and the hour marks on its
 // shape, emery's too, whose span draws its own hours without a sample (forecast-sample.test.js).
@@ -298,8 +301,7 @@ test('a feels-like line rides the temperature curve\'s scale, its margins and al
   const temp = tempVertices(svg).map((p) => p[1]);
   const m = /<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="1.6"><\/path>/.exec(svg);
   assert.ok(m, 'premise: the feels-like line draws');
-  const feels = [...m[1].matchAll(/(-?[\d.]+),(-?[\d.]+)/g)].map((p) => Number(p[2]))
-    .filter((p, i) => i === 0 || i % 3 === 0);
+  const feels = lineVertices(m[1]).map((p) => p[1]);
   assert.equal(feels.length, FEELS.length);
   // The joint range 13..24 fills the margins (temp_axis_pad.h THE SCALE): the air's high, the
   // joint high, the inset under the band; the feels-like low (13), a degree under the air's
@@ -310,9 +312,9 @@ test('a feels-like line rides the temperature curve\'s scale, its margins and al
   // One linear map for both: y = ybot - (t - 13) * k, so the air's low sits a degree, k, over
   // that row, never on it.
   const k = (PB - 12 - top) / (24 - 13);
-  assert.ok(near(Math.max.apply(null, temp), PB - 12 - k), 'the air\'s low a degree over the floor row');
-  FEELS.forEach((f, i) => assert.ok(near(feels[i], temp[i] + (TEMPS[i] - f) * k), 'hour ' + i));
-  TEMPS.forEach((t, i) => assert.ok(near(temp[i], PB - 12 - (t - 13) * k), 'hour ' + i));
+  assert.ok(pathNear(Math.max.apply(null, temp), PB - 12 - k), 'the air\'s low a degree over the floor row');
+  FEELS.forEach((f, i) => assert.ok(pathNear(feels[i], temp[i] + (TEMPS[i] - f) * k, 2), 'hour ' + i));
+  TEMPS.forEach((t, i) => assert.ok(pathNear(temp[i], PB - 12 - (t - 13) * k), 'hour ' + i));
 });
 
 test('aplite previews keep the frozen margins and labels, whatever is drawn', () => {
@@ -395,7 +397,7 @@ test('with a feels-like or dew line under the air\'s low, that low lifts off the
     const top = 4 + 3 + 12, k = (PB - 12 - top) / (24 - c.low);
     const bottom = PB - 12 - (14 - c.low) * k;
     const rows = curveRows(svg);
-    assert.ok(near(rows.top, top) && near(rows.bottom, bottom), label);
+    assert.ok(pathNear(rows.top, top) && pathNear(rows.bottom, bottom), label);
     const labels = labelBases(svg);
     assert.ok(near(labels.hi, 4 + 11) && near(labels.lo, bottom + PA.LABEL_CAP / 2), label);
   });
@@ -510,13 +512,13 @@ test('On graph: no left axis, the graph from the left edge; the hi number under 
   // column (in by the ring); its ink the gap under the curve over its width and ring.
   const hi = nums[0];
   assert.ok(near(hi.x, U), 'held on the plot\'s first column');
-  assert.ok(near(hi.base - PA.LABEL_CAP, curveReach(v, hi.x - U, hi.x + w + U, true) + gap),
+  assert.ok(pathNear(hi.base - PA.LABEL_CAP, curveReach(v, hi.x - U, hi.x + w + U, true) + gap),
     'clear under the curve');
   assert.ok(hi.base - PA.LABEL_CAP > v[0][1], 'under its vertex');
   // The lo number: hour 7 (the first 14), centred over it, its ink the gap over the curve.
   const lo = nums[1];
-  assert.ok(near(lo.x + w / 2, v[7][0]), 'centred on its vertex');
-  assert.ok(near(lo.base, curveReach(v, lo.x - U, lo.x + w + U, false) - gap), 'clear over the curve');
+  assert.ok(pathNear(lo.x + w / 2, v[7][0]), 'centred on its vertex');
+  assert.ok(pathNear(lo.base, curveReach(v, lo.x - U, lo.x + w + U, false) - gap), 'clear over the curve');
   assert.ok(lo.base < v[7][1], 'over its vertex');
   // The outline: an underlay in the background colour, just before each number.
   const under = underlaysIn(svg);
@@ -554,7 +556,7 @@ test('High/low includes feels-like & dew point: the numbers name the scale\'s en
   // at least the gap over it.
   const lo = numbersIn(graph)[1];
   const U = PA.CURVE_INSET_PREV / PA.WATCH_INSET_PX;
-  assert.ok(near(lo.x + 3 * PA.NUMBER_CHAR_W / 2, tempVertices(graph)[7][0]), 'centred on the trough');
+  assert.ok(pathNear(lo.x + 3 * PA.NUMBER_CHAR_W / 2, tempVertices(graph)[7][0]), 'centred on the trough');
   assert.ok(lo.base <= PB - 12 - PA.TEMP_LABEL_POINT_GAP * U, 'over the trough, clear of it');
   // Off a known emery the option changes nothing: the strip names the air.
   const basalt = preview({ secondaryLine: 'dew', forecastAxisScale: true }, BASALT);

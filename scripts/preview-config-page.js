@@ -22,6 +22,7 @@ var pluginValueList = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugi
 var pluginReads = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-reads.js'));
 var pluginValues = require(path.join(ROOT, 'src/pkjs/status-bars/domain/plugin-values.js'));
 var statusLineCatalog = require(path.join(ROOT, 'src/pkjs/status-bars/domain/status-line-catalog.js'));
+var presetsStore = require(path.join(ROOT, 'src/pkjs/settings/adapter/saved-presets-store.js'));
 // The bundle IS the build's bundle: same files, same order. It used to be a
 // second copy of the list, which is exactly how the preview came to load the
 // Weather tab's stylesheet before the module whose settle curve it bakes in.
@@ -65,7 +66,39 @@ function envFor(platform) {
   // Likewise whether the Pebble app can read plugins (the watch battery's days left);
   // PREVIEW_PLUGINS=0 shows the page of a Pebble app without them.
   env.plugins = process.env.PREVIEW_PLUGINS !== '0';
+  // And the build's profile, as index.js hands it over (package.json's buildProfile): a preset
+  // saved on the page names it. PREVIEW_BUILD_PROFILE=release shows a release build's page.
+  env.buildProfile = process.env.PREVIEW_BUILD_PROFILE || buildProfile();
   return env;
+}
+
+/**
+ * The build profile of the package the page is built from (package.json, which
+ * prepare-package.sh writes from the template and a profile), 'release' without one.
+ * @returns {string}
+ */
+function buildProfile() {
+  try {
+    return require(path.join(ROOT, 'package.json')).buildProfile || 'release';
+  } catch (e) {
+    return 'release';
+  }
+}
+
+// PREVIEW_PRESETS=1: two saved presets in My presets (the switcher over the Watchface tab's watch,
+// and the My presets window), as a phone that holds them hands them over (userData.presets:
+// settings/adapter/saved-presets-store.js pageData, cleaned and packed, and apart from them the
+// watch's app's presets, userData.appPresets, which Discover presets shows). Without it the presets
+// are what a new install sees: none of its own.
+function previewPresets(platform) {
+  var version = process.env.NEWS_PREVIEW_VERSION || '9.9.9';
+  return presetsStore.pageData(process.env.PREVIEW_PRESETS !== '1' ? null : [
+    { name: 'Rain focus', watch: 'emery', version: version, build: 'dev', values: {
+      layoutPreset: 'custom', viewCount: '2', viewUpper0: 'weather', viewLower0: 'radar', viewBody1: 'radar',
+      radarColor: 'white', statusTopLeft: 'uv' } },
+    { name: 'Daylight', watch: 'basalt', version: version, build: 'dev', values: {
+      layoutPreset: 'custom', theme: 'light', timeFont: 'bitham', colorTime: '#0000AA' } }
+  ], platform);
 }
 
 // PREVIEW_TIPS=1: the card of new features to try (Watchface tab), as an install from
@@ -151,6 +184,13 @@ function previewPlugins(env) {
   };
 }
 
+/**
+ * The preview page.
+ * @param {{platform: ?string, cfg: ?Object, userData: ?Object}} [opts] The watch (basalt by
+ *   default); the stored settings the page opens on, as the page holds them (colors '#RRGGBB'; a
+ *   fresh install's by default, which opens setup); more userData, over the preview's own.
+ * @returns {string} The page's HTML.
+ */
 function run(opts) {
   opts = opts || {};
   var env = envFor(opts.platform || 'basalt');
@@ -158,7 +198,7 @@ function run(opts) {
     appFiles: APP_FILES,
     schema: schema,
     env: env,
-    cfg: {},
+    cfg: opts.cfg || {},
     userData: Object.assign({
       palette: previewPalette.buildPreviewPalette(),
       // Weather-tab "Current" chip seed (Berlin). The graphs themselves fetch
@@ -188,7 +228,7 @@ function run(opts) {
         ],
         lastSeenId: 1
       })
-    }, previewFailureData(), previewTips(env), previewPlugins(env)),
+    }, previewFailureData(), previewTips(env), previewPlugins(env), previewPresets(env.platform), opts.userData || {}),
     returnTo: '#'
   });
 }
@@ -202,4 +242,4 @@ if (require.main === module) {
 }
 
 module.exports = { run: run, parseArgs: parseArgs, envFor: envFor, previewPlugins: previewPlugins,
-  DEFAULT_OUT: DEFAULT_OUT, PLATFORMS: PLATFORMS, APP_FILES: APP_FILES };
+  previewPresets: previewPresets, DEFAULT_OUT: DEFAULT_OUT, PLATFORMS: PLATFORMS, APP_FILES: APP_FILES };

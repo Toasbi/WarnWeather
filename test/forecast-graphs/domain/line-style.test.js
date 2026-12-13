@@ -81,11 +81,13 @@ test('a B&W display resolves every line pick away, whatever the theme says', () 
 //
 // The watch used to hold these itself, so the built-in has to reproduce
 // forecast_layer.c's hand-tuned table byte for byte — otherwise every existing
-// install's night shading changes hue on upgrade.
+// install's night shading changes hue on upgrade. Precip's moved since (the owner, 12 Dec:
+// Oxford blue at night under a Duke blue fill), with a migration of its own that moves every
+// install still on the old pair (ADR-0003 §4).
 
-test('the night-area pairs are the six the watch hand-tuned', () => {
+test('the night-area pairs are the six the watch hand-tuned, precip\'s the owner\'s', () => {
   const expected = {
-    precip_prob: { base: 0x0000AA, hatch: 0x0000FF },  // DukeBlue/Blue/VividCerulean
+    precip_prob: { base: 0x000055, hatch: 0x0000AA },  // OxfordBlue/DukeBlue (the owner, 12 Dec)
     wind:        { base: 0x555500, hatch: 0xAAAA00 },  // ArmyGreen/Limerick/Limerick
     uv:          { base: 0x550055, hatch: 0xAA00AA },  // ImperialPurple/Purple/VividViolet
     gust:        { base: 0x555555, hatch: 0xAAAAAA },  // DarkGray/LightGray/LightGray
@@ -149,7 +151,7 @@ test('a night-fill tint moved off the built-in derives its hatch one Pebble step
 
 // --- The fill -> night-tint cascade ------------------------------------------
 //
-// The night band is painted OPAQUELY (chart.c's has_underlay loop strokes the underlay
+// The night band is painted OPAQUELY (chart.c's contour arm fills the underlay
 // from the curve down to the axis), so the night tint REPLACES the day fill inside the
 // night hours rather than tinting it. A tint left on the metric's built-in while the fill
 // has been moved would therefore paint over a colour the user chose with one they never
@@ -372,6 +374,11 @@ test('stripes are for intensity metrics only: precip, cloud, wind, gusts and UV'
   ['line', 'bold', 'dots', 'x', 'constructor', undefined].forEach((v) => {
     assert.equal(lineStyle.isStripeValue(v), false, String(v));
   });
+  assert.equal(lineStyle.isSolidValue('line'), true);
+  assert.equal(lineStyle.isSolidValue('bold'), true);
+  ['dots', 'x', 'stripeTop', 'stripeBottom', 'constructor', undefined, 0].forEach((v) => {
+    assert.equal(lineStyle.isSolidValue(v), false, String(v) + ' is no solid line');
+  });
 });
 
 test('no built-in line style is a stripe: the fourth metric debuts as x marks', () => {
@@ -433,6 +440,29 @@ test('cloud cover resolves its own line and fill colours, like every graph metri
   assert.equal(light.secondary, COLORS.GColorLiberty);
   assert.deepEqual(lineStyle.nightAreaColorsFor('cloud', null, 'dark'),
     { base: COLORS.GColorOxfordBlue, hatch: COLORS.GColorLiberty });
+});
+
+// The owner, 12 Dec: on the dark theme Chance of rain draws a Cyan line over a Duke blue fill,
+// Oxford blue at night, so the multicoloured rain bars read over it. The light theme and black
+// and white keep theirs. The old colours, stored as seedDefaults wrote them (numbers) or the
+// settings page saved them (strings), read as picks and draw what they drew: which is why
+// settings/domain/migrations/precip-colors.js moves an install still holding them (ADR-0003 §4).
+test('Chance of rain\'s dark built-ins are the owner\'s, and the old ones, stored, read as picks', () => {
+  const s = { secondaryLine: 'precip_prob', thirdLine: 'off', secondaryLineFill: true, theme: 'dark' };
+  const colours = (c) => [c.secondary, c.fill, c.night.areaBase];
+  assert.deepEqual(colours(resolve(s, emery)),
+    [COLORS.GColorCyan, COLORS.GColorDukeBlue, COLORS.GColorOxfordBlue], 'a new install');
+  assert.deepEqual(colours(resolve(s, { platform: 'basalt' })), colours(resolve(s, emery)), 'on every colour watch');
+  assert.deepEqual(colours(resolve(Object.assign({}, s, { theme: 'light' }), emery)),
+    [COLORS.GColorDukeBlue, COLORS.GColorElectricBlue, COLORS.GColorCyan], 'the light theme keeps its own');
+  const bw = resolve(s, { platform: 'diorite' });
+  assert.deepEqual([bw.secondary, bw.fill], [COLORS.GColorWhite, COLORS.GColorLightGray], 'black and white too');
+  const before = [COLORS.GColorPictonBlue, COLORS.GColorCobaltBlue, COLORS.GColorDukeBlue];
+  [[0x55AAFF, 0x0055AA, 0x0000AA], ['#55AAFF', '#0055AA', '#0000AA']].forEach((stored) => {
+    const seeded = Object.assign({ gcPrecipLineDark: stored[0], gcPrecipFillDark: stored[1],
+      gcPrecipNightDark: stored[2] }, s);
+    assert.deepEqual(colours(resolve(seeded, emery)), before, 'seeded before: ' + typeof stored[0]);
+  });
 });
 
 test('effectiveLineMetric: every forecast line may carry a temperature-axis metric; off and repeats draw nothing', () => {

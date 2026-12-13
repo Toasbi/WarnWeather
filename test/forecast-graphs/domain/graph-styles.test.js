@@ -107,6 +107,24 @@ test('parse: the names and the styles, the first always the flat keys; a bad ite
   assert.deepEqual([GS.name(S, 0), GS.name(S, 1), GS.name(S, 2)], ['Mine', 'Long', 'Graph 3']);
 });
 
+test('parse: an item is parsed once, its styles shared between reads, each read\'s lists its own', () => {
+  const S = { graphStyles: stylesItem({ thirdLine: 'cloud' }, null, ['', 'Long', '']) };
+  const a = GS.parse(S);
+  const b = GS.parse({ graphStyles: S.graphStyles });
+  assert.equal(a.styles[1], b.styles[1], 'the same string, the same style');
+  assert.notEqual(a.styles, b.styles);
+  a.styles[1] = null;
+  a.names[1] = 'Gone';
+  assert.deepEqual(GS.parse(S).styles[1], { thirdLine: 'cloud' }, 'a read\'s lists changed, not the item');
+  assert.equal(GS.parse(S).names[1], 'Long');
+  assert.equal(GS.withStyle(S, 1, null), '', 'a write works on its own read');
+  assert.equal(GS.withName(S, 2, 'Short').indexOf('"Long"') !== -1, true);
+  assert.deepEqual(GS.parse(S).styles[1], { thirdLine: 'cloud' });
+  const T = { graphStyles: stylesItem({ thirdLine: 'wind' }) };
+  assert.equal(GS.parse(T).styles[1].thirdLine, 'wind', 'another item, read anew');
+  assert.equal(GS.parse(S).styles[1].thirdLine, 'cloud', 'and the first again');
+});
+
 test('settingsFor: the style\'s governed values over the flat keys; the first style is S itself', () => {
   const S = { secondaryLine: 'precip_prob', forecastHours: '24', windScale: 'low', theme: 'dark',
     graphStyles: stylesItem({ forecastHours: '48', thirdLine: 'cloud', windScale: 'high', theme: 'light' }) };
@@ -433,6 +451,34 @@ test('the write helpers: a style\'s values, the item written back, a free slot, 
   const w6 = GS.withStyle({}, 5, { forecastHours: '24' });
   assert.deepEqual(GS.parse({ graphStyles: w6 }).styles[5], { forecastHours: '24' }, 'the sixth style is stored');
   assert.equal(GS.withStyle({ graphStyles: w }, 0, { x: 1 }), w, 'the first style has no stored values');
+});
+
+test('rewriteStoredStyles: each extra style through fn, in place; the item written again only when one changed', () => {
+  // Spaced as no rewrite writes it, so a rewrite shows.
+  const item = JSON.stringify(JSON.parse(stylesItem({ rainBarColor: 'white' }, { rainBarColor: 'cyan' },
+    ['', 'Two', 'Three'])), null, 1);
+  const S = { graphStyles: item };
+  const seen = [];
+  assert.equal(GS.rewriteStoredStyles(S, (st) => { seen.push(st.rainBarColor); return false; }), false);
+  assert.deepEqual(seen, ['white', 'cyan'], 'styles 2 and 3, never the first');
+  assert.equal(S.graphStyles, item, 'nothing changed: byte for byte');
+  const toBlack = (st) => {
+    if (st.rainBarColor !== 'white') { return false; }
+    st.rainBarColor = 'black';
+    return true;
+  };
+  assert.equal(GS.rewriteStoredStyles(S, toBlack), true);
+  assert.deepEqual(JSON.parse(S.graphStyles),
+    { names: ['', 'Two', 'Three'], styles: [null, { rainBarColor: 'black' }, { rainBarColor: 'cyan' }] });
+  const calls = [];
+  GS.rewriteStoredStyles({ graphStyles: stylesItem(null, { rainBarColor: 'white' }) }, (st) => calls.push(st));
+  assert.equal(calls.length, 1, 'a style that does not exist is skipped');
+  ['', 'not json', '{"styles": 5}', '[1]', 'null'].forEach((raw) => {
+    const T = { graphStyles: raw };
+    assert.equal(GS.rewriteStoredStyles(T, () => true), false, JSON.stringify(raw));
+    assert.equal(T.graphStyles, raw, JSON.stringify(raw) + ' stays');
+  });
+  assert.equal(GS.rewriteStoredStyles({}, () => true), false, 'no item');
 });
 
 test('template graphs: after the six, a screen names one by its template; never one of the six', () => {
