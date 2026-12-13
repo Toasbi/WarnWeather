@@ -2040,37 +2040,45 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
+   * A text an item reads off the settings through the hint-resolver registry (its labelFrom or
+   * navNoteFrom: {resolver, args}, the args handed over as a copy), else its static one: without
+   * the field or a render context, with the resolver unregistered, or where it answers null or ''.
+   * (A staticText's textFrom keeps its own rule: there '' means no note, resolveStaticText.)
+   * @param {?{resolver: string, args: ?Object}} from The item's field.
+   * @param {?Object} cx Render context ({S, ENV}).
+   * @param {string} fallback The item's static text.
+   * @returns {string} The text (plain).
+   */
+  function fromResolver(from, cx, fallback) {
+    if (from && cx) {
+      var fn = PConf.hintResolvers.get(from.resolver);
+      var v = fn ? fn(cx.S, cx.ENV, Object.assign({}, from.args || {})) : null;
+      if (v != null && v !== '') { return String(v); }
+    }
+    return fallback;
+  }
+
+  /**
    * An item's label: the one read off the settings when it has labelFrom (e.g. "Tomorrow.io
-   * API key" for the picked provider, "Delete Graph 2"), through the hint-resolver registry
-   * like a hint, else its static label.
+   * API key" for the picked provider, "Delete Graph 2"), else its static label (fromResolver).
    * @param {Object} item Schema item (label, optional labelFrom: {resolver, args}).
    * @param {?Object} cx Render context.
    * @returns {string} The label (plain text).
    */
   function itemLabel(item, cx) {
-    if (item.labelFrom && cx) {
-      var fn = PConf.hintResolvers.get(item.labelFrom.resolver);
-      var v = fn ? fn(cx.S, cx.ENV, Object.assign({}, item.labelFrom.args || {})) : null;
-      if (v != null && v !== '') { return String(v); }
-    }
-    return item.label;
+    return fromResolver(item.labelFrom, cx, item.label);
   }
 
   /**
    * A nav row's note on the right, before its chevron: the one read off the settings when it has
-   * navNoteFrom (e.g. how many presets My presets holds), through the hint-resolver registry as
-   * itemLabel reads a label, else its static navNote (how many rows a sheet holds).
+   * navNoteFrom (e.g. how many presets My presets holds), else its static navNote (how many rows a
+   * sheet holds; fromResolver).
    * @param {Object} item Schema item (navNote, optional navNoteFrom: {resolver, args}).
    * @param {?Object} cx Render context.
    * @returns {string} The note (plain text), '' for none.
    */
   function navNoteOf(item, cx) {
-    if (item.navNoteFrom && cx) {
-      var fn = PConf.hintResolvers.get(item.navNoteFrom.resolver);
-      var v = fn ? fn(cx.S, cx.ENV, Object.assign({}, item.navNoteFrom.args || {})) : null;
-      if (v != null && v !== '') { return String(v); }
-    }
-    return item.navNote || '';
+    return fromResolver(item.navNoteFrom, cx, item.navNote || '');
   }
 
   /**
