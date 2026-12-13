@@ -23,6 +23,8 @@ const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const spanHours = require('../../../src/pkjs/weather/domain/forecast-span-hours.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
+const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
+const gen = require('../../../scripts/gen-app-presets.js');
 
 const engine = global.PConf.engine;
 // What index.js adds to a watch's env on a phone with plugins and a readable battery, on a dev build.
@@ -119,6 +121,22 @@ test('every screen of the app\'s presets is one of Add a screen\'s cards on its 
     // Bar 5, a bar of the user's own, where the card has the Forecast bar.
     ['Tobi Daily', 'Flick 1', 'radarUnder:'],
     ['Tobi Daily', 'Flick 2', 'days5OverHealthBar:']]);
+});
+
+test('every screen of the presets made for each watch is the card of Add a screen it was made from, on that watch', () => {
+  gen.WATCHES.forEach((w) => {
+    const list = appPresets.MADE[w] ? presets.unpackList(appPresets.MADE[w]) : [];
+    const want = [];
+    list.forEach((p) => {
+      // Its id names its Default, then its flick screens (scripts/gen-app-presets.js).
+      const def = gen.DEFAULTS.filter((d) => p.id === d.id || p.id.indexOf(d.id + '-') === 0)
+        .sort((a, b) => b.id.length - a.id.length)[0];
+      const flicks = p.id.slice(def.id.length).split('-').filter(Boolean)
+        .map((id) => gen.FLICKS.filter((f) => f.id === id)[0]);
+      [def].concat(flicks).forEach((card, i) => want.push([p.name, M.nameOf(i), card.kind + ':' + card.cal]));
+    });
+    assert.deepEqual(cardsOf(list), want, w || 'a watch the page doesn\'t know');
+  });
 });
 
 test('each card made for the app\'s presets adds the screen as the preset shows it: its rows, Daily summary, length, display and graph', () => {

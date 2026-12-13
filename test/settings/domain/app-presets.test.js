@@ -1,12 +1,12 @@
 // test/settings/domain/app-presets.test.js
-// The app's presets (settings/domain/app-presets.js): the owner's, read back whole, packed into a
-// small share of the room the page's URL leaves the presets, and holding no colour re-tuned since its
-// texts were made (settings/domain/migrations/saved-presets.js); and how they are read out, each with
-// its id, each watch its own: those made for it (app-presets.generated.js), then the owner's saved on
-// it. That the generated module is what the settings page makes now is
-// test/settings/domain/app-presets-generated.test.js's. What the phone hands a page beside the list is
-// test/settings/adapter/saved-presets-store.test.js's; Discover presets on the page is
-// test/page/settings/saved-presets-page.test.js's and saved-presets-window.test.js's.
+// The app's presets (settings/domain/app-presets.js): the owner's, read back whole; those made for
+// each watch (app-presets.generated.js), each watch's own, under ids that name the same idea on every
+// watch, with names the switcher shows on one line; each watch's packed within the room a list leaves
+// them, and none holding a colour re-tuned since it was made (settings/domain/migrations/saved-presets.js);
+// and how they are read out, each with its id, each watch its own. That the generated module is what
+// the settings page makes now is test/settings/domain/app-presets-generated.test.js's. What the phone
+// hands a page beside the list is test/settings/adapter/saved-presets-store.test.js's; Discover presets
+// on the page is test/page/settings/saved-presets-page.test.js's and saved-presets-window.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
@@ -15,6 +15,18 @@ const { isDeepStrictEqual } = require('node:util');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { TEST_APP_PRESET, standIn } = require('../../helpers/app-presets.js');
 const { rainPreset } = require('../../helpers/precip-presets.js');
+const fs = require('node:fs');
+const path = require('node:path');
+const gen = require('../../../scripts/gen-app-presets.js');
+
+/**
+ * The presets made for a watch, as the module holds them (app-presets.js MADE): its list unpacked.
+ * @param {string} watch The watch, '' for one the page doesn't know.
+ * @returns {Array<Object>}
+ */
+function madeOf(watch) {
+  return appPresets.MADE[watch] ? presets.unpackList(appPresets.MADE[watch]) : [];
+}
 
 /**
  * One of the app's presets for a test, as the module holds one.
@@ -84,11 +96,86 @@ test('no preset of the app\'s holds a colour re-tuned since its text was made', 
     { id: 'since', text: presets.toText(rainPreset('3.7.0', 'emery')) }, TEST_APP_PRESET]), ['before']);
 });
 
-test('the app\'s own presets pack into a small share of the room the page\'s URL leaves the presets', () => {
-  // The phone hands the page the list and the app's presets packed together, ROOM characters at most
-  // (saved-presets.js pageText): what the app's take, the user's list can't.
-  const size = presets.packedSize([], appPresets.all());
-  assert.ok(size <= presets.ROOM / 20, size + ' of ' + presets.ROOM + ' characters');
+test('each watch\'s app\'s presets pack within the room New preset leaves free, so a list fits beside any watch\'s',
+  () => {
+  // The phone hands the page the list and its watch's app's presets packed together, ROOM characters at
+  // most (saved-presets.js pageText): what the app's take, the user's list can't. The list is one for
+  // every watch, and New preset, Import and Add to My presets leave SPARE of ROOM free beside the
+  // watch's app's presets; aplite's are none. Each watch's within SPARE, a list filled on aplite still
+  // fits ROOM beside the Pebble Time 2's, or beside a later version's, never cut by the phone. (It was
+  // ROOM / 20 while every watch got the same.)
+  const sizes = {};
+  gen.WATCHES.forEach((w) => { sizes[w] = presets.packedSize([], appPresets.forWatch(w)); });
+  Object.keys(sizes).forEach((w) => assert.ok(sizes[w] <= presets.SPARE, (w || '\'\'') + ': ' + sizes[w] + ' of '
+    + presets.SPARE + ' characters; to make room for more, raise saved-presets.js SPARE'));
+  assert.ok(sizes.emery > sizes.basalt, 'the Pebble Time 2\'s are the most: the URL budget test\'s worst case');
+  gen.WATCHES.forEach((w) => assert.ok(sizes[w] <= sizes.emery, (w || '\'\'') + ' packs to no more than emery\'s'));
+});
+
+test('each watch has the presets made for it: a Default of each forecast length it has, alone and with Health, Rain '
+  + 'radar or both; aplite none, and a watch the page doesn\'t know those made for one', () => {
+  const four = (d) => [d, d + '-health', d + '-radar', d + '-health-radar'];
+  const ids = {};
+  gen.WATCHES.forEach((w) => { ids[w] = madeOf(w).map((p) => p.id); });
+  // The ids never change (app-presets.js: a copy in My presets keeps its id): pinned here.
+  assert.deepEqual(ids, {
+    aplite: [],
+    basalt: four('hours-24').concat(four('no-calendar')),
+    diorite: four('hours-24').concat(four('no-calendar')),
+    emery: four('hours-24').concat(four('days-3'), four('days-5')),
+    flint: four('hours-24').concat(four('no-calendar')),
+    '': four('hours-24').concat(four('no-calendar'))
+  });
+  assert.deepEqual(Object.keys(appPresets.MADE).sort(), gen.WATCHES.slice().sort(), 'every watch the app is built for, '
+    + 'and one the page doesn\'t know');
+  const names = {};
+  gen.WATCHES.forEach((w) => madeOf(w).forEach((p) => {
+    assert.equal(presets.cleanPreset(p).id, p.id, p.id + ': an id of the shape a list keeps');
+    assert.ok(p.id.length <= presets.ID_MAX, p.id);
+    assert.equal(p.watch, w, p.id + ': saved on its own watch');
+    assert.equal(p.version, gen.presetVersion(), p.id + ': named by the release the page made it in');
+    assert.equal(p.build, 'release', p.id);
+    // The same idea has the same id, and the same name, on every watch.
+    assert.equal(names[p.id] || p.name, p.name, p.id + ': one name on every watch');
+    names[p.id] = p.name;
+  }));
+  assert.deepEqual(Object.keys(names).map((id) => names[id]), ['24 hours', '24 hours + Health', '24 hours + Radar',
+    '24 hours + Health + Radar', 'No calendar', 'No calendar + Health', 'No calendar + Radar',
+    'No calendar + Health + Radar', '3 days', '3 days + Health', '3 days + Radar', '3 days + Health + Radar', '5 days',
+    '5 days + Health', '5 days + Radar', '5 days + Health + Radar'], 'the owner\'s style: "Weathergraph + Health"');
+  gen.WATCHES.forEach((w) => {
+    const all = appPresets.forWatch(w);
+    assert.equal(new Set(all.map((p) => p.id)).size, all.length, (w || '\'\'') + ': one id each, the owner\'s too');
+    assert.equal(new Set(all.map((p) => p.name)).size, all.length, (w || '\'\'') + ': one name each');
+    assert.ok(all.length < presets.MAX_PRESETS, 'room for one of the user\'s own');
+  });
+});
+
+// The switcher's name (page/settings/saved-presets-window.js .prs-name: Inter, which the page carries,
+// bold at 15 px), measured in Chromium: each character's advance, in px, which add up to a name's
+// width within a pixel. A character not listed counts as the widest one listed, the W.
+const ADVANCE = { ' ': 3.56, '+': 10.19, '2': 9.45, '3': 9.69, '4': 10.15, '5': 9.34, 'B': 9.93, 'C': 11.1,
+  'D': 10.84, 'H': 11.21, 'K': 10.79, 'N': 11.44, 'O': 11.56, 'R': 9.86, 'T': 10.02, 'W': 15.57, 'a': 8.71,
+  'b': 9.46, 'c': 8.83, 'd': 9.46, 'e': 8.94, 'g': 9.48, 'h': 9.34, 'i': 4.07, 'l': 4.07, 'm': 13.69, 'n': 9.34,
+  'o': 9.2, 'p': 9.46, 'r': 6.11, 's': 8.41, 't': 5.5, 'u': 9.34, 'w': 12.76, 'y': 9.04 };
+// The name's room in the switcher on a 320 px screen, the narrowest the page is laid out for, as
+// Chromium lays it out: the pinned watch's width less the two 40 px arrows, the switcher reaching
+// 10 px past it on each side.
+const NAME_ROOM_320 = 228;
+
+test('each name made for a watch fits the switcher on one line at 320 px, as Chromium draws it', () => {
+  // What the room above was measured with: the switcher's margins, its arrows and the name's font.
+  const css = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'pkjs', 'page', 'settings',
+    'saved-presets-window.js'), 'utf8');
+  ['.prs{display:flex;align-items:center;margin:2px -10px 6px}', 'justify-content:center;width:40px;height:40px;',
+    '.prs-name{font:700 15px/1.3 Inter,'].forEach((rule) => assert.ok(css.indexOf(rule) !== -1, rule));
+  const widest = Math.max.apply(null, Object.keys(ADVANCE).map((c) => ADVANCE[c]));
+  const widthOf = (name) => name.split('').reduce((sum, c) => sum + (ADVANCE[c] || widest), 0);
+  // The measure holds: the longest name, as Chromium drew it, 213.97 px.
+  assert.ok(Math.abs(widthOf('No calendar + Health + Radar') - 213.97) < 1, String(widthOf('No calendar + Health + Radar')));
+  gen.WATCHES.forEach((w) => madeOf(w).forEach((p) => {
+    assert.ok(widthOf(p.name) <= NAME_ROOM_320, p.name + ': ' + Math.ceil(widthOf(p.name)) + ' px of ' + NAME_ROOM_320);
+  }));
 });
 
 test('the app\'s presets read out in their order, each with its id and of its own at every call; a new list holds none',

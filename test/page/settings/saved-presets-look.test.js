@@ -307,14 +307,22 @@ test('Import and Apply refuse a day the calendar doesn\'t have, as the date row 
 });
 
 test('each of the app\'s presets keeps every value on the watch it was saved on, as Import reads it', () => {
-  appPresets.ENTRIES.concat([TEST_APP_PRESET]).forEach((e) => {
+  // Those made for each watch (app-presets.js MADE), on a release build as they were made, the one
+  // made for a watch the page doesn't know on such a page; then the owner's.
+  const made = Object.keys(appPresets.MADE).reduce((out, w) => out.concat(appPresets.MADE[w]
+    ? presets.unpackList(appPresets.MADE[w]).map((p) => ({ id: w + ':' + p.id, text: presets.toText(p), build: 'release' }))
+    : []), []);
+  assert.ok(made.length > 40, 'premise: every watch\'s');
+  made.concat(appPresets.ENTRIES, [TEST_APP_PRESET]).forEach((e) => {
     const raw = presets.fromText(e.text).preset;
-    const read = look.fromText(schema, e.text, envOf(raw.watch));
+    const env = Object.assign({}, envOf(raw.watch), e.build ? { buildProfile: e.build } : {});
+    const read = look.fromText(schema, e.text, env);
     assert.equal(read.error, '', e.id);
     // A colour re-tuned since the text was made is test/settings/domain/app-presets.test.js's.
     const migrated = migrations.migrate({ version: raw.version, values: presets.settingsValues(raw.values) });
-    assert.deepEqual(read.preset.values, look.holdValues(schema, migrated, envOf(raw.watch)),
+    assert.deepEqual(read.preset.values, look.holdValues(schema, migrated, env),
       e.id + ': no value its watch can\'t take');
+    assert.deepEqual(read.preset.values, raw.values, e.id + ': read back as it was');
   });
 });
 
