@@ -7,8 +7,9 @@
 //
 // THE SWITCHER (block 'presetSwitcher', the section 'presets': the first card under the watch,
 // scrolling with the page, on every watch; the owner, 13 Dec): the name of the preset the page's
-// settings are, ‹ and › on either side, a dot for each preset under it, the one on filled; New
-// preset and All presets under them. A preset is on when an Apply of it would change none of the
+// settings are, ‹ and › on either side, a dot for each preset under it, the one on filled, or where
+// more stops than DOTS_MAX would make the dots run past a line, where it is in words ("7 of 22") in
+// the dots' place, as high; New preset and All presets under them. A preset is on when an Apply of it would change none of the
 // page's settings (saved-presets-on.js). The arrows step through the list, round from the last to
 // the first, and apply each preset at once, as its Apply does: the watch above shows it, and
 // nothing reaches the watch until Save; Back discards it all, as any change. With no preset on, the
@@ -25,24 +26,32 @@
 //
 // NEW PRESET keeps how the watch looks under a name: its name field takes the button's place, on
 // the next free "Preset <n>". Where the list is full, or has no room for the look, the switcher
-// says so in its place (roomToSave).
+// says so in its place (saved-presets-on.js roomNow).
 //
 // The list rides the hidden setting presets (private-settings.js PRESETS_KEY): '' while untouched,
-// the list as the page edited it after (copy on write, so Revert puts it back); the phone takes it
-// out of the settings on Save and stores it (settings/adapter/saved-presets-store.js), and hands it
-// back as userData.presets, cleaned as it read it (saved-presets-store.js forPage: the stored list
-// is untrusted), so the page takes it as it comes. On the page the list is that setting's, or else
-// userData's: the stored list, or with none stored (a new install, or one that never saved its list)
-// the app's presets (settings/domain/app-presets.js startList), which are presets like any other from
-// then on, shown with no label of their own.
+// the list as the page edited it after (copy on write, so Revert puts it back), packed as Save
+// hands it back (the onSubmit hook: saved-presets.js packList); the phone takes it out of the
+// settings on Save and stores it (settings/adapter/saved-presets-store.js), and hands it back as
+// userData.presets, cleaned as it read it (saved-presets-store.js forPage: the stored list is
+// untrusted), packed with the app's presets into one text (saved-presets.js pageText), which the page
+// unpacks once, before anything reads the list (handed), and takes as it comes. On the page the list
+// is that setting's, or else userData's: the stored list, or with none stored (a new install, or one
+// that never saved its list) the app's presets (settings/domain/app-presets.js startList), which are
+// presets like any other from then on, shown with no label of their own.
+//
+// ROOM: New preset, Import, Restore and a rename each count the list as the phone would hand it
+// next time, beside the app's presets as it handed them, packed (saved-presets.js roomFor, restore,
+// fits), and say no where it wouldn't fit saved-presets.js ROOM (an addition leaving SPARE of it
+// free), so no list the page saves can take the page's URL past Android's cap, or lose a preset to
+// the phone's cut.
 //
 // RESTORE, in the window's header (the section's labelAction), puts back each of the app's presets
 // the list lacks by id (saved-presets.js restore): one renamed is still there. It shows while one is
 // missing (the when resolver presetsToRestore). Where the list has no room for one (MAX_PRESETS, or
 // ROOM), it stays missing and the window says so, naming it: Restore puts back the ones that fit,
 // in the app's order. Like every change in the window, it reaches the phone with Save. The phone
-// hands the page every one of the app's presets, whole (userData.appPresets, saved-presets-store.js
-// pageData); one the list the page opened on held comes back as the page opened it (appList).
+// hands the page every one of the app's presets, whole, beside the list (handed); one the list the
+// page opened on held comes back as the page opened it (appList).
 /* global INJECTED_USERDATA, INJECTED_SCHEMA, INJECTED_ENV */
 (function () {
     var node = typeof require !== 'undefined';
@@ -63,6 +72,11 @@
     var PRESETS_KEY = privateSettings.PRESETS_KEY;
     /** The All presets window's dialog (schema.js sheetId). */
     var WINDOW = 'presetsAll';
+    /**
+     * The most stops the switcher shows a dot for: more would run past a line on a narrow phone
+     * (the dots of 13 px each beside the arrows), so it says where it is in words instead.
+     */
+    var DOTS_MAX = 12;
 
     var YOURS = 'Your settings';
     var NOT_SAVED = 'Not saved as a preset';
@@ -74,7 +88,8 @@
             + 'and then try again.',
         full: 'You have ' + presets.MAX_PRESETS + ' presets, the most there can be. To add another, '
             + 'delete one first.',
-        room: 'There\'s no room for this preset. To make room, delete a preset first.'
+        room: 'There\'s no room for this preset. To make room, delete a preset first.',
+        renameRoom: 'There\'s no room for this name. To make room, delete a preset, or enter a shorter name.'
     };
     /**
      * What the window says when Restore found no room for some of the app's presets.
@@ -100,11 +115,13 @@
      * (initial); the settings Your settings' look comes back from (kept); the preset an arrow, an
      * Apply or New preset went to, with the settings it left (went: saved-presets-on.js wentTo);
      * whether the switcher's next words are for a screen reader (say: it moved); whether the window
-     * is open (open); the app's presets for Restore, worked out once (app).
+     * is open (open); the app's presets for Restore, worked out once (app); what the phone handed
+     * over, unpacked once (handed); what a list costs the phone's text, kept for the list it was
+     * counted for (used).
      */
     var UI = { ctx: null, mode: '', from: '', at: -1, copyAt: -1, name: '', text: '', error: '',
         toast: { v: null, t: null }, initial: null, listening: false, kept: null, went: null, say: false,
-        open: false, app: null };
+        open: false, app: null, handed: null, used: { list: null, size: 0 } };
 
     /** @returns {Object} The engine's functions (PConf.engine), read when needed. */
     function engine() {
@@ -154,39 +171,78 @@
     }
 
     /**
+     * What the phone handed over (userData.presets: the list and every one of the app's presets,
+     * whole, packed together, saved-presets.js pageText), unpacked once, at the first ask: the list
+     * the page opened on, as the phone cleaned it ([] for an emptied one), or with none stored the
+     * app's presets (saved-presets-store.js forPage); the app's presets, as the room counts them
+     * beside the list (saved-presets.js fits); and the text's length, what that list costs. A page
+     * handed none (a desktop tool's) has none.
+     * @returns {{list: Array<Object>, app: Array<Object>, size: number}}
+     */
+    function handed() {
+        var text, both;
+        if (!UI.handed) {
+            text = (pageUserData() || {}).presets;
+            both = typeof text === 'string' && text ? presets.pageLists(text) : { list: [], app: [] };
+            UI.handed = { list: both.list, app: both.app, size: typeof text === 'string' ? text.length : 0 };
+        }
+        return UI.handed;
+    }
+
+    /**
      * The presets the page shows: the list as edited (the presets setting), else the list the
-     * page opened on, userData's: the stored list as the phone cleaned it ([] for an emptied one),
-     * or with none stored the app's presets (saved-presets-store.js forPage).
+     * page opened on (handed), as the page holds presets (heldList).
      * @param {?Object} S Settings (null: the list the page opened on).
      * @returns {Array<Object>}
      */
     function listOf(S) {
-        var stored;
         if (S && Array.isArray(S[PRESETS_KEY])) { return S[PRESETS_KEY]; }
-        if (!UI.initial) {
-            stored = (pageUserData() || {}).presets;
-            UI.initial = heldList(Array.isArray(stored) ? stored : []);
-        }
+        if (!UI.initial) { UI.initial = heldList(handed().list); }
         return UI.initial;
     }
 
     /**
      * The app's presets for Restore, in their order, worked out once (UI.app) from what the phone
-     * handed over (userData.appPresets: every one, whole), as the page holds presets (heldList); one
-     * the list the page opened on held by its id as the copy the page opened with, under the app's
-     * name: so one deleted during the visit comes back as it was.
+     * handed over (handed: every one, whole), as the page holds presets (heldList); one the list the
+     * page opened on held by its id as the copy the page opened with, under the app's name: so one
+     * deleted during the visit comes back as it was.
      * @returns {Array<Object>}
      */
     function appList() {
         var opened;
         if (!UI.app) {
             opened = listOf(null);
-            UI.app = pageUserData().appPresets.map(function (p) {
+            UI.app = handed().app.map(function (p) {
                 var copy = opened.filter(function (q) { return q.id === p.id; })[0];
                 return copy ? Object.assign({}, copy, { name: p.name }) : heldList([p])[0];
             });
         }
         return UI.app;
+    }
+
+    /**
+     * Whether one more preset fits the list (saved-presets.js roomFor), counted as the phone would
+     * hand them over next time, beside the app's presets as it handed them.
+     * @param {Array<Object>} list The presets. @param {Object} preset The one to add.
+     * @returns {string} '', 'full' or 'room'.
+     */
+    function roomFor(list, preset) {
+        return presets.roomFor(list, preset, handed().app);
+    }
+
+    /**
+     * Whether New preset can add a preset to the list (saved-presets.js roomBeside), from what the
+     * list costs the phone's text, counted once for each list (UI.used: each edit of it is a new
+     * array, writeList), the list the page opened on at the length of the text it came in.
+     * @param {Array<Object>} list The presets. @param {Object} preset The one to add.
+     * @returns {string} '', 'full' or 'room'.
+     */
+    function roomToAdd(list, preset) {
+        if (UI.used.list !== list) {
+            UI.used.list = list;
+            UI.used.size = list === UI.initial ? handed().size : presets.packedSize(list, handed().app);
+        }
+        return presets.roomBeside(list, UI.used.size, preset, handed().app);
     }
 
     /**
@@ -213,10 +269,14 @@
 
     /**
      * @returns {Object} The page's on check (saved-presets-on.js create), made at its first use:
-     *   over the engine, the screens' page, the hooks and where the switcher is (UI).
+     *   over the engine, the screens' page, the hooks, where the switcher is (UI), the room New
+     *   preset has (roomToAdd) and the app's version.
      */
     function onCheck() {
-        if (!check) { check = presetsOn.create({ engine: PConf.engine, screens: SP, hooks: PConf.hooks, ui: UI }); }
+        if (!check) {
+            check = presetsOn.create({ engine: PConf.engine, screens: SP, hooks: PConf.hooks, ui: UI,
+                roomToAdd: roomToAdd, version: appVersion });
+        }
         return check;
     }
 
@@ -270,7 +330,7 @@
             okAt: { 'data-action': 'presetNameOk' },
             label: label, maxlength: presets.NAME_MAX, placeholder: placeholder, value: UI.name
         }) + '</div><button type="button" class="txt-act-btn pr-cancel" data-action="presetCancel">Cancel</button>'
-            + errorHtml(UI.mode === 'save' ? UI.error : '') + '</div>';
+            + errorHtml(UI.mode === 'save' || UI.mode === 'rename' ? UI.error : '') + '</div>';
     }
 
     /**
@@ -328,12 +388,29 @@
     }
 
     /**
+     * Where the switcher is, under its name: a dot for each stop (Your settings' a diamond), the one
+     * on filled; past DOTS_MAX stops, in words in the dots' place ("7 of 22", or how many presets
+     * there are on Your settings). A screen reader hears it from the name's line (switcher).
+     * @param {Array<number>} stops The stops (saved-presets-on.js stopsOf).
+     * @param {number} cur Where the switcher is. @param {number} count How many presets there are.
+     * @returns {string} HTML
+     */
+    function stopMarks(stops, cur, count) {
+        if (stops.length > DOTS_MAX) {
+            return '<span class="prs-at">' + (cur === -1 ? count + ' presets' : (cur + 1) + ' of ' + count) + '</span>';
+        }
+        return stops.map(function (s) {
+            return '<span class="prs-dot' + (s === -1 ? ' yours' : '') + (s === cur ? ' on' : '') + '"></span>';
+        }).join('');
+    }
+
+    /**
      * The switcher (block 'presetSwitcher'): the preset on, or Your settings and that they aren't
-     * saved as one, between ‹ and ›; a dot for each stop (Your settings' a diamond), the one on
-     * filled; New preset (its name field while it is named, or why it can't) and All presets. Every
-     * other stop's name, and Your settings' line under theirs, sit hidden in the place of the one
-     * shown, which keeps the tallest's height: a name of two lines, or a stop without that line,
-     * moves neither the arrows nor what is under them as the arrows step.
+     * saved as one, between ‹ and ›; where it is under them (stopMarks); New preset (its name field
+     * while it is named, or why it can't) and All presets. Every other stop's name, and Your settings'
+     * line under theirs, sit hidden in the place of the one shown, which keeps the tallest's height: a
+     * name of two lines, or a stop without that line, moves neither the arrows nor what is under them
+     * as the arrows step.
      * @param {Object} S Settings.
      * @param {Object} ENV The watch's env.
      * @returns {string} HTML
@@ -345,9 +422,6 @@
         var stops = onCheck().stopsOf(list, cur);
         var yours = cur === -1, name = yours ? YOURS : list[cur].name, live = stops.length > 1;
         announce(yours ? YOURS + ', not saved as a preset' : name + ', preset ' + (cur + 1) + ' of ' + list.length);
-        var dots = stops.map(function (s) {
-            return '<span class="prs-dot' + (s === -1 ? ' yours' : '') + (s === cur ? ' on' : '') + '"></span>';
-        }).join('');
         var others = stops.filter(function (s) { return s !== cur; }).map(function (s) {
             return '<div class="prs-ghost" aria-hidden="true"><div class="prs-gn">' + esc(s === -1 ? YOURS : list[s].name)
                 + '</div>' + (s === -1 ? '<div class="prs-gs">' + NOT_SAVED + '</div>' : '') + '</div>';
@@ -360,7 +434,8 @@
             + '<div class="prs-mid"><div class="prs-head"><div class="prs-now"><div class="prs-name">' + esc(name) + '</div>'
             + (yours ? '<div class="prs-sub">' + NOT_SAVED + '</div>'
                 : '<span class="sr-only">Preset ' + (cur + 1) + ' of ' + list.length + '</span>')
-            + '</div>' + others + '</div><div class="prs-dots" aria-hidden="true">' + dots + '</div></div>'
+            + '</div>' + others + '</div><div class="prs-dots" aria-hidden="true">' + stopMarks(stops, cur, list.length)
+            + '</div></div>'
             + arrow('presetNext', 'Next preset', 'next', live)
             + '</div><div class="prs-acts">' + acts + '</div></div>';
     }
@@ -531,6 +606,12 @@
                 next = list.slice();
                 next[UI.at] = Object.assign({}, list[UI.at],
                     { name: presets.freeName(list, name || list[UI.at].name, UI.at) });
+                // A name may cost the phone's text more (a longer one, or one of wider characters): one
+                // that would take the list past ROOM, where the phone would cut it, isn't taken.
+                if (next[UI.at].name !== list[UI.at].name && presets.packedSize(next, handed().app) > presets.ROOM) {
+                    UI.error = 'renameRoom';
+                    return true;
+                }
                 // The switcher's preset, renamed, is the one it shows still: currentOf finds it by
                 // itself, as a look two presets share tells them apart by nothing else.
                 if (UI.went && UI.went.preset === list[UI.at]) { UI.went.preset = next[UI.at]; }
@@ -541,7 +622,7 @@
             if (UI.mode !== 'save') { closeForms(); return true; }
             preset = look.makePreset(schema, PConf.hooks.runNormalize(S, env), env,
                 presets.freeName(list, name || presets.nextName(list)), appVersion());
-            why = presets.roomFor(list, preset);
+            why = roomFor(list, preset);
             if (why) { UI.error = why; return true; }
             writeList(S, list.concat([preset]));
             onCheck().wentTo(S, preset);
@@ -615,7 +696,7 @@
             if (read.error) { UI.error = read.error; return true; }
             preset = read.preset;
             preset.name = presets.freeName(list, preset.name || presets.nextName(list));
-            why = presets.roomFor(list, preset);
+            why = roomFor(list, preset);
             if (why) { UI.error = why; return true; }
             writeList(S, list.concat([preset]));
             closeForms();
@@ -627,7 +708,7 @@
          * fit, with an Undo; the window names any that found no room.
          */
         presetRestore: function (arg, S) {
-            var list = listOf(S), before = S[PRESETS_KEY], r = presets.restore(list, appList());
+            var list = listOf(S), before = S[PRESETS_KEY], r = presets.restore(list, appList(), handed().app);
             closeForms();
             UI.copyAt = -1;
             if (r.restored.length) {
@@ -736,6 +817,12 @@
         if (PConf.hooks) {
             // The list as the phone handed it over: the setting starts untouched each visit.
             PConf.hooks.onLoad(function (ctx) { ctx.set(PRESETS_KEY, ''); });
+            // An edited list rides the Save packed (saved-presets.js packList): as JSON, each of its
+            // '"' would cost the URL back to the phone three characters.
+            PConf.hooks.onSubmit(function (ctx) {
+                var list = ctx.get(PRESETS_KEY);
+                if (Array.isArray(list)) { ctx.set(PRESETS_KEY, presets.packList(list)); }
+            });
             PConf.hooks.onReady(function (ctx) { UI.ctx = ctx; listen(); });
             // Whether the window is open, before anything draws (its pictures draw only while it
             // is: saved-presets-window.js fillLater). The Undo of what was done in it goes with it.
@@ -756,6 +843,7 @@
 
     var api = {
         ERRORS: ERRORS,
+        DOTS_MAX: DOTS_MAX,
         applyToPage: applyToPage
     };
 

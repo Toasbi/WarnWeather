@@ -2,9 +2,11 @@
 // The app's presets in tests (src/pkjs/settings/domain/app-presets.js). A test stands in
 // TEST_APP_PRESET (or its own) for the owner's, in Node (standIn), or hands a page the presets the
 // phone would with them (handOver). Also the heaviest list of saved presets (heaviestList), which
-// the phone's storage and the URL budget test hold.
+// the phone's storage and the URL budget test hold, and a list that leaves the room a test asks for
+// (listLeaving).
 'use strict';
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
+const { seeded, below, randomText, LOWER, KEY_CHARS, WIDE } = require('./random-text.js');
 const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
 const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
 
@@ -36,7 +38,7 @@ function standIn(t, entries) {
  * pageData), with entries standing in for the app's presets.
  * @param {Array<{id: string, text: string}>} entries The app's presets.
  * @param {?Array<Object>} stored The stored list, null for none.
- * @returns {{presets: Array<Object>, appPresets: Array<Object>}} userData.presets and userData.appPresets.
+ * @returns {{presets: string}} userData.presets: the list and the app's presets, packed together.
  */
 function handOver(entries, stored) {
   const keep = appPresets.ENTRIES;
@@ -49,26 +51,82 @@ function handOver(entries, stored) {
 }
 
 /**
- * The heaviest list of saved presets (saved-presets.js): MAX_PRESETS of them, each with an id of its own
- * and every field at its longest, its name and values written in one character, the values as
- * long as the preset's share of ROOM leaves room for (sizeOf).
- * @param {string} fill The character: 'x' makes the most characters (what storage holds), '\u20ac'
- *   the most URL characters (what the settings page's URL carries).
- * @returns {Array<Object>} The presets.
+ * One of the heaviest presets: every field at its longest, of random characters no packer can
+ * shorten (an id of its own, a name of wide characters), and one value under a key of its own, a
+ * text of `length` wide characters.
+ * @param {function(): number} rnd A random source (random-text.js seeded).
+ * @param {number} length The value's length.
+ * @returns {Object} The preset, as cleanPreset keeps it.
  */
-function heaviestList(fill) {
-  const share = presets.ROOM / presets.MAX_PRESETS;
-  const step = presets.sizeOf({ name: '', values: { graphStyles: fill } })
-    - presets.sizeOf({ name: '', values: { graphStyles: '' } });
-  const list = [];
-  for (let i = 0; i < presets.MAX_PRESETS; i += 1) {
-    const preset = { id: String.fromCharCode(97 + i) + '-'.repeat(presets.ID_MAX - 1),
-      name: fill.repeat(presets.NAME_MAX - 1) + i, watch: 'abcdefghijklmnop', version: '333.333.333',
-      build: 'abcdefghijkl', values: { graphStyles: '' } };
-    preset.values.graphStyles = fill.repeat(Math.floor((share - presets.sizeOf(preset)) / step));
-    list.push(preset);
-  }
-  return list;
+function heaviestPreset(rnd, length) {
+  const digits = () => String(100 + below(rnd, 900));
+  return { id: randomText(rnd, 1, 'abcdefghijklmnopqrstuvwxyz') + randomText(rnd, presets.ID_MAX - 1, LOWER + '-'),
+    name: randomText(rnd, presets.NAME_MAX, WIDE),
+    watch: randomText(rnd, 1, 'abcdefghijklmnopqrstuvwxyz') + randomText(rnd, presets.WATCH_MAX - 1, LOWER),
+    version: digits() + '.' + digits() + '.' + digits(),
+    build: randomText(rnd, presets.BUILD_MAX, 'abcdefghijklmnopqrstuvwxyz'),
+    values: { ['K' + randomText(rnd, 63, KEY_CHARS)]: randomText(rnd, length, WIDE) } };
 }
 
-module.exports = { TEST_APP_PRESET, standIn, handOver, heaviestList };
+/**
+ * The heaviest list of saved presets (saved-presets.js): MAX_PRESETS of them (heaviestPreset), each
+ * value as long as the text the phone hands the page, the list beside the app's presets
+ * (pageText), leaves room for: ROOM, to the last few characters. The same list at every call.
+ * @param {Array<Object>} app The app's presets beside it (app-presets.js all, or stand-ins).
+ * @returns {Array<Object>} The presets.
+ */
+function heaviestList(app) {
+  const make = (length, last) => {
+    const rnd = seeded(20261213);
+    const list = [];
+    for (let i = 0; i < presets.MAX_PRESETS; i += 1) {
+      list.push(heaviestPreset(rnd, length + (i === presets.MAX_PRESETS - 1 ? last : 0)));
+    }
+    return list;
+  };
+  const fits = (list) => presets.packedSize(list, app) <= presets.ROOM;
+  // The longest value each fits with (fit), then the last one's longer still: each within
+  // VALUE_MAX, which a longer one would be left out for (cleanValues).
+  let fit = 0;
+  let over = presets.VALUE_MAX + 1;
+  while (over - fit > 1) {
+    const mid = Math.floor((fit + over) / 2);
+    if (fits(make(mid, 0))) { fit = mid; } else { over = mid; }
+  }
+  let more = 0;
+  over = 64 * presets.MAX_PRESETS;
+  while (over - more > 1) {
+    const mid = Math.floor((more + over) / 2);
+    if (fits(make(fit, mid))) { more = mid; } else { over = mid; }
+  }
+  return make(fit, more);
+}
+
+/**
+ * A list that ends in one big preset and leaves about `left` characters of ROOM beside the app's
+ * presets (as the page counts them: saved-presets.js packedSize), a few more at most: values of
+ * random wide characters, which no packer shortens, each within VALUE_MAX.
+ * @param {number} left The characters of ROOM to leave.
+ * @param {Array<Object>} app The app's presets beside it.
+ * @param {Array<Object>} [before] Presets before the big one.
+ * @returns {Array<Object>} The list.
+ */
+function listLeaving(left, app, before) {
+  const text = randomText(seeded(4242), Math.ceil(presets.ROOM / 4), WIDE);
+  const make = (n) => {
+    const values = {};
+    for (let i = 0; i * presets.VALUE_MAX < n; i += 1) {
+      values['fill' + i] = text.slice(i * presets.VALUE_MAX, Math.min(n, (i + 1) * presets.VALUE_MAX));
+    }
+    return (before || []).concat([{ name: 'Big', watch: 'emery', version: '3.7.0', build: 'dev', values: values }]);
+  };
+  let fit = 0;
+  let over = text.length + 1;
+  while (over - fit > 1) {
+    const mid = Math.floor((fit + over) / 2);
+    if (presets.packedSize(make(mid), app) <= presets.ROOM - left) { fit = mid; } else { over = mid; }
+  }
+  return make(fit);
+}
+
+module.exports = { TEST_APP_PRESET, standIn, handOver, heaviestPreset, heaviestList, listLeaving };

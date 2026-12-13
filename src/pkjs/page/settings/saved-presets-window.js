@@ -11,9 +11,12 @@
 // do is saved-presets-page.js's, which preset is on saved-presets-on.js's.
 //
 // The pictures are drawn only while the window is open: those of the first ROWS_NOW rows as it
-// opens, the others a row a frame after it (fillLater), each kept in the on check's entry for the
-// settings it was drawn over (saved-presets-on.js entryOf), so the window opens at once and opens
-// again at once.
+// opens, the others a row a frame after it, once the row comes near the view (fillLater: a scroll
+// brings more), each kept in the on check's entry for the settings it was drawn over
+// (saved-presets-on.js entryOf), so the window opens at once and opens again at once. A render puts
+// in the pictures kept for the rows near the view and the first rows (ROWS_AT_ONCE) alone, the rest
+// a frame after as they come near: a hundred rows of three screens each would be megabytes of
+// markup on every tap.
 //
 // The presets' one stylesheet is here too: the switcher's, the forms' and the window's (ensureStyle).
 (function () {
@@ -35,8 +38,12 @@
         diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo' };
     /** How many screens a row of the window shows: every screen a watch can have (screens.js). */
     var ROW_SCREENS = 3;
-    /** The window's rows whose pictures draw as it opens; the others draw a row a frame after. */
-    var ROWS_NOW = 2, FILL_GAP = 16;
+    /**
+     * The window's rows whose pictures draw as it opens (ROWS_NOW; the others draw a row a frame
+     * after, near the view), and those whose kept pictures every render puts in (ROWS_AT_ONCE: as
+     * many as a view shows).
+     */
+    var ROWS_NOW = 2, ROWS_AT_ONCE = 6, FILL_GAP = 16;
     var COPY_NOTE = 'The preset is copied. To share it, paste it where you want it. If it didn\'t copy, '
         + 'select the text in the box and copy it.';
     var IMPORT_HINT = 'Paste the text of a preset that you copied, and then tap Add.';
@@ -82,6 +89,9 @@
         + 'border-radius:50%;vertical-align:top}'
         + '.prs-dot.yours{border-radius:1px;-webkit-transform:rotate(45deg);transform:rotate(45deg)}'
         + '.prs-dot.on{border-color:var(--link);background:var(--link)}'
+        // Where the switcher is in words, past its dots' count: as high as the dots.
+        + '.prs-at{display:inline-block;font:700 11px/7px Inter,-apple-system,system-ui,sans-serif;color:var(--hint);'
+        + 'vertical-align:top}'
         + '.prs-acts{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;margin:8px -4px -4px}'
         + '.prs-acts>*{margin:4px}'
         + '.prs-acts .ui-chip{padding:8px 14px;font-size:13.5px}'
@@ -146,9 +156,10 @@
         var UI = page.ui, onCheck = page.onCheck;
         var errorHtml = page.errorHtml, nameForm = page.nameForm, newPreset = page.newPreset;
         var YOURS = page.YOURS, NOT_SAVED = page.NOT_SAVED, FULL_FOOT = page.FULL_FOOT, ROOM_FOOT = page.ROOM_FOOT;
-        // The window's pictures: a new tag for each row's entry that has none (serial); the window's
-        // render they were last asked for, so a step of an earlier one stops (gen).
-        var PICS = { serial: 0, gen: 0 };
+        // The window's pictures: a new tag for each row's entry that has none (serial); the rows left
+        // to draw or put in, of the window's last render (jobs); the next step's timer (timer); the
+        // scrolling box a scroll of which asks for a step (view).
+        var PICS = { serial: 0, jobs: [], timer: null, view: null };
 
         /**
          * A row's pictures: each screen of the settings a preset's Apply leaves (Your settings': the
@@ -176,39 +187,120 @@
         }
 
         /**
-         * Draw the pictures left to draw (the window's rows after its first ROWS_NOW), a row a frame,
-         * each into its place on the page (data-pr-pics) and into its entry. A step for a render since,
-         * or a window closed since, does nothing: the next render asks for what is still to draw.
-         * @param {Array<{entry: Object, draw: function(): string}>} later Each row's entry and what draws
-         *   it, in the order to draw them.
-         * @returns {void}
+         * @returns {?Object} The window's markup on the page (#modal), null where there is none (Node).
          */
-        function fillLater(later) {
-            var gen = PICS.gen;
-            /** One step: the next row's pictures into their place, then the next step. */
-            function step() {
-                var job, modal, el;
-                if (gen !== PICS.gen || !UI.open) { return; }
-                job = later.shift();
-                if (job.entry.html === null) {
-                    job.entry.html = job.draw();
-                    modal = typeof document !== 'undefined' && document.getElementById
-                        ? document.getElementById('modal') : null;
-                    el = modal && modal.querySelector ? modal.querySelector('[data-pr-pics="' + job.entry.tag + '"]') : null;
-                    if (el) { el.innerHTML = job.entry.html; }
-                }
-                if (later.length) { setTimeout(step, FILL_GAP); }
-            }
-            if (later.length) { setTimeout(step, FILL_GAP); }
+        function modalEl() {
+            return typeof document !== 'undefined' && document.getElementById ? document.getElementById('modal') : null;
         }
 
         /**
-         * A row's pictures for the window's render: drawn (kept in the row's entry), drawn now for one
-         * of its first ROWS_NOW rows, else the ground of a picture drawn already in their place until
-         * fillLater draws them.
+         * @param {?Object} modal The window's markup (#modal).
+         * @param {string} tag A row's pictures' tag.
+         * @returns {?Object} Their place on the page (data-pr-pics), null for none.
+         */
+        function picsEl(modal, tag) {
+            return modal && modal.querySelector ? modal.querySelector('[data-pr-pics="' + tag + '"]') : null;
+        }
+
+        /**
+         * Whether a row's pictures are near the view: in the window's scrolling box, or within one
+         * box's height of it. Where the page can't tell (no box, no layout), they are.
+         * @param {Object} el Their place on the page.
+         * @param {?{top: number, bottom: number, height: number}} box The scrolling box's, on screen.
+         * @returns {boolean}
+         */
+        function isNear(el, box) {
+            var r;
+            if (!box || !el.getBoundingClientRect) { return true; }
+            r = el.getBoundingClientRect();
+            return r.bottom >= box.top - box.height && r.top <= box.bottom + box.height;
+        }
+
+        /** Ask for a step of fillLater, a frame from now, unless one is asked for. @returns {void} */
+        function later() {
+            if (!PICS.timer && PICS.jobs.length) { PICS.timer = setTimeout(step, FILL_GAP); }
+        }
+
+        /**
+         * @returns {?{top: number, bottom: number, height: number}} The window's scrolling box on
+         *   screen (the dialog's list, a new one at every render), a scroll of which asks for a step
+         *   (later); null where the page has none.
+         */
+        function viewBox() {
+            var modal = modalEl(), view = modal && modal.querySelector ? modal.querySelector('.ssel-list') : null;
+            if (!view || !view.getBoundingClientRect) { return null; }
+            if (PICS.view !== view && view.addEventListener) {
+                PICS.view = view;
+                view.addEventListener('scroll', function () { if (view === PICS.view) { later(); } });
+            }
+            return view.getBoundingClientRect();
+        }
+
+        /**
+         * One step: every row near the view whose pictures are kept gets them, and the first near
+         * one that has none gets them drawn, into its place on the page and into its entry; then,
+         * while a row was drawn, the next step a frame after. Rows far from the view wait for a
+         * scroll (viewBox). A window closed since does nothing.
+         * @returns {void}
+         */
+        function step() {
+            var modal = modalEl(), box, drawn = false, i = 0, job, el;
+            PICS.timer = null;
+            if (!UI.open) { return; }
+            box = viewBox();
+            while (i < PICS.jobs.length) {
+                job = PICS.jobs[i];
+                el = picsEl(modal, job.entry.tag);
+                if (!el) {
+                    PICS.jobs.splice(i, 1);
+                } else if (!isNear(el, box) || (job.entry.html === null && drawn)) {
+                    i += 1;
+                } else {
+                    if (job.entry.html === null) {
+                        job.entry.html = job.draw();
+                        drawn = true;
+                    }
+                    el.innerHTML = job.entry.html;
+                    PICS.jobs.splice(i, 1);
+                }
+            }
+            if (drawn) { later(); }
+        }
+
+        /**
+         * Draw the pictures left to draw, and put in those kept, as their rows come near the view
+         * (step), a row a frame: those of the window's render now, in their order.
+         * @param {Array<{entry: Object, draw: function(): string}>} jobs Each row's entry and what
+         *   draws it.
+         * @returns {void}
+         */
+        function fillLater(jobs) {
+            PICS.jobs = jobs;
+            later();
+        }
+
+        /**
+         * Whether a row's pictures, kept, go in with the render: one of the first ROWS_AT_ONCE rows,
+         * or a row near the view now (the window open: the render that follows keeps its scroll).
+         * @param {Object} entry The row's entry. @param {number} d The row's place in the window.
+         * @param {Object} cx The render's.
+         * @returns {boolean}
+         */
+        function putNow(entry, d, cx) {
+            var el;
+            if (d < ROWS_AT_ONCE) { return true; }
+            if (cx.box === undefined) { cx.box = UI.open ? viewBox() : null; }
+            el = picsEl(modalEl(), entry.tag);
+            return Boolean(el) && isNear(el, cx.box);
+        }
+
+        /**
+         * A row's pictures for the window's render: drawn now for one of its first ROWS_NOW rows (or
+         * until one gave the ground), kept ones where they go in now (putNow), else the ground of a
+         * picture drawn already in their place until fillLater draws them or puts them in.
          * @param {?Object} preset The preset, null for Your settings.
          * @param {number} d The row's place in the window.
-         * @param {Object} cx {st, env, userData, later, ground}: the render's.
+         * @param {Object} cx {st, env, userData, later, ground, box}: the render's.
          * @returns {{tag: string, html: string}}
          */
         function rowPictures(preset, d, cx) {
@@ -220,7 +312,7 @@
             draw = function () { return drawPictures(entry, preset, cx.st, cx.env, cx.userData); };
             if (entry.html === null && (d < ROWS_NOW || !cx.ground)) { entry.html = draw(); }
             if (entry.ground && !cx.ground) { cx.ground = entry.ground; }
-            if (entry.html !== null) { return { tag: entry.tag, html: entry.html }; }
+            if (entry.html !== null && putNow(entry, d, cx)) { return { tag: entry.tag, html: entry.html }; }
             cx.later.push({ entry: entry, draw: draw });
             return { tag: entry.tag, html: '<span class="pr-pic"><span class="pr-card">' + cx.ground
                 + '</span><span class="pr-cap">&#160;</span></span>' };
@@ -319,10 +411,9 @@
             ensureStyle();
             var list = page.listOf(S), st = page.stateOf(S, ENV), cur = onCheck().currentOf(st, list);
             var why = onCheck().roomNow(st, list);
-            var cx = { st: st, env: ENV, userData: USERDATA, later: [], ground: '' };
+            var cx = { st: st, env: ENV, userData: USERDATA, later: [], ground: '', box: undefined };
             var order = [cur], rows = [], h = '', i;
             for (i = 0; i < list.length; i++) { if (i !== cur) { order.push(i); } }
-            PICS.gen += 1;
             order.forEach(function (at, d) {
                 var pics = rowPictures(at === -1 ? null : list[at], d, cx);
                 rows.push(at === -1 ? yoursHtml(pics, why, list) : rowHtml(list[at], at, at === cur, pics));

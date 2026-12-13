@@ -3,9 +3,8 @@ var color    = require('../lib/color.js');     // intToHex, hexToInt, PALETTE
 var platform = require('../config-ui/lib/platform.js');  // isColorPlatform, computeEnv
 var defaults = require('./lib/defaults.js');  // deriveDefaults(schema), deriveColorKeys(schema)
 require('../lib/polyfills.js');                    // Object.assign / Array.find on aplite
-// How the page's inline <script> writes a value (inlineScriptLiteral, which a saved preset's size
-// counts on the page too; inlineScriptShared and inlineScriptJson, which only this line needs): the
-// writer of the injected line below.
+// How the page's inline <script> writes a value (inlineScriptLiteral; inlineScriptShared and
+// inlineScriptJson, which only this line needs): the writer of the injected line below.
 var inlineScriptLiteral = require('../lib/script-literal.js').inlineScriptLiteral;
 var inlineScript = require('./lib/inline-script.js');
 var inlineScriptJson = inlineScript.inlineScriptJson;

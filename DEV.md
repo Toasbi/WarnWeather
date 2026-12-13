@@ -339,10 +339,12 @@ minifies only the files that changed. `npm ci`, which `mise build` runs, clears 
 ### Load a preset
 
 A preset's text is what a preset's Copy gives (settings page, Watchface tab, All presets): a
-header line, then JSON (`src/pkjs/settings/domain/saved-presets.js`). Save someone's text to a file,
-and `mise load-preset` applies it the way the settings page's Apply does, through the page's own
-code, then saves it as its Save does. It prints what it applied, and what it left out: settings
-the watch doesn't have, values that don't fit it, and anything the page refused at import.
+header line, then the preset packed in letters and digits
+(`src/pkjs/settings/domain/saved-presets.js` toText; the dev builds' texts, the JSON itself, load
+too). Save someone's text to a file, as it came (line breaks and words around it don't matter), and
+`mise load-preset` applies it the way the settings page's Apply does, through the page's own code,
+then saves it as its Save does. It prints what it applied, and what it left out: settings the watch
+doesn't have, values that don't fit it, and anything the page refused at import.
 
 The settings it makes, on a fresh install's settings for everything the preset leaves out, to
 `build/preset-settings.json` (as the phone stores them: colors as numbers), and the settings page
@@ -373,7 +375,8 @@ To make a preset one of the app's presets (the ones a list with nothing stored s
 All presets' Restore puts back), add its text to `ENTRIES` in
 `src/pkjs/settings/domain/app-presets.js`, under an id of its own that never changes (the
 module's header shows the shape). `mise test` then checks that it reads back whole, that the
-watch it was saved on keeps every value, and that the settings page's URL has room for it.
+watch it was saved on keeps every value, and that it packs into a small share of the room the
+settings page's URL leaves the presets.
 
 ### Kill emulator
 

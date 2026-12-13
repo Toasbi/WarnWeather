@@ -3,7 +3,7 @@
 // The app's presets (CONTEXT.md, App's presets): the presets WarnWeather comes with, which its
 // owner made. A list of presets with nothing stored (a new install, or one that never saved its
 // list) starts with them (startList), and from then on they are presets like any other: Apply,
-// Copy, rename and delete, each counting towards saved-presets.js MAX_PRESETS and ROOM. Each carries
+// Copy, rename and delete, each counting towards saved-presets.js MAX_PRESETS. Each carries
 // its id in the list (saved-presets.js), so one renamed still counts as there. The All presets
 // window's Restore puts back each one the list lacks (saved-presets.js restore), and shows while one
 // is missing (saved-presets.js missing): the phone hands the page every one of them
@@ -14,8 +14,10 @@
 //  - id: a name for it that never changes, even when the preset is renamed here later. A stored
 //    copy keeps its id, and Restore goes by it, so a new id would bring the preset back beside
 //    the stored copy. Lower case letters, digits and '-', at most saved-presets.js ID_MAX characters.
-//  - text: the preset's text as its Copy gives it (saved-presets.js toText), pasted as is: the
-//    header line, then the JSON. In ES5 it is one string, a line of the text a line here:
+//  - text: the preset's text as its Copy gives it (saved-presets.js toText: the header line, then
+//    the preset packed in letters), or as the dev builds' Copy gave it (format 1: the header line,
+//    then the JSON, which reads as people can), pasted as is. In ES5 it is one string, a line of the
+//    text a line here:
 //      { id: 'rain-focus',
 //        text: 'WarnWeather preset, format 1, v3.6.1 release, watch emery\n'
 //          + '{\n'
@@ -27,9 +29,9 @@
 // on the watch it was saved on.
 //
 // The phone holds them, never the settings page's script: the page gets them as presets, in its
-// data: URL (settings/adapter/saved-presets-store.js forPage), where each costs what any preset
-// does (saved-presets.js sizeOf). The module's test holds them to the heavy presets
-// test/settings/adapter/settings-url-budget.test.js stands in for them.
+// data: URL (settings/adapter/saved-presets-store.js forPage), packed with the list, in the room it
+// leaves them (saved-presets.js pageText, ROOM). The module's test holds them to a small share of
+// ROOM; test/settings/adapter/settings-url-budget.test.js stands heavier ones in for them.
 //
 // Pure. ES5 (PKJS). Every function reads api.ENTRIES when it is called, so a test can stand its own
 // presets in.

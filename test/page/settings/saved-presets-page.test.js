@@ -1,9 +1,9 @@
 // test/page/settings/saved-presets-page.test.js
 // The presets (page/settings/saved-presets-page.js) on the real generated page, on every watch: the
-// switcher under the watch (its arrows, its dots, Your settings and New preset, and the height it and
-// the watch keep as the arrows step), the list (Apply, rename, Restore and their Undo in the
-// window), the app's presets a list with nothing stored starts with, and what Save then hands the
-// phone. The All presets window's rows, pictures, Copy, Delete and Import are
+// switcher under the watch (its arrows, its dots or past DOTS_MAX its words, Your settings and New
+// preset with the room it counts, and the height it and the watch keep as the arrows step), the list
+// (Apply, rename, Restore and their Undo in the window), the app's presets a list with nothing stored
+// starts with, and what Save then hands the phone, packed. The All presets window's rows, pictures, Copy, Delete and Import are
 // test/page/settings/saved-presets-window.test.js's; which preset is on
 // saved-presets-on.test.js's. What a preset holds and what Apply and Import make of the settings is
 // test/page/settings/saved-presets-look.test.js's; the text and the stored list
@@ -16,8 +16,8 @@ const path = require('node:path');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const { APP_FILES } = require('../../../scripts/build-config-page.js');
-const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
-const { page, type, switcher, openWindow, rows, namesIn, RESTORE } = require('../../helpers/presets-page.js');
+const { TEST_APP_PRESET, handOver, listLeaving } = require('../../helpers/app-presets.js');
+const { page, type, switcher, openWindow, rows, namesIn, RESTORE, savedList } = require('../../helpers/presets-page.js');
 const { unescHtml } = require('../../helpers/page-harness.js');
 const { rulesAt, declOf } = require('../../helpers/css-rules.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
@@ -37,11 +37,12 @@ test('the page loads the presets\' files after the modules they read', () => {
     .forEach((f) => assert.ok(at(f) !== -1, f + ' is on the page'));
   // The app's presets stay on the phone, which hands the page those it needs (userData).
   assert.equal(at('src/pkjs/settings/domain/app-presets.js'), -1, 'the app\'s presets\' texts are not on the page');
-  // What a preset costs the URL (saved-presets.js sizeOf): the page carries the literal writer alone
-  // (lib/script-literal.js inlineScriptLiteral), not the schema's or the return target's.
-  assert.ok(at('src/pkjs/lib/script-literal.js') !== -1
-    && at('src/pkjs/lib/script-literal.js') < at('src/pkjs/settings/domain/saved-presets.js'), 'the writer, before its reader');
-  assert.equal(at('src/pkjs/config-ui/lib/inline-script.js'), -1, 'the schema\'s writer stays on the phone');
+  // The packer the list comes in and leaves in, and the room counts it by (lib/text-pack.js), before
+  // its reader; how the phone writes the page's script stays there (config-ui/index.js).
+  assert.ok(at('src/pkjs/lib/text-pack.js') !== -1
+    && at('src/pkjs/lib/text-pack.js') < at('src/pkjs/settings/domain/saved-presets.js'), 'the packer, before its reader');
+  ['src/pkjs/lib/script-literal.js', 'src/pkjs/config-ui/lib/inline-script.js']
+    .forEach((f) => assert.equal(at(f), -1, f + ' stays on the phone'));
   assert.equal(require('../../../src/pkjs/settings/page.generated.js').indexOf('inlineScriptShared'), -1,
     'nor any of it in the page');
   // The migrations a preset's values take, after what their bodies read (lib/color.js, PConf.color,
@@ -103,9 +104,9 @@ test('the switcher is the first card under the watch on every build and every wa
       h.tapAction('presetSave', 'switcher');
       h.tapAction('presetNameOk');
       const blob = await h.save();
-      assert.deepEqual(blob.presets.map((p) => [p.id, p.name, p.watch]),
+      assert.deepEqual(savedList(blob).map((p) => [p.id, p.name, p.watch]),
         [['test-rain', 'Rain test', 'emery'], ['', 'Preset 2', watch]], watch + ': Save hands the list over');
-      assert.equal(blob.presets[1].values.timeFont, 'bitham', watch + ': the new preset holds the look');
+      assert.equal(savedList(blob)[1].values.timeFont, 'bitham', watch + ': the new preset holds the look');
       assert.equal(blob.timeFont, 'bitham', watch + ': and the page saves the look');
     }
   });
@@ -132,6 +133,36 @@ test('the arrows go round the presets, each on the page at once, and the dots an
   assert.equal(switcher(h).name, 'Daylight', '‹ goes round the other way');
   ['provider', 'location', 'owmApiKey'].forEach((k) => assert.equal(h.stored()[k], opened[k], k + ' stays'));
 });
+
+test('past DOTS_MAX stops the switcher says where it is in words, in the dots\' place; the arrows still go through every stop',
+  (t) => {
+    // A list as long as the dots can show, beside Your settings: a dot a stop.
+    const named = (n) => Array.from({ length: n }, (_, i) => ({ name: 'P' + (i + 1), watch: 'emery', values: {} }));
+    const light = { provider: 'dwd', theme: 'light' };
+    const DOTS_MAX = page(t).window.SavedPresetsPage.DOTS_MAX;
+    const most = page(t, { cfg: light, userData: { presets: named(DOTS_MAX - 1) } });
+    assert.equal(switcher(most).dots, '◆' + '○'.repeat(DOTS_MAX - 1), 'DOTS_MAX stops: a dot each');
+    // One stop more: words, as a screen reader hears them, and Your settings' as how many there are.
+    const n = presets.MAX_PRESETS;
+    const h = page(t, { cfg: light, userData: { presets: named(n) } });
+    assert.deepEqual(switcher(h), { name: 'Your settings', sub: 'Not saved as a preset', dots: n + ' presets', said: '' });
+    assert.doesNotMatch(h.html(), /<span class="prs-dot/, 'no dots');
+    h.tapAction('presetNext');
+    assert.deepEqual(switcher(h), { name: 'P1', sub: '', dots: '1 of ' + n, said: 'P1, preset 1 of ' + n });
+    assert.ok(h.html().indexOf('<span class="sr-only">Preset 1 of ' + n + '</span>') !== -1, 'the words\' words');
+    h.tapAction('presetPrev');
+    h.tapAction('presetPrev');
+    assert.deepEqual(switcher(h), { name: 'P' + n, sub: '', dots: n + ' of ' + n, said: 'P' + n + ', preset ' + n + ' of ' + n },
+      '‹ from Your settings goes round to the last');
+    const seen = [];
+    for (let i = 0; i <= n; i += 1) {
+      h.tapAction('presetNext');
+      seen.push(switcher(h).dots);
+    }
+    assert.deepEqual(seen, [n + ' presets'].concat(named(n).map((p, i) => (i + 1) + ' of ' + n)),
+      '› goes through every stop and round');
+    assert.equal(seen.length, new Set(seen).size, 'each stop once');
+  });
 
 test('with one stop the arrows have nowhere to go', (t) => {
   const h = page(t, { userData: { presets: [] } });
@@ -428,44 +459,93 @@ test('a graph stored before Grid lines joined it keeps them as it draws them in 
 });
 
 test('New preset says in its place when the list is full, or has no room for the look', (t) => {
-  const ten = [];
-  for (let i = 0; i < presets.MAX_PRESETS; i += 1) { ten.push({ name: 'P' + i, watch: 'emery', values: {} }); }
-  const full = page(t, { userData: { presets: ten } });
-  assert.equal(full.html().indexOf('data-action="presetSave"'), -1);
-  assert.ok(full.html().indexOf('<div class="prs-note">You have 10 presets, the most there can be. To save or add '
-    + 'another, delete one first.</div>') !== -1);
-  assert.ok(full.html().indexOf('data-action="presetsAll"') !== -1, 'All presets stays');
-  openWindow(full);
-  assert.equal(full.win().indexOf('data-action="presetSave"'), -1);
-  assert.equal(full.win().indexOf('data-action="presetImport"'), -1);
-  assert.ok(full.win().indexOf('You have 10 presets, the most there can be.') !== -1);
-  // Room for less than the look: one preset from a text fills the room but for half of what the
-  // look costs ('€' costs the URL nine).
+  const full = [];
+  for (let i = 0; i < presets.MAX_PRESETS; i += 1) { full.push({ name: 'P' + i, watch: 'emery', values: {} }); }
+  const most = page(t, { userData: { presets: full } });
+  assert.equal(most.html().indexOf('data-action="presetSave"'), -1);
+  assert.ok(most.html().indexOf('<div class="prs-note">You have ' + presets.MAX_PRESETS + ' presets, the most there '
+    + 'can be. To save or add another, delete one first.</div>') !== -1);
+  assert.ok(most.html().indexOf('data-action="presetsAll"') !== -1, 'All presets stays');
+  openWindow(most);
+  assert.equal(most.win().indexOf('data-action="presetSave"'), -1);
+  assert.equal(most.win().indexOf('data-action="presetImport"'), -1);
+  assert.ok(most.win().indexOf('You have ' + presets.MAX_PRESETS + ' presets, the most there can be.') !== -1);
+  // Room for less than the look: one preset of characters no packer shortens fills the room, as the
+  // phone would hand the list next time, but for half of what the look packs to (and SPARE, which an
+  // addition leaves free).
   const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
   const { stored, schema, env } = heavySettings();
-  const cost = presets.sizeOf(look.makePreset(schema, stored, env, '', ''));
-  const fill = Math.ceil((presets.ROOM - cost / 2 - presets.sizeOf({ values: { radarNoRainText: '' } })) / 9);
-  const big = { name: 'Big', watch: 'emery', values: { radarNoRainText: '€'.repeat(fill) } };
-  assert.ok(presets.usedRoom([big]) <= presets.ROOM, 'premise: it fits');
-  assert.ok(presets.ROOM - presets.usedRoom([big]) < cost, 'premise: room for less than the look');
-  const h = page(t, { cfg: stored, userData: { presets: [big] } });
+  const cost = presets.packList([look.makePreset(schema, stored, env, 'Preset 2', '3.6.0')]).length;
+  const big = listLeaving(presets.SPARE + Math.floor(cost / 2), []);
+  assert.ok(presets.fits(big, []), 'premise: it fits');
+  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big, []) < cost, 'premise: room for less than the look');
+  const h = page(t, { cfg: stored, userData: { presets: big } });
   assert.equal(h.html().indexOf('data-action="presetSave"'), -1, 'no New preset that would fail');
   assert.match(h.html(), /There(&#39;|')s no room to save how the watch looks as a preset\. To make room, delete a preset\./);
   openWindow(h);
   assert.equal(h.win().indexOf('data-action="presetSave"'), -1);
   assert.ok(h.win().indexOf('data-action="presetImport"') !== -1, 'a smaller text may still fit');
   h.tapAction('presetDelete', 0, 'modal');
-  assert.ok(h.win().indexOf('0 of 10 presets') !== -1, 'room again: New preset is back');
+  assert.ok(h.win().indexOf('0 of ' + presets.MAX_PRESETS + ' presets') !== -1, 'room again: New preset is back');
   assert.ok(h.win().indexOf('data-action="presetSave"') !== -1);
   assert.equal(h.html().indexOf('no room to save'), -1, 'in the switcher too');
+  // A look that packs to little still fits beside the big one.
+  const plain = page(t, { userData: { presets: big } });
+  assert.ok(plain.html().indexOf('data-action="presetSave"') !== -1, 'a look of a few settings fits');
 });
+
+test('New preset\'s room counts what the list costs once a list: the one the page opened on by the text it came in', (t) => {
+  // A list of a hundred costs a packing of it all (saved-presets.js packedSize): the switcher asks for
+  // its room at every change of the look (saved-presets-page.js roomToAdd).
+  const h = page(t);
+  const sized = t.mock.method(h.window.SavedPresets, 'packedSize');
+  ['light', 'dark'].forEach((theme) => {
+    h.S.theme = theme;
+    h.ctx.render();
+  });
+  assert.ok(h.html().indexOf('data-action="presetSave"') !== -1, 'premise: New preset has room');
+  assert.equal(sized.mock.callCount(), 0, 'the list the page opened on: the length of the text it came in');
+  h.tapAction('presetSave', 'switcher');
+  h.tapAction('presetNameOk');
+  assert.equal(sized.mock.callCount(), 1, 'a new list: counted');
+  ['bitham', 'leco'].forEach((font) => {
+    h.S.timeFont = font;
+    h.ctx.render();
+  });
+  assert.equal(sized.mock.callCount(), 1, 'once, whatever the look');
+});
+
+test('a rename that would take the list past ROOM, where the phone would cut it, keeps the name; a shorter one is taken',
+  async (t) => {
+    // A list as the phone may hand one: past what an addition may fill, within ROOM (a Delete since
+    // changed how the presets after it pack).
+    const big = listLeaving(20, [], [{ name: 'Small', watch: 'emery', version: '3.7.0', build: 'dev', values: {} }]);
+    assert.ok(!presets.fits(big, []) && presets.packedSize(big, []) <= presets.ROOM, 'premise: within ROOM, no room to add');
+    const h = page(t, { userData: { presets: big } });
+    openWindow(h);
+    h.tapAction('presetRename', 0, 'modal');
+    type(h, 'name', 'A name of wide characters: 日本語の名前です');
+    h.tapAction('presetNameOk', null, 'modal');
+    assert.match(h.win(), /There(&#39;|')s no room for this name\. To make room, delete a preset, or enter a shorter name\./);
+    assert.ok(h.win().indexOf('data-preset-field="name"') !== -1, 'the name field stays open');
+    h.tapAction('presetCancel', null, 'modal');
+    assert.deepEqual(namesIn(h), ['Small', 'Big'], 'the name stays as it was');
+    h.tapAction('presetRename', 0, 'modal');
+    type(h, 'name', 'Sm');
+    h.tapAction('presetNameOk', null, 'modal');
+    assert.deepEqual(namesIn(h), ['Sm', 'Big'], 'a shorter one is taken');
+    assert.doesNotMatch(h.win(), /no room for this name/);
+    const blob = await h.save();
+    assert.ok(presets.packedSize(savedList(blob), []) <= presets.ROOM, 'the phone keeps the list whole');
+    assert.equal(presets.cleanList(savedList(blob), []).length, 2);
+  });
 
 test('a list with nothing stored starts with the app\'s presets; a stored list, even an empty one, doesn\'t', async (t) => {
   const fresh = page(t, { userData: { presets: null }, apps: [TEST_APP_PRESET] });
   openWindow(fresh);
   assert.deepEqual(namesIn(fresh), ['Your settings', 'Rain test']);
   assert.deepEqual(rows(fresh)[1].line, 'Pebble Time 2 · 2 screens', 'shown as any preset');
-  assert.ok(fresh.win().indexOf('1 of 10 presets') !== -1, 'counted as any preset');
+  assert.ok(fresh.win().indexOf('1 of ' + presets.MAX_PRESETS + ' presets') !== -1, 'counted as any preset');
   assert.equal('presets' in await fresh.save(), false, 'a Save that didn\'t touch the list stores none');
   const emptied = page(t, { userData: { presets: [] }, apps: [TEST_APP_PRESET] });
   openWindow(emptied);
@@ -504,8 +584,8 @@ test('Restore puts back a deleted preset of the app\'s, at its place, with an Un
   assert.deepEqual(namesIn(h), ['Preset 2'], 'Undo takes it out again');
   h.tapAction('presetRestore', null, 'modal');
   const blob = await h.save();
-  assert.deepEqual(blob.presets.map((p) => [p.id, p.name]), [['test-rain', 'Rain test'], ['', 'Preset 2']], 'at its place');
-  assert.equal(blob.presets[0].values.viewLower0, 'radar', 'whole');
+  assert.deepEqual(savedList(blob).map((p) => [p.id, p.name]), [['test-rain', 'Rain test'], ['', 'Preset 2']], 'at its place');
+  assert.equal(savedList(blob)[0].values.viewLower0, 'radar', 'whole');
 });
 
 test('a renamed preset of the app\'s still counts: Restore adds nothing', async (t) => {
@@ -520,15 +600,16 @@ test('a renamed preset of the app\'s still counts: Restore adds nothing', async 
   h.tapAction('presetRestore', null, 'modal');
   assert.deepEqual(namesIn(h), ['Your settings', 'My rain'], 'Restore adds nothing');
   const blob = await h.save();
-  assert.deepEqual(blob.presets.map((p) => [p.id, p.name]), [['test-rain', 'My rain']], 'its id goes with it');
+  assert.deepEqual(savedList(blob).map((p) => [p.id, p.name]), [['test-rain', 'My rain']], 'its id goes with it');
 });
 
 test('one of the app\'s deleted during the visit comes back as the page opened it, under the app\'s name', async (t) => {
   // Renamed at an earlier visit, and stored from an earlier text of the app's: the phone hands the
   // page the app's copy as it is now, and the page keeps the copy it opened with.
-  const app = handOver([TEST_APP_PRESET], null).presets[0];
+  const app = presets.pageLists(handOver([TEST_APP_PRESET], null).presets).list[0];
   const mine = Object.assign({}, app, { name: 'My rain', values: Object.assign({}, app.values, { timeFont: 'leco' }) });
-  assert.deepEqual(handOver([TEST_APP_PRESET], [mine]).appPresets, [app], 'premise: the app\'s copy, whole');
+  assert.deepEqual(presets.pageLists(handOver([TEST_APP_PRESET], [mine]).presets).app, [app],
+    'premise: the app\'s copy, whole');
   const h = page(t, { userData: { presets: [mine] }, apps: [TEST_APP_PRESET] });
   openWindow(h);
   assert.deepEqual(namesIn(h), ['Your settings', 'My rain']);
@@ -537,7 +618,7 @@ test('one of the app\'s deleted during the visit comes back as the page opened i
   h.tapAction('presetRestore', null, 'modal');
   assert.ok(h.win().indexOf('Rain test restored.') !== -1, 'under the app\'s name');
   const blob = await h.save();
-  assert.deepEqual(blob.presets, [Object.assign({}, mine, { name: 'Rain test' })], 'the copy the page opened with');
+  assert.deepEqual(savedList(blob), [Object.assign({}, mine, { name: 'Rain test' })], 'the copy the page opened with');
 });
 
 test('Restore with no room for a preset says which, and how to make room', (t) => {
@@ -579,12 +660,12 @@ test('New preset keeps the page\'s look under a name, from the window too, and S
   h.tapAction('presetNameOk', null, 'modal');
   assert.deepEqual(rows(h).map((r) => [r.name, r.on]), [['Night owl', true], ['Rain focus', false], ['Daylight', false]]);
   const blob = await h.save();
-  assert.equal(blob.presets.length, 3);
-  assert.equal(blob.presets[2].name, 'Night owl');
-  assert.equal(blob.presets[2].watch, 'emery');
-  assert.equal(blob.presets[2].version, '3.6.0');
-  assert.equal(blob.presets[2].values.theme, 'light');
-  assert.equal(JSON.stringify(blob.presets).indexOf('OWM_SECRET'), -1, 'no API key in a preset');
+  assert.equal(savedList(blob).length, 3);
+  assert.equal(savedList(blob)[2].name, 'Night owl');
+  assert.equal(savedList(blob)[2].watch, 'emery');
+  assert.equal(savedList(blob)[2].version, '3.6.0');
+  assert.equal(savedList(blob)[2].values.theme, 'light');
+  assert.equal(JSON.stringify(savedList(blob)).indexOf('OWM_SECRET'), -1, 'no API key in a preset');
 });
 
 /**
@@ -629,8 +710,8 @@ test('a preset saved on settings saved on an earlier day holds no countdown date
   h.tapAction('presetSave', 'switcher');
   h.tapAction('presetNameOk');
   const blob = await h.save();
-  assert.equal(blob.presets.length, 1);
-  assert.deepEqual(Object.keys(blob.presets[0].values).filter((k) => COUNTDOWN_DATES.indexOf(k) !== -1), [],
+  assert.equal(savedList(blob).length, 1);
+  assert.deepEqual(Object.keys(savedList(blob)[0].values).filter((k) => COUNTDOWN_DATES.indexOf(k) !== -1), [],
     'no slot\'s date: it is the day of the user\'s own event');
   assert.equal(blob.statusTopLeftCountdown, '2026-01-01', 'the settings keep theirs');
 });
@@ -716,15 +797,18 @@ test('a hostile name the phone hands over is escaped in the switcher and the win
   openWindow(h);
   assert.equal(h.win().indexOf('<img src=x'), -1);
   assert.ok(h.win().indexOf('&lt;img src=x onerror=alert(1)&gt;') !== -1);
-  assert.ok(h.win().indexOf('1 of 10 presets') !== -1);
+  assert.ok(h.win().indexOf('1 of ' + presets.MAX_PRESETS + ' presets') !== -1);
 });
 
 // ── Heavy presets ──────────────────────────────────────────────────────────────
 // A look with five graphs (test/helpers/heavy-look.js): the page stores each graph whole. A preset
 // saved before held that store's text, so 4 of them filled the list's room while the list said
-// "4 of 10 presets"; a preset now holds each graph's values off their default (saved-presets-look.js).
+// "4 of 10 presets"; a preset now holds each graph's values off their default (saved-presets-look.js),
+// and the list rides packed (saved-presets.js packList), each preset like the one before it costing
+// a few characters.
 
-test('4 heavy presets saved before leave room for 6 more: the 10th saves, and then the switcher says the list is full', async (t) => {
+test('4 heavy presets saved before leave room for the rest: the last saves, and then the switcher says the list is full',
+  async (t) => {
   const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
   const { stored, schema, env } = heavySettings();
   const lean = look.makePreset(schema, stored, env, '', '3.7.0');
@@ -735,7 +819,7 @@ test('4 heavy presets saved before leave room for 6 more: the 10th saves, and th
   assert.deepEqual([switcher(h).name, switcher(h).dots], ['One', '●○○○'], 'the look the page opened on is theirs');
   openWindow(h);
   assert.deepEqual(namesIn(h), ['One', 'Two', 'Three', 'Four'], 'the phone hands over every one');
-  assert.ok(h.win().indexOf('4 of 10 presets') !== -1);
+  assert.ok(h.win().indexOf('4 of ' + presets.MAX_PRESETS + ' presets') !== -1);
   const copied = [];
   h.window.PConf.copyText = (text) => { copied.push(text); };
   h.tapAction('presetCopy', 0, 'modal');
@@ -743,24 +827,26 @@ test('4 heavy presets saved before leave room for 6 more: the 10th saves, and th
   assert.deepEqual(copied, [presets.toText(Object.assign({}, lean, { name: 'One' }))],
     'Copy of one saved before gives the text a preset saved now would');
   h.backDialog();
+  const DOTS_MAX = h.window.SavedPresetsPage.DOTS_MAX;
   for (let n = 5; n <= presets.MAX_PRESETS; n += 1) {
     h.tapAction('presetSave', 'switcher');
     h.tapAction('presetNameOk');
-    assert.equal(switcher(h).dots.length, n, 'preset ' + n + ' saved');
+    assert.equal(switcher(h).dots, n <= DOTS_MAX ? '○'.repeat(n - 1) + '●' : n + ' of ' + n, 'preset ' + n + ' saved');
     assert.equal(h.html().indexOf('no room'), -1, 'preset ' + n + ': no word of room');
   }
-  assert.ok(h.html().indexOf('You have 10 presets, the most there can be. To save or add another, delete one first.')
-    !== -1, 'the switcher says the list is full');
+  assert.ok(h.html().indexOf('You have ' + presets.MAX_PRESETS + ' presets, the most there can be. To save or add '
+    + 'another, delete one first.') !== -1, 'the switcher says the list is full');
   const blob = await h.save();
-  assert.equal(blob.presets.length, presets.MAX_PRESETS);
-  assert.ok(presets.usedRoom(presets.cleanList(blob.presets)) <= presets.ROOM, 'the phone keeps them all');
+  assert.equal(savedList(blob).length, presets.MAX_PRESETS);
+  assert.ok(presets.fits(savedList(blob), []), 'the phone keeps them all: ' + presets.packedSize(savedList(blob), [])
+    + ' characters of ' + presets.ROOM);
   // Apply of one saved before and of the last, on a page of another look: the graphs as the page stored them.
   const other = page(t, { userData: { presets: blob.presets } });
   assert.notEqual(other.stored().graphStyles, h.stored().graphStyles, 'premise: another look');
   [0, presets.MAX_PRESETS - 1].forEach((i) => {
     other.tapAction('presetApply', 1);
     other.tapAction('presetApply', i);
-    assert.equal(other.stored().graphStyles, h.stored().graphStyles, blob.presets[i].name + ': the graphs as they were');
+    assert.equal(other.stored().graphStyles, h.stored().graphStyles, savedList(blob)[i].name + ': the graphs as they were');
   });
 });
 
@@ -782,12 +868,12 @@ test('Apply and Import of a preset saved before 3.7.0 put the new dark Chance of
   const blob = await h.save();
   assert.deepEqual(darkPrecipOf(blob), expected, 'Save hands the phone the new colours');
   assert.deepEqual(graphsOf(blob), [expected, expected]);
-  assert.deepEqual(blob.presets.map((p) => p.name), ['Rain', 'Rain 2']);
-  assert.deepEqual(darkPrecipOf(blob.presets[1].values), expected, 'Import: the flat keys');
+  assert.deepEqual(savedList(blob).map((p) => p.name), ['Rain', 'Rain 2']);
+  assert.deepEqual(darkPrecipOf(savedList(blob)[1].values), expected, 'Import: the flat keys');
   // A preset holds each graph's values off their default: the graphs as Apply sets them.
-  assert.deepEqual(graphsOf(h.window.SavedPresetsLook.givenValues(h.ctx.schema, blob.presets[1], h.ctx.ENV)),
+  assert.deepEqual(graphsOf(h.window.SavedPresetsLook.givenValues(h.ctx.schema, savedList(blob)[1], h.ctx.ENV)),
     [expected, expected], 'Import: graph 2 and the template graph');
-  assert.deepEqual(darkPrecipOf(blob.presets[0].values), Object.assign({}, OLD_PRECIP, PICKED),
+  assert.deepEqual(darkPrecipOf(savedList(blob)[0].values), Object.assign({}, OLD_PRECIP, PICKED),
     'the stored preset stays as it was saved: Apply takes it anew each time');
 });
 

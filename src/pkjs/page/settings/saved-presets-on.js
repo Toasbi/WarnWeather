@@ -15,8 +15,9 @@
 // no preset is on or their look is kept (stopsOf). How many screens the watch draws at each stop
 // (screensAt), and the fewest of them (fewestScreens), which the pinned watch keeps room for.
 //
-// create takes what the check reads (the engine, the screens' page, the hooks and the page's state
-// of the switcher), so a test runs it in Node with no page (test/page/settings/saved-presets-on.test.js).
+// create takes what the check reads (the engine, the screens' page, the hooks, the page's state of the
+// switcher and its count of the list's room), so a test runs it in Node with no page
+// (test/page/settings/saved-presets-on.test.js).
 (function () {
     var node = typeof require !== 'undefined';
     var presets = node ? require('../../settings/domain/saved-presets.js') : window.SavedPresets;
@@ -81,12 +82,14 @@
 
     /**
      * The on check of one page.
-     * @param {{engine: Object, screens: Object, hooks: Object, ui: Object}} deps What it reads: the
-     *   engine's functions (PConf.engine: heal), the screens' page (screens-page.js: applyModes and
-     *   MODE_KEYS), the page's hooks (PConf.hooks: runNormalize and healKeys) and where the switcher
-     *   is (saved-presets-page.js UI: went, the preset an arrow, an Apply or New preset went to with
-     *   the settings it left, which wentTo writes; kept, the settings Your settings' look comes back
-     *   from).
+     * @param {{engine: Object, screens: Object, hooks: Object, ui: Object,
+     *   roomToAdd: function(Array<Object>, Object): string, version: function(): string}} deps What it
+     *   reads: the engine's functions (PConf.engine: heal), the screens' page (screens-page.js:
+     *   applyModes and MODE_KEYS), the page's hooks (PConf.hooks: runNormalize and healKeys), where the
+     *   switcher is (saved-presets-page.js UI: went, the preset an arrow, an Apply or New preset went
+     *   to with the settings it left, which wentTo writes; kept, the settings Your settings' look comes
+     *   back from), whether a preset fits the list (saved-presets-page.js roomToAdd: '', 'full' or
+     *   'room') and the app's version a new preset is saved by.
      * @returns {Object} The check's functions, each below.
      */
     function create(deps) {
@@ -99,9 +102,6 @@
         // preset's entry (of) and Your settings' (yours: entryOf), and whether the look has room in the
         // list (room).
         var ON = { sig: null, env: null, schema: null, stored: null, base: null, of: [], yours: null, room: null };
-        // What the presets cost the URL between them (saved-presets.js usedRoom), kept for the list
-        // (each edit of it is a new array: saved-presets-page.js writeList).
-        var USED = { list: null, used: 0 };
 
         /**
          * Whether settle may move a setting: one applyModes may write (screens-page.js MODE_KEYS), or
@@ -328,17 +328,18 @@
         }
 
         /**
-         * Whether New preset can add the look now, and if not why (saved-presets-look.js roomToSave),
-         * kept for the settings' state and the list; the list sized once (USED).
+         * Whether New preset can add the look now, and if not why: the preset it would save
+         * (saved-presets-look.js makePreset, under the name it starts with) beside the list
+         * (deps.roomToAdd), kept for the settings' state and the list.
          * @param {Object} st onState's.
          * @param {Array<Object>} list The presets.
          * @returns {string} '', 'full' or 'room'.
          */
         function roomNow(st, list) {
             if (list.length >= presets.MAX_PRESETS) { return 'full'; }
-            if (USED.list !== list) { USED.list = list; USED.used = presets.usedRoom(list); }
             if (!st.room || st.room.list !== list) {
-                st.room = { list: list, why: look.roomToSave(st.schema, st.stored, st.env, list.length, USED.used) };
+                st.room = { list: list, why: deps.roomToAdd(list, look.makePreset(st.schema, st.stored, st.env,
+                    presets.nextName(list), deps.version())) };
             }
             return st.room.why;
         }

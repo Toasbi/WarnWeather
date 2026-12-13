@@ -3,10 +3,10 @@
 // own, each with its own graph display and Daily summary, two more status bars, and five graphs
 // beside the first, a few of each graph's values picked. The page stores each graph whole: every
 // value the page keeps of a graph (graph-styles.js GOVERNED, 68 of them), most at their default. A
-// preset that held that store's text cost the list's room about four times what the look holds, and
-// 4 of them filled it (test/page/settings/saved-presets-page.test.js). The app's presets are looks
+// preset that held that store's text held about four times what the look holds, and 4 of them once
+// filled the list's room (test/page/settings/saved-presets-page.test.js). The app's presets are looks
 // like this one too: test/settings/adapter/settings-url-budget.test.js stands 5 of them in for the
-// app's (heavyEntries), and test/settings/domain/app-presets.test.js holds the owner's to them.
+// app's (heavyEntries).
 'use strict';
 const path = require('path');
 

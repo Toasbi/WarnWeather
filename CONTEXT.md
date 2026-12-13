@@ -202,9 +202,12 @@ _Avoid_: a new message key per graph option.
 A named snapshot of how the watch looks, which the settings page saves, applies, copies as text
 and adds from text: the switcher under the Watchface tab's watch, whose arrows and swipes apply
 each preset, and its All presets window (`src/pkjs/page/settings/saved-presets-page.js` and
-`saved-presets-window.js`; its shape and its text, a header line and JSON,
-`src/pkjs/settings/domain/saved-presets.js`). A preset is on while an Apply of it would change none
-of the page's settings (`saved-presets-on.js`); with none on, the page's look is Your
+`saved-presets-window.js`; its shape and its text, a header line and the preset packed in letters
+and digits, `src/pkjs/settings/domain/saved-presets.js`, where the dev builds' text, the JSON itself,
+still reads). There are at most 100, which the phone hands the settings page packed together with
+the App's presets, in the room its URL leaves them (`saved-presets.js` ROOM, `lib/text-pack.js`).
+A preset is on while an Apply of it would change none of the page's settings
+(`saved-presets-on.js`); with none on, the page's look is Your
 settings, not saved as a preset. It holds how the watch looks and nothing else (the owner,
 12 Dec: "just the looks"): the settings of the Watchface, Status bars and Graphs tabs and of the
 bars' On demand items that are off their default, but for those that say how the watch behaves
@@ -226,12 +229,13 @@ _Avoid_: preset alone, which is a layout's (Preset (layout), Screen preset); exp
 
 **App's presets**:
 The Saved presets WarnWeather comes with, which its owner made
-(`src/pkjs/settings/domain/app-presets.js`: each one's text as its Copy gives it, and an id
-that never changes, even when it is renamed). A list with nothing stored (a new install, or one
-that never saved its list) starts with them; from then on they are Saved presets like any other:
-applied, copied, renamed and deleted as the user's own, counted towards the list's ten, and shown
-with no label of their own. Each keeps its id in the stored list, so one renamed is still there,
-and All presets' Restore puts back the ones a list lacks, while there is room for them.
+(`src/pkjs/settings/domain/app-presets.js`: each one's text as its Copy gives it, or as the dev
+builds' Copy gave it, and an id that never changes, even when it is renamed). A list with nothing
+stored (a new install, or one that never saved its list) starts with them; from then on they are
+Saved presets like any other: applied, copied, renamed and deleted as the user's own, counted
+towards the list's hundred, and shown with no label of their own. Each keeps its id in the stored
+list, so one renamed is still there, and All presets' Restore puts back the ones a list lacks,
+while there is room for them.
 _Avoid_: ready-made (the owner, 12 Dec: "keep it real"); built-in or default presets (a built-in
 preset is a layout's, Preset (layout); a default is a setting's value).
 

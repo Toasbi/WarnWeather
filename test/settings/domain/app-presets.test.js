@@ -1,6 +1,6 @@
 // test/settings/domain/app-presets.test.js
-// The app's presets (settings/domain/app-presets.js): the module's own list, read back whole, no
-// heavier than the presets the URL budget test stands in for them, and holding no colour re-tuned
+// The app's presets (settings/domain/app-presets.js): the module's own list, read back whole, packed
+// into a small share of the room the page's URL leaves the presets, and holding no colour re-tuned
 // since its texts were made (settings/domain/migrations/saved-presets.js); and the list a page starts
 // with when nothing is stored. What the phone hands a page for Restore is
 // test/settings/adapter/saved-presets-store.test.js's; Restore's rules are
@@ -13,7 +13,6 @@ const { isDeepStrictEqual } = require('node:util');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { TEST_APP_PRESET, standIn } = require('../../helpers/app-presets.js');
 const { rainPreset } = require('../../helpers/precip-presets.js');
-const { heavyEntries } = require('../../helpers/heavy-look.js');
 
 /**
  * One of the app's presets for a test, as the module holds one.
@@ -28,6 +27,17 @@ function entry(id, name, values) {
 const A = entry('a', 'Alpha');
 const B = entry('b', 'Bravo');
 
+/**
+ * A preset's text as the dev builds' Copy gave it (format 1): the header line, then the JSON, one
+ * setting a line.
+ * @param {Object} preset The preset. @returns {string}
+ */
+function formatOne(preset) {
+  return 'WarnWeather preset, format 1' + (preset.version ? ', v' + preset.version + (preset.build ? ' ' + preset.build : '')
+    : '') + (preset.watch ? ', watch ' + preset.watch : '') + '\n' + JSON.stringify({ format: 1, name: preset.name,
+    watch: preset.watch, version: preset.version, build: preset.build, values: preset.values }, null, 1) + '\n';
+}
+
 test('the app\'s own presets read back whole, each under an id and a name of its own, and fit a list', () => {
   const ids = appPresets.ENTRIES.map((e) => e.id);
   assert.equal(new Set(ids).size, ids.length, 'one id each');
@@ -35,13 +45,15 @@ test('the app\'s own presets read back whole, each under an id and a name of its
     assert.equal(presets.cleanPreset({ id: e.id }).id, e.id, e.id + ': an id of the shape a list keeps');
     const read = presets.fromText(e.text);
     assert.equal(read.error, '', e.id + ' reads');
-    assert.equal(presets.toText(read.preset).trim(), e.text.trim(), e.id + ': the text Copy gives, whole');
+    assert.ok([presets.toText(read.preset), formatOne(read.preset)].indexOf(e.text.trim() + '\n') !== -1,
+      e.id + ': the text Copy gives, or the dev builds\' Copy gave, whole');
+    assert.deepEqual(presets.fromText(presets.toText(read.preset)), read, e.id + ': its Copy reads back the same');
   });
   const all = appPresets.all();
   assert.equal(all.length, appPresets.ENTRIES.length, 'none is left out');
   assert.equal(new Set(all.map((p) => p.name)).size, all.length, 'one name each');
   assert.ok(all.length < presets.MAX_PRESETS, 'room for one of the user\'s own');
-  assert.deepEqual(presets.cleanList(all), all, 'a list keeps them all, within ROOM');
+  assert.deepEqual(presets.cleanList(all, all), all, 'a list keeps them all, within ROOM');
 });
 
 /**
@@ -70,12 +82,11 @@ test('no preset of the app\'s holds a colour re-tuned since its text was made', 
     { id: 'since', text: presets.toText(rainPreset('3.7.0', 'emery')) }, TEST_APP_PRESET]), ['before']);
 });
 
-test('the app\'s own presets cost the settings page\'s URL no more than the heavy ones the budget test stands in', () => {
-  // The URL budget test (test/settings/adapter/settings-url-budget.test.js) hands the page five heavy
-  // presets in their place, beside a full list: each costs what any preset does (saved-presets.js sizeOf).
-  const heavy = heavyEntries().map((e) => presets.fromText(e.text).preset);
-  assert.ok(presets.usedRoom(appPresets.all()) <= presets.usedRoom(heavy), presets.usedRoom(appPresets.all())
-    + ' URL characters, the heavy ones ' + presets.usedRoom(heavy));
+test('the app\'s own presets pack into a small share of the room the page\'s URL leaves the presets', () => {
+  // The phone hands the page the list and the app's presets packed together, ROOM characters at most
+  // (saved-presets.js pageText): what the app's take, the user's list can't.
+  const size = presets.packedSize([], appPresets.all());
+  assert.ok(size <= presets.ROOM / 20, size + ' of ' + presets.ROOM + ' characters');
 });
 
 test('a list with nothing stored starts with the app\'s presets, each with its id', (t) => {

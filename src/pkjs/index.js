@@ -259,11 +259,11 @@ Pebble.addEventListener('showConfiguration', function(e) {
         // renders the news pill from this instead of fetching the list itself.
         newsCache: newsCache.readBody() || '',
         // The saved presets (saved-presets-store.js forPage): the stored list, [] for one the user
-        // emptied, or the app's presets (settings/domain/app-presets.js) when none is stored. The
-        // Watchface tab's presets (page/settings/saved-presets-page.js) show them, and they come back
-        // with the Save. Beside them, every one of the app's presets, whole, for All presets' Restore.
-        presets: presetsPage.presets,
-        appPresets: presetsPage.appPresets
+        // emptied, or the app's presets (settings/domain/app-presets.js) when none is stored, and
+        // beside them every one of the app's presets, whole, for All presets' Restore; packed
+        // together into one text (saved-presets.js pageText). The Watchface tab's presets
+        // (page/settings/saved-presets-page.js) show them, and the list comes back with the Save.
+        presets: presetsPage.presets
     };
     // Logged, not just passed: false here silently OMITS the phone battery slot
     // item from all twelve slot dropdowns, and nothing on the page says why. This

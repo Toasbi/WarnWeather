@@ -28,6 +28,7 @@ const os = require('os');
 const ROOT = path.join(__dirname, '..');
 const preview = require('./preview-config-page.js');
 const presets = require(path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'));
+const presetsStore = require(path.join(ROOT, 'src/pkjs/settings/adapter/saved-presets-store.js'));
 const configUi = require(path.join(ROOT, 'src/pkjs/config-ui'));
 const schema = require(path.join(ROOT, 'src/pkjs/page/settings/schema.js'));
 const { bootGeneratedPage } = require(path.join(ROOT, 'test/helpers/page-harness.js'));
@@ -346,8 +347,8 @@ async function main(argv) {
   fs.writeFileSync(OUT_SETTINGS, JSON.stringify(stored, null, 1) + '\n');
   const pageCfg = Object.assign({}, r.blob);
   delete pageCfg[PRESETS_KEY];
-  fs.writeFileSync(OUT_PAGE, preview.run({ platform: r.platform, cfg: pageCfg,
-    userData: { presets: [r.preset] } }));
+  // The preset its list, as the phone hands a stored list over (packed with the app's presets).
+  fs.writeFileSync(OUT_PAGE, preview.run({ platform: r.platform, cfg: pageCfg, userData: presetsStore.pageData([r.preset]) }));
   console.log(report(r));
   console.log('wrote ' + path.relative(ROOT, OUT_SETTINGS) + ' and ' + path.relative(ROOT, OUT_PAGE));
 }

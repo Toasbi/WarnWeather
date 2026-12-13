@@ -36,7 +36,7 @@
 // the graphs' item, graphStyles, as the object its JSON text is (saved-presets.js cleanValues), each
 // graph with only its values off their default on the preset's watch, as of every other setting
 // (forecast-graphs/domain/graph-style-forms.js leanItem). A preset of five graphs then holds a few
-// dozen of their values, not every one of 340, and the list keeps ten such presets in its room. Apply and
+// dozen of their values, not every one of 340, and the list packs a hundred such presets in its room. Apply and
 // Import take them back as the settings hold them (givenValues): each graph's values it leaves
 // out at the watch's default, the item as its JSON text, as the page stores it. A list stored
 // before, each graph whole, the page holds so as it opens (holdList).
@@ -385,20 +385,6 @@
     }
 
     /**
-     * Whether New preset can add the preset of these settings to a list, and if not, why
-     * (saved-presets.js roomBeside): what a page can tell before the tap.
-     * @param {Object} schema The schema. @param {Object} stored The settings as Save stores them.
-     * @param {Object} env The watch's env.
-     * @param {number} count How many presets the list holds.
-     * @param {number} used What they cost the URL between them (saved-presets.js usedRoom).
-     * @returns {string} '' when it can; 'full' or 'room' as roomFor.
-     */
-    function roomToSave(schema, stored, env, count, used) {
-        // Its name and version cost what any would: sizeOf counts them at their longest.
-        return presets.roomBeside(count, used, makePreset(schema, stored, env, '', ''));
-    }
-
-    /**
      * A preset from a text as the page keeps it (fromText): of its values only those of settings a
      * preset holds on its watch, each fitting its row there; it is untrusted.
      * @param {Object} schema The schema. @param {*} text The text.
@@ -435,8 +421,11 @@
         return a.values === b.values && a.watch === b.watch && a.version === b.version;
     }
 
-    /** How many presets' plans planParts keeps: the list's, with room for those it replaced. */
-    var PARTS_KEPT = 24;
+    /**
+     * How many presets' plans planParts keeps: the list's at its longest, with room for those it
+     * replaced (an edit, the app's for Restore).
+     */
+    var PARTS_KEPT = presets.MAX_PRESETS + 24;
     var partsCache = [];
 
     /**
@@ -515,7 +504,6 @@
         snapshot: snapshot,
         makePreset: makePreset,
         holdList: holdList,
-        roomToSave: roomToSave,
         fromText: fromText,
         samePreset: samePreset,
         planParts: planParts,

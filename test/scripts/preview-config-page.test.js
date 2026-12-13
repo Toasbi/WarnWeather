@@ -107,9 +107,12 @@ test('the preview hands the page the build\'s profile, the app\'s presets, and P
   const store = require('../../src/pkjs/settings/adapter/saved-presets-store.js');
   assert.deepEqual(preview.previewPresets(), store.forPage(), 'by default what a new install gets: the app\'s presets');
   process.env.PREVIEW_PRESETS = '1';
-  assert.deepEqual(preview.previewPresets().appPresets, store.forPage().appPresets, 'with them for Restore');
+  const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
+  const handed = presets.pageLists(preview.previewPresets().presets);
+  assert.deepEqual(handed.app, presets.pageLists(store.forPage().presets).app, 'with them for Restore');
+  assert.deepEqual(handed.list.map((p) => [p.id, p.name]), [['', 'Rain focus'], ['', 'Daylight']],
+    'cleaned as the phone hands them over');
   const html = preview.run({ platform: 'emery', cfg: { onboardingDone: true } });
-  assert.ok(html.indexOf("presets:[{id:'',name:'Rain focus'") !== -1, 'the presets ride userData, cleaned as the phone '
-    + 'hands them over');
-  assert.ok(html.indexOf("{id:'',name:'Daylight'") !== -1);
+  assert.ok(html.indexOf("presets:'" + preview.previewPresets().presets + "'") !== -1,
+    'the presets ride userData, packed as the phone hands them over');
 });

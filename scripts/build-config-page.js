@@ -416,10 +416,10 @@ var APP_FILES = [
   // 'presetSwitcher', and the All presets window, block 'presetsWindow', saved-presets-window.js).
   // The private settings (window.PrivateSettings) bind StatusLineCatalog, PluginValueSlots,
   // WeatherTabModel, CountdownPlugins and CountdownSettings while their body runs, so they follow
-  // all five; how the page's script writes userData (window.ScriptLiteral, lib/script-literal.js:
-  // inlineScriptLiteral alone), which reads nothing at load; the saved presets' shape
-  // (window.SavedPresets), which binds PrivateSettings, PluginValues and ScriptLiteral (what a
-  // preset costs the URL) while its body runs; the watches' facts (PConf.platform,
+  // all five; the packer the presets come in and leave in (window.TextPack, lib/text-pack.js),
+  // which reads nothing at load; the saved presets' shape (window.SavedPresets), which binds
+  // PrivateSettings, PluginValues and TextPack (the list and a preset's text, packed) while its body
+  // runs; the watches' facts (PConf.platform,
   // platform.js: the env of the watch a preset was saved on); the dark Chance of rain re-tune
   // (window.PrecipColors, migrations/precip-colors.js), which binds LineStyle and GraphStyles,
   // from further up, while its body runs; the migrations a preset's values take as it is applied
@@ -439,11 +439,11 @@ var APP_FILES = [
   // shows. Without a file it binds, it throws as it loads or the switcher as it draws; without a
   // migration's, Apply and Import throw, or the page does as it loads.
   // The app's presets (settings/domain/app-presets.js) stay on the phone, which hands the page
-  // those it needs (userData.presets and userData.appPresets).
+  // every one of them, packed with the list (userData.presets: saved-presets.js pageText).
   // test/page/settings/saved-presets-page.test.js pins all ten into the page, in this order,
   // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
-  path.join(ROOT, 'src/pkjs/lib/script-literal.js'),
+  path.join(ROOT, 'src/pkjs/lib/text-pack.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'),
   path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/migrations/precip-colors.js'),

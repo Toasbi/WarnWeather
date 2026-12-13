@@ -15,13 +15,14 @@ require('../../../src/pkjs/config-ui/lib/engine.js');
 require('../../../src/pkjs/page/settings/blocks.js');
 const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
 const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
+const textPack = require('../../../src/pkjs/lib/text-pack.js');
 const privateSettings = require('../../../src/pkjs/settings/domain/private-settings.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const walk = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
 const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
-const { TEST_APP_PRESET } = require('../../helpers/app-presets.js');
+const { TEST_APP_PRESET, listLeaving } = require('../../helpers/app-presets.js');
 const lookGolden = require('../../helpers/saved-presets-look-golden.js');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
@@ -171,9 +172,12 @@ test('an exported preset never holds an API key, the location, the user\'s words
     .forEach((k) => assert.ok(k in over, k + ' is a setting the page has'));
   [EMERY, BASALT, APLITE].forEach((env) => {
     const text = presets.toText(look.makePreset(schema, stateOf(env, over), env, 'Mine', '3.6.0'));
-    assert.equal(text.indexOf('PRIVATE_'), -1, env.platform + ': no private value');
-    privateSettings.HIDDEN_KEYS.forEach((k) => assert.equal(text.indexOf('"' + k + '"'), -1, env.platform + ': ' + k));
-    assert.ok(text.indexOf('"timeFont": "bitham"') !== -1, env.platform + ': the look is in it');
+    // What the text holds: its header line, and the JSON its letters pack (saved-presets.js toText).
+    const lines = text.split('\n');
+    const held = lines[0] + '\n' + textPack.unpack(textPack.fromLetters(lines[1]), presets.TEXT_MAX);
+    assert.equal(held.indexOf('PRIVATE_'), -1, env.platform + ': no private value');
+    privateSettings.HIDDEN_KEYS.forEach((k) => assert.equal(held.indexOf('"' + k + '"'), -1, env.platform + ': ' + k));
+    assert.ok(held.indexOf('"timeFont":"bitham"') !== -1, env.platform + ': the look is in it');
   });
 });
 
@@ -219,15 +223,16 @@ test('what Apply writes is worked out once a preset: a renamed one is the same, 
   });
 });
 
-test('the plans kept are the last 24 asked for: a full list\'s, with room for those it replaced', () => {
+test('the plans kept are the last MAX_PRESETS + 24 asked for: a full list\'s, with room for those it replaced', () => {
+  const kept = presets.MAX_PRESETS + 24;
   const day = () => ({ name: 'Day', watch: 'emery', version: '3.7.0', values: { theme: 'light' } });
   const first = day();
   const plan = look.planParts(schema, first, EMERY);
-  for (let i = 0; i < 23; i += 1) { look.planParts(schema, day(), EMERY); }
-  assert.equal(look.planParts(schema, first, EMERY), plan, 'kept beside 23 others');
+  for (let i = 0; i < kept - 1; i += 1) { look.planParts(schema, day(), EMERY); }
+  assert.equal(look.planParts(schema, first, EMERY), plan, 'kept beside ' + (kept - 1) + ' others');
   look.planParts(schema, day(), EMERY);
   const again = look.planParts(schema, first, EMERY);
-  assert.notEqual(again, plan, 'the 25th pushes it out: worked out anew');
+  assert.notEqual(again, plan, 'one more pushes it out: worked out anew');
   assert.deepEqual(again, plan, 'to the same plan');
 });
 
@@ -378,8 +383,8 @@ test('a preset saved by 3.7.0 keeps an old built-in it holds, through Apply and 
 // ── The graphs a preset holds ──────────────────────────────────────────────────
 // The page stores every value of each graph (graph-styles.js: 68 of them), most at their default.
 // A preset holds the graphs' item as the object it is, each graph with only its values off their
-// default, as it holds every other setting: five such graphs cost the page's URL a few hundred
-// characters, not ten thousand, so ten presets fit its room.
+// default, as it holds every other setting: five such graphs hold a few dozen values, not every one
+// of 340, so a preset of them holds a fifth of what it did, and its text, Copy's, is the shorter.
 
 let heavy = null;
 
@@ -409,8 +414,9 @@ test('a preset holds each graph\'s values off their default, and Apply puts the 
   assert.equal(Object.keys(GS.parse(stored).styles[1]).length, GS.GOVERNED.length, 'premise: every value of each');
   assert.deepEqual(preset.values.graphStyles.styles, [null].concat(picks), 'each graph holds its picks alone');
   assert.deepEqual(preset.values.graphStyles.names, GS.parse(stored).names);
-  assert.ok(presets.sizeOf(preset) * 4 < presets.sizeOf(asStored), presets.sizeOf(preset) + ' URL characters, not '
-    + presets.sizeOf(asStored));
+  const json = (p) => JSON.stringify(p).length;
+  assert.ok(json(preset) * 4 < json(asStored), json(preset) + ' characters of JSON, not ' + json(asStored));
+  assert.ok(presets.toText(preset).length < presets.toText(asStored).length, 'its text the shorter');
   const plan = look.applyPlan(schema, engine.serialize(schema, stateOf(EMERY), EMERY), preset, EMERY);
   assert.deepEqual(plan.skipped, []);
   assert.equal(plan.next.graphStyles, stored.graphStyles, 'the graphs as stored, byte for byte');
@@ -443,27 +449,29 @@ test('a list stored before is held as presets are now: each graph\'s values off 
   const held = look.holdList(schema, list, BASALT);
   assert.deepEqual(held, [lean, list[1]], 'each by its own watch\'s defaults, whichever watch the page is on');
   assert.notEqual(held[0], list[0], 'a copy');
-  assert.ok(presets.usedRoom(held) * 3 < presets.usedRoom(list), presets.usedRoom(held) + ' of the room, not '
-    + presets.usedRoom(list));
+  const json = (l) => JSON.stringify(l).length;
+  assert.ok(json(held) * 3 < json(list), json(held) + ' characters of JSON, not ' + json(list));
+  assert.ok(presets.packedSize(held, []) < presets.packedSize(list, []), 'of the room, the less');
   assert.equal(presets.toText(held[0]), presets.toText(lean), 'Copy gives the text New preset\'s would');
   assert.deepEqual(look.holdList(schema, held, EMERY), held, 'held stays held');
 });
 
 test('New preset knows before the tap whether the list has room for the look', () => {
   const { stored } = heavyLook();
-  const preset = look.makePreset(schema, stored, EMERY, '', '');
-  // Beside a list, as the page asks: how many presets it holds and what they cost between them.
-  const roomBeside = (settings, list) => look.roomToSave(schema, settings, EMERY, list.length, presets.usedRoom(list));
+  // Beside a list, as the page asks (saved-presets-page.js roomToAdd): the preset New preset would
+  // save, beside what the list costs (saved-presets.js roomBeside).
+  const roomBeside = (settings, list) => presets.roomBeside(list, presets.packedSize(list, []),
+    look.makePreset(schema, settings, EMERY, presets.nextName(list), '3.7.0'), []);
   assert.equal(roomBeside(stored, []), '');
-  // A list that leaves less room than the look costs: one big preset, from a text, filling the rest
-  // ('€' costs the URL nine).
-  const fill = Math.ceil((presets.ROOM - presets.sizeOf(preset) + 1 - presets.sizeOf({ values: { radarNoRainText: '' } })) / 9);
-  const big = { name: 'Big', watch: 'emery', values: { radarNoRainText: '€'.repeat(fill) } };
-  assert.ok(presets.usedRoom([big]) <= presets.ROOM, 'premise: the big one fits');
-  assert.ok(presets.ROOM - presets.usedRoom([big]) < presets.sizeOf(preset), 'premise: room for less than the look');
-  assert.equal(roomBeside(stored, [big]), 'room');
-  assert.equal(roomBeside(stateOf(EMERY), [big]), '', 'a look that costs less fits');
-  const ten = [];
-  for (let i = 0; i < presets.MAX_PRESETS; i += 1) { ten.push({ name: 'P' + i, values: {} }); }
-  assert.equal(roomBeside(stored, ten), 'full');
+  // A list that leaves less room than the look packs to: one big preset of characters no packer
+  // shortens, filling the rest.
+  const cost = presets.packList([look.makePreset(schema, stored, EMERY, 'Preset 2', '3.7.0')]).length;
+  const big = listLeaving(presets.SPARE + Math.floor(cost / 2), []);
+  assert.ok(presets.fits(big, []), 'premise: the big one fits');
+  assert.ok(presets.ROOM - presets.SPARE - presets.packedSize(big, []) < cost, 'premise: room for less than the look');
+  assert.equal(roomBeside(stored, big), 'room');
+  assert.equal(roomBeside(stateOf(EMERY), big), '', 'a look that costs less fits');
+  const full = [];
+  for (let i = 0; i < presets.MAX_PRESETS; i += 1) { full.push({ name: 'P' + i, values: {} }); }
+  assert.equal(roomBeside(stored, full), 'full');
 });

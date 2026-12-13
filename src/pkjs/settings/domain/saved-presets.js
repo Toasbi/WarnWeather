@@ -16,19 +16,24 @@
 // the preset is applied (and each graph holds only its own values off their default:
 // page/settings/saved-presets-look.js).
 //
-// THE TEXT is a header line, then the preset as JSON, one setting a line:
+// THE TEXT is a header line for people (and Claude) to read, then the preset packed (lib/text-pack.js:
+// its JSON, the same codec the list rides the URL in, written in letters and digits alone, toLetters,
+// which chat apps pass on as they are), one paste with its header:
 //
-//   WarnWeather preset, format 1, v3.6.0 dev, watch emery
-//   {"format": 1, "name": "Rain focus", "watch": "emery", ..., "values": {"theme": "light", ...}}
+//   WarnWeather preset, format 2, v3.6.1 dev, watch emery
+//   aakub5seztpojwwc5bchizcyitomfwwkir2ejlwkylunbsxez3smfygqiblebeg...
 //
-// The header is for people (and Claude) to read; reading takes the JSON. A text whose format is
-// newer than FORMAT is refused, so a later app can change the shape. The text leaves out the id:
+// Reading takes the packed part: the letters after the header line, wherever a paste broke them or
+// put blanks among them (fromText). A text whose format is newer than FORMAT is refused, so a later
+// app can change the shape; one garbled or cut reads as no preset ('unreadable'), never as a throw.
+// Format 1, the dev builds' text, was the JSON itself, one setting a line, and still reads: the
+// owner has such texts, and app-presets.js holds the app's presets so. The text leaves out the id:
 // a preset read from a text is the user's own, and only the app's own list gives one an id. A text
-// or a stored list from before presets held the graphs as JSON reads the same: their text
-// becomes the object it is (cleanValues).
+// or a stored list from before presets held the graphs as JSON reads the same: their text becomes
+// the object it is (cleanValues).
 //
 // RESTORE puts back the app's presets (app-presets.js) a list lacks, by id (missing, restore): one
-// the user renamed is still there. The page gets them from the phone (userData.appPresets).
+// the user renamed is still there. The page gets them from the phone, beside the list (pageText).
 //
 // UNTRUSTED. A text comes from anywhere, and so, as far as this module knows, does a stored list:
 // cleanPreset keeps an id, a name, a watch, a version, a build and values of the plain kinds
@@ -37,14 +42,19 @@
 // preset may hold, and whether its value is one that setting takes, is the page's to say (it
 // has the schema): saved-presets-look.js lookKeys and fits.
 //
-// SIZE. The page gets the presets in its data: URL (userData.presets, and every one of the app's
-// presets, userData.appPresets), whose every character counts against Android's 2 MiB cap
-// (test/settings/adapter/settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets
-// filling ROOM, beside every one of the app's presets). So there are at most MAX_PRESETS presets, and
-// between them they cost the URL ROOM characters at most: sizeOf counts what the page's script
-// really writes for a preset's values (lib/script-literal.js inlineScriptLiteral, which
-// writes a key bare and a text in single quotes, so a '"' costs three characters and a "'" one),
-// URI-encoded, and its other fields at their longest.
+// SIZE. The page gets the presets in its data: URL, whose every character counts against Android's
+// 2 MiB cap: the list and every one of the app's presets, packed together into one text
+// (pageText: lib/text-pack.js, whose every character costs the URL one). So there are at most
+// MAX_PRESETS presets, and the text the phone hands over holds them and the app's presets in ROOM
+// characters at most (cleanList cuts a list that doesn't fit). The page counts a list as the phone
+// would hand it next time before it adds a preset or restores the app's, and leaves SPARE of ROOM
+// free (fits; roomFor, restore): a rename or a Delete changes how the presets after it pack, and the
+// app's presets may grow in a later version, and none of it may take a list past ROOM, where the
+// phone would cut it. A rename that would is refused (the page's). test/settings/adapter/
+// settings-url-budget.test.js counts the heaviest case: MAX_PRESETS presets as little as the codec
+// can pack them, filling ROOM beside every one of the app's. The phone stores the list packed too
+// (packList), and so does a Save hand it back: as JSON its every '"' would cost the URL three
+// characters.
 //
 // Pure. ES5; dual context: the settings page loads it too (window.SavedPresets).
 (function () {
@@ -52,20 +62,31 @@
     var privateSettings = node ? require('./private-settings.js') : window.PrivateSettings;
     // A text on one line (plugin-values.js oneLine): a name's blanks and line breaks.
     var pluginValues = node ? require('../../status-bars/domain/plugin-values.js') : window.PluginValues;
-    // How the page's script writes userData (inlineScriptLiteral): what a preset costs its URL.
-    var scriptLiteral = node ? require('../../lib/script-literal.js') : window.ScriptLiteral;
+    // The packer the list and a preset's text travel in (SIZE, THE TEXT).
+    var textPack = node ? require('../../lib/text-pack.js') : window.TextPack;
 
     /**
-     * The text's format: a text of a newer one is refused ('newer'). Still 1: presets are new in
-     * 3.7.0, so no released app reads a text, and the dev builds' texts (the graphs as a string) still read.
+     * The text's format: a text of a newer one is refused ('newer'). 2 since the text is packed
+     * (3.7.0, the release presets are new in): format 1, the dev builds' JSON (the graphs as an
+     * object or, older, a string), still reads.
      */
-    var FORMAT = 1;
+    var FORMAT = 2;
     /** How many presets there can be. */
-    var MAX_PRESETS = 10;
+    var MAX_PRESETS = 100;
     /** The longest name, in characters. */
     var NAME_MAX = 40;
-    /** The URL characters the presets may cost between them (sizeOf). */
-    var ROOM = 80000;
+    /**
+     * The characters the text the phone hands the page may take (pageText: the list and the app's
+     * presets, packed, each character one of the URL's): the share of the URL the presets had before
+     * they were packed (80,000 for the list, about 16,000 for the app's five at their heaviest), so the
+     * page's other parts keep theirs (test/settings/adapter/settings-url-budget.test.js).
+     */
+    var ROOM = 96000;
+    /**
+     * What New preset, Import and Restore leave free of ROOM (fits): about what the app's presets
+     * pack to now, twice over.
+     */
+    var SPARE = 4000;
     /** The longest id of the app's presets (app-presets.js). */
     var ID_MAX = 24;
     /** The longest watch name ('emery'). */
@@ -79,41 +100,29 @@
      * graphs' item, graphStyles, holds up to about 15,000 with every graph's every value).
      */
     var VALUE_MAX = 16000;
+    /**
+     * The longest JSON text a packed list unpacks to: MAX_PRESETS presets, each as long as the
+     * longest text a preset is read from, and the app's beside them. A packed text that says it
+     * holds more is no list (lib/text-pack.js unpack writes none of it).
+     */
+    var LIST_TEXT_MAX = (MAX_PRESETS + 10) * TEXT_MAX;
+    /**
+     * What one more preset may add to a packed list beyond what it packs to alone (roomBeside): the
+     * few bits where the two meet.
+     */
+    var SEAM = 256;
     /** What the text's first line starts with. */
     var HEADER = 'WarnWeather preset';
+    /** A text's header line as toText writes it, and its format. */
+    var HEADER_RE = /WarnWeather preset, format (\d+)(?:, v\d{1,3}\.\d{1,3}\.\d{1,3}(?: [a-z]{1,12})?)?(?:, watch [a-z][a-z0-9]{0,15})?/;
+    /** A character a preset's packed part never holds (lib/text-pack.js toLetters), blanks aside. */
+    var NOT_LETTER_RE = /[^A-Za-z2-7\s\u200b-\u200d\u2060]/;
 
     var KEY_RE = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
     var ID_RE = new RegExp('^[a-z][a-z0-9-]{0,' + (ID_MAX - 1) + '}$');
     var WATCH_RE = new RegExp('^[a-z][a-z0-9]{0,' + (WATCH_MAX - 1) + '}$');
     var VERSION_RE = /^\d{1,3}\.\d{1,3}\.\d{1,3}$/;
     var BUILD_RE = new RegExp('^[a-z]{1,' + BUILD_MAX + '}$');
-
-    /**
-     * @param {string} c A character. @param {number} n How many.
-     * @returns {string} c, n times (ES5 has no String.prototype.repeat).
-     */
-    function repeat(c, n) {
-        return new Array(n + 1).join(c);
-    }
-
-    /**
-     * What a value costs the settings page's URL in userData: the literal the page's script
-     * writes for it (lib/script-literal.js inlineScriptLiteral), URI-encoded.
-     * @param {*} value A value JSON can write.
-     * @returns {number} URL characters.
-     */
-    function urlCost(value) {
-        return encodeURIComponent(scriptLiteral.inlineScriptLiteral(value)).length;
-    }
-
-    /**
-     * What a preset costs the URL beside its values: its other fields at their longest (a name of
-     * NAME_MAX characters that cost the URL the most a character can, nine), so a rename, or the
-     * id Restore gives one back, never takes a list past ROOM; and the comma before the next one.
-     */
-    var FIELDS_COST = urlCost({ id: 'a' + repeat('-', ID_MAX - 1), name: repeat('\u20ac', NAME_MAX),
-        watch: repeat('a', WATCH_MAX), version: '999.999.999', build: repeat('a', BUILD_MAX), values: {} })
-        - urlCost({}) + encodeURIComponent(',').length;
 
     /**
      * @param {*} o A value.
@@ -225,24 +234,87 @@
         };
     }
 
+    // ── The list, packed ────────────────────────────────────────────────────
+
     /**
-     * What a preset costs the settings page's URL in userData.presets: what the page's script
-     * writes for its values (urlCost), and FIELDS_COST for its other fields at their longest. For a
-     * preset whose other fields are at their longest, that is what the page pays for it, to the
-     * character, with the comma after it.
-     * @param {{values: Object}} preset A preset.
-     * @returns {number} URL characters: what it costs of ROOM.
+     * A list as the phone stores it and a Save hands it back (SIZE): its JSON, packed.
+     * @param {Array<Object>} list The presets.
+     * @returns {string} The packed text (lib/text-pack.js pack).
      */
-    function sizeOf(preset) {
-        return urlCost(preset.values) + FIELDS_COST;
+    function packList(list) {
+        return textPack.pack(JSON.stringify(list));
     }
 
     /**
-     * @param {Array<{values: Object}>} list Presets.
-     * @returns {number} What they cost the URL between them (sizeOf).
+     * A list packList packed, as untrusted as what is stored or handed back: cleanList cleans it.
+     * @param {string} text The packed text.
+     * @returns {Array} The list as JSON reads it.
+     * @throws {Error} For a text that holds no list (lib/text-pack.js unpack): a broken store or
+     *   page, which the phone's reader turns into no list.
      */
-    function usedRoom(list) {
-        return list.reduce(function (n, p) { return n + sizeOf(p); }, 0);
+    function unpackList(text) {
+        var list = JSON.parse(textPack.unpack(text, LIST_TEXT_MAX));
+        if (!Array.isArray(list)) { throw new Error('Not a packed list of presets'); }
+        return list;
+    }
+
+    /**
+     * The text of the app's presets and a list, packed together as the phone hands them to the page
+     * (pageText), the app's first: a preset added at the list's end then costs about what it packs
+     * to alone (roomBeside).
+     * @param {Array<Object>} list The presets, each as cleanPreset keeps it.
+     * @param {Array<Object>} app The app's presets.
+     * @returns {string}
+     */
+    function packBoth(list, app) {
+        return textPack.pack(JSON.stringify([app, list]));
+    }
+
+    /**
+     * What a list costs the text the phone hands the page, beside the app's presets: its length as
+     * the phone would hand it next time, each preset as cleanPreset keeps it.
+     * @param {Array<Object>} list The presets.
+     * @param {Array<Object>} app The app's presets, as the phone hands them (pageLists).
+     * @returns {number} Characters, of ROOM.
+     */
+    function packedSize(list, app) {
+        return packBoth(list.map(cleanPreset), app).length;
+    }
+
+    /**
+     * Whether a list fits ROOM beside the app's presets with SPARE free (packedSize): what a list
+     * may grow to with a preset added.
+     * @param {Array<Object>} list The presets.
+     * @param {Array<Object>} app The app's presets, as the phone hands them.
+     * @returns {boolean}
+     */
+    function fits(list, app) {
+        return packedSize(list, app) <= ROOM - SPARE;
+    }
+
+    /**
+     * The longest start of a list that fits ROOM beside the app's presets, and their text: the whole
+     * list nearly always, packed once.
+     * @param {Array<Object>} list The presets, each as cleanPreset keeps it.
+     * @param {Array<Object>} app The app's presets.
+     * @returns {{list: Array<Object>, text: string}}
+     */
+    function fitted(list, app) {
+        var text = packBoth(list, app), fit = 0, over = list.length, mid, t;
+        if (text.length <= ROOM) { return { list: list, text: text }; }
+        // A start of `fit` presets fits, one of `over` doesn't.
+        text = packBoth([], app);
+        while (over - fit > 1) {
+            mid = Math.floor((fit + over) / 2);
+            t = packBoth(list.slice(0, mid), app);
+            if (t.length <= ROOM) {
+                fit = mid;
+                text = t;
+            } else {
+                over = mid;
+            }
+        }
+        return { list: list.slice(0, fit), text: text };
     }
 
     /**
@@ -279,28 +351,33 @@
     }
 
     /**
-     * Whether one more preset can join presets that number `count` and cost `used` between them
-     * (usedRoom), and if not, why (roomFor).
-     * @param {number} count How many presets there are.
-     * @param {number} used What they cost the URL between them.
-     * @param {{values: Object}} preset The one to add.
-     * @returns {string} As roomFor.
+     * Whether one more preset can join a list, and if not, why: the list as the phone would hand it
+     * next time, beside the app's presets, packed (fits).
+     * @param {Array<Object>} list The presets.
+     * @param {Object} preset The one to add, at the list's end.
+     * @param {Array<Object>} app The app's presets, as the phone hands them (pageLists).
+     * @returns {string} '' when it can; 'full' with MAX_PRESETS already, 'room' when the list with it
+     *   wouldn't fit (fits: ROOM, SPARE free).
      */
-    function roomBeside(count, used, preset) {
-        if (count >= MAX_PRESETS) { return 'full'; }
-        if (used + sizeOf(preset) > ROOM) { return 'room'; }
-        return '';
+    function roomFor(list, preset, app) {
+        if (list.length >= MAX_PRESETS) { return 'full'; }
+        return fits(list.concat([preset]), app) ? '' : 'room';
     }
 
     /**
-     * Whether one more preset can join a list, and if not, why.
-     * @param {Array<{values: Object}>} list The presets.
-     * @param {{values: Object}} preset The one to add.
-     * @returns {string} '' when it can; 'full' with MAX_PRESETS already, 'room' when its values
-     *   would take the list past ROOM.
+     * roomFor, from what the list costs already (packedSize): a preset that packs to little enough
+     * alone fits beside it with no packing of the list; one that may not is counted with it
+     * (roomFor). What the page asks as its settings change (saved-presets-on.js roomNow).
+     * @param {Array<Object>} list The presets.
+     * @param {number} used What they cost beside the app's presets (packedSize), or more.
+     * @param {Object} preset The one to add, at the list's end.
+     * @param {Array<Object>} app The app's presets, as the phone hands them.
+     * @returns {string} As roomFor.
      */
-    function roomFor(list, preset) {
-        return roomBeside(list.length, usedRoom(list), preset);
+    function roomBeside(list, used, preset, app) {
+        if (list.length >= MAX_PRESETS) { return 'full'; }
+        if (used + packList([cleanPreset(preset)]).length + SEAM <= ROOM - SPARE) { return ''; }
+        return roomFor(list, preset, app);
     }
 
     /**
@@ -324,27 +401,26 @@
     }
 
     /**
-     * Restore: put back each of the app's presets a list lacks (missing), in the app's order,
-     * each after the last of the app's presets before it that the list holds (at the top for the
-     * first), under a name no other preset has (freeName), while one more fits (roomFor:
-     * MAX_PRESETS and ROOM). A preset the list holds stays as it is; one that found no room stays
-     * missing (missing of the list after).
+     * Put back each of the app's presets a list lacks, in the app's order, each after the last of
+     * the app's presets before it that the list holds (at the top for the first), under a name no
+     * other preset has (freeName), where `takes` takes the list with it.
      * @param {Array<Object>} list The presets.
      * @param {Array<Object>} app The app's presets, in their order.
-     * @returns {{list: Array<Object>, restored: Array<Object>}} The list after (a new array), and
-     *   the presets put back.
+     * @param {function(Array<Object>): boolean} takes Whether a list with one more is kept.
+     * @returns {{list: Array<Object>, restored: Array<Object>}}
      */
-    function restore(list, app) {
+    function putBack(list, app, takes) {
         var out = list.slice(), restored = [], at = 0;
         app.forEach(function (p) {
-            var i = indexOfId(out, p.id), named;
+            var i = indexOfId(out, p.id), named, next;
             if (i !== -1) {
                 at = i + 1;
                 return;
             }
             named = Object.assign({}, p, { name: freeName(out, p.name) });
-            if (roomFor(out, named)) { return; }
-            out.splice(at, 0, named);
+            next = out.slice(0, at).concat([named], out.slice(at));
+            if (!takes(next)) { return; }
+            out = next;
             at += 1;
             restored.push(named);
         });
@@ -352,31 +428,85 @@
     }
 
     /**
+     * Restore: put back each of the app's presets a list lacks (missing), in the app's order,
+     * each after the last of the app's presets before it that the list holds (at the top for the
+     * first), under a name no other preset has (freeName), while one more fits: MAX_PRESETS, and
+     * ROOM beside the app's presets as the phone hands them (fits; all at once where they fit, so
+     * the list is packed once). A preset the list holds stays as it is; one that found no room stays
+     * missing (missing of the list after).
+     * @param {Array<Object>} list The presets.
+     * @param {Array<Object>} app The app's presets, in their order, as the list puts them back.
+     * @param {Array<Object>} beside The app's presets as the phone hands them, which count towards
+     *   ROOM (pageLists).
+     * @returns {{list: Array<Object>, restored: Array<Object>}} The list after (a new array), and
+     *   the presets put back.
+     */
+    function restore(list, app, beside) {
+        var all = putBack(list, app, function () { return true; });
+        if (all.list.length <= MAX_PRESETS && fits(all.list, beside)) { return all; }
+        return putBack(list, app, function (next) { return next.length <= MAX_PRESETS && fits(next, beside); });
+    }
+
+    /**
      * A list of presets as every side keeps it, from whatever it was given: each one cleaned
      * (cleanPreset), one without a name named as a new one would be (nextName), at most
-     * MAX_PRESETS of them, and no more than fit ROOM, in their order. An id the list already
-     * holds is the first one's: a later preset with it is the user's own.
+     * MAX_PRESETS of them, in their order. An id the list already holds is the first one's: a later
+     * preset with it is the user's own.
      * @param {*} list A list, or anything.
      * @returns {Array<Object>} The presets ([] for none).
      */
-    function cleanList(list) {
-        var out = [], used = 0;
+    function cleaned(list) {
+        var out = [];
         if (!Array.isArray(list)) { return out; }
         list.forEach(function (p) {
             var preset = cleanPreset(p);
-            if (!preset || roomBeside(out.length, used, preset)) { return; }
+            if (!preset || out.length >= MAX_PRESETS) { return; }
             if (!preset.name) { preset.name = nextName(out); }
             if (preset.id && out.some(function (q) { return q.id === preset.id; })) { preset.id = ''; }
-            // What the kept presets cost between them (usedRoom(out)), counted as each joins.
-            used += sizeOf(preset);
             out.push(preset);
         });
         return out;
     }
 
     /**
-     * A preset's text (the module's header): the header line, then the preset as JSON with its
-     * format, one setting a line.
+     * A list of presets as every side keeps it, from whatever it was given (cleaned), and no more
+     * of them than fit ROOM beside the app's presets (fitted): the longest start of it that does.
+     * @param {*} list A list, or anything.
+     * @param {Array<Object>} app The app's presets, as the phone hands them beside it.
+     * @returns {Array<Object>} The presets ([] for none).
+     */
+    function cleanList(list, app) {
+        return fitted(cleaned(list), app).list;
+    }
+
+    /**
+     * What the phone hands the page as its presets (userData.presets): the app's presets and a list
+     * as cleanList keeps it, packed together (packBoth), ROOM characters at most.
+     * @param {*} list The list, as untrusted as a stored one.
+     * @param {Array<Object>} app The app's presets.
+     * @returns {string}
+     */
+    function pageText(list, app) {
+        return fitted(cleaned(list), app).text;
+    }
+
+    /**
+     * What the page reads of pageText's text: the list it opens on and the app's presets beside it.
+     * The phone made the text, so the page trusts it (docs/adr/0005).
+     * @param {string} text pageText's.
+     * @returns {{list: Array<Object>, app: Array<Object>}}
+     * @throws {Error} For a text pageText didn't write: a bug.
+     */
+    function pageLists(text) {
+        var both = JSON.parse(textPack.unpack(text, LIST_TEXT_MAX));
+        return { list: both[1], app: both[0] };
+    }
+
+    // ── The text ────────────────────────────────────────────────────────────
+
+    /**
+     * A preset's text (the module's header): the header line, then the preset with its format,
+     * packed, in letters (lib/text-pack.js toLetters).
      * @param {{name: string, watch: string, version: string, build: string, values: Object}} preset
      *   The preset.
      * @returns {string}
@@ -387,12 +517,43 @@
             + (preset.watch ? ', watch ' + preset.watch : '');
         var body = { format: FORMAT, name: preset.name, watch: preset.watch, version: preset.version,
             build: preset.build, values: preset.values };
-        return head + '\n' + JSON.stringify(body, null, 1) + '\n';
+        return head + '\n' + textPack.toLetters(textPack.pack(JSON.stringify(body))) + '\n';
     }
 
     /**
-     * Read a preset from a text (toText's, or its JSON alone), as untrusted: the user's own,
-     * whatever id the text gives it.
+     * The preset a packed text holds (toText's): its letters, from the line after its header to the
+     * first line that holds anything else (a paste may break them, or put blanks among them), or
+     * with no header the lines after the last one that holds anything else; less the last lines
+     * where they won't read without them (a word or two of the sender's own); unpacked, as JSON
+     * reads it.
+     * @param {string} src The text.
+     * @returns {*} The JSON's value, or undefined for letters that hold none (garbled, cut).
+     */
+    function packedBody(src) {
+        var head = HEADER_RE.exec(src), lines, from = 0, to, i;
+        lines = (head ? src.slice(head.index + head[0].length) : src).split(/\r\n|\r|\n|\u2028|\u2029/);
+        to = lines.length;
+        for (i = 0; i < lines.length; i++) {
+            if (!NOT_LETTER_RE.test(lines[i])) { continue; }
+            if (head) {
+                to = i;
+                break;
+            }
+            from = i + 1;
+        }
+        for (; to > from; to--) {
+            try {
+                return JSON.parse(textPack.unpack(textPack.fromLetters(lines.slice(from, to).join('')), TEXT_MAX));
+            } catch (e) {
+                // A text from anywhere: letters that don't read hold no preset (fromText's 'unreadable').
+            }
+        }
+        return undefined;
+    }
+
+    /**
+     * Read a preset from a text (toText's, or format 1's, the dev builds' JSON, or the JSON alone),
+     * as untrusted: the user's own, whatever id the text gives it.
      * @param {*} text The text.
      * @returns {{preset: ?Object, error: string}} The preset (cleanPreset: its name '' when the
      *   text gives none, its id ''), and '', or null and why: 'empty' for no text, 'unreadable'
@@ -400,13 +561,21 @@
      */
     function fromText(text) {
         var src = typeof text === 'string' ? text : '';
-        var from, to, body, format, preset;
+        var head, from, to, body, format, preset;
         if (!/\S/.test(src)) { return { preset: null, error: 'empty' }; }
         if (src.length > TEXT_MAX) { return { preset: null, error: 'unreadable' }; }
+        head = /WarnWeather preset, format (\d+)/.exec(src);
+        if (head && Number(head[1]) > FORMAT) { return { preset: null, error: 'newer' }; }
         from = src.indexOf('{');
         to = src.lastIndexOf('}');
-        if (from < 0 || to < from) { return { preset: null, error: 'unreadable' }; }
-        body = parseJson(src.slice(from, to + 1));
+        if ((head && Number(head[1]) >= 2) || from === -1) {
+            body = packedBody(src);
+        } else {
+            // Format 1: the JSON itself; or, with no header to say which, letters that came with a
+            // message holding braces.
+            body = to < from ? undefined : parseJson(src.slice(from, to + 1));
+            if (!isPlainObject(body) && !head) { body = packedBody(src); }
+        }
         if (!isPlainObject(body)) { return { preset: null, error: 'unreadable' }; }
         format = body.format;
         if (typeof format !== 'number' || format < 1 || Math.floor(format) !== format) {
@@ -442,20 +611,28 @@
         MAX_PRESETS: MAX_PRESETS,
         NAME_MAX: NAME_MAX,
         ROOM: ROOM,
+        SPARE: SPARE,
         ID_MAX: ID_MAX,
+        WATCH_MAX: WATCH_MAX,
+        BUILD_MAX: BUILD_MAX,
         TEXT_MAX: TEXT_MAX,
         VALUE_MAX: VALUE_MAX,
+        LIST_TEXT_MAX: LIST_TEXT_MAX,
         cleanName: cleanName,
         cleanValues: cleanValues,
         settingsValues: settingsValues,
         cleanPreset: cleanPreset,
         cleanList: cleanList,
-        sizeOf: sizeOf,
-        usedRoom: usedRoom,
+        packList: packList,
+        unpackList: unpackList,
+        pageText: pageText,
+        pageLists: pageLists,
+        packedSize: packedSize,
+        fits: fits,
         nextName: nextName,
         freeName: freeName,
-        roomBeside: roomBeside,
         roomFor: roomFor,
+        roomBeside: roomBeside,
         missing: missing,
         restore: restore,
         toText: toText,

@@ -54,7 +54,7 @@ test('on another watch it keeps only what that watch has, and says what it left'
 
 test('a text that holds no preset stops the load with the page\'s words', async () => {
   await assert.rejects(loader.load('hello'), /WarnWeather couldn't read this preset/);
-  await assert.rejects(loader.load('{"format": 2, "values": {}}'), /newer version of WarnWeather/);
+  await assert.rejects(loader.load('{"format": ' + (presets.FORMAT + 1) + ', "values": {}}'), /newer version of WarnWeather/);
 });
 
 test('the emulator\'s page is read from the URL it opened at: the hosted helper or a data: URL', () => {

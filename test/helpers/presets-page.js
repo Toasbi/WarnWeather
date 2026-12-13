@@ -4,7 +4,8 @@
 // (page/settings/saved-presets-page.js, saved-presets-window.js and saved-presets-on.js): the page on
 // a watch with the presets the phone hands over (page, on emery and two saved presets unless asked),
 // what is typed in their fields (type), the switcher as it shows (switcher), the All presets window
-// opened (openWindow) and its rows (rows, namesIn), and the Restore link in its header (RESTORE).
+// opened (openWindow) and its rows (rows, namesIn), the Restore link in its header (RESTORE), and the
+// list a Save hands the phone (savedList).
 'use strict';
 const assert = require('node:assert/strict');
 const presets = require('../../src/pkjs/settings/domain/saved-presets.js');
@@ -28,8 +29,9 @@ const MOCKED = new WeakSet();
  * The real page, on emery unless asked, on a dev build, with the presets the phone handed over. Its
  * timers run on the test's clock, so the Undo toast's 8 s never hold the test, and the window's
  * pictures after its first rows wait for fill(); Save moves the clock past the page's own wait.
- * @param {Object} t The test. @param {Object} [opts] {cfg, userData (presets: the stored list, null
- *   for none), env, platform, apps: the app's presets (none unless given), beforeBoot}.
+ * @param {Object} t The test. @param {Object} [opts] {cfg, userData (presets: the stored list, or the
+ *   packed text a Save handed back, which the phone stores so; null for none), env, platform, apps:
+ *   the app's presets (none unless given), beforeBoot}.
  * @returns {Object} The harness, with `html()` (#scroll's markup), `win()` (the window's) and
  *   `fill()` (the clock moved on until every picture of the window is drawn).
  */
@@ -40,9 +42,10 @@ function page(t, opts) {
     MOCKED.add(t);
   }
   // The presets as the phone hands them over (saved-presets-store.js forPage): the stored list
-  // cleaned, or with none stored the app's presets; and the app's presets for Restore.
+  // cleaned, or with none stored the app's presets, packed together with the app's presets.
   const given = Object.assign({ appVersion: '3.6.0', presets: SAVED }, opts.userData || {});
-  const userData = Object.assign({}, given, handOver(opts.apps || [], given.presets));
+  const stored = typeof given.presets === 'string' ? presets.unpackList(given.presets) : given.presets;
+  const userData = Object.assign({}, given, handOver(opts.apps || [], stored));
   const h = bootGeneratedPage(opts.cfg || { provider: 'dwd' }, opts.platform || 'emery',
     { env: Object.assign({}, PHONE, opts.env || {}), userData: userData, beforeBoot: opts.beforeBoot });
   const save = h.save;
@@ -88,8 +91,9 @@ function type(h, field, value) {
 }
 
 /**
- * The switcher as it shows: the name, the line under it ('' for none), its dots in order ('◇' Your
- * settings, '○' a preset; '◆' and '●' where it is), and what a screen reader was told last.
+ * The switcher as it shows: the name, the line under it ('' for none), where it is under them (its
+ * dots in order, '◇' Your settings, '○' a preset, '◆' and '●' where it is; or its words in their
+ * place past saved-presets-page.js DOTS_MAX stops, "7 of 22"), and what a screen reader was told last.
  * @param {Object} h The harness.
  * @returns {{name: string, sub: string, dots: string, said: string}}
  */
@@ -97,10 +101,22 @@ function switcher(h) {
   const html = h.html();
   const name = /<div class="prs-name">([^<]*)<\/div>/.exec(html);
   const sub = /<div class="prs-sub">([^<]*)<\/div>/.exec(html);
-  const dots = Array.from(html.matchAll(/<span class="prs-dot( yours)?( on)?"><\/span>/g),
+  const words = /<div class="prs-dots" aria-hidden="true"><span class="prs-at">([^<]*)<\/span><\/div>/.exec(html);
+  const dots = words ? unescHtml(words[1]) : Array.from(html.matchAll(/<span class="prs-dot( yours)?( on)?"><\/span>/g),
     (m) => (m[1] ? (m[2] ? '◆' : '◇') : (m[2] ? '●' : '○'))).join('');
   return { name: name ? unescHtml(name[1]) : null, sub: sub ? unescHtml(sub[1]) : '', dots: dots,
     said: h.window.document.getElementById('pr-live').textContent };
+}
+
+/**
+ * The list a Save handed the phone (the presets setting: packed, saved-presets.js packList), as the
+ * phone reads it before it cleans it.
+ * @param {Object} blob What the Save handed back.
+ * @returns {Array<Object>} The presets.
+ */
+function savedList(blob) {
+  assert.equal(typeof blob.presets, 'string', 'the list rides packed');
+  return presets.unpackList(blob.presets);
 }
 
 /** @param {Object} h The harness. Opens the All presets window, as its button does. */
@@ -133,4 +149,4 @@ const namesIn = (h) => rows(h).map((r) => r.name);
 const RESTORE = '<button type="button" class="lbl-act" data-action="presetRestore" data-action-arg="" '
   + 'aria-label="Restore deleted presets">Restore</button>';
 
-module.exports = { PHONE, SAVED, page, type, switcher, openWindow, rows, namesIn, RESTORE };
+module.exports = { PHONE, SAVED, page, type, switcher, openWindow, rows, namesIn, RESTORE, savedList };

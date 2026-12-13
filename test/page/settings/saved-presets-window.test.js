@@ -2,9 +2,10 @@
 // test/page/settings/saved-presets-window.test.js
 // The All presets window (page/settings/saved-presets-window.js) on the real generated page: its rows
 // in their order, the one on first and marked On, each row's pictures (drawn as the screen editor
-// draws them, the first rows at once and a row a frame after, kept for the settings they were drawn
-// over), its top (New preset, Import preset and how many there are), and Copy, Delete and Import in
-// it; and the presets' one stylesheet, its buttons 8 px apart. The taps' rules and the list are
+// draws them, the first rows at once and a row a frame after as it comes near the view, kept for the
+// settings they were drawn over), its top (New preset, Import preset and how many there are), and
+// Copy, Delete and Import in it; and the presets' one stylesheet, its buttons 8 px apart and the
+// switcher's words as high as its dots. The taps' rules and the list are
 // test/page/settings/saved-presets-page.test.js's, which preset is on saved-presets-on.test.js's.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -15,7 +16,7 @@ const kit = require('../../../src/pkjs/config-ui/lib/ui.js');
 const { rulesAt, declOf } = require('../../helpers/css-rules.js');
 const { TEST_APP_PRESET } = require('../../helpers/app-presets.js');
 const { heavySettings } = require('../../helpers/heavy-look.js');
-const { SAVED, page, type, switcher, openWindow, rows, namesIn } = require('../../helpers/presets-page.js');
+const { SAVED, page, type, switcher, openWindow, rows, namesIn, savedList } = require('../../helpers/presets-page.js');
 
 /**
  * The real page with a document's head that keeps what the presets put in it (ui.js style).
@@ -135,6 +136,17 @@ test('the pinned watch and the switcher leave a sideways swipe to the page, and 
   ['.wpv-room', '.wpv', '[data-sec="presets"]'].forEach((sel) => assert.equal(declOf(own, sel, 'touch-action'), 'pan-y', sel));
 });
 
+test('the switcher\'s words stand in its dots\' line, as high: the arrows stay put as the stops pass DOTS_MAX', (t) => {
+  // saved-presets-page.js stopMarks: "7 of 22" in the dots' place. The line is the dots' (7 px), and
+  // the words take no more of it: their text overhangs it, as a dot's border does none.
+  const own = rulesAt(presetsCss(t), 390);
+  assert.equal(declOf(own, '.prs-dots', 'line-height'), '7px');
+  assert.equal(declOf(own, '.prs-dot', 'height'), '7px');
+  assert.match(declOf(own, '.prs-at', 'font'), /^700 11px\/7px /, 'a line as high as a dot');
+  assert.equal(declOf(own, '.prs-at', 'display'), 'inline-block');
+  assert.equal(declOf(own, '.prs-at', 'vertical-align'), 'top');
+});
+
 test('the window lists the preset on first, marked On, then the rest in the list\'s order', (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light', timeFont: 'bitham' } });
   openWindow(h);
@@ -143,7 +155,7 @@ test('the window lists the preset on first, marked On, then the rest in the list
   assert.deepEqual(rows(h).map((r) => [r.name, r.on, r.line]),
     [['Daylight', true, 'Pebble Time'], ['Rain focus', false, 'Pebble Time 2 · 2 screens']],
     'a preset of a built-in layout: the watch alone');
-  assert.ok(h.win().indexOf('2 of 10 presets') !== -1);
+  assert.ok(h.win().indexOf('2 of ' + presets.MAX_PRESETS + ' presets') !== -1);
   assert.ok(h.win().indexOf('aria-label="Apply Rain focus"') !== -1 && h.win().indexOf('aria-label="Copy Daylight"') !== -1);
   h.tapAction('presetApply', 0, 'modal');
   assert.equal(h.win().indexOf('presetsAll'), -1, 'Apply closes the window');
@@ -216,8 +228,8 @@ test('the window draws each row\'s screens as the editor does, named by their pl
 });
 
 test('the window\'s first render, on the heaviest list of presets there can be', (t) => {
-  // 10 presets of the heavy look (test/helpers/heavy-look.js): three screens of their own and five
-  // graphs each, every one a preset of its own.
+  // MAX_PRESETS presets of the heavy look (test/helpers/heavy-look.js): three screens of their own and
+  // five graphs each, every one a preset of its own.
   const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
   const { stored, schema, env } = heavySettings();
   const list = [];
@@ -225,7 +237,7 @@ test('the window\'s first render, on the heaviest list of presets there can be',
     list.push(look.makePreset(schema, Object.assign({}, stored, { radarNoRainText: 'Dry ' + i,
       theme: i % 2 ? 'dark' : 'light' }), env, 'Heavy ' + i, '3.7.0'));
   }
-  assert.ok(presets.usedRoom(list) <= presets.ROOM, 'premise: the list keeps them all');
+  assert.ok(presets.fits(list, []), 'premise: the list keeps them all');
   const h = page(t, { cfg: stored, userData: { presets: list } });
   const ms = (fn) => { const t0 = process.hrtime.bigint(); fn(); return Number(process.hrtime.bigint() - t0) / 1e6; };
   const first = ms(() => openWindow(h));
@@ -243,6 +255,68 @@ test('the window\'s first render, on the heaviest list of presets there can be',
   // Generous bounds, for a slow runner: what Node takes here is a tenth of them.
   assert.ok(first < 1000, 'opens in ' + first + ' ms');
   assert.ok(again < first, 'the pictures kept');
+  assert.ok(arrow < 1000, 'an arrow in ' + arrow + ' ms');
+});
+
+/**
+ * Lay the window out as a phone does, for its drawing near the view (saved-presets-window.js step):
+ * its scrolling box (the dialog's list) VIEW px high at the screen's top, each row's pictures ROW px
+ * under the row before, in the markup's order, as far up as the box is scrolled (scrollTo, which the
+ * box's scroll listeners hear).
+ * @param {Object} h The harness (presets-page.js page: its #modal lands the pictures).
+ * @returns {{scrollTo: function(number): void}}
+ */
+function laidOut(h) {
+  const VIEW = 600, ROW = 200;
+  const box = { top: 0, listeners: [],
+    getBoundingClientRect: () => ({ top: 0, bottom: VIEW, height: VIEW }),
+    addEventListener: (type, fn) => { if (type === 'scroll') { box.listeners.push(fn); } } };
+  const own = h.modal.querySelector;
+  h.modal.querySelector = (sel) => {
+    if (sel === '.ssel-list') { return box; }
+    const el = own.call(h.modal, sel);
+    const tag = /^\[data-pr-pics="([^"]+)"\]$/.exec(sel);
+    if (!el || !tag) { return el; }
+    const place = h.win().split('data-pr-pics="').slice(1).findIndex((part) => part.startsWith(tag[1] + '"'));
+    el.getBoundingClientRect = () => ({ top: place * ROW - box.top, bottom: place * ROW - box.top + ROW - 20 });
+    return el;
+  };
+  return { scrollTo: (y) => { box.top = y; box.listeners.forEach((fn) => fn()); } };
+}
+
+/**
+ * @param {Object} h The harness.
+ * @returns {number[]} The window's rows whose pictures are on the page (not their place's ground), by
+ *   their place.
+ */
+function drawnRows(h) {
+  return rows(h).map((r, i) => (r.caps[0] === '&#160;' ? -1 : i)).filter((i) => i !== -1);
+}
+
+test('a long list draws the pictures of the rows near the view, and of others as a scroll brings them near', (t) => {
+  // The owner, 13 Dec: a really high limit. A row's pictures are three screens' markup; a hundred rows
+  // of them would hold the window up as it opens and as anything in it changes.
+  const list = Array.from({ length: presets.MAX_PRESETS }, (_, i) => ({ name: 'P' + i, watch: 'emery',
+    values: { layoutPreset: 'custom', viewCount: String(1 + (i % 3)) } }));
+  const h = page(t, { userData: { presets: list } });
+  const view = laidOut(h);
+  openWindow(h);
+  const range = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  assert.deepEqual(drawnRows(h), [0, 1], 'the first two rows as it opens');
+  h.fill();
+  // The box is 600 px high, a row 200 px: rows up to one box's height under it are near.
+  assert.deepEqual(drawnRows(h), range(0, 6), 'then the rows near the view, a row a frame');
+  view.scrollTo(3000);
+  h.fill();
+  assert.deepEqual(drawnRows(h), range(0, 6).concat(range(12, 21)), 'a scroll brings more near');
+  // A render (a rename in the window) puts in the kept pictures of the first rows and of the rows near
+  // the view alone; the others' wait for a scroll, kept.
+  h.tapAction('presetRename', 50, 'modal');
+  h.tapAction('presetCancel', null, 'modal');
+  assert.deepEqual(drawnRows(h), range(0, 5).concat(range(12, 21)), 'near the view, and the first six');
+  view.scrollTo(0);
+  h.fill();
+  assert.deepEqual(drawnRows(h), range(0, 6).concat(range(12, 21)), 'back up: the kept ones, put in');
 });
 
 test('the window draws a preset from the Apply its on check worked out', (t) => {
@@ -263,7 +337,8 @@ test('Copy hands the preset\'s text to the clipboard and shows it in a box to se
   assert.deepEqual(copied, [presets.toText(SAVED[1])]);
   const html = h.win();
   assert.ok(html.indexOf('<textarea class="pr-box" readonly') !== -1);
-  assert.ok(html.indexOf('WarnWeather preset, format 1, v3.6.0 dev, watch basalt') !== -1);
+  assert.ok(html.indexOf('WarnWeather preset, format ' + presets.FORMAT + ', v3.6.0 dev, watch basalt\n'
+    + presets.toText(SAVED[1]).split('\n')[1]) !== -1, 'the box shows the text, packed');
   assert.ok(html.indexOf('The preset is copied. To share it, paste it where you want it.') !== -1);
   h.tapAction('presetCopyClose', null, 'modal');
   assert.equal(h.win().indexOf('readonly'), -1);
@@ -282,7 +357,7 @@ test('Delete takes a preset off the list, with an Undo where its row was', async
   h.tapAction('presetDelete', 0, 'modal');
   assert.ok(h.win().indexOf('Rain focus deleted.') > h.win().indexOf('>Daylight<'), 'under the row above it');
   const blob = await h.save();
-  assert.deepEqual(blob.presets.map((p) => p.name), ['Daylight']);
+  assert.deepEqual(savedList(blob).map((p) => p.name), ['Daylight']);
 });
 
 test('Import adds a pasted preset, and says why it can\'t where it can\'t', async (t) => {
@@ -293,16 +368,23 @@ test('Import adds a pasted preset, and says why it can\'t where it can\'t', asyn
   type(h, 'text', 'WarnWeather preset, format 1\n{"name": "Broken"');
   h.tapAction('presetImportAdd', null, 'modal');
   assert.match(h.win(), /WarnWeather couldn(&#39;|')t read this preset\. Copy the whole text of the preset, including its first line, and paste it again\./);
-  type(h, 'text', '{"format": 2, "values": {}}');
+  // A packed text cut short, or garbled, by the way it came.
+  const text = presets.toText({ name: 'Cut', watch: 'emery', version: '3.7.0', build: 'dev', values: { theme: 'light' } });
+  [text.slice(0, -12), text.replace(/a/g, 'b')].forEach((bad) => {
+    type(h, 'text', bad);
+    h.tapAction('presetImportAdd', null, 'modal');
+    assert.match(h.win(), /WarnWeather couldn(&#39;|')t read this preset\./);
+  });
+  type(h, 'text', '{"format": ' + (presets.FORMAT + 1) + ', "values": {}}');
   h.tapAction('presetImportAdd', null, 'modal');
   assert.match(h.win(), /This preset is from a newer version of WarnWeather/);
   type(h, 'text', 'From a friend:\n' + presets.toText({ name: 'Daylight', watch: 'basalt', version: '3.6.0', build: 'dev',
     values: { theme: 'light', owmApiKey: 'THEIR_KEY', location: '48.1,11.5', provider: 'owm' } }));
   h.tapAction('presetImportAdd', null, 'modal');
-  assert.ok(h.win().indexOf('3 of 10 presets') !== -1, 'the box closes, the count grows');
+  assert.ok(h.win().indexOf('3 of ' + presets.MAX_PRESETS + ' presets') !== -1, 'the box closes, the count grows');
   const blob = await h.save();
-  assert.deepEqual(blob.presets.map((p) => p.name), ['Rain focus', 'Daylight', 'Daylight 2'], 'a name no other has');
-  assert.deepEqual(blob.presets[2].values, { theme: 'light' }, 'only the look, nothing private');
+  assert.deepEqual(savedList(blob).map((p) => p.name), ['Rain focus', 'Daylight', 'Daylight 2'], 'a name no other has');
+  assert.deepEqual(savedList(blob)[2].values, { theme: 'light' }, 'only the look, nothing private');
 });
 
 test('an error the page has no words for fails loudly, not as a box that says nothing', (t) => {

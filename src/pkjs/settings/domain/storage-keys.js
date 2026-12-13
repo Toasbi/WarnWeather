@@ -302,10 +302,11 @@ module.exports = {
     // weather/domain/forecast-snapshot.js says what is kept and how long it serves. The
     // Force weather fetch toggle drops it (index.js), as does a reset.
     FORECAST_SNAPSHOTS_KEY: 'forecastSnapshots',
-    // The settings page's saved presets ([{id, name, watch, version, build, values}], at most 10:
-    // settings/domain/saved-presets.js cleanList; settings/adapter/saved-presets-store.js): how the watch
-    // looked when each was saved, never a private setting (private-settings.js). The page gets
-    // them as userData.presets and hands them back with its Save; they never reach the watch.
+    // The settings page's saved presets ([{id, name, watch, version, build, values}], at most 100,
+    // packed: settings/domain/saved-presets.js cleanList and packList; settings/adapter/saved-presets-store.js,
+    // which reads a list the dev builds stored as JSON too): how the watch looked when each was
+    // saved, never a private setting (private-settings.js). The page gets them as userData.presets
+    // and hands them back with its Save; they never reach the watch.
     // Reset watchface keeps them, as it keeps the API keys (clay-settings.js resetAll).
     SETTINGS_PRESETS_KEY: 'settingsPresets'
 };

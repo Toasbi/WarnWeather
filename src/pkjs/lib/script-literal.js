@@ -2,11 +2,9 @@
 // JavaScript literal that costs the page's data: URL the fewest characters (inlineScriptLiteral).
 // config-ui/index.js writes the page's injected line with it (injectPage; the schema with each
 // string it repeats written once, and the return target as JSON: config-ui/lib/inline-script.js,
-// which builds on the pieces exported here); a saved preset counts what it costs that line with it
-// (settings/domain/saved-presets.js sizeOf), on the phone and on the page.
-// One function scope: the settings page loads this file as a plain script
-// (scripts/build-config-page.js APP_FILES, window.ScriptLiteral), so its names stay out of the
-// page's globals.
+// which builds on the pieces exported here).
+// One function scope, so a page that loads this file as a plain script (window.ScriptLiteral) keeps
+// its names out of its globals.
 (function () {
   /**
    * Escape what may not stand raw in the page's inline <script>: '<' and the two line

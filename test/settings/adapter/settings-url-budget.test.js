@@ -227,19 +227,21 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     held['pluginGone:' + slotKey + ':' + v] = { since: now - DAY_MS, seen: false, hidden: false };
   }));
   store[KEYS.WARNINGS_KEY] = JSON.stringify(held);
-  // The saved presets at their heaviest (settings/domain/saved-presets.js): MAX_PRESETS of them, which
-  // cost the URL ROOM between them (sizeOf), each id and name at its longest and each value in the
-  // characters that cost the URL the most; and beside them, for Restore, every one of the app's
-  // presets, whole (saved-presets-store.js pageData), none of which the list holds, five as heavy
-  // as users' heaviest standing in for the owner's (test/settings/domain/app-presets.test.js holds
-  // the owner's to them).
+  // The saved presets at their heaviest (settings/domain/saved-presets.js): MAX_PRESETS of them, as
+  // little as the codec packs them (each field at its longest, their names and values random
+  // characters: test/helpers/app-presets.js heaviestList), which fill ROOM, the text the phone hands
+  // the page (saved-presets-store.js pageData), beside every one of the app's presets, whole, for
+  // Restore, none of which the list holds: five as heavy as users' heaviest standing in for the
+  // owner's (test/settings/domain/app-presets.test.js holds the owner's to a small share of ROOM).
   const presets = require('../../../src/pkjs/settings/domain/saved-presets.js');
-  const saved = heaviestList(costly(1));
-  assert.ok(presets.usedRoom(saved) > presets.ROOM - 9 * presets.MAX_PRESETS, 'the presets fill ROOM');
-  assert.deepEqual(presets.cleanList(saved).map((p) => p.id), saved.map((p) => p.id), 'the phone keeps every one, ids and all');
-  store[KEYS.SETTINGS_PRESETS_KEY] = JSON.stringify(saved);
   const appEntries = heavyEntries();
   standIn(t, appEntries);
+  const app = require('../../../src/pkjs/settings/domain/app-presets.js').all();
+  const saved = heaviestList(app);
+  assert.ok(presets.packedSize(saved, app) > presets.ROOM - 8, 'the presets fill ROOM');
+  assert.deepEqual(presets.cleanList(saved, app).map((p) => p.id), saved.map((p) => p.id),
+    'the phone keeps every one, ids and all');
+  store[KEYS.SETTINGS_PRESETS_KEY] = presets.packList(saved);
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);
   store[KEYS.PLUGIN_VALUE_READS] = JSON.stringify(reads);
   store[KEYS.PLUGIN_INSTANCES] = JSON.stringify(instances);
@@ -311,9 +313,11 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
     slotKeys[20]).values]))) !== -1, 'the slots\' values really rode along');
   assert.ok(decoded.indexOf(settings[slotCatalog.pluginValueKeys('countdownInpostor').values]) !== -1,
     'the countdowns\' values really rode along');
-  assert.equal(userDataOf(url).presets.length, presets.MAX_PRESETS, 'the presets really rode along');
-  assert.equal(userDataOf(url).presets[0].id, saved[0].id, 'with their ids');
-  assert.deepEqual(userDataOf(url).appPresets.map((p) => p.id + ':' + Object.keys(p.values).length),
+  const lists = presets.pageLists(userDataOf(url).presets);
+  assert.ok(userDataOf(url).presets.length > presets.ROOM - 8, 'the presets\' text, ROOM filled, really rode along');
+  assert.equal(lists.list.length, presets.MAX_PRESETS, 'every preset');
+  assert.deepEqual(lists.list.map((p) => p.id), saved.map((p) => p.id), 'with their ids');
+  assert.deepEqual(lists.app.map((p) => p.id + ':' + Object.keys(p.values).length),
     appEntries.map((e) => e.id + ':' + Object.keys(presets.fromText(e.text).preset.values).length),
     'every one of the app\'s presets really rode along, whole');
   if (process.env.URL_BUDGET_PRINT) {
