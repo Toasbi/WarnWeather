@@ -23,7 +23,6 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 - Minor fixes
 
 * Not on Pebble Classic or Steel
-** Pebble Time 2 only
 ```
 
 ## 3.6.1 (2026-12-12)
