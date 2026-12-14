@@ -418,9 +418,25 @@
     }
 
     /**
+     * How many of the lines on the fit f in a plot plotH content rows tall, on g's band and over its
+     * range, print a number ink rows tall (temp_grid_fit_numbers); 0 without a scale.
+     * @param {{off: number, d: number, span: number}} f The fit.
+     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number, low: number, high: number}} g
+     *     The band and the lines' range.
+     * @param {number} plotH The plot's content rows.
+     * @param {boolean} celsius Values in °C.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()).
+     * @returns {number}
+     */
+    function fitNumbers(f, g, plotH, celsius, ink) {
+        var s = scale(plotH, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius);
+        return s ? numbers(lines(s, 0, plotH, g.low, g.high, celsius), 0, plotH, ink) : 0;
+    }
+
+    /**
      * One fit fit() tries (temp_grid_fit_on): the curve's fit on the margins m, THE ONE LINE on
-     * its scale (THE ONE NUMBER with `byNumbers`, counted by ink) and, where an end widened, the
-     * fit again over that line's byte; for THE ONE NUMBER, a negative byte's rows round down.
+     * its scale (with the numbers' ink, THE ONE NUMBER) and, where an end widened, the fit again
+     * over that line's byte; for THE ONE NUMBER, a negative byte's rows round down.
      * @param {{lo: number, hi: number}} r The fit range, bytes.
      * @param {{top: number, bottom: number}} m The margins.
      * @param {number} plotH The plot's content rows.
@@ -431,21 +447,20 @@
      * @param {number} low The low the graph names.
      * @param {number} high The high it names.
      * @param {boolean} celsius Values in °C.
-     * @param {number} ink The numbers' digit ink, in rows; 0 without numbers.
-     * @param {boolean} byNumbers THE ONE NUMBER: the widening counts numbers.
+     * @param {number} ink The numbers' digit ink, in rows: THE ONE NUMBER; 0: THE ONE LINE.
      * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
      *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean},
      *     placed: number}} The fit, the lines' band and range, and how many numbers they print (0
-     *     without ink).
+     *     for THE ONE LINE).
      */
-    function fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink, byNumbers) {
+    function fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink) {
         var f = fitRange(r.lo, r.hi, m, plotH, fullScale);
         var g = { gLo: b.gLo, gHi: b.gHi, tMinF: b.tMinF, tMaxF: b.tMaxF, low: low, high: high, ok: false };
         var out = { fit: f, grid: g, placed: 0 };
         var s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
         if (!s) { return out; }
         g.ok = true;
-        var w = widen(flat ? null : s, 0, plotH, low, high, celsius, byNumbers ? ink : 0);
+        var w = widen(flat ? null : s, 0, plotH, low, high, celsius, ink);
         if (w.ends) {
             g.low = w.low;
             g.high = w.high;
@@ -453,12 +468,10 @@
             if (w.ends & 1) { rLo = Math.min(rLo, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.low, celsius, false)); }
             if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
             f = fitRange(rLo, rHi, m, plotH, fullScale);
-            if (byNumbers && rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }
+            if (ink > 0 && rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }
             out.fit = f;
         }
-        if (!(ink > 0)) { return out; }
-        s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
-        if (s) { out.placed = numbers(lines(s, 0, plotH, g.low, g.high, celsius), 0, plotH, ink); }
+        if (ink > 0) { out.placed = fitNumbers(f, g, plotH, celsius, ink); }
         return out;
     }
 
@@ -506,7 +519,9 @@
         b = b || band;
         ink = ink || 0;
         var on = choose(function (mm, numbersInk) {
-            return fitOn(r, mm, plotH, fullScale, b, flat, low, high, celsius, ink, numbersInk > 0);
+            var tried = fitOn(r, mm, plotH, fullScale, b, flat, low, high, celsius, numbersInk);
+            if (!numbersInk && ink > 0) { tried.placed = fitNumbers(tried.fit, tried.grid, plotH, celsius, ink); }
+            return tried;
         }, m, plotH, ink);
         return { fit: on.fit, grid: on.grid };
     }

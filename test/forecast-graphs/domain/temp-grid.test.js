@@ -405,7 +405,7 @@ test("one number: where it prints none, the numbers' margins make room for one",
   assert.deepEqual([w.grid.low, w.grid.high], [0, 4]);
   assert.equal(inks(w.set), '0:26');
   const counted = grid.fitOn({ lo: 0, hi: 250 }, m, 38, 250, { gLo: 0, gHi: 250, tMinF: 33, tMaxF: 39 }, false, 1, 4,
-    true, grid.INK_H_SMALL, true);
+    true, grid.INK_H_SMALL);
   assert.deepEqual([counted.grid.low, counted.grid.high, counted.placed], [0, 4, 1], 'the widening counts numbers');
   // SHORT GRAPHS: on 20 rows the numbers' margins would leave the curve 4 rows: no number, the
   // fit THE ONE LINE's; on 22 rows they leave it 6.
