@@ -25,6 +25,18 @@ function fToC(f) {
 }
 
 /**
+ * The low and the high the labels print for a curve spanning tMin .. tMax °F, in the display unit
+ * (test/c/temp_grid_test.c s_lo, s_hi).
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @returns {{lo: number, hi: number}}
+ */
+function labels(tMin, tMax, celsius) {
+  return celsius ? { lo: fToC(tMin), hi: fToC(tMax) } : { lo: tMin, hi: tMax };
+}
+
+/**
  * The lines of a plot from row top to its zero row base whose curve spans tMin .. tMax °F,
  * over the low and the high its labels print (test/c/temp_grid_test.c plot_scale).
  * @param {number} top The plot's top row.
@@ -37,9 +49,9 @@ function fToC(f) {
  * @returns {Object} lines()'s set.
  */
 function plotLines(top, base, tMin, tMax, celsius, lineTop, lineBase) {
-  const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMax) : tMax;
+  const l = labels(tMin, tMax, celsius);
   return grid.lines(plotScale(top, base, tMin, tMax, celsius), lineTop === undefined ? top : lineTop,
-    lineBase === undefined ? base : lineBase, lo, hi, celsius);
+    lineBase === undefined ? base : lineBase, l.lo, l.hi, celsius);
 }
 
 /**
@@ -160,21 +172,41 @@ test('the dashed lines past the range show where the rows hold them; a dotted on
 });
 
 /**
- * THE ONE LINE's pipeline (test/c/temp_grid_test.c widened): the air alone on bytes 0 .. 250 =
- * tMin .. tMax °F on a plot 0 .. base, the margins the inset, the labels the band's ends.
+ * The pipeline a graph with grid lines takes (test/c/temp_grid_test.c numbered): the air alone on
+ * bytes 0 .. 250 = tMin .. tMax °F on a plot 0 .. base, its margins m, the labels the band's ends,
+ * the fit THE ONE LINE gives, or with the numbers' ink fitInk THE ONE NUMBER, the lines on it,
+ * their numbers placed by ink (none: 0).
+ * @param {number} base The plot's zero row.
+ * @param {{top: number, bottom: number}} m The margins.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @param {number} fitInk The numbers' ink the fit counts by.
+ * @param {number} ink The ink the numbers are placed by.
+ * @returns {{grid: Object, fit: Object, set: Object, placed: number}}
+ */
+function numbered(base, m, tMin, tMax, celsius, fitInk, ink) {
+  const l = labels(tMin, tMax, celsius);
+  const w = grid.fit({ lo: 0, hi: 250 }, m, base, 250, { gLo: 0, gHi: 250, tMinF: tMin, tMaxF: tMax }, l.lo, l.hi,
+    celsius, fitInk);
+  const g = w.grid, f = w.fit;
+  const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
+  const set = s ? grid.lines(s, 0, base, g.low, g.high, celsius) : { n: 0, lines: [] };
+  return { grid: g, fit: f, set: set, placed: ink ? grid.numbers(set, 0, base, ink) : 0 };
+}
+
+/**
+ * THE ONE LINE's pipeline (test/c/temp_grid_test.c widened): numbered() on the inset's margins,
+ * without numbers.
  * @param {number} base The plot's zero row.
  * @param {number} tMin TEMP_MIN, °F.
  * @param {number} tMax TEMP_MAX, °F.
  * @param {boolean} celsius Values in °C.
- * @returns {{grid: Object, fit: Object, set: Object}} fit()'s and the lines on its fit.
+ * @returns {{grid: Object, fit: Object, set: Object, placed: number}} fit()'s and the lines on its
+ *     fit.
  */
 function widened(base, tMin, tMax, celsius) {
-  const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMax) : tMax;
-  const w = grid.fit({ lo: 0, hi: 250 }, { top: MARGIN, bottom: MARGIN }, base, 250,
-    { gLo: 0, gHi: 250, tMinF: tMin, tMaxF: tMax }, lo, hi, celsius);
-  const g = w.grid, f = w.fit;
-  const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
-  return { grid: g, fit: f, set: s ? grid.lines(s, 0, base, g.low, g.high, celsius) : { n: 0, lines: [] } };
+  return numbered(base, { top: MARGIN, bottom: MARGIN }, tMin, tMax, celsius, 0, 0);
 }
 
 /**
@@ -186,6 +218,18 @@ function widened(base, tMin, tMax, celsius) {
  */
 function ownFit(m, base) {
   return grid.fitRange(0, 250, m, base, 250);
+}
+
+/**
+ * The screen row the curve's byte b stands on, on fit f in a plot whose zero row is base
+ * (test/c/temp_grid_test.c curve_row; temp_axis_pad.h temp_axis_rows without its hold).
+ * @param {{off: number, d: number, span: number}} f The fit.
+ * @param {number} base The plot's zero row.
+ * @param {number} b The byte.
+ * @returns {number}
+ */
+function curveRow(f, base, b) {
+  return base - (f.off + Math.trunc(b * f.d / f.span));
 }
 
 test('one line: where the curve\'s own fit shows a line, nothing widens (the owner, 14 Dec)', () => {
@@ -250,7 +294,7 @@ test('one line over many plots: kept where a line shows, else one end to one lin
         for (let span = 1; span <= 12; span++) {
           const w = widened(base, tMin, tMin + span, celsius);
           if (!w.grid.ok) { continue; }
-          const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMin + span) : tMin + span;
+          const { lo, hi } = labels(tMin, tMin + span, celsius);
           const own = plotLines(0, base, tMin, tMin + span, celsius);
           const at = celsius + ' ' + base + ' ' + tMin + '..' + (tMin + span);
           const unwidened = w.grid.low === lo && w.grid.high === hi;
@@ -271,29 +315,6 @@ test('one line over many plots: kept where a line shows, else one end to one lin
   });
   assert.ok(kept > 500 && moved > 500, kept + ' kept, ' + moved + ' widened');
 });
-
-/**
- * THE ONE NUMBER's pipeline (test/c/temp_grid_test.c numbered): the air alone on bytes 0 .. 250 =
- * tMin .. tMax °F on a plot 0 .. base, its margins m, the labels the band's ends, the fit with the
- * numbers' ink fitInk (0: THE ONE LINE), the lines on it, their numbers placed by ink (none: 0).
- * @param {number} base The plot's zero row.
- * @param {{top: number, bottom: number}} m The margins.
- * @param {number} tMin TEMP_MIN, °F.
- * @param {number} tMax TEMP_MAX, °F.
- * @param {boolean} celsius Values in °C.
- * @param {number} fitInk The numbers' ink the fit counts by.
- * @param {number} ink The ink the numbers are placed by.
- * @returns {{grid: Object, fit: Object, set: Object, placed: number}}
- */
-function numbered(base, m, tMin, tMax, celsius, fitInk, ink) {
-  const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMax) : tMax;
-  const w = grid.fit({ lo: 0, hi: 250 }, m, base, 250, { gLo: 0, gHi: 250, tMinF: tMin, tMaxF: tMax }, lo, hi,
-    celsius, fitInk);
-  const g = w.grid, f = w.fit;
-  const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
-  const set = s ? grid.lines(s, 0, base, g.low, g.high, celsius) : { n: 0, lines: [] };
-  return { grid: g, fit: f, set: set, placed: ink ? grid.numbers(set, 0, base, ink) : 0 };
-}
 
 test("the numbers' margins: the rows a number needs with its line on a margin row", () => {
   const inset = { top: MARGIN, bottom: MARGIN };
@@ -380,7 +401,7 @@ test("one number: where it prints none, the numbers' margins make room for one",
   assert.deepEqual([w.grid.low, w.grid.high], [25, 29]);
   assert.equal(inks(w.set), '25:47');
   assert.equal(w.set.lines[0].y, 62 - mn.bottom, 'on its margin row: the exact fit');
-  assert.equal(62 - (w.fit.off + Math.trunc(250 * w.fit.d / w.fit.span)), mn.top, 'the curve up to the top margin row');
+  assert.equal(curveRow(w.fit, 62, 250), mn.top, 'the curve up to the top margin row');
   // In Gothic 18 too: on THE ONE LINE's fit 25 stands a row past its margin row, its number's
   // outline on the axis line; on the numbers' margins, the inset's 7 rows there, the exact fit puts
   // 25 on its margin row, where it prints.
@@ -479,7 +500,7 @@ test('a flat band: one °F a byte through the curve, which lands between the lin
     const s = grid.scale(base, w.fit.off, w.fit.d, w.fit.span, w.grid.gLo, w.grid.gHi, w.grid.tMinF,
       w.grid.tMaxF, true);
     assert.equal(said(grid.lines(s, 0, base, 5, 15, true)), '5 10 15');
-    assert.equal(base - (w.fit.off + Math.trunc(125 * w.fit.d / w.fit.span)), grid.row(s, 10), 'the curve on 10');
+    assert.equal(curveRow(w.fit, base, 125), grid.row(s, 10), 'the curve on 10');
   });
 });
 

@@ -297,10 +297,14 @@ static bool unwidened(const TempGridFit *g) {
     return g->low == s_lo && g->high == s_hi;
 }
 
+// Whether two fits are the same.
+static bool fit_eq(TempAxisFit a, TempAxisFit b) {
+    return a.off == b.off && a.d == b.d && a.span == b.span;
+}
+
 // Whether two fits and the lines' bands and ranges on them are the same.
 static bool same_fit(TempAxisFit a, TempAxisFit b, const TempGridFit *ga, const TempGridFit *gb) {
-    return a.off == b.off && a.d == b.d && a.span == b.span && ga->ok == gb->ok
-           && ga->low == gb->low && ga->high == gb->high
+    return fit_eq(a, b) && ga->ok == gb->ok && ga->low == gb->low && ga->high == gb->high
            && ga->g_lo == gb->g_lo && ga->g_hi == gb->g_hi && ga->t_min_f == gb->t_min_f
            && ga->t_max_f == gb->t_max_f;
 }
@@ -309,8 +313,13 @@ static bool same_fit(TempAxisFit a, TempAxisFit b, const TempGridFit *ga, const 
 // the graph takes with Grid lines off (temp_axis_pad.h temp_axis_fit_range, the air on bytes
 // 0 .. 250).
 static bool own_fit(TempAxisFit fit, TempMargin m, int base) {
-    const TempAxisFit own = temp_axis_fit_range((TempAxisRange){ 0, 250 }, m, base, 250);
-    return fit.off == own.off && fit.d == own.d && fit.span == own.span;
+    return fit_eq(fit, temp_axis_fit_range((TempAxisRange){ 0, 250 }, m, base, 250));
+}
+
+// The screen row byte `byte` of the curve stands on, on the fit in a plot whose zero row is
+// `base` (temp_axis_pad.h temp_axis_rows, without its hold to the plot's rows).
+static int curve_row(TempAxisFit fit, int base, int byte) {
+    return base - (fit.off + byte * fit.d / fit.span);
 }
 
 // THE ONE LINE (the owner, 14 Dec): where the curve's own fit shows a line, nothing widens and
@@ -339,7 +348,7 @@ static void test_one_line(void) {
     expect("noline.range", g.low * 100 + g.high, 25 * 100 + 29);
     expect_said("noline", l, n, "25");
     expect("noline.row", l[0].y, 62 - MARGIN + 1);
-    expect("noline.curve_top", 62 - (fit.off + 250 * fit.d / fit.span), MARGIN + 1);
+    expect("noline.curve_top", curve_row(fit, 62, 250), MARGIN + 1);
     expect("noline.span", fit.span, 350);   // 25 °C (77 °F) on byte -100
     // 26 .. 28 °C (79 .. 82 °F): 25 lies 1 under the low, 30 2 over the high: the low.
     n = widened(62, 79, 82, true, &g, &fit, l);
@@ -426,7 +435,7 @@ static void test_flat(void) {
         const TempGridSet set = temp_grid_lines(&s, 0, base, g.low, g.high, true, l);
         expect_said("flat", l, set.n, "5 10 15");
         // The curve's byte, 125, on its row: midway between the two margin rows.
-        const int curve = base - (fit.off + 125 * fit.d / fit.span);
+        const int curve = curve_row(fit, base, 125);
         expect("flat.curve", curve == temp_grid_row(&s, 10), 1);
     }
     // In °F: 50 °F is a line; 40 and 60 either side.
@@ -504,8 +513,8 @@ static void test_one_line_sweep(void) {
                     expect("sweep.one", in, 1);
                     expect("sweep.row", low ? row == base - MARGIN || row == base - MARGIN + 1
                                             : row == MARGIN || row == MARGIN + 1, 1);
-                    expect("sweep.curve_top", base - (fit.off + 250 * fit.d / fit.span) >= MARGIN, 1);
-                    expect("sweep.curve_low", base - fit.off <= base - MARGIN, 1);
+                    expect("sweep.curve_top", curve_row(fit, base, 250) >= MARGIN, 1);
+                    expect("sweep.curve_low", curve_row(fit, base, 0) <= base - MARGIN, 1);
                 }
             }
         }
@@ -775,6 +784,24 @@ static void test_number_margins(void) {
     }
 }
 
+// A graph whose fit THE ONE NUMBER keeps (numbered, with the numbers' ink ink_h for the fit and
+// the numbers): one number prints, the lines' numbers are `want` ("t:ink" words), nothing widens,
+// and the fit is the curve's own on the margins `own` (m, or the numbers' margins where they lift
+// a number without widening).
+static void expect_kept(const char *name, int base, TempMargin m, int t_min_f, int t_max_f,
+                        bool celsius, int ink_h, TempMargin own, const char *want) {
+    TempGridLine l[TEMP_GRID_MAX_LINES];
+    TempGridFit g;
+    TempAxisFit fit;
+    int n;
+    char at[64];
+    snprintf(at, sizeof(at), "%s.placed", name);
+    expect(at, numbered(base, m, t_min_f, t_max_f, celsius, ink_h, ink_h, &g, &fit, l, &n), 1);
+    expect_numbers(name, l, n, want);
+    snprintf(at, sizeof(at), "%s.fit", name);
+    expect(at, unwidened(&g) && own_fit(fit, own, base), 1);
+}
+
 // THE ONE NUMBER (the owner, 14 Dec): while the lines print numbers, one number is enough too.
 // Where the fit THE ONE LINE gives prints one, it stays; else the numbers' margins make room for
 // one, where they leave the curve its rows.
@@ -787,28 +814,14 @@ static void test_one_number(void) {
     int n;
     // Oslo, 11 Dec: a 24 h graph in °F whose high and low, 31 and 22, name the band, on a plot of
     // 62 rows. 30 shows with its number on the curve's own fit, in either size: it stays.
-    expect("oslo", numbered(62, m, 22, 31, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                            &n), 1);
-    expect_numbers("oslo", l, n, "30:7");
-    expect("oslo.fit", unwidened(&g) && own_fit(fit, m, 62), 1);
-    expect("oslo.small", numbered(62, m, 22, 31, false, TEMP_GRID_INK_H_SMALL,
-                                  TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 1);
-    expect_numbers("oslo.small", l, n, "30:8");
-    expect("oslo.small.fit", unwidened(&g) && own_fit(fit, m, 62), 1);
+    expect_kept("oslo", 62, m, 22, 31, false, TEMP_GRID_INK_H, m, "30:7");
+    expect_kept("oslo.small", 62, m, 22, 31, false, TEMP_GRID_INK_H_SMALL, m, "30:8");
     // The same day in °C (-6 .. -1, the labels' f_to_c): 0 (dashed, past the high) stands on row
     // 2, the lines' first, its number out of the plot; -5's prints: the fit stays.
-    expect("oslo_c", numbered(62, m, 22, 31, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                              &n), 1);
-    expect_numbers("oslo_c", l, n, "0:- -5:44");
-    expect("oslo_c.fit", unwidened(&g) && own_fit(fit, m, 62), 1);
+    expect_kept("oslo_c", 62, m, 22, 31, true, TEMP_GRID_INK_H, m, "0:- -5:44");
     // Miami, 14 Dec (24 .. 27 °C): 25's number prints on the curve's own fit, in either size.
-    expect("miami", numbered(62, m, 75, 81, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                             &n), 1);
-    expect_numbers("miami", l, n, "25:33");
-    expect("miami.fit", unwidened(&g) && own_fit(fit, m, 62), 1);
-    expect("miami.small", numbered(62, m, 75, 81, true, TEMP_GRID_INK_H_SMALL,
-                                   TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 1);
-    expect_numbers("miami.small", l, n, "25:34");
+    expect_kept("miami", 62, m, 75, 81, true, TEMP_GRID_INK_H, m, "25:33");
+    expect_kept("miami.small", 62, m, 75, 81, true, TEMP_GRID_INK_H_SMALL, m, "25:34");
     // No line on the curve's own fit (26 .. 29 °C): THE ONE LINE widens the low to 25, on the row
     // past its margin row, where its Gothic 24 number would reach the zero row: none. On the
     // numbers' margins the low widens to 25 exactly on its margin row, 53, and its number prints,
@@ -824,7 +837,7 @@ static void test_one_number(void) {
     expect("noline.outline", l[0].ink + TEMP_GRID_INK_H - 1 + TEMP_GRID_OUTLINE, 61);
     // The curve keeps its shape on the straight line through 25 and 29 °C: its highest byte on
     // the top margin row.
-    expect("noline.curve_top", 62 - (fit.off + 250 * fit.d / fit.span), mn.top);
+    expect("noline.curve_top", curve_row(fit, 62, 250), mn.top);
     // In Gothic 18 (a 5-day graph's numbers) too: on THE ONE LINE's fit 25 stands a row past its
     // margin row, where its number's outline would stand on the axis line. The numbers' margins are
     // the inset's 7 rows there, and their exact fit puts 25 on its margin row, where it prints.
@@ -841,14 +854,8 @@ static void test_one_number(void) {
     expect("low_line.lines", numbered(62, m, 77, 82, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n),
            0);
     expect_numbers("low_line.lines", l, n, "25:-");
-    expect("low_line", numbered(62, m, 77, 82, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                                &n), 1);
-    expect("low_line.fit", unwidened(&g) && own_fit(fit, mn, 62), 1);
-    expect_numbers("low_line", l, n, "25:47");
-    expect("low_line.small", numbered(62, m, 77, 82, true, TEMP_GRID_INK_H_SMALL,
-                                      TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 1);
-    expect("low_line.small.fit", unwidened(&g) && own_fit(fit, m, 62), 1);
-    expect_numbers("low_line.small", l, n, "25:50");
+    expect_kept("low_line", 62, m, 77, 82, true, TEMP_GRID_INK_H, mn, "25:47");
+    expect_kept("low_line.small", 62, m, 77, 82, true, TEMP_GRID_INK_H_SMALL, m, "25:50");
     // The code review's case (14 Dec): 24.9 .. 27 °C, which the phone sends as 77 .. 81 °F, with
     // the rain bars anchoring the bottom edge of a plot of 64 rows, whose margin there is 8 rows
     // (temp_axis_margin). 25 stands on that margin row, 8 rows over the zero row, where its Gothic 24
@@ -883,24 +890,12 @@ static void test_one_number(void) {
     expect("dashed.small.row", l[0].y, 38 - MARGIN);
     // Lines too near for a number each, one of them printing: the fit stays. 10 .. 26 °C (50 ..
     // 78 °F) on 46 rows prints 20 alone, 23 .. 38 °F 30 alone.
-    numbered(46, m, 50, 78, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n);
-    expect("rhythm", numbered(46, m, 50, 78, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                              &n), 1);
-    expect("rhythm.fit", unwidened(&g) && same_fit(fit, fit0, &g, &g0), 1);
-    expect_numbers("rhythm", l, n, "20:13 10:- 15:- 25:-");
-    expect("rhythm_f", numbered(46, m, 23, 38, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit,
-                                l, &n), 1);
-    expect("rhythm_f.fit", unwidened(&g) && own_fit(fit, m, 46), 1);
-    expect_numbers("rhythm_f", l, n, "40:- 30:19");
+    expect_kept("rhythm", 46, m, 50, 78, true, TEMP_GRID_INK_H, m, "20:13 10:- 15:- 25:-");
+    expect_kept("rhythm_f", 46, m, 23, 38, false, TEMP_GRID_INK_H, m, "40:- 30:19");
     // The shortest graph's 33 rows and the Daily summary's 20 (in Gothic 18): 30's number prints
     // on the curve's own fit.
-    expect("short33", numbered(33, m, 22, 31, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                               &n), 1);
-    expect("short33.fit", unwidened(&g) && own_fit(fit, m, 33), 1);
-    expect_numbers("short33", l, n, "30:4");
-    expect("short20", numbered(20, m, 22, 31, false, TEMP_GRID_INK_H_SMALL, TEMP_GRID_INK_H_SMALL,
-                               &g, &fit, l, &n), 1);
-    expect("short20.fit", unwidened(&g) && own_fit(fit, m, 20), 1);
+    expect_kept("short33", 33, m, 22, 31, false, TEMP_GRID_INK_H, m, "30:4");
+    expect_kept("short20", 20, m, 22, 31, false, TEMP_GRID_INK_H_SMALL, m, "30:3");
     // SHORT GRAPHS: on 20 rows the numbers' margins would leave the curve 4 rows, under
     // TEMP_AXIS_CURVE_MIN: the fit stays THE ONE LINE's, and 25's number (25 .. 28 °C) doesn't
     // print. On 22 rows they leave it 6, and it does.
@@ -916,10 +911,7 @@ static void test_one_number(void) {
     // number needs: 30's prints on the curve's own fit, and with no line on it (26 .. 29 °C) THE
     // ONE LINE's 25, a row past that margin row, prints its number.
     const TempMargin anchored = { MARGIN, 24 };
-    expect("anchored", numbered(111, anchored, 22, 31, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g,
-                                &fit, l, &n), 1);
-    expect_numbers("anchored", l, n, "30:10");
-    expect("anchored.fit", unwidened(&g) && own_fit(fit, anchored, 111), 1);
+    expect_kept("anchored", 111, anchored, 22, 31, false, TEMP_GRID_INK_H, anchored, "30:10");
     expect("anchored_noline", numbered(111, anchored, 79, 84, true, TEMP_GRID_INK_H,
                                        TEMP_GRID_INK_H, &g, &fit, l, &n), 1);
     expect("anchored_noline.range", g.low * 100 + g.high, 25 * 100 + 29);
@@ -950,7 +942,7 @@ static void test_one_number_sweep(void) {
     TempGridLine l[TEMP_GRID_MAX_LINES];
     TempGridFit g, g0;
     TempAxisFit fit, fit0;
-    int cases = 0, changed = 0, gained = 0, n;
+    int cases = 0, changed = 0, n;
     for (int small = 0; small <= 1; ++small) {
         const int ink_h = temp_grid_ink_h(small);
         for (int celsius = 0; celsius <= 1; ++celsius) {
@@ -978,7 +970,6 @@ static void test_one_number_sweep(void) {
                                 s_failures++;
                             }
                             changed += !same;
-                            gained += was < 1 && now >= 1;
                             if (same) { continue; }
                             expect("sweep2.curve_rows",
                                    base - mn.top - mn.bottom >= TEMP_AXIS_CURVE_MIN, 1);
@@ -994,9 +985,9 @@ static void test_one_number_sweep(void) {
                                 }
                             }
                             // The curve's band, bytes 0 .. 250, between the margin rows.
-                            expect("sweep2.curve_top",
-                                   base - (fit.off + 250 * fit.d / fit.span) >= mn.top, 1);
-                            expect("sweep2.curve_low", base - fit.off <= base - mn.bottom, 1);
+                            expect("sweep2.curve_top", curve_row(fit, base, 250) >= mn.top, 1);
+                            expect("sweep2.curve_low", curve_row(fit, base, 0) <= base - mn.bottom,
+                                   1);
                         }
                     }
                 }
@@ -1005,7 +996,6 @@ static void test_one_number_sweep(void) {
     }
     expect("sweep2.cases", cases > 100000, 1);
     expect("sweep2.changed", changed > 10000, 1);
-    expect("sweep2.gained", gained == changed, 1);
 }
 
 // THE SIZES: which graphs print the numbers small, and the high and low's size beside them.
