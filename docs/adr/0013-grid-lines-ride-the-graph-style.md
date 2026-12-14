@@ -215,6 +215,11 @@ or spaced".
 - The step stays 5 °C or 10 °F (7 Dec: "Stay at 5"), doubling where lines stand under 8 px
   apart. The high and low keep printing the hours' own values; the dashed lines, the numbers'
   placement and their giving way stay as they were.
+- A number shows only where its 1 px outline fits in the plot too, as 11 Dec meant (the code
+  review, 14 Dec): on the curve's own 7 px inset a Gothic 24 number's ink could end on the row
+  over the zero row, its outline on the axis line (24.9 .. 27 °C, the numbers on the right). A line
+  that near the plot's bottom or top is too near for its number now, and the numbers' margins
+  make room for it.
 - With one number, giving way can leave none: On graph, where the one number would come too near
   the high's or the low's ink, its line shows without it (with Both, the other side's copy stays).
   As on 11 Dec, the fit doesn't count those labels.
