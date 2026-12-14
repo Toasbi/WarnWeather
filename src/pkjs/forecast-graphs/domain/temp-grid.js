@@ -264,7 +264,9 @@
     }
 
     /**
-     * Each line's number (temp_grid_numbers): sets each line's ink, its first ink row or null.
+     * Each line's number (temp_grid_numbers): sets each line's ink, its first ink row or null. A
+     * number whose ink or outline would leave the plot's rows (the outline on the zero row is on
+     * the axis line) is left out.
      * @param {{n: number, step: number, dy: number, lines: !Array<Object>}} set lines()'s.
      * @param {number} top The plot's top row.
      * @param {number} base Its zero row.
@@ -280,7 +282,7 @@
             // Exact: every line's value is a multiple of the step, `f` among them.
             if (((l.t - f) / set.step) % e !== 0) { continue; }
             var at = l.y - Math.floor((ink - 1) / 2);
-            if (at < top || at + ink > base) { continue; }
+            if (at - OUTLINE < top || at + ink + OUTLINE > base) { continue; }
             var near = false;
             for (var j = 0; j < i && !near; j += 1) {
                 near = ls[j].ink !== null && Math.abs(ls[j].ink - at) < ink + NUM_GAP;

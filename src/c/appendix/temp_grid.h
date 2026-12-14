@@ -96,11 +96,12 @@
 // on the ink's 7th row), each keeping TEMP_GRID_NUM_GAP clear rows from the next one's ink.
 // In a steady rhythm: where the lines stand closer than that, every other line has its number,
 // counted from 0 or a dashed line; every fourth where even that is too close. Placed in the
-// lines' order; a number whose ink would leave the plot's rows, or come too near one already
-// placed, is left out (its line stays). At the plot's left edge (2 px in: right of the axis
-// line On axis), at its right edge (2 px in, right-aligned) or both. A number gives way where
-// it would come within 2 px beside, or 3 px over or under, the high's or the low's ink. Every
-// rule here reads the numbers' own ink height (ink_h), so it holds in either size.
+// lines' order; a number whose ink or outline (TEMP_GRID_OUTLINE) would leave the plot's rows,
+// the outline over the plot's top or on the zero row's axis line, or whose ink would come too
+// near one already placed, is left out (its line stays). At the plot's left edge (2 px in: right
+// of the axis line On axis), at its right edge (2 px in, right-aligned) or both. A number gives
+// way where it would come within 2 px beside, or 3 px over or under, the high's or the low's
+// ink. Every rule here reads the numbers' own ink height (ink_h), so it holds in either size.
 //
 // THE SIZES. The numbers print in Gothic 24, and with Larger graph fonts off the high and low
 // print in it too while the numbers show (temp_grid_hilo_large: the owner found the lines'
@@ -323,9 +324,10 @@ static inline int temp_grid_from(const TempGridLine *lines, int n) {
 
 // Each line's number of lines[0..set.n) (temp_grid_lines' order), in a plot whose top row is
 // `top` and zero row `base`, its digits' ink `ink_h` rows tall (temp_grid_ink_h): the lines the
-// rhythm names, in order, each centred on its line unless its ink would leave the plot's rows or
-// come within the ink and clear rows of one placed before it. Sets each line's ink (its first
-// ink row, or TEMP_GRID_NO_NUMBER) and returns how many have one.
+// rhythm names, in order, each centred on its line unless its ink or its outline would leave the
+// plot's rows (the outline on the zero row is on the axis line) or its ink would come within the
+// ink and clear rows of one placed before it. Sets each line's ink (its first ink row, or
+// TEMP_GRID_NO_NUMBER) and returns how many have one.
 static inline int temp_grid_numbers(TempGridLine *lines, TempGridSet set, int top, int base,
                                     int ink_h) {
     if (set.n <= 0) { return 0; }
@@ -336,7 +338,7 @@ static inline int temp_grid_numbers(TempGridLine *lines, TempGridSet set, int to
         l->ink = TEMP_GRID_NO_NUMBER;
         if (((l->t - from) / set.step) % every != 0) { continue; }
         const int ink = l->y - (ink_h - 1) / 2;
-        if (ink < top || ink + ink_h > base) { continue; }
+        if (ink - TEMP_GRID_OUTLINE < top || ink + ink_h + TEMP_GRID_OUTLINE > base) { continue; }
         bool near = false;
         for (int j = 0; j < i && !near; ++j) {
             const int dy = lines[j].ink - ink;

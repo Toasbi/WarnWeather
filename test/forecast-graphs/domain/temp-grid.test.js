@@ -298,13 +298,21 @@ test("the numbers' margins: the rows a number needs with its line on a margin ro
   assert.deepEqual(grid.margins({ top: 0, bottom: 0 }, grid.INK_H), { top: 7, bottom: 9 });
   assert.deepEqual(grid.margins({ top: 0, bottom: 0 }, grid.INK_H_SMALL), { top: 6, bottom: 7 });
   // A line on either margin row: its number's ink and its outline inside the plot, the outline
-  // over the zero row (the axis line).
+  // over the zero row (the axis line). A row further out its ink still fits, but its outline
+  // would stand on the axis line or over the plot: it is left out.
   [grid.INK_H, grid.INK_H_SMALL].forEach((ink) => {
     const rows = grid.margins({ top: 0, bottom: 0 }, ink), base = 100;
     const set = { n: 2, step: 40, dy: base - rows.bottom - rows.top, lines: [
       { t: 0, y: base - rows.bottom, ink: null, dashed: true }, { t: 40, y: rows.top, ink: null, dashed: true }] };
     assert.equal(grid.numbers(set, 0, base, ink), 2);
     assert.deepEqual([set.lines[0].ink + ink - 1 + grid.OUTLINE, set.lines[1].ink - grid.OUTLINE], [base - 1, 0]);
+    set.lines[0].y = base - rows.bottom + 1;
+    assert.equal(grid.numbers(set, 0, base, ink), 1);
+    assert.equal(inks(set), '0:- 40:' + set.lines[1].ink, 'its outline on the axis line: left out');
+    set.lines[0].y = base - rows.bottom;
+    set.lines[1].y = rows.top - 1;
+    assert.equal(grid.numbers(set, 0, base, ink), 1);
+    assert.equal(set.lines[1].ink, null, 'its outline over the plot: left out');
   });
   assert.deepEqual(grid.margins({ top: MARGIN, bottom: 24 }, grid.INK_H), { top: 7, bottom: 24 }, 'anchored');
   assert.deepEqual(grid.margins(inset, 0), inset, 'Grid line values Off');
@@ -369,10 +377,13 @@ test("one number: where it prints none, the numbers' margins make room for one",
   assert.equal(inks(w.set), '25:47');
   assert.equal(w.set.lines[0].y, 62 - mn.bottom, 'on its margin row: the exact fit');
   assert.equal(62 - (w.fit.off + Math.trunc(250 * w.fit.d / w.fit.span)), mn.top, 'the curve up to the top margin row');
-  // In Gothic 18 its number prints on THE ONE LINE's fit: that fit stays.
+  // In Gothic 18 too: on THE ONE LINE's fit 25 stands a row past its margin row, its number's
+  // outline on the axis line; on the numbers' margins, the inset's 7 rows there, the exact fit puts
+  // 25 on its margin row, where it prints.
+  assert.equal(inks(numbered(62, m, 79, 84, true, 0, grid.INK_H_SMALL).set), '25:-');
   w = numbered(62, m, 79, 84, true, grid.INK_H_SMALL, grid.INK_H_SMALL);
-  assert.deepEqual(w.fit, numbered(62, m, 79, 84, true, 0, grid.INK_H_SMALL).fit);
-  assert.equal(inks(w.set), '25:51');
+  assert.equal(inks(w.set), '25:50');
+  assert.equal(w.set.lines[0].y, 62 - MARGIN, 'on its margin row: the exact fit');
   // 25 .. 28 °C: 25 shows on its margin row, its number too near the zero row: the numbers'
   // margins lift it, nothing widens.
   assert.equal(inks(numbered(62, m, 77, 82, true, 0, grid.INK_H).set), '25:-');
@@ -400,6 +411,23 @@ test("one number: where it prints none, the numbers' margins make room for one",
   w = numbered(22, m, 77, 82, true, grid.INK_H, grid.INK_H);
   assert.equal(inks(w.set), '25:7');
   assert.equal(w.fit.d, 22 - mn.top - mn.bottom);
+});
+
+test("one number: its outline stays off the zero row's axis line (the code review, 14 Dec)", () => {
+  // 24.9 .. 27 °C, which the phone sends as 77 .. 81 °F, with the rain bars anchoring the bottom
+  // edge of a plot of 64 rows, whose margin there is 8 rows (temp_axis_pad.h temp_axis_margin:
+  // 64 * 64 / 512). 25 stands on that margin row, 8 rows over the zero row, where its Gothic 24
+  // number's outline would stand on the axis line: it doesn't print there. On the numbers' margins
+  // 25 stands a row higher, and its number prints, its outline over the axis line.
+  const bars = { top: MARGIN, bottom: 8 };
+  let w = numbered(64, bars, 77, 81, true, 0, grid.INK_H);
+  assert.equal(inks(w.set), '25:-');
+  assert.equal(w.set.lines[0].y, 64 - bars.bottom);
+  w = numbered(64, bars, 77, 81, true, grid.INK_H, grid.INK_H);
+  assert.equal(inks(w.set), '25:49');
+  assert.equal(w.set.lines[0].ink + grid.INK_H - 1 + grid.OUTLINE, 64 - 1, 'the outline over the axis line');
+  assert.deepEqual([w.grid.low, w.grid.high], [25, 27]);
+  assert.deepEqual(w.fit, ownFit(grid.margins(bars, grid.INK_H), 64));
 });
 
 test('a flat band: one °F a byte through the curve, which lands between the lines either side', () => {

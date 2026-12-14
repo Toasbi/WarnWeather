@@ -395,3 +395,26 @@ test('one number is enough while the lines print them', () => {
   assert.deepEqual(curveRows(short), curveRows(drawRange(25, 28, { gridValues: 'off' }, 20)));
   assert.deepEqual(gridValues(drawRange(25, 28, {}, 22)), ['25'], '22 rows');
 });
+
+// The code review, 14 Dec: 24.9 .. 27 °C with the values Right, on a forecast graph 3 rows tall
+// (its plot 40 rows): 25 stood 8 rows over the zero row, its Gothic 24 number's ink ending on the
+// row over the zero row and its outline on the axis line. A number prints only where its outline
+// stays inside the plot too (temp-grid.js numbers), so the numbers' margins lift 25 by 2 rows: the
+// low, 24.9, on their bottom margin row, 25 a row over it.
+test("a number's outline stays inside the plot, off the zero row's axis line", () => {
+  [[24.9, 27], [24.95, 27], [26.2, 28.8], [12.4, 14.2], [-5.6, -0.6]].forEach(([lo, hi]) => {
+    for (let axisY = 20; axisY <= 140; axisY += 1) {
+      const svg = drawRange(lo, hi, { gridValues: 'right' }, axisY);
+      // A number's text stands on the row under its ink, the row its outline takes under it.
+      [...svg.matchAll(/<g class="grid-num"[^>]*><text x="[\d.]+" y="(\d+)"/g)].map((m) => Number(m[1]))
+        .forEach((y) => {
+          const at = lo + ' .. ' + hi + ' °C on ' + axisY + ' rows';
+          assert.ok(y < axisY, at + ': the outline over the axis line, not on it (' + y + ')');
+          assert.ok(y - TG.INK_H - TG.OUTLINE >= 0, at + ': the outline inside the plot\'s top (' + y + ')');
+        });
+    }
+  });
+  const svg = drawRange(24.9, 27, { gridValues: 'right' }, 40);
+  assert.deepEqual(gridValues(svg), ['25']);
+  assert.deepEqual(gridRows(svg), [[40 - 9 - 1, false]], 'a row over the numbers\' bottom margin row');
+});

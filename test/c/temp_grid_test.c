@@ -688,8 +688,9 @@ static void test_numbers_small(void) {
     expect_numbers("small.tight16", tight, 3, "0:45 40:- 80:-");
 }
 
-// Every plot's numbers in both sizes: each centred on its line, inside the plot's rows, at least
-// its ink and 6 clear rows from every other, and only on a line the rhythm names.
+// Every plot's numbers in both sizes: each centred on its line, its ink and its outline inside the
+// plot's rows (the outline off the zero row's axis line), at least its ink and 6 clear rows from
+// every other, and only on a line the rhythm names.
 static void test_numbers_sweep(void) {
     TempGridScale s;
     TempGridLine l[TEMP_GRID_MAX_LINES];
@@ -712,8 +713,8 @@ static void test_numbers_sweep(void) {
                         for (int i = 0; i < set.n; ++i) {
                             if (l[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
                             expect("sweep.centred", l[i].ink, l[i].y - (ink_h - 1) / 2);
-                            expect("sweep.top", l[i].ink >= top, 1);
-                            expect("sweep.base", l[i].ink + ink_h <= base, 1);
+                            expect("sweep.top", l[i].ink - TEMP_GRID_OUTLINE >= top, 1);
+                            expect("sweep.base", l[i].ink + ink_h + TEMP_GRID_OUTLINE <= base, 1);
                             expect("sweep.rhythm", ((l[i].t - from) / set.step) % every, 0);
                             for (int j = 0; j < i; ++j) {
                                 if (l[j].ink == TEMP_GRID_NO_NUMBER) { continue; }
@@ -750,8 +751,7 @@ static void test_number_margins(void) {
     expect("margins.off", m.top * 100 + m.bottom, 7 * 100 + 7);
     // A line on either margin row: its number's outline from the plot's top row, or down to the
     // row over its zero row (the axis line), as THE NUMBERS place it. A row further out its ink
-    // still fits, and THE NUMBERS, which read the ink alone, place it, the outline on the zero row
-    // or over the plot: the margins keep the outline in. A row further still, it is left out.
+    // still fits, but its outline would stand on the axis line or over the plot: it is left out.
     for (int small = 0; small <= 1; ++small) {
         const int ink_h = temp_grid_ink_h(small), base = 100;
         m = temp_grid_margins((TempMargin){ 0, 0 }, ink_h);
@@ -761,12 +761,15 @@ static void test_number_margins(void) {
         expect("margins.both_fit", temp_grid_numbers(l, set, 0, base, ink_h), 2);
         expect("margins.low_outline", l[0].ink + ink_h - 1 + TEMP_GRID_OUTLINE, base - 1);
         expect("margins.top_outline", l[1].ink - TEMP_GRID_OUTLINE, 0);
-        l[0].y = (int16_t) (base - m.bottom + TEMP_GRID_OUTLINE);
-        l[1].y = (int16_t) (m.top - TEMP_GRID_OUTLINE);
-        expect("margins.ink_only", temp_grid_numbers(l, set, 0, base, ink_h), 2);
-        l[0].y = (int16_t) (l[0].y + 1);
-        l[1].y = (int16_t) (l[1].y - 1);
-        expect("margins.past", temp_grid_numbers(l, set, 0, base, ink_h), 0);
+        l[0].y = (int16_t) (base - m.bottom + 1);
+        expect("margins.on_axis", temp_grid_numbers(l, set, 0, base, ink_h), 1);
+        expect_numbers("margins.on_axis", l, 1, "0:-");
+        expect("margins.on_axis.ink", l[0].y - (ink_h - 1) / 2 + ink_h, base);   // its ink fits
+        l[0].y = (int16_t) (base - m.bottom);
+        l[1].y = (int16_t) (m.top - 1);
+        expect("margins.over_top", temp_grid_numbers(l, set, 0, base, ink_h), 1);
+        expect("margins.over_top.ink", l[1].y - (ink_h - 1) / 2, 0);              // its ink fits
+        expect("margins.over_top.left_out", l[1].ink, TEMP_GRID_NO_NUMBER);
     }
 }
 
@@ -821,12 +824,16 @@ static void test_one_number(void) {
     // The curve keeps its shape on the straight line through 25 and 29 °C: its highest byte on
     // the top margin row.
     expect("noline.curve_top", 62 - (fit.off + 250 * fit.d / fit.span), mn.top);
-    // In Gothic 18 (a 5-day graph's numbers) 25's number fits on THE ONE LINE's fit: it stays.
-    numbered(62, m, 79, 84, true, 0, TEMP_GRID_INK_H_SMALL, &g0, &fit0, l, &n);
+    // In Gothic 18 (a 5-day graph's numbers) too: on THE ONE LINE's fit 25 stands a row past its
+    // margin row, where its number's outline would stand on the axis line. The numbers' margins are
+    // the inset's 7 rows there, and their exact fit puts 25 on its margin row, where it prints.
+    expect("noline.small.lines", numbered(62, m, 79, 84, true, 0, TEMP_GRID_INK_H_SMALL, &g0, &fit0,
+                                          l, &n), 0);
+    expect_numbers("noline.small.lines", l, n, "25:-");
     expect("noline.small", numbered(62, m, 79, 84, true, TEMP_GRID_INK_H_SMALL,
                                     TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 1);
-    expect("noline.small.fit", same_fit(fit, fit0, &g, &g0), 1);
-    expect_numbers("noline.small", l, n, "25:51");
+    expect_numbers("noline.small", l, n, "25:50");
+    expect("noline.small.margin_row", l[0].y, 62 - MARGIN);
     // 25 .. 28 °C (77 .. 82 °F): 25 shows on its margin row, 55, so nothing widens, but its
     // Gothic 24 number would reach the zero row. The numbers' margins lift it two rows without
     // widening, and it prints; in Gothic 18 it prints on the curve's own fit.
@@ -841,6 +848,23 @@ static void test_one_number(void) {
                                       TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 1);
     expect("low_line.small.fit", g.ends == 0 && own_fit(fit, m, 62), 1);
     expect_numbers("low_line.small", l, n, "25:50");
+    // The code review's case (14 Dec): 24.9 .. 27 °C, which the phone sends as 77 .. 81 °F, with
+    // the rain bars anchoring the bottom edge of a plot of 64 rows, whose margin there is 8 rows
+    // (temp_axis_margin). 25 stands on that margin row, 8 rows over the zero row, where its Gothic 24
+    // number's ink would end on the row over the zero row and its outline would stand on the axis
+    // line: it doesn't print there. On the numbers' margins 25 stands a row higher, and its number
+    // prints, its outline over the axis line.
+    const TempMargin bars = temp_axis_margins(MARGIN, 64, TEMP_AXIS_ANCHOR_BOTTOM);
+    expect("axis.margin", bars.bottom, 8);
+    expect("axis.lines", numbered(64, bars, 77, 81, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n), 0);
+    expect_numbers("axis.lines", l, n, "25:-");
+    expect("axis.lines.row", l[0].y, 64 - bars.bottom);
+    expect("axis", numbered(64, bars, 77, 81, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
+                            &n), 1);
+    expect_numbers("axis", l, n, "25:49");
+    expect("axis.outline", l[0].ink + TEMP_GRID_INK_H - 1 + TEMP_GRID_OUTLINE, 64 - 1);
+    expect("axis.range", g.low * 100 + g.high, 25 * 100 + 27);
+    expect("axis.fit", own_fit(fit, temp_grid_margins(bars, TEMP_GRID_INK_H), 64), 1);
     // A dashed line past the low shows, its number too near the zero row (0 °C under 1 .. 4 °C on
     // 38 rows): the low widens to it, so it takes its margin row: the numbers' 9 rows in Gothic
     // 24, the inset's 7 in Gothic 18, whose margins those are already.
