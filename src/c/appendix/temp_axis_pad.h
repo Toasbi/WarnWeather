@@ -36,15 +36,16 @@
 // curve keeps the same 7 px under the band's 2 px gap as over the bottom edge (owner,
 // 2026-10-02: "it needs to be more, minimum how it is at the bottom.. it's too cramped
 // otherwise"; until then the top dropped its inset under a band). The bars' scale and the
-// metric lines' mapping (inset 0) do not change. On emery, while a graph's grid lines print
-// their numbers (temp_grid.h THE TWO NUMBERS; the owner, 11 Dec: "could this be fixed by adding
-// more padding to the bottom, basically how close the temp line gets to the bottom axis? i think
-// there is already something like that set that ensures the temp line doesnt touch the axis"),
-// each margin is at least the rows a number needs with its line on the margin row, its ink and
-// its 1 px outline inside the plot (temp_grid_margins: 7 over it and 9 under it in Gothic 24, 6
-// and 7 in Gothic 18), so the outline stays off the bottom axis line, Gothic 24's bottom margin
-// grows from the 7 px inset to 9, and an anchored edge keeps its larger one; temp_grid_fit hands
-// this file's fit those margins, and a graph without the numbers keeps these.
+// metric lines' mapping (inset 0) do not change. On emery, where a graph's grid lines print
+// their numbers but none prints on the curve's own fit (temp_grid.h THE ONE NUMBER; the owner,
+// 11 Dec: "could this be fixed by adding more padding to the bottom, basically how close the temp
+// line gets to the bottom axis? i think there is already something like that set that ensures the
+// temp line doesnt touch the axis"), each margin is at least the rows a number needs with its line
+// on the margin row, its ink and its 1 px outline inside the plot (temp_grid_margins: 7 over it
+// and 9 under it in Gothic 24, 6 and 7 in Gothic 18), so the outline stays off the bottom axis
+// line, Gothic 24's bottom margin grows from the 7 px inset to 9, and an anchored edge keeps its
+// larger one; temp_grid_fit hands this file's fit those margins there, and every other graph
+// keeps these.
 //
 // THE SCALE (owner, 2026-10-04: "always fit all lines"). The lines sharing the curve's inset
 // (feels-like and dew point: every series whose phone-sent inset_y is not 0) share its scale
@@ -180,8 +181,9 @@ static inline TempMargin temp_axis_margins(int inset, int plot_h, int anchors) {
 //   - On axis, the lo label is left out where its ink would touch the hi label's
 //     (temp_labels_lo_shown): the hi label keeps its place on row 7.
 //   - On graph, no number shows on a plot too short for its ink (temp_labels_area_fits).
-//   - The grid lines and their numbers show what fits (temp_grid.h THE TWO NUMBERS), the night
-//     shading keeps its stride (hatch.h), the hour labels and weekdays their rows.
+//   - The grid lines and their numbers show what fits (temp_grid.h THE ONE NUMBER, whose margins
+//     leave the curve these rows too), the night shading keeps its stride (hatch.h), the hour
+//     labels and weekdays their rows.
 // No graph of 3 rows (60 px) or more meets the first or the third: its shortest plot, four
 // stripes, leaves the curve 9 rows and a number 21. The second only where the two labels touch.
 #define TEMP_AXIS_CURVE_MIN 6

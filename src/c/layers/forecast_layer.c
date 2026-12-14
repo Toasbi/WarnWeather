@@ -673,11 +673,11 @@ static __attribute__((noinline)) int draw_axis_numbers(GContext *ctx, const Fore
 
 // emery: the grid lines of the graph on screen (temp_grid.h), into lines[]: on the curve's
 // scale (the fit fit_temp_axis left in ds, and the band it took, ds->grid: THE SCALE), over the
-// range ds->grid names (the low and the high the labels print, s_label_vals, as THE TWO LINES
-// widened them), in the plot's content rows from `top` (under a top stripe band) to its zero
-// row `zero_y`, their numbers placed unless Grid line values is Off, by the ink of the size they
-// print in (THE SIZES: Gothic 18 on a 5-day graph). How many: none without a record that turns
-// them on, or without a scale (fit_temp_axis left ds->grid.ok 0).
+// range ds->grid names (the low and the high the labels print, s_label_vals, as THE ONE LINE or
+// THE ONE NUMBER widened them), in the plot's content rows from `top` (under a top stripe band)
+// to its zero row `zero_y`, their numbers placed unless Grid line values is Off, by the ink of
+// the size they print in (THE SIZES: Gothic 18 on a 5-day graph). How many: none without a
+// record that turns them on, or without a scale (fit_temp_axis left ds->grid.ok 0).
 // noinline: fit_temp_axis' reason.
 static __attribute__((noinline)) int grid_build(const ForecastDataset *ds, TempGridLine *lines,
                                                  int top, int zero_y) {
@@ -778,13 +778,14 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
         }
     }
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: with grid lines on, the fit THE TWO LINES widen (temp_grid.h temp_grid_fit), on the
-    // grid lines' band (THE SCALE): the air's bytes over every hour sent, read before they turn
-    // into rows below, are TEMP_MIN and TEMP_MAX, or, with the high and low naming the scale,
-    // bytes 0 and 250 are. While the lines print numbers, THE TWO NUMBERS: on margins with room
-    // for a number's ink and outline, two numbers where the plot has room for them, counted by
-    // the ink of the size they print in (THE SIZES), in the paint scratch's lines, which
-    // grid_build fills again after. The fit and the lines' band and range stay in ds for
+    // emery: with grid lines on, the fit THE ONE LINE gives (temp_grid.h temp_grid_fit): the
+    // curve's own where a line shows, else widened at one end to one line; on the grid lines'
+    // band (THE SCALE): the air's bytes over every hour sent, read before they turn into rows
+    // below, are TEMP_MIN and TEMP_MAX, or, with the high and low naming the scale, bytes 0 and
+    // 250 are. While the lines print numbers and that fit prints none, THE ONE NUMBER: on
+    // margins with room for a number's ink and outline, one number where the plot has room for
+    // it, counted by the ink of the size they print in (THE SIZES), in the paint scratch's lines,
+    // which grid_build fills again after. The fit and the lines' band and range stay in ds for
     // grid_build. No grid lines over a days graph's empty frame (no series yet). A plot shorter
     // than both margins and the curve's rows gives up margin rows (temp_axis_pad.h SHORT GRAPHS).
     const TempMargin margins = temp_axis_margins_short(temp_axis_margins(first->line.inset_y,
