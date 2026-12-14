@@ -9,10 +9,10 @@
 //   L <celsius> <top> <base> <off> <d> <span> <g_lo> <g_hi> <t_min_f> <t_max_f> <low> <high>
 //     = <valid> [<lines>]
 //   W <celsius> <base> <m_bottom> <m_top> <r_lo> <r_hi> <g_lo> <g_hi> <t_min_f> <t_max_f> <low>
-//     <high> <ink_h> = <ok> <ends> <low> <high> <g_lo> <g_hi> <t_min_f> <t_max_f> <off> <d>
-//     <span> [<lines>]
-//                     temp_grid_fit on a plot 0 .. base (THE TWO LINES, or with the numbers' ink
-//                     ink_h THE TWO NUMBERS: each case without numbers, then in Gothic 24 and
+//     <high> <ink_h> = <ok> <low> <high> <g_lo> <g_hi> <t_min_f> <t_max_f> <off> <d> <span>
+//     [<lines>]
+//                     temp_grid_fit on a plot 0 .. base (THE ONE LINE, or with the numbers' ink
+//                     ink_h THE ONE NUMBER: each case without numbers, then in Gothic 24 and
 //                     Gothic 18), and the lines on its fit
 //     where <lines> is <step> <dy>, then in each size (Gothic 24, then Gothic 18: THE SIZES)
 //     <every> <placed>, then each line as <t>:<y>:<-|.>:<ink|->:<ink|-> (- dashed, . dotted;
@@ -63,9 +63,9 @@ static void dump_fit(int celsius, int base, int mb, int mt, int r_lo, int r_hi, 
     const TempAxisFit f = temp_grid_fit((TempAxisRange){ r_lo, r_hi }, (TempMargin){ mt, mb },
                                         base, 250, g_lo, g_hi, t_min, t_max, low, high, celsius,
                                         ink_h, ink_h ? scratch : NULL, &g);
-    printf("W %d %d %d %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d %d",
+    printf("W %d %d %d %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d",
            celsius, base, mb, mt, r_lo, r_hi, g_lo, g_hi, t_min, t_max, low, high, ink_h, g.ok,
-           g.ends, g.low, g.high, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f, f.off, f.d, f.span);
+           g.low, g.high, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f, f.off, f.d, f.span);
     ++s_w;
     TempGridScale s;
     if (g.ok && temp_grid_scale(base, f.off, f.d, f.span, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f,
@@ -101,14 +101,14 @@ static void dump_plot(int celsius, int top, int base, int mb, int mt, int r_lo, 
 }
 
 int main(void) {
-    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
            TEMP_GRID_STEP_C, TEMP_GRID_STEP_F, TEMP_GRID_DASHED_C, TEMP_GRID_DASHED_F,
            TEMP_GRID_MIN_GAP, TEMP_GRID_ROW_TOP, TEMP_GRID_ROW_BASE, TEMP_GRID_DOT_EVERY,
            TEMP_GRID_DASH_ON, TEMP_GRID_DASH_OFF, TEMP_GRID_INK_H, TEMP_GRID_INK_TOP,
            TEMP_GRID_INK_H_SMALL, TEMP_GRID_INK_TOP_SMALL, TEMP_GRID_SMALL_DAYS, TEMP_GRID_NUM_GAP,
            TEMP_GRID_OUTLINE, TEMP_GRID_EVERY_MAX, TEMP_GRID_EDGE, TEMP_GRID_GIVE_SIDE,
            TEMP_GRID_GIVE_OVER, TEMP_GRID_MAX_LINES, TEMP_GRID_F_MIN, TEMP_GRID_F_MAX,
-           TEMP_GRID_T_LIMIT);
+           TEMP_GRID_T_LIMIT, TEMP_AXIS_CURVE_MIN);
     static const int spans[] = { 0, 1, 3, 8, 15, 30, 55, 90 };
     for (int celsius = 0; celsius <= 1; ++celsius) {
         for (int top = 0; top <= 9; top += 9) {
@@ -128,7 +128,7 @@ int main(void) {
                         dump_plot(celsius, top, base, anchored > 7 ? anchored : 7, 7, 31, 250,
                                   60, 233, t_min, t_max, lo + 3, hi - 2);
                         if (top == 0) {
-                            // The same two through THE TWO LINES.
+                            // The same two through THE ONE LINE.
                             dump_widen(celsius, base, 7, 7, 0, 250, 0, 250, t_min, t_max, lo, hi);
                             dump_widen(celsius, base, anchored > 7 ? anchored : 7, 7, 31, 250, 60,
                                        233, t_min, t_max, lo + 3, hi - 2);
@@ -140,7 +140,7 @@ int main(void) {
     }
     // 0 °C and 0 °F just past the low or the high: 33 .. 41 °F (0.6 .. 5 °C, the owner's 5-day
     // graph), 33 .. 50, -4 .. 31 and 31 .. 31 °F in °C; 2 .. 31 and -5 .. -1 °F in °F; on short
-    // and tall plots, plain and through THE TWO LINES. And the narrow ranges THE TWO LINES widen:
+    // and tall plots, plain and through THE ONE LINE. And the narrow ranges THE ONE LINE widens:
     // 12.4 .. 14.2 °C (54 .. 58 °F), 53 .. 57 °F, and a flat 10.0 °C (50 °F on the phone's flat
     // byte, 125) and 12.2 °C (54 °F), on the same plots.
     static const int past[][3] = { { 1, 33, 41 }, { 1, 33, 50 }, { 1, -4, 31 }, { 1, 31, 31 },
@@ -223,13 +223,18 @@ int main(void) {
     }
     dump_widen(0, 100, 7, 7, 0, 250, 0, 250, -151, 40, -151, 40);
     dump_widen(1, 100, 7, 7, 0, 250, 0, 250, 40, 201, 4, 94);
-    // The owner's cases (THE TWO NUMBERS): Oslo, 11 Dec, a 24 h graph in °F whose high and low,
-    // 31 and 22, name the band, on a plot of 62 rows; the same day in °C (-1 .. -6); a 5-day
-    // graph's 37 .. 48 °F (3 .. 9 °C); each on that plot, a tall one, a short one and the short
-    // plots under Daily summary (20 rows and up), with the margins the inset gives and with the
-    // bottom edge anchored.
-    static const int owners[][3] = { { 0, 22, 31 }, { 1, 22, 31 }, { 0, 37, 48 }, { 1, 37, 48 } };
-    static const int heights[] = { 20, 24, 28, 33, 40, 48, 62, 81, 111, 140 };
+    // The owner's cases: Oslo, 11 Dec, a 24 h graph in °F whose high and low, 31 and 22, name the
+    // band, on a plot of 62 rows; the same day in °C (-1 .. -6); a 5-day graph's 37 .. 48 °F
+    // (3 .. 9 °C); Miami, 14 Dec, a 24 h graph in °C whose high and low are 27 and 24 (75 .. 81
+    // and 76 .. 80 °F: 25 the one line between them, THE ONE LINE); 26 .. 29 °C (79 .. 84 °F: no
+    // line between); 25 .. 28 °C (77 .. 82 °F: the one line on the curve's low, whose Gothic 24
+    // number takes THE ONE NUMBER's margins). Each on emery's 24 h plot (62 rows), a tall one, a
+    // short one and the short plots under Daily summary (20 rows and up: the numbers' margins
+    // leave the curve TEMP_AXIS_CURVE_MIN rows from 22), with the margins the inset gives and with
+    // the bottom edge anchored.
+    static const int owners[][3] = { { 0, 22, 31 }, { 1, 22, 31 }, { 0, 37, 48 }, { 1, 37, 48 },
+                                     { 1, 75, 81 }, { 1, 76, 80 }, { 1, 79, 84 }, { 1, 77, 82 } };
+    static const int heights[] = { 20, 21, 22, 24, 28, 33, 40, 48, 62, 81, 111, 140 };
     for (unsigned k = 0; k < sizeof(owners) / sizeof(owners[0]); ++k) {
         const int c = owners[k][0], t_min = owners[k][1], t_max = owners[k][2];
         const int lo = c ? f_to_c(t_min) : t_min, hi = c ? f_to_c(t_max) : t_max;

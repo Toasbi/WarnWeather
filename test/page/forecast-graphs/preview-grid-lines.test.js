@@ -269,11 +269,12 @@ test('the grid lines stand over the fill and under the rain bars and the curve',
 });
 
 test('a dashed line past the low or the high shows where the plot holds it', () => {
-  // 0.6 .. 5 °C, the owner's 5-day graph: 5 shows, and 0 °C, past the low, with it.
-  const svg = drawRange(0.6, 5, {});
-  const rows = gridRows(svg);
-  assert.equal(rows.length, 2, 'the 0 and the 5 line');
-  assert.deepEqual(rows.map((r) => r[1]), [false, true], '5 dotted over the dashed 0');
+  // 0.3 .. 9 °C: 5 shows, and 0 °C, past the low, with it; -9 .. -0.3 °C: 0 °C past the high.
+  assert.deepEqual(gridRows(drawRange(0.3, 9, {})).map((r) => r[1]), [false, true], '5 dotted over the dashed 0');
+  assert.deepEqual(gridRows(drawRange(-9, -0.3, {})).map((r) => r[1]), [true, false], 'the dashed 0 over -5');
+  // 0.6 .. 5 °C, the owner's 5-day graph (7 Dec): 5 shows on the top margin row, so nothing
+  // widens, and 0 °C, under the plot's rows, has no line.
+  assert.deepEqual(gridRows(drawRange(0.6, 5, {})), [[7, false]]);
 });
 
 test('every line\'s pattern inks the columns the watch inks: the mirror\'s runs, anchored to the plot\'s left edge', () => {
@@ -331,44 +332,88 @@ test('5 days: the lines\' numbers in Gothic 18 whatever Larger graph fonts says,
     .forEach((y) => assert.ok(threeRows.indexOf(y - 8) !== -1, '3 days: a line 8 rows over the baseline ' + y));
 });
 
-test('two lines at least: a narrow curve\'s scale widens to the lines past its low and its high', () => {
-  [[12.4, 14.2, 'c'], [53, 57, 'f']].forEach(([lo, hi, units]) => {
+// The owner, 14 Dec, on a 24 h graph whose 24 .. 27 °C curve lay at the bottom of a scale widened
+// to 30: "is there a rule that always has to show 2 grid lines? It looks kind of bad when there's
+// so much space above it. It should be okay that there's only one, but it's in the better
+// centered or spaced" (temp-grid.js fit, THE ONE LINE, the watch's temp_grid_fit).
+test('one line is enough: where the curve\'s own range shows one, the curve keeps the fit it has without them', () => {
+  const own = curveRows(drawRange(24, 27, { gridLines: false }, 62));
+  [{}, { gridValues: 'off' }, { forecastAxisNumbers: 'axis', gridValues: 'right' }].forEach((over) => {
+    const svg = drawRange(24, 27, over, 62);
+    assert.deepEqual(gridRows(svg), [[39, false]], 'Miami, a plot of 62 rows: 25 ' + JSON.stringify(over));
+    assert.deepEqual(curveRows(svg), own, 'the curve as with Grid lines off ' + JSON.stringify(over));
+  });
+  assert.deepEqual(gridValues(drawRange(24, 27, {}, 62)), ['25']);
+});
+
+test('one line: a curve with no line in its range widens at the nearer end, to one', () => {
+  [[12.4, 14.2, 'c', 'over'], [53, 57, 'f', 'under']].forEach(([lo, hi, units, where]) => {
     const svg = drawRange(lo, hi, { temperatureUnits: units });
     const rows = gridRows(svg);
-    assert.equal(rows.length, 2, units + ': two lines');
+    assert.equal(rows.length, 1, units + ': one line');
     const [top, bottom] = curveRows(svg);
-    assert.ok(rows[0][0] < top && bottom < rows[1][0], units + ': the curve between them, on the widened scale');
-    const off = drawRange(lo, hi, { temperatureUnits: units, gridLines: false });
-    const [t0, b0] = curveRows(off);
+    assert.ok(where === 'over' ? rows[0][0] < top : bottom < rows[0][0], units + ': the line ' + where + ' the curve');
+    const [t0, b0] = curveRows(drawRange(lo, hi, { temperatureUnits: units, gridLines: false }));
     assert.ok(bottom - top < b0 - t0, units + ': the curve a little flatter than without grid lines');
   });
-  // A flat curve, 10.0 °C: 5, 10 and 15, the curve on 10.
-  const flat = drawRange(10, 10, {});
-  assert.equal(gridRows(flat).length, 3);
+  assert.deepEqual(gridValues(drawRange(26.2, 28.8, {}, 62)), ['25'], '26 .. 29 °C: 25 and 30 as near, the lower');
+  // A flat curve, 10.0 °C: both ends, 5, 10 and 15, the curve on 10.
+  assert.equal(gridRows(drawRange(10, 10, {})).length, 3);
 });
 
 // The owner, 11 Dec, on Oslo's graph (°F, the high 31 and the low 22, High and low On axis, the
 // values Right): "only one grid value at 30 degree is showing.. but i think there should be the 25
-// degree one visible as well". While the lines print numbers, two print, the step kept
-// (temp-grid.js fit, THE TWO NUMBERS, the watch's temp_grid_fit).
-test('two numbers, not just two lines, while the lines print them', () => {
+// degree one visible as well"; on 14 Dec one is enough. While the lines print numbers, one
+// prints, on the curve's own fit where it does (temp-grid.js fit, THE ONE NUMBER).
+test('one number is enough while the lines print them', () => {
   const oslo = { temperatureUnits: 'f', forecastAxisNumbers: 'axis', gridValues: 'right' };
-  assert.deepEqual(gridValues(drawRange(22, 31, oslo, 62)), ['20', '30'], 'Oslo, a plot of 62 rows');
-  assert.deepEqual(gridValues(drawRange(-5.6, -0.6, { forecastAxisNumbers: 'axis', gridValues: 'right' }, 62)),
-    ['0', '-5'], 'the same day in °C');
-  assert.deepEqual(gridValues(drawRange(10, 26, {}, 46)), ['0', '20'], 'every other line\'s number: the low to 0');
-  assert.deepEqual(gridValues(drawRange(23, 38, { temperatureUnits: 'f' }, 46)), ['40', '20'], 'both ends');
-  // The 20 line on its margin row: its number's ink and outline (9 rows from the line down) clear of
-  // the zero row's axis line.
-  const rows = gridRows(drawRange(22, 31, oslo, 62)).map((r) => r[0]);
-  assert.equal(rows[rows.length - 1], 62 - 9);
-  // Too short for two (33 rows): the scale the lines take without numbers, exactly.
-  const short = drawRange(22, 31, { temperatureUnits: 'f' }, 33);
+  const svg = drawRange(22, 31, oslo, 62);
+  assert.deepEqual(gridValues(svg), ['30'], 'Oslo, a plot of 62 rows');
+  assert.deepEqual(curveRows(svg), curveRows(drawRange(22, 31, Object.assign({}, oslo, { gridLines: false }), 62)),
+    'the curve as with Grid lines off');
+  assert.deepEqual(gridValues(drawRange(-5.6, -0.6, { forecastAxisNumbers: 'axis', gridValues: 'right' }, 62)), ['-5'],
+    'the same day in °C');
+  assert.deepEqual(gridValues(drawRange(10, 26, {}, 46)), ['20'], 'every other line\'s number: 20');
+  assert.deepEqual(gridValues(drawRange(23, 38, { temperatureUnits: 'f' }, 46)), ['30']);
+  assert.deepEqual(gridValues(drawRange(22, 31, { temperatureUnits: 'f' }, 33)), ['30'], 'the shortest graph');
+  // No number on the curve's own fit (25 .. 28 °C: 25 on its margin row, its number too near the
+  // zero row; 26 .. 29 °C: no line): the numbers' margins, 25 on their row, its number's ink and
+  // outline (9 rows from the line down) clear of the zero row's axis line. The lines alone (Grid
+  // line values Off) keep the curve's own margin, 7 rows.
+  [[25, 28], [26.2, 28.8]].forEach(([lo, hi]) => {
+    const range = lo + ' .. ' + hi + ' °C';
+    const numbered = drawRange(lo, hi, {}, 62);
+    assert.deepEqual(gridValues(numbered), ['25'], range);
+    assert.deepEqual(gridRows(numbered), [[62 - 9, false]], range);
+    assert.deepEqual(gridRows(drawRange(lo, hi, { gridValues: 'off' }, 62)), [[62 - 7, false]], range + ', values Off');
+  });
+  // SHORT GRAPHS: on 20 rows the numbers' margins would leave the curve 4 rows: no number, the
+  // fit the lines alone take; 22 rows leave it 6.
+  const short = drawRange(25, 28, {}, 20);
   assert.deepEqual(gridValues(short), []);
-  assert.deepEqual(gridRows(short), gridRows(drawRange(22, 31, { temperatureUnits: 'f', gridValues: 'off' }, 33)));
-  assert.deepEqual(curveRows(short), curveRows(drawRange(22, 31, { temperatureUnits: 'f', gridValues: 'off' }, 33)));
-  // The lines alone (Grid line values Off) keep THE TWO LINES: 20's row where the curve's own
-  // margin puts it, 2 rows lower than with the numbers.
-  const alone = gridRows(drawRange(22, 31, { temperatureUnits: 'f', gridValues: 'off' }, 62)).map((r) => r[0]);
-  assert.equal(alone[alone.length - 1], 62 - 7);
+  assert.deepEqual(curveRows(short), curveRows(drawRange(25, 28, { gridValues: 'off' }, 20)));
+  assert.deepEqual(gridValues(drawRange(25, 28, {}, 22)), ['25'], '22 rows');
+});
+
+// The code review, 14 Dec: 24.9 .. 27 °C with the values Right, on a forecast graph 3 rows tall
+// (its plot 40 rows): 25 stood 8 rows over the zero row, its Gothic 24 number's ink ending on the
+// row over the zero row and its outline on the axis line. A number prints only where its outline
+// stays inside the plot too (temp-grid.js numbers), so the numbers' margins lift 25 by 2 rows: the
+// low, 24.9, on their bottom margin row, 25 a row over it.
+test("a number's outline stays inside the plot, off the zero row's axis line", () => {
+  [[24.9, 27], [24.95, 27], [26.2, 28.8], [12.4, 14.2], [-5.6, -0.6]].forEach(([lo, hi]) => {
+    for (let axisY = 20; axisY <= 140; axisY += 1) {
+      const svg = drawRange(lo, hi, { gridValues: 'right' }, axisY);
+      // A number's text stands on the row under its ink, the row its outline takes under it.
+      [...svg.matchAll(/<g class="grid-num"[^>]*><text x="[\d.]+" y="(\d+)"/g)].map((m) => Number(m[1]))
+        .forEach((y) => {
+          const at = lo + ' .. ' + hi + ' °C on ' + axisY + ' rows';
+          assert.ok(y < axisY, at + ': the outline over the axis line, not on it (' + y + ')');
+          assert.ok(y - TG.INK_H - TG.OUTLINE >= 0, at + ': the outline inside the plot\'s top (' + y + ')');
+        });
+    }
+  });
+  const svg = drawRange(24.9, 27, { gridValues: 'right' }, 40);
+  assert.deepEqual(gridValues(svg), ['25']);
+  assert.deepEqual(gridRows(svg), [[40 - 9 - 1, false]], 'a row over the numbers\' bottom margin row');
 });

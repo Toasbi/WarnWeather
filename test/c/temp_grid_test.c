@@ -1,7 +1,7 @@
 // Host tests for src/c/appendix/temp_grid.h (emery's grid lines, header-only, SDK-free): the
 // scale through the curve's fit, the lines in °C and °F (their steps, the dashed ones, the rows
-// they show on, the doubling at every height, the numbers' order), THE TWO LINES' and THE TWO
-// NUMBERS' widening (the owner's Oslo graph among them), the numbers' rhythm and
+// they show on, the doubling at every height, the numbers' order), THE ONE LINE's and THE ONE
+// NUMBER's widening (the owner's Miami and Oslo graphs among them), the numbers' rhythm and
 // placement in both sizes (Gothic 24, and Gothic 18 on a 5-day graph), their sides and their
 // giving way to the high and low, and the runs a dotted and a dashed line draw. forecast_layer.c
 // draws them; the settings page's mirror (src/pkjs/forecast-graphs/domain/temp-grid.js) is held
@@ -259,8 +259,8 @@ static void test_past_the_range(void) {
 
 // The pipeline a graph with grid lines takes (forecast_layer.c fit_temp_axis, grid_build): the
 // air alone on bytes 0 .. 250 = t_min_f .. t_max_f on a plot 0 .. base, its margins `m`, the
-// labels the band's ends (f_to_c in °C), the fit THE TWO LINES widen, or with the numbers' ink
-// `fit_ink` THE TWO NUMBERS, and the lines on it, their numbers placed by the ink `ink_h` (none
+// labels the band's ends (f_to_c in °C), the fit THE ONE LINE gives, or with the numbers' ink
+// `fit_ink` THE ONE NUMBER, and the lines on it, their numbers placed by the ink `ink_h` (none
 // with 0). Sets *g, *fit and *n (the lines' count, into l); returns how many have a number.
 static int numbered(int base, TempMargin m, int t_min_f, int t_max_f, bool celsius, int fit_ink,
                     int ink_h, TempGridFit *g, TempAxisFit *fit, TempGridLine *l, int *n) {
@@ -281,7 +281,7 @@ static int numbered(int base, TempMargin m, int t_min_f, int t_max_f, bool celsi
     return ink_h ? temp_grid_numbers(l, set, 0, base, ink_h) : 0;
 }
 
-// THE TWO LINES' pipeline: the margins the inset, no numbers. Sets *g; returns the lines' count
+// THE ONE LINE's pipeline: the margins the inset, no numbers. Sets *g; returns the lines' count
 // into l.
 static int widened(int base, int t_min_f, int t_max_f, bool celsius, TempGridFit *g,
                    TempAxisFit *fit, TempGridLine *l) {
@@ -291,75 +291,117 @@ static int widened(int base, int t_min_f, int t_max_f, bool celsius, TempGridFit
     return n;
 }
 
+// Whether the lines' range is the one the labels name, s_lo .. s_hi (numbered's last): nothing
+// widened. A widened end lies past its label.
+static bool unwidened(const TempGridFit *g) {
+    return g->low == s_lo && g->high == s_hi;
+}
+
+// Whether two fits are the same.
+static bool fit_eq(TempAxisFit a, TempAxisFit b) {
+    return a.off == b.off && a.d == b.d && a.span == b.span;
+}
+
 // Whether two fits and the lines' bands and ranges on them are the same.
 static bool same_fit(TempAxisFit a, TempAxisFit b, const TempGridFit *ga, const TempGridFit *gb) {
-    return a.off == b.off && a.d == b.d && a.span == b.span && ga->ok == gb->ok
-           && ga->ends == gb->ends && ga->low == gb->low && ga->high == gb->high
+    return fit_eq(a, b) && ga->ok == gb->ok && ga->low == gb->low && ga->high == gb->high
            && ga->g_lo == gb->g_lo && ga->g_hi == gb->g_hi && ga->t_min_f == gb->t_min_f
            && ga->t_max_f == gb->t_max_f;
 }
 
-// THE TWO LINES: the range widens to the nearest line past the low or the high where the first
-// step shows under two; the fit widens with it, so those lines take the margin rows.
-static void test_two_lines(void) {
+// Whether `fit` is the curve's own fit on the margins m of a plot `base` rows tall: the one
+// the graph takes with Grid lines off (temp_axis_pad.h temp_axis_fit_range, the air on bytes
+// 0 .. 250).
+static bool own_fit(TempAxisFit fit, TempMargin m, int base) {
+    return fit_eq(fit, temp_axis_fit_range((TempAxisRange){ 0, 250 }, m, base, 250));
+}
+
+// The screen row byte `byte` of the curve stands on, on the fit in a plot whose zero row is
+// `base` (temp_axis_pad.h temp_axis_rows, without its hold to the plot's rows).
+static int curve_row(TempAxisFit fit, int base, int byte) {
+    return base - (fit.off + byte * fit.d / fit.span);
+}
+
+// THE ONE LINE (the owner, 14 Dec): where the curve's own fit shows a line, nothing widens and
+// the curve keeps that fit exactly, as with Grid lines off; where it shows none, the range
+// widens to the one nearest line past the low or the high, the nearer (the lower on a tie),
+// never both, and the fit widens with it, so that line takes its margin row.
+static void test_one_line(void) {
     TempGridLine l[TEMP_GRID_MAX_LINES];
     TempGridFit g;
     TempAxisFit fit;
+    const TempMargin m = { MARGIN, MARGIN };
     int n;
-    // 12.4 .. 14.2 °C (54 .. 58 °F; the labels 12 and 14): no line between them, so both ends,
-    // to 10 and 15, on a tall plot and a short one.
+    // Miami, 14 Dec: a 24 h graph in °C whose high and low, 27 and 24 (81 and 75 °F), name the
+    // band, on emery's 24-hour plot (62 rows, screen rows 142 .. 204). 25 shows on the curve's
+    // own fit: nothing widens.
+    n = widened(62, 75, 81, true, &g, &fit, l);
+    expect("miami.unwidened", unwidened(&g), 1);
+    expect("miami.fit", own_fit(fit, m, 62), 1);
+    expect_said("miami", l, n, "25");
+    expect("miami.row", l[0].y, 39);
+    // No line on the curve's own fit: 26 .. 29 °C (79 .. 84 °F) holds no multiple of 5; 25 lies 1
+    // under the low and 30 1 over the high, so the lower alone, 25, on the row past its margin row
+    // (the fit's offset rounds the negative byte's rows towards 0). The curve keeps its shape on
+    // a scale a degree taller, between the margin rows.
+    n = widened(62, 79, 84, true, &g, &fit, l);
+    expect("noline.range", g.low * 100 + g.high, 25 * 100 + 29);
+    expect_said("noline", l, n, "25");
+    expect("noline.row", l[0].y, 62 - MARGIN + 1);
+    expect("noline.curve_top", curve_row(fit, 62, 250), MARGIN + 1);
+    expect("noline.span", fit.span, 350);   // 25 °C (77 °F) on byte -100
+    // 26 .. 28 °C (79 .. 82 °F): 25 lies 1 under the low, 30 2 over the high: the low.
+    n = widened(62, 79, 82, true, &g, &fit, l);
+    expect("nearer_low.range", g.low * 100 + g.high, 25 * 100 + 28);
+    expect_said("nearer_low", l, n, "25");
+    // 12 .. 14 °C (54 .. 58 °F; the labels 12 and 14): 15 lies 1 over the high, 10 2 under the
+    // low: the high alone, to 15, on its margin row or a row inside it, on a tall plot and a short
+    // one.
     n = widened(200, 54, 58, true, &g, &fit, l);
-    expect("narrow_c.ends", g.ends, 3);
-    expect("narrow_c.range", g.low * 100 + g.high, 10 * 100 + 15);
-    expect_said("narrow_c", l, n, "10 15");
-    // On the margin rows, or a row from them: the fit's offset rounds a negative byte's rows
-    // towards 0 (temp_axis_fit_range), the scale down.
-    expect("narrow_c.rows", l[0].y >= 200 - MARGIN && l[0].y <= 200 - MARGIN + 1, 1);
-    expect("narrow_c.top", l[1].y >= MARGIN && l[1].y <= MARGIN + 1, 1);
-    expect("narrow_c.span", fit.span, 313 + 250);   // bytes -250 (50 °F) .. 313 (59 °F, ceil)
+    expect("narrow_c.range", g.low * 100 + g.high, 12 * 100 + 15);
+    expect_said("narrow_c", l, n, "15");
+    expect("narrow_c.row", l[0].y >= MARGIN && l[0].y <= MARGIN + 1, 1);
+    expect("narrow_c.span", fit.span, 313);   // bytes 0 .. 313 (59 °F, ceil)
     n = widened(40, 54, 58, true, &g, &fit, l);
-    expect_said("narrow_c.short", l, n, "10 15");
-    // 53 .. 57 °F: to 50 and 60.
+    expect_said("narrow_c.short", l, n, "15");
+    // 53 .. 57 °F: 50 and 60 lie 3 past: the lower.
     n = widened(200, 53, 57, false, &g, &fit, l);
-    expect("narrow_f.range", g.low * 100 + g.high, 50 * 100 + 60);
-    expect_said("narrow_f", l, n, "50 60");
+    expect("narrow_f.range", g.low * 100 + g.high, 50 * 100 + 57);
+    expect_said("narrow_f", l, n, "50");
+    expect("narrow_f.row", l[0].y >= 200 - MARGIN && l[0].y <= 200 - MARGIN + 1, 1);
     n = widened(40, 53, 57, false, &g, &fit, l);
-    expect_said("narrow_f.short", l, n, "50 60");
-    // One line between: the nearer end. 8 .. 12 °C (46 .. 54 °F): 10 shows, 5 and 15 lie 3
-    // degrees past: the lower. 9 .. 13 °C (48 .. 55 °F): 15 lies 2 past the high, 5 lies 4 under
-    // the low.
+    expect_said("narrow_f.short", l, n, "50");
+    // One line between the low and the high is enough: 8 .. 12 °C (46 .. 54 °F) and 9 .. 13 °C
+    // (48 .. 55 °F) show 10, and nothing widens.
     n = widened(120, 46, 54, true, &g, &fit, l);
-    expect("one.tie", g.ends * 1000 + g.low * 100 + g.high, 1 * 1000 + 5 * 100 + 12);
-    expect_said("one.tie", l, n, "5 10");
+    expect("one.unwidened", unwidened(&g), 1);
+    expect("one.fit", own_fit(fit, m, 120), 1);
+    expect_said("one", l, n, "10");
     n = widened(120, 48, 55, true, &g, &fit, l);
-    expect("one.high", g.ends * 1000 + g.low * 100 + g.high, 2 * 1000 + 9 * 100 + 15);
-    expect_said("one.high", l, n, "10 15");
-    // The owner's 5-day graph: 0.6 .. 5 °C (33 .. 41 °F; the labels 1 and 5). 5 shows, 0 °C lies
-    // under the plot's rows: the low widens to it, 1 degree past, before 10, 5 past the high.
+    expect("one_high.unwidened", unwidened(&g), 1);
+    expect_said("one_high", l, n, "10");
+    // The owner's 5-day graph (7 Dec): 0.6 .. 5 °C (33 .. 41 °F; the labels 1 and 5). 5 shows on
+    // the top margin row, so nothing widens; 0 °C, under the plot's rows, shows no line.
     n = widened(100, 33, 41, true, &g, &fit, l);
-    expect("owner.ends", g.ends * 1000 + g.low * 100 + g.high, 1 * 1000 + 0 * 100 + 5);
-    expect_said("owner", l, n, "0d 5");
-    // A dashed line past the low already shows (0 °C under 1 .. 4 °C on a short plot): the next
-    // line under it, -5, lies 6 past the low, 5 one past the high: the high widens.
+    expect("owner.unwidened", unwidened(&g), 1);
+    expect_said("owner", l, n, "5");
+    // A dashed line past the low is a line too (0 °C under 1 .. 4 °C on a short plot): nothing
+    // widens.
     n = widened(38, 33, 39, true, &g, &fit, l);
-    expect("dashed_shown.ends", g.ends * 1000 + g.low * 100 + g.high, 2 * 1000 + 1 * 100 + 5);
-    expect_said("dashed_shown", l, n, "0d 5");
-    // Two lines show: nothing widens, the fit is the curve's own.
+    expect("dashed_shown.unwidened", unwidened(&g), 1);
+    expect_said("dashed_shown", l, n, "0d");
+    // Lines a step apart: nothing widens either, the fit is the curve's own.
     n = widened(120, 41, 59, true, &g, &fit, l);   // 5 .. 15 °C
-    const TempAxisFit own = temp_axis_fit_range((TempAxisRange){ 0, 250 },
-                                                (TempMargin){ MARGIN, MARGIN }, 120, 250);
-    expect("two.ends", g.ends, 0);
-    expect("two.fit", fit.off == own.off && fit.d == own.d && fit.span == own.span, 1);
+    expect("two.unwidened", unwidened(&g), 1);
+    expect("two.fit", own_fit(fit, m, 120), 1);
     expect_said("two", l, n, "5 10 15");
     // A plot that shows no row widens nothing.
     n = widened(4, 54, 58, true, &g, &fit, l);
-    expect("no_rows", g.ends * 10 + n, 0);
-    // Too short for 10 and 15 8 rows apart even widened (0 .. 20 rows: they stand 6 apart): the
-    // step is decided once on the widened scale, and doubles to 10, where the plot's rows show 10
-    // and the dashed 20 past the high.
+    expect("no_rows", unwidened(&g) && n == 0, 1);
+    // The shortest plots widen one end too: 12 .. 14 °C on 20 rows, to 15.
     n = widened(20, 54, 58, true, &g, &fit, l);
-    expect("too_short.ends", g.ends, 3);
-    expect_said("too_short", l, n, "20d 10");
+    expect("short.range", g.low * 100 + g.high, 12 * 100 + 15);
+    expect_said("short", l, n, "15");
 }
 
 // THE FLAT BAND: the air the same every hour sent, 10.0 °C (50 °F on byte 125, the phone's flat
@@ -385,7 +427,6 @@ static void test_flat(void) {
     for (int base = 40; base <= 200; base += 160) {
         const TempAxisFit fit = temp_grid_fit((TempAxisRange){ 125, 125 }, m, base, 250, 125, 125,
                                               50, 50, 10, 10, true, 0, NULL, &g);
-        expect("flat.ends", g.ends, 3);
         expect("flat.range", g.low * 100 + g.high, 5 * 100 + 15);
         expect("flat.fit", fit.span, 134 - 116);   // 41 °F .. 59 °F, a byte a °F from 125
         TempGridScale s;
@@ -394,7 +435,7 @@ static void test_flat(void) {
         const TempGridSet set = temp_grid_lines(&s, 0, base, g.low, g.high, true, l);
         expect_said("flat", l, set.n, "5 10 15");
         // The curve's byte, 125, on its row: midway between the two margin rows.
-        const int curve = base - (fit.off + 125 * fit.d / fit.span);
+        const int curve = curve_row(fit, base, 125);
         expect("flat.curve", curve == temp_grid_row(&s, 10), 1);
     }
     // In °F: 50 °F is a line; 40 and 60 either side.
@@ -424,33 +465,63 @@ static void test_byte(void) {
     }
 }
 
-// Over many plots and bands: where the widened scale has the rows, two lines at least show,
-// and the curve's own band lies inside the widened ends.
-static void test_two_lines_sweep(void) {
-    TempGridLine l[TEMP_GRID_MAX_LINES];
+// Over many plots and bands: where the curve's own fit shows a line, nothing widens and the fit
+// is the curve's own; where it shows none, the nearer end widens (the lower on a tie), never
+// both, and the widened range holds one line, the widened end's, on its margin row or a row from
+// it (past the low's, inside the high's), the curve's band between the margin rows.
+static void test_one_line_sweep(void) {
+    TempGridLine l[TEMP_GRID_MAX_LINES], own[TEMP_GRID_MAX_LINES];
     TempGridFit g;
     TempAxisFit fit;
-    int cases = 0;
+    TempGridScale s;
+    const TempMargin m = { MARGIN, MARGIN };
+    int cases = 0, kept = 0, moved = 0;
     for (int celsius = 0; celsius <= 1; ++celsius) {
-        for (int base = 30; base <= 228; base += 7) {
+        const int step = celsius ? TEMP_GRID_STEP_C : TEMP_GRID_STEP_F;
+        for (int base = 20; base <= 228; base += 3) {
             for (int t_min = -40; t_min <= 100; t_min += 3) {
                 for (int span = 1; span <= 12; ++span) {
                     const int n = widened(base, t_min, t_min + span, celsius, &g, &fit, l);
                     ++cases;
-                    if (!g.ok) { continue; }
-                    // The widened ends' rows apart: the plot's rows less both margins.
-                    if (g.ends && base - 2 * MARGIN >= 2 * TEMP_GRID_MIN_GAP && n < 2) {
-                        printf("FAIL sweep c=%d base=%d %d..%d: %d lines\n", celsius, base, t_min,
-                               t_min + span, n);
+                    if (!g.ok || !plot_scale(0, base, t_min, t_min + span, celsius, &s)) {
+                        continue;
+                    }
+                    // The lines the curve's own fit shows (plot_scale: the same fit).
+                    const TempGridSet set = temp_grid_lines(&s, 0, base, s_lo, s_hi, celsius, own);
+                    if (set.n > 0 || unwidened(&g)) {
+                        ++kept;
+                        if (set.n == 0 || !unwidened(&g) || !own_fit(fit, m, base)) {
+                            printf("FAIL one line c=%d base=%d %d..%d: %d lines, %d .. %d\n",
+                                   celsius, base, t_min, t_min + span, set.n, g.low, g.high);
+                            s_failures++;
+                        }
+                        continue;
+                    }
+                    ++moved;
+                    const int under = (int) (temp_grid_ceil_div(s_lo, step) - 1) * step;
+                    const int over = (int) (temp_grid_floor_div(s_hi, step) + 1) * step;
+                    const bool low = s_lo - under <= over - s_hi;
+                    if (g.low != (low ? under : s_lo) || g.high != (low ? s_hi : over)) {
+                        printf("FAIL one line c=%d base=%d %d..%d: %d .. %d\n", celsius, base,
+                               t_min, t_min + span, g.low, g.high);
                         s_failures++;
                     }
-                    if (g.ends & 1) { expect("sweep.low", g.low <= s_lo, 1); }
-                    if (g.ends & 2) { expect("sweep.high", g.high >= s_hi, 1); }
+                    int in = 0, row = 0;
+                    for (int i = 0; i < n; ++i) {
+                        if (l[i].t >= g.low && l[i].t <= g.high) { ++in; row = l[i].y; }
+                    }
+                    expect("sweep.one", in, 1);
+                    expect("sweep.row", low ? row == base - MARGIN || row == base - MARGIN + 1
+                                            : row == MARGIN || row == MARGIN + 1, 1);
+                    expect("sweep.curve_top", curve_row(fit, base, 250) >= MARGIN, 1);
+                    expect("sweep.curve_low", curve_row(fit, base, 0) <= base - MARGIN, 1);
                 }
             }
         }
     }
     expect("sweep.cases", cases > 10000, 1);
+    expect("sweep.kept", kept > 10000, 1);
+    expect("sweep.moved", moved > 10000, 1);
 }
 
 // Every plot height and band against the renderer's rule (reference): the same lines, rows
@@ -628,8 +699,9 @@ static void test_numbers_small(void) {
     expect_numbers("small.tight16", tight, 3, "0:45 40:- 80:-");
 }
 
-// Every plot's numbers in both sizes: each centred on its line, inside the plot's rows, at least
-// its ink and 6 clear rows from every other, and only on a line the rhythm names.
+// Every plot's numbers in both sizes: each centred on its line, its ink and its outline inside the
+// plot's rows (the outline off the zero row's axis line), at least its ink and 6 clear rows from
+// every other, and only on a line the rhythm names.
 static void test_numbers_sweep(void) {
     TempGridScale s;
     TempGridLine l[TEMP_GRID_MAX_LINES];
@@ -652,8 +724,8 @@ static void test_numbers_sweep(void) {
                         for (int i = 0; i < set.n; ++i) {
                             if (l[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
                             expect("sweep.centred", l[i].ink, l[i].y - (ink_h - 1) / 2);
-                            expect("sweep.top", l[i].ink >= top, 1);
-                            expect("sweep.base", l[i].ink + ink_h <= base, 1);
+                            expect("sweep.top", l[i].ink - TEMP_GRID_OUTLINE >= top, 1);
+                            expect("sweep.base", l[i].ink + ink_h + TEMP_GRID_OUTLINE <= base, 1);
                             expect("sweep.rhythm", ((l[i].t - from) / set.step) % every, 0);
                             for (int j = 0; j < i; ++j) {
                                 if (l[j].ink == TEMP_GRID_NO_NUMBER) { continue; }
@@ -672,7 +744,7 @@ static void test_numbers_sweep(void) {
     expect("sweep.placed", placed > 5000, 1);
 }
 
-// THE TWO NUMBERS' margins: the rows a number needs with its line on a margin row, its ink
+// THE ONE NUMBER's margins: the rows a number needs with its line on a margin row, its ink
 // inside the plot's rows; a larger margin (an anchored edge's) kept.
 static void test_number_margins(void) {
     const TempMargin inset = { MARGIN, MARGIN };
@@ -690,8 +762,7 @@ static void test_number_margins(void) {
     expect("margins.off", m.top * 100 + m.bottom, 7 * 100 + 7);
     // A line on either margin row: its number's outline from the plot's top row, or down to the
     // row over its zero row (the axis line), as THE NUMBERS place it. A row further out its ink
-    // still fits, and THE NUMBERS, which read the ink alone, place it, the outline on the zero row
-    // or over the plot: the margins keep the outline in. A row further still, it is left out.
+    // still fits, but its outline would stand on the axis line or over the plot: it is left out.
     for (int small = 0; small <= 1; ++small) {
         const int ink_h = temp_grid_ink_h(small), base = 100;
         m = temp_grid_margins((TempMargin){ 0, 0 }, ink_h);
@@ -701,135 +772,177 @@ static void test_number_margins(void) {
         expect("margins.both_fit", temp_grid_numbers(l, set, 0, base, ink_h), 2);
         expect("margins.low_outline", l[0].ink + ink_h - 1 + TEMP_GRID_OUTLINE, base - 1);
         expect("margins.top_outline", l[1].ink - TEMP_GRID_OUTLINE, 0);
-        l[0].y = (int16_t) (base - m.bottom + TEMP_GRID_OUTLINE);
-        l[1].y = (int16_t) (m.top - TEMP_GRID_OUTLINE);
-        expect("margins.ink_only", temp_grid_numbers(l, set, 0, base, ink_h), 2);
-        l[0].y = (int16_t) (l[0].y + 1);
-        l[1].y = (int16_t) (l[1].y - 1);
-        expect("margins.past", temp_grid_numbers(l, set, 0, base, ink_h), 0);
+        l[0].y = (int16_t) (base - m.bottom + 1);
+        expect("margins.on_axis", temp_grid_numbers(l, set, 0, base, ink_h), 1);
+        expect_numbers("margins.on_axis", l, 1, "0:-");
+        expect("margins.on_axis.ink", l[0].y - (ink_h - 1) / 2 + ink_h, base);   // its ink fits
+        l[0].y = (int16_t) (base - m.bottom);
+        l[1].y = (int16_t) (m.top - 1);
+        expect("margins.over_top", temp_grid_numbers(l, set, 0, base, ink_h), 1);
+        expect("margins.over_top.ink", l[1].y - (ink_h - 1) / 2, 0);              // its ink fits
+        expect("margins.over_top.left_out", l[1].ink, TEMP_GRID_NO_NUMBER);
     }
 }
 
-// THE TWO NUMBERS (the owner, 11 Dec): while the lines print numbers, two numbers show, not just
-// two lines, wherever the plot has room for two.
-static void test_two_numbers(void) {
+// A graph whose fit THE ONE NUMBER keeps (numbered, with the numbers' ink ink_h for the fit and
+// the numbers): one number prints, the lines' numbers are `want` ("t:ink" words), nothing widens,
+// and the fit is the curve's own on the margins `own` (m, or the numbers' margins where they lift
+// a number without widening).
+static void expect_kept(const char *name, int base, TempMargin m, int t_min_f, int t_max_f,
+                        bool celsius, int ink_h, TempMargin own, const char *want) {
+    TempGridLine l[TEMP_GRID_MAX_LINES];
+    TempGridFit g;
+    TempAxisFit fit;
+    int n;
+    char at[64];
+    snprintf(at, sizeof(at), "%s.placed", name);
+    expect(at, numbered(base, m, t_min_f, t_max_f, celsius, ink_h, ink_h, &g, &fit, l, &n), 1);
+    expect_numbers(name, l, n, want);
+    snprintf(at, sizeof(at), "%s.fit", name);
+    expect(at, unwidened(&g) && own_fit(fit, own, base), 1);
+}
+
+// THE ONE NUMBER (the owner, 14 Dec): while the lines print numbers, one number is enough too.
+// Where the fit THE ONE LINE gives prints one, it stays; else the numbers' margins make room for
+// one, where they leave the curve its rows.
+static void test_one_number(void) {
     TempGridLine l[TEMP_GRID_MAX_LINES];
     TempGridFit g, g0;
     TempAxisFit fit, fit0;
     const TempMargin m = { MARGIN, MARGIN };
+    const TempMargin mn = temp_grid_margins(m, TEMP_GRID_INK_H);   // 7 over, 9 under
     int n;
     // Oslo, 11 Dec: a 24 h graph in °F whose high and low, 31 and 22, name the band, on a plot of
-    // 62 rows (screen rows 142 .. 204). Without numbers THE TWO LINES widen the low to 20: 20 and
-    // 30 show, 20 on row 56, a row past its margin row (the fit's offset rounds towards 0), whose
-    // Gothic 24 number would reach the zero row: one number, 30, the owner's screenshot.
-    expect("oslo.lines", numbered(62, m, 22, 31, false, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n), 1);
-    expect_numbers("oslo.lines", l, n, "20:- 30:7");
-    expect("oslo.lines.row", l[0].y, 56);
-    // With the numbers: the bottom margin 9 (temp_grid_margins: Gothic 24's ink and outline over
-    // the zero row), the same widening, the fit exact: 20 on its margin row, 53, its number's
-    // outline down to row 61, over the axis line, and both numbers.
-    expect("oslo", numbered(62, m, 22, 31, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                            &n), 2);
-    expect("oslo.range", g.ends * 10000 + g.low * 100 + g.high, 1 * 10000 + 20 * 100 + 31);
-    expect_numbers("oslo", l, n, "20:47 30:5");
-    expect("oslo.margin_row", l[0].y, 62 - 9);
-    expect("oslo.outline", l[0].ink + TEMP_GRID_INK_H - 1 + TEMP_GRID_OUTLINE, 61);
-    expect("oslo.span", fit.span == fit0.span && fit.span == 306, 1);   // 20 °F's byte, -56 .. 250
-    // The curve keeps its shape, on the straight line through 20 and 31 °F: its highest byte (31
-    // °F) on the top margin row, its lowest (22 °F) over 20's row.
-    expect("oslo.curve_top", 62 - (fit.off + 250 * fit.d / fit.span), MARGIN);
-    expect("oslo.curve_low", 62 - fit.off, 44);
-    // In Gothic 18 (a 5-day graph's numbers) the inset's margins have room: the exact fit alone.
-    expect("oslo.small", numbered(62, m, 22, 31, false, TEMP_GRID_INK_H_SMALL,
-                                  TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 2);
-    expect_numbers("oslo.small", l, n, "20:50 30:7");
-    // The same day in °C (-6 .. -1, the labels' f_to_c): -5 and 0 (dashed, past the high) show,
-    // so THE TWO LINES widen nothing, but 0 stands on row 2, the lines' first, its number out of
-    // the plot: one number, in either size. THE TWO NUMBERS widen the high to 0, a row inside
-    // its margin row: two.
-    expect("oslo_c.lines", numbered(62, m, 22, 31, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n),
-           1);
-    expect_numbers("oslo_c.lines", l, n, "0:- -5:44");
-    expect("oslo_c", numbered(62, m, 22, 31, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                              &n), 2);
-    expect("oslo_c.range", g.ends == 2 && g.low == -6 && g.high == 0, 1);
-    expect_numbers("oslo_c", l, n, "0:2 -5:43");
-    expect("oslo_c.small.lines", numbered(62, m, 22, 31, true, 0, TEMP_GRID_INK_H_SMALL, &g, &fit,
-                                          l, &n), 1);
-    expect("oslo_c.small", numbered(62, m, 22, 31, true, TEMP_GRID_INK_H_SMALL,
-                                    TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 2);
-    expect_numbers("oslo_c.small", l, n, "0:3 -5:46");
-    // The top graph's 40 rows, the same °C day: two too.
-    expect("short40_c.lines", numbered(40, m, 22, 31, true, 0, TEMP_GRID_INK_H, &g, &fit, l, &n),
-           1);
-    expect("short40_c", numbered(40, m, 22, 31, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit,
-                                 l, &n), 2);
-    expect_numbers("short40_c", l, n, "0:2 -5:23");
-    // Lines a step apart too near for a number each (10 rows: every other line's, from 20 °C,
-    // dashed): 10 .. 26 °C (50 .. 78 °F) on 46 rows prints 20 alone, 10's number too near it
-    // (19 rows). The low widens to the next line under it whose number the rhythm names, 0 °C,
-    // two steps out: 0 and 20 print (the step then doubles, 10 between them).
-    expect("rhythm.lines", numbered(46, m, 50, 78, true, 0, TEMP_GRID_INK_H, &g, &fit, l, &n), 1);
-    expect_numbers("rhythm.lines", l, n, "20:13 10:- 15:- 25:-");
-    expect("rhythm", numbered(46, m, 50, 78, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                              &n), 2);
-    expect("rhythm.range", g.ends == 1 && g.low == 0 && g.high == 26, 1);
-    expect_numbers("rhythm", l, n, "0:31 20:8 10:-");
-    // The nearer end alone leaves one number: 23 .. 38 °F on 46 rows prints 30 alone (40, past the
-    // high, on row 3, its number out of the plot). The high widens to 40, where the lines stand
-    // closer and every other one has its number, from 40: 40 alone. Both ends widen then, to 20
-    // and 40, and those two print.
-    expect("both.lines", numbered(46, m, 23, 38, false, 0, TEMP_GRID_INK_H, &g, &fit, l, &n), 1);
-    expect_numbers("both.lines", l, n, "40:- 30:19");
-    expect("both", numbered(46, m, 23, 38, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                            &n), 2);
-    expect("both.range", g.ends == 3 && g.low == 20 && g.high == 40, 1);
-    expect_numbers("both", l, n, "40:1 20:31 30:-");
-    // A plot too short for two Gothic 24 numbers (33 rows, the shortest graph's; two need 20
-    // rows between their lines inside the margins): no try prints two, and the fit is the one
-    // without numbers, exactly: THE TWO LINES on the inset's margins.
-    numbered(33, m, 22, 31, false, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n);
-    expect("short33", numbered(33, m, 22, 31, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
-                               &n), 0);
-    expect("short33.fit", same_fit(fit, fit0, &g, &g0), 1);
-    numbered(20, m, 22, 31, false, 0, TEMP_GRID_INK_H_SMALL, &g0, &fit0, l, &n);   // Daily summary
-    numbered(20, m, 22, 31, false, TEMP_GRID_INK_H_SMALL, TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n);
-    expect("short20.fit", same_fit(fit, fit0, &g, &g0), 1);
-    // A 5-day graph that prints two already (37 .. 48 °F: 40, dashed, and 50, widened to): its
-    // margins stay the inset's, and its fit with them.
-    numbered(62, m, 37, 48, false, 0, TEMP_GRID_INK_H_SMALL, &g0, &fit0, l, &n);
-    expect("5day", numbered(62, m, 37, 48, false, TEMP_GRID_INK_H_SMALL, TEMP_GRID_INK_H_SMALL, &g,
-                            &fit, l, &n), 2);
-    expect("5day.fit", same_fit(fit, fit0, &g, &g0), 1);
+    // 62 rows. 30 shows with its number on the curve's own fit, in either size: it stays.
+    expect_kept("oslo", 62, m, 22, 31, false, TEMP_GRID_INK_H, m, "30:7");
+    expect_kept("oslo.small", 62, m, 22, 31, false, TEMP_GRID_INK_H_SMALL, m, "30:8");
+    // The same day in °C (-6 .. -1, the labels' f_to_c): 0 (dashed, past the high) stands on row
+    // 2, the lines' first, its number out of the plot; -5's prints: the fit stays.
+    expect_kept("oslo_c", 62, m, 22, 31, true, TEMP_GRID_INK_H, m, "0:- -5:44");
+    // Miami, 14 Dec (24 .. 27 °C): 25's number prints on the curve's own fit, in either size.
+    expect_kept("miami", 62, m, 75, 81, true, TEMP_GRID_INK_H, m, "25:33");
+    expect_kept("miami.small", 62, m, 75, 81, true, TEMP_GRID_INK_H_SMALL, m, "25:34");
+    // No line on the curve's own fit (26 .. 29 °C): THE ONE LINE widens the low to 25, on the row
+    // past its margin row, where its Gothic 24 number would reach the zero row: none. On the
+    // numbers' margins the low widens to 25 exactly on its margin row, 53, and its number prints,
+    // its outline down to row 61, over the axis line.
+    expect("noline.lines", numbered(62, m, 79, 84, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n),
+           0);
+    expect_numbers("noline.lines", l, n, "25:-");
+    expect("noline", numbered(62, m, 79, 84, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
+                              &n), 1);
+    expect("noline.range", g.low * 100 + g.high, 25 * 100 + 29);
+    expect_numbers("noline", l, n, "25:47");
+    expect("noline.margin_row", l[0].y, 62 - mn.bottom);
+    expect("noline.outline", l[0].ink + TEMP_GRID_INK_H - 1 + TEMP_GRID_OUTLINE, 61);
+    // The curve keeps its shape on the straight line through 25 and 29 °C: its highest byte on
+    // the top margin row.
+    expect("noline.curve_top", curve_row(fit, 62, 250), mn.top);
+    // In Gothic 18 (a 5-day graph's numbers) too: on THE ONE LINE's fit 25 stands a row past its
+    // margin row, where its number's outline would stand on the axis line. The numbers' margins are
+    // the inset's 7 rows there, and their exact fit puts 25 on its margin row, where it prints.
+    expect("noline.small.lines", numbered(62, m, 79, 84, true, 0, TEMP_GRID_INK_H_SMALL, &g0, &fit0,
+                                          l, &n), 0);
+    expect_numbers("noline.small.lines", l, n, "25:-");
+    expect("noline.small", numbered(62, m, 79, 84, true, TEMP_GRID_INK_H_SMALL,
+                                    TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 1);
+    expect_numbers("noline.small", l, n, "25:50");
+    expect("noline.small.margin_row", l[0].y, 62 - MARGIN);
+    // 25 .. 28 °C (77 .. 82 °F): 25 shows on its margin row, 55, so nothing widens, but its
+    // Gothic 24 number would reach the zero row. The numbers' margins lift it two rows without
+    // widening, and it prints; in Gothic 18 it prints on the curve's own fit.
+    expect("low_line.lines", numbered(62, m, 77, 82, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n),
+           0);
+    expect_numbers("low_line.lines", l, n, "25:-");
+    expect_kept("low_line", 62, m, 77, 82, true, TEMP_GRID_INK_H, mn, "25:47");
+    expect_kept("low_line.small", 62, m, 77, 82, true, TEMP_GRID_INK_H_SMALL, m, "25:50");
+    // The code review's case (14 Dec): 24.9 .. 27 °C, which the phone sends as 77 .. 81 °F, with
+    // the rain bars anchoring the bottom edge of a plot of 64 rows, whose margin there is 8 rows
+    // (temp_axis_margin). 25 stands on that margin row, 8 rows over the zero row, where its Gothic 24
+    // number's ink would end on the row over the zero row and its outline would stand on the axis
+    // line: it doesn't print there. On the numbers' margins 25 stands a row higher, and its number
+    // prints, its outline over the axis line.
+    const TempMargin bars = temp_axis_margins(MARGIN, 64, TEMP_AXIS_ANCHOR_BOTTOM);
+    expect("axis.margin", bars.bottom, 8);
+    expect("axis.lines", numbered(64, bars, 77, 81, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n), 0);
+    expect_numbers("axis.lines", l, n, "25:-");
+    expect("axis.lines.row", l[0].y, 64 - bars.bottom);
+    expect("axis", numbered(64, bars, 77, 81, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
+                            &n), 1);
+    expect_numbers("axis", l, n, "25:49");
+    expect("axis.outline", l[0].ink + TEMP_GRID_INK_H - 1 + TEMP_GRID_OUTLINE, 64 - 1);
+    expect("axis.range", g.low * 100 + g.high, 25 * 100 + 27);
+    expect("axis.fit", own_fit(fit, temp_grid_margins(bars, TEMP_GRID_INK_H), 64), 1);
+    // A dashed line past the low shows, its number too near the zero row (0 °C under 1 .. 4 °C on
+    // 38 rows): the low widens to it, so it takes its margin row: the numbers' 9 rows in Gothic
+    // 24, the inset's 7 in Gothic 18, whose margins those are already.
+    expect("dashed.lines", numbered(38, m, 33, 39, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n),
+           0);
+    expect("dashed", numbered(38, m, 33, 39, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
+                              &n), 1);
+    expect("dashed.range", g.low * 100 + g.high, 0 * 100 + 4);
+    expect_numbers("dashed", l, n, "0:23");
+    expect("dashed.row", l[0].y, 38 - mn.bottom);
+    expect("dashed.small", numbered(38, m, 33, 39, true, TEMP_GRID_INK_H_SMALL,
+                                    TEMP_GRID_INK_H_SMALL, &g, &fit, l, &n), 1);
+    expect("dashed.small.range", g.low * 100 + g.high, 0 * 100 + 4);
+    expect_numbers("dashed.small", l, n, "0:26");
+    expect("dashed.small.row", l[0].y, 38 - MARGIN);
+    // Lines too near for a number each, one of them printing: the fit stays. 10 .. 26 °C (50 ..
+    // 78 °F) on 46 rows prints 20 alone, 23 .. 38 °F 30 alone.
+    expect_kept("rhythm", 46, m, 50, 78, true, TEMP_GRID_INK_H, m, "20:13 10:- 15:- 25:-");
+    expect_kept("rhythm_f", 46, m, 23, 38, false, TEMP_GRID_INK_H, m, "40:- 30:19");
+    // The shortest graph's 33 rows and the Daily summary's 20 (in Gothic 18): 30's number prints
+    // on the curve's own fit.
+    expect_kept("short33", 33, m, 22, 31, false, TEMP_GRID_INK_H, m, "30:4");
+    expect_kept("short20", 20, m, 22, 31, false, TEMP_GRID_INK_H_SMALL, m, "30:3");
+    // SHORT GRAPHS: on 20 rows the numbers' margins would leave the curve 4 rows, under
+    // TEMP_AXIS_CURVE_MIN: the fit stays THE ONE LINE's, and 25's number (25 .. 28 °C) doesn't
+    // print. On 22 rows they leave it 6, and it does.
+    numbered(20, m, 77, 82, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n);
+    expect("curve_min.20", numbered(20, m, 77, 82, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit,
+                                    l, &n), 0);
+    expect("curve_min.20.fit", same_fit(fit, fit0, &g, &g0), 1);
+    expect("curve_min.22", numbered(22, m, 77, 82, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit,
+                                    l, &n), 1);
+    expect_numbers("curve_min.22", l, n, "25:7");
+    expect("curve_min.22.rows", fit.d * 1000 + fit.span, (22 - mn.top - mn.bottom) * 1000 + 250);
     // An anchored bottom edge (the rain bars: 24 rows on 111) keeps its margin, larger than a
-    // number needs; the fit, exact, puts 20 on that margin row.
+    // number needs: 30's prints on the curve's own fit, and with no line on it (26 .. 29 °C) THE
+    // ONE LINE's 25, a row past that margin row, prints its number.
     const TempMargin anchored = { MARGIN, 24 };
-    expect("anchored", numbered(111, anchored, 22, 31, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g,
-                                &fit, l, &n), 2);
-    expect_numbers("anchored", l, n, "20:81 30:8");
-    expect("anchored.margin_row", l[0].y, 111 - 24);
-    // THE FLAT BAND with numbers: 10.0 °C on byte 125, on 40 rows. Both ends widen either way,
-    // to 5 and 15; on the numbers' margins 5's number fits too.
+    expect_kept("anchored", 111, anchored, 22, 31, false, TEMP_GRID_INK_H, anchored, "30:10");
+    expect("anchored_noline", numbered(111, anchored, 79, 84, true, TEMP_GRID_INK_H,
+                                       TEMP_GRID_INK_H, &g, &fit, l, &n), 1);
+    expect("anchored_noline.range", g.low * 100 + g.high, 25 * 100 + 29);
+    expect_numbers("anchored_noline", l, n, "25:82");
+    expect("anchored_noline.row", l[0].y, 111 - 24 + 1);
+    // THE FLAT BAND with numbers: 10.0 °C on byte 125, on 40 rows. Both ends widen, to 5 and 15,
+    // the curve mid-plot between them; 15's number prints there, so that fit stays.
     fit = temp_grid_fit((TempAxisRange){ 125, 125 }, m, 40, 250, 125, 125, 50, 50, 10, 10, true,
                         TEMP_GRID_INK_H, l, &g);
+    fit0 = temp_grid_fit((TempAxisRange){ 125, 125 }, m, 40, 250, 125, 125, 50, 50, 10, 10, true,
+                         0, NULL, &g0);
+    expect("flat.fit", g.low == 5 && g.high == 15 && same_fit(fit, fit0, &g, &g0), 1);
     TempGridScale s;
     expect("flat.scale", temp_grid_scale(40, fit.off, fit.d, fit.span, g.g_lo, g.g_hi, g.t_min_f,
                                          g.t_max_f, true, &s), true);
     const TempGridSet set = temp_grid_lines(&s, 0, 40, g.low, g.high, true, l);
-    expect("flat.placed", temp_grid_numbers(l, set, 0, 40, TEMP_GRID_INK_H), 2);
-    expect_numbers("flat", l, set.n, "5:25 10:- 15:1");
+    expect("flat.placed", temp_grid_numbers(l, set, 0, 40, TEMP_GRID_INK_H), 1);
+    expect_numbers("flat", l, set.n, "5:- 10:- 15:1");
 }
 
 // Over many plots, bands and both sizes, in both units, the bottom edge anchored or not: where
-// the lines printed two numbers or more without THE TWO NUMBERS they still do; wherever the fit
-// changes from the one without numbers, they print two; on a plot of 56 rows or more (Gothic 24)
-// or 50 (Gothic 18) they always do; a widened line stands on its margin row or a row inside it,
-// and the curve between the margin rows.
-static void test_two_numbers_sweep(void) {
+// the fit THE ONE LINE gives prints a number it stays, the curve's own where it widened nothing;
+// wherever the fit changes, a number prints, on the numbers' margins with TEMP_AXIS_CURVE_MIN of
+// the curve's rows left, one end widened at most, that line on its margin row or a row inside
+// it, and the curve between the margin rows; on a plot of 34 rows or more (Gothic 24) or 30
+// (Gothic 18) one always prints.
+static void test_one_number_sweep(void) {
     TempGridLine l[TEMP_GRID_MAX_LINES];
     TempGridFit g, g0;
     TempAxisFit fit, fit0;
-    int cases = 0, changed = 0, gained = 0, n;
+    int cases = 0, changed = 0, n;
     for (int small = 0; small <= 1; ++small) {
         const int ink_h = temp_grid_ink_h(small);
         for (int celsius = 0; celsius <= 1; ++celsius) {
@@ -846,31 +959,35 @@ static void test_two_numbers_sweep(void) {
                                                      ink_h, &g, &fit, l, &n);
                             const bool same = same_fit(fit, fit0, &g, &g0);
                             ++cases;
-                            if ((was >= 2 && now < 2) || (!same && now < 2)
-                                    || (base >= (small ? 50 : 56) && now < 2)) {
-                                printf("FAIL two numbers %s c=%d a=%d base=%d %d..%d: %d, "
-                                       "%d without\n", small ? "G18" : "G24", celsius, anchored,
-                                       base, t_min, t_min + span, now, was);
+                            if ((was >= 1 && !same) || (!same && now < 1)
+                                    || (g.low < s_lo && g.high > s_hi)
+                                    || (base >= (small ? 30 : 34) && now < 1)
+                                    || (same && unwidened(&g) && !own_fit(fit, m, base))) {
+                                printf("FAIL one number %s c=%d a=%d base=%d %d..%d: %d, "
+                                       "%d without, %d .. %d\n", small ? "G18" : "G24", celsius,
+                                       anchored, base, t_min, t_min + span, now, was, g.low,
+                                       g.high);
                                 s_failures++;
                             }
                             changed += !same;
-                            gained += was < 2 && now >= 2;
                             if (same) { continue; }
-                            // Widened on the numbers' margins: those lines on their rows.
+                            expect("sweep2.curve_rows",
+                                   base - mn.top - mn.bottom >= TEMP_AXIS_CURVE_MIN, 1);
+                            // Widened on the numbers' margins: that line on its row.
                             for (int i = 0; i < n; ++i) {
-                                if ((g.ends & 1) && l[i].t == g.low) {
+                                if (g.low < s_lo && l[i].t == g.low) {
                                     expect("sweep2.low_row", l[i].y <= base - mn.bottom
                                                              && l[i].y >= base - mn.bottom - 1, 1);
                                 }
-                                if ((g.ends & 2) && l[i].t == g.high) {
+                                if (g.high > s_hi && l[i].t == g.high) {
                                     expect("sweep2.high_row", l[i].y >= mn.top
                                                               && l[i].y <= mn.top + 1, 1);
                                 }
                             }
                             // The curve's band, bytes 0 .. 250, between the margin rows.
-                            expect("sweep2.curve_top",
-                                   base - (fit.off + 250 * fit.d / fit.span) >= mn.top, 1);
-                            expect("sweep2.curve_low", base - fit.off <= base - mn.bottom, 1);
+                            expect("sweep2.curve_top", curve_row(fit, base, 250) >= mn.top, 1);
+                            expect("sweep2.curve_low", curve_row(fit, base, 0) <= base - mn.bottom,
+                                   1);
                         }
                     }
                 }
@@ -879,7 +996,6 @@ static void test_two_numbers_sweep(void) {
     }
     expect("sweep2.cases", cases > 100000, 1);
     expect("sweep2.changed", changed > 10000, 1);
-    expect("sweep2.gained", gained > 10000, 1);
 }
 
 // THE SIZES: which graphs print the numbers small, and the high and low's size beside them.
@@ -1013,18 +1129,18 @@ int main(void) {
     test_scale();
     test_lines();
     test_past_the_range();
-    test_two_lines();
+    test_one_line();
     test_flat();
     test_byte();
-    test_two_lines_sweep();
+    test_one_line_sweep();
     test_against_reference();
     test_rhythm();
     test_numbers();
     test_numbers_small();
     test_numbers_sweep();
     test_number_margins();
-    test_two_numbers();
-    test_two_numbers_sweep();
+    test_one_number();
+    test_one_number_sweep();
     test_sizes();
     test_sides();
     test_give_way();

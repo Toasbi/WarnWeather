@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Lockstep between the watch's grid lines and the settings page's mirror. Reads the lines
 // test/c/temp_grid_dump.c prints (src/c/appendix/temp_grid.h's results over a grid of plots,
-// bands and units: THE TWO LINES' widened range and fit, and THE TWO NUMBERS' in both sizes; the
+// bands and units: THE ONE LINE's widened range and fit, and THE ONE NUMBER's in both sizes; the
 // numbers' places in both sizes and their giving way; the runs a dotted and a dashed line draw;
 // and THE SIZES) and recomputes each with
 // src/pkjs/forecast-graphs/domain/temp-grid.js: the constants, every line's text and the cases'
@@ -21,7 +21,7 @@ const fail = (what) => {
 const CONST = ['STEP_C', 'STEP_F', 'DASHED_C', 'DASHED_F', 'MIN_GAP', 'ROW_TOP', 'ROW_BASE',
   'DOT_EVERY', 'DASH_ON', 'DASH_OFF', 'INK_H', 'INK_TOP', 'INK_H_SMALL', 'INK_TOP_SMALL', 'SMALL_DAYS',
   'NUM_GAP', 'OUTLINE', 'EVERY_MAX', 'EDGE', 'GIVE_SIDE', 'GIVE_OVER', 'MAX_LINES', 'F_MIN', 'F_MAX',
-  'T_LIMIT'];
+  'T_LIMIT', 'CURVE_MIN'];
 const head = lines.shift().split(' ');
 if (head[0] !== 'CONST' || head.length !== CONST.length + 1) {
   console.log('temp grid lockstep: the dump has no CONST header');
@@ -58,7 +58,7 @@ function linesTail(s, top, base, low, high, celsius) {
 }
 
 /**
- * One plot through THE TWO LINES, or with the numbers' ink THE TWO NUMBERS, as the dump writes it.
+ * One plot through THE ONE LINE, or with the numbers' ink THE ONE NUMBER, as the dump writes it.
  * @param {number[]} a The inputs: celsius, base, mBottom, mTop, rLo, rHi, gLo, gHi, tMinF, tMaxF,
  *     low, high, ink (0: no numbers).
  * @returns {string}
@@ -69,8 +69,8 @@ function widenLine(a) {
   const w = grid.fit({ lo: rLo, hi: rHi }, { top: mt, bottom: mb }, base, 250,
     { gLo: gLo, gHi: gHi, tMinF: tMin, tMaxF: tMax }, low, high, c, ink);
   const g = w.grid, f = w.fit;
-  let out = 'W ' + a.join(' ') + ' = ' + [g.ok ? 1 : 0, g.ends, g.low, g.high, g.gLo, g.gHi, g.tMinF, g.tMaxF,
-    f.off, f.d, f.span].join(' ');
+  let out = 'W ' + a.join(' ') + ' = ' + [g.ok ? 1 : 0, g.low, g.high, g.gLo, g.gHi, g.tMinF, g.tMaxF, f.off,
+    f.d, f.span].join(' ');
   const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, c) : null;
   if (s) { out += linesTail(s, 0, base, g.low, g.high, c); }
   return out;

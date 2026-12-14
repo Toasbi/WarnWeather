@@ -72,7 +72,7 @@ like `scripts/check-forecast-span-lockstep.js`.
   show, the graph's temperature scale widens to the nearest line past its low or its high (both
   when no line lies between them), so the curve keeps its shape on a slightly taller scale and two
   lines show. Only a graph with Grid lines on widens; the high and low still print the hours'
-  own values.
+  own values. (Amended 2026-12-14: one line is enough; see below.)
 - The lines follow the curve's temperature scale (`fit_temp_axis`) and stand over the fill and
   under the rain bars and the curve (the owner, 7 Dec: "I want rain bars drawn over the grid
   lines, not behind it"). A dotted line is 1 px every 3 px from the plot's left edge + 1; a dashed
@@ -153,6 +153,8 @@ none or right, because it would clash with the values on the graph on the left s
 
 ## Amendment, 2026-12-11: two numbers, not just two lines
 
+(Amended 2026-12-14: one number is enough; see below.)
+
 The owner, on a 24 h graph in °F (Oslo; High and low On axis at 31 and 22, the lines' numbers on
 the right) whose lines at 30 and 20 showed while only 30 carried its number (11 Dec): "only one
 grid value at 30 degree is showing.. but i think there should be the 25 degree one visible as
@@ -184,3 +186,45 @@ touch the axis".
 - `temp_grid.h` THE TWO NUMBERS has the rule, `temp-grid.js` mirrors it for the settings page's
   preview, and `scripts/check-temp-grid-lockstep.js` holds the two together without numbers and
   in both sizes.
+
+## Amendment, 2026-12-14: one line, one number
+
+The owner, on a Pebble Time 2 photo of a 24 h graph in °C (Miami: high 27, low 24) whose curve lay
+in the plot's bottom rows under the 25 and 30 lines, the scale widened to 30 for a second line
+(14 Dec): "is there a rule that always has to show 2 grid lines? It looks kind of bad when there's
+so much space above it. It should be okay that there's only one, but it's in the better centered
+or spaced".
+
+- One line is enough. Where the curve's own fit, the one it takes with Grid lines off, shows a
+  line (between the low and the high, or a dashed one past them), the scale doesn't widen: the
+  curve keeps that fit and its spacing, and the plot shows the lines that fall in it.
+- Where it shows none (26 .. 29 °C holds no multiple of 5), the scale widens to the one nearest
+  line past the low or the high, the nearer (the lower on a tie), so one line shows. It never
+  widens at both ends any more, but for a flat curve, which still lies between the lines either
+  side of it.
+- While the lines print their numbers, one number is enough too. Where the curve's own fit
+  prints one, nothing changes from Grid line values Off. Where it prints none (its one line too
+  near the plot's top or bottom for a number, or no line), the numbers' margins of 11 Dec make
+  room for one: the scale as it is, or widened at the nearer end to the line whose number the
+  rhythm names. Those margins apply only where they leave the curve at least 6 rows
+  (`temp_axis_pad.h` SHORT GRAPHS). Where neither fit prints a number, the graph keeps the fit it
+  takes without numbers and shows what fits. Two fits at most, so it never loops.
+- The curve's own margins come first: with the numbers' margins on whenever the numbers show,
+  as from 11 Dec, Gothic 24's 9-row bottom margin lifts the curve 2 rows even where its number
+  fits on the 7 px inset, and the owner asked for the curve's spacing.
+- The step stays 5 °C or 10 °F (7 Dec: "Stay at 5"), doubling where lines stand under 8 px
+  apart. The high and low keep printing the hours' own values; the dashed lines, the numbers'
+  placement and their giving way stay as they were.
+- A number shows only where its 1 px outline fits in the plot too, as 11 Dec meant (the code
+  review, 14 Dec): on the curve's own 7 px inset a Gothic 24 number's ink could end on the row
+  over the zero row, its outline on the axis line (24.9 .. 27 °C, the numbers on the right). A line
+  that near the plot's bottom or top is too near for its number now, and the numbers' margins
+  make room for it.
+- With one number, giving way can leave none: On graph, where the one number would come too near
+  the high's or the low's ink, its line shows without it (with Both, the other side's copy stays).
+  As on 11 Dec, the fit doesn't count those labels.
+- The owner's 5-day graph of 7 Dec (0.6 .. 5 °C) shows its 5 line and no longer widens to 0 °C,
+  whose line shows wherever the plot's rows hold it, as "Which lines" says.
+- `temp_grid.h` THE ONE LINE and THE ONE NUMBER have the rule, `temp-grid.js` mirrors it, and
+  `scripts/check-temp-grid-lockstep.js` holds the two together, the Miami day and a day without a
+  line among its cases.

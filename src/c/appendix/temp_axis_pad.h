@@ -36,15 +36,9 @@
 // curve keeps the same 7 px under the band's 2 px gap as over the bottom edge (owner,
 // 2026-10-02: "it needs to be more, minimum how it is at the bottom.. it's too cramped
 // otherwise"; until then the top dropped its inset under a band). The bars' scale and the
-// metric lines' mapping (inset 0) do not change. On emery, while a graph's grid lines print
-// their numbers (temp_grid.h THE TWO NUMBERS; the owner, 11 Dec: "could this be fixed by adding
-// more padding to the bottom, basically how close the temp line gets to the bottom axis? i think
-// there is already something like that set that ensures the temp line doesnt touch the axis"),
-// each margin is at least the rows a number needs with its line on the margin row, its ink and
-// its 1 px outline inside the plot (temp_grid_margins: 7 over it and 9 under it in Gothic 24, 6
-// and 7 in Gothic 18), so the outline stays off the bottom axis line, Gothic 24's bottom margin
-// grows from the 7 px inset to 9, and an anchored edge keeps its larger one; temp_grid_fit hands
-// this file's fit those margins, and a graph without the numbers keeps these.
+// metric lines' mapping (inset 0) do not change. On emery, a graph whose grid lines print their
+// numbers can take wider margins where none prints on the curve's own fit (temp_grid.h THE ONE
+// NUMBER, temp_grid_margins); every other graph keeps these.
 //
 // THE SCALE (owner, 2026-10-04: "always fit all lines"). The lines sharing the curve's inset
 // (feels-like and dew point: every series whose phone-sent inset_y is not 0) share its scale
@@ -168,6 +162,17 @@ static inline TempMargin temp_axis_margins(int inset, int plot_h, int anchors) {
         .bottom = (int16_t)temp_axis_margin(inset, anchors & TEMP_AXIS_ANCHOR_BOTTOM, plot_h) };
 }
 
+// The rows the curve keeps between its margins at least, where they give up rows on emery's
+// short graphs (SHORT GRAPHS, below) and where the grid lines' numbers' margins apply (temp_grid.h
+// THE ONE NUMBER). Outside the emery guard: temp_grid.h compiles on every platform.
+#define TEMP_AXIS_CURVE_MIN 6
+
+// Whether the margins m leave the curve TEMP_AXIS_CURVE_MIN rows of a plot `plot_h` content rows
+// tall.
+static inline bool temp_axis_curve_keeps_rows(TempMargin m, int plot_h) {
+    return plot_h - m.top - m.bottom >= TEMP_AXIS_CURVE_MIN;
+}
+
 #if defined(PBL_PLATFORM_EMERY)
 // emery: SHORT GRAPHS (the owner, 12 Dec, on a stacked Daily summary the screen editor found too
 // tall: "The forecast can't just get smaller?"; docs/adr/0015, its 2026-12-12 amendment). A
@@ -180,19 +185,19 @@ static inline TempMargin temp_axis_margins(int inset, int plot_h, int anchors) {
 //   - On axis, the lo label is left out where its ink would touch the hi label's
 //     (temp_labels_lo_shown): the hi label keeps its place on row 7.
 //   - On graph, no number shows on a plot too short for its ink (temp_labels_area_fits).
-//   - The grid lines and their numbers show what fits (temp_grid.h THE TWO NUMBERS), the night
-//     shading keeps its stride (hatch.h), the hour labels and weekdays their rows.
+//   - The grid lines and their numbers show what fits (temp_grid.h THE ONE NUMBER, whose margins
+//     leave the curve these rows too), the night shading keeps its stride (hatch.h), the hour
+//     labels and weekdays their rows.
 // No graph of 3 rows (60 px) or more meets the first or the third: its shortest plot, four
 // stripes, leaves the curve 9 rows and a number 21. The second only where the two labels touch.
-#define TEMP_AXIS_CURVE_MIN 6
 
 // emery: the margins m of a plot `plot_h` content rows tall, giving up rows where the plot is
 // shorter than both and TEMP_AXIS_CURVE_MIN (SHORT GRAPHS): the rows left to them shared as they
 // share theirs, equal ones alike, the odd row the bottom's; 0 both where the plot has no more.
 static inline TempMargin temp_axis_margins_short(TempMargin m, int plot_h) {
-    const int sum = m.top + m.bottom, keep = plot_h - TEMP_AXIS_CURVE_MIN;
-    if (sum <= keep || sum <= 0) { return m; }
-    const int both = keep > 0 ? keep : 0;
+    const int sum = m.top + m.bottom;
+    if (temp_axis_curve_keeps_rows(m, plot_h) || sum <= 0) { return m; }
+    const int keep = plot_h - TEMP_AXIS_CURVE_MIN, both = keep > 0 ? keep : 0;
     const int top = (int)((unsigned)(both * m.top) / (unsigned)sum);
     return (TempMargin){ .top = (int16_t)top, .bottom = (int16_t)(both - top) };
 }

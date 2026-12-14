@@ -1,7 +1,7 @@
 // src/pkjs/forecast-graphs/domain/temp-grid.js — ES5. Grid lines (emery only;
 // docs/adr/0013-grid-lines-ride-the-graph-style.md): the forecast graph's temperature lines and
 // their numbers, the settings page's mirror of the watch's rules in src/c/appendix/temp_grid.h
-// (its comment states them: THE SCALE, THE LINES, THE LOOK, THE TWO LINES, THE TWO NUMBERS, THE
+// (its comment states them: THE SCALE, THE LINES, THE LOOK, THE ONE LINE, THE ONE NUMBER, THE
 // NUMBERS, THE SIZES). Every
 // function here is that header's function of the same name, in the same integer arithmetic, so
 // the preview draws exactly the lines and numbers the watch does;
@@ -13,15 +13,16 @@
 // built by scale() from the curve's fit and its band (TEMP_MIN / TEMP_MAX). lines() gives the
 // lines a plot shows, over the curve's range (the low and the high the graph names) and every
 // dashed line past it the plot's rows hold, in the numbers' order (0, the dashed lines, the
-// dotted ones, each group nearest 0 first); widen() the range THE TWO LINES widen to where fewer
-// than two lines show, or THE TWO NUMBERS where fewer than two numbers do, margins() the curve's
-// margins while the numbers show, and fit() the curve's fit widened with it (the watch's integer
-// fit, fitOn() each of its tries; the preview widens its own scale's ends by margins() and
-// widen()); run() and runs() the runs of ink a dotted or
-// a dashed line draws; numbers() sets each line's number's first ink row (null: none), by the
-// ink of the size they print in (small(), inkH(): Gothic 18 on a 5-day graph, else Gothic 24),
-// and hiloLarge() says whether the high and low print in Gothic 24 beside them; xs() the
-// numbers' columns; givesWay() whether a number gives way to the high's or the low's ink.
+// dotted ones, each group nearest 0 first); widen() the range THE ONE LINE widens to where no
+// line shows (the owner, 14 Dec: "It should be okay that there's only one, but it's in the
+// better centered or spaced"), or THE ONE NUMBER where no number does, at the nearer end, margins()
+// the curve's margins where the numbers need them, choose() which of its tries a graph takes, and
+// fit() the curve's fit widened with it (the watch's integer fit, fitOn() each of its tries; the
+// preview chooses between tries on its own scale, widened by widen()); run() and runs() the runs of
+// ink a dotted or a dashed line draws; numbers() sets each line's number's first ink row (null:
+// none), by the ink of the size they print in (small(), inkH(): Gothic 18 on a 5-day graph, else
+// Gothic 24), and hiloLarge() says whether the high and low print in Gothic 24 beside them; xs()
+// the numbers' columns; givesWay() whether a number gives way to the high's or the low's ink.
 //
 // Every product stays inside 2^31 (the header's bounds), so plain numbers hold them exactly.
 //
@@ -50,6 +51,8 @@
     var GIVE_SIDE = 2;       // columns a number keeps from the high's or low's ink
     var GIVE_OVER = 3;       // rows it keeps over or under it
     var MAX_LINES = 32;      // the most lines a plot shows (emery's tallest: 29)
+    var CURVE_MIN = 6;       // the curve's rows the numbers' margins leave it at least
+                             // (temp_axis_pad.h TEMP_AXIS_CURVE_MIN, SHORT GRAPHS)
     var F_MIN = -150;        // the band's bounds, °F
     var F_MAX = 200;
     var T_LIMIT = 999;       // the values a line can name
@@ -262,7 +265,9 @@
     }
 
     /**
-     * Each line's number (temp_grid_numbers): sets each line's ink, its first ink row or null.
+     * Each line's number (temp_grid_numbers): sets each line's ink, its first ink row or null. A
+     * number whose ink or outline would leave the plot's rows (the outline on the zero row is on
+     * the axis line) is left out.
      * @param {{n: number, step: number, dy: number, lines: !Array<Object>}} set lines()'s.
      * @param {number} top The plot's top row.
      * @param {number} base Its zero row.
@@ -278,7 +283,7 @@
             // Exact: every line's value is a multiple of the step, `f` among them.
             if (((l.t - f) / set.step) % e !== 0) { continue; }
             var at = l.y - Math.floor((ink - 1) / 2);
-            if (at < top || at + ink > base) { continue; }
+            if (at - OUTLINE < top || at + ink + OUTLINE > base) { continue; }
             var near = false;
             for (var j = 0; j < i && !near; j += 1) {
                 near = ls[j].ink !== null && Math.abs(ls[j].ink - at) < ink + NUM_GAP;
@@ -291,13 +296,12 @@
     }
 
     /**
-     * THE TWO LINES (temp_grid_widen): where the first step shows fewer than two lines over low ..
-     * high (and the dashed lines past it), the range widened to the nearest line past the low or
-     * past the high, the nearer (the lower on a tie), or to both where none shows. With ink (THE
-     * TWO NUMBERS) it counts numbers instead, as numbers() places them on the lines over low ..
-     * high, and widens to the nearest line past the low or the high whose number the rhythm
-     * names: every every()th line from the one from() names (0 where no line shows); to both ends
-     * with `both` too.
+     * THE ONE LINE (temp_grid_widen): where the first step shows no line over low .. high (nor a
+     * dashed one past it), the range widened to the nearest line past the low or past the high,
+     * the nearer (the lower on a tie); a flat band's (s null) to both. With ink (THE ONE NUMBER)
+     * it counts numbers instead, as numbers() places them on the lines over low .. high, and
+     * widens to the nearest line past the low or the high whose number the rhythm names: every
+     * every()th line from the one from() names (0 where no line shows).
      * @param {?{p: number, q: number, r: number, y0: number}} s The scale; null for a flat band,
      *     where none shows.
      * @param {number} top The plot's top row.
@@ -306,44 +310,36 @@
      * @param {number} high The high it names.
      * @param {boolean} celsius Values in °C.
      * @param {number=} ink The numbers' digit ink, in rows (inkH()); 0 or none while they are off.
-     * @param {boolean=} both Both ends widen.
-     * @returns {{ends: number, low: number, high: number}} The ends widened (bit 0 the low, bit 1
-     *     the high, 0 none) and the range.
+     * @returns {{ends: number, low: number, high: number, placed: number, set: ?Object}} The ends
+     *     widened (bit 0 the low, bit 1 the high, both only for a flat band, 0 none) and the range;
+     *     where the numbers widen nothing (THE ONE NUMBER), how many print and the lines they print
+     *     on (lines()'s set), else 0 and null.
      */
-    function widen(s, top, base, low, high, celsius, ink, both) {
+    function widen(s, top, base, low, high, celsius, ink) {
         var step = celsius ? STEP_C : STEP_F, dashed = celsius ? DASHED_C : DASHED_F, f = 0;
-        var out = { ends: 0, low: low, high: high };
+        var out = { ends: 0, low: low, high: high, placed: 0, set: null };
         if (top + ROW_TOP > base - ROW_BASE) { return out; }
-        var shown = 0, loEdge = low, hiEdge = high, i;
         if (s && ink > 0) {
             var set = lines(s, top, base, low, high, celsius);
-            shown = numbers(set, top, base, ink);
+            var placed = numbers(set, top, base, ink);
+            if (placed > 0) {
+                out.placed = placed;
+                out.set = set;
+                return out;
+            }
             if (set.n > 0) {                    // the lines the rhythm gives a number
                 f = from(set.lines);
                 step = set.step * every(set.dy, ink);
             }
-            for (i = 0; i < set.n; i += 1) {
-                var l = set.lines[i];
-                if (l.ink === null) { continue; }
-                if (l.t < loEdge) { loEdge = l.t; }   // a number past the low
-                if (l.t > hiEdge) { hiEdge = l.t; }
-            }
         } else {
             var v = s ? rowsValues(s, top, base) : null;
-            if (v) {
-                var lo = low > v.lo ? low : v.lo, hi = high < v.hi ? high : v.hi;
-                for (var t = next(v.lo - 1, step, dashed, lo, hi); t <= v.hi && shown < 2;
-                    t = next(t, step, dashed, lo, hi)) {
-                    shown += 1;
-                    if (t < loEdge) { loEdge = t; }
-                    if (t > hiEdge) { hiEdge = t; }
-                }
+            if (v && next(v.lo - 1, step, dashed, low > v.lo ? low : v.lo, high < v.hi ? high : v.hi) <= v.hi) {
+                return out;                     // a line shows
             }
         }
-        if (shown >= 2) { return out; }
-        var under = f + (ceilDiv(loEdge - f, step) - 1) * step;
-        var over = f + (floorDiv(hiEdge - f, step) + 1) * step;
-        out.ends = (shown === 0 || both) ? 3 : (low - under <= over - high ? 1 : 2);
+        var under = f + (ceilDiv(low - f, step) - 1) * step;
+        var over = f + (floorDiv(high - f, step) + 1) * step;
+        out.ends = !s ? 3 : (low - under <= over - high ? 1 : 2);
         if (out.ends & 1) { out.low = under; }
         if (out.ends & 2) { out.high = over; }
         return out;
@@ -399,9 +395,20 @@
     }
 
     /**
-     * THE TWO NUMBERS (temp_grid_margins): the curve's margins while the lines print numbers ink
-     * rows tall, at least the rows a number needs with its line on a margin row, its ink and its
-     * outline inside the plot; a larger margin stays.
+     * Whether the margins m leave the curve CURVE_MIN rows of a plot plotH content rows tall
+     * (temp_axis_pad.h temp_axis_curve_keeps_rows, SHORT GRAPHS).
+     * @param {{top: number, bottom: number}} m The margins.
+     * @param {number} plotH The plot's content rows.
+     * @returns {boolean}
+     */
+    function curveKeepsRows(m, plotH) {
+        return plotH - m.top - m.bottom >= CURVE_MIN;
+    }
+
+    /**
+     * THE ONE NUMBER (temp_grid_margins): the curve's margins where its own fit prints no number
+     * ink rows tall, at least the rows a number needs with its line on a margin row, its ink and
+     * its outline inside the plot; a larger margin stays.
      * @param {{top: number, bottom: number}} m The margins.
      * @param {number} ink The numbers' digit ink, in rows (inkH()); 0: m.
      * @returns {{top: number, bottom: number}}
@@ -418,9 +425,25 @@
     }
 
     /**
-     * One fit fit() tries (temp_grid_fit_on): the curve's fit on the margins m, THE TWO LINES on
-     * its scale (THE TWO NUMBERS with ink, both ends with `both`) and, where an end widened, the
-     * fit again over that line's byte; with numbers, a negative byte's rows round down.
+     * How many of the lines on the fit f in a plot plotH content rows tall, on g's band and over its
+     * range, print a number ink rows tall (temp_grid_fit_numbers); 0 without a scale.
+     * @param {{off: number, d: number, span: number}} f The fit.
+     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number, low: number, high: number}} g
+     *     The band and the lines' range.
+     * @param {number} plotH The plot's content rows.
+     * @param {boolean} celsius Values in °C.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()).
+     * @returns {number}
+     */
+    function fitNumbers(f, g, plotH, celsius, ink) {
+        var s = scale(plotH, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius);
+        return s ? numbers(lines(s, 0, plotH, g.low, g.high, celsius), 0, plotH, ink) : 0;
+    }
+
+    /**
+     * One fit fit() tries (temp_grid_fit_on): the curve's fit on the margins m, THE ONE LINE on
+     * its scale (with the numbers' ink, THE ONE NUMBER) and, where an end widened, the fit again
+     * over that line's byte; for THE ONE NUMBER, a negative byte's rows round down.
      * @param {{lo: number, hi: number}} r The fit range, bytes.
      * @param {{top: number, bottom: number}} m The margins.
      * @param {number} plotH The plot's content rows.
@@ -431,44 +454,64 @@
      * @param {number} low The low the graph names.
      * @param {number} high The high it names.
      * @param {boolean} celsius Values in °C.
-     * @param {number} ink The numbers' digit ink, in rows; 0 without numbers.
-     * @param {boolean} both Both ends widen.
+     * @param {number} ink The numbers' digit ink, in rows: THE ONE NUMBER; 0: THE ONE LINE.
      * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
-     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean,
-     *     ends: number}, placed: number}} The fit, the lines' band and range, and how many numbers
-     *     they print (0 without ink).
+     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean},
+     *     placed: number}} The fit, the lines' band and range, and how many numbers they print (0
+     *     for THE ONE LINE).
      */
-    function fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink, both) {
+    function fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink) {
         var f = fitRange(r.lo, r.hi, m, plotH, fullScale);
-        var g = { gLo: b.gLo, gHi: b.gHi, tMinF: b.tMinF, tMaxF: b.tMaxF, low: low, high: high, ok: false,
-            ends: 0 };
+        var g = { gLo: b.gLo, gHi: b.gHi, tMinF: b.tMinF, tMaxF: b.tMaxF, low: low, high: high, ok: false };
         var out = { fit: f, grid: g, placed: 0 };
         var s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
         if (!s) { return out; }
         g.ok = true;
-        var w = widen(flat ? null : s, 0, plotH, low, high, celsius, ink, both);
-        if (w.ends) {
-            g.ends = w.ends;
-            g.low = w.low;
-            g.high = w.high;
-            var rLo = r.lo, rHi = r.hi;
-            if (w.ends & 1) { rLo = Math.min(rLo, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.low, celsius, false)); }
-            if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
-            f = fitRange(rLo, rHi, m, plotH, fullScale);
-            if (ink > 0 && rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }
-            out.fit = f;
+        var w = widen(flat ? null : s, 0, plotH, low, high, celsius, ink);
+        if (!w.ends) {
+            out.placed = w.placed;              // the fit stays, its numbers counted
+            return out;
         }
-        if (!(ink > 0)) { return out; }
-        s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
-        if (s) { out.placed = numbers(lines(s, 0, plotH, g.low, g.high, celsius), 0, plotH, ink); }
+        g.low = w.low;
+        g.high = w.high;
+        var rLo = r.lo, rHi = r.hi;
+        if (w.ends & 1) { rLo = Math.min(rLo, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.low, celsius, false)); }
+        if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
+        f = fitRange(rLo, rHi, m, plotH, fullScale);
+        out.fit = f;
+        if (!(ink > 0)) { return out; }         // THE ONE LINE
+        if (rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }   // its rows round down
+        out.placed = fitNumbers(f, g, plotH, celsius, ink);
         return out;
     }
 
     /**
-     * The curve's fit as a graph with grid lines takes it (temp_grid_fit): while the lines print
-     * numbers, THE TWO NUMBERS (on the numbers' margins, the fit as it is, or widened at the
-     * nearer end, or at both, the first whose lines print two numbers), else, and where none
-     * does, THE TWO LINES on the margins m.
+     * Which try a graph with grid lines takes (temp_grid_fit): the first, THE ONE LINE on the
+     * margins m; while the lines print numbers and it prints none, THE ONE NUMBER on the numbers'
+     * margins (margins()), where they leave the curve CURVE_MIN rows and it prints one; else the
+     * first. fit() tries the watch's integer fit (fitOn()), the preview its own scale.
+     * @param {function({top: number, bottom: number}, number): {placed: number}} attempt One try:
+     *     on the margins given, widened by THE ONE LINE (0) or by THE ONE NUMBER with the ink given;
+     *     its `placed`, how many numbers its lines print (0 without ink).
+     * @param {{top: number, bottom: number}} m The curve's margins, rows.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()); 0 while they are off.
+     * @returns {{placed: number}} The try taken, as attempt returned it.
+     */
+    function choose(attempt, m, plotH, ink) {
+        var first = attempt(m, 0);
+        if (first.placed > 0 || !(ink > 0)) { return first; }   // a number prints, or none is asked for
+        var mn = margins(m, ink);
+        if (!curveKeepsRows(mn, plotH)) { return first; }      // SHORT GRAPHS
+        var numbered = attempt(mn, ink);
+        return numbered.placed > 0 ? numbered : first;
+    }
+
+    /**
+     * The curve's fit as a graph with grid lines takes it (temp_grid_fit): THE ONE LINE on the
+     * margins m, the fit as Grid lines off draws it where a line shows; while the lines print
+     * numbers and that fit prints none, THE ONE NUMBER on the numbers' margins (where they leave the
+     * curve CURVE_MIN rows) where it prints one, else the first fit (choose()).
      * @param {{lo: number, hi: number}} r The fit range, bytes.
      * @param {{top: number, bottom: number}} m The margins.
      * @param {number} plotH The plot's content rows.
@@ -479,22 +522,17 @@
      * @param {boolean} celsius Values in °C.
      * @param {number=} ink The numbers' digit ink, in rows (inkH()); 0 or none while they are off.
      * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
-     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean,
-     *     ends: number}}}
+     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean}}}
      */
     function fit(r, m, plotH, fullScale, band, low, high, celsius, ink) {
         var b = flatBand(band, r.lo, r.hi), flat = Boolean(b);
         b = b || band;
-        var on;
-        if (ink > 0) {
-            var mn = margins(m, ink);
-            for (var both = 0; both <= 1; both += 1) {
-                on = fitOn(r, mn, plotH, fullScale, b, flat, low, high, celsius, ink, both === 1);
-                if (on.placed >= 2) { return { fit: on.fit, grid: on.grid }; }
-                if (on.grid.ends !== 1 && on.grid.ends !== 2) { break; }   // both, or nothing to widen
-            }
-        }
-        on = fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, 0, false);
+        ink = ink || 0;
+        var on = choose(function (mm, numbersInk) {
+            var tried = fitOn(r, mm, plotH, fullScale, b, flat, low, high, celsius, numbersInk);
+            if (!numbersInk && ink > 0) { tried.placed = fitNumbers(tried.fit, tried.grid, plotH, celsius, ink); }
+            return tried;
+        }, m, plotH, ink);
         return { fit: on.fit, grid: on.grid };
     }
 
@@ -637,6 +675,7 @@
         GIVE_SIDE: GIVE_SIDE,
         GIVE_OVER: GIVE_OVER,
         MAX_LINES: MAX_LINES,
+        CURVE_MIN: CURVE_MIN,
         F_MIN: F_MIN,
         F_MAX: F_MAX,
         T_LIMIT: T_LIMIT,
@@ -657,6 +696,7 @@
         fitRange: fitRange,
         margins: margins,
         fitOn: fitOn,
+        choose: choose,
         fit: fit,
         every: every,
         from: from,

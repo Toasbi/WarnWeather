@@ -1271,17 +1271,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * The grid lines of this graph (forecast_layer.c grid_build): over the range its labels
          * print, and the dashed lines past it, in the plot's content rows, their numbers placed
          * while they show, by the ink of the size they print in (gridSmall: Gothic 18 on a 5-day
-         * graph). Where fewer than two would show at the first step, the range and the
-         * curve's scale widen first (temp-grid.js widen, the watch's temp_grid_fit THE TWO LINES):
-         * the scale's ends (tmin, tmax) to the nearest line past the low or the high, so the
-         * curve, drawn later on yT, keeps its shape on a slightly taller scale, and those lines
-         * take the margin rows. A flat curve's scale widens to both lines either side of it. The
-         * high and low keep printing the curve's own values (tLabelMin, tLabelMax). While the
-         * numbers show, THE TWO NUMBERS first, as temp-grid.js fit tries them: the curve's
-         * margins (ytop, ybot) at least the rows a number needs with its line on a margin row
-         * (temp-grid.js margins), the scale as it is, or widened at the nearer end to the line
-         * whose number the rhythm names, or at both, the first whose lines print two numbers;
-         * where none does, the margins and THE TWO LINES as without numbers.
+         * graph). The range and the curve's scale widen as temp_grid.h THE ONE LINE and THE ONE
+         * NUMBER say, through temp-grid.js choose, on the preview's own scale: its ends (tmin,
+         * tmax) and its margins (ytop, ybot), so the curve, drawn later on yT, keeps its shape. The
+         * high and low keep printing the curve's own values (tLabelMin, tLabelMax).
          * @returns {!Array<{t: number, y: number, ink: ?number, dashed: boolean}>} none while it
          *   draws no grid lines.
          */
@@ -1291,45 +1284,45 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var celsius = state.temperatureUnits !== 'f';
             var ink = gridNumbers ? tempGrid.inkH(gridSmall) : 0;
             var own = { ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax };
+            // The curve's own margins in watch rows from the plot's top and its zero row, rounded as
+            // a short graph's are (shortMargins).
+            var ownRows = { top: Math.round((ytop - PTL) / gu), bottom: Math.round((PB - ybot) / gu) };
             /**
-             * One try (temp-grid.js fitOn): the scale on the margins ytop and ybot from the curve's
-             * own ends, widened by THE TWO LINES, or by THE TWO NUMBERS with `numbersInk` (both ends
-             * with `both`), and its lines, their numbers placed while they show.
-             * @param {number} numbersInk The numbers' ink THE TWO NUMBERS count by; 0: THE TWO LINES.
-             * @param {boolean} both Both ends widen.
-             * @returns {{ends: number, set: ?Object, placed: number}} The ends widened, the lines
-             *   (null without a scale) and how many have a number.
+             * One try (temp-grid.js choose; fitOn on the watch): the scale on the margins m from the
+             * curve's own ends, widened by THE ONE LINE, or by THE ONE NUMBER with `numbersInk`, and
+             * its lines, their numbers placed while they show. A margin wider than the curve's own
+             * (the numbers') takes its row; the curve's own keeps its pixels.
+             * @param {{top: number, bottom: number}} m The margins, watch rows.
+             * @param {number} numbersInk The numbers' ink THE ONE NUMBER counts by; 0: THE ONE LINE.
+             * @returns {{set: ?Object, placed: number, ytop: number, ybot: number, tmin: number,
+             *   tmax: number}} The lines (null without a scale), how many have a number, and the
+             *   scale's margins and ends.
              */
-            function attempt(numbersInk, both) {
+            function attempt(m, numbersInk) {
+                ytop = m.top > ownRows.top ? PTL + m.top * gu : own.ytop;
+                ybot = m.bottom > ownRows.bottom ? PB - m.bottom * gu : own.ybot;
                 tmin = own.tmin;
                 tmax = own.tmax;
-                var w = tempGrid.widen(gridScale(), top, base, tLabelMin, tLabelMax, celsius, numbersInk, both);
-                if (w.ends) {
-                    var flat = !(tmax > tmin);
-                    if (w.ends & 1) { tmin = flat ? w.low : Math.min(tmin, w.low); }
-                    if (w.ends & 2) { tmax = flat ? w.high : Math.max(tmax, w.high); }
+                var w = tempGrid.widen(gridScale(), top, base, tLabelMin, tLabelMax, celsius, numbersInk);
+                var set = w.set, placed = w.placed;   // THE ONE NUMBER's, where a number prints as it is
+                if (!set) {
+                    if (w.ends) {
+                        var flat = !(tmax > tmin);
+                        if (w.ends & 1) { tmin = flat ? w.low : Math.min(tmin, w.low); }
+                        if (w.ends & 2) { tmax = flat ? w.high : Math.max(tmax, w.high); }
+                    }
+                    var sc = gridScale();
+                    set = sc ? tempGrid.lines(sc, top, base, w.low, w.high, celsius) : null;
+                    placed = set && ink ? tempGrid.numbers(set, top, base, ink) : 0;
                 }
-                var sc = gridScale();
-                var set = sc ? tempGrid.lines(sc, top, base, w.low, w.high, celsius) : null;
-                return { ends: w.ends, set: set, placed: set && ink ? tempGrid.numbers(set, top, base, ink) : 0 };
+                return { set: set, placed: placed, ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax };
             }
-            var a;
-            if (ink) {
-                // The rows a number needs over its line and under it (its ink, its outline and the
-                // zero row), in watch rows from the plot's top and its zero row.
-                var rows = tempGrid.margins({ top: 0, bottom: 0 }, ink);
-                ytop = Math.max(own.ytop, PTL + rows.top * gu);
-                ybot = Math.min(own.ybot, PB - rows.bottom * gu);
-                for (var both = 0; both <= 1; both += 1) {
-                    a = attempt(ink, both === 1);
-                    if (a.placed >= 2) { return a.set.lines.slice(0, a.set.n); }
-                    if (a.ends !== 1 && a.ends !== 2) { break; }   // both widened, or nothing to widen
-                }
-                ytop = own.ytop;
-                ybot = own.ybot;
-            }
-            a = attempt(0, false);
-            return a.set ? a.set.lines.slice(0, a.set.n) : [];
+            var c = tempGrid.choose(attempt, ownRows, base - top, ink);
+            ytop = c.ytop;
+            ybot = c.ybot;
+            tmin = c.tmin;
+            tmax = c.tmax;
+            return c.set ? c.set.lines : [];
         }
         var grid = gridLines();
         // The high's and low's ink boxes On graph (drawNumbersOnGraph writes them), in watch
