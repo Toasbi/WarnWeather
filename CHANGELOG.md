@@ -9,8 +9,8 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 
 ```
 **Added**
-- Presets: save your watch's look, switch between looks, and share them
-- Presets made for your watch to try*
+- Save your watch's look as a preset, switch between presets, and share them
+- Try presets made for your watch without losing your own*
 
 **Changed**
 - Rounded corners on the forecast and heart rate lines (Pebble 2, Pebble 2 Duo and Pebble Time 2)
@@ -20,7 +20,6 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 - Screens are called Default, Flick 1 and Flick 2*
 
 **Fixed**
-- Daily summary showing its weekdays twice under a 3-day graph**
 - Minor fixes
 
 * Not on Pebble Classic or Steel
