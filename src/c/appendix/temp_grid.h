@@ -359,15 +359,19 @@ static inline int temp_grid_numbers(TempGridLine *lines, TempGridSet set, int to
 // ink_h), and widens to the nearest line past the low or the high whose number the rhythm names:
 // every `every`th line from the one temp_grid_from names (0 where no line shows). Returns the
 // ends it widened: bit 0 the low, bit 1 the high, both only for THE FLAT BAND, 0 none (a line or
-// a number shows, or the plot shows no row).
+// a number shows, or the plot shows no row); *placed: how many numbers print where they widen
+// nothing (THE ONE NUMBER, lines[] holding them), else 0.
 static inline int temp_grid_widen(const TempGridScale *s, int top, int base, int *low,
-                                  int *high, bool celsius, int ink_h, TempGridLine *lines) {
+                                  int *high, bool celsius, int ink_h, TempGridLine *lines,
+                                  int *placed) {
     int step = celsius ? TEMP_GRID_STEP_C : TEMP_GRID_STEP_F, from = 0, vlo, vhi;
     const int dashed = celsius ? TEMP_GRID_DASHED_C : TEMP_GRID_DASHED_F;
+    *placed = 0;
     if (top + TEMP_GRID_ROW_TOP > base - TEMP_GRID_ROW_BASE) { return 0; }
     if (s && ink_h > 0) {
         const TempGridSet set = temp_grid_lines(s, top, base, *low, *high, celsius, lines);
-        if (temp_grid_numbers(lines, set, top, base, ink_h) > 0) { return 0; }
+        *placed = temp_grid_numbers(lines, set, top, base, ink_h);
+        if (*placed > 0) { return 0; }
         if (set.n > 0) {                        // the lines the rhythm gives a number
             from = temp_grid_from(lines, set.n);
             step = set.step * temp_grid_every(set.dy, ink_h);
@@ -463,27 +467,28 @@ static inline int temp_grid_fit_on(TempAxisRange r, TempMargin m, int plot_h, in
         return 0;
     }
     g->ok = 1;
+    int placed;
     const int ends = temp_grid_widen(flat ? NULL : &s, 0, plot_h, &low, &high, celsius, ink_h,
-                                     lines);
-    if (ends) {
-        g->low = (int16_t) low;
-        g->high = (int16_t) high;
-        if (ends & 1) {
-            const int b = temp_grid_byte(g->g_lo, g->g_hi, g->t_min_f, g->t_max_f, low, celsius,
-                                         false);
-            if (b < r.lo) { r.lo = b; }
-        }
-        if (ends & 2) {
-            const int b = temp_grid_byte(g->g_lo, g->g_hi, g->t_min_f, g->t_max_f, high, celsius,
-                                         true);
-            if (b > r.hi) { r.hi = b; }
-        }
-        *fit = temp_axis_fit_range(r, m, plot_h, full_scale);
-        if (ink_h > 0 && r.lo < 0) {            // a byte under the wire's 0: its rows round down
-            fit->off = m.bottom - (int) temp_grid_floor_div((int32_t) r.lo * fit->d, fit->span);
-        }
+                                     lines, &placed);
+    if (!ends) { return placed; }               // the fit stays, its numbers counted
+    g->low = (int16_t) low;
+    g->high = (int16_t) high;
+    if (ends & 1) {
+        const int b = temp_grid_byte(g->g_lo, g->g_hi, g->t_min_f, g->t_max_f, low, celsius,
+                                     false);
+        if (b < r.lo) { r.lo = b; }
     }
-    return ink_h > 0 ? temp_grid_fit_numbers(*fit, g, plot_h, celsius, ink_h, lines) : 0;
+    if (ends & 2) {
+        const int b = temp_grid_byte(g->g_lo, g->g_hi, g->t_min_f, g->t_max_f, high, celsius,
+                                     true);
+        if (b > r.hi) { r.hi = b; }
+    }
+    *fit = temp_axis_fit_range(r, m, plot_h, full_scale);
+    if (ink_h <= 0) { return 0; }               // THE ONE LINE
+    if (r.lo < 0) {                             // a byte under the wire's 0: its rows round down
+        fit->off = m.bottom - (int) temp_grid_floor_div((int32_t) r.lo * fit->d, fit->span);
+    }
+    return temp_grid_fit_numbers(*fit, g, plot_h, celsius, ink_h, lines);
 }
 
 // The curve's fit (temp_axis_pad.h temp_axis_fit_range: the fit range `r`, bytes, on the

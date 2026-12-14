@@ -1314,15 +1314,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 tmin = own.tmin;
                 tmax = own.tmax;
                 var w = tempGrid.widen(gridScale(), top, base, tLabelMin, tLabelMax, celsius, numbersInk);
-                if (w.ends) {
-                    var flat = !(tmax > tmin);
-                    if (w.ends & 1) { tmin = flat ? w.low : Math.min(tmin, w.low); }
-                    if (w.ends & 2) { tmax = flat ? w.high : Math.max(tmax, w.high); }
+                var set = w.set, placed = w.placed;   // THE ONE NUMBER's, where a number prints as it is
+                if (!set) {
+                    if (w.ends) {
+                        var flat = !(tmax > tmin);
+                        if (w.ends & 1) { tmin = flat ? w.low : Math.min(tmin, w.low); }
+                        if (w.ends & 2) { tmax = flat ? w.high : Math.max(tmax, w.high); }
+                    }
+                    var sc = gridScale();
+                    set = sc ? tempGrid.lines(sc, top, base, w.low, w.high, celsius) : null;
+                    placed = set && ink ? tempGrid.numbers(set, top, base, ink) : 0;
                 }
-                var sc = gridScale();
-                var set = sc ? tempGrid.lines(sc, top, base, w.low, w.high, celsius) : null;
-                return { set: set, placed: set && ink ? tempGrid.numbers(set, top, base, ink) : 0, ytop: ytop,
-                    ybot: ybot, tmin: tmin, tmax: tmax };
+                return { set: set, placed: placed, ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax };
             }
             var c = tempGrid.choose(attempt, ownRows, base - top, ink);
             ytop = c.ytop;

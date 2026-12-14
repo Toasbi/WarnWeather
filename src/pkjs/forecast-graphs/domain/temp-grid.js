@@ -310,16 +310,23 @@
      * @param {number} high The high it names.
      * @param {boolean} celsius Values in °C.
      * @param {number=} ink The numbers' digit ink, in rows (inkH()); 0 or none while they are off.
-     * @returns {{ends: number, low: number, high: number}} The ends widened (bit 0 the low, bit 1
-     *     the high, both only for a flat band, 0 none) and the range.
+     * @returns {{ends: number, low: number, high: number, placed: number, set: ?Object}} The ends
+     *     widened (bit 0 the low, bit 1 the high, both only for a flat band, 0 none) and the range;
+     *     where the numbers widen nothing (THE ONE NUMBER), how many print and the lines they print
+     *     on (lines()'s set), else 0 and null.
      */
     function widen(s, top, base, low, high, celsius, ink) {
         var step = celsius ? STEP_C : STEP_F, dashed = celsius ? DASHED_C : DASHED_F, f = 0;
-        var out = { ends: 0, low: low, high: high };
+        var out = { ends: 0, low: low, high: high, placed: 0, set: null };
         if (top + ROW_TOP > base - ROW_BASE) { return out; }
         if (s && ink > 0) {
             var set = lines(s, top, base, low, high, celsius);
-            if (numbers(set, top, base, ink) > 0) { return out; }
+            var placed = numbers(set, top, base, ink);
+            if (placed > 0) {
+                out.placed = placed;
+                out.set = set;
+                return out;
+            }
             if (set.n > 0) {                    // the lines the rhythm gives a number
                 f = from(set.lines);
                 step = set.step * every(set.dy, ink);
@@ -461,17 +468,20 @@
         if (!s) { return out; }
         g.ok = true;
         var w = widen(flat ? null : s, 0, plotH, low, high, celsius, ink);
-        if (w.ends) {
-            g.low = w.low;
-            g.high = w.high;
-            var rLo = r.lo, rHi = r.hi;
-            if (w.ends & 1) { rLo = Math.min(rLo, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.low, celsius, false)); }
-            if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
-            f = fitRange(rLo, rHi, m, plotH, fullScale);
-            if (ink > 0 && rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }
-            out.fit = f;
+        if (!w.ends) {
+            out.placed = w.placed;              // the fit stays, its numbers counted
+            return out;
         }
-        if (ink > 0) { out.placed = fitNumbers(f, g, plotH, celsius, ink); }
+        g.low = w.low;
+        g.high = w.high;
+        var rLo = r.lo, rHi = r.hi;
+        if (w.ends & 1) { rLo = Math.min(rLo, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.low, celsius, false)); }
+        if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
+        f = fitRange(rLo, rHi, m, plotH, fullScale);
+        out.fit = f;
+        if (!(ink > 0)) { return out; }         // THE ONE LINE
+        if (rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }   // its rows round down
+        out.placed = fitNumbers(f, g, plotH, celsius, ink);
         return out;
     }
 
