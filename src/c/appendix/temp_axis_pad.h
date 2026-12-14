@@ -174,6 +174,12 @@ static inline TempMargin temp_axis_margins(int inset, int plot_h, int anchors) {
 // THE ONE NUMBER). Outside the emery guard: temp_grid.h compiles on every platform.
 #define TEMP_AXIS_CURVE_MIN 6
 
+// Whether the margins m leave the curve TEMP_AXIS_CURVE_MIN rows of a plot `plot_h` content rows
+// tall.
+static inline bool temp_axis_curve_keeps_rows(TempMargin m, int plot_h) {
+    return plot_h - m.top - m.bottom >= TEMP_AXIS_CURVE_MIN;
+}
+
 #if defined(PBL_PLATFORM_EMERY)
 // emery: SHORT GRAPHS (the owner, 12 Dec, on a stacked Daily summary the screen editor found too
 // tall: "The forecast can't just get smaller?"; docs/adr/0015, its 2026-12-12 amendment). A
@@ -196,9 +202,9 @@ static inline TempMargin temp_axis_margins(int inset, int plot_h, int anchors) {
 // shorter than both and TEMP_AXIS_CURVE_MIN (SHORT GRAPHS): the rows left to them shared as they
 // share theirs, equal ones alike, the odd row the bottom's; 0 both where the plot has no more.
 static inline TempMargin temp_axis_margins_short(TempMargin m, int plot_h) {
-    const int sum = m.top + m.bottom, keep = plot_h - TEMP_AXIS_CURVE_MIN;
-    if (sum <= keep || sum <= 0) { return m; }
-    const int both = keep > 0 ? keep : 0;
+    const int sum = m.top + m.bottom;
+    if (temp_axis_curve_keeps_rows(m, plot_h) || sum <= 0) { return m; }
+    const int keep = plot_h - TEMP_AXIS_CURVE_MIN, both = keep > 0 ? keep : 0;
     const int top = (int)((unsigned)(both * m.top) / (unsigned)sum);
     return (TempMargin){ .top = (int16_t)top, .bottom = (int16_t)(both - top) };
 }

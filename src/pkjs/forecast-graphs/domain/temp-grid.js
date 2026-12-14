@@ -388,6 +388,17 @@
     }
 
     /**
+     * Whether the margins m leave the curve CURVE_MIN rows of a plot plotH content rows tall
+     * (temp_axis_pad.h temp_axis_curve_keeps_rows, SHORT GRAPHS).
+     * @param {{top: number, bottom: number}} m The margins.
+     * @param {number} plotH The plot's content rows.
+     * @returns {boolean}
+     */
+    function curveKeepsRows(m, plotH) {
+        return plotH - m.top - m.bottom >= CURVE_MIN;
+    }
+
+    /**
      * THE ONE NUMBER (temp_grid_margins): the curve's margins where its own fit prints no number
      * ink rows tall, at least the rows a number needs with its line on a margin row, its ink and
      * its outline inside the plot; a larger margin stays.
@@ -476,7 +487,7 @@
         b = b || band;
         var on = fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink || 0, false);
         var mn = margins(m, ink);
-        if (on.placed < 1 && ink > 0 && plotH - mn.top - mn.bottom >= CURVE_MIN) {   // SHORT GRAPHS
+        if (on.placed < 1 && ink > 0 && curveKeepsRows(mn, plotH)) {
             var numbered = fitOn(r, mn, plotH, fullScale, b, flat, low, high, celsius, ink, true);
             if (numbered.placed >= 1) { on = numbered; }
         }

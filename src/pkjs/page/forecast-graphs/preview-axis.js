@@ -321,6 +321,18 @@
     }
 
     /**
+     * Whether margins leave a curve its rows (temp_axis_pad.h temp_axis_curve_keeps_rows, mirrored
+     * in watch rows): TEMP_AXIS_CURVE_MIN rows of a plot `plotRows` rows tall between them.
+     * @param {number} top The top margin, rows.
+     * @param {number} bottom The bottom margin, rows.
+     * @param {number} plotRows The plot's content rows, between its stripe bands.
+     * @returns {boolean}
+     */
+    function curveKeepsRows(top, bottom, plotRows) {
+        return plotRows - top - bottom >= TEMP_AXIS_CURVE_MIN;
+    }
+
+    /**
      * A short graph's margins (temp_axis_pad.h temp_axis_margins_short, mirrored in watch rows):
      * where a plot `plotRows` rows tall is shorter than both margins and TEMP_AXIS_CURVE_MIN rows
      * of curve, the margins give up rows until the curve has them, or the whole plot, the rows
@@ -331,9 +343,10 @@
      * @returns {{top: number, bottom: number}} The margins, rows.
      */
     function shortMargins(top, bottom, plotRows) {
-        var sum = top + bottom, keep = plotRows - TEMP_AXIS_CURVE_MIN;
-        if (sum <= keep || sum <= 0) { return { top: top, bottom: bottom }; }
-        var both = keep > 0 ? keep : 0, t = Math.floor(both * top / sum);
+        var sum = top + bottom;
+        if (curveKeepsRows(top, bottom, plotRows) || sum <= 0) { return { top: top, bottom: bottom }; }
+        var keep = plotRows - TEMP_AXIS_CURVE_MIN, both = keep > 0 ? keep : 0;
+        var t = Math.floor(both * top / sum);
         return { top: t, bottom: both - t };
     }
 
@@ -411,6 +424,7 @@
         bothNumbers: bothNumbers,
         anchorShare: anchorShare,
         alignLabels: alignLabels,
+        curveKeepsRows: curveKeepsRows,
         shortMargins: shortMargins,
         loLabelShown: loLabelShown,
         numbersFit: numbersFit,

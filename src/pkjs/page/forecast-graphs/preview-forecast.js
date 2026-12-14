@@ -1320,11 +1320,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             if (ink && a.placed < 1) {
                 // The rows a number needs over its line and under it (its ink, its outline and the
                 // zero row), in watch rows from the plot's top and its zero row, where they leave the
-                // curve its rows (temp-grid.js CURVE_MIN, SHORT GRAPHS).
+                // curve its rows (preview-axis.js curveKeepsRows, SHORT GRAPHS).
                 var rows = tempGrid.margins({ top: 0, bottom: 0 }, ink);
                 ytop = Math.max(own.ytop, PTL + rows.top * gu);
                 ybot = Math.min(own.ybot, PB - rows.bottom * gu);
-                var b = Math.round((ybot - ytop) / gu) >= tempGrid.CURVE_MIN ? attempt(ink) : null;
+                var b = previewAxis.curveKeepsRows(Math.round((ytop - PTL) / gu), Math.round((PB - ybot) / gu),
+                    base - top) ? attempt(ink) : null;
                 if (b && b.placed >= 1) { return b.set.lines.slice(0, b.set.n); }
                 ytop = own.ytop;
                 ybot = own.ybot;

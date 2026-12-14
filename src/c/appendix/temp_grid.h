@@ -505,7 +505,7 @@ static inline TempAxisFit temp_grid_fit(TempAxisRange r, TempMargin m, int plot_
     }
     const TempMargin mn = temp_grid_margins(m, ink_h);
     TempGridFit gn = *g;
-    if (plot_h - mn.top - mn.bottom >= TEMP_AXIS_CURVE_MIN    // SHORT GRAPHS: the curve's rows
+    if (temp_axis_curve_keeps_rows(mn, plot_h)    // SHORT GRAPHS
             && temp_grid_fit_on(r, mn, plot_h, full_scale, flat, low, high, celsius, ink_h, true,
                                 lines, &gn, &numbered) > 0) {
         *g = gn;
