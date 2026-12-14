@@ -432,6 +432,37 @@ test("one number: its outline stays off the zero row's axis line (the code revie
   assert.deepEqual(w.fit, ownFit(grid.margins(bars, grid.INK_H), 64));
 });
 
+test("choose: the first try, or the numbers' margins where they print a number (the preview's too)", () => {
+  const m = { top: MARGIN, bottom: MARGIN };
+  /**
+   * A try that prints `first` numbers on THE ONE LINE and `numbered` on THE ONE NUMBER, and the
+   * margins and ink of each call to it.
+   * @param {number} first What THE ONE LINE's try prints.
+   * @param {number} numbered What THE ONE NUMBER's prints.
+   * @returns {{attempt: function(Object, number): Object, calls: !Array<string>}}
+   */
+  function tries(first, numbered) {
+    const calls = [];
+    return { calls: calls, attempt: (mm, numbersInk) => {
+      calls.push(mm.top + '/' + mm.bottom + ':' + numbersInk);
+      return { placed: numbersInk ? numbered : first, numbersInk: numbersInk };
+    } };
+  }
+  const NUMBERS = '7/9:' + grid.INK_H;
+  [
+    [1, 1, 62, grid.INK_H, 0, ['7/7:0'], 'a number on the first try'],
+    [0, 1, 62, 0, 0, ['7/7:0'], 'no numbers asked for'],
+    [0, 1, 62, grid.INK_H, grid.INK_H, ['7/7:0', NUMBERS], 'one on the numbers\' margins'],
+    [0, 0, 62, grid.INK_H, 0, ['7/7:0', NUMBERS], 'none on either: the first'],
+    [0, 1, 7 + 9 + grid.CURVE_MIN - 1, grid.INK_H, 0, ['7/7:0'], 'SHORT GRAPHS: too few rows of curve'],
+    [0, 1, 7 + 9 + grid.CURVE_MIN, grid.INK_H, grid.INK_H, ['7/7:0', NUMBERS], 'SHORT GRAPHS: enough']
+  ].forEach(([first, numbered, plotH, ink, taken, calls, what]) => {
+    const t = tries(first, numbered);
+    assert.equal(grid.choose(t.attempt, m, plotH, ink).numbersInk, taken, what);
+    assert.deepEqual(t.calls, calls, what);
+  });
+});
+
 test('a flat band: one °F a byte through the curve, which lands between the lines either side', () => {
   assert.deepEqual(grid.flatBand({ gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 125, 125),
     { gLo: 125, gHi: 126, tMinF: 50, tMaxF: 51 });

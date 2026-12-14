@@ -16,13 +16,13 @@
 // dotted ones, each group nearest 0 first); widen() the range THE ONE LINE widens to where no
 // line shows (the owner, 14 Dec: "It should be okay that there's only one, but it's in the
 // better centered or spaced"), or THE ONE NUMBER where no number does, at the nearer end, margins()
-// the curve's margins where the numbers need them, and fit() the curve's fit widened with it (the
-// watch's integer fit, fitOn() each of its tries; the preview widens its own scale's ends by
-// margins() and widen()); run() and runs() the runs of ink a dotted or
-// a dashed line draws; numbers() sets each line's number's first ink row (null: none), by the
-// ink of the size they print in (small(), inkH(): Gothic 18 on a 5-day graph, else Gothic 24),
-// and hiloLarge() says whether the high and low print in Gothic 24 beside them; xs() the
-// numbers' columns; givesWay() whether a number gives way to the high's or the low's ink.
+// the curve's margins where the numbers need them, choose() which of its tries a graph takes, and
+// fit() the curve's fit widened with it (the watch's integer fit, fitOn() each of its tries; the
+// preview chooses between tries on its own scale, widened by widen()); run() and runs() the runs of
+// ink a dotted or a dashed line draws; numbers() sets each line's number's first ink row (null:
+// none), by the ink of the size they print in (small(), inkH(): Gothic 18 on a 5-day graph, else
+// Gothic 24), and hiloLarge() says whether the high and low print in Gothic 24 beside them; xs()
+// the numbers' columns; givesWay() whether a number gives way to the high's or the low's ink.
 //
 // Every product stays inside 2^31 (the header's bounds), so plain numbers hold them exactly.
 //
@@ -465,10 +465,32 @@
     }
 
     /**
+     * Which try a graph with grid lines takes (temp_grid_fit): the first, THE ONE LINE on the
+     * margins m; while the lines print numbers and it prints none, THE ONE NUMBER on the numbers'
+     * margins (margins()), where they leave the curve CURVE_MIN rows and it prints one; else the
+     * first. fit() tries the watch's integer fit (fitOn()), the preview its own scale.
+     * @param {function({top: number, bottom: number}, number): {placed: number}} attempt One try:
+     *     on the margins given, widened by THE ONE LINE (0) or by THE ONE NUMBER with the ink given;
+     *     its `placed`, how many numbers its lines print (0 without ink).
+     * @param {{top: number, bottom: number}} m The curve's margins, rows.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()); 0 while they are off.
+     * @returns {{placed: number}} The try taken, as attempt returned it.
+     */
+    function choose(attempt, m, plotH, ink) {
+        var first = attempt(m, 0);
+        if (first.placed > 0 || !(ink > 0)) { return first; }   // a number prints, or none is asked for
+        var mn = margins(m, ink);
+        if (!curveKeepsRows(mn, plotH)) { return first; }      // SHORT GRAPHS
+        var numbered = attempt(mn, ink);
+        return numbered.placed > 0 ? numbered : first;
+    }
+
+    /**
      * The curve's fit as a graph with grid lines takes it (temp_grid_fit): THE ONE LINE on the
      * margins m, the fit as Grid lines off draws it where a line shows; while the lines print
      * numbers and that fit prints none, THE ONE NUMBER on the numbers' margins (where they leave the
-     * curve CURVE_MIN rows) where it prints one, else the first fit.
+     * curve CURVE_MIN rows) where it prints one, else the first fit (choose()).
      * @param {{lo: number, hi: number}} r The fit range, bytes.
      * @param {{top: number, bottom: number}} m The margins.
      * @param {number} plotH The plot's content rows.
@@ -485,12 +507,10 @@
     function fit(r, m, plotH, fullScale, band, low, high, celsius, ink) {
         var b = flatBand(band, r.lo, r.hi), flat = Boolean(b);
         b = b || band;
-        var on = fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink || 0, false);
-        var mn = margins(m, ink);
-        if (on.placed < 1 && ink > 0 && curveKeepsRows(mn, plotH)) {
-            var numbered = fitOn(r, mn, plotH, fullScale, b, flat, low, high, celsius, ink, true);
-            if (numbered.placed >= 1) { on = numbered; }
-        }
+        ink = ink || 0;
+        var on = choose(function (mm, numbersInk) {
+            return fitOn(r, mm, plotH, fullScale, b, flat, low, high, celsius, ink, numbersInk > 0);
+        }, m, plotH, ink);
         return { fit: on.fit, grid: on.grid };
     }
 
@@ -654,6 +674,7 @@
         fitRange: fitRange,
         margins: margins,
         fitOn: fitOn,
+        choose: choose,
         fit: fit,
         every: every,
         from: from,
