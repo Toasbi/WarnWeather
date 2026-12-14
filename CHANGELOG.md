@@ -12,10 +12,7 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 - Presets for your watch's look
 
 **Changed**
-- Rounder graph lines (Pebble 2, Pebble 2 Duo and Pebble Time 2)
-- Smoother temperature line
-- Clearer rain bars
-- Brighter Chance of rain colors (color watches)
+- Smoother graph lines and clearer rain bars
 - Screens named Default, Flick 1 and Flick 2*
 
 **Fixed**
