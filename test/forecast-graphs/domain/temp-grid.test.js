@@ -192,47 +192,48 @@ test('one line: where the curve\'s own fit shows a line, nothing widens (the own
   const m = { top: MARGIN, bottom: MARGIN };
   // Miami: a 24 h graph, 24 .. 27 °C (75 .. 81 °F), on emery's 24-hour plot (62 rows).
   let w = widened(62, 75, 81, true);
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [24, 27], 'the labels\' range');
   assert.deepEqual(w.fit, ownFit(m, 62), 'the fit as with Grid lines off');
   assert.equal(said(w.set), '25');
   assert.equal(w.set.lines[0].y, 39);
   w = widened(120, 46, 54, true);   // 8 .. 12 °C: 10 shows
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [8, 12]);
   assert.deepEqual(w.fit, ownFit(m, 120));
   assert.equal(said(w.set), '10');
   assert.equal(said(widened(120, 48, 55, true).set), '10', '9 .. 13 °C');
   w = widened(100, 33, 41, true);   // the owner's 0.6 .. 5 °C: 5 on the top margin row
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [1, 5]);
   assert.equal(said(w.set), '5');
   w = widened(38, 33, 39, true);    // 0 °C shows past the low of 1 °C: a line too
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [1, 4]);
   assert.equal(said(w.set), '0d');
   w = widened(120, 41, 59, true);   // 5 .. 15 °C
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [5, 15]);
   assert.deepEqual(w.fit, ownFit(m, 120));
   assert.equal(said(w.set), '5 10 15');
-  assert.equal(widened(4, 54, 58, true).grid.ends, 0, 'no rows');
+  w = widened(4, 54, 58, true);
+  assert.deepEqual([w.grid.low, w.grid.high], [12, 14], 'no rows');
 });
 
 test('one line: where it shows none, the nearer end widens to exactly one, never both', () => {
   let w = widened(62, 79, 84, true);   // 26 .. 29 °C: 25 and 30 both 1 past
-  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 25, 29], 'the lower on a tie');
+  assert.deepEqual([w.grid.low, w.grid.high], [25, 29], 'the lower on a tie');
   assert.equal(said(w.set), '25');
   assert.equal(w.set.lines[0].y, 62 - MARGIN + 1, 'a row past its margin row');
   assert.equal(w.fit.span, 350);
   w = widened(62, 79, 82, true);       // 26 .. 28 °C: 25 nearer
-  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 25, 28]);
+  assert.deepEqual([w.grid.low, w.grid.high], [25, 28]);
   w = widened(200, 54, 58, true);      // 12.4 .. 14.2 °C: 15 nearer
-  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [2, 12, 15], 'the nearer, past the high');
+  assert.deepEqual([w.grid.low, w.grid.high], [12, 15], 'the nearer, past the high');
   assert.equal(said(w.set), '15');
   assert.ok(w.set.lines[0].y >= MARGIN && w.set.lines[0].y <= MARGIN + 1, 'on its margin row or a row inside');
   assert.equal(w.fit.span, 313);
   assert.equal(said(widened(40, 54, 58, true).set), '15', 'a short plot');
   w = widened(200, 53, 57, false);     // 50 and 60 both 3 past
-  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 50, 57]);
+  assert.deepEqual([w.grid.low, w.grid.high], [50, 57]);
   assert.equal(said(w.set), '50');
   w = widened(20, 54, 58, true);
-  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [2, 12, 15], 'the shortest plots too');
+  assert.deepEqual([w.grid.low, w.grid.high], [12, 15], 'the shortest plots too');
   assert.equal(said(w.set), '15');
   assert.equal(grid.byte(0, 250, 54, 58, 15, true, true), 313);
   assert.equal(grid.byte(0, 250, 33, 41, 0, true, false), -32);
@@ -252,16 +253,17 @@ test('one line over many plots: kept where a line shows, else one end to one lin
           const lo = celsius ? fToC(tMin) : tMin, hi = celsius ? fToC(tMin + span) : tMin + span;
           const own = plotLines(0, base, tMin, tMin + span, celsius);
           const at = celsius + ' ' + base + ' ' + tMin + '..' + (tMin + span);
-          if (own.n > 0 || w.grid.ends === 0) {
+          const unwidened = w.grid.low === lo && w.grid.high === hi;
+          if (own.n > 0 || unwidened) {
             kept++;
-            assert.ok(own.n > 0 && w.grid.ends === 0, at);
+            assert.ok(own.n > 0 && unwidened, at);
             assert.deepEqual(w.fit, ownFit(m, base), at);
             continue;
           }
           moved++;
           const under = (grid.ceilDiv(lo, step) - 1) * step, over = (grid.floorDiv(hi, step) + 1) * step;
           const low = lo - under <= over - hi;
-          assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], low ? [1, under, hi] : [2, lo, over], at);
+          assert.deepEqual([w.grid.low, w.grid.high], low ? [under, hi] : [lo, over], at);
           assert.equal(w.set.lines.filter((l) => l.t >= w.grid.low && l.t <= w.grid.high).length, 1, at);
         }
       }
@@ -327,7 +329,7 @@ test('one number: where the fit THE ONE LINE gives prints one, it stays (the own
   let w = numbered(62, m, 22, 31, false, grid.INK_H, grid.INK_H);
   assert.equal(w.placed, 1);
   assert.equal(inks(w.set), '30:7');
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [22, 31], 'the labels\' range');
   assert.deepEqual(w.fit, ownFit(m, 62), 'the fit as with Grid lines off');
   w = numbered(62, m, 22, 31, false, grid.INK_H_SMALL, grid.INK_H_SMALL);
   assert.equal(inks(w.set), '30:8', 'Gothic 18');
@@ -342,10 +344,10 @@ test('one number: where the fit THE ONE LINE gives prints one, it stays (the own
   assert.equal(inks(numbered(62, m, 75, 81, true, grid.INK_H_SMALL, grid.INK_H_SMALL).set), '25:34');
   // Lines too near for a number each, one printing: the fit stays.
   w = numbered(46, m, 50, 78, true, grid.INK_H, grid.INK_H);
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [10, 26]);
   assert.equal(inks(w.set), '20:13 10:- 15:- 25:-');
   w = numbered(46, m, 23, 38, false, grid.INK_H, grid.INK_H);
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [23, 38]);
   assert.equal(inks(w.set), '40:- 30:19');
   // The shortest graph's 33 rows and the Daily summary's 20 (Gothic 18).
   assert.equal(inks(numbered(33, m, 22, 31, false, grid.INK_H, grid.INK_H).set), '30:4');
@@ -354,13 +356,13 @@ test('one number: where the fit THE ONE LINE gives prints one, it stays (the own
   w = numbered(111, { top: MARGIN, bottom: 24 }, 22, 31, false, grid.INK_H, grid.INK_H);
   assert.equal(inks(w.set), '30:10');
   w = numbered(111, { top: MARGIN, bottom: 24 }, 79, 84, true, grid.INK_H, grid.INK_H);
-  assert.deepEqual([w.grid.ends, w.grid.low], [1, 25]);
+  assert.deepEqual([w.grid.low, w.grid.high], [25, 29]);
   assert.equal(inks(w.set), '25:82', "THE ONE LINE's 25, a row past the margin row");
   // THE FLAT BAND with numbers: both ends, to 5 and 15; 15's number prints, so that fit stays.
   const band = { gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 };
   const flat = grid.fit({ lo: 125, hi: 125 }, m, 40, 250, band, 10, 10, true, grid.INK_H);
   assert.deepEqual(flat.fit, grid.fit({ lo: 125, hi: 125 }, m, 40, 250, band, 10, 10, true).fit);
-  assert.equal(flat.grid.ends, 3);
+  assert.deepEqual([flat.grid.low, flat.grid.high], [5, 15]);
   const fs = grid.scale(40, flat.fit.off, flat.fit.d, flat.fit.span, flat.grid.gLo, flat.grid.gHi, flat.grid.tMinF,
     flat.grid.tMaxF, true);
   const fset = grid.lines(fs, 0, 40, flat.grid.low, flat.grid.high, true);
@@ -375,7 +377,7 @@ test("one number: where it prints none, the numbers' margins make room for one",
   assert.equal(inks(numbered(62, m, 79, 84, true, 0, grid.INK_H).set), '25:-');
   let w = numbered(62, m, 79, 84, true, grid.INK_H, grid.INK_H);
   assert.equal(w.placed, 1);
-  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 25, 29]);
+  assert.deepEqual([w.grid.low, w.grid.high], [25, 29]);
   assert.equal(inks(w.set), '25:47');
   assert.equal(w.set.lines[0].y, 62 - mn.bottom, 'on its margin row: the exact fit');
   assert.equal(62 - (w.fit.off + Math.trunc(250 * w.fit.d / w.fit.span)), mn.top, 'the curve up to the top margin row');
@@ -390,21 +392,21 @@ test("one number: where it prints none, the numbers' margins make room for one",
   // margins lift it, nothing widens.
   assert.equal(inks(numbered(62, m, 77, 82, true, 0, grid.INK_H).set), '25:-');
   w = numbered(62, m, 77, 82, true, grid.INK_H, grid.INK_H);
-  assert.equal(w.grid.ends, 0);
+  assert.deepEqual([w.grid.low, w.grid.high], [25, 28]);
   assert.deepEqual(w.fit, ownFit(mn, 62));
   assert.equal(inks(w.set), '25:47');
   assert.deepEqual(numbered(62, m, 77, 82, true, grid.INK_H_SMALL, grid.INK_H_SMALL).fit, ownFit(m, 62),
     'Gothic 18: the own fit');
   // A dashed line past the low, its number too near the zero row: the low widens to it.
   w = numbered(38, m, 33, 39, true, grid.INK_H, grid.INK_H);
-  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 0, 4]);
+  assert.deepEqual([w.grid.low, w.grid.high], [0, 4]);
   assert.equal(inks(w.set), '0:23');
   w = numbered(38, m, 33, 39, true, grid.INK_H_SMALL, grid.INK_H_SMALL);
-  assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high], [1, 0, 4]);
+  assert.deepEqual([w.grid.low, w.grid.high], [0, 4]);
   assert.equal(inks(w.set), '0:26');
   const counted = grid.fitOn({ lo: 0, hi: 250 }, m, 38, 250, { gLo: 0, gHi: 250, tMinF: 33, tMaxF: 39 }, false, 1, 4,
     true, grid.INK_H_SMALL, true);
-  assert.deepEqual([counted.grid.ends, counted.grid.low, counted.placed], [1, 0, 1], 'the widening counts numbers');
+  assert.deepEqual([counted.grid.low, counted.grid.high, counted.placed], [0, 4, 1], 'the widening counts numbers');
   // SHORT GRAPHS: on 20 rows the numbers' margins would leave the curve 4 rows: no number, the
   // fit THE ONE LINE's; on 22 rows they leave it 6.
   w = numbered(20, m, 77, 82, true, grid.INK_H, grid.INK_H);
@@ -473,7 +475,7 @@ test('a flat band: one °F a byte through the curve, which lands between the lin
   [40, 200].forEach((base) => {
     const w = grid.fit({ lo: 125, hi: 125 }, { top: MARGIN, bottom: MARGIN }, base, 250,
       { gLo: 125, gHi: 125, tMinF: 50, tMaxF: 50 }, 10, 10, true);
-    assert.deepEqual([w.grid.ends, w.grid.low, w.grid.high, w.fit.span], [3, 5, 15, 18], base + ' rows');
+    assert.deepEqual([w.grid.low, w.grid.high, w.fit.span], [5, 15, 18], base + ' rows');
     const s = grid.scale(base, w.fit.off, w.fit.d, w.fit.span, w.grid.gLo, w.grid.gHi, w.grid.tMinF,
       w.grid.tMaxF, true);
     assert.equal(said(grid.lines(s, 0, base, 5, 15, true)), '5 10 15');

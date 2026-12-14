@@ -434,21 +434,19 @@
      * @param {number} ink The numbers' digit ink, in rows; 0 without numbers.
      * @param {boolean} byNumbers THE ONE NUMBER: the widening counts numbers.
      * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
-     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean,
-     *     ends: number}, placed: number}} The fit, the lines' band and range, and how many numbers
-     *     they print (0 without ink).
+     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean},
+     *     placed: number}} The fit, the lines' band and range, and how many numbers they print (0
+     *     without ink).
      */
     function fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink, byNumbers) {
         var f = fitRange(r.lo, r.hi, m, plotH, fullScale);
-        var g = { gLo: b.gLo, gHi: b.gHi, tMinF: b.tMinF, tMaxF: b.tMaxF, low: low, high: high, ok: false,
-            ends: 0 };
+        var g = { gLo: b.gLo, gHi: b.gHi, tMinF: b.tMinF, tMaxF: b.tMaxF, low: low, high: high, ok: false };
         var out = { fit: f, grid: g, placed: 0 };
         var s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
         if (!s) { return out; }
         g.ok = true;
         var w = widen(flat ? null : s, 0, plotH, low, high, celsius, byNumbers ? ink : 0);
         if (w.ends) {
-            g.ends = w.ends;
             g.low = w.low;
             g.high = w.high;
             var rLo = r.lo, rHi = r.hi;
@@ -501,8 +499,7 @@
      * @param {boolean} celsius Values in °C.
      * @param {number=} ink The numbers' digit ink, in rows (inkH()); 0 or none while they are off.
      * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
-     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean,
-     *     ends: number}}}
+     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean}}}
      */
     function fit(r, m, plotH, fullScale, band, low, high, celsius, ink) {
         var b = flatBand(band, r.lo, r.hi), flat = Boolean(b);

@@ -9,8 +9,8 @@
 //   L <celsius> <top> <base> <off> <d> <span> <g_lo> <g_hi> <t_min_f> <t_max_f> <low> <high>
 //     = <valid> [<lines>]
 //   W <celsius> <base> <m_bottom> <m_top> <r_lo> <r_hi> <g_lo> <g_hi> <t_min_f> <t_max_f> <low>
-//     <high> <ink_h> = <ok> <ends> <low> <high> <g_lo> <g_hi> <t_min_f> <t_max_f> <off> <d>
-//     <span> [<lines>]
+//     <high> <ink_h> = <ok> <low> <high> <g_lo> <g_hi> <t_min_f> <t_max_f> <off> <d> <span>
+//     [<lines>]
 //                     temp_grid_fit on a plot 0 .. base (THE ONE LINE, or with the numbers' ink
 //                     ink_h THE ONE NUMBER: each case without numbers, then in Gothic 24 and
 //                     Gothic 18), and the lines on its fit
@@ -63,9 +63,9 @@ static void dump_fit(int celsius, int base, int mb, int mt, int r_lo, int r_hi, 
     const TempAxisFit f = temp_grid_fit((TempAxisRange){ r_lo, r_hi }, (TempMargin){ mt, mb },
                                         base, 250, g_lo, g_hi, t_min, t_max, low, high, celsius,
                                         ink_h, ink_h ? scratch : NULL, &g);
-    printf("W %d %d %d %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d %d",
+    printf("W %d %d %d %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d",
            celsius, base, mb, mt, r_lo, r_hi, g_lo, g_hi, t_min, t_max, low, high, ink_h, g.ok,
-           g.ends, g.low, g.high, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f, f.off, f.d, f.span);
+           g.low, g.high, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f, f.off, f.d, f.span);
     ++s_w;
     TempGridScale s;
     if (g.ok && temp_grid_scale(base, f.off, f.d, f.span, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f,

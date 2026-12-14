@@ -69,8 +69,8 @@ function widenLine(a) {
   const w = grid.fit({ lo: rLo, hi: rHi }, { top: mt, bottom: mb }, base, 250,
     { gLo: gLo, gHi: gHi, tMinF: tMin, tMaxF: tMax }, low, high, c, ink);
   const g = w.grid, f = w.fit;
-  let out = 'W ' + a.join(' ') + ' = ' + [g.ok ? 1 : 0, g.ends, g.low, g.high, g.gLo, g.gHi, g.tMinF, g.tMaxF,
-    f.off, f.d, f.span].join(' ');
+  let out = 'W ' + a.join(' ') + ' = ' + [g.ok ? 1 : 0, g.low, g.high, g.gLo, g.gHi, g.tMinF, g.tMaxF, f.off,
+    f.d, f.span].join(' ');
   const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, c) : null;
   if (s) { out += linesTail(s, 0, base, g.low, g.high, c); }
   return out;
