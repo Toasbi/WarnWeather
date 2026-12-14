@@ -11,6 +11,7 @@ const { readC, cDefine } = require('../../helpers/c-source.js');
 
 const HEADER = readC('src/c/appendix/temp_grid.h');
 const STYLE = readC('src/c/appendix/graph_style.h');
+const PAD = readC('src/c/appendix/temp_axis_pad.h');
 const MARGIN = 7;
 
 /**
@@ -73,11 +74,12 @@ function inks(set) {
   return set.lines.map((l) => l.t + ':' + (l.ink === null ? '-' : l.ink)).join(' ');
 }
 
-test('the constants are temp_grid.h\'s and graph_style.h\'s', () => {
+test('the constants are temp_grid.h\'s, temp_axis_pad.h\'s and graph_style.h\'s', () => {
   ['STEP_C', 'STEP_F', 'DASHED_C', 'DASHED_F', 'MIN_GAP', 'ROW_TOP', 'ROW_BASE', 'DOT_EVERY',
     'DASH_ON', 'DASH_OFF', 'INK_H', 'INK_TOP', 'INK_H_SMALL', 'INK_TOP_SMALL', 'SMALL_DAYS', 'NUM_GAP',
-    'OUTLINE', 'EVERY_MAX', 'EDGE', 'GIVE_SIDE', 'GIVE_OVER', 'MAX_LINES', 'CURVE_MIN', 'F_MAX', 'T_LIMIT']
+    'OUTLINE', 'EVERY_MAX', 'EDGE', 'GIVE_SIDE', 'GIVE_OVER', 'MAX_LINES', 'F_MAX', 'T_LIMIT']
     .forEach((name) => assert.equal(grid[name], cDefine(HEADER, 'TEMP_GRID_' + name), name));
+  assert.equal(grid.CURVE_MIN, cDefine(PAD, 'TEMP_AXIS_CURVE_MIN'), 'CURVE_MIN');
   assert.match(HEADER, new RegExp('#define\\s+TEMP_GRID_F_MIN\\s+\\(' + grid.F_MIN + '\\)'));
   assert.equal(grid.SIDE.LEFT, cDefine(STYLE, 'GS_GRID_VALUES_LEFT'));
   assert.equal(grid.SIDE.RIGHT, cDefine(STYLE, 'GS_GRID_VALUES_RIGHT'));

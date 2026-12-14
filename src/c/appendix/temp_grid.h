@@ -73,7 +73,7 @@
 // fits. That fit is exact: where temp_axis_fit_range rounds a byte under the wire's 0 towards 0,
 // its offset rounds it down (temp_grid_fit_on), so the widened line lands on its margin row or a
 // row inside it, never the row past it. The numbers' margins apply only where they leave the
-// curve TEMP_GRID_CURVE_MIN rows (temp_axis_pad.h SHORT GRAPHS: a 2-row graph's 20-row plot keeps
+// curve TEMP_AXIS_CURVE_MIN rows (temp_axis_pad.h SHORT GRAPHS: a 2-row graph's 20-row plot keeps
 // its 7 px margins). Where neither fit prints a number (a plot too short for one), the graph
 // keeps the fit THE ONE LINE gives and shows what fits. Two fits at most, each widened once: it
 // never loops. The count is THE NUMBERS' before a number gives way to the high's
@@ -139,8 +139,6 @@
 #define TEMP_GRID_GIVE_SIDE     2     // columns a number keeps from the high's or low's ink
 #define TEMP_GRID_GIVE_OVER     3     // rows it keeps over or under it
 #define TEMP_GRID_MAX_LINES     32    // emery's tallest plot (228 rows) shows 29 at most
-#define TEMP_GRID_CURVE_MIN     6     // the curve's rows the numbers' margins leave it at least
-                                      // (temp_axis_pad.h TEMP_AXIS_CURVE_MIN, SHORT GRAPHS)
 #define TEMP_GRID_NO_NUMBER     (-32767)   // a line without a number (TempGridLine.ink)
 
 // Where the numbers stand (graph_style.h GS_GRID_VALUES_*).
@@ -490,7 +488,7 @@ static inline int temp_grid_fit_on(TempAxisRange r, TempMargin m, int plot_h, in
 // on the margins m: the fit as Grid lines off draws it where a line shows. While the lines print
 // numbers `ink_h` rows tall (temp_grid_ink_h; 0 with Grid line values Off) and that fit prints
 // none, THE ONE NUMBER on the numbers' margins (temp_grid_margins, where they leave the curve
-// TEMP_GRID_CURVE_MIN rows), where it prints one; else the first fit (temp_grid_fit_on, lines[]
+// TEMP_AXIS_CURVE_MIN rows), where it prints one; else the first fit (temp_grid_fit_on, lines[]
 // its scratch: TEMP_GRID_MAX_LINES lines, NULL without ink_h). Two fits at most, so it never
 // loops. The band and the lines' range into *g; returns the fit.
 static inline TempAxisFit temp_grid_fit(TempAxisRange r, TempMargin m, int plot_h, int full_scale,
@@ -507,7 +505,7 @@ static inline TempAxisFit temp_grid_fit(TempAxisRange r, TempMargin m, int plot_
     }
     const TempMargin mn = temp_grid_margins(m, ink_h);
     TempGridFit gn = *g;
-    if (plot_h - mn.top - mn.bottom >= TEMP_GRID_CURVE_MIN    // SHORT GRAPHS: the curve's rows
+    if (plot_h - mn.top - mn.bottom >= TEMP_AXIS_CURVE_MIN    // SHORT GRAPHS: the curve's rows
             && temp_grid_fit_on(r, mn, plot_h, full_scale, flat, low, high, celsius, ink_h, true,
                                 lines, &gn, &numbered) > 0) {
         *g = gn;

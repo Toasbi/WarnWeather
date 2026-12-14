@@ -169,6 +169,11 @@ static inline TempMargin temp_axis_margins(int inset, int plot_h, int anchors) {
         .bottom = (int16_t)temp_axis_margin(inset, anchors & TEMP_AXIS_ANCHOR_BOTTOM, plot_h) };
 }
 
+// The rows the curve keeps between its margins at least, where they give up rows on emery's
+// short graphs (SHORT GRAPHS, below) and where the grid lines' numbers' margins apply (temp_grid.h
+// THE ONE NUMBER). Outside the emery guard: temp_grid.h compiles on every platform.
+#define TEMP_AXIS_CURVE_MIN 6
+
 #if defined(PBL_PLATFORM_EMERY)
 // emery: SHORT GRAPHS (the owner, 12 Dec, on a stacked Daily summary the screen editor found too
 // tall: "The forecast can't just get smaller?"; docs/adr/0015, its 2026-12-12 amendment). A
@@ -186,7 +191,6 @@ static inline TempMargin temp_axis_margins(int inset, int plot_h, int anchors) {
 //     labels and weekdays their rows.
 // No graph of 3 rows (60 px) or more meets the first or the third: its shortest plot, four
 // stripes, leaves the curve 9 rows and a number 21. The second only where the two labels touch.
-#define TEMP_AXIS_CURVE_MIN 6
 
 // emery: the margins m of a plot `plot_h` content rows tall, giving up rows where the plot is
 // shorter than both and TEMP_AXIS_CURVE_MIN (SHORT GRAPHS): the rows left to them shared as they

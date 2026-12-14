@@ -108,7 +108,7 @@ int main(void) {
            TEMP_GRID_INK_H_SMALL, TEMP_GRID_INK_TOP_SMALL, TEMP_GRID_SMALL_DAYS, TEMP_GRID_NUM_GAP,
            TEMP_GRID_OUTLINE, TEMP_GRID_EVERY_MAX, TEMP_GRID_EDGE, TEMP_GRID_GIVE_SIDE,
            TEMP_GRID_GIVE_OVER, TEMP_GRID_MAX_LINES, TEMP_GRID_F_MIN, TEMP_GRID_F_MAX,
-           TEMP_GRID_T_LIMIT, TEMP_GRID_CURVE_MIN);
+           TEMP_GRID_T_LIMIT, TEMP_AXIS_CURVE_MIN);
     static const int spans[] = { 0, 1, 3, 8, 15, 30, 55, 90 };
     for (int celsius = 0; celsius <= 1; ++celsius) {
         for (int top = 0; top <= 9; top += 9) {
@@ -230,7 +230,7 @@ int main(void) {
     // line between); 25 .. 28 °C (77 .. 82 °F: the one line on the curve's low, whose Gothic 24
     // number takes THE ONE NUMBER's margins). Each on emery's 24 h plot (62 rows), a tall one, a
     // short one and the short plots under Daily summary (20 rows and up: the numbers' margins
-    // leave the curve TEMP_GRID_CURVE_MIN rows from 22), with the margins the inset gives and with
+    // leave the curve TEMP_AXIS_CURVE_MIN rows from 22), with the margins the inset gives and with
     // the bottom edge anchored.
     static const int owners[][3] = { { 0, 22, 31 }, { 1, 22, 31 }, { 0, 37, 48 }, { 1, 37, 48 },
                                      { 1, 75, 81 }, { 1, 76, 80 }, { 1, 79, 84 }, { 1, 77, 82 } };

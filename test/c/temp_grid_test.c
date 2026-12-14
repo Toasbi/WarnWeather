@@ -902,9 +902,8 @@ static void test_one_number(void) {
                                &g, &fit, l, &n), 1);
     expect("short20.fit", g.ends == 0 && own_fit(fit, m, 20), 1);
     // SHORT GRAPHS: on 20 rows the numbers' margins would leave the curve 4 rows, under
-    // TEMP_GRID_CURVE_MIN: the fit stays THE ONE LINE's, and 25's number (25 .. 28 °C) doesn't
+    // TEMP_AXIS_CURVE_MIN: the fit stays THE ONE LINE's, and 25's number (25 .. 28 °C) doesn't
     // print. On 22 rows they leave it 6, and it does.
-    expect("curve_min", TEMP_GRID_CURVE_MIN, TEMP_AXIS_CURVE_MIN);
     numbered(20, m, 77, 82, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n);
     expect("curve_min.20", numbered(20, m, 77, 82, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit,
                                     l, &n), 0);
@@ -943,7 +942,7 @@ static void test_one_number(void) {
 
 // Over many plots, bands and both sizes, in both units, the bottom edge anchored or not: where
 // the fit THE ONE LINE gives prints a number it stays, the curve's own where it widened nothing;
-// wherever the fit changes, a number prints, on the numbers' margins with TEMP_GRID_CURVE_MIN of
+// wherever the fit changes, a number prints, on the numbers' margins with TEMP_AXIS_CURVE_MIN of
 // the curve's rows left, one end widened at most, that line on its margin row or a row inside
 // it, and the curve between the margin rows; on a plot of 34 rows or more (Gothic 24) or 30
 // (Gothic 18) one always prints.
@@ -980,7 +979,7 @@ static void test_one_number_sweep(void) {
                             gained += was < 1 && now >= 1;
                             if (same) { continue; }
                             expect("sweep2.curve_rows",
-                                   base - mn.top - mn.bottom >= TEMP_GRID_CURVE_MIN, 1);
+                                   base - mn.top - mn.bottom >= TEMP_AXIS_CURVE_MIN, 1);
                             // Widened on the numbers' margins: that line on its row.
                             for (int i = 0; i < n; ++i) {
                                 if ((g.ends & 1) && l[i].t == g.low) {

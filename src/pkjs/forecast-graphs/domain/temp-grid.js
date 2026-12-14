@@ -51,7 +51,8 @@
     var GIVE_SIDE = 2;       // columns a number keeps from the high's or low's ink
     var GIVE_OVER = 3;       // rows it keeps over or under it
     var MAX_LINES = 32;      // the most lines a plot shows (emery's tallest: 29)
-    var CURVE_MIN = 6;       // the curve's rows the numbers' margins leave it at least (SHORT GRAPHS)
+    var CURVE_MIN = 6;       // the curve's rows the numbers' margins leave it at least
+                             // (temp_axis_pad.h TEMP_AXIS_CURVE_MIN, SHORT GRAPHS)
     var F_MIN = -150;        // the band's bounds, °F
     var F_MAX = 200;
     var T_LIMIT = 999;       // the values a line can name
