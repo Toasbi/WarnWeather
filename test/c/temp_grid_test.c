@@ -325,8 +325,7 @@ static void test_one_line(void) {
     int n;
     // Miami, 14 Dec: a 24 h graph in °C whose high and low, 27 and 24 (81 and 75 °F), name the
     // band, on emery's 24-hour plot (62 rows, screen rows 142 .. 204). 25 shows on the curve's
-    // own fit: nothing widens (until 14 Dec the high widened to 30 for a second line, and the
-    // curve lay in the plot's bottom rows).
+    // own fit: nothing widens.
     n = widened(62, 75, 81, true, &g, &fit, l);
     expect("miami.unwidened", unwidened(&g), 1);
     expect("miami.fit", own_fit(fit, m, 62), 1);
@@ -390,8 +389,7 @@ static void test_one_line(void) {
     // A plot that shows no row widens nothing.
     n = widened(4, 54, 58, true, &g, &fit, l);
     expect("no_rows", unwidened(&g) && n == 0, 1);
-    // The shortest plots widen one end too: 12 .. 14 °C on 20 rows, to 15 (until 14 Dec both
-    // ends, to 10 and 15, which stood too near and doubled the step).
+    // The shortest plots widen one end too: 12 .. 14 °C on 20 rows, to 15.
     n = widened(20, 54, 58, true, &g, &fit, l);
     expect("short.range", g.low * 100 + g.high, 12 * 100 + 15);
     expect_said("short", l, n, "15");
@@ -788,8 +786,7 @@ static void test_one_number(void) {
     const TempMargin mn = temp_grid_margins(m, TEMP_GRID_INK_H);   // 7 over, 9 under
     int n;
     // Oslo, 11 Dec: a 24 h graph in °F whose high and low, 31 and 22, name the band, on a plot of
-    // 62 rows. 30 shows with its number on the curve's own fit, in either size: it stays (from
-    // 11 Dec to 14 Dec the low widened to 20 for a second number).
+    // 62 rows. 30 shows with its number on the curve's own fit, in either size: it stays.
     expect("oslo", numbered(62, m, 22, 31, false, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
                             &n), 1);
     expect_numbers("oslo", l, n, "30:7");
@@ -885,8 +882,7 @@ static void test_one_number(void) {
     expect_numbers("dashed.small", l, n, "0:26");
     expect("dashed.small.row", l[0].y, 38 - MARGIN);
     // Lines too near for a number each, one of them printing: the fit stays. 10 .. 26 °C (50 ..
-    // 78 °F) on 46 rows prints 20 alone, 23 .. 38 °F 30 alone (from 11 Dec to 14 Dec they widened
-    // for a second number, to 0 and to 20 and 40).
+    // 78 °F) on 46 rows prints 20 alone, 23 .. 38 °F 30 alone.
     numbered(46, m, 50, 78, true, 0, TEMP_GRID_INK_H, &g0, &fit0, l, &n);
     expect("rhythm", numbered(46, m, 50, 78, true, TEMP_GRID_INK_H, TEMP_GRID_INK_H, &g, &fit, l,
                               &n), 1);

@@ -1271,20 +1271,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * The grid lines of this graph (forecast_layer.c grid_build): over the range its labels
          * print, and the dashed lines past it, in the plot's content rows, their numbers placed
          * while they show, by the ink of the size they print in (gridSmall: Gothic 18 on a 5-day
-         * graph). One line is enough (the owner, 14 Dec: "It should be okay that there's only
-         * one, but it's in the better centered or spaced"): where the curve's own scale shows
-         * one, it stays as the graph draws it without grid lines. Where none would show at the
-         * first step, the range and the curve's scale widen first (temp-grid.js widen, the
-         * watch's temp_grid_fit THE ONE LINE): the scale's nearer end (tmin or tmax) to the
-         * nearest line past the low or the high, so the curve, drawn later on yT, keeps its shape
-         * on a slightly taller scale, and that line takes a margin row. A flat curve's scale
-         * widens to both lines either side of it. The high and low keep printing the curve's own
-         * values (tLabelMin, tLabelMax). While the numbers show and that scale prints none, THE
-         * ONE NUMBER, as temp-grid.js choose takes it: the curve's margins (ytop, ybot) at least the
-         * rows a number needs with its line on a margin row (temp-grid.js margins), where they
-         * leave the curve its rows, the scale as it is, or widened at the nearer end to the line
-         * whose number the rhythm names, where its lines print a number; where they print none,
-         * the first scale.
+         * graph). The range and the curve's scale widen as temp_grid.h THE ONE LINE and THE ONE
+         * NUMBER say, through temp-grid.js choose, on the preview's own scale: its ends (tmin,
+         * tmax) and its margins (ytop, ybot), so the curve, drawn later on yT, keeps its shape. The
+         * high and low keep printing the curve's own values (tLabelMin, tLabelMax).
          * @returns {!Array<{t: number, y: number, ink: ?number, dashed: boolean}>} none while it
          *   draws no grid lines.
          */

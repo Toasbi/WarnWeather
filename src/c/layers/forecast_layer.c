@@ -778,16 +778,14 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
         }
     }
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: with grid lines on, the fit THE ONE LINE gives (temp_grid.h temp_grid_fit): the
-    // curve's own where a line shows, else widened at one end to one line; on the grid lines'
-    // band (THE SCALE): the air's bytes over every hour sent, read before they turn into rows
-    // below, are TEMP_MIN and TEMP_MAX, or, with the high and low naming the scale, bytes 0 and
-    // 250 are. While the lines print numbers and that fit prints none, THE ONE NUMBER: on
-    // margins with room for a number's ink and outline, one number where the plot has room for
-    // it, counted by the ink of the size they print in (THE SIZES), in the paint scratch's lines,
-    // which grid_build fills again after. The fit and the lines' band and range stay in ds for
-    // grid_build. No grid lines over a days graph's empty frame (no series yet). A plot shorter
-    // than both margins and the curve's rows gives up margin rows (temp_axis_pad.h SHORT GRAPHS).
+    // emery: with grid lines on, the fit temp_grid.h temp_grid_fit gives (THE ONE LINE, THE ONE
+    // NUMBER) on the grid lines' band (THE SCALE): the air's bytes over every hour sent, read
+    // before they turn into rows below, are TEMP_MIN and TEMP_MAX, or, with the high and low
+    // naming the scale, bytes 0 and 250 are. Its numbers count by the ink of the size they print in
+    // (THE SIZES), in the paint scratch's lines, which grid_build fills again after. The fit and
+    // the lines' band and range stay in ds for grid_build. No grid lines over a days graph's empty
+    // frame (no series yet). A plot shorter than both margins and the curve's rows gives up margin
+    // rows (temp_axis_pad.h SHORT GRAPHS).
     const TempMargin margins = temp_axis_margins_short(temp_axis_margins(first->line.inset_y,
                                                                          plot_h, anchors),
                                                        plot_h);

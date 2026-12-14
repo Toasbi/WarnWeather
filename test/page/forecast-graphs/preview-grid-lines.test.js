@@ -273,8 +273,7 @@ test('a dashed line past the low or the high shows where the plot holds it', () 
   assert.deepEqual(gridRows(drawRange(0.3, 9, {})).map((r) => r[1]), [false, true], '5 dotted over the dashed 0');
   assert.deepEqual(gridRows(drawRange(-9, -0.3, {})).map((r) => r[1]), [true, false], 'the dashed 0 over -5');
   // 0.6 .. 5 °C, the owner's 5-day graph (7 Dec): 5 shows on the top margin row, so nothing
-  // widens, and 0 °C, under the plot's rows, has no line (from 7 Dec to 14 Dec the low widened to
-  // it for a second line).
+  // widens, and 0 °C, under the plot's rows, has no line.
   assert.deepEqual(gridRows(drawRange(0.6, 5, {})), [[7, false]]);
 });
 

@@ -54,9 +54,7 @@
 // line takes. The step is then decided once more on the widened scale, as THE LINES say: it never
 // widens again. The high and low labels keep printing the hours' own values, and keep naming the
 // curve's own highest and lowest rows. Only a graph with Grid lines on widens. The step stays (the
-// owner, 7 Dec, on halving it: "Stay at 5"). From 7 Dec to 14 Dec two lines showed at least (the
-// owner, 7 Dec: "to make gridlines work, we probably have to show always two?"), the scale
-// widening at both ends where none showed.
+// owner, 7 Dec, on halving it: "Stay at 5").
 //
 // THE ONE NUMBER. While the lines print their numbers (Grid line values not Off), one number is
 // enough too, counted as THE NUMBERS place it. Where the curve's own fit prints one, the fit stays
@@ -75,13 +73,10 @@
 // row inside it, never the row past it. The numbers' margins apply only where they leave the
 // curve TEMP_AXIS_CURVE_MIN rows (temp_axis_pad.h SHORT GRAPHS: a 2-row graph's 20-row plot keeps
 // its 7 px margins). Where neither fit prints a number (a plot too short for one), the graph
-// keeps the fit THE ONE LINE gives and shows what fits. Two fits at most, each widened once: it
-// never loops. The count is THE NUMBERS' before a number gives way to the high's
-// or the low's ink On graph: those stand clear of the curve the fit draws (forecast_numbers.h), so
-// there the one number can still give way, its copy on the other side kept with Both. The numbers'
-// margins came on 11 Dec, with two numbers at least (the owner, on a °F graph whose widened 20
-// line stood too near the zero row for its number: "could this be fixed by adding more padding to
-// the bottom, basically how close the temp line gets to the bottom axis?").
+// keeps the fit THE ONE LINE gives and shows what fits. The count is THE NUMBERS' before a number
+// gives way to the high's or the low's ink On graph: those stand clear of the curve the fit draws
+// (forecast_numbers.h), so there the one number can still give way, its copy on the other side
+// kept with Both.
 //
 // THE FLAT BAND. Where the air is the same every hour sent, TEMP_MIN and TEMP_MAX are one value
 // and the band has no slope, so no scale: the curve then lies mid-plot (temp_axis_pad.h
@@ -499,8 +494,8 @@ static inline int temp_grid_fit_on(TempAxisRange r, TempMargin m, int plot_h, in
 // numbers `ink_h` rows tall (temp_grid_ink_h; 0 with Grid line values Off) and that fit prints
 // none, THE ONE NUMBER on the numbers' margins (temp_grid_margins, where they leave the curve
 // TEMP_AXIS_CURVE_MIN rows), where it prints one; else the first fit (temp_grid_fit_on, lines[]
-// its scratch: TEMP_GRID_MAX_LINES lines, NULL without ink_h). Two fits at most, so it never
-// loops. The band and the lines' range into *g; returns the fit.
+// its scratch: TEMP_GRID_MAX_LINES lines, NULL without ink_h). The band and the lines' range into
+// *g; returns the fit.
 static inline TempAxisFit temp_grid_fit(TempAxisRange r, TempMargin m, int plot_h, int full_scale,
                                         int g_lo, int g_hi, int t_min_f, int t_max_f, int low,
                                         int high, bool celsius, int ink_h, TempGridLine *lines,
