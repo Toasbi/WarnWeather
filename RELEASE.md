@@ -169,11 +169,14 @@ prepares the release.
   11 Dec 2026, pointing at the store's changelog page: "use that reference"), with no full stop
   and no area prefix: `Fewer weather calls on start-up and save`, `Redrawn status bar icons`,
   `Watch battery in any status slot`, `Clock cut off in Quick View`. Name a setting or slot as
-  the page labels it. No marketing words, exclamation marks, settings path or how-to.
+  the page labels it. No marketing words, exclamation marks, settings path or how-to. Say what
+  a feature is, not what it does or how (the owner, 14 Dec 2026, of a presets line that said
+  what you can do with them: "way too detailed still"): `Presets for your watch's look`.
 - `Changed` and `Fixed` name only what the release users had already had. A feature new in
-  this release is one `Added` item with everything about it, and a bug in something that never
-  shipped is no `Fixed` item. Small fixes and settings-page polish are one last `Minor fixes`
-  line, and a release with nothing else to fix still ends `Fixed` with it.
+  this release is one `Added` item, and a bug in something that never shipped is no `Fixed`
+  item. Small fixes and settings-page polish are one last `Minor fixes` line (the owner, 14 Dec
+  2026: "smaller Bugfixes can be omitted"), and a release with nothing else to fix still ends
+  `Fixed` with it.
 - An item not on Pebble Classic or Steel ends with `*`, a Pebble Time 2 only item with `**`,
   and the list ends with a blank line and only the footnotes it used: `* Not on Pebble Classic
   or Steel` and `** Pebble Time 2 only` (a lone `*` or `**` prints as is). Other limits stay in
