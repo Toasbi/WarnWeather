@@ -85,13 +85,15 @@
 // to the line a step past it, under it or over it, whichever widens the curve's fit range less
 // (the lower on a tie), where the curve keeps at least two thirds of its height: its own fit
 // range, the one it takes with Grid lines off, at least TEMP_GRID_KEEP_NUM / TEMP_GRID_KEEP_DEN of
-// the range widened to that line (temp_grid_second_end). On a 24 h graph from 24 to 27 °C, 30 °C
-// would leave the curve half its height, so it keeps its one line; on a 5-day graph from 2 to 9 °C,
-// 10 °C leaves it 87 %, and 5 and 10 show. While the lines print numbers, the widened fit takes
-// the numbers' margins (THE ONE NUMBER's, where they leave the curve TEMP_AXIS_CURVE_MIN rows), so
-// the new line, on its margin row, has room for its number. Its fit is exact (temp_grid_fit_exact).
-// The widened fit stays only where it shows two lines and prints no fewer numbers than the fit
-// before it (temp_grid_second); else the graph keeps that fit and its one line.
+// the range widened to that line (temp_grid_second_end); a line that widens nothing, inside a fit
+// range a feels-like or dew point line took past the air's, always joins. On a 24 h graph from 24
+// to 27 °C, 30 °C would leave the curve half its height, so it keeps its one line; on a 5-day graph
+// from 2 to 9 °C, 10 °C leaves it 87 %, and 5 and 10 show. While the lines print numbers, the
+// widened fit takes the numbers' margins (THE ONE NUMBER's, where they leave the curve
+// TEMP_AXIS_CURVE_MIN rows), so the new line, on its margin row, has room for its number. Its fit
+// is exact (temp_grid_fit_exact). The widened fit stays only where it shows two lines and prints no
+// fewer numbers than the fit before it (temp_grid_second); else the graph keeps that fit and its
+// one line.
 //
 // THE FLAT BAND. Where the air is the same every hour sent, TEMP_MIN and TEMP_MAX are one value
 // and the band has no slope, so no scale: the curve then lies mid-plot (temp_axis_pad.h
@@ -530,15 +532,19 @@ static inline int temp_grid_fit_on(TempAxisRange *r, TempMargin m, int plot_h, i
 
 // THE SECOND LINE's end: of the line a step under the one line a fit shows (its byte b_under,
 // rounded down) and the line a step over it (b_over, rounded up), the one that widens the fit
-// range *r less (the lower on a tie), where the curve's own fit range, `own_span` bytes, keeps
-// TEMP_GRID_KEEP_NUM / TEMP_GRID_KEEP_DEN of the range widened to it. Returns 1 for the low, 2 for
-// the high, *r widened to it; 0 where the curve would keep less, *r as it was.
+// range *r less (the lower on a tie), where it widens nothing (its byte inside *r: a feels-like or
+// dew point line took the fit range past the air's) or the curve's own fit range, `own_span`
+// bytes, keeps TEMP_GRID_KEEP_NUM / TEMP_GRID_KEEP_DEN of the range widened to it. Returns 1 for
+// the low, 2 for the high, *r widened to it; 0 where the curve would keep less, *r as it was.
 static inline int temp_grid_second_end(int b_under, int b_over, int own_span, TempAxisRange *r) {
     TempAxisRange w = *r;
     const int end = r->lo - b_under <= b_over - r->hi ? 1 : 2;
     if (end == 1 && b_under < w.lo) { w.lo = b_under; }
     if (end == 2 && b_over > w.hi) { w.hi = b_over; }
-    if (TEMP_GRID_KEEP_DEN * own_span < TEMP_GRID_KEEP_NUM * (w.hi - w.lo)) { return 0; }
+    if (w.hi - w.lo > r->hi - r->lo
+            && TEMP_GRID_KEEP_DEN * own_span < TEMP_GRID_KEEP_NUM * (w.hi - w.lo)) {
+        return 0;
+    }
     *r = w;
     return end;
 }

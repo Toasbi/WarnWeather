@@ -245,8 +245,9 @@ Miami graph's 50 % of 14 Dec. The owner took two thirds instead (on the mockup's
   a step past it, at the step that line shows at (doubled on a short plot), under it or over it,
   whichever widens the curve's fit range less (the lower on a tie). It widens only where the curve
   keeps at least two thirds of its height: the curve's own fit range, the one it takes with Grid
-  lines off, is at least two thirds of the widened one, counted in the wire's bytes. Never both
-  ends. The step stays 5 °C or 10 °F.
+  lines off, is at least two thirds of the widened one, counted in the wire's bytes. A line that
+  widens nothing (it stands inside a fit range that a feels-like or dew point line took past the
+  air's) always joins. Never both ends. The step stays 5 °C or 10 °F.
 - Miami (24 .. 27 °C) keeps its one line: 30 would leave the curve half its height. Oslo of 11 Dec
   (22 .. 31 °F) shows 20 beside 30, as the owner asked then, and the owner's 5-day graph of 7 Dec
   (0.6 .. 5 °C) shows 0 beside 5.

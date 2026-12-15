@@ -1086,6 +1086,22 @@ static void test_second_line(void) {
     drawn(120, m, 41, 59, true, 0, &g, &fit, l, &n);   // 5 .. 15 °C
     expect_said("two", l, n, "5 10 15");
     expect("two.fit", unwidened(&g) && own_fit(fit, m, 120), 1);
+    // The end itself (temp_grid_second_end), in bytes: 30 alone on 0 .. 250, 20 on -125, 40 on 500.
+    TempAxisRange r = { 0, 250 };
+    expect("end.two_thirds", temp_grid_second_end(-125, 500, 250, &r), 1);
+    expect("end.two_thirds.range", r.lo * 1000 + r.hi, -125 * 1000 + 250);
+    r = (TempAxisRange){ 0, 250 };
+    expect("end.under", temp_grid_second_end(-126, 500, 250, &r), 0);
+    expect("end.under.range", r.lo * 1000 + r.hi, 250);
+    r = (TempAxisRange){ 0, 250 };
+    expect("end.tie", temp_grid_second_end(-40, 290, 250, &r), 1);
+    r = (TempAxisRange){ 0, 250 };
+    expect("end.high", temp_grid_second_end(-41, 290, 250, &r), 2);
+    // A line inside the fit range widens nothing and joins, though THE ONE LINE left the curve 50
+    // of 90 bytes (the code review, 15 Dec): a feels-like line took the range past the air's.
+    r = (TempAxisRange){ 60, 150 };
+    expect("end.inside", temp_grid_second_end(20, 140, 50, &r), 2);
+    expect("end.inside.range", r.lo * 1000 + r.hi, 60 * 1000 + 150);
 }
 
 // Over many plots and bands, in both units, without numbers and in both sizes, the bottom edge
@@ -1142,7 +1158,8 @@ static void test_second_line_sweep(void) {
                             const bool low = taken.lo - bu <= bo - taken.hi;
                             const int lo = low && bu < taken.lo ? bu : taken.lo;
                             const int hi = !low && bo > taken.hi ? bo : taken.hi;
-                            const bool keeps = 3 * 250 >= 2 * (hi - lo);
+                            const bool keeps = hi - lo == taken.hi - taken.lo   // widens nothing
+                                               || 3 * 250 >= 2 * (hi - lo);
                             if (same) {
                                 kept_one += !keeps;
                                 if (keeps && base >= 60) {

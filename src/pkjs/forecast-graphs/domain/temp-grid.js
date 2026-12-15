@@ -578,9 +578,9 @@
     /**
      * THE SECOND LINE's end (temp_grid_second_end): of the line a step under the one line a fit
      * shows (at bUnder) and the line a step over it (at bOver), the one that widens the range r
-     * less (the lower on a tie), where the curve's own range, ownSpan, keeps KEEP_NUM / KEEP_DEN of
-     * the range widened to it. The watch reckons in bytes (under rounded down, over rounded up),
-     * the preview in degrees.
+     * less (the lower on a tie), where it widens nothing (inside r) or the curve's own range,
+     * ownSpan, keeps KEEP_NUM / KEEP_DEN of the range widened to it. The watch reckons in bytes
+     * (under rounded down, over rounded up), the preview in degrees.
      * @param {number} bUnder The line under, on r's scale.
      * @param {number} bOver The line over.
      * @param {number} ownSpan The curve's own range, on r's scale.
@@ -592,7 +592,7 @@
         var end = r.lo - bUnder <= bOver - r.hi ? 1 : 2;
         var lo = end === 1 && bUnder < r.lo ? bUnder : r.lo;
         var hi = end === 2 && bOver > r.hi ? bOver : r.hi;
-        if (KEEP_DEN * ownSpan < KEEP_NUM * (hi - lo)) { return 0; }
+        if (hi - lo > r.hi - r.lo && KEEP_DEN * ownSpan < KEEP_NUM * (hi - lo)) { return 0; }
         r.lo = lo;
         r.hi = hi;
         return end;

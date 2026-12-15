@@ -531,6 +531,10 @@ test('the second line: the end that widens less, where the curve keeps two third
   r = { lo: 0, hi: 250 };
   assert.equal(grid.secondEnd(-41, 290, 250, r), 2, 'the high where it widens less');
   assert.deepEqual(r, { lo: 0, hi: 290 });
+  // A line inside the fit range widens nothing and joins, whatever the curve keeps already.
+  r = { lo: 60, hi: 150 };
+  assert.equal(grid.secondEnd(20, 140, 50, r), 2, 'inside the range: it joins');
+  assert.deepEqual(r, { lo: 60, hi: 150 });
   // In degrees, the preview's: Miami's 24 .. 27 °C would take 30, half the curve's height.
   r = { lo: 24, hi: 27 };
   assert.equal(grid.secondEnd(20, 30, 3, r), 0);
