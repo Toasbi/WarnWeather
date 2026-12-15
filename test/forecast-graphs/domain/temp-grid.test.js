@@ -172,10 +172,33 @@ test('the dashed lines past the range show where the rows hold them; a dotted on
 });
 
 /**
- * The pipeline a graph with grid lines takes (test/c/temp_grid_test.c numbered): the air alone on
+ * The pipeline a graph with grid lines takes (test/c/temp_grid_test.c pipeline): the air alone on
  * bytes 0 .. 250 = tMin .. tMax °F on a plot 0 .. base, its margins m, the labels the band's ends,
- * the fit THE ONE LINE gives, or with the numbers' ink fitInk THE ONE NUMBER, the lines on it,
- * their numbers placed by ink (none: 0).
+ * the fit THE ONE LINE gives, or with the numbers' ink fitInk THE ONE NUMBER (fitOne), with second
+ * THE SECOND LINE after them (fit, the watch's whole fit), the lines on it, their numbers placed by
+ * ink (none: 0).
+ * @param {boolean} second THE SECOND LINE too.
+ * @param {number} base The plot's zero row.
+ * @param {{top: number, bottom: number}} m The margins.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @param {number} fitInk The numbers' ink the fit counts by.
+ * @param {number} ink The ink the numbers are placed by.
+ * @returns {{grid: Object, fit: Object, set: Object, placed: number}}
+ */
+function pipeline(second, base, m, tMin, tMax, celsius, fitInk, ink) {
+  const l = labels(tMin, tMax, celsius);
+  const w = (second ? grid.fit : grid.fitOne)({ lo: 0, hi: 250 }, m, base, 250,
+    { gLo: 0, gHi: 250, tMinF: tMin, tMaxF: tMax }, l.lo, l.hi, celsius, fitInk);
+  const g = w.grid, f = w.fit;
+  const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
+  const set = s ? grid.lines(s, 0, base, g.low, g.high, celsius) : { n: 0, lines: [] };
+  return { grid: g, fit: f, set: set, placed: ink ? grid.numbers(set, 0, base, ink) : 0 };
+}
+
+/**
+ * THE ONE LINE's and THE ONE NUMBER's pipeline (pipeline(), without THE SECOND LINE).
  * @param {number} base The plot's zero row.
  * @param {{top: number, bottom: number}} m The margins.
  * @param {number} tMin TEMP_MIN, °F.
@@ -186,13 +209,22 @@ test('the dashed lines past the range show where the rows hold them; a dotted on
  * @returns {{grid: Object, fit: Object, set: Object, placed: number}}
  */
 function numbered(base, m, tMin, tMax, celsius, fitInk, ink) {
-  const l = labels(tMin, tMax, celsius);
-  const w = grid.fit({ lo: 0, hi: 250 }, m, base, 250, { gLo: 0, gHi: 250, tMinF: tMin, tMaxF: tMax }, l.lo, l.hi,
-    celsius, fitInk);
-  const g = w.grid, f = w.fit;
-  const s = g.ok ? grid.scale(base, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
-  const set = s ? grid.lines(s, 0, base, g.low, g.high, celsius) : { n: 0, lines: [] };
-  return { grid: g, fit: f, set: set, placed: ink ? grid.numbers(set, 0, base, ink) : 0 };
+  return pipeline(false, base, m, tMin, tMax, celsius, fitInk, ink);
+}
+
+/**
+ * The whole pipeline, THE SECOND LINE with it, the numbers placed in the ink they are fitted by
+ * (test/c/temp_grid_test.c drawn).
+ * @param {number} base The plot's zero row.
+ * @param {{top: number, bottom: number}} m The margins.
+ * @param {number} tMin TEMP_MIN, °F.
+ * @param {number} tMax TEMP_MAX, °F.
+ * @param {boolean} celsius Values in °C.
+ * @param {number} ink The numbers' ink; 0 while they are off.
+ * @returns {{grid: Object, fit: Object, set: Object, placed: number}}
+ */
+function drawn(base, m, tMin, tMax, celsius, ink) {
+  return pipeline(true, base, m, tMin, tMax, celsius, ink, ink);
 }
 
 /**
@@ -202,8 +234,8 @@ function numbered(base, m, tMin, tMax, celsius, fitInk, ink) {
  * @param {number} tMin TEMP_MIN, °F.
  * @param {number} tMax TEMP_MAX, °F.
  * @param {boolean} celsius Values in °C.
- * @returns {{grid: Object, fit: Object, set: Object, placed: number}} fit()'s and the lines on its
- *     fit.
+ * @returns {{grid: Object, fit: Object, set: Object, placed: number}} fitOne()'s and the lines on
+ *     its fit.
  */
 function widened(base, tMin, tMax, celsius) {
   return numbered(base, { top: MARGIN, bottom: MARGIN }, tMin, tMax, celsius, 0, 0);
@@ -484,6 +516,71 @@ test("choose: the first try, or the numbers' margins where they print a number (
     assert.equal(grid.choose(t.attempt, m, plotH, ink).numbersInk, taken, what);
     assert.deepEqual(t.calls, calls, what);
   });
+});
+
+test('the second line: the end that widens less, where the curve keeps two thirds (the owner, 15 Dec)', () => {
+  // In bytes, the watch's: 30 alone on 0 .. 250, 20 under it on -125, 40 over it on 500.
+  let r = { lo: 0, hi: 250 };
+  assert.equal(grid.secondEnd(-125, 500, 250, r), 1, 'the low: 125 against 250');
+  assert.deepEqual(r, { lo: -125, hi: 250 }, 'exactly two thirds: it widens');
+  r = { lo: 0, hi: 250 };
+  assert.equal(grid.secondEnd(-126, 500, 250, r), 0, 'a byte more: it does not');
+  assert.deepEqual(r, { lo: 0, hi: 250 }, 'and the range stays');
+  r = { lo: 0, hi: 250 };
+  assert.equal(grid.secondEnd(-40, 290, 250, r), 1, 'the lower on a tie');
+  r = { lo: 0, hi: 250 };
+  assert.equal(grid.secondEnd(-41, 290, 250, r), 2, 'the high where it widens less');
+  assert.deepEqual(r, { lo: 0, hi: 290 });
+  // A line inside the fit range widens nothing and joins, whatever the curve keeps already.
+  r = { lo: 60, hi: 150 };
+  assert.equal(grid.secondEnd(20, 140, 50, r), 2, 'inside the range: it joins');
+  assert.deepEqual(r, { lo: 60, hi: 150 });
+  // In degrees, the preview's: Miami's 24 .. 27 °C would take 30, half the curve's height.
+  r = { lo: 24, hi: 27 };
+  assert.equal(grid.secondEnd(20, 30, 3, r), 0);
+  r = { lo: 1.6, hi: 7.8 };
+  assert.equal(grid.secondEnd(0, 10, 6.2, r), 1, 'a winter day: 0 under it');
+  assert.deepEqual(r, { lo: 0, hi: 7.8 });
+});
+
+test('the second line: one line widens to two where it is cheap, else stays one (the owner, 15 Dec)', () => {
+  const m = { top: MARGIN, bottom: MARGIN };
+  const mn = grid.margins(m, grid.INK_H);
+  // Miami (24 .. 27 °C on 62 rows): one line, the curve's own fit, with the numbers too.
+  let w = drawn(62, m, 75, 81, true, 0);
+  assert.equal(said(w.set), '25');
+  assert.deepEqual(w.fit, ownFit(m, 62));
+  assert.equal(drawn(62, m, 75, 81, true, grid.INK_H).placed, 1);
+  // A mild 5-day week, 1.7 .. 8.9 °C, in Gothic 18: 10 over the high, the curve keeps 87 %.
+  w = drawn(100, m, 35, 48, true, grid.INK_H_SMALL);
+  assert.equal(said(w.set), '5 10');
+  assert.equal(w.placed, 2, 'both numbers');
+  assert.deepEqual([w.grid.low, w.grid.high], [2, 10]);
+  assert.equal(w.fit.span, 289);
+  // Exactly two thirds (24 .. 32 °F, 20 under it) widens; 25 .. 32 °F does not.
+  w = drawn(100, m, 24, 32, false, 0);
+  assert.equal(said(w.set), '20 30');
+  assert.equal(w.fit.span, 375);
+  w = drawn(100, m, 25, 32, false, 0);
+  assert.equal(said(w.set), '30');
+  assert.deepEqual(w.fit, ownFit(m, 100));
+  // 5.6 .. 7.8 °C: THE ONE LINE's 5, and 10 would leave the curve 44 %: one line.
+  assert.equal(said(drawn(100, m, 42, 46, true, 0).set), '5');
+  // The owner's 5-day graph of 7 Dec: 0 joins 5, on the bottom margin row or the row over it.
+  w = drawn(100, m, 33, 41, true, 0);
+  assert.equal(said(w.set), '0d 5');
+  assert.ok(w.set.lines[0].y >= 100 - MARGIN - 1 && w.set.lines[0].y <= 100 - MARGIN);
+  // Oslo, 11 Dec (22 .. 31 °F, Gothic 24): 20 joins 30 on the numbers' margins, both numbers.
+  w = drawn(62, m, 22, 31, false, grid.INK_H);
+  assert.equal(said(w.set), '20 30');
+  assert.equal(w.placed, 2);
+  assert.ok(w.set.lines[0].y >= 62 - mn.bottom - 1 && w.set.lines[0].y <= 62 - mn.bottom);
+  // A dashed line past the low as the one line: 5 over the high joins it.
+  assert.equal(said(drawn(38, m, 33, 39, true, 0).set), '0d 5');
+  // Two lines on the curve's own fit: nothing widens.
+  w = drawn(120, m, 41, 59, true, 0);
+  assert.equal(said(w.set), '5 10 15');
+  assert.deepEqual(w.fit, ownFit(m, 120));
 });
 
 test('a flat band: one °F a byte through the curve, which lands between the lines either side', () => {

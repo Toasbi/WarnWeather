@@ -1272,9 +1272,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * print, and the dashed lines past it, in the plot's content rows, their numbers placed
          * while they show, by the ink of the size they print in (gridSmall: Gothic 18 on a 5-day
          * graph). The range and the curve's scale widen as temp_grid.h THE ONE LINE and THE ONE
-         * NUMBER say, through temp-grid.js choose, on the preview's own scale: its ends (tmin,
-         * tmax) and its margins (ytop, ybot), so the curve, drawn later on yT, keeps its shape. The
-         * high and low keep printing the curve's own values (tLabelMin, tLabelMax).
+         * NUMBER say, through temp-grid.js choose, then THE SECOND LINE through chooseSecond, on the
+         * preview's own scale: its ends (tmin, tmax) and its margins (ytop, ybot), so the curve, drawn later
+         * on yT, keeps its shape. The high and low keep printing the curve's own values (tLabelMin,
+         * tLabelMax).
          * @returns {!Array<{t: number, y: number, ink: ?number, dashed: boolean}>} none while it
          *   draws no grid lines.
          */
@@ -1288,22 +1289,27 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             // a short graph's are (shortMargins).
             var ownRows = { top: Math.round((ytop - PTL) / gu), bottom: Math.round((PB - ybot) / gu) };
             /**
-             * One try (temp-grid.js choose; fitOn on the watch): the scale on the margins m from the
-             * curve's own ends, widened by THE ONE LINE, or by THE ONE NUMBER with `numbersInk`, and
-             * its lines, their numbers placed while they show. A margin wider than the curve's own
-             * (the numbers') takes its row; the curve's own keeps its pixels.
+             * One try (temp-grid.js choose and chooseSecond; fitOn and second on the watch): the
+             * scale on the margins m from the curve's own ends, widened by THE ONE LINE, or by THE
+             * ONE NUMBER with `numbersInk`, or to `wide`'s range for THE SECOND LINE, and its lines,
+             * their numbers placed while they show. A margin wider than the curve's own (the
+             * numbers') takes its row; the curve's own keeps its pixels.
              * @param {{top: number, bottom: number}} m The margins, watch rows.
              * @param {number} numbersInk The numbers' ink THE ONE NUMBER counts by; 0: THE ONE LINE.
+             * @param {{r: {lo: number, hi: number}, low: number, high: number}=} wide THE SECOND
+             *   LINE's scale ends and lines' range, in place of THE ONE LINE's.
              * @returns {{set: ?Object, placed: number, ytop: number, ybot: number, tmin: number,
-             *   tmax: number}} The lines (null without a scale), how many have a number, and the
-             *   scale's margins and ends.
+             *   tmax: number, r: {lo: number, hi: number}, low: number, high: number}} The lines
+             *   (null without a scale), how many have a number, the scale's margins and ends, and the
+             *   lines' range.
              */
-            function attempt(m, numbersInk) {
+            function attempt(m, numbersInk, wide) {
                 ytop = m.top > ownRows.top ? PTL + m.top * gu : own.ytop;
                 ybot = m.bottom > ownRows.bottom ? PB - m.bottom * gu : own.ybot;
-                tmin = own.tmin;
-                tmax = own.tmax;
-                var w = tempGrid.widen(gridScale(), top, base, tLabelMin, tLabelMax, celsius, numbersInk);
+                tmin = wide ? wide.r.lo : own.tmin;
+                tmax = wide ? wide.r.hi : own.tmax;
+                var w = wide ? { ends: 0, low: wide.low, high: wide.high, set: null, placed: 0 }
+                    : tempGrid.widen(gridScale(), top, base, tLabelMin, tLabelMax, celsius, numbersInk);
                 var set = w.set, placed = w.placed;   // THE ONE NUMBER's, where a number prints as it is
                 if (!set) {
                     if (w.ends) {
@@ -1315,9 +1321,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                     set = sc ? tempGrid.lines(sc, top, base, w.low, w.high, celsius) : null;
                     placed = set && ink ? tempGrid.numbers(set, top, base, ink) : 0;
                 }
-                return { set: set, placed: placed, ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax };
+                return { set: set, placed: placed, ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax,
+                    r: { lo: tmin, hi: tmax }, low: w.low, high: w.high };
             }
-            var c = tempGrid.choose(attempt, ownRows, base - top, ink);
+            var c = tempGrid.chooseSecond(tempGrid.choose(attempt, ownRows, base - top, ink), attempt, ownRows,
+                base - top, ink, function (t) { return t; }, own.tmax - own.tmin);
             ytop = c.ytop;
             ybot = c.ybot;
             tmin = c.tmin;

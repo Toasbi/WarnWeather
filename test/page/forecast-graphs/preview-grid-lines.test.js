@@ -251,6 +251,16 @@ function curveRows(svg) {
   return [Math.min.apply(null, ys), Math.max.apply(null, ys)];
 }
 
+/**
+ * The temperature curve's height in a preview, from its highest to its lowest y.
+ * @param {string} svg SVG markup.
+ * @returns {number}
+ */
+function curveHeight(svg) {
+  const r = curveRows(svg);
+  return r[1] - r[0];
+}
+
 test('the grid lines stand over the fill and under the rain bars and the curve', () => {
   const svg = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off' }, EMERY, WATCH);
   const plain = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off', barSource: 'off' }, EMERY, WATCH);
@@ -272,9 +282,10 @@ test('a dashed line past the low or the high shows where the plot holds it', () 
   // 0.3 .. 9 °C: 5 shows, and 0 °C, past the low, with it; -9 .. -0.3 °C: 0 °C past the high.
   assert.deepEqual(gridRows(drawRange(0.3, 9, {})).map((r) => r[1]), [false, true], '5 dotted over the dashed 0');
   assert.deepEqual(gridRows(drawRange(-9, -0.3, {})).map((r) => r[1]), [true, false], 'the dashed 0 over -5');
-  // 0.6 .. 5 °C, the owner's 5-day graph (7 Dec): 5 shows on the top margin row, so nothing
-  // widens, and 0 °C, under the plot's rows, has no line.
-  assert.deepEqual(gridRows(drawRange(0.6, 5, {})), [[7, false]]);
+  // 0.6 .. 5 °C, the owner's 5-day graph (7 Dec): 5 shows on the top margin row, and 0 °C, under
+  // the plot's rows on the curve's own fit, joins it on the bottom margin row (THE SECOND LINE: the
+  // curve keeps 88 % of its height).
+  assert.deepEqual(gridRows(drawRange(0.6, 5, {})), [[7, false], [88, true]]);
 });
 
 test('every line\'s pattern inks the columns the watch inks: the mirror\'s runs, anchored to the plot\'s left edge', () => {
@@ -364,18 +375,28 @@ test('one line: a curve with no line in its range widens at the nearer end, to o
 // The owner, 11 Dec, on Oslo's graph (°F, the high 31 and the low 22, High and low On axis, the
 // values Right): "only one grid value at 30 degree is showing.. but i think there should be the 25
 // degree one visible as well"; on 14 Dec one is enough. While the lines print numbers, one
-// prints, on the curve's own fit where it does (temp-grid.js fit, THE ONE NUMBER).
+// prints, on the curve's own fit where it does (temp-grid.js fit, THE ONE NUMBER). Where a second
+// line is cheap, it joins with its number (THE SECOND LINE, 15 Dec): Oslo's 20, which leaves the
+// curve 82 % of its height.
 test('one number is enough while the lines print them', () => {
   const oslo = { temperatureUnits: 'f', forecastAxisNumbers: 'axis', gridValues: 'right' };
   const svg = drawRange(22, 31, oslo, 62);
-  assert.deepEqual(gridValues(svg), ['30'], 'Oslo, a plot of 62 rows');
-  assert.deepEqual(curveRows(svg), curveRows(drawRange(22, 31, Object.assign({}, oslo, { gridLines: false }), 62)),
-    'the curve as with Grid lines off');
-  assert.deepEqual(gridValues(drawRange(-5.6, -0.6, { forecastAxisNumbers: 'axis', gridValues: 'right' }, 62)), ['-5'],
-    'the same day in °C');
+  assert.deepEqual(gridValues(svg), ['20', '30'], 'Oslo, a plot of 62 rows');
+  const plainSvg = drawRange(22, 31, Object.assign({}, oslo, { gridLines: false }), 62);
+  assert.ok(curveRows(svg)[0] === curveRows(plainSvg)[0] && curveRows(svg)[1] < curveRows(plainSvg)[1],
+    'the curve\'s high stays, its low lifts');
+  assert.ok(curveHeight(svg) * 3 >= curveHeight(plainSvg) * 2, 'two thirds of its height at least');
+  // The same day in °C: -5 alone on the curve's own fit (0 °C a row over the lines' first row), and
+  // 0 joins it on the top margin row with its number, the curve keeping 89 % of its height.
+  assert.deepEqual(gridValues(drawRange(-5.6, -0.6, { forecastAxisNumbers: 'axis', gridValues: 'right' }, 62)),
+    ['0', '-5'], 'the same day in °C');
   assert.deepEqual(gridValues(drawRange(10, 26, {}, 46)), ['20'], 'every other line\'s number: 20');
   assert.deepEqual(gridValues(drawRange(23, 38, { temperatureUnits: 'f' }, 46)), ['30']);
-  assert.deepEqual(gridValues(drawRange(22, 31, { temperatureUnits: 'f' }, 33)), ['30'], 'the shortest graph');
+  // The shortest graph: 20 joins 30, too near it for two numbers, so the rhythm, counted from the
+  // lower, prints 20's: two lines and still one number.
+  const shortest = drawRange(22, 31, { temperatureUnits: 'f' }, 33);
+  assert.deepEqual(gridValues(shortest), ['20'], 'the shortest graph');
+  assert.equal(gridRows(shortest).length, 2, 'the shortest graph\'s two lines');
   // No number on the curve's own fit (25 .. 28 °C: 25 on its margin row, its number too near the
   // zero row; 26 .. 29 °C: no line): the numbers' margins, 25 on their row, its number's ink and
   // outline (9 rows from the line down) clear of the zero row's axis line. The lines alone (Grid
@@ -393,6 +414,22 @@ test('one number is enough while the lines print them', () => {
   assert.deepEqual(gridValues(short), []);
   assert.deepEqual(curveRows(short), curveRows(drawRange(25, 28, { gridValues: 'off' }, 20)));
   assert.deepEqual(gridValues(drawRange(25, 28, {}, 22)), ['25'], '22 rows');
+});
+
+// THE SECOND LINE (the owner, 15 Dec, on 3- and 5-day graphs): where the graph shows one line, the
+// line a step past it joins where the curve keeps two thirds of its height; Miami's day keeps its
+// one line (30 would leave the curve half its height).
+test('a second line joins where the curve keeps two thirds of its height', () => {
+  const miami = drawRange(24, 27, {});
+  assert.equal(gridRows(miami).length, 1, 'Miami: one line');
+  assert.deepEqual(gridValues(miami), ['25']);
+  const week = drawRange(1.7, 8.9, {});
+  assert.deepEqual(gridValues(week).sort(), ['10', '5'], 'a mild week: 5 and 10');
+  const plain = curveHeight(drawRange(1.7, 8.9, { gridLines: false }));
+  assert.ok(curveHeight(week) * 3 >= plain * 2 && curveHeight(week) < plain,
+    'two thirds of the curve\'s height at least');
+  assert.equal(gridRows(drawRange(5.6, 7.8, {})).length, 1, '5.6 .. 7.8 °C: 10 would leave it 44 %');
+  assert.equal(gridRows(drawRange(5.6, 7.8, { gridValues: 'off' })).length, 1, 'with the values Off too');
 });
 
 // The code review, 14 Dec: 24.9 .. 27 °C with the values Right, on a forecast graph 3 rows tall

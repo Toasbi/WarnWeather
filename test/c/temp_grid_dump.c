@@ -13,7 +13,7 @@
 //     [<lines>]
 //                     temp_grid_fit on a plot 0 .. base (THE ONE LINE, or with the numbers' ink
 //                     ink_h THE ONE NUMBER: each case without numbers, then in Gothic 24 and
-//                     Gothic 18), and the lines on its fit
+//                     Gothic 18; THE SECOND LINE after either), and the lines on its fit
 //     where <lines> is <step> <dy>, then in each size (Gothic 24, then Gothic 18: THE SIZES)
 //     <every> <placed>, then each line as <t>:<y>:<-|.>:<ink|->:<ink|-> (- dashed, . dotted;
 //     its number's first ink row in each size, - none)
@@ -62,7 +62,7 @@ static void dump_fit(int celsius, int base, int mb, int mt, int r_lo, int r_hi, 
     TempGridLine scratch[TEMP_GRID_MAX_LINES];
     const TempAxisFit f = temp_grid_fit((TempAxisRange){ r_lo, r_hi }, (TempMargin){ mt, mb },
                                         base, 250, g_lo, g_hi, t_min, t_max, low, high, celsius,
-                                        ink_h, ink_h ? scratch : NULL, &g);
+                                        ink_h, scratch, &g);
     printf("W %d %d %d %d %d %d %d %d %d %d %d %d %d = %d %d %d %d %d %d %d %d %d %d",
            celsius, base, mb, mt, r_lo, r_hi, g_lo, g_hi, t_min, t_max, low, high, ink_h, g.ok,
            g.low, g.high, g.g_lo, g.g_hi, g.t_min_f, g.t_max_f, f.off, f.d, f.span);
@@ -101,14 +101,15 @@ static void dump_plot(int celsius, int top, int base, int mb, int mt, int r_lo, 
 }
 
 int main(void) {
-    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n",
+    printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d "
+           "%d\n",
            TEMP_GRID_STEP_C, TEMP_GRID_STEP_F, TEMP_GRID_DASHED_C, TEMP_GRID_DASHED_F,
            TEMP_GRID_MIN_GAP, TEMP_GRID_ROW_TOP, TEMP_GRID_ROW_BASE, TEMP_GRID_DOT_EVERY,
            TEMP_GRID_DASH_ON, TEMP_GRID_DASH_OFF, TEMP_GRID_INK_H, TEMP_GRID_INK_TOP,
            TEMP_GRID_INK_H_SMALL, TEMP_GRID_INK_TOP_SMALL, TEMP_GRID_SMALL_DAYS, TEMP_GRID_NUM_GAP,
            TEMP_GRID_OUTLINE, TEMP_GRID_EVERY_MAX, TEMP_GRID_EDGE, TEMP_GRID_GIVE_SIDE,
            TEMP_GRID_GIVE_OVER, TEMP_GRID_MAX_LINES, TEMP_GRID_F_MIN, TEMP_GRID_F_MAX,
-           TEMP_GRID_T_LIMIT, TEMP_AXIS_CURVE_MIN);
+           TEMP_GRID_T_LIMIT, TEMP_AXIS_CURVE_MIN, TEMP_GRID_KEEP_NUM, TEMP_GRID_KEEP_DEN);
     static const int spans[] = { 0, 1, 3, 8, 15, 30, 55, 90 };
     for (int celsius = 0; celsius <= 1; ++celsius) {
         for (int top = 0; top <= 9; top += 9) {

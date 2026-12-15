@@ -189,6 +189,8 @@ touch the axis".
 
 ## Amendment, 2026-12-14: one line, one number
 
+(Amended 2026-12-15: a second line where it is cheap; see below.)
+
 The owner, on a Pebble Time 2 photo of a 24 h graph in °C (Miami: high 27, low 24) whose curve lay
 in the plot's bottom rows under the 25 and 30 lines, the scale widened to 30 for a second line
 (14 Dec): "is there a rule that always has to show 2 grid lines? It looks kind of bad when there's
@@ -228,3 +230,39 @@ or spaced".
 - `temp_grid.h` THE ONE LINE and THE ONE NUMBER have the rule, `temp-grid.js` mirrors it, and
   `scripts/check-temp-grid-lockstep.js` holds the two together, the Miami day and a day without a
   line among its cases.
+
+## Amendment, 2026-12-15: a second line where it is cheap
+
+The owner, on the 3- and 5-day graphs after 14 Dec (15 Dec): "it's kind of hard to understand where
+how much the temperature changes without the second line", asking for two lines "without messing
+up the scale of the line". Of a finer step, dotted lines in the curve's margins and widening only
+where it is cheap, the owner picked the last. A rule in degrees (widen where the next line is under
+3° away) was mocked up first: its worst case left the curve 44 % of its height, flatter than the
+Miami graph's 50 % of 14 Dec. The owner took two thirds instead (on the mockup's 4 .. 8 °C week,
+66 %: "yes that sounds good"), on every graph: "lets do it for both" (3 and 5 days, and 24 hours).
+
+- Where the fit of 14 Dec (THE ONE LINE, THE ONE NUMBER) shows one line, the range widens to the line
+  a step past it, at the step that line shows at (doubled on a short plot), under it or over it,
+  whichever widens the curve's fit range less (the lower on a tie). It widens only where the curve
+  keeps at least two thirds of its height: the curve's own fit range, the one it takes with Grid
+  lines off, is at least two thirds of the widened one, counted in the wire's bytes. A line that
+  widens nothing (it stands inside a fit range that a feels-like or dew point line took past the
+  air's) always joins. Never both ends. The step stays 5 °C or 10 °F.
+- Miami (24 .. 27 °C) keeps its one line: 30 would leave the curve half its height. Oslo of 11 Dec
+  (22 .. 31 °F) shows 20 beside 30, as the owner asked then, and the owner's 5-day graph of 7 Dec
+  (0.6 .. 5 °C) shows 0 beside 5.
+- While the lines print numbers, the widened fit takes the numbers' margins of 11 Dec (where they
+  leave the curve `TEMP_AXIS_CURVE_MIN` rows), exact, so the new line stands on its margin row with
+  room for its number. Gothic 24's 9-row bottom margin costs the curve 2 rows more, so a graph
+  widened at its bottom in that size can keep a little under two thirds (65 % on the mockup's
+  4 .. 8 °C day).
+- The widened fit stays only where it shows two lines and prints no fewer numbers than the fit
+  before it. Else the graph keeps its one line: on a short plot the two lines can stand under 8
+  rows apart, so the step doubles and one shows. Where two lines stand too close for a number each,
+  the rhythm prints one, as before.
+- Two lines or more on the fit of 14 Dec: nothing changes. No line on it: THE ONE LINE widens first,
+  then this. THE FLAT BAND keeps both its ends.
+- `temp_grid.h` THE SECOND LINE has the rule (`temp_grid_second` after `temp_grid_fit_one`), and
+  `temp-grid.js` mirrors it (`second`, `secondEnd`, `fitOne`). The preview widens on its own scale,
+  in degrees. `scripts/check-temp-grid-lockstep.js` holds the watch and the mirror together over
+  every case of the dump.
