@@ -18,9 +18,10 @@
 // better centered or spaced"), or THE ONE NUMBER where no number does, at the nearer end, margins()
 // the curve's margins where the numbers need them, choose() which of its tries a graph takes,
 // secondEnd() the end THE SECOND LINE widens where the curve keeps two thirds of its height (the
-// owner, 15 Dec), and fit() the curve's fit widened with them (the watch's integer fit: fitOne()
-// THE ONE LINE and THE ONE NUMBER, fitOn() each of their tries, second() THE SECOND LINE; the
-// preview chooses between tries on its own scale, widened by widen() and secondEnd()); run() and
+// owner, 15 Dec), chooseSecond() whether it does, and fit() the curve's fit widened with them (the
+// watch's integer fit: fitOne() THE ONE LINE and THE ONE NUMBER, fitOn() each of their tries,
+// second() THE SECOND LINE; the preview chooses between tries on its own scale, widened by
+// widen(), through choose() and chooseSecond()); run() and
 // runs() the runs of ink a dotted or a dashed line draws; numbers() sets each line's number's first ink row (null:
 // none), by the ink of the size they print in (small(), inkH(): Gothic 18 on a 5-day graph, else
 // Gothic 24), and hiloLarge() says whether the high and low print in Gothic 24 beside them; xs()
@@ -429,8 +430,25 @@
     }
 
     /**
-     * How many of the lines on the fit f in a plot plotH content rows tall, on g's band and over its
-     * range, print a number ink rows tall (temp_grid_fit_numbers); 0 without a scale.
+     * The lines on the fit f in a plot plotH content rows tall, on g's band and over its range, and how
+     * many print a number ink rows tall (temp_grid_fit_lines); none without a scale.
+     * @param {{off: number, d: number, span: number}} f The fit.
+     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number, low: number, high: number}} g
+     *     The band and the lines' range.
+     * @param {number} plotH The plot's content rows.
+     * @param {boolean} celsius Values in °C.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()); 0: no numbers.
+     * @returns {{set: {n: number, step: number, dy: number, lines: !Array<Object>}, placed: number}}
+     */
+    function fitLines(f, g, plotH, celsius, ink) {
+        var s = scale(plotH, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius);
+        if (!s) { return { set: { n: 0, step: 0, dy: INT16_MAX, lines: [] }, placed: 0 }; }
+        var set = lines(s, 0, plotH, g.low, g.high, celsius);
+        return { set: set, placed: ink > 0 ? numbers(set, 0, plotH, ink) : 0 };
+    }
+
+    /**
+     * How many of the lines on the fit f print a number ink rows tall (temp_grid_fit_numbers).
      * @param {{off: number, d: number, span: number}} f The fit.
      * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number, low: number, high: number}} g
      *     The band and the lines' range.
@@ -440,12 +458,26 @@
      * @returns {number}
      */
     function fitNumbers(f, g, plotH, celsius, ink) {
-        var s = scale(plotH, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius);
-        return s ? numbers(lines(s, 0, plotH, g.low, g.high, celsius), 0, plotH, ink) : 0;
+        return fitLines(f, g, plotH, celsius, ink).placed;
     }
 
     /**
-     * One fit fit() tries (temp_grid_fit_on): the curve's fit on the margins m, THE ONE LINE on
+     * The fit over the fit range r on the margins m, exact (temp_grid_fit_exact): a byte under the
+     * wire's 0 has its rows rounded down, so a line widened in lands on its margin row or inside it.
+     * @param {{lo: number, hi: number}} r The fit range, bytes.
+     * @param {{top: number, bottom: number}} m The margins.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} fullScale The wire's full scale, 250.
+     * @returns {{off: number, d: number, span: number, rows: number}}
+     */
+    function fitExact(r, m, plotH, fullScale) {
+        var f = fitRange(r.lo, r.hi, m, plotH, fullScale);
+        if (r.lo < 0) { f.off = m.bottom - floorDiv(r.lo * f.d, f.span); }
+        return f;
+    }
+
+    /**
+     * One fit fitOne() tries (temp_grid_fit_on): the curve's fit on the margins m, THE ONE LINE on
      * its scale (with the numbers' ink, THE ONE NUMBER) and, where an end widened, the fit again
      * over that line's byte; for THE ONE NUMBER, a negative byte's rows round down.
      * @param {{lo: number, hi: number}} r The fit range, bytes.
@@ -481,20 +513,21 @@
         var rLo = r.lo, rHi = r.hi;
         if (w.ends & 1) { rLo = Math.min(rLo, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.low, celsius, false)); }
         if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
-        f = fitRange(rLo, rHi, m, plotH, fullScale);
-        out.fit = f;
         out.r = { lo: rLo, hi: rHi };
-        if (!(ink > 0)) { return out; }         // THE ONE LINE
-        if (rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }   // its rows round down
-        out.placed = fitNumbers(f, g, plotH, celsius, ink);
+        if (!(ink > 0)) {                       // THE ONE LINE
+            out.fit = fitRange(rLo, rHi, m, plotH, fullScale);
+            return out;
+        }
+        out.fit = fitExact(out.r, m, plotH, fullScale);
+        out.placed = fitNumbers(out.fit, g, plotH, celsius, ink);
         return out;
     }
 
     /**
-     * Which try a graph with grid lines takes (temp_grid_fit): the first, THE ONE LINE on the
+     * Which try a graph with grid lines takes (temp_grid_fit_one): the first, THE ONE LINE on the
      * margins m; while the lines print numbers and it prints none, THE ONE NUMBER on the numbers'
      * margins (margins()), where they leave the curve CURVE_MIN rows and it prints one; else the
-     * first. fit() tries the watch's integer fit (fitOn()), the preview its own scale.
+     * first. fitOne() tries the watch's integer fit (fitOn()), the preview its own scale.
      * @param {function({top: number, bottom: number}, number): {placed: number}} attempt One try:
      *     on the margins given, widened by THE ONE LINE (0) or by THE ONE NUMBER with the ink given;
      *     its `placed`, how many numbers its lines print (0 without ink).
@@ -566,12 +599,42 @@
     }
 
     /**
+     * THE SECOND LINE's choice (temp_grid_second), the watch's and the preview's alike: where the
+     * try c that choose() took shows one line, the try widened to the line a step past it
+     * (secondEnd()) on the numbers' margins while they print (where those leave the curve CURVE_MIN
+     * rows); that try where it shows two lines and prints no fewer numbers, else c. second() tries
+     * the watch's integer fit, in bytes; the preview its own scale, in degrees.
+     * @param {{set: ?{n: number, step: number, lines: !Array<{t: number}>}, placed: number, r: {lo:
+     *     number, hi: number}, low: number, high: number}} c The try taken: its lines, how many
+     *     print a number, the range its scale fits and the lines' range.
+     * @param {function({top: number, bottom: number}, number, {r: {lo: number, hi: number}, low:
+     *     number, high: number}): Object} attempt One try: on the margins given, its numbers by the
+     *     ink given, over the range and the lines' range given; returns it as c is.
+     * @param {{top: number, bottom: number}} m The curve's own margins.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()); 0 while they are off.
+     * @param {function(number, boolean): number} at A temperature's place on c.r's scale, rounded
+     *     up with true (the watch's bytes).
+     * @param {number} ownSpan The curve's own range on that scale.
+     * @returns {Object} The try taken, as attempt or c.
+     */
+    function chooseSecond(c, attempt, m, plotH, ink, at, ownSpan) {
+        if (!c.set || c.set.n !== 1) { return c; }
+        var under = c.set.lines[0].t - c.set.step, over = c.set.lines[0].t + c.set.step;
+        var r = { lo: c.r.lo, hi: c.r.hi };
+        var end = secondEnd(at(under, false), at(over, true), ownSpan, r);
+        if (!end) { return c; }
+        var mn = margins(m, ink);
+        var wide = attempt(curveKeepsRows(mn, plotH) ? mn : m, ink, { r: r,
+            low: end === 1 && under < c.low ? under : c.low, high: end === 2 && over > c.high ? over : c.high });
+        return wide.set && wide.set.n >= 2 && wide.placed >= c.placed ? wide : c;
+    }
+
+    /**
      * THE SECOND LINE (temp_grid_second) on the fit f over the fit range r, the band and the lines'
-     * range in g, the curve's own fit range own and margins m: where its lines are one, the fit
-     * widened to the line a step past it (secondEnd()), on the numbers' margins while they print
-     * (where those leave the curve CURVE_MIN rows), exact; g's range widened with it. That fit
-     * where it shows two lines and prints no fewer numbers than f; else f and g.
-     * @param {{lo: number, hi: number}} own The curve's own fit range, bytes.
+     * range in g, the curve's own fit range ownSpan bytes tall and its margins m: chooseSecond() over
+     * the watch's integer fit, exact (fitExact()).
+     * @param {number} ownSpan The curve's own fit range, bytes.
      * @param {{lo: number, hi: number}} r The fit range f fits.
      * @param {{top: number, bottom: number}} m The curve's own margins.
      * @param {number} plotH The plot's content rows.
@@ -584,29 +647,18 @@
      * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
      *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean}}}
      */
-    function second(own, r, m, plotH, fullScale, celsius, ink, g, f) {
-        var out = { fit: f, grid: g };
-        var s = g.ok ? scale(plotH, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
-        if (!s) { return out; }
-        var one = lines(s, 0, plotH, g.low, g.high, celsius);
-        if (one.n !== 1) { return out; }
-        var placed = ink > 0 ? numbers(one, 0, plotH, ink) : 0;
-        var under = one.lines[0].t - one.step, over = one.lines[0].t + one.step;
-        var w = { lo: r.lo, hi: r.hi };
-        var end = secondEnd(byte(g.gLo, g.gHi, g.tMinF, g.tMaxF, under, celsius, false),
-            byte(g.gLo, g.gHi, g.tMinF, g.tMaxF, over, celsius, true), own.hi - own.lo, w);
-        if (!end) { return out; }
-        var mn = margins(m, ink);
-        if (!curveKeepsRows(mn, plotH)) { mn = m; }
-        var wide = fitRange(w.lo, w.hi, mn, plotH, fullScale);
-        if (w.lo < 0) { wide.off = mn.bottom - floorDiv(w.lo * wide.d, wide.span); }   // exact
-        var two = { gLo: g.gLo, gHi: g.gHi, tMinF: g.tMinF, tMaxF: g.tMaxF, ok: g.ok,
-            low: end === 1 && under < g.low ? under : g.low, high: end === 2 && over > g.high ? over : g.high };
-        var s2 = scale(plotH, wide.off, wide.d, wide.span, two.gLo, two.gHi, two.tMinF, two.tMaxF, celsius);
-        if (!s2) { return out; }
-        var set = lines(s2, 0, plotH, two.low, two.high, celsius);
-        if (set.n < 2 || (ink > 0 && numbers(set, 0, plotH, ink) < placed)) { return out; }
-        return { fit: wide, grid: two };
+    function second(ownSpan, r, m, plotH, fullScale, celsius, ink, g, f) {
+        var one = fitLines(f, g, plotH, celsius, ink);
+        var c = chooseSecond({ fit: f, grid: g, set: one.set, placed: one.placed, r: r, low: g.low, high: g.high },
+            function (mm, numbersInk, wide) {
+                var wf = fitExact(wide.r, mm, plotH, fullScale);
+                var wg = Object.assign({}, g, { low: wide.low, high: wide.high });
+                var on = fitLines(wf, wg, plotH, celsius, numbersInk);
+                return { fit: wf, grid: wg, set: on.set, placed: on.placed };
+            }, m, plotH, ink, function (t, up) {
+                return byte(g.gLo, g.gHi, g.tMinF, g.tMaxF, t, celsius, up);
+            }, ownSpan);
+        return { fit: c.fit, grid: c.grid };
     }
 
     /**
@@ -627,7 +679,7 @@
      */
     function fit(r, m, plotH, fullScale, band, low, high, celsius, ink) {
         var one = fitOne(r, m, plotH, fullScale, band, low, high, celsius, ink);
-        return second(r, one.r, m, plotH, fullScale, celsius, ink || 0, one.grid, one.fit);
+        return second(r.hi - r.lo, one.r, m, plotH, fullScale, celsius, ink || 0, one.grid, one.fit);
     }
 
     /**
@@ -790,12 +842,14 @@
         byte: byte,
         flatBand: flatBand,
         fitRange: fitRange,
-        curveKeepsRows: curveKeepsRows,
+        fitExact: fitExact,
+        fitLines: fitLines,
         margins: margins,
         fitOn: fitOn,
         choose: choose,
         fitOne: fitOne,
         secondEnd: secondEnd,
+        chooseSecond: chooseSecond,
         second: second,
         fit: fit,
         every: every,

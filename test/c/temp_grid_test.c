@@ -260,22 +260,22 @@ static void test_past_the_range(void) {
 // The pipeline a graph with grid lines takes (forecast_layer.c fit_temp_axis, grid_build): the
 // air alone on bytes 0 .. 250 = t_min_f .. t_max_f on a plot 0 .. base, its margins `m`, the
 // labels the band's ends (f_to_c in °C), the fit THE ONE LINE gives, or with the numbers' ink
-// `fit_ink` THE ONE NUMBER (temp_grid_fit_one), with `second` THE SECOND LINE after them too (the
-// watch's whole fit, temp_grid_fit), and the lines on it, their numbers placed by the ink `ink_h`
-// (none with 0). Sets *g, *fit, *n (the lines' count, into l), s_step (the step they stand at)
-// and, without `second`, *taken (the fit range); returns how many have a number.
+// `fit_ink` THE ONE NUMBER (temp_grid_fit_one, its fit range into *taken), or without `taken`
+// THE SECOND LINE after them too (the watch's whole fit, temp_grid_fit), and the lines on it,
+// their numbers placed by the ink `ink_h` (none with 0). Sets *g, *fit, *n (the lines' count, into
+// l) and s_step (the step they stand at); returns how many have a number.
 static int s_step;
-static int pipeline(bool second, int base, TempMargin m, int t_min_f, int t_max_f, bool celsius,
-                    int fit_ink, int ink_h, TempGridFit *g, TempAxisFit *fit, TempGridLine *l,
-                    int *n, TempAxisRange *taken) {
+static int pipeline(int base, TempMargin m, int t_min_f, int t_max_f, bool celsius, int fit_ink,
+                    int ink_h, TempGridFit *g, TempAxisFit *fit, TempGridLine *l, int *n,
+                    TempAxisRange *taken) {
     const TempAxisRange r = { 0, 250 };
     TempGridLine scratch[TEMP_GRID_MAX_LINES];
     s_lo = celsius ? f_to_c(t_min_f) : t_min_f;
     s_hi = celsius ? f_to_c(t_max_f) : t_max_f;
-    *fit = second ? temp_grid_fit(r, m, base, 250, 0, 250, t_min_f, t_max_f, s_lo, s_hi, celsius,
-                                  fit_ink, scratch, g)
-                  : temp_grid_fit_one(r, m, base, 250, 0, 250, t_min_f, t_max_f, s_lo, s_hi,
-                                      celsius, fit_ink, scratch, g, taken);
+    *fit = taken ? temp_grid_fit_one(r, m, base, 250, 0, 250, t_min_f, t_max_f, s_lo, s_hi, celsius,
+                                     fit_ink, scratch, g, taken)
+                 : temp_grid_fit(r, m, base, 250, 0, 250, t_min_f, t_max_f, s_lo, s_hi, celsius,
+                                 fit_ink, scratch, g);
     *n = 0;
     TempGridScale s;
     if (!g->ok || !temp_grid_scale(base, fit->off, fit->d, fit->span, g->g_lo, g->g_hi,
@@ -292,14 +292,13 @@ static int pipeline(bool second, int base, TempMargin m, int t_min_f, int t_max_
 static int numbered(int base, TempMargin m, int t_min_f, int t_max_f, bool celsius, int fit_ink,
                     int ink_h, TempGridFit *g, TempAxisFit *fit, TempGridLine *l, int *n) {
     TempAxisRange taken;
-    return pipeline(false, base, m, t_min_f, t_max_f, celsius, fit_ink, ink_h, g, fit, l, n,
-                    &taken);
+    return pipeline(base, m, t_min_f, t_max_f, celsius, fit_ink, ink_h, g, fit, l, n, &taken);
 }
 
 // The whole pipeline, THE SECOND LINE with it, the numbers placed in the ink they are fitted by.
 static int drawn(int base, TempMargin m, int t_min_f, int t_max_f, bool celsius, int ink_h,
                  TempGridFit *g, TempAxisFit *fit, TempGridLine *l, int *n) {
-    return pipeline(true, base, m, t_min_f, t_max_f, celsius, ink_h, ink_h, g, fit, l, n, NULL);
+    return pipeline(base, m, t_min_f, t_max_f, celsius, ink_h, ink_h, g, fit, l, n, NULL);
 }
 
 // THE ONE LINE's pipeline: the margins the inset, no numbers. Sets *g; returns the lines' count
@@ -1090,14 +1089,14 @@ static void test_second_line(void) {
 }
 
 // Over many plots and bands, in both units, without numbers and in both sizes, the bottom edge
-// anchored or not, against the fit THE ONE LINE and THE ONE NUMBER give (temp_grid_fit_one): where
-// it shows no line or two and more, the whole fit is that fit. Where it shows one, the whole fit
-// widens exactly where the nearer line a step past it (the step it shows at, doubled on a short
-// plot) keeps the curve two thirds of its height
-// (on plots of 60 rows and more; on shorter ones it can still keep the one line, where the widened
-// fit's two lines would stand too close or lose a number), and then: that end alone, to that line,
-// on its margin row or a row inside it, the numbers' margins while numbers print, two lines or
-// more, no fewer numbers, the curve between the margin rows.
+// anchored or not: THE SECOND LINE (temp_grid_second, temp_grid_fit's last step) on the fit THE ONE
+// LINE and THE ONE NUMBER give (temp_grid_fit_one). Where that shows no line or two and more, the
+// fit stays. Where it shows one, the fit widens exactly where the nearer line a step past it (the
+// step it shows at, doubled on a short plot) keeps the curve two thirds of its height (on plots of
+// 60 rows and more; on shorter ones it can still keep the one line, where the widened fit's two
+// lines would stand too close or lose a number), and then: that end alone, to that line, on its
+// margin row or a row inside it, the numbers' margins while numbers print, two lines or more, no
+// fewer numbers, the curve between the margin rows.
 static void test_second_line_sweep(void) {
     TempGridLine l[TEMP_GRID_MAX_LINES], one[TEMP_GRID_MAX_LINES];
     TempGridFit g, g1;
@@ -1116,12 +1115,15 @@ static void test_second_line_sweep(void) {
                     for (int t_min = -20; t_min <= 100; t_min += 4) {
                         for (int span = 1; span <= 30; ++span) {
                             const int t_max = t_min + span;
-                            const int placed1 = pipeline(false, base, m, t_min, t_max, celsius,
-                                                         ink_h, ink_h, &g1, &fit1, one, &n1,
-                                                         &taken);
+                            const int placed1 = pipeline(base, m, t_min, t_max, celsius, ink_h,
+                                                         ink_h, &g1, &fit1, one, &n1, &taken);
                             const int step = s_step;   // the stage's: doubled on short plots
-                            const int placed = drawn(base, m, t_min, t_max, celsius, ink_h, &g,
-                                                     &fit, l, &n);
+                            // THE SECOND LINE on the stage's fit (temp_grid_fit's last step)
+                            g = g1;
+                            fit = temp_grid_second(250, taken, m, base, 250, celsius, ink_h, l, &g,
+                                                   fit1);
+                            int placed;
+                            n = temp_grid_fit_lines(fit, &g, base, celsius, ink_h, l, &placed).n;
                             const bool same = same_fit(fit, fit1, &g, &g1);
                             ++cases;
                             if (n1 != 1) {
@@ -1164,20 +1166,19 @@ static void test_second_line_sweep(void) {
                                 s_failures++;
                                 continue;
                             }
-                            const TempMargin wm = ink_h ? mn : m;
                             for (int i = 0; i < n; ++i) {
                                 if (l[i].t != (low ? t - step : t + step)) { continue; }
-                                if (low && bu < taken.lo) {
-                                    expect("sweep3.low_row", l[i].y <= base - wm.bottom
-                                                             && l[i].y >= base - wm.bottom - 1, 1);
+                                if (lo < taken.lo) {
+                                    expect("sweep3.low_row", l[i].y <= base - mn.bottom
+                                                             && l[i].y >= base - mn.bottom - 1, 1);
                                 }
-                                if (!low && bo > taken.hi) {
-                                    expect("sweep3.high_row", l[i].y >= wm.top
-                                                              && l[i].y <= wm.top + 1, 1);
+                                if (hi > taken.hi) {
+                                    expect("sweep3.high_row", l[i].y >= mn.top
+                                                              && l[i].y <= mn.top + 1, 1);
                                 }
                             }
-                            expect("sweep3.curve_top", curve_row(fit, base, 250) >= wm.top, 1);
-                            expect("sweep3.curve_low", curve_row(fit, base, 0) <= base - wm.bottom,
+                            expect("sweep3.curve_top", curve_row(fit, base, 250) >= mn.top, 1);
+                            expect("sweep3.curve_low", curve_row(fit, base, 0) <= base - mn.bottom,
                                    1);
                         }
                     }

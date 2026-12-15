@@ -251,6 +251,16 @@ function curveRows(svg) {
   return [Math.min.apply(null, ys), Math.max.apply(null, ys)];
 }
 
+/**
+ * The temperature curve's height in a preview, from its highest to its lowest y.
+ * @param {string} svg SVG markup.
+ * @returns {number}
+ */
+function curveHeight(svg) {
+  const r = curveRows(svg);
+  return r[1] - r[0];
+}
+
 test('the grid lines stand over the fill and under the rain bars and the curve', () => {
   const svg = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off' }, EMERY, WATCH);
   const plain = draw({ gridLines: true, gridValues: 'left', forecastAxisNumbers: 'off', barSource: 'off' }, EMERY, WATCH);
@@ -372,10 +382,10 @@ test('one number is enough while the lines print them', () => {
   const oslo = { temperatureUnits: 'f', forecastAxisNumbers: 'axis', gridValues: 'right' };
   const svg = drawRange(22, 31, oslo, 62);
   assert.deepEqual(gridValues(svg), ['20', '30'], 'Oslo, a plot of 62 rows');
-  const plain = curveRows(drawRange(22, 31, Object.assign({}, oslo, { gridLines: false }), 62));
-  const own = curveRows(svg);
-  assert.ok(own[0] === plain[0] && own[1] < plain[1], 'the curve\'s high stays, its low lifts');
-  assert.ok((own[1] - own[0]) * 3 >= (plain[1] - plain[0]) * 2, 'two thirds of its height at least');
+  const plainSvg = drawRange(22, 31, Object.assign({}, oslo, { gridLines: false }), 62);
+  assert.ok(curveRows(svg)[0] === curveRows(plainSvg)[0] && curveRows(svg)[1] < curveRows(plainSvg)[1],
+    'the curve\'s high stays, its low lifts');
+  assert.ok(curveHeight(svg) * 3 >= curveHeight(plainSvg) * 2, 'two thirds of its height at least');
   // The same day in °C: -5 alone on the curve's own fit (0 °C a row over the lines' first row), and
   // 0 joins it on the top margin row with its number, the curve keeping 89 % of its height.
   assert.deepEqual(gridValues(drawRange(-5.6, -0.6, { forecastAxisNumbers: 'axis', gridValues: 'right' }, 62)),
@@ -410,14 +420,14 @@ test('one number is enough while the lines print them', () => {
 // line a step past it joins where the curve keeps two thirds of its height; Miami's day keeps its
 // one line (30 would leave the curve half its height).
 test('a second line joins where the curve keeps two thirds of its height', () => {
-  const height = (svg) => { const r = curveRows(svg); return r[1] - r[0]; };
   const miami = drawRange(24, 27, {});
   assert.equal(gridRows(miami).length, 1, 'Miami: one line');
   assert.deepEqual(gridValues(miami), ['25']);
   const week = drawRange(1.7, 8.9, {});
   assert.deepEqual(gridValues(week).sort(), ['10', '5'], 'a mild week: 5 and 10');
-  const plain = height(drawRange(1.7, 8.9, { gridLines: false }));
-  assert.ok(height(week) * 3 >= plain * 2 && height(week) < plain, 'two thirds of the curve\'s height at least');
+  const plain = curveHeight(drawRange(1.7, 8.9, { gridLines: false }));
+  assert.ok(curveHeight(week) * 3 >= plain * 2 && curveHeight(week) < plain,
+    'two thirds of the curve\'s height at least');
   assert.equal(gridRows(drawRange(5.6, 7.8, {})).length, 1, '5.6 .. 7.8 °C: 10 would leave it 44 %');
   assert.equal(gridRows(drawRange(5.6, 7.8, { gridValues: 'off' })).length, 1, 'with the values Off too');
 });
