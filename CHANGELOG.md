@@ -8,10 +8,8 @@ style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.m
 ## 3.7.2 (2026-12-15)
 
 ```
-**Changed**
-- Second grid line where the graph has room**
-
 **Fixed**
+- Forecast graph showing one grid line where two fit**
 - Minor fixes
 
 ** Pebble Time 2 only
