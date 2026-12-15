@@ -1272,9 +1272,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * print, and the dashed lines past it, in the plot's content rows, their numbers placed
          * while they show, by the ink of the size they print in (gridSmall: Gothic 18 on a 5-day
          * graph). The range and the curve's scale widen as temp_grid.h THE ONE LINE and THE ONE
-         * NUMBER say, through temp-grid.js choose, on the preview's own scale: its ends (tmin,
-         * tmax) and its margins (ytop, ybot), so the curve, drawn later on yT, keeps its shape. The
-         * high and low keep printing the curve's own values (tLabelMin, tLabelMax).
+         * NUMBER say, through temp-grid.js choose, then THE SECOND LINE (second), on the preview's
+         * own scale: its ends (tmin, tmax) and its margins (ytop, ybot), so the curve, drawn later
+         * on yT, keeps its shape. The high and low keep printing the curve's own values (tLabelMin,
+         * tLabelMax).
          * @returns {!Array<{t: number, y: number, ink: ?number, dashed: boolean}>} none while it
          *   draws no grid lines.
          */
@@ -1295,8 +1296,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
              * @param {{top: number, bottom: number}} m The margins, watch rows.
              * @param {number} numbersInk The numbers' ink THE ONE NUMBER counts by; 0: THE ONE LINE.
              * @returns {{set: ?Object, placed: number, ytop: number, ybot: number, tmin: number,
-             *   tmax: number}} The lines (null without a scale), how many have a number, and the
-             *   scale's margins and ends.
+             *   tmax: number, low: number, high: number}} The lines (null without a scale), how
+             *   many have a number, the scale's margins and ends, and the lines' range.
              */
             function attempt(m, numbersInk) {
                 ytop = m.top > ownRows.top ? PTL + m.top * gu : own.ytop;
@@ -1315,9 +1316,41 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                     set = sc ? tempGrid.lines(sc, top, base, w.low, w.high, celsius) : null;
                     placed = set && ink ? tempGrid.numbers(set, top, base, ink) : 0;
                 }
-                return { set: set, placed: placed, ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax };
+                return { set: set, placed: placed, ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax,
+                    low: w.low, high: w.high };
+            }
+            /**
+             * THE SECOND LINE on the preview's own scale (temp_grid.h temp_grid_second): the try
+             * taken, its one line's range and scale widened to the line a step past it
+             * (temp-grid.js secondEnd, in degrees, the curve keeping two thirds of its own range),
+             * on the numbers' margins while they show.
+             * @param {{set: !Object, placed: number, tmin: number, tmax: number, low: number,
+             *   high: number}} c The try taken, its lines one.
+             * @returns {?Object} That try widened, as attempt returns one, where it shows two lines
+             *   and no fewer numbers; else null.
+             */
+            function second(c) {
+                var t = c.set.lines[0].t, step = c.set.step;
+                var r = { lo: c.tmin, hi: c.tmax };
+                var end = tempGrid.secondEnd(t - step, t + step, own.tmax - own.tmin, r);
+                if (!end) { return null; }
+                var mm = tempGrid.margins(ownRows, ink);
+                if (!tempGrid.curveKeepsRows(mm, base - top)) { mm = ownRows; }
+                ytop = mm.top > ownRows.top ? PTL + mm.top * gu : own.ytop;
+                ybot = mm.bottom > ownRows.bottom ? PB - mm.bottom * gu : own.ybot;
+                tmin = r.lo;
+                tmax = r.hi;
+                var low = end === 1 ? Math.min(c.low, t - step) : c.low;
+                var high = end === 2 ? Math.max(c.high, t + step) : c.high;
+                var sc = gridScale();
+                var set = sc ? tempGrid.lines(sc, top, base, low, high, celsius) : null;
+                var placed = set && ink ? tempGrid.numbers(set, top, base, ink) : 0;
+                if (!set || set.n < 2 || placed < c.placed) { return null; }
+                return { set: set, placed: placed, ytop: ytop, ybot: ybot, tmin: tmin, tmax: tmax,
+                    low: low, high: high };
             }
             var c = tempGrid.choose(attempt, ownRows, base - top, ink);
+            c = (c.set && c.set.n === 1 && second(c)) || c;
             ytop = c.ytop;
             ybot = c.ybot;
             tmin = c.tmin;

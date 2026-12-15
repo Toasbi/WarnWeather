@@ -51,8 +51,9 @@
 // none, the range widens to the one nearest line past the low (a multiple of the step under it)
 // or past the high, the nearer (the lower on a tie), never both; and the curve's fit widens with
 // it (temp_grid_fit), so the curve keeps its shape on a slightly taller scale whose end row that
-// line takes. The step is then decided once more on the widened scale, as THE LINES say: it never
-// widens again. The high and low labels keep printing the hours' own values, and keep naming the
+// line takes. The step is then decided once more on the widened scale, as THE LINES say; only THE
+// SECOND LINE widens again, at most one end and only where the curve keeps two thirds of its
+// height. The high and low labels keep printing the hours' own values, and keep naming the
 // curve's own highest and lowest rows. Only a graph with Grid lines on widens. The step stays (the
 // owner, 7 Dec, on halving it: "Stay at 5").
 //
@@ -77,6 +78,20 @@
 // gives way to the high's or the low's ink On graph: those stand clear of the curve the fit draws
 // (forecast_numbers.h), so there the one number can still give way, its copy on the other side
 // kept with Both.
+//
+// THE SECOND LINE (the owner, 15 Dec, on 3- and 5-day graphs: "it's kind of hard to understand
+// where how much the temperature changes without the second line"; docs/adr/0013, its 2026-12-15
+// amendment). Where the fit THE ONE LINE and THE ONE NUMBER give shows one line, the range widens
+// to the line a step past it, under it or over it, whichever widens the curve's fit range less
+// (the lower on a tie), where the curve keeps at least two thirds of its height: its own fit
+// range, the one it takes with Grid lines off, at least TEMP_GRID_KEEP_NUM / TEMP_GRID_KEEP_DEN of
+// the range widened to that line (temp_grid_second_end). On a 24 h graph from 24 to 27 °C, 30 °C
+// would leave the curve half its height, so it keeps its one line; on a 5-day graph from 2 to 9 °C,
+// 10 °C leaves it 87 %, and 5 and 10 show. While the lines print numbers, the widened fit takes
+// the numbers' margins (THE ONE NUMBER's, where they leave the curve TEMP_AXIS_CURVE_MIN rows), so
+// the new line, on its margin row, has room for its number. Its fit is exact (THE ONE NUMBER's).
+// The widened fit stays only where it shows two lines and prints no fewer numbers than the fit
+// before it (temp_grid_second); else the graph keeps that fit and its one line.
 //
 // THE FLAT BAND. Where the air is the same every hour sent, TEMP_MIN and TEMP_MAX are one value
 // and the band has no slope, so no scale: the curve then lies mid-plot (temp_axis_pad.h
@@ -135,6 +150,8 @@
 #define TEMP_GRID_GIVE_OVER     3     // rows it keeps over or under it
 #define TEMP_GRID_MAX_LINES     32    // emery's tallest plot (228 rows) shows 29 at most
 #define TEMP_GRID_NO_NUMBER     (-32767)   // a line without a number (TempGridLine.ink)
+#define TEMP_GRID_KEEP_NUM      2     // THE SECOND LINE: the curve keeps at least 2
+#define TEMP_GRID_KEEP_DEN      3     // thirds of its height
 
 // Where the numbers stand (graph_style.h GS_GRID_VALUES_*).
 #define TEMP_GRID_LEFT          0
@@ -441,18 +458,19 @@ static inline int temp_grid_fit_numbers(TempAxisFit fit, const TempGridFit *g, i
                                                     lines), 0, plot_h, ink_h);
 }
 
-// One fit temp_grid_fit tries, on the margins m: the curve's fit, THE ONE LINE on its scale (with
-// the numbers' ink `ink_h`, THE ONE NUMBER: temp_grid_widen) and, where an end widened, the fit
-// again with the fit range taking that line's byte (rounded outward) where it lies past the
-// range, so the line lands on the margin row or a row inside it. For THE ONE LINE the fit's offset
+// One fit temp_grid_fit tries, on the margins m: the curve's fit over the fit range *r, THE ONE
+// LINE on its scale (with the numbers' ink `ink_h`, THE ONE NUMBER: temp_grid_widen) and, where an
+// end widened, the fit again with *r taking that line's byte (rounded outward) where it lies past
+// it, so the line lands on the margin row or a row inside it. For THE ONE LINE the fit's offset
 // rounds a negative byte's rows towards 0, as temp_axis_fit_range does, and the line can land a
 // row past its margin row; for THE ONE NUMBER it rounds down (exact). The band is g's (`flat`: THE
-// FLAT BAND made it); the lines' range goes into g, the fit into *fit. Returns how many numbers
-// `ink_h` rows tall the lines print then (THE NUMBERS, into lines[]), 0 for THE ONE LINE.
-static inline int temp_grid_fit_on(TempAxisRange r, TempMargin m, int plot_h, int full_scale,
+// FLAT BAND made it); the lines' range goes into g, the fit into *fit, the range it fits into *r.
+// Returns how many numbers `ink_h` rows tall the lines print then (THE NUMBERS, into lines[]), 0
+// for THE ONE LINE.
+static inline int temp_grid_fit_on(TempAxisRange *r, TempMargin m, int plot_h, int full_scale,
                                    bool flat, int low, int high, bool celsius, int ink_h,
                                    TempGridLine *lines, TempGridFit *g, TempAxisFit *fit) {
-    *fit = temp_axis_fit_range(r, m, plot_h, full_scale);
+    *fit = temp_axis_fit_range(*r, m, plot_h, full_scale);
     g->low = (int16_t) low;
     g->high = (int16_t) high;
     g->ok = 0;
@@ -471,52 +489,129 @@ static inline int temp_grid_fit_on(TempAxisRange r, TempMargin m, int plot_h, in
     if (ends & 1) {
         const int b = temp_grid_byte(g->g_lo, g->g_hi, g->t_min_f, g->t_max_f, low, celsius,
                                      false);
-        if (b < r.lo) { r.lo = b; }
+        if (b < r->lo) { r->lo = b; }
     }
     if (ends & 2) {
         const int b = temp_grid_byte(g->g_lo, g->g_hi, g->t_min_f, g->t_max_f, high, celsius,
                                      true);
-        if (b > r.hi) { r.hi = b; }
+        if (b > r->hi) { r->hi = b; }
     }
-    *fit = temp_axis_fit_range(r, m, plot_h, full_scale);
+    *fit = temp_axis_fit_range(*r, m, plot_h, full_scale);
     if (ink_h <= 0) { return 0; }               // THE ONE LINE
-    if (r.lo < 0) {                             // a byte under the wire's 0: its rows round down
-        fit->off = m.bottom - (int) temp_grid_floor_div((int32_t) r.lo * fit->d, fit->span);
+    if (r->lo < 0) {                            // a byte under the wire's 0: its rows round down
+        fit->off = m.bottom - (int) temp_grid_floor_div((int32_t) r->lo * fit->d, fit->span);
     }
     return temp_grid_fit_numbers(*fit, g, plot_h, celsius, ink_h, lines);
 }
 
-// The curve's fit (temp_axis_pad.h temp_axis_fit_range: the fit range `r`, bytes, on the
-// margins `m` of a plot `plot_h` content rows tall) as a graph with grid lines takes it. The band
-// bytes g_lo .. g_hi are t_min_f .. t_max_f °F (THE SCALE; THE FLAT BAND where it has no slope),
-// the range the high and low name low .. high (the display unit, °C with `celsius`). THE ONE LINE
-// on the margins m: the fit as Grid lines off draws it where a line shows. While the lines print
-// numbers `ink_h` rows tall (temp_grid_ink_h; 0 with Grid line values Off) and that fit prints
-// none, THE ONE NUMBER on the numbers' margins (temp_grid_margins, where they leave the curve
-// TEMP_AXIS_CURVE_MIN rows), where it prints one; else the first fit (temp_grid_fit_on, lines[]
-// its scratch: TEMP_GRID_MAX_LINES lines, NULL without ink_h). The band and the lines' range into
-// *g; returns the fit.
-static inline TempAxisFit temp_grid_fit(TempAxisRange r, TempMargin m, int plot_h, int full_scale,
-                                        int g_lo, int g_hi, int t_min_f, int t_max_f, int low,
-                                        int high, bool celsius, int ink_h, TempGridLine *lines,
-                                        TempGridFit *g) {
+// THE SECOND LINE's end: of the line a step under the one line a fit shows (its byte b_under,
+// rounded down) and the line a step over it (b_over, rounded up), the one that widens the fit
+// range *r less (the lower on a tie), where the curve's own fit range, `own_span` bytes, keeps
+// TEMP_GRID_KEEP_NUM / TEMP_GRID_KEEP_DEN of the range widened to it. Returns 1 for the low, 2 for
+// the high, *r widened to it; 0 where the curve would keep less, *r as it was.
+static inline int temp_grid_second_end(int b_under, int b_over, int own_span, TempAxisRange *r) {
+    TempAxisRange w = *r;
+    const int end = r->lo - b_under <= b_over - r->hi ? 1 : 2;
+    if (end == 1 && b_under < w.lo) { w.lo = b_under; }
+    if (end == 2 && b_over > w.hi) { w.hi = b_over; }
+    if (TEMP_GRID_KEEP_DEN * own_span < TEMP_GRID_KEEP_NUM * (w.hi - w.lo)) { return 0; }
+    *r = w;
+    return end;
+}
+
+// THE SECOND LINE on the fit `fit` of a plot `plot_h` content rows tall, over the fit range `r`,
+// the band and the lines' range in *g, the curve's own fit range `own` and margins m: where its
+// lines (into lines[]) are one, the fit widened to the line a step past it (temp_grid_second_end),
+// on the numbers' margins while they print (`ink_h`, temp_grid_margins, where those leave the curve
+// TEMP_AXIS_CURVE_MIN rows), exact; *g's range widened with it. That fit where it shows two lines
+// and prints no fewer numbers than `fit`; else `fit`, *g as it was.
+static inline TempAxisFit temp_grid_second(TempAxisRange own, TempAxisRange r, TempMargin m,
+                                           int plot_h, int full_scale, bool celsius, int ink_h,
+                                           TempGridLine *lines, TempGridFit *g, TempAxisFit fit) {
+    TempGridScale s;
+    if (!g->ok || !temp_grid_scale(plot_h, fit.off, fit.d, fit.span, g->g_lo, g->g_hi, g->t_min_f,
+                                   g->t_max_f, celsius, &s)) {
+        return fit;
+    }
+    const TempGridSet one = temp_grid_lines(&s, 0, plot_h, g->low, g->high, celsius, lines);
+    if (one.n != 1) { return fit; }
+    const int placed = ink_h > 0 ? temp_grid_numbers(lines, one, 0, plot_h, ink_h) : 0;
+    const int under = lines[0].t - one.step, over = lines[0].t + one.step;
+    const int end = temp_grid_second_end(
+        temp_grid_byte(g->g_lo, g->g_hi, g->t_min_f, g->t_max_f, under, celsius, false),
+        temp_grid_byte(g->g_lo, g->g_hi, g->t_min_f, g->t_max_f, over, celsius, true),
+        own.hi - own.lo, &r);
+    if (!end) { return fit; }
+    TempMargin mn = temp_grid_margins(m, ink_h);
+    if (!temp_axis_curve_keeps_rows(mn, plot_h)) { mn = m; }
+    TempAxisFit wide = temp_axis_fit_range(r, mn, plot_h, full_scale);
+    if (r.lo < 0) {                             // a byte under the wire's 0: its rows round down
+        wide.off = mn.bottom - (int) temp_grid_floor_div((int32_t) r.lo * wide.d, wide.span);
+    }
+    TempGridFit two = *g;
+    if (end == 1 && under < two.low) { two.low = (int16_t) under; }
+    if (end == 2 && over > two.high) { two.high = (int16_t) over; }
+    if (!temp_grid_scale(plot_h, wide.off, wide.d, wide.span, two.g_lo, two.g_hi, two.t_min_f,
+                         two.t_max_f, celsius, &s)) {
+        return fit;
+    }
+    const TempGridSet set = temp_grid_lines(&s, 0, plot_h, two.low, two.high, celsius, lines);
+    if (set.n < 2 || (ink_h > 0 && temp_grid_numbers(lines, set, 0, plot_h, ink_h) < placed)) {
+        return fit;
+    }
+    *g = two;
+    return wide;
+}
+
+// The fit THE ONE LINE and THE ONE NUMBER give, the first part of temp_grid_fit's (which says what
+// the arguments are): THE ONE LINE on the margins m, the fit as Grid lines off draws it where a
+// line shows; while the lines print numbers `ink_h` rows tall and that fit prints none, THE ONE
+// NUMBER on the numbers' margins (temp_grid_margins, where they leave the curve
+// TEMP_AXIS_CURVE_MIN rows), where it prints one; else the first fit (temp_grid_fit_on). The band
+// and the lines' range into *g, the fit range it fits into *taken; returns the fit.
+static inline TempAxisFit temp_grid_fit_one(TempAxisRange r, TempMargin m, int plot_h,
+                                            int full_scale, int g_lo, int g_hi, int t_min_f,
+                                            int t_max_f, int low, int high, bool celsius,
+                                            int ink_h, TempGridLine *lines, TempGridFit *g,
+                                            TempAxisRange *taken) {
     const bool flat = temp_grid_flat_band(&g_lo, &g_hi, &t_min_f, &t_max_f, r.lo, r.hi);
     *g = (TempGridFit){ (int16_t) g_lo, (int16_t) g_hi, (int16_t) t_min_f, (int16_t) t_max_f,
                         (int16_t) low, (int16_t) high, 0 };
     TempAxisFit fit, numbered;
-    temp_grid_fit_on(r, m, plot_h, full_scale, flat, low, high, celsius, 0, lines, g, &fit);
+    TempAxisRange nr = r;
+    *taken = r;
+    temp_grid_fit_on(taken, m, plot_h, full_scale, flat, low, high, celsius, 0, lines, g, &fit);
     if (ink_h <= 0 || temp_grid_fit_numbers(fit, g, plot_h, celsius, ink_h, lines) > 0) {
         return fit;                             // none is asked for, or a number prints
     }
     const TempMargin mn = temp_grid_margins(m, ink_h);
     TempGridFit gn = *g;
     if (temp_axis_curve_keeps_rows(mn, plot_h)    // SHORT GRAPHS
-            && temp_grid_fit_on(r, mn, plot_h, full_scale, flat, low, high, celsius, ink_h, lines,
+            && temp_grid_fit_on(&nr, mn, plot_h, full_scale, flat, low, high, celsius, ink_h, lines,
                                 &gn, &numbered) > 0) {
         *g = gn;
+        *taken = nr;
         return numbered;
     }
     return fit;
+}
+
+// The curve's fit (temp_axis_pad.h temp_axis_fit_range: the fit range `r`, bytes, on the
+// margins `m` of a plot `plot_h` content rows tall) as a graph with grid lines takes it. The band
+// bytes g_lo .. g_hi are t_min_f .. t_max_f °F (THE SCALE; THE FLAT BAND where it has no slope),
+// the range the high and low name low .. high (the display unit, °C with `celsius`), the numbers
+// `ink_h` rows tall (temp_grid_ink_h; 0 with Grid line values Off). THE ONE LINE and THE ONE
+// NUMBER (temp_grid_fit_one), then THE SECOND LINE on the fit they give (temp_grid_second), `r`
+// the curve's own fit range. lines[] is the scratch: TEMP_GRID_MAX_LINES lines. The band and the
+// lines' range into *g; returns the fit.
+static inline TempAxisFit temp_grid_fit(TempAxisRange r, TempMargin m, int plot_h, int full_scale,
+                                        int g_lo, int g_hi, int t_min_f, int t_max_f, int low,
+                                        int high, bool celsius, int ink_h, TempGridLine *lines,
+                                        TempGridFit *g) {
+    TempAxisRange taken;
+    const TempAxisFit fit = temp_grid_fit_one(r, m, plot_h, full_scale, g_lo, g_hi, t_min_f,
+                                              t_max_f, low, high, celsius, ink_h, lines, g, &taken);
+    return temp_grid_second(r, taken, m, plot_h, full_scale, celsius, ink_h, lines, g, fit);
 }
 
 // A number `w` columns wide on a plot from column x0 to x1 (exclusive): the first column of

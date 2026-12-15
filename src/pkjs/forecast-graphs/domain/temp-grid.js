@@ -2,7 +2,7 @@
 // docs/adr/0013-grid-lines-ride-the-graph-style.md): the forecast graph's temperature lines and
 // their numbers, the settings page's mirror of the watch's rules in src/c/appendix/temp_grid.h
 // (its comment states them: THE SCALE, THE LINES, THE LOOK, THE ONE LINE, THE ONE NUMBER, THE
-// NUMBERS, THE SIZES). Every
+// SECOND LINE, THE NUMBERS, THE SIZES). Every
 // function here is that header's function of the same name, in the same integer arithmetic, so
 // the preview draws exactly the lines and numbers the watch does;
 // scripts/check-temp-grid-lockstep.js holds the two together over test/c/temp_grid_dump.c's
@@ -16,10 +16,12 @@
 // dotted ones, each group nearest 0 first); widen() the range THE ONE LINE widens to where no
 // line shows (the owner, 14 Dec: "It should be okay that there's only one, but it's in the
 // better centered or spaced"), or THE ONE NUMBER where no number does, at the nearer end, margins()
-// the curve's margins where the numbers need them, choose() which of its tries a graph takes, and
-// fit() the curve's fit widened with it (the watch's integer fit, fitOn() each of its tries; the
-// preview chooses between tries on its own scale, widened by widen()); run() and runs() the runs of
-// ink a dotted or a dashed line draws; numbers() sets each line's number's first ink row (null:
+// the curve's margins where the numbers need them, choose() which of its tries a graph takes,
+// secondEnd() the end THE SECOND LINE widens where the curve keeps two thirds of its height (the
+// owner, 15 Dec), and fit() the curve's fit widened with them (the watch's integer fit: fitOne()
+// THE ONE LINE and THE ONE NUMBER, fitOn() each of their tries, second() THE SECOND LINE; the
+// preview chooses between tries on its own scale, widened by widen() and secondEnd()); run() and
+// runs() the runs of ink a dotted or a dashed line draws; numbers() sets each line's number's first ink row (null:
 // none), by the ink of the size they print in (small(), inkH(): Gothic 18 on a 5-day graph, else
 // Gothic 24), and hiloLarge() says whether the high and low print in Gothic 24 beside them; xs()
 // the numbers' columns; givesWay() whether a number gives way to the high's or the low's ink.
@@ -57,6 +59,8 @@
     var F_MAX = 200;
     var T_LIMIT = 999;       // the values a line can name
     var INT16_MAX = 32767;   // TempGridSet.dy with one line or none
+    var KEEP_NUM = 2;        // THE SECOND LINE: the curve keeps at least 2
+    var KEEP_DEN = 3;        // thirds of its height
 
     // Where the numbers stand (graph_style.h GS_GRID_VALUES_*).
     var SIDE = { LEFT: 0, RIGHT: 1, BOTH: 2, OFF: 3 };
@@ -457,13 +461,13 @@
      * @param {number} ink The numbers' digit ink, in rows: THE ONE NUMBER; 0: THE ONE LINE.
      * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
      *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean},
-     *     placed: number}} The fit, the lines' band and range, and how many numbers they print (0
-     *     for THE ONE LINE).
+     *     placed: number, r: {lo: number, hi: number}}} The fit, the lines' band and range, how many
+     *     numbers they print (0 for THE ONE LINE), and the fit range it fits.
      */
     function fitOn(r, m, plotH, fullScale, b, flat, low, high, celsius, ink) {
         var f = fitRange(r.lo, r.hi, m, plotH, fullScale);
         var g = { gLo: b.gLo, gHi: b.gHi, tMinF: b.tMinF, tMaxF: b.tMaxF, low: low, high: high, ok: false };
-        var out = { fit: f, grid: g, placed: 0 };
+        var out = { fit: f, grid: g, placed: 0, r: { lo: r.lo, hi: r.hi } };
         var s = scale(plotH, f.off, f.d, f.span, b.gLo, b.gHi, b.tMinF, b.tMaxF, celsius);
         if (!s) { return out; }
         g.ok = true;
@@ -479,6 +483,7 @@
         if (w.ends & 2) { rHi = Math.max(rHi, byte(b.gLo, b.gHi, b.tMinF, b.tMaxF, w.high, celsius, true)); }
         f = fitRange(rLo, rHi, m, plotH, fullScale);
         out.fit = f;
+        out.r = { lo: rLo, hi: rHi };
         if (!(ink > 0)) { return out; }         // THE ONE LINE
         if (rLo < 0) { f.off = m.bottom - floorDiv(rLo * f.d, f.span); }   // its rows round down
         out.placed = fitNumbers(f, g, plotH, celsius, ink);
@@ -508,10 +513,106 @@
     }
 
     /**
-     * The curve's fit as a graph with grid lines takes it (temp_grid_fit): THE ONE LINE on the
-     * margins m, the fit as Grid lines off draws it where a line shows; while the lines print
-     * numbers and that fit prints none, THE ONE NUMBER on the numbers' margins (where they leave the
-     * curve CURVE_MIN rows) where it prints one, else the first fit (choose()).
+     * The fit THE ONE LINE and THE ONE NUMBER give (temp_grid_fit_one): THE ONE LINE on the margins
+     * m, the fit as Grid lines off draws it where a line shows; while the lines print numbers and
+     * that fit prints none, THE ONE NUMBER on the numbers' margins (where they leave the curve
+     * CURVE_MIN rows) where it prints one, else the first fit (choose()).
+     * @param {{lo: number, hi: number}} r The fit range, bytes.
+     * @param {{top: number, bottom: number}} m The margins.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} fullScale The wire's full scale, 250.
+     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number}} band The band.
+     * @param {number} low The low the graph names.
+     * @param {number} high The high it names.
+     * @param {boolean} celsius Values in °C.
+     * @param {number=} ink The numbers' digit ink, in rows (inkH()); 0 or none while they are off.
+     * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
+     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean},
+     *     r: {lo: number, hi: number}}} The fit, the lines' band and range, and the fit range.
+     */
+    function fitOne(r, m, plotH, fullScale, band, low, high, celsius, ink) {
+        var b = flatBand(band, r.lo, r.hi), flat = Boolean(b);
+        b = b || band;
+        ink = ink || 0;
+        var on = choose(function (mm, numbersInk) {
+            var tried = fitOn(r, mm, plotH, fullScale, b, flat, low, high, celsius, numbersInk);
+            if (!numbersInk && ink > 0) { tried.placed = fitNumbers(tried.fit, tried.grid, plotH, celsius, ink); }
+            return tried;
+        }, m, plotH, ink);
+        return { fit: on.fit, grid: on.grid, r: on.r };
+    }
+
+    /**
+     * THE SECOND LINE's end (temp_grid_second_end): of the line a step under the one line a fit
+     * shows (at bUnder) and the line a step over it (at bOver), the one that widens the range r
+     * less (the lower on a tie), where the curve's own range, ownSpan, keeps KEEP_NUM / KEEP_DEN of
+     * the range widened to it. The watch reckons in bytes (under rounded down, over rounded up),
+     * the preview in degrees.
+     * @param {number} bUnder The line under, on r's scale.
+     * @param {number} bOver The line over.
+     * @param {number} ownSpan The curve's own range, on r's scale.
+     * @param {{lo: number, hi: number}} r The range; widened to that line in place.
+     * @returns {number} 1 for the low, 2 for the high; 0 where the curve would keep less, r as it
+     *     was.
+     */
+    function secondEnd(bUnder, bOver, ownSpan, r) {
+        var end = r.lo - bUnder <= bOver - r.hi ? 1 : 2;
+        var lo = end === 1 && bUnder < r.lo ? bUnder : r.lo;
+        var hi = end === 2 && bOver > r.hi ? bOver : r.hi;
+        if (KEEP_DEN * ownSpan < KEEP_NUM * (hi - lo)) { return 0; }
+        r.lo = lo;
+        r.hi = hi;
+        return end;
+    }
+
+    /**
+     * THE SECOND LINE (temp_grid_second) on the fit f over the fit range r, the band and the lines'
+     * range in g, the curve's own fit range own and margins m: where its lines are one, the fit
+     * widened to the line a step past it (secondEnd()), on the numbers' margins while they print
+     * (where those leave the curve CURVE_MIN rows), exact; g's range widened with it. That fit
+     * where it shows two lines and prints no fewer numbers than f; else f and g.
+     * @param {{lo: number, hi: number}} own The curve's own fit range, bytes.
+     * @param {{lo: number, hi: number}} r The fit range f fits.
+     * @param {{top: number, bottom: number}} m The curve's own margins.
+     * @param {number} plotH The plot's content rows.
+     * @param {number} fullScale The wire's full scale, 250.
+     * @param {boolean} celsius Values in °C.
+     * @param {number} ink The numbers' digit ink, in rows (inkH()); 0 while they are off.
+     * @param {{gLo: number, gHi: number, tMinF: number, tMaxF: number, low: number, high: number,
+     *     ok: boolean}} g The band and the lines' range.
+     * @param {{off: number, d: number, span: number, rows: number}} f The fit.
+     * @returns {{fit: {off: number, d: number, span: number, rows: number}, grid: {gLo: number,
+     *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean}}}
+     */
+    function second(own, r, m, plotH, fullScale, celsius, ink, g, f) {
+        var out = { fit: f, grid: g };
+        var s = g.ok ? scale(plotH, f.off, f.d, f.span, g.gLo, g.gHi, g.tMinF, g.tMaxF, celsius) : null;
+        if (!s) { return out; }
+        var one = lines(s, 0, plotH, g.low, g.high, celsius);
+        if (one.n !== 1) { return out; }
+        var placed = ink > 0 ? numbers(one, 0, plotH, ink) : 0;
+        var under = one.lines[0].t - one.step, over = one.lines[0].t + one.step;
+        var w = { lo: r.lo, hi: r.hi };
+        var end = secondEnd(byte(g.gLo, g.gHi, g.tMinF, g.tMaxF, under, celsius, false),
+            byte(g.gLo, g.gHi, g.tMinF, g.tMaxF, over, celsius, true), own.hi - own.lo, w);
+        if (!end) { return out; }
+        var mn = margins(m, ink);
+        if (!curveKeepsRows(mn, plotH)) { mn = m; }
+        var wide = fitRange(w.lo, w.hi, mn, plotH, fullScale);
+        if (w.lo < 0) { wide.off = mn.bottom - floorDiv(w.lo * wide.d, wide.span); }   // exact
+        var two = { gLo: g.gLo, gHi: g.gHi, tMinF: g.tMinF, tMaxF: g.tMaxF, ok: g.ok,
+            low: end === 1 && under < g.low ? under : g.low, high: end === 2 && over > g.high ? over : g.high };
+        var s2 = scale(plotH, wide.off, wide.d, wide.span, two.gLo, two.gHi, two.tMinF, two.tMaxF, celsius);
+        if (!s2) { return out; }
+        var set = lines(s2, 0, plotH, two.low, two.high, celsius);
+        if (set.n < 2 || (ink > 0 && numbers(set, 0, plotH, ink) < placed)) { return out; }
+        return { fit: wide, grid: two };
+    }
+
+    /**
+     * The curve's fit as a graph with grid lines takes it (temp_grid_fit): THE ONE LINE and THE ONE
+     * NUMBER (fitOne()), then THE SECOND LINE on the fit they give (second()), r the curve's own fit
+     * range.
      * @param {{lo: number, hi: number}} r The fit range, bytes.
      * @param {{top: number, bottom: number}} m The margins.
      * @param {number} plotH The plot's content rows.
@@ -525,15 +626,8 @@
      *     gHi: number, tMinF: number, tMaxF: number, low: number, high: number, ok: boolean}}}
      */
     function fit(r, m, plotH, fullScale, band, low, high, celsius, ink) {
-        var b = flatBand(band, r.lo, r.hi), flat = Boolean(b);
-        b = b || band;
-        ink = ink || 0;
-        var on = choose(function (mm, numbersInk) {
-            var tried = fitOn(r, mm, plotH, fullScale, b, flat, low, high, celsius, numbersInk);
-            if (!numbersInk && ink > 0) { tried.placed = fitNumbers(tried.fit, tried.grid, plotH, celsius, ink); }
-            return tried;
-        }, m, plotH, ink);
-        return { fit: on.fit, grid: on.grid };
+        var one = fitOne(r, m, plotH, fullScale, band, low, high, celsius, ink);
+        return second(r, one.r, m, plotH, fullScale, celsius, ink || 0, one.grid, one.fit);
     }
 
     /**
@@ -679,6 +773,8 @@
         F_MIN: F_MIN,
         F_MAX: F_MAX,
         T_LIMIT: T_LIMIT,
+        KEEP_NUM: KEEP_NUM,
+        KEEP_DEN: KEEP_DEN,
         SIDE: SIDE,
         floorDiv: floorDiv,
         ceilDiv: ceilDiv,
@@ -694,9 +790,13 @@
         byte: byte,
         flatBand: flatBand,
         fitRange: fitRange,
+        curveKeepsRows: curveKeepsRows,
         margins: margins,
         fitOn: fitOn,
         choose: choose,
+        fitOne: fitOne,
+        secondEnd: secondEnd,
+        second: second,
         fit: fit,
         every: every,
         from: from,
