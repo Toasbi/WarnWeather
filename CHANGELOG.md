@@ -5,6 +5,18 @@ release's `public.news` row body (the settings page's News popup) and, with plai
 headings, its appstore release notes. Write the next entry like these (RELEASE.md, Changelog
 style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.md`).
 
+## 3.7.2 (2026-12-15)
+
+```
+**Changed**
+- Second grid line where the graph has room**
+
+**Fixed**
+- Minor fixes
+
+** Pebble Time 2 only
+```
+
 ## 3.7.1 (2026-12-14)
 
 ```
