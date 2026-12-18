@@ -199,14 +199,6 @@
     var FIRST_RUN = 'clean';
     // Grid lines (ADR 0013): a look with `grid` turns them on.
     var GRID_LINES = forecastAxis.KEYS.gridLines;
-    // SETUP'S GRID LINES (the owner's, 18 Dec: "the on-boarding wizard should show the grid line
-    // values on both sides for time ranges of 3 and 5 days. For lower ranges only in the right"):
-    // a graph setup lays a look on draws grid lines (ADR 0013), their values at both edges of a 3-
-    // or 5-day graph and at the right of an hourly one (setupGrid). They are the screen's to show
-    // (docs/adr/0017): wizard.js writes them onto the step's screen with the look and again with each
-    // length, and its second forecast screen takes the side of its own length. "Your own" keeps its
-    // own, and setup's sentence names them (describe).
-    var GRID_VALUES = forecastAxis.KEYS.gridValues;
     var OWN = { id: 'own', label: 'Your own' };
 
     // The lengths setup's Forecast length offers (THE LENGTH): 24 hours, 3 days and 5 days.
@@ -486,6 +478,12 @@
         return out;
     }
 
+    // SETUP'S GRID LINES (the owner's, 18 Dec: "the on-boarding wizard should show the grid line
+    // values on both sides for time ranges of 3 and 5 days. For lower ranges only in the right"):
+    // a graph setup lays a look on draws grid lines (ADR 0013). They are the screen's to show
+    // (docs/adr/0017): wizard.js writes them onto the step's screen with the look and again with each
+    // length, and its second forecast screen takes the side of its own length. "Your own" keeps its
+    // own, and setup's sentence names them (describe).
     /**
      * The grid lines setup lays on a graph at a length (SETUP'S GRID LINES): on, their values on
      * both sides of a 3- or 5-day graph, on the right of an hourly one.
@@ -495,7 +493,7 @@
     function setupGrid(span) {
         var out = {};
         out[GRID_LINES] = true;
-        out[GRID_VALUES] = spanHours.daysOfLength(span) ? 'both' : 'right';
+        out[forecastAxis.KEYS.gridValues] = spanHours.daysOfLength(span) ? 'both' : 'right';
         return out;
     }
 

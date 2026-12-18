@@ -367,26 +367,29 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * Write the display among a look's values (its High and low, its shading: graph-display.js
      * ofValues) onto the forecast step's screen, its own from then on, as the screen editor's
      * forecast graph sheet stores them (docs/adr/0017), beside the screen's other own values, with
-     * setup's grid lines at the screen's length (wizard-forecast.js SETUP'S GRID LINES): a look's
-     * High and low On axis (Classic's) takes Grid line values Right with it where the screen read
-     * Left, Both or Auto, as picking On axis in the sheet does (graph-display.js axisPicked). Only on
-     * the Pebble Time 2, whose screens each have a display of their own.
+     * setup's grid lines at the screen's length (wizard-forecast.js SETUP'S GRID LINES): their
+     * values Right on an hourly graph, the side a High and low On axis (Classic's) leaves them
+     * (forecast-axis.js BESIDE THE AXIS). Only on the Pebble Time 2, whose screens each have a
+     * display of their own.
      * @param {Object<string, *>} values Graph setting -> value.
      * @returns {void}
      */
     function writeDisplay(values) {
         var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null, own = GD.ofValues(values);
         if (!run.env.graphStyles || !list || !own) { return; }
-        var mine = Object.assign({}, GD.ofBlock(list[M.idxOf(list, 'fc')]), own, FORECAST.setupGrid(lookLength()));
-        putDisplay(GD.axisPicked(mine, lookSettings(), run.env));
+        var fc = list[M.idxOf(list, 'fc')];
+        putDisplay(Object.assign({}, GD.ofBlock(fc), own, FORECAST.setupGrid(SP.lengthNow(run.ctx.S, fc))));
     }
     /**
-     * Whether the forecast step's graph is one of setup's looks (currentLook), not "Your own": its
-     * screens take setup's grid lines (wizard-forecast.js SETUP'S GRID LINES).
-     * @returns {boolean}
+     * A screen's display with setup's grid lines at its length laid over it (wizard-forecast.js
+     * SETUP'S GRID LINES) while the forecast step's graph is one of setup's looks (currentLook), as
+     * it is under "Your own".
+     * @param {?Object} display Graph key -> value, or null.
+     * @param {string} len The screen's Forecast length (graph-styles.js LENGTHS).
+     * @returns {?Object}
      */
-    function setupLookShown() {
-        return Boolean(run.looks) && Boolean(FORECAST.lookOf(currentLook().id));
+    function withSetupGrid(display, len) {
+        return run.looks && FORECAST.lookOf(currentLook().id) ? Object.assign({}, display, FORECAST.setupGrid(len)) : display;
     }
     /**
      * Make these values the forecast step's screen's own display, exactly (graph-display.js
@@ -414,11 +417,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {void}
      */
     function writeLength(v) {
-        var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null, setup = setupLookShown();
+        var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null;
         if (list) {
-            var next = M.setOption(list, M.idxOf(list, 'fc'), 'len', String(v));
+            var j = M.idxOf(list, 'fc'), next = M.setOption(list, j, 'len', String(v));
+            if (run.env.graphStyles) { GD.onBlock(next[j], withSetupGrid(GD.ofBlock(next[j]), String(v))); }
             SP.writeScreen(run.ctx.S, at.i, at.i === 0 ? layoutAt(next, String(v)) : next, run.env);
-            if (setup) { putDisplay(Object.assign({}, lookDisplay(), FORECAST.setupGrid(String(v)))); }
         }
         followSecond();
     }
@@ -483,12 +486,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function secondScreen(list) {
         var len = secondLength(), next = SCREENS.listOf(SCREENS.byId('forecast2'), PRESETS.calOf(list[0]), len);
         var fc = next[M.idxOf(next, 'fc')], display = lookDisplay();
-        if (setupLookShown() && GD.drawn(lookSettings()).gridLines) {
-            display = Object.assign({}, display, FORECAST.setupGrid(len));
-        }
         fc.style = GS.codeOf(lookStyle());
         fc.len = len;
-        GD.onBlock(fc, display);
+        GD.onBlock(fc, GD.drawn(lookSettings()).gridLines ? withSetupGrid(display, len) : display);
         return next;
     }
     /**

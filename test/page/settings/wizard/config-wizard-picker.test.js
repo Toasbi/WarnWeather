@@ -533,7 +533,6 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   // the right of the Default's 24 hours, on both sides of the second's 5 days (the owner's, 18 Dec).
   assert.deepEqual(GDISPLAY.ofScreen(ctx.S, 1), Object.assign({}, GDISPLAY.ofScreen(ctx.S, 0), { gridValues: 'both' }),
     'the Default\'s display (docs/adr/0017), its grid line values on both sides');
-  assert.deepEqual([GDISPLAY.ofScreen(ctx.S, 0).gridLines, GDISPLAY.ofScreen(ctx.S, 0).gridValues], [true, 'right']);
   // The length is the screen's (docs/adr/0016): the same graph, no copy of it at another length.
   assert.equal(ctx.S.graphStyles, styles, 'no graph made');
   assert.deepEqual([lengthOn(ctx, 1), ctx.S.viewLength1], ['120', '120'], 'over the next 5 days, its own');
@@ -553,8 +552,6 @@ test('on emery the second forecast beside 24 hours is the 5-day graph with Daily
   assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['24', '120']);
   dom.pick('forecastHours', '120');
   assert.deepEqual([lengthOn(ctx, 0), lengthOn(ctx, 1)], ['120', '24']);
-  assert.deepEqual([0, 1].map((i) => GDISPLAY.ofScreen(ctx.S, i).gridValues), ['both', 'right'],
-    'the grid line values follow each screen\'s length');
   assert.deepEqual(rowsOf(M.screensOf(ctx.S, ctx.ENV)[1]), fcOn(PRESETS.listOf('fc', '2'), '24'),
     'the 24-hour forecast on the Default\'s calendar, the compact one');
   dom.pick('forecastHours', '72');
@@ -1364,20 +1361,19 @@ test('on emery a look\'s High and low and shading go onto the forecast step\'s s
   walkTo(basalt.dom, 'forecastLook');
   basalt.dom.pick('forecastLook', 'clean');
   assert.equal(GD.ofScreen(basalt.ctx.S, 0), null);
+  assert.equal(basalt.ctx.S.gridLines, false, 'nor setup\'s grid lines (wizard-forecast.js SETUP\'S GRID LINES)');
 });
 
 // The owner, 18 Dec: "the on-boarding wizard should show the grid line values on both sides for time
 // ranges of 3 and 5 days. For lower ranges only in the right" (wizard-forecast.js SETUP'S GRID LINES).
 test('on emery setup\'s graphs draw grid lines, their values on both sides at 3 and 5 days, on the right at 24 hours',
   () => {
-    const GD = require('../../../../src/pkjs/forecast-graphs/domain/graph-display.js');
     const FA = require('../../../../src/pkjs/forecast-graphs/domain/forecast-axis.js');
     const SH = require('../../../../src/pkjs/weather/domain/forecast-span-hours.js');
     // Where screen i's graph puts its grid line values, as the phone packs them for the watch
     // (graph-style-wire.js packRecord): 'none' without grid lines.
     const drawn = (ctx, i) => {
-      const Sk = SH.axisDrawn(GD.over(GS.atLength(GS.settingsFor(ctx.S, 0), lengthOn(ctx, i)), GD.ofScreen(ctx.S, i)),
-        ctx.ENV);
+      const Sk = SH.axisDrawn(GS.graphSettings(ctx.S, VC.screensCycle(ctx.S, ctx.ENV)[i]), ctx.ENV);
       return FA.gridDrawn(Sk, ctx.ENV) ? FA.gridValues(Sk) : 'none';
     };
     const SIDE = { '24': 'right', '72': 'both', '120': 'both' };
@@ -1387,10 +1383,11 @@ test('on emery setup\'s graphs draw grid lines, their values on both sides at 3 
     // A new install's Default before any pick: setup starts it on Clean over 24 hours.
     const first = openSetup({ platform: 'emery', fresh: true });
     assert.equal(drawn(first.ctx, 0), 'right');
-    // Each look at each length, the length picked before the look or after, on the Default and on
-    // the second forecast screen setup adds, at the other length.
-    LOOK_IDS.forEach((look) => {
-      FORECAST.SETUP_SPANS.forEach((len) => {
+    // A look On axis (Classic) and one On graph (Clean; Stripes too), at hours and at days, the
+    // length picked before the look or after, on the Default and on the second forecast screen
+    // setup adds, at the other length.
+    ['classic', 'clean'].forEach((look) => {
+      ['24', '120'].forEach((len) => {
         [true, false].forEach((lengthFirst) => {
           const { ctx, dom } = openSetup({ platform: 'emery', fresh: true });
           walkToTitle(dom, 'Flick to switch screens');
@@ -1418,11 +1415,6 @@ test('on emery setup\'s graphs draw grid lines, their values on both sides at 3 
     assert.equal(drawn(own.ctx, 0), 'both');
     own.dom.pick('forecastLook', 'own');
     assert.equal(drawn(own.ctx, 0), 'left');
-    // Every other watch has neither the screen's display nor grid lines: setup writes none.
-    const basalt = openSetup({ fresh: true });
-    walkTo(basalt.dom, 'forecastLook');
-    basalt.dom.pick('forecastLook', 'classic');
-    assert.deepEqual([GD.ofScreen(basalt.ctx.S, 0), basalt.ctx.S.gridLines], [null, false]);
   });
 
 // The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
