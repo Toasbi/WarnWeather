@@ -364,21 +364,32 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         followSecond();
     }
     /**
-     * Write the display among a look's values (its High and low, its shading, the Days look's grid
-     * lines: graph-display.js ofValues) onto the forecast step's screen, its own from then on, as
-     * the screen editor's forecast graph sheet stores them (docs/adr/0017), beside the screen's
-     * other own values: a look's High and low On axis (Classic's) takes Grid line values Right with
-     * it where the screen read Left, Both or Auto, as picking On axis in the sheet does
-     * (graph-display.js axisPicked). Only on the Pebble Time 2, whose screens each have a display of
-     * their own.
+     * Write the display among a look's values (its High and low, its shading: graph-display.js
+     * ofValues) onto the forecast step's screen, its own from then on, as the screen editor's
+     * forecast graph sheet stores them (docs/adr/0017), beside the screen's other own values, with
+     * setup's grid lines at the screen's length (wizard-forecast.js SETUP'S GRID LINES): their
+     * values Right on an hourly graph, the side a High and low On axis (Classic's) leaves them
+     * (forecast-axis.js BESIDE THE AXIS). Only on the Pebble Time 2, whose screens each have a
+     * display of their own.
      * @param {Object<string, *>} values Graph setting -> value.
      * @returns {void}
      */
     function writeDisplay(values) {
         var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null, own = GD.ofValues(values);
         if (!run.env.graphStyles || !list || !own) { return; }
-        var mine = Object.assign({}, GD.ofBlock(list[M.idxOf(list, 'fc')]), own);
-        putDisplay(GD.axisPicked(mine, lookSettings(), run.env));
+        var fc = list[M.idxOf(list, 'fc')];
+        putDisplay(Object.assign({}, GD.ofBlock(fc), own, FORECAST.setupGrid(SP.lengthNow(run.ctx.S, fc))));
+    }
+    /**
+     * A screen's display with setup's grid lines at its length laid over it (wizard-forecast.js
+     * SETUP'S GRID LINES) while the forecast step's graph is one of setup's looks (currentLook), as
+     * it is under "Your own".
+     * @param {?Object} display Graph key -> value, or null.
+     * @param {string} len The screen's Forecast length (graph-styles.js LENGTHS).
+     * @returns {?Object}
+     */
+    function withSetupGrid(display, len) {
+        return run.looks && FORECAST.lookOf(currentLook().id) ? Object.assign({}, display, FORECAST.setupGrid(len)) : display;
     }
     /**
      * Make these values the forecast step's screen's own display, exactly (graph-display.js
@@ -399,15 +410,17 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Write the Forecast length picked onto the forecast step's screen, its own from then on, as
      * the screen editor stores it (screens.js setOption, docs/adr/0016); on the Default its layout
-     * follows (layoutAt: Daily summary beside a 3- or 5-day graph). A second forecast screen this
-     * run added turns to the other length (followSecond).
+     * follows (layoutAt: Daily summary beside a 3- or 5-day graph), and under one of setup's looks
+     * setup's grid lines at the new length (wizard-forecast.js SETUP'S GRID LINES). A second
+     * forecast screen this run added turns to the other length (followSecond).
      * @param {string} v A length (graph-styles.js LENGTHS).
      * @returns {void}
      */
     function writeLength(v) {
         var at = forecastScreen(), list = at.i >= 0 ? at.list[at.i] : null;
         if (list) {
-            var next = M.setOption(list, M.idxOf(list, 'fc'), 'len', String(v));
+            var j = M.idxOf(list, 'fc'), next = M.setOption(list, j, 'len', String(v));
+            if (run.env.graphStyles) { GD.onBlock(next[j], withSetupGrid(GD.ofBlock(next[j]), String(v))); }
             SP.writeScreen(run.ctx.S, at.i, at.i === 0 ? layoutAt(next, String(v)) : next, run.env);
         }
         followSecond();
@@ -465,16 +478,17 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * graph (lookStyle) with its display (lookDisplay, docs/adr/0017) at the other length
      * (secondLength), beside an hourly Default the 5-day
      * graph with Daily summary over it, beside a 3- or 5-day one 24 hours on the Default's
-     * calendar.
+     * calendar. Under one of setup's looks its grid lines, where the step's graph draws them, take
+     * setup's side for its own length (wizard-forecast.js SETUP'S GRID LINES).
      * @param {Array<Array<Object>>} list The watch's screens.
      * @returns {Array<Object>} a new list
      */
     function secondScreen(list) {
         var len = secondLength(), next = SCREENS.listOf(SCREENS.byId('forecast2'), PRESETS.calOf(list[0]), len);
-        var fc = next[M.idxOf(next, 'fc')];
+        var fc = next[M.idxOf(next, 'fc')], display = lookDisplay();
         fc.style = GS.codeOf(lookStyle());
         fc.len = len;
-        GD.onBlock(fc, lookDisplay());
+        GD.onBlock(fc, GD.drawn(lookSettings()).gridLines ? withSetupGrid(display, len) : display);
         return next;
     }
     /**

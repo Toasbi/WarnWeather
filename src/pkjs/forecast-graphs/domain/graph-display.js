@@ -24,7 +24,8 @@
 // Writing: onBlock (a forecast block's own values, before the screen is written: screens.js
 // compileKeys stores them) and write (a screen's keys, for code that writes them without a block:
 // graph-styles.js deleteStyle). axisPicked settles the values a pick of High and low stores (the
-// forecast graph sheet's, a setup look's): beside High and low On axis, Grid line values Right in
+// forecast graph sheet's; setup's looks lay their own side on: wizard-forecast.js SETUP'S GRID
+// LINES): beside High and low On axis, Grid line values Right in
 // place of Left, Both or Auto (forecast-axis.js BESIDE THE AXIS). viewKeys names a screen's keys.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated <script> in
@@ -197,8 +198,8 @@
     }
 
     /**
-     * The own values a pick of High and low stores on a screen (the forecast graph sheet's, a setup
-     * look's; forecast-axis.js BESIDE THE AXIS, the owner's, 2026-12-11): while the screen's graph
+     * The own values a pick of High and low stores on a screen (the forecast graph sheet's;
+     * forecast-axis.js BESIDE THE AXIS, the owner's, 2026-12-11): while the screen's graph
      * draws its high and low On axis with them, Grid line values as the graph draws them there,
      * Right (Off where they are Off), in place of a Left, Both or Auto the screen reads, its own or
      * its graph's. What is stored is then what the sheet shows, and a later On graph or Off keeps
