@@ -86,7 +86,11 @@ record it sends, so the watch doesn't change. This amends ADR 0013 and 0016.
   settings send the watch the same bytes.
 - Setup's looks write their High and low, shading and the Days look's grid lines onto the screen
   the forecast step shows, as they write the length there (ADR 0016), and into the graph as
-  before. Its second forecast screen takes them too. "Your own" shows the graph as the screen
+  before. Its second forecast screen takes them too. Setup also turns Grid lines on there (the
+  owner, 18 Dec: "the on-boarding wizard should show the grid line values on both sides for time
+  ranges of 3 and 5 days. For lower ranges only in the right"): Grid line values Both at 3 and 5
+  days, Right at 24 hours, set again with each length picked, each screen at its own length
+  (`wizard-forecast.js` SETUP'S GRID LINES). "Your own" shows the graph as the screen
   showed it, and puts back each as it was: the graph's values into the graph, the screen's own onto
   the screen.
 - A template's graph put on a screen by Add a screen carries its look's values onto the screen.

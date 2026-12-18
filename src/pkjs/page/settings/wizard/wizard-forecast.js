@@ -22,8 +22,8 @@
 // THE WORDS. Setup's sentence under the picker (describe) and the short line under a template in
 // New graph's sheet (summary) name what a look draws, from its values: the temperature and the
 // lines a look draws as lines, a shaded area, dots, × marks or stripes, then the rain bars (Solid
-// on a colour watch, hanging from the top), the grid lines a look turns on, and on emery where the
-// high and low go. A look's
+// on a colour watch, hanging from the top), the grid lines a look turns on (setup's sentence also
+// the ones setup lays on: SETUP'S GRID LINES), and on emery where the high and low go. A look's
 // `like` names the watchface it draws like (Classic: ForecasWatch2). Add a screen shows a legend
 // of what a screen draws instead (screen-legend.js), read off the graph a look makes.
 //
@@ -41,8 +41,9 @@
 // THE KEYS are the graph styles' (graph-styles.js GOVERNED, one list) less the length, which the
 // step's own picker sets, and the lines' Visible values, the grid lines (ADR 0013) and the graph
 // colours, which a look leaves as they are; a look marked `grid` (Days) turns the grid lines on
-// (withGrid), and a graph reads as it only with them on. Add a screen offers a days look its days
-// for a length (lookSpanOptions), every other look the hourly lengths.
+// (withGrid), and a graph reads as it only with them on. Setup lays grid lines of its own on the
+// step's screen (SETUP'S GRID LINES), which no look reads by. Add a screen offers a days look its
+// days for a length (lookSpanOptions), every other look the hourly lengths.
 //
 // HOW A GRAPH READS. Through the readings the watch's own modules give (reading): a line's style
 // only while the line draws, a Draw from key only while a drawn line reads it (draw-from.js
@@ -198,6 +199,14 @@
     var FIRST_RUN = 'clean';
     // Grid lines (ADR 0013): a look with `grid` turns them on.
     var GRID_LINES = forecastAxis.KEYS.gridLines;
+    // SETUP'S GRID LINES (the owner's, 18 Dec: "the on-boarding wizard should show the grid line
+    // values on both sides for time ranges of 3 and 5 days. For lower ranges only in the right"):
+    // a graph setup lays a look on draws grid lines (ADR 0013), their values at both edges of a 3-
+    // or 5-day graph and at the right of an hourly one (setupGrid). They are the screen's to show
+    // (docs/adr/0017): wizard.js writes them onto the step's screen with the look and again with each
+    // length, and its second forecast screen takes the side of its own length. "Your own" keeps its
+    // own, and setup's sentence names them (describe).
+    var GRID_VALUES = forecastAxis.KEYS.gridValues;
     var OWN = { id: 'own', label: 'Your own' };
 
     // The lengths setup's Forecast length offers (THE LENGTH): 24 hours, 3 days and 5 days.
@@ -337,7 +346,8 @@
 
     /**
      * A look's description (THE WORDS), under setup's picker: one sentence on what it draws on its
-     * own length (overAt), and on emery a second on where the high and low go.
+     * own length (overAt), setup's looks with the grid lines setup lays on (SETUP'S GRID LINES), and
+     * on emery a second on where the high and low go.
      * @param {string} id A look's id, or 'own'.
      * @param {?Object} env Platform env.
      * @returns {string}
@@ -346,6 +356,7 @@
         var look = lookOf(id);
         if (!look) { return 'Keeps your graph as it is now.'; }
         var over = withGrid(look, overAt(look), env);
+        if (look.setup) { over = Object.assign({}, over, setupGrid(look.span)); }
         return (look.like ? 'Draws the graph the way ' + look.like + ' does: ' : 'Shows ') + drawnList(over, env) + '.'
             + highLowWords(over, env);
     }
@@ -472,6 +483,19 @@
         if (!look.grid || !forecastAxis.isEmery(env)) { return over; }
         var out = Object.assign({}, over);
         out[GRID_LINES] = true;
+        return out;
+    }
+
+    /**
+     * The grid lines setup lays on a graph at a length (SETUP'S GRID LINES): on, their values on
+     * both sides of a 3- or 5-day graph, on the right of an hourly one.
+     * @param {string} span A Forecast length (graph-styles.js LENGTHS).
+     * @returns {Object<string, *>} Grid lines and Grid line values, by the graph's keys
+     */
+    function setupGrid(span) {
+        var out = {};
+        out[GRID_LINES] = true;
+        out[GRID_VALUES] = spanHours.daysOfLength(span) ? 'both' : 'right';
         return out;
     }
 
@@ -664,6 +688,7 @@
         SPAN_DESC: SPAN_DESC,
         FRAME_H: FRAME_H,
         describe: describe,
+        setupGrid: setupGrid,
         summary: summary,
         spanLabel: spanLabel,
         lookOf: lookOf,
