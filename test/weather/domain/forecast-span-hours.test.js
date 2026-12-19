@@ -341,17 +341,24 @@ test('a days graph on emery: 3 days and 5 days after the hourly lengths, named s
   assert.equal(spanHours.spanLabel({ forecastHours: '12' }, EMERY), '12 h');
 });
 
-test('axisDrawn: a days graph has no axis strip, so On axis draws On graph; every other graph as stored', () => {
+test('axisDrawn: a days graph has no axis strip, so On axis draws On graph, and Auto draws Both; every other graph '
+  + 'as stored', () => {
   const days = { forecastHours: '120', forecastAxisNumbers: 'axis', gridValues: 'auto' };
   const drawn = spanHours.axisDrawn(days, EMERY);
   assert.equal(forecastAxis.numbers(drawn), forecastAxis.GRAPH);
-  assert.equal(forecastAxis.gridValues(drawn), 'right', 'Grid line values\' Auto beside the high and low');
+  assert.equal(forecastAxis.gridValues(drawn), 'both', 'Grid line values\' Auto on both sides (the owner, 19 Dec)');
   assert.equal(days.forecastAxisNumbers, 'axis', 'the stored settings untouched');
+  assert.equal(days.gridValues, 'auto');
+  ['left', 'right', 'off'].forEach((v) => assert.equal(
+    forecastAxis.gridValues(spanHours.axisDrawn(Object.assign({}, days, { gridValues: v }), EMERY)), v, 'a side stays'));
+  const offAuto = { forecastHours: '72', forecastAxisNumbers: 'off' };
+  assert.equal(forecastAxis.gridValues(spanHours.axisDrawn(offAuto, EMERY)), 'both', 'beside High and low Off too');
+  assert.equal(offAuto.gridValues, undefined, 'untouched');
   assert.equal(drawn.forecastHours, '120');
   assert.equal(forecastAxis.numbers(spanHours.axisDrawn({ forecastHours: '120' }, EMERY)), forecastAxis.GRAPH,
     'an absent pick reads On axis, so On graph too');
-  const off = { forecastHours: '72', forecastAxisNumbers: 'off' };
-  assert.equal(spanHours.axisDrawn(off, EMERY), off, 'Off stays Off');
+  const off = { forecastHours: '72', forecastAxisNumbers: 'off', gridValues: 'left' };
+  assert.equal(spanHours.axisDrawn(off, EMERY), off, 'Off and a side as they are');
   const hourly = { forecastHours: '24', forecastAxisNumbers: 'axis' };
   assert.equal(spanHours.axisDrawn(hourly, EMERY), hourly);
   assert.equal(spanHours.axisDrawn(days, platform.computeEnv({ platform: 'basalt' })), days, 'off emery, an hourly graph');

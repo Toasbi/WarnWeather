@@ -1199,9 +1199,9 @@ test('the forecast graph\'s sheet: High and low\'s options follow the screen\'s 
   let row = sheetRow(page, 'screenGraphHighLow');
   assert.deepEqual(row.options, [['On graph', 'graph', true], ['Off', 'off', false]]);
   assert.equal(row.hint, 'Shows the temperature\'s high and low on the graph, without an axis.');
-  // Grid line values' Auto stands right, beside the values on the graph.
+  // Grid line values' Auto stands on both sides, as on every 3- and 5-day graph (the owner, 19 Dec).
   page.clickModalToggle('screenGraphGridLines');
-  assert.deepEqual(sheetRow(page, 'screenGraphGridValues').options.filter((o) => o[2]).map((o) => o[1]), ['right']);
+  assert.deepEqual(sheetRow(page, 'screenGraphGridValues').options.filter((o) => o[2]).map((o) => o[1]), ['both']);
   page.cancelDialog();
   assert.deepEqual([page.S.viewHighLow0, page.S.forecastAxisNumbers], ['', 'axis'], 'On axis stays stored, the graph\'s');
   // Off is the screen's own; back at 24 hours the three again, Off picked.

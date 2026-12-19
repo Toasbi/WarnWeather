@@ -833,8 +833,9 @@ Where a graph's grid lines print their numbers: Left, Right, Both or Off, each s
 **Graph display** (`viewGridValues<i>`, else its graph style's `gridValues`). Beside High and low
 On axis it is Right or Off: the sheet offers those two, a stored Left, Both or Auto draws on the
 right, and picking On axis stores Right in their place (ADR 0013, amendment of 11 Dec). It reads
-'auto' until the user picks one: Left with the screen's High and low Off, Right with it On axis or
-On graph. A number gives way where it would touch the high's or the low's ink (ADR 0013).
+'auto' until the user picks one: Both on a 3- or 5-day graph; else Left with the screen's High
+and low Off, Right with it On axis or On graph. A number gives way where it would touch the high's
+or the low's ink (ADR 0013).
 _Avoid_: axis labels (the high and low are those).
 
 **High and low**:

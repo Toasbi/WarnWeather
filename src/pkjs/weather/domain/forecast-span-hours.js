@@ -147,23 +147,27 @@
     }
 
     /**
-     * The settings a graph draws its high and low by: a days graph (storedDays) has no axis strip,
-     * so a stored On axis reads as On graph there (ADR 0014), as the phone packs it
-     * (graph-style-wire.js packRecord) and the watch reads it (forecast_layer.c forecast_axis_opts);
-     * Grid line values follow (forecast-axis.js gridValues: beside the high and low On graph Auto is
-     * Right, and a Left or Both stays, with no axis strip to clash with). Any other graph's settings
-     * as they are.
+     * The settings a graph draws its high and low and its grid line values by: a days graph
+     * (storedDays) has no axis strip, so a stored On axis reads as On graph there (ADR 0014), as the
+     * phone packs it (graph-style-wire.js packRecord) and the watch reads it (forecast_layer.c
+     * forecast_axis_opts), and Grid line values' Auto reads as Both (the owner, 19 Dec: on every 3-
+     * and 5-day graph; forecast-axis.js GRID LINES); a stored side stays, with no axis strip to clash
+     * with. Any other graph's settings as they are.
      * @param {?Object} settings Clay settings, or a graph style's (graph-styles.js settingsFor).
      * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
-     * @returns {?Object} the settings, or a copy with the high and low On graph
+     * @returns {?Object} the settings, or a copy with the high and low On graph and Auto Both
      */
     function axisDrawn(settings, env) {
-        if (!storedDays(settings, env) || forecastAxis.numbers(settings) !== forecastAxis.AXIS) { return settings; }
+        if (!storedDays(settings, env)) { return settings; }
+        var axis = forecastAxis.numbers(settings) === forecastAxis.AXIS;
+        var auto = forecastAxis.gridChoice(settings) === forecastAxis.GRID_AUTO;
+        if (!axis && !auto) { return settings; }
         var out = {};
         for (var k in settings) {
             if (Object.prototype.hasOwnProperty.call(settings, k)) { out[k] = settings[k]; }
         }
-        out[forecastAxis.KEYS.numbers] = forecastAxis.GRAPH;
+        if (axis) { out[forecastAxis.KEYS.numbers] = forecastAxis.GRAPH; }
+        if (auto) { out[forecastAxis.KEYS.gridValues] = 'both'; }
         return out;
     }
 

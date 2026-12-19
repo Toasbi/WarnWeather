@@ -361,17 +361,20 @@ test('a screen\'s graph display alike its graph\'s, or none of its own, changes 
   assert.equal(wire.hoursSent(own, basalt), 24);
 });
 
-test('a days graph\'s grid line values on Auto stand at the right, beside its high and low On graph', () => {
-  // A stored On axis draws On graph on a days graph (ADR 0014), so Auto resolves as it does
-  // beside the high and low On graph (ADR 0013): Right. The same graph at 24 h keeps its axis, and
-  // its values stand at the right beside it too (forecast-axis.js BESIDE THE AXIS).
+test('a days graph\'s grid line values on Auto stand on both sides, beside its high and low On graph', () => {
+  // A stored On axis draws On graph on a days graph (ADR 0014), and Auto draws Both on every 3- and
+  // 5-day graph (the owner, 19 Dec). The same graph at 24 h keeps its axis, and its values stand at
+  // the right beside it (forecast-axis.js BESIDE THE AXIS).
   const grid = { gridLines: true, gridValues: 'auto', forecastAxisNumbers: 'axis' };
   const place = (rec) => (rec[GS.GRID] >> forecastAxis.GRID.PLACE_SHIFT) & 3;
   const record = (over) => buildClayPayload(styled(['1', '2'], Object.assign({}, LONG, grid, over)), EMERY, NOW)
     .CLAY_GRAPH_STYLE_2_UINT8;
   const days = record({ forecastHours: '120' });
   assert.equal(days[GS.GRID] & forecastAxis.GRID.ON, forecastAxis.GRID.ON);
-  assert.equal(place(days), forecastAxis.GRID_PLACES.indexOf('right'));
+  assert.equal(place(days), forecastAxis.GRID_PLACES.indexOf('both'));
+  assert.equal(place(record({ forecastHours: '72' })), forecastAxis.GRID_PLACES.indexOf('both'), '3 days too');
+  assert.equal(place(record({ forecastHours: '120', forecastAxisNumbers: 'off' })),
+    forecastAxis.GRID_PLACES.indexOf('both'), 'beside High and low Off too');
   assert.equal(place(record({ forecastHours: '24' })), forecastAxis.GRID_PLACES.indexOf('right'));
   // A side picked stays where it was picked beside the days graph's high and low On graph; at 24 h
   // beside its axis, Left and Both stand at the right.
