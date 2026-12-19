@@ -1489,12 +1489,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // summary row (screens.js setOption) as each changes, so the picture, the editor and Save see
     // them at once. What the watch has no room for is greyed out, as in the Rows and Size picker:
     // 5 days, Weather icons, Weekdays, Bold values or Stack high and low turned on where they would
-    // make the screen too tall (Bold values counts the room for each high over its low beside the
-    // icon: at 3 days with the icons, 52 px of 38; Stack high and low prints each high over its
-    // low: at 5 days under the icon, 72 px of 55), each saying why, and so is a row turned off that
-    // would: Bold values off at 5 days with the icons and the screen's own Stack high and low (each
-    // pair goes from beside its icon to under it, 55 px to 72). What leaves the screen no taller
-    // never is: it is how to make room. Its × puts back what it changed (the dialog's own snapshot).
+    // make the screen too tall (Bold values and Stack high and low count the room for each high over
+    // its low beside the icon: at 3 days with the icons, 52 px of 38), each saying why, and so would
+    // be a row turned off that made it taller (Bold values off with the screen's own Stack high and
+    // low no longer does: the pair stays beside its icon, the owner, 19 Dec). What leaves the screen
+    // no taller never is: it is how to make room. Its × puts back what it changed (the dialog's own
+    // snapshot).
 
     /**
      * Open Daily summary's editor for the screen in ED.i: its page-only rows set from the row
@@ -1537,11 +1537,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * Whether the watch has room for the screen's Daily summary row's option: it leaves the screen
-     * no taller than it is (noTaller), counted as the fit check counts it, turned on or off. Bold
-     * values off makes it taller at 5 days with the icons and the screen's own Stack high and low
-     * (each high over its low goes from beside its icon to under it, 55 px to 72). What makes it
-     * shorter (3 days, a row turned off, nearly always) is how to make room, so it is never refused,
-     * even on a screen too tall already.
+     * no taller than it is (noTaller), counted as the fit check counts it, turned on or off. What
+     * makes it shorter (3 days, a row turned off) is how to make room, so it is never refused, even
+     * on a screen too tall already.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {string} key 'days' | 'icons' | 'wd' | 'bold' | 'stack'
@@ -2051,7 +2049,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * The screen with Daily summary added (screens.js add): with 5 days, or with 3 where only 3
      * fit, with the screen's Bold values off where only that fits (3 days bold count the room for
      * each high over its low beside the icon), and then with its Stack high and low off where only
-     * that fits (each high over its low: at 5 days 72 px, at 3 days 52); on a screen with the
+     * that fits (each high over its low beside the icon: at 3 days 52 px of 38, at 5 days 55 as
+     * without); on a screen with the
      * Calendar where none fits beside it, without the Calendar, at the days that fit there (the
      * owner's pick, 2026-12-07: the chip shows anyway, and a tap removes the Calendar to make
      * room). The screen's own Bold values and Stack high and low come with it (stored for the

@@ -555,7 +555,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * The side the Grid line values control shows selected: the side the graph draws
      * (forecast-axis.js gridValues: beside High and low On axis Right, or Off; else the stored side,
      * or for 'auto' the side it resolves to beside High and low; a days graph's On axis draws On
-     * graph: forecast-span-hours.js axisDrawn). A tap on a side stores it.
+     * graph and its Auto Both: forecast-span-hours.js axisDrawn). A tap on a side stores it.
      * @param {Object} S Live settings state.
      * @param {?Object} [env] Platform env.
      * @param {?Object} [args] The resolver's args (args.screen: the sheet's screen, graphOf).

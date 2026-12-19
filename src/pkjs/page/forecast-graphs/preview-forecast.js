@@ -606,7 +606,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // (PX0_NO_AXIS), and the zero line, the ticks and the vertices follow PX0; the legend
         // keeps LEGEND_X0_NO_AXIS in. The axis line itself is not modelled (no preview draws
         // one).
-        // A days graph's On axis draws On graph (axisDrawn), and Grid line values' Auto follows.
+        // A days graph's On axis draws On graph, and Grid line values' Auto Both (axisDrawn).
         var drawnAxis = spanHours.axisDrawn(state, env);
         var ax = forecastAxis.resolved(drawnAxis, env);
         var axisOn = ax.numbers === forecastAxis.AXIS;

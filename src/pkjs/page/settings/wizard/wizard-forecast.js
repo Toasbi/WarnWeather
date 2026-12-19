@@ -348,7 +348,7 @@
         var look = lookOf(id);
         if (!look) { return 'Keeps your graph as it is now.'; }
         var over = withGrid(look, overAt(look), env);
-        if (look.setup) { over = Object.assign({}, over, setupGrid(look.span)); }
+        if (look.setup) { over = Object.assign({}, over, setupGrid()); }
         return (look.like ? 'Draws the graph the way ' + look.like + ' does: ' : 'Shows ') + drawnList(over, env) + '.'
             + highLowWords(over, env);
     }
@@ -480,20 +480,20 @@
 
     // SETUP'S GRID LINES (the owner's, 18 Dec: "the on-boarding wizard should show the grid line
     // values on both sides for time ranges of 3 and 5 days. For lower ranges only in the right"):
-    // a graph setup lays a look on draws grid lines (ADR 0013). They are the screen's to show
-    // (docs/adr/0017): wizard.js writes them onto the step's screen with the look and again with each
-    // length, and its second forecast screen takes the side of its own length. "Your own" keeps its
-    // own, and setup's sentence names them (describe).
+    // a graph setup lays a look on draws grid lines (ADR 0013), their values Auto, which draws them
+    // on both sides of a 3- or 5-day graph and, beside setup's looks' High and low (On axis or On
+    // graph), on the right of an hourly one (forecast-axis.js GRID LINES). They are the screen's to
+    // show (docs/adr/0017): wizard.js writes them onto the step's screen with the look, again with
+    // each length picked under it, the look the picker marks too (the owner, 19 Dec), and onto its
+    // second forecast screen. "Your own" keeps its own, and setup's sentence names them (describe).
     /**
-     * The grid lines setup lays on a graph at a length (SETUP'S GRID LINES): on, their values on
-     * both sides of a 3- or 5-day graph, on the right of an hourly one.
-     * @param {string} span A Forecast length (graph-styles.js LENGTHS).
+     * The grid lines setup lays on a graph (SETUP'S GRID LINES): on, their values Auto.
      * @returns {Object<string, *>} Grid lines and Grid line values, by the graph's keys
      */
-    function setupGrid(span) {
+    function setupGrid() {
         var out = {};
         out[GRID_LINES] = true;
-        out[forecastAxis.KEYS.gridValues] = spanHours.daysOfLength(span) ? 'both' : 'right';
+        out[forecastAxis.KEYS.gridValues] = forecastAxis.GRID_AUTO;
         return out;
     }
 

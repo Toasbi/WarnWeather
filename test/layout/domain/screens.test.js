@@ -475,35 +475,38 @@ test('Daily summary counts in the fit check, at the height its days, Weather ico
   assert.equal(M.fits(list, 0, 'basalt'), M.fits(list.filter((x) => x.k !== 'daily'), 0, 'basalt'));
 });
 
-test('Stack high and low counts in the fit check: each high over its low, 72 px at 5 days under the icon, 52 at 3; '
-  + '5 days fit stacked with the forecast graph 2 rows', () => {
+test('Stack high and low counts in the fit check as Bold values does: each high over its low beside the icon, '
+  + '55 px at 5 days, 52 at 3, Bold values on or off', () => {
   const need = (S, l) => {
     const W = Object.assign({ layoutPreset: 'custom', viewCount: '1' }, M.compileKeys(l, 0), S || {});
     return vc.stackSeats(vc.screensCycle(W, EMERY)[0], 1).need;
   };
-  // The common screen: 5 days stacked are 72 px with their weekdays, 55 without. With its forecast
-  // graph at its full 3 rows the screen leaves 60 px (the room the page's own choices keep).
+  // The common screen: 5 days stacked count 55 px with their weekdays, 38 without, as Bold values
+  // counts them (the icon beside each high over its low, 52 px: the owner, 19 Dec), where the icon
+  // over each high|low is 55 too. With its forecast graph at its full 3 rows the screen leaves
+  // 60 px (the room the page's own choices keep).
   const common = [b('strip'), b('clock'), b('fcbar'), D5, b('fc', { size: 'fill' })];
   const stacked = M.setOption(common, 3, 'stack', true);
   const full = (l, S) => M.fits(l, 0, 'emery', S || null, true);
-  assert.equal(need({}, stacked) - need({}, common), 72 - 55, '5 days: a line more');
-  assert.equal(full(stacked), false, '5 days stacked with their weekdays: 72 px');
-  assert.equal(full(M.setOption(stacked, 3, 'wd', false)), true, 'without: 55 px');
+  assert.equal(need({}, stacked), need({}, common), '5 days: as tall');
+  assert.equal(need({}, M.setOption(stacked, 3, 'wd', false)) - need({}, common), 38 - 55, 'without the weekdays');
+  assert.equal(full(stacked), true, '5 days stacked with their weekdays: 55 px');
   assert.equal(full(M.setOption(stacked, 3, 'days', '3')), true, '3 days stacked: 52 px');
   assert.equal(full(M.setOption(stacked, 3, 'icons', false)), true, 'no icons: 52 px');
-  // What the user picks may leave the graph 2 rows (the owner, 12 Dec: "When I stack it says too
-  // tall for the watch.. The forecast can't just get smaller?"): 80 px of room, so 5 days stacked
-  // fit, the graph 48 px tall.
-  assert.equal(M.fits(stacked, 0, 'emery'), true, '5 days stacked, the graph smaller');
-  const st = vc.stackSeats(vc.screensCycle(Object.assign({ layoutPreset: 'custom', viewCount: '1' },
-    M.compileKeys(stacked, 0)), EMERY)[0], 1);
-  assert.deepEqual([st.seats.pop().pitch, st.avail - st.need], [40, 8], 'its 2 rows and the 8 px left: 48 px');
-  // A block without its own reads the screen's stored one (S), never another screen's.
-  assert.equal(full(common, { viewDailyStack0: true }), false, 'the screen\'s own, read from S');
-  assert.equal(full(common, { viewDailyStack1: true }), true, 'another screen\'s, not');
+  // Bold values has no say: the icon stands beside the stack either way (the owner, 19 Dec: with
+  // Bold values off it went over the high, and the band counted 72 px).
+  assert.equal(need({}, M.setOption(stacked, 3, 'bold', true)), need({}, stacked), 'Bold values on');
+  assert.equal(need({}, M.setOption(stacked, 3, 'bold', false)), need({}, stacked), 'Bold values off');
+  // A block without its own reads the screen's stored one (S), never another screen's: 3 days
+  // stacked are 52 px with the icons and the weekdays, 38 not, and a second Forecast bar leaves 47.
+  const three = [b('strip'), b('clock'), b('fcbar'), b('fcbar'), b('daily', { days: '3', icons: true, wd: true }),
+    b('fc', { size: 'fill' })];
+  assert.equal(full(three), true, '3 days, 38 px');
+  assert.equal(full(three, { viewDailyStack0: true }), false, 'the screen\'s own, read from S');
+  assert.equal(full(three, { viewDailyStack1: true }), true, 'another screen\'s, not');
   // 3 days stacked count what 3 days bold count: 52 px with the icons and the weekdays.
-  const three = M.setOption(common, 3, 'days', '3');
-  assert.equal(need({}, M.setOption(three, 3, 'stack', true)), need({}, M.setOption(three, 3, 'bold', true)));
-  assert.equal(need({}, M.setOption(M.setOption(three, 3, 'stack', true), 3, 'bold', true)),
-    need({}, M.setOption(three, 3, 'bold', true)), 'stacked and bold: 52 px still');
+  const three5 = M.setOption(common, 3, 'days', '3');
+  assert.equal(need({}, M.setOption(three5, 3, 'stack', true)), need({}, M.setOption(three5, 3, 'bold', true)));
+  assert.equal(need({}, M.setOption(M.setOption(three5, 3, 'stack', true), 3, 'bold', true)),
+    need({}, M.setOption(three5, 3, 'bold', true)), 'stacked and bold: 52 px still');
 });

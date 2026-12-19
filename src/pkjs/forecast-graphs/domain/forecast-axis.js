@@ -61,7 +61,9 @@
 //                                where the lines' numbers stand. 'auto' (the default, and
 //                                what junk reads as) stays stored until the user picks a
 //                                side, and resolves where High and low leaves room: 'right'
-//                                with it On axis or On graph, 'left' with it Off.
+//                                with it On axis or On graph, 'left' with it Off; on a 3- or
+//                                5-day graph 'both' (forecast-span-hours.js axisDrawn; the
+//                                owner, 2026-12-19).
 // BESIDE THE AXIS (the owner's, 2026-12-11: "when the high low is shown on the axis, then the
 // gridline values should only [offer] none or right, because it would clash with the values on
 // the graph on the left side"). With High and low On axis the values stand Right or nowhere
@@ -69,8 +71,8 @@
 // stored setting, a screen's own, its graph's, a look's or one stored before, ever puts them by the
 // axis strip's high and low. The screen's forecast graph sheet offers those two alone there
 // (forecast-hints.js gridValuesOptions), and a pick of On axis stores Right in their place
-// (graph-display.js axisPicked). A days graph draws a stored On axis On graph
-// (forecast-span-hours.js axisDrawn), which the readers apply first: its values keep their side.
+// (graph-display.js axisPicked). A days graph draws a stored On axis On graph and Auto Both
+// (forecast-span-hours.js axisDrawn), which the readers apply first: a stored side stays.
 // A known emery alone draws them (isEmery): they ride the graph style record's grid byte
 // (graph-style-wire.js packRecord, gridByte), which only a known emery is sent. While the
 // lines are off the byte is 0, the values dormant, so a dormant flip resends nothing.
@@ -285,7 +287,7 @@
      * stored so (BESIDE THE AXIS: GRID_ON_AXIS); else the stored side, or, for 'auto' and anything
      * else, where High and low leaves room ('right' with it On graph, 'left' with it Off). A days
      * graph's reader passes its settings through forecast-span-hours.js axisDrawn first: a stored
-     * On axis draws On graph there, beside which every side is free.
+     * On axis draws On graph there, beside which every side is free, and Auto draws Both.
      * @param {?Object} s Clay settings (a graph style's).
      * @returns {string} 'left', 'right', 'both' or 'off'
      */

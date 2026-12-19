@@ -220,14 +220,14 @@ test('the steps before now draw the temperature alone, in the past colour, a pix
   assert.equal(draw({ forecastHours: '24' }).indexOf('class="past"'), -1, 'an hourly graph has no past');
 });
 
-test('a days graph has no axis strip: On axis draws as On graph, Grid line values\' Auto at the right', () => {
+test('a days graph has no axis strip: On axis draws as On graph, Grid line values\' Auto on both sides', () => {
   assert.equal(draw({ forecastAxisNumbers: 'axis' }), draw({ forecastAxisNumbers: 'graph' }));
   assert.doesNotMatch(draw({ forecastAxisNumbers: 'axis' }), /class="axis-strip"/);
   const grid = draw({ forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'auto' },
     { bare: true, axisY: 100, bleed: false, watch: WATCH });
   const nums = [...grid.matchAll(/<g class="grid-num"[\s\S]*?<text x="(\d+)"/g)].map((m) => Number(m[1]));
-  assert.ok(nums.length >= 1, 'premise: the grid lines\' numbers');
-  nums.forEach((x) => assert.ok(x > 150, 'at the right, beside the high and low On graph'));
+  assert.ok(nums.length >= 2, 'premise: the grid lines\' numbers');
+  assert.ok(nums.some((x) => x < 50) && nums.some((x) => x > 150), 'on both sides (the owner, 19 Dec): ' + nums);
 });
 
 test('a sample the caller hands is drawn only when it is a days sample; off emery a stored days graph is 24 h', () => {

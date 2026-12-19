@@ -208,7 +208,8 @@ test('the look the fit check counts: the screen\'s days, icons, weekdays and Bol
   // Stack high and low: each high over its low, 35 at 3 days beside the icon (52 with the
   // weekdays). On screen 0, bold with the icons, it has no say: the 38 px (55 with the weekdays)
   // Bold values counts (the owner, 12 Dec: "lock stack on with bold at 5 days too"); its Bold
-  // values off, 55 px at 5 days under the icon without the weekdays (72 with them).
+  // values off, the same 38 px at 5 days without the weekdays (55 with them), the icon beside each
+  // high over its low (the owner, 19 Dec, of the icon going over the high with Bold values off).
   S.viewDailyStack0 = true;
   S.viewDailyStack1 = true;
   assert.equal(vc.dailyLookOf(S, 1), 3 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_NO_WD | vc.DAILY_LOOK_STACKED);
@@ -219,9 +220,9 @@ test('the look the fit check counts: the screen\'s days, icons, weekdays and Bol
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 1)), 52);
   S.viewDailyBold0 = false;
-  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 72);
-  S.viewDailyWeekdays0 = false;
   assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 55);
+  S.viewDailyWeekdays0 = false;
+  assert.equal(vc.dailySummaryH(vc.dailyLookOf(S, 0)), 38);
   S.viewDailyWeekdays0 = true;
 });
 

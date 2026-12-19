@@ -266,3 +266,24 @@ Miami graph's 50 % of 14 Dec. The owner took two thirds instead (on the mockup's
   `temp-grid.js` mirrors it (`second`, `secondEnd`, `fitOne`). The preview widens on its own scale,
   in degrees. `scripts/check-temp-grid-lockstep.js` holds the watch and the mirror together over
   every case of the dump.
+
+## Amendment, 2026-12-19: Auto is Both on a days graph
+
+Setup drew grid lines with their values on both sides at 3 and 5 days and on the right at 24 hours
+(the owner, 18 Dec), by storing that side on each screen, again at every length picked. The owner,
+19 Dec, asked for Auto to do it everywhere: on every 3- and 5-day graph, Grid line values' Auto
+draws Both.
+
+- `forecast-span-hours.js` `axisDrawn`, which every reader of a days graph's settings goes through
+  before `gridValues` (the packer, `graph-style-wire.js` `packRecord`, the settings page's pictures,
+  the sheet's selected side), reads a stored Auto as Both on a days graph, as it reads
+  a stored On axis as On graph there (ADR 0014). An hourly graph's Auto is as before: Right beside
+  High and low On axis or On graph, Left beside Off. A side the user picked stays where it is.
+- So a 3- or 5-day graph whose Grid line values the user never set now prints them on both sides,
+  New graph's Days template (High and low Off) among them, with nothing stored changed. The sheet
+  shows Both selected there. Add a screen's 3- and 5-day cards already stored Both.
+- Setup stores Auto (`wizard-forecast.js` `setupGrid`), with the grid lines on, on the step's screen
+  with a look, again with each length picked under one (the look the picker marks too: the owner,
+  19 Dec), and on its second forecast screen; the side follows each screen's length.
+- The watch draws the place the grid byte names and needs no change; no wire, persist or inbox
+  change.

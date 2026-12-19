@@ -1072,7 +1072,8 @@ test('dailySummaryH: the heights ADR 0015 names, in Gothic 24', () => {
   assert.equal(vc.dailySummaryH(3), 35, 'icons off: as 5 days');
   assert.equal(vc.dailySummaryH(3 | icons | noWd), 21, 'Weekdays off: the icon beside the numbers');
   assert.equal(vc.dailySummaryH(3 | noWd), 18);
-  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 72, 'every high over its low');
+  assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_STACKED), 55,
+    'every high over its low beside the icon, counted as Bold values counts it');
   assert.equal(vc.dailySummaryH(5 | icons | vc.DAILY_LOOK_SMALL), 53, '15 px icons');
   assert.equal(vc.dailyLook({}), 5 | icons, 'the default look: 5 days with icons and weekdays');
 });
@@ -1086,9 +1087,10 @@ test('Stack high and low: a screen\'s own, on only when stored true, counted and
   assert.equal(vc.dailyLookOf({ viewDailyStack0: true }, 1), 5 | icons, 'each screen its own');
   assert.equal(vc.dailyLookOf({ viewDailyStack1: true, viewDailyDays1: '3', viewDailyWeekdays1: false }, 1),
     3 | icons | stacked | vc.DAILY_LOOK_NO_WD);
-  // The heights a stacked screen counts: 72 px at 5 days with the icons and the weekdays.
+  // The heights a stacked screen counts: with the icons what Bold values counts, 55 px at 5 days
+  // with the weekdays (the owner, 19 Dec: the icon beside each high over its low, Bold or not).
   assert.deepEqual([5 | icons | stacked, 5 | icons | stacked | vc.DAILY_LOOK_NO_WD, 3 | icons | stacked, 5 | stacked]
-    .map(vc.dailySummaryH), [72, 55, 52, 52]);
+    .map(vc.dailySummaryH), [55, 38, 52, 52]);
   // specToKeys writes it back with the screen's other Daily summary keys.
   const S = { layoutPreset: 'custom', viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast', viewDaily0: '1',
     viewTop1: 'none', viewBody1: 'forecast', viewDaily1: '0', viewDailyStack1: true };
@@ -1141,10 +1143,10 @@ test('a filling forecast graph counts at 3 rows on the 144 px watches and 2 on t
     [{ fits: false, over: 11 }, { fits: false, over: 11 }]);
   assert.deepEqual([vc.stackFits(tall, ''), vc.stackFits(tall, '', true)],
     [{ fits: false, over: 11 }, { fits: false, over: 13 }]);
-  // Daily summary stacked at 5 days (72 px) over the graph, under the clock and the Forecast bar: the
-  // owner's screen, 8 px to spare with the graph 2 rows, 12 px too tall at 3.
+  // Daily summary stacked at 5 days (55 px, as Bold values counts it) over the graph, under the
+  // clock and the Forecast bar: the owner's screen, 25 px to spare with the graph 2 rows, 5 at 3.
   const usual = vc.placeDaily(extSpec({ tier: vc.TIER_NONE, top: vc.TOP_EMPTY }), 3,
     5 | vc.DAILY_LOOK_ICONS | vc.DAILY_LOOK_STACKED);
   const n = vc.stackNeed(usual, 1), nFull = vc.stackNeed(usual, 1, true);
-  assert.deepEqual([nFull.need - nFull.avail, n.avail - n.need], [12, 8]);
+  assert.deepEqual([nFull.avail - nFull.need, n.avail - n.need], [5, 25]);
 });

@@ -227,8 +227,8 @@ function packRecord(settings, k, u, watchInfo, len, display) {
         });
     }
     // A days graph's hours byte names its days (72 or 120: ADR 0014), and it draws High and low On
-    // graph or Off: a stored On axis packs as On graph, and Grid line values' Auto as beside High
-    // and low On graph (forecast-span-hours.js axisDrawn).
+    // graph or Off: a stored On axis packs as On graph, and Grid line values' Auto as Both
+    // (forecast-span-hours.js axisDrawn).
     var axisOf = forecastSpan.axisDrawn(Sk, env);
     var rec = [
         forecastSpan.recordHours(Sk, env),
