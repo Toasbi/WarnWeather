@@ -21,7 +21,8 @@ test('the heights ADR 0015 names, in Gothic 24: 55 px with icons and 35 without 
   assert.equal(L.height(5 | L.LOOK.NO_WD), 18);
   assert.equal(L.height(3 | ICONS | L.LOOK.NO_WD), 21);
   assert.equal(L.height(3 | L.LOOK.NO_WD), 18);
-  assert.equal(L.height(5 | ICONS | L.LOOK.STACKED), 72, 'every high over its low: a row more');
+  assert.equal(L.height(5 | ICONS | L.LOOK.STACKED), 55,
+    'every high over its low: beside the icon, counted as Bold values counts it (the owner, 19 Dec)');
   // view-cycle.js sizes the band for the fit check with its own copy.
   for (let look = 0; look < 0x800; look++) { assert.equal(vc.dailySummaryH(look), L.height(look), String(look)); }
 });
@@ -83,7 +84,7 @@ test('the fit: as set while every day fits, a day\'s icon a box smaller where it
   assert.equal(L.height(5 | S), 52, 'no taller than the 55 the screen counts');
   assert.equal(L.fit(look5, [day({ hi: 40, bar: 4, lo: 40 })], 40), look5 | NO_WD | S,
     'a number past its column even alone: none fits, the last look the weekdays dropped');
-  assert.equal(L.height(look5 | NO_WD | S), L.height(look5), 'as tall');
+  assert.equal(L.lookH(look5 | NO_WD | S), L.height(look5), 'as tall');
   assert.equal(L.fit(look5 | NO_WD, [day({ hi: 30, bar: 4, lo: 30 })], 40), 5 | NO_WD | S,
     'Weekdays off: none to keep, each high over its low without the icons (with them 55 of 38)');
   // 3 days: icon 19 + 4 + the high|low 23 = 46 of 64 fits; the weekday stands on its own row.
@@ -209,25 +210,30 @@ test('the setting: 4 bits a screen, its place and its 3 days, and each screen\'s
   assert.equal(L.LOOK.SET & L.LOOK.STACKED, L.LOOK.STACKED, 'the setting sets it');
 });
 
-test('Stack high and low: each high over its low under the icon at 5 days, beside it at 3, kept by every look the fit takes', () => {
+test('Stack high and low: each high over its low beside the icon, at 5 days as at 3, kept by every look the fit takes', () => {
   const S = L.LOOK.STACKED, NO_WD = L.LOOK.NO_WD;
-  // The heights a screen counts (daily_summary_h): 72 px at 5 days with the icons and the
-  // weekdays, 55 without the weekdays; 52 and 35 at 3 days, and without the icons.
-  assert.deepEqual([5 | ICONS | S, 5 | ICONS | S | NO_WD, 5 | S, 5 | S | NO_WD].map(L.height), [72, 55, 52, 35]);
+  // The heights a screen counts (daily_summary_h): with the icons what Bold values counts, 55 px at
+  // 5 days with the weekdays and 38 without (the icon beside each high over its low, 52 and 35, the
+  // owner, 19 Dec: the icon went over the high with Bold values off; and room for the icon over
+  // them without the weekdays, the fit's last look); 52 and 35 at 3 days, and without the icons.
+  assert.deepEqual([5 | ICONS | S, 5 | ICONS | S | NO_WD, 5 | S, 5 | S | NO_WD].map(L.height), [55, 38, 52, 35]);
+  for (const look of [5 | ICONS, 5 | ICONS | NO_WD, 3 | ICONS, 3 | ICONS | NO_WD, 5 | ICONS | L.LOOK.SMALL]) {
+    assert.equal(L.height(look | S), L.height(look | L.LOOK.BOLD), 'as Bold values: ' + look);
+  }
   assert.deepEqual([3 | ICONS | S, 3 | ICONS | S | NO_WD, 3 | S, 3 | S | NO_WD].map(L.height), [52, 35, 52, 35]);
   // With Bold values and the icons it has no say: the icon beside each high over its low, in the 55 px
   // Bold values counts (the owner, 12 Dec); without the icons it stacks them as without Bold.
   assert.equal(L.height(5 | ICONS | S | L.LOOK.BOLD), 55, 'with Bold values and the icons, no say');
   assert.equal(L.height(5 | S | L.LOOK.BOLD), 52, 'bold without the icons: its own');
-  // 5 days: the weekday, the icon, the high, the low, each centred in the 40 px column.
+  // 5 days: the weekday, under it the icon beside the high over the low, Bold values or not.
   const warm = day({ hi: 18, bar: 3, lo: 18, icon: 17, iconSmall: 15, iconSmallest: 13 });   // 45|37
   const days = [warm, warm, warm, warm, warm];
-  assert.equal(L.fit(5 | ICONS | S | L.LOOK.BOLD, days, 40), 5 | ICONS | S | L.LOOK.BESIDE | gap(2),
-    'bold: beside the icon');
-  assert.equal(L.fit(5 | ICONS | S, days, 40), 5 | ICONS | S);
-  assert.deepEqual(L.rows(5 | ICONS | S), { wd: 2, icon: 19, hi: 39, lo: 56 });
-  const x = L.x(warm, 5 | ICONS | S, 40, 40);
-  assert.deepEqual([x.icon, x.iconPx, x.hi, x.bar, x.lo], [52, 17, 51, -1, 51]);
+  const beside5 = 5 | ICONS | S | L.LOOK.BESIDE | gap(2);
+  assert.equal(L.fit(5 | ICONS | S | L.LOOK.BOLD, days, 40), beside5, 'bold: beside the icon');
+  assert.equal(L.fit(5 | ICONS | S, days, 40), beside5, 'regular: beside the icon too');
+  assert.deepEqual(L.rows(beside5), { wd: 2, icon: 26, hi: 19, lo: 36 });
+  const x = L.x(warm, beside5, 40, 40);
+  assert.deepEqual([x.icon, x.iconPx, x.hi, x.bar, x.lo], [42, 17, 61, -1, 61]);
   // 3 days: the icon beside its high over its low, no gap.
   assert.equal(L.fit(3 | ICONS | S, [warm, warm, warm], 66), 3 | ICONS | S);
   // A day too wide beside even its 13 px icon (20 + 4 + 42 = 66 of 65): the icons go, every high

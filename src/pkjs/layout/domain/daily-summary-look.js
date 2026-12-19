@@ -178,7 +178,7 @@
     }
 
     /**
-     * A screen's look as its height counts it (daily_look_own): with Bold values and the icons
+     * A screen's look as its fit reads it (daily_look_own): with Bold values and the icons
      * without its Stack high and low, which has no say there (each high is over its low beside the
      * icon anyway, first, and in every look the fit takes); else as it is.
      * @param {number} look LOOK bits.
@@ -189,17 +189,20 @@
     }
 
     /**
-     * The band's height (daily_summary_h): the rows the look draws; with Bold values and the icons
-     * (a screen's setting) room for the icon beside its high over its low too, which that setting
-     * always draws, and for the high|low under the icon its fallbacks may take.
+     * The band's height in a screen's setting (daily_summary_h): the rows it draws; with Bold
+     * values or Stack high and low, and the icons, the taller of the icon beside its high over its
+     * low, which that setting draws, and the icon over its high|low, as tall as the icon over each
+     * high over its low without the weekdays, which its fallbacks may take. A fitted look's is the
+     * rows it draws (lookH).
      * @param {number} look LOOK bits.
      * @returns {number}
      */
     function height(look) {
-        look = own(look);
-        var h = lookH(look);
-        if ((look & LOOK.BOLD) && (look & LOOK.ICONS)) { return Math.max(h, lookH(tall(look))); }
-        return h;
+        if ((look & (LOOK.BOLD | LOOK.STACKED)) && (look & LOOK.ICONS)) {
+            var flat = look & ~LOOK.STACKED & 0xFFFF;
+            return Math.max(lookH(flat), lookH(tall(flat)));
+        }
+        return lookH(look);
     }
 
     /**
@@ -414,14 +417,15 @@
 
     /**
      * The look a screen's setting draws while its days fit (daily_look_first): its own without the
-     * Bold; with Bold values and the icons the icon beside its high over its low, every day, at 3
-     * days and at 5 (ADR 0015: as tall every day, nothing jumps; the owner, 12 Dec, for 5 days).
+     * Bold; with Bold values or Stack high and low, and the icons, the icon beside its high over its
+     * low, every day, at 3 days and at 5 (ADR 0015: as tall every day, nothing jumps; the owner,
+     * 12 Dec, for 5 days bold, and 19 Dec, of the icon going over the high with Bold values off).
      * @param {number} look LOOK bits.
      * @returns {number}
      */
     function first(look) {
         var base = look & ~LOOK.BOLD & 0xFFFF;
-        if ((look & LOOK.BOLD) && (look & LOOK.ICONS)) { return tall(base); }
+        if ((look & (LOOK.BOLD | LOOK.STACKED)) && (look & LOOK.ICONS)) { return tall(base); }
         return base;
     }
 
@@ -457,7 +461,7 @@
         for (i = 0; i < tries.length; i++) {
             // The icon beside its high over its low needs the icons, and is the first look already
             // with Bold values.
-            if ((i === 1 && (!(base & LOOK.ICONS) || tries[1] === tries[0])) || height(tries[i]) > h
+            if ((i === 1 && (!(base & LOOK.ICONS) || tries[1] === tries[0])) || lookH(tries[i]) > h
                     || (stacks && !(tries[i] & LOOK.STACKED))) {
                 continue;
             }

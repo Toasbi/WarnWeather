@@ -220,18 +220,18 @@ function dailyRowsH(look) {
 
 /**
  * Daily summary's height in a look (daily_summary.h daily_summary_h): the rows it draws
- * (dailyRowsH); with Bold values and the icons (a screen's setting: a fitted look keeps no Bold)
- * room for the icon beside its high over its low too, which that setting always draws, and for
- * the high|low under the icon its fallbacks may take. Its Stack high and low has no say there
- * (daily_look_own).
+ * (dailyRowsH); with Bold values or Stack high and low, and the icons (a screen's setting: a fitted
+ * look keeps no Bold), the taller of the icon beside its high over its low (BESIDE at 5 days), which
+ * that setting draws, and the icon over its high|low, as tall as the icon over each high over its
+ * low without the weekdays, which its fallbacks may take.
  * @param {number} look DAILY_LOOK_* bits
  * @returns {number} px
  */
 function dailySummaryH(look) {
-  if (!((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS))) { return dailyRowsH(look); }
-  var own = look & ~DAILY_LOOK_STACKED;
-  var tall = own | DAILY_LOOK_STACKED | ((own & DAILY_LOOK_DAYS) === 3 ? 0 : DAILY_LOOK_BESIDE);
-  return Math.max(dailyRowsH(own), dailyRowsH(tall));
+  if (!((look & (DAILY_LOOK_BOLD | DAILY_LOOK_STACKED)) && (look & DAILY_LOOK_ICONS))) { return dailyRowsH(look); }
+  var flat = look & ~DAILY_LOOK_STACKED;
+  var tall = flat | DAILY_LOOK_STACKED | ((flat & DAILY_LOOK_DAYS) === 3 ? 0 : DAILY_LOOK_BESIDE);
+  return Math.max(dailyRowsH(flat), dailyRowsH(tall));
 }
 
 /**

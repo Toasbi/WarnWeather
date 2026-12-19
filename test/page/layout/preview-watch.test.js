@@ -670,7 +670,8 @@ function bandTexts(svg) {
     x: Number(/x="(-?\d+)"/.exec(t)[1]), s: />([^<]*)</.exec(t)[1] }));
 }
 
-test('Daily summary with Stack high and low: each day\'s high over its low, under its icon at 5 days and beside it at 3, where the watch draws them', () => {
+test('Daily summary with Stack high and low: each day\'s high over its low beside its icon, at 5 days as at 3, Bold values '
+  + 'on or off, where the watch draws them', () => {
   const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
   const ICONS = DSL.LOOK.ICONS, STACKED = DSL.LOOK.STACKED;
   const of = (over) => {
@@ -678,16 +679,17 @@ test('Daily summary with Stack high and low: each day\'s high over its low, unde
     return pw.dailyOf(s.spec, s.S, s.env, s.S, NOW);
   };
   assert.equal(of({ statusBoldAll: false }).look & STACKED, 0, 'off: the high|low on one line');
-  // 5 days: the weekday, the icon under it, the high under that and the low under the high, each
-  // centred in its column, no '|': 72 px, in Gothic 24 (regular: the screen's Bold values off).
+  // 5 days: the weekday, under it the icon beside the high over the low, no '|': 52 px, in Gothic
+  // 24 (regular: the screen's Bold values off), where Bold values draws them (the owner, 19 Dec: with
+  // Bold values off the icon went over the high).
   const dp = of({ viewDailyStack0: true, statusBoldAll: false });
-  assert.equal(dp.look, 5 | ICONS | STACKED, 'every day stacked, no gap');
-  assert.equal(DSL.height(dp.look), 72);
+  assert.equal(dp.look & ~DSL.LOOK.GAP, 5 | ICONS | STACKED | DSL.LOOK.BESIDE, 'every day stacked beside its icon');
+  assert.equal(DSL.lookH(dp.look), 52);
   assert.equal(dp.bold, false);
-  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 72 }, CX);
+  const band = pw.dailyBand(dp, { x: 0, y: 30, w: 200, h: 55 }, CX);
   assert.equal(bandTexts(band).filter((t) => t.s === '|').length, 0, 'no \'|\'');
   const rows = DSL.rows(dp.look);
-  assert.deepEqual(rows, { wd: 2, icon: 19, hi: 39, lo: 56 });
+  assert.deepEqual(rows, { wd: 2, icon: 26, hi: 19, lo: 36 });
   const yOf = (str, xx) => {
     const m = new RegExp('<text x="' + xx + '" y="(\\d+)"[^>]*>' + str + '</text>').exec(band);
     return m ? Number(m[1]) : null;
@@ -696,25 +698,27 @@ test('Daily summary with Stack high and low: each day\'s high over its low, unde
     const x = DSL.x(d.w, dp.look, col * 40, 40);
     const wd = yOf(d.t.wd, x.wd), hi = yOf(d.t.hi, x.hi), lo = yOf(d.t.lo, x.lo);
     assert.ok(wd !== null && hi !== null && lo !== null, 'day ' + col + ': its weekday, high and low where the rule puts them');
-    assert.equal(hi - wd, rows.hi - rows.wd, 'day ' + col + ': the high under the icon');
+    assert.equal(hi - wd, rows.hi - rows.wd, 'day ' + col + ': the high under the weekday');
     assert.equal(lo - hi, rows.lo - rows.hi, 'day ' + col + ': the low a line under the high');
     assert.equal(x.iconPx, 17, 'day ' + col + ': the look\'s 17 px icon');
     assert.ok(band.indexOf('translate(' + x.icon + ' ' + (30 + rows.icon + Math.trunc((17 - d.big.rows.length) / 2))
-      + ')" fill="#FFFFFF" d="' + PixelIcon.path(d.big) + '"') !== -1, 'day ' + col + ': its icon over its numbers');
+      + ')" fill="#FFFFFF" d="' + PixelIcon.path(d.big) + '"') !== -1, 'day ' + col + ': its icon beside its numbers');
+    assert.ok(x.icon + x.iconPx < x.hi, 'day ' + col + ': the icon left of its numbers');
   });
   // Bold values with the icons: Stack high and low has no say, the icon beside each high over its
   // low (the owner, 12 Dec), in Gothic 24 Bold; without the icons the same rows, bold.
   const bold = of({ viewDailyStack0: true, viewDailyBold0: true });
-  assert.equal(bold.look & ~DSL.LOOK.GAP, 5 | ICONS | STACKED | DSL.LOOK.BESIDE);
+  assert.equal(bold.look & ~DSL.LOOK.GAP, dp.look & ~DSL.LOOK.GAP, 'the same look, Bold values on or off (its gap by '
+    + 'the bold digits\' widths)');
   assert.equal(bold.bold, true);
   const boldBare = of({ viewDailyStack0: true, viewDailyBold0: true, viewDailyIcons0: false });
   assert.equal(boldBare.look, 5 | STACKED);
   const boldBand = pw.dailyBand(boldBare, { x: 0, y: 30, w: 200, h: 52 }, CX);
   assert.ok(/font-weight="bold"/.test(boldBand) || /font-weight="700"/.test(boldBand), 'bold');
-  // Weekdays off: 55 px. 3 days: the icon beside its high over its low, 52 px; without the
+  // Weekdays off: 35 px. 3 days: the icon beside its high over its low, 52 px; without the
   // icons, the weekday over the high over the low.
   const REG = { viewDailyStack0: true, statusBoldAll: false };
-  assert.equal(DSL.height(of(Object.assign({ viewDailyWeekdays0: false }, REG)).look), 55);
+  assert.equal(DSL.lookH(of(Object.assign({ viewDailyWeekdays0: false }, REG)).look), 35);
   const three = of(Object.assign({ viewDailyDays0: '3' }, REG));
   assert.equal(three.look, 3 | ICONS | STACKED);
   assert.equal(DSL.height(three.look), 52);

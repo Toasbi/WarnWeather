@@ -150,8 +150,8 @@ doesn't fit its column beside its icon, that day's icon alone takes the next sma
 then 13); where it doesn't fit at 13 either, the watch picks a look that keeps more (the icon beside
 its high over its low) before one that drops the icons or the weekdays. At 3 days with Bold values
 it always draws the icon beside its high over its low, so its band is as tall every day. With Stack
-high and low every look stacks each high over its low: at 5 days under the icon (72 px with the
-icons and the weekdays), at 3 beside it, as 3 days bold. A high over its low stands by its digits,
+high and low every look stacks each high over its low, beside the icon at 3 days and at 5, as Bold
+values draws it. A high over its low stands by its digits,
 one over the other, a minus hanging to their left (a day's icon takes a box smaller where that keeps
 them aligned beside it). Each band draws the most gap it has room for either side of its '|' (2 px,
 else 1, else none), never at the cost of a day's icon box or its digits' alignment. Right over or

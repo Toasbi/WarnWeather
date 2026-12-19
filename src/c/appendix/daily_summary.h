@@ -34,7 +34,10 @@
 // (daily_look_first), so their band is as tall every day. 5 days bold draw it too (the owner,
 // 12 Dec: "lock stack on with bold at 5 days too"), so with Bold values and the icons a screen's
 // Stack high and low has no say: every look the fit takes keeps each high over its low, and the
-// height counts none of the icon over it (daily_look_own). The fitted look
+// height counts none of the icon over it (daily_look_own). Stack high and low with the icons lays
+// the band out as Bold values does, the numbers' weight aside: the icon beside its high over its
+// low at 5 days as at 3, the same fallbacks and as tall (the owner, 19 Dec, of the icon going over
+// the high with Bold values off). The fitted look
 // keeps no Bold: what the band draws is the look's own height, and the bold travels beside it
 // (daily_summary_bold).
 //
@@ -83,9 +86,9 @@
 // icon beside its high over its low (at 3 days, or BESIDE at 5) centres the icon on the two lines:
 // 52 px with the weekdays, 35 without, at either count; with Bold values a screen counts its band
 // at least that tall (3 days: 52 and 35, of 38 and 21). Stack high and low (the owner, 11 Dec: "can
-// we add an option to stack the high low number instead?!") prints every day's high over its low:
-// at 5 days under the icon, 72 px with the weekdays and 55 without; at 3 days beside it, 52 and 35,
-// as Bold values counts; without the icons the weekday over the high over the low, 52 and 35 at
+// we add an option to stack the high low number instead?!") prints every day's high over its low
+// beside the icon, at 3 days and at 5 (the owner, 19 Dec), and counts the band as Bold values does
+// (5 days: 55 and 38); without the icons the weekday over the high over the low, 52 and 35 at
 // either count.
 //
 // WHERE IT STANDS. Right over a forecast graph (the body's, or a top graph's) it joins the graph
@@ -287,7 +290,7 @@ static inline DailyLook daily_look_tall(DailyLook look) {
 }
 
 /**
- * emery: a screen's look as its height counts it (THE LOOK): with Bold values and the icons without
+ * emery: a screen's look as its fit reads it (THE LOOK): with Bold values and the icons without
  * its Stack high and low, which has no say there (each high is over its low beside the icon anyway,
  * daily_look_first, and in every look the fit takes); else as it is.
  */
@@ -299,19 +302,19 @@ static inline DailyLook daily_look_own(DailyLook look) {
 }
 
 /**
- * emery: the band's height in a look: the rows it draws; with Bold values and the icons (a screen's
- * setting: a fitted look keeps no Bold) room for the icon beside its high over its low too, which
- * that setting always draws, and for the high|low under the icon its fallbacks may take (THE LOOK).
- * The height the band is laid out at (layout.c) and the settings page counts (view-cycle.js
- * dailySummaryH).
+ * emery: the band's height in a screen's setting (daily_wire_look): the rows it draws; with Bold
+ * values or Stack high and low, and the icons, the taller of the icon beside its high over its low,
+ * which that setting draws, and the icon over its high|low, as tall as the icon over each high
+ * over its low without the weekdays, which its fallbacks may take (THE LOOK). The height the band
+ * is laid out at (layout.c) and the settings page counts (view-cycle.js dailySummaryH). A fitted
+ * look's is the rows it draws (daily_look_h).
  */
 static inline int daily_summary_h(DailyLook look) {
-    look = daily_look_own(look);
-    const int h = daily_look_h(look);
-    if ((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS)) {
-        return daily_max(h, daily_look_h(daily_look_tall(look)));
+    if ((look & (DAILY_LOOK_BOLD | DAILY_LOOK_STACKED)) && (look & DAILY_LOOK_ICONS)) {
+        const DailyLook flat = (DailyLook)(look & ~DAILY_LOOK_STACKED);
+        return daily_max(daily_look_h(flat), daily_look_h(daily_look_tall(flat)));
     }
-    return h;
+    return daily_look_h(look);
 }
 
 // emery: where a day's parts stand in the piece, rows down from its content's top (the
@@ -503,12 +506,13 @@ static inline DailyLook daily_summary_with_gap(DailyLook look, const DailyWidths
 
 /**
  * emery: the look a screen's setting draws while its days fit (THE LOOK): its own without the
- * Bold; with Bold values and the icons the icon beside its high over its low, every day, at 3 days
- * and at 5 (docs/adr/0015: as tall every day, nothing jumps; the owner, 12 Dec, for 5 days).
+ * Bold; with Bold values or Stack high and low, and the icons, the icon beside its high over its
+ * low, every day, at 3 days and at 5 (docs/adr/0015: as tall every day, nothing jumps; the owner,
+ * 12 Dec, for 5 days bold, and 19 Dec, of the icon going over the high with Bold values off).
  */
 static inline DailyLook daily_look_first(DailyLook look) {
     const DailyLook base = (DailyLook)(look & ~DAILY_LOOK_BOLD);
-    if ((look & DAILY_LOOK_BOLD) && (look & DAILY_LOOK_ICONS)) {
+    if ((look & (DAILY_LOOK_BOLD | DAILY_LOOK_STACKED)) && (look & DAILY_LOOK_ICONS)) {
         return daily_look_tall(base);
     }
     return base;
@@ -559,7 +563,7 @@ static inline DailyLook daily_summary_fit(DailyLook look, const DailyWidths *w, 
         // The icon beside its high over its low needs the icons, and is the first look already
         // with Bold values.
         if ((i == 1 && (!(base & DAILY_LOOK_ICONS) || tries[1] == tries[0]))
-                || daily_summary_h(tries[i]) > h || (stacks && !(tries[i] & DAILY_LOOK_STACKED))) {
+                || daily_look_h(tries[i]) > h || (stacks && !(tries[i] & DAILY_LOOK_STACKED))) {
             continue;
         }
         if (daily_summary_fits(w, n, tries[i], col_w)) {

@@ -153,7 +153,8 @@ over the screen editor. Beside a days graph of as many days it takes the graph's
   draws): 52 px with the weekdays, 35 without, so 3 days count 52 and 35, which they draw every day,
   and 5 days stay at 55 and 38. With Stack high and low it counts each high over its low: at 5 days
   72 px with the icons and the weekdays, 55 without the weekdays, 52 without the icons, 35 with
-  neither; at 3 days 52 and 35, with the icons or without, bold or regular. The watch never draws
+  neither; at 3 days 52 and 35, with the icons or without, bold or regular (since 2026-12-19, at 5
+  days with the icons what Bold values counts, 55 and 38: the last amendment). The watch never draws
   taller than that. On the common screen 5 days and 3 days fit bold, 3 days fit stacked, and 5 days
   stacked fit without their weekdays (55 px) or their icons (52), not with both (72); with a second
   bar 3 days fit regular (38 px) and not bold (52), and beside the 2-row calendar's 21 px 3 days
@@ -205,7 +206,8 @@ over the screen editor. Beside a days graph of as many days it takes the graph's
   set from the screen's bit by `daily_wire_look` and kept by the fit). At 5 days: the weekday on
   top, the icon under it and the high over the low under that, each number by its digits in the
   column (The digits): 72 px with the icons and the weekdays, 55 without the weekdays, 52 without
-  the icons and 35 with neither. At 3 days: the icon beside its high over its low, as 3 days bold
+  the icons and 35 with neither (since 2026-12-19 the icon beside the pair, as Bold values draws it:
+  the last amendment). At 3 days: the icon beside its high over its low, as 3 days bold
   draw it (52 px, 35 without the weekdays); without the icons the weekday over the high over the
   low (52, 35). No '|' and no gap, regular or bold. Off until the screen turns it on, so every
   summary stored before draws as it did.
@@ -572,3 +574,22 @@ changes. Bold values with the icons still stack, every look stays no taller than
 gap is still picked last. No wire, persist, inbox or height change: the settings page counts the
 same heights, and its pictures fit the same looks (`scripts/check-daily-summary-lockstep.js` holds
 the order: no fit drops the weekdays where a look without the icons that keeps them fits).
+
+## Amendment, 2026-12-19: Stack high and low stands beside the icon at 5 days too
+
+At 5 days with Weather icons and Stack high and low, Bold values on drew each high over its low
+beside the icon (Amendment, 2026-12-12: Bold values always stack), and Bold values off put the icon
+over the pair (Amendment, 2026-12-11: Stack high and low). The owner, 19 Dec: "when i have 5 days
+and bold enabled, then the min/,max is stacked above and the icon is on the left. when i disbale
+bold, then the icon moves above the mmax".
+
+So Stack high and low with the icons lays the band out as Bold values does, but for the numbers'
+weight: the icon beside each high over its low at 5 days as at 3 (`daily_look_first`), the same
+fallbacks in the same order, and the same height (`daily_summary_h`: 55 px with the weekdays, 38
+without, room for the icon over the pair without the weekdays, the fit's last look). Turning Bold
+values on or off moves nothing. The 72 px look is gone from every screen's setting, so Stack high
+and low no longer makes 5 days taller: Daily summary's chip keeps 5 days stacked where 5 days fit,
+and Bold values off is never greyed out for it (Amendment, 2026-12-12: each pick weighed by the
+height it gives). The 3-day looks, and the looks without the icons, don't change. No wire, persist
+or inbox change: the watch reads the same bits, and `scripts/check-daily-summary-lockstep.js` and
+`scripts/check-fit-lockstep.js` hold the settings page's copies to it.
