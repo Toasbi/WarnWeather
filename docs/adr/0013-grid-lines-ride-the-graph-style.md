@@ -276,7 +276,7 @@ draws Both.
 
 - `forecast-span-hours.js` `axisDrawn`, which every reader of a days graph's settings goes through
   before `gridValues` (the packer, `graph-style-wire.js` `packRecord`, the settings page's pictures,
-  the sheet's selected side, `axisPicked`), reads a stored Auto as Both on a days graph, as it reads
+  the sheet's selected side), reads a stored Auto as Both on a days graph, as it reads
   a stored On axis as On graph there (ADR 0014). An hourly graph's Auto is as before: Right beside
   High and low On axis or On graph, Left beside Off. A side the user picked stays where it is.
 - So a 3- or 5-day graph whose Grid line values the user never set now prints them on both sides,

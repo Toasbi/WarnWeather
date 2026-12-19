@@ -1381,14 +1381,13 @@ test('on emery a look\'s High and low and shading go onto the forecast step\'s s
 // ranges of 3 and 5 days. For lower ranges only in the right" (wizard-forecast.js SETUP'S GRID LINES).
 test('on emery setup\'s graphs draw grid lines, their values on both sides at 3 and 5 days, on the right at 24 hours',
   () => {
-    const drawn = gridSideOn;
     const SIDE = { '24': 'right', '72': 'both', '120': 'both' };
     // Grid lines on, their values Auto: Both on every 3- and 5-day graph (the owner, 19 Dec), Right
     // beside setup's looks' High and low at 24 hours.
     assert.deepEqual(FORECAST.setupGrid(), { gridLines: true, gridValues: 'auto' });
     // A new install's Default before any pick: setup starts it on Clean over 24 hours.
     const first = openSetup({ platform: 'emery', fresh: true });
-    assert.equal(drawn(first.ctx, 0), 'right');
+    assert.equal(gridSideOn(first.ctx, 0), 'right');
     // A look On axis (Classic) and one On graph (Clean; Stripes too), at hours and at days, the
     // length picked before the look or after, on the Default and on the second forecast screen
     // setup adds, at the other length.
@@ -1404,8 +1403,8 @@ test('on emery setup\'s graphs draw grid lines, their values on both sides at 3 
           if (!lengthFirst) { dom.pick('forecastHours', len); }
           const at = look + ' at ' + len + (lengthFirst ? ', the length picked first' : '');
           assert.equal(lengthOn(ctx, 0), len, 'premise: ' + at);
-          assert.equal(drawn(ctx, 0), SIDE[len], 'the Default, ' + at);
-          assert.equal(drawn(ctx, 1), SIDE[lengthOn(ctx, 1)], 'the second forecast, ' + at);
+          assert.equal(gridSideOn(ctx, 0), SIDE[len], 'the Default, ' + at);
+          assert.equal(gridSideOn(ctx, 1), SIDE[lengthOn(ctx, 1)], 'the second forecast, ' + at);
         });
       });
     });
@@ -1416,37 +1415,37 @@ test('on emery setup\'s graphs draw grid lines, their values on both sides at 3 
     walkTo(own.dom, 'forecastLook');
     assert.equal(own.dom.picker().selected, 'own', 'premise: none of the looks');
     own.dom.pick('forecastHours', '120');
-    assert.equal(drawn(own.ctx, 0), 'left', 'a length keeps your own');
+    assert.equal(gridSideOn(own.ctx, 0), 'left', 'a length keeps your own');
     own.dom.pick('forecastLook', 'clean');
-    assert.equal(drawn(own.ctx, 0), 'both');
+    assert.equal(gridSideOn(own.ctx, 0), 'both');
     own.dom.pick('forecastLook', 'own');
-    assert.equal(drawn(own.ctx, 0), 'left');
+    assert.equal(gridSideOn(own.ctx, 0), 'left');
     // Setup opened on a graph that draws Classic, without grid lines: the picker marks Classic, and a
     // length picked alone lays setup's on (the owner, 19 Dec).
     const marked = openSetup({ platform: 'emery', saved: EMERY_CLASSIC });
     walkTo(marked.dom, 'forecastLook');
-    assert.deepEqual([marked.dom.picker().selected, drawn(marked.ctx, 0)], ['classic', 'none'], 'premise');
+    assert.deepEqual([marked.dom.picker().selected, gridSideOn(marked.ctx, 0)], ['classic', 'none'], 'premise');
     marked.dom.pick('forecastHours', '72');
-    assert.equal(drawn(marked.ctx, 0), 'both', 'a length picked under the look the picker marks');
+    assert.equal(gridSideOn(marked.ctx, 0), 'both', 'a length picked under the look the picker marks');
   });
 
 // The owner, 11 Dec: "so when the high low is shown on the axis, then the gridline values should
 // only [offer] none or right, because it would clash with the values on the graph on the left side".
-test('on emery a look\'s High and low On axis takes the step\'s screen\'s Grid line values to the right, as the sheet does',
-  () => {
+test('on emery a look picked lays setup\'s Auto over the step\'s screen\'s own side: on the right beside On axis or On '
+  + 'graph at 24 hours, on both sides at 5 days', () => {
     const GD = require('../../../../src/pkjs/forecast-graphs/domain/graph-display.js');
-    // The Default screen shows grid lines of its own, their values at both edges, beside its High
+    // The Default screen shows grid lines of its own, their values on the left, beside its High
     // and low On graph.
     const base = openSetup({ platform: 'emery', saved: EMERY_CLASSIC });
     const list = M.screensOf(base.ctx.S, base.ctx.ENV)[0];
-    GD.onBlock(list[M.idxOf(list, 'fc')], { forecastAxisNumbers: 'graph', gridLines: true, gridValues: 'both' });
+    GD.onBlock(list[M.idxOf(list, 'fc')], { forecastAxisNumbers: 'graph', gridLines: true, gridValues: 'left' });
     const saved = Object.assign({ layoutPreset: 'custom', customLayoutSeeded: true, viewCount: '1' }, EMERY_CLASSIC,
       M.compileKeys(list, 0));
     const { ctx, dom } = openSetup({ platform: 'emery', saved });
     walkTo(dom, 'forecastLook');
     dom.pick('forecastLook', 'classic');
     assert.deepEqual(GD.ofScreen(ctx.S, 0), { forecastAxisNumbers: 'axis', gridLines: true, gridValues: 'auto',
-      dayNightShading: true }, 'Classic\'s High and low On axis, setup\'s Auto in place of Both');
+      dayNightShading: true }, 'Classic\'s High and low On axis, setup\'s Auto in place of Left');
     assert.equal(gridSideOn(ctx, 0), 'right', 'Auto beside On axis: Right');
     dom.pick('forecastLook', 'clean');
     assert.equal(gridSideOn(ctx, 0), 'right', 'Right beside On graph');

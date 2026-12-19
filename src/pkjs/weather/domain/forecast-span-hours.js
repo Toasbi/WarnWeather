@@ -162,10 +162,7 @@
         var axis = forecastAxis.numbers(settings) === forecastAxis.AXIS;
         var auto = forecastAxis.gridChoice(settings) === forecastAxis.GRID_AUTO;
         if (!axis && !auto) { return settings; }
-        var out = {};
-        for (var k in settings) {
-            if (Object.prototype.hasOwnProperty.call(settings, k)) { out[k] = settings[k]; }
-        }
+        var out = Object.assign({}, settings);
         if (axis) { out[forecastAxis.KEYS.numbers] = forecastAxis.GRAPH; }
         if (auto) { out[forecastAxis.KEYS.gridValues] = 'both'; }
         return out;

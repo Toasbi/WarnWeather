@@ -264,7 +264,8 @@ var graphSection = {
         // values on the left would stand by the axis strip's high and low), and the hint says why;
         // picking On axis stores Right in place of Left, Both or Auto (screens-page.js graphPicked).
         // The control shows the side the graph draws (forecast-hints.js gridValuesShown): for 'auto'
-        // the side it resolves to beside the screen's High and low, beside On axis Right for a Left
+        // Both on a 3- or 5-day graph, else the side it resolves to beside the screen's High and
+        // low, beside On axis Right for a Left
         // or Both stored before, which stays stored (dormantValues), as 'auto' does until a tap on a
         // side stores it.
         type: 'segmented',
