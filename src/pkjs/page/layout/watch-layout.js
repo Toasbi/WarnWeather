@@ -354,11 +354,10 @@
     });
     // Daily summary right over the forecast graph it joins shares its columns, the narrower of the
     // two; a days graph's band ends with its last day, in the middle of its columns.
-    var over = VC.dailyJoin(s) === VC.DAILY_JOIN_OVER;
-    var forecast = forecastBand(s);
+    var joined = VC.dailyJoin(s) === VC.DAILY_JOIN_OVER, forecast = forecastBand(s);
     out.forEach(function (g, i) {
       if (g.band !== forecast) { return; }
-      var d = over && i > 0 && out[i - 1].h ? out[i - 1] : null, x = d ? Math.max(d.x, g.x) : g.x;
+      var d = joined && i > 0 && out[i - 1].h ? out[i - 1] : null, x = d ? Math.max(d.x, g.x) : g.x;
       if (s.graphDays) {
         var w = s.graphDays * DG.dayW(DG.pitch(s.graphDays, D - 2 * x));
         if (w < D - 2 * x) { x = cdiv(D - w, 2); }
