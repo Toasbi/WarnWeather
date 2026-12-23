@@ -1310,8 +1310,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // graph has to roll to the middle, the frame asked for).
     // into: the screen Change layout replaces while Add a screen's cards show for it, -1 while they
     // add one. from: what the last tap landed on, where the focus goes back to once the dialog it
-    // opened closes (backInEditor).
-    var ED = { overlay: null, from: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null,
+    // opened closes (backInEditor). head: the header as drawn (renderHeader).
+    var ED = { overlay: null, from: null, mode: 'edit', i: 0, head: '', sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null,
         pick: null, graph: null, drawn: false, drawing: null, frame: null, items: null, roll: { timer: null, settle: null }, into: -1 };
 
     /**
@@ -2637,7 +2637,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * The overlay's header, a dialog's (kit.header): ‹ back to the page (the edits stay: the
      * page's Save and Revert decide), the kicker over the title, and Done. The title is the
-     * screen's place (screens.js nameOf), or "Add a screen" (no Done).
+     * screen's place (screens.js nameOf), or "Add a screen" (no Done). One that reads the same is not
+     * drawn again: the focus stays on its ‹, and a screen reader says it once.
      * @returns {void}
      */
     function renderHeader() {
@@ -2645,11 +2646,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // Change layout: Add a screen's cards for screen ED.i, ‹ back to its editor.
         var into = add && ED.into >= 0, what = into ? CHANGE_LAYOUT : 'Add a screen';
         var name = kind ? PRESETS.cardName(kind, ED.pick.cal) : add ? what : M.nameOf(ED.i);
-        ED.overlay.querySelector('[data-se-head]').innerHTML = kit.header({
+        var html = kit.header({
             titleId: 'seTitle', title: name, kicker: kind ? what : into ? M.nameOf(ED.i) : 'Screens',
             way: { glyph: '&#8249;', label: 'Back', at: { 'data-se': kind ? 'addback' : into ? 'relayoutback' : 'close' } },
             done: add ? null : { 'data-se': 'close' }
         });
+        if (html === ED.head) { return; }
+        ED.head = html;
+        ED.overlay.querySelector('[data-se-head]').innerHTML = html;
     }
 
     /**
@@ -3196,6 +3200,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ED.sizeRow = -1;
         ED.sizeKey = '';
         ED.toast.v = null;
+        ED.head = '';
         ED.pick = null;
         ED.graph = null;
         ED.drawn = false;
@@ -3218,8 +3223,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         overlay.addEventListener('pointerup', onPointerUp);
         overlay.addEventListener('pointercancel', onPointerUp);
         document.addEventListener('keydown', onKeydown);
-        renderEditor();
+        // The header first, which takes the focus; the rest once the window shows, so that the browser
+        // lays it out once.
+        renderHeader();
         focus.open(overlay, 'seTitle', editorBack);
+        renderEditor();
     }
 
     // ── Setup's Rain radar picker ───────────────────────────────────────────

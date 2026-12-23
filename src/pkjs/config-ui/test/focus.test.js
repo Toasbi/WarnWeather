@@ -141,7 +141,10 @@ test('a window: a named modal dialog, closed by Escape, the focus back on the co
   const host = el('div', {}, [opener()]), win = dialog([el('button')]);
   const doc = page(t, [host, win]);
   host.children[0].focus();
-  const away = () => { host.fill([opener()]); };
+  const away = () => {
+    assert.equal(win.open, true, 'taken away before it closes, so the browser lays the page out once');
+    host.fill([opener()]);
+  };
   focus.open(win, 'ttl', () => focus.close(win, away));
   assert.equal(win.open, true, 'showModal(): the page under it is inert');
   assert.deepEqual(['role', 'aria-modal', 'aria-labelledby'].map(win.getAttribute), ['dialog', 'true', 'ttl']);

@@ -128,8 +128,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * Open a page module's window, an element made as a <dialog class="ui-win"> (shell.html) that is
-   * on the page and drawn already: the focus goes to its first control. Escape, and a close the
-   * phone asks a <dialog> for, run `close`, which closes one layer of it, as the phone's Back does
+   * on the page with its first control drawn, which takes the focus. Escape, and a close the phone
+   * asks a <dialog> for, run `close`, which closes one layer of it, as the phone's Back does
    * (back-steps.js: the caller's own part).
    * @param {Object} el The window.
    * @param {string} titleId The id of its title, which names it.
@@ -198,8 +198,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         windows.splice(i, 1);
       }
     }
-    if (el.open && el.close) { el.close(); }
+    // Taken away before its <dialog> closes: the other way round the browser lays the whole page out twice.
     takeAway();
+    if (el.open && el.close) { el.close(); }
     back(opener);
   }
 

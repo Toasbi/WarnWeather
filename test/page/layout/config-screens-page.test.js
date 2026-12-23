@@ -479,6 +479,28 @@ function dialogToggle(page, key) {
   return [Boolean(m[4]), Boolean(m[1]), m[2] || ''];
 }
 
+test('the editor\'s window opens with its header alone, which takes the focus; its body comes after, its header stays', () => {
+  const page = bootGeneratedPage(THREE, 'emery', { dialog: true });
+  const doc = page.window.document, make = doc.createElement, heads = [], shown = [];
+  doc.createElement = (tag) => {
+    const node = make(tag);
+    if (tag !== 'dialog') { return node; }
+    let html = '';
+    Object.defineProperty(node.querySelector('[data-se-head]'), 'innerHTML', { get: () => html, set: (v) => { html = v; heads.push(v); } });
+    const show = node.showModal;
+    node.showModal = () => { shown.push([heads.length, node.querySelector('[data-se-body]').innerHTML]); show(); };
+    return node;
+  };
+  page.tapAction('openScreen', 0);
+  assert.deepEqual(shown, [[1, '']], 'the browser lays the body out once');
+  page.tapEditor({ se: 'add', k: 'cal' });
+  assert.ok(editorRows(editorOf(page).body).some((r) => /^Calendar/.test(r)), 'premise: the editor was drawn again');
+  assert.equal(heads.length, 1, 'a header that reads the same is not: its button keeps the focus');
+  page.tapEditor({ se: 'close' });
+  page.tapAction('openScreen', 0);
+  assert.deepEqual([shown.length, heads.length], [2, 2], 'opened again, it is drawn again');
+});
+
 test('the editor on a Pebble Time 2: Daily summary\'s chip takes the days of the screen\'s 3-day or 5-day graph', () => {
   // The owner, 12 Dec: "when adding a daily summary to a screen, it should match the existing graph
   // lengths.. so if its 5 days, then the summary should be 5 days too and for 3 days the same".
