@@ -164,7 +164,7 @@ test('renderNewsListHtml has no message form: it links to the store listing and 
 
 test('renderNewsListHtml titles the popup "News", not "News & Feedback"', () => {
   const html = news.renderNewsListHtml([], false);
-  assert.match(html, /<h2>News<\/h2>/);
+  assert.match(html, /<h2 id="newsTitle">News<\/h2>/);
   assert.doesNotMatch(html, /News &amp; Feedback/);
 });
 
@@ -195,7 +195,7 @@ test('renderNewsListHtml wraps items in a scroll container between the pinned he
   // header pins to the top and the composer pins to the bottom (flex column),
   // leaving only the news items to scroll.
   assert.match(html, /<div class="news-scroll">/);
-  assert.ok(html.startsWith(require('../../../src/pkjs/config-ui/lib/ui.js').popupHeader('News', { 'data-news-close': '1' })),
+  assert.ok(html.startsWith(require('../../../src/pkjs/config-ui/lib/ui.js').popupHeader('News', 'newsTitle', { 'data-news-close': '1' })),
     'the popup header Support has too');
   const hdr = html.indexOf('ui-pop-hdr');
   const scroll = html.indexOf('news-scroll');

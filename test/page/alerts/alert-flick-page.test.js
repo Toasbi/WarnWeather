@@ -230,8 +230,8 @@ test('Icon is greyed out while the card draws no icon, the row shows the Keep th
   const p = alertsTab({ countdownCalendar: '!!!!!!!!!!!!i', [look]: 'text' });
   const html = openDialog(p, 'calendar');
   assert.ok(html.includes('To shrink it to its icon, set Look to Icon + text.'), 'in the dialog');
-  assert.ok(html.includes('<button class="on" data-k="countdownCalendarFlick" data-v="keep">'), 'Keep shown');
-  assert.ok(html.includes('<button class="" data-k="countdownCalendarFlick" data-v="icon" disabled>'), 'Icon greyed out');
+  assert.ok(html.includes('<button aria-pressed="true" class="on" data-k="countdownCalendarFlick" data-v="keep">'), 'Keep shown');
+  assert.ok(html.includes('<button aria-pressed="false" class="" data-k="countdownCalendarFlick" data-v="icon" disabled>'), 'Icon greyed out');
 });
 
 test('Double flick to dismiss: a switch on the About alerts card, before its reset, on the Pebble Time 2 alone', () => {

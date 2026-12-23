@@ -245,11 +245,11 @@ test('the line dialog renders the row, the picked value lit and its hint, throug
   const alertHint = 'Draws gusts only in the hours when they reach your warn level (65 kph)';
   const all = body({ secondaryLine: 'precip_prob', thirdLine: 'gust' }, BASALT);
   assert.equal(count(all, '>Visible values<'), 1, 'one row, under the gust line');
-  assert.match(all, /<button class="on" data-k="gustLineShow" data-v="all">All<\/button>/);
+  assert.match(all, /<button aria-pressed="true" class="on" data-k="gustLineShow" data-v="all">All<\/button>/);
   assert.equal(count(all, allHint), 1, 'All\'s hint');
   assert.equal(count(all, alertHint), 0);
   const alert = body({ secondaryLine: 'precip_prob', thirdLine: 'gust', gustLineShow: 'alert' }, BASALT);
-  assert.match(alert, /<button class="on" data-k="gustLineShow" data-v="alert">Alert<\/button>/);
+  assert.match(alert, /<button aria-pressed="true" class="on" data-k="gustLineShow" data-v="alert">Alert<\/button>/);
   assert.equal(count(alert, alertHint), 1, 'Alert\'s hint');
   assert.equal(count(alert, allHint), 0);
   assert.ok(alert.indexOf('The graph bottom is 65 kph and full height is 90 kph.') !== -1,

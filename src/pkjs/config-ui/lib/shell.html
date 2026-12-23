@@ -827,6 +827,10 @@
      it (.ui-pop-card), its header with the × that closes it (popupHeader); the popup's own body
      scrolls in the card */
   .ui-pop { position: fixed; top: 0; left: 0; right: 0; bottom: 0; z-index: 60; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; }
+  /* a page module's window over the page (lib/focus.js open: the popups, the screen editor, the
+     city search): a <dialog> without the browser's own box, laid out by its own rules */
+  dialog.ui-win { width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; padding: 0; border: none; color: var(--fg); overflow: hidden; }
+  dialog.ui-win::backdrop { background: transparent; }
   .ui-pop-card { background: var(--card); color: var(--fg); border: 1px solid var(--card-line); border-radius: 14px; width: calc(100% - 32px); max-width: 420px; max-height: 80vh; display: flex; flex-direction: column; overflow: hidden; }
   .ui-pop-hdr { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 0; }
   .ui-pop-hdr h2 { font-size: 17px; margin: 12px 0 4px; }
@@ -908,7 +912,9 @@
     scroll-snap-align: center; cursor: pointer; }
   .date-opt.on { color: var(--fg); font-weight: 800; }
   .scroll.locked { overflow: hidden; }
-  .sw-wrap { display: flex; align-items: center; gap: 9px; cursor: pointer; background: var(--ctl); border: 1px solid var(--ctl-line); border-radius: 9px; padding: 5px 11px 5px 6px; }
+  .sw-wrap { display: flex; align-items: center; gap: 9px; margin: 0; -webkit-appearance: none; appearance: none; cursor: pointer; background: var(--ctl); border: 1px solid var(--ctl-line); border-radius: 9px; padding: 5px 11px 5px 6px; }
+  /* open, over its palette: as wide as the row, which a button is not by itself */
+  .row.stack button.sw-wrap { width: 100%; }
   .sw-wrap b { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--chip-line); }
   .sw-wrap span { font: 600 12px ui-monospace, monospace; color: var(--muted); letter-spacing: .02em; }
   /* .sw-ro — the same chrome as a READOUT, not a trigger: it prints a colour and opens

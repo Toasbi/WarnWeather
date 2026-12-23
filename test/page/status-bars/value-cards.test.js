@@ -278,9 +278,9 @@ function screenFor(more) {
 
 test('a value\'s screen: Select by, the read with Refresh, a row for each place, Format, Decimals, its line', () => {
   const html = cards.screenHtml(screenFor());
-  const order = ['<div class="lbl">Select by</div>', '<div class="seg">',
-    '<button type="button" class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/list">List position',
-    '<button type="button" class="" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item',
+  const order = ['<div class="lbl">Select by</div>', '<div class="seg" role="group" aria-label="Select by">',
+    '<button aria-pressed="true" type="button" class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/list">List position',
+    '<button aria-pressed="false" type="button" class="" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item',
     '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>',
     '<button type="button" class="txt-link" data-action="pvRead" data-action-arg="statusTopMid/1">Refresh',
     'role="radiogroup" aria-label="Item to show"',
@@ -526,7 +526,7 @@ test('Add values\' rows: Select by, an item\'s name, its read, a place\'s head o
       format: { hint: '', chips: [{ label: '$415', on: true, pick: '' }, { label: '415', on: false, pick: 'bare' }] } }),
     tickRow({ name: 'Name', shown: '', note: 'A slot shows four values at most.', off: true, pick: 'v0.1.p1' })] });
   inOrder(html, [
-    '<button type="button" class="on" data-action="pb" data-action-arg="statusTopMid/list">List position</button>',
+    '<button aria-pressed="true" type="button" class="on" data-action="pb" data-action-arg="statusTopMid/list">List position</button>',
     'data-action="pb" data-action-arg="statusTopMid/item" disabled>Exact item</button>',
     '<div class="vgroup">Room lights</div>',
     '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>'

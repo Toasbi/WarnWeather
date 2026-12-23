@@ -22,6 +22,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // arrow, the folding cards' chevron, the dialogs' header and their Delete are drawn with the
   // builders the page modules draw theirs with.
   var ui = (typeof require !== 'undefined') ? require('./ui.js') : PConf.ui;
+  // The focused control, kept through a render (focus.js).
+  var focus = (typeof require !== 'undefined') ? require('./focus.js') : PConf.focus;
   // The date control (value helpers + renderers + wheel wiring) lives in
   // lib/date-picker.js; the aliases keep this file's call sites and export
   // surface unchanged.
@@ -550,6 +552,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return out;
   })();
 
+  /**
+   * The attributes that name a row's buttons after it: the row's label is a plain <div>, with its
+   * '?' in it, so its text is said here, as a text field's is (renderText).
+   * @param {Object} item Schema item.
+   * @param {string} [role] The role a named box of buttons takes ('group').
+   * @returns {string} ' role="…" aria-label="…"', '' for a row without a label.
+   */
+  function namedAs(item, role) {
+    return item.label ? (role ? ' role="' + role + '"' : '') + ' aria-label="' + esc(item.label) + '"' : '';
+  }
+
   // ---- control renderers: each takes (item, value[, openColor]) -> HTML string.
   // options are [label, value] pairs; read o[0]=label, o[1]=value.
   // `off` (optional) lists option VALUES to render inert. Disabling rather than
@@ -562,8 +575,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       o = item.options[i];
       var inner = isRadio ? '<span>' + esc(o[0]) + '</span><span class="dot"></span>' : esc(o[0]);
       var isOff = Boolean(off) && off.indexOf(o[1]) !== -1;
-      h += '<button class="' + (v === o[1] ? 'on' : '') + '" data-k="' + item.messageKey
-        + '" data-v="' + esc(o[1]) + '"' + (isOff ? ' disabled' : '') + '>' + inner + '</button>';
+      h += '<button aria-pressed="' + (v === o[1] ? 'true' : 'false') + '" class="' + (v === o[1] ? 'on' : '')
+        + '" data-k="' + item.messageKey + '" data-v="' + esc(o[1]) + '"' + (isOff ? ' disabled' : '') + '>' + inner + '</button>';
     }
     return h;
   }
@@ -591,7 +604,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @param {*} v Current value (truthy renders the switch on).
    * @param {string} [ariaLabel] Accessible name for a switch rendered away from
    *   its text label (a subheader-hosted toggle); omitted for row toggles, whose
-   *   row label names them.
+   *   row label does (namedAs).
    * @param {boolean} [disabled] Render the switch inert (a subheader-hosted toggle
    *   whose item.disabledWhen holds — a row toggle mutes through its row's .dis
    *   instead). The `disabled` attribute is what controlClick checks, so a switch
@@ -600,15 +613,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    */
   function renderToggle(item, v, ariaLabel, disabled) {
     return '<button class="sw' + (v ? ' on' : '') + '" data-k="' + esc(item.messageKey)
-      + '" data-toggle="1"' + (ariaLabel ? ' aria-label="' + esc(ariaLabel) + '"' : '')
+      + '" data-toggle="1" role="switch" aria-checked="' + (v ? 'true' : 'false') + '"'
+      + (ariaLabel ? ' aria-label="' + esc(ariaLabel) + '"' : namedAs(item))
       + (disabled ? ' disabled' : '') + '><i></i></button>';
   }
   // item.full: the setup's picker — one equal segment per option across the row's width, a
   // long label wrapping inside its own segment (renderRow gives it its own row shape).
   function renderSegmented(item, v, off) {
-    return '<div class="seg' + (item.full ? ' full' : '') + '">' + optionButtons(item, v, false, off) + '</div>';
+    return '<div class="seg' + (item.full ? ' full' : '') + '"' + namedAs(item, 'group') + '>' + optionButtons(item, v, false, off) + '</div>';
   }
-  function renderRadio(item, v, off) { return '<div class="radio">' + optionButtons(item, v, true, off) + '</div>'; }
+  function renderRadio(item, v, off) { return '<div class="radio"' + namedAs(item, 'group') + '>' + optionButtons(item, v, true, off) + '</div>'; }
   /**
    * A radio drawn as the setup's picker in pictures (item.pictureFrom): each option a card,
    * its picture over its name, the picked one ringed in the accent with its name on the
@@ -1737,7 +1751,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // a real color). A value the palette cannot represent — '' — is just an empty chip.
     var disp = String(v).toUpperCase();
     var chip = '<b style="background:' + esc(v) + '"></b>';
-    var h = '<div class="sw-wrap" data-color="' + item.messageKey + '">' + chip + '<span>' + esc(disp) + '</span></div>';
+    var h = '<button type="button" aria-label="' + esc((item.label ? item.label + ' ' : '') + disp)
+      + '" aria-expanded="' + (openColor === item.messageKey ? 'true' : 'false')
+      + '" class="sw-wrap" data-color="' + item.messageKey + '">' + chip + '<span>' + esc(disp) + '</span></button>';
     if (openColor === item.messageKey) {
       var excluded = {};
       if (item.excludeColors) { for (var e = 0; e < item.excludeColors.length; e++) { excluded[item.excludeColors[e].toUpperCase()] = true; } }
@@ -1745,7 +1761,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       for (var i = 0; i < PALETTE.length; i++) {
         var hex = PALETTE[i];
         if (excluded[hex.toUpperCase()]) { continue; }
-        h += '<button class="' + (disp === hex.toUpperCase() ? 'on' : '') + '" style="background:' + hex + '" data-k="' + item.messageKey + '" data-color-pick="' + hex + '"></button>';
+        var isOn = disp === hex.toUpperCase();
+        h += '<button aria-label="' + hex + '" aria-pressed="' + (isOn ? 'true' : 'false') + '" class="' + (isOn ? 'on' : '')
+          + '" style="background:' + hex + '" data-k="' + item.messageKey + '" data-color-pick="' + hex + '"></button>';
       }
       h += '</div>';
     }
@@ -3721,9 +3739,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         editParent: editStack.length > 1 ? editStack[editStack.length - 2].id : null,
         renaming: renaming
       };
+      var modalEl = document.getElementById('modal');
+      // Every node below is drawn anew: the focus goes to the control drawn in the place of the
+      // one that has it, once they are.
+      var held = focus.mark(focus.focused(),
+        [document.getElementById('tabs'), document.getElementById('scroll'), modalEl]);
       document.getElementById('tabs').innerHTML = renderTabBar(SCHEMA, activeTab, cx);
       document.getElementById('scroll').innerHTML = renderBody(SCHEMA, activeTab, cx);
-      var modalEl = document.getElementById('modal');
       var prevList = modalEl.querySelector ? modalEl.querySelector('.ssel-list') : null;
       var keepTop = prevList ? prevList.scrollTop : 0;
       var editShown = sheetIs('edit');
@@ -3766,6 +3788,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           if (over > 0) { list.scrollTop += over + 8; }
         }
       }
+      // Before the dialog opens or closes, which hands the focus on itself.
+      focus.back(held);
       syncDialog();
       document.getElementById('scroll').className = 'scroll' + (sheet ? ' locked' : '');
       applyTheme();
@@ -4069,15 +4093,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
      * Put focus back on the element a tap re-rendered (render() replaced the node): the
      * first match of the selectors, in order, in the open dialog, else in the tab body.
      * @param {string|Array<string>} selectors What to find again, most wanted first.
+     * @param {boolean} [still] Nothing scrolls to it.
      * @returns {void}
      */
-    function refocus(selectors) {
+    function refocus(selectors, still) {
       var list = [].concat(selectors), i, j, el;
       var hosts = [sheetIs('edit') ? document.getElementById('modal') : null, document.getElementById('scroll')];
       for (i = 0; i < hosts.length; i++) {
         for (j = 0; hosts[i] && hosts[i].querySelector && j < list.length; j++) {
           el = hosts[i].querySelector(list[j]);
-          if (el && el.focus) { el.focus(); return; }
+          if (el && el.focus) {
+            if (still) { focus.quiet(el); } else { el.focus(); }
+            return;
+          }
         }
       }
     }
@@ -4123,8 +4151,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         render(); return true;
       }
       if ((t = e.target.closest('[data-color-pick]'))) {
-        setValue(t.getAttribute('data-k'), t.getAttribute('data-color-pick'));
-        expanded = null; render(); return true;
+        var pk = t.getAttribute('data-k');
+        setValue(pk, t.getAttribute('data-color-pick'));
+        expanded = null; render();
+        // The palette closed with the pick: back to the color it was opened from.
+        refocus('[data-color="' + pk + '"]', true);
+        return true;
       }
       if ((t = e.target.closest('[data-color]'))) {
         var ck = t.getAttribute('data-color');

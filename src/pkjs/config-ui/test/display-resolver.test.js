@@ -63,7 +63,7 @@ function cxFor(S, extra) {
  * @returns {string} The substring to search for.
  */
 function swatch(key, hex, on) {
-  return '<button class="' + (on ? 'on' : '') + '" style="background:' + hex
+  return '<button aria-label="' + hex + '" aria-pressed="' + Boolean(on) + '" class="' + (on ? 'on' : '') + '" style="background:' + hex
     + '" data-k="' + key + '" data-color-pick="' + hex + '">';
 }
 

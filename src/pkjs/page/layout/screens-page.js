@@ -73,6 +73,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var html = (typeof require !== 'undefined') ? require('../../config-ui/lib/html.js') : PConf.html;
     // The page's history entries, one per layer open: the phone's Back closes the editor's top one.
     var backSteps = (typeof require !== 'undefined') ? require('../../config-ui/lib/back-steps.js') : PConf.backSteps;
+    // Opens the editor as a window that holds the focus, and keeps it through a repaint.
+    var focus = (typeof require !== 'undefined') ? require('../../config-ui/lib/focus.js') : PConf.focus;
     var esc = html.esc;
     // The page's shared parts (config-ui/lib/ui.js): the lists' rows, red arrows, New rows and
     // Undo (with the timer that takes a message away: flash), the editor's header, its rows'
@@ -1307,8 +1309,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // that picks its forecast graph, kept while it is open) and the roll's scroll (the time a tap's
     // graph has to roll to the middle, the frame asked for).
     // into: the screen Change layout replaces while Add a screen's cards show for it, -1 while they
-    // add one.
-    var ED = { overlay: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null,
+    // add one. from: what the last tap landed on, where the focus goes back to once the dialog it
+    // opened closes (backInEditor).
+    var ED = { overlay: null, from: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null,
         pick: null, graph: null, drawn: false, drawing: null, frame: null, items: null, roll: { timer: null, settle: null }, into: -1 };
 
     /**
@@ -1510,7 +1513,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         S[DAILY_ED.wd] = dailyOn(b, 'wd');
         S[DAILY_ED.bold] = dailyOn(b, 'bold');
         S[DAILY_ED.stack] = dailyStackShown(b);
-        UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(ED.i), onClose: renderEditor, overlay: true });
+        UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(ED.i), onClose: backInEditor, overlay: true });
     }
 
     /**
@@ -1726,7 +1729,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!UI.ctx || !UI.ctx.openDialog) { return; }
         var shown = GSP.blockDisplay(S, b);
         Object.keys(GRAPH_ED).forEach(function (key) { S[GRAPH_ED[key]] = shown[key]; });
-        UI.ctx.openDialog(GRAPH_SHEET, { kicker: M.nameOf(ED.i), onClose: renderEditor, overlay: true });
+        UI.ctx.openDialog(GRAPH_SHEET, { kicker: M.nameOf(ED.i), onClose: backInEditor, overlay: true });
     }
 
     /**
@@ -2656,6 +2659,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function renderEditor() {
         if (!ED.overlay || !UI.ctx) { return; }
         var ctx = UI.ctx, body = ED.overlay.querySelector('[data-se-body]');
+        var held = focus.focused(), inside = Boolean(held && held !== ED.overlay && ED.overlay.contains(held));
+        var was = focus.mark(held, [ED.overlay]);
         renderHeader();
         if (ED.mode === 'add') {
             renderAdd(ctx.S, ctx.ENV, ctx.USERDATA);
@@ -2669,7 +2674,27 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var t = ED.overlay.querySelector('[data-se-toast]');
         t.textContent = ED.toast.v || '';
         t.className = ED.toast.v ? 'toast show' : 'toast';
+        if (inside) { focusAgain(was); }
         backSteps.sync();
+    }
+
+    /**
+     * Focus the editor's control drawn in the place of the one that had the focus, or its header's
+     * way back where there is none any more (a row taken out, a step to other cards).
+     * @param {?Object} was The control, noted before the repaint (focus.js mark).
+     * @returns {void}
+     */
+    function focusAgain(was) {
+        if (!focus.back(was)) { focus.quiet(ED.overlay.querySelector('.dlg-x')); }
+    }
+
+    /**
+     * Repaint the editor once a dialog over it closed, with the focus back on what opened it.
+     * @returns {void}
+     */
+    function backInEditor() {
+        renderEditor();
+        if (ED.overlay) { focusAgain(ED.from); }
     }
 
     /**
@@ -2703,6 +2728,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function closeEditor() {
         if (!ED.overlay) { return; }
+        var back = focus.close(ED.overlay);
         if (ED.overlay.parentNode) { ED.overlay.parentNode.removeChild(ED.overlay); }
         document.body.classList.remove('se-open');
         // Add a screen closed without adding one changed nothing: the page stays as drawn.
@@ -2713,6 +2739,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         document.removeEventListener('keydown', onKeydown);
         if (UI.ctx && changed) { UI.ctx.render(); }
         backSteps.sync();
+        back();
     }
 
     /**
@@ -2753,7 +2780,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The editor's keys (not under a dialog): Escape closes its top layer (editorBack); ArrowUp /
+     * The editor's keys (not under a dialog; Escape is focus.js open's): ArrowUp /
      * ArrowDown on a focused ≡ move its row a place (editorMove), the ≡ keeping the focus.
      * @param {KeyboardEvent} e The key.
      * @returns {void}
@@ -2762,7 +2789,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!UI.ctx) { return; }
         var modal = document.getElementById('modal');
         if (modal && modal.open) { return; }
-        if (e.key === 'Escape') { editorBack(); return; }
         // ArrowLeft / ArrowRight on a graph in Add a screen's roll pick the one beside it, rolled
         // to the middle, the focus going along.
         var r = e.target && e.target.closest ? e.target.closest('[data-sa-g]') : null;
@@ -2836,7 +2862,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var made = makeBar(S, env);
         if (!made) { return; }
         commit(M.add(list, M.KIND_OF_BAR[made]));
-        openBar(made, true, M.nameOf(ED.i), renderEditor);
+        openBar(made, true, M.nameOf(ED.i), backInEditor);
     }
 
     /**
@@ -2948,6 +2974,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var ctx = UI.ctx, S = ctx.S, env = ctx.ENV;
         var act = t.getAttribute('data-se'), j = Number(t.getAttribute('data-j'));
         var list = M.screensOf(S, env)[ED.i] || [];
+        // Where the focus goes once a dialog this tap opens closes (backInEditor).
+        ED.from = focus.mark(t, [ED.overlay]);
         if (act === 'close') { closeEditor(); return; }
         // Add a screen's card: Blank goes in at once; another shows its screen big, on its card's
         // calendar (Rain radar's from none, Health's from its card's), with the graph picked last
@@ -2990,7 +3018,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (act === 'editgraph') {
             if (!list[j] || list[j].k !== 'fc') { return; }
             if (env && env.graphStyles) { openGraphSheet(S, list[j]); return; }
-            GSP.openGraph(S, 0, false, { kicker: M.nameOf(ED.i), onClose: renderEditor, length: lengthNow(S, list[j]) });
+            GSP.openGraph(S, 0, false, { kicker: M.nameOf(ED.i), onClose: backInEditor, length: lengthNow(S, list[j]) });
             return;
         }
         // Daily summary's Edit: its editor over the editor, which repaints as it closes.
@@ -3001,7 +3029,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // A status bar's Edit: the bar's dialog over the editor, which repaints as it closes.
         if (act === 'editbar') {
             var bar = M.barOfBlock(list[j]);
-            if (bar) { openBar(bar, false, M.nameOf(ED.i), renderEditor); }
+            if (bar) { openBar(bar, false, M.nameOf(ED.i), backInEditor); }
             return;
         }
         // A row's Rows or Size, or the forecast graph's Forecast length: its picker opens over the
@@ -3013,7 +3041,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             ED.sizeRow = j;
             ED.sizeKey = size.key;
             S[SCREEN_SIZE] = act === 'len' ? lengthNow(S, list[j]) : list[j][size.key];
-            ctx.openSheet(SCREEN_SIZE, function () { renderEditor(); });
+            ctx.openSheet(SCREEN_SIZE, backInEditor);
             return;
         }
         if (act === 'delscreen') {
@@ -3021,6 +3049,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             closeEditor();
             deleteWithUndo(S, i, env);
             ctx.render();
+            // The screen's row went with it: on to the Undo.
+            focus.quiet(document.querySelector('#scroll .ui-undo'));
         }
     }
 
@@ -3168,11 +3198,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         clearTimeout(ED.roll.timer);
         clearTimeout(ED.roll.settle);
         ED.roll.timer = ED.roll.settle = null;
-        var overlay = document.createElement('div');
+        var overlay = document.createElement('dialog');
         overlay.id = 'screenEditor';
-        overlay.setAttribute('role', 'dialog');
-        overlay.setAttribute('aria-modal', 'true');
-        overlay.setAttribute('aria-labelledby', 'seTitle');
+        overlay.className = 'ui-win';
         overlay.innerHTML = '<div data-se-head></div><div class="se-body" data-se-body></div>'
             + '<div class="toast" role="status" data-se-toast></div>';
         document.body.appendChild(overlay);
@@ -3185,6 +3213,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         overlay.addEventListener('pointercancel', onPointerUp);
         document.addEventListener('keydown', onKeydown);
         renderEditor();
+        focus.open(overlay, 'seTitle', editorBack);
     }
 
     // ── Setup's Rain radar picker ───────────────────────────────────────────

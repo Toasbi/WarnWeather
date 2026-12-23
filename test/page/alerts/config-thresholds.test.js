@@ -758,14 +758,14 @@ test('the warn look row: label, the selected look\'s hint, and the B&W wording',
   // Rendered: the colour watch opens on Fill with its hint; a B&W watch on Outline.
   const colour = bootGeneratedPage({ provider: 'dwd' });
   openAlertSheet(colour, 'Uv');
-  assert.ok(colour.modal.innerHTML.indexOf('<button class="on" data-k="threshUvWarnLook" data-v="fill">') !== -1,
+  assert.ok(colour.modal.innerHTML.indexOf('<button aria-pressed="true" class="on" data-k="threshUvWarnLook" data-v="fill">') !== -1,
     'colour watch: Fill selected by default');
   assert.ok(colour.modal.innerHTML.indexOf('data-hint-for="threshUvWarnLook">' + wind.hintByValue.fill + '<') !== -1,
     'with the Fill hint');
   assert.ok(colour.modal.innerHTML.indexOf('>Warn color<') !== -1, 'and the Warn color picker');
   const bw = bootGeneratedPage({ provider: 'dwd' }, 'diorite');
   openAlertSheet(bw, 'Uv');
-  assert.ok(bw.modal.innerHTML.indexOf('<button class="on" data-k="threshUvWarnLook" data-v="outline">') !== -1,
+  assert.ok(bw.modal.innerHTML.indexOf('<button aria-pressed="true" class="on" data-k="threshUvWarnLook" data-v="outline">') !== -1,
     'B&W watch: Outline selected by default');
   assert.ok(bw.modal.innerHTML.indexOf('data-hint-for="threshUvWarnLook">' + wind.hintFrom.args.copy.bw.outline + '<') !== -1,
     'with the text-colour wording');

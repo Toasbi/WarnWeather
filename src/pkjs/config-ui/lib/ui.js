@@ -21,6 +21,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   : (typeof global !== 'undefined') ? (global.PConf = global.PConf || {}) : {};
 (function () {
   var esc = ((typeof require !== 'undefined') ? require('./html.js') : PConf.html).esc;
+  // The windows a page module opened over the page (layer).
+  var focus = (typeof require !== 'undefined') ? require('./focus.js') : PConf.focus;
 
   // The line icons, 24-unit paths stroked in the text colour (.ui-ic).
   var ICONS = {
@@ -274,15 +276,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * A popup's header (the News and Support popups): its title, the × that closes it on the
+   * A popup's header (the News and Support popups): its title, which names the popup by its id, the × that closes it on the
    * right. The popup is a .ui-pop over the page holding a .ui-pop-card; it closes on a tap on
    * the × or on the dimmed page (each popup wires its own close attribute).
    * @param {string} title Plain text.
+   * @param {string} titleId The title's id (focus.js open).
    * @param {Object} closeAt The ×'s attributes (what a tap does).
    * @returns {string} Markup
    */
-  function popupHeader(title, closeAt) {
-    return '<div class="ui-pop-hdr"><h2>' + esc(title) + '</h2><button type="button" class="ui-pop-x"' + attrs(closeAt)
+  function popupHeader(title, titleId, closeAt) {
+    return '<div class="ui-pop-hdr"><h2 id="' + esc(titleId) + '">' + esc(title) + '</h2><button type="button" class="ui-pop-x"' + attrs(closeAt)
       + ' aria-label="Close">&#10005;</button></div>';
   }
 
@@ -358,15 +361,15 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * The part of the page that can be read and reached now: the open dialog (#modal), which
-   * showModal() leaves the only one (everything outside it is inert), else the body. Where the page
-   * puts what must be: a textarea to copy from (engine.js legacyCopy), the live region (announce).
+   * showModal() leaves the only one (everything outside it is inert), else a page module's window
+   * (focus.js open), else the body. Where the page puts what must be: a textarea to copy from (engine.js legacyCopy), the live region (announce).
    * @returns {?Object} The element, null without a document.
    */
   function layer() {
     var dlg;
     if (typeof document === 'undefined' || !document.getElementById) { return null; }
     dlg = document.getElementById('modal');
-    return dlg && dlg.open ? dlg : document.body || null;
+    return dlg && dlg.open ? dlg : focus.top() || document.body || null;
   }
 
   /** How long the live region waits once put in a layer before it speaks (announce), in ms. */
