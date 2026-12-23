@@ -54,3 +54,6 @@ The watch, the file's format and the build stay as they are.
 - The settings page's labels keep outlines of their own (`condition-icons.js`,
   `status-slot-icons.js`). They still show UV without its letters, pollen on a stem, sleep as a
   pillow with a Z, snow as dots, and what is off struck through.
+- The settings page's pictures of the watch draw the drawings without their faded pixels, as before
+  ([ADR 0007](0007-status-icons-draw-faded-pixels.md)), so there a 17-row icon's lines are 1 px wide,
+  without the half pixel the watch draws beside them.
