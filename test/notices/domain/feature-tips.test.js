@@ -66,7 +66,7 @@ test('Show me lands where its tip shows: the card it names shows, on its tab and
   + 'tip is for', () => {
   let checked = 0;
   featureTips.TIPS.filter((tip) => tip.open.section).forEach((tip) => {
-    ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', ''].forEach((platform) => {
+    ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', 'gabbro', ''].forEach((platform) => {
       [true, false, undefined].forEach((plugins) => {
         if (tip.when && !tip.when({ platform, plugins })) { return; }
         assert.ok(sectionOf(schema, tip.open.section, pageCtx(platform, plugins)), tip.id + ' on '
@@ -181,7 +181,7 @@ test('a tip shows only where its feature can be used', () => {
   const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
   const { COUNTDOWNS_WHEN } = require('../../../src/pkjs/page/settings/schema-gates.js');
   const { computeEnv } = require('../../../src/pkjs/config-ui/lib/platform.js');
-  ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', ''].forEach((platform) => {
+  ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', 'gabbro', ''].forEach((platform) => {
     [true, false, undefined].forEach((plugins) => {
       const card = showWhen.evaluate(COUNTDOWNS_WHEN, { env: Object.assign(computeEnv({ platform }), { plugins }) });
       assert.equal(countdowns({ platform, plugins }), card, platform + ', plugins ' + plugins);
@@ -446,7 +446,7 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.equal(tip.html.split(/\.(?: |$)/).filter(Boolean).length, 3, 'three sentences: ' + tip.html);
   // The Icon rows are where the watch draws a pick: the tip shows there alone.
   const { isSlotIconPlatform } = require('../../../src/pkjs/config-ui/lib/platform.js');
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }),
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => assert.equal(tip.when({ platform: p }),
     isSlotIconPlatform(p), p + ': the Icon rows are where the tip shows'));
   assert.equal(tip.when({ platform: 'aplite' }), false);
   assert.equal(isSlotIconPlatform(''), false);
@@ -494,7 +494,7 @@ test('3.7.0\'s tip: presets, in the owner\'s words, named as the Presets card an
   // The tip shows where the card has Discover presets: where the phone hands the page app's presets
   // (app-presets.js offeredOn), every watch the app is built for but aplite, and a watch the page
   // cannot name, which gets those made for one.
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(tip.when({ platform: p }), true, p));
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => assert.equal(tip.when({ platform: p }), true, p));
   assert.equal(tip.when({}), true, 'a watch the page cannot name');
   assert.equal(tip.when({ platform: 'aplite' }), false, 'aplite: no presets to try');
   assert.equal(tip.when(null), false);

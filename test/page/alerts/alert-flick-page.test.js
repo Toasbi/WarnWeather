@@ -316,7 +316,7 @@ test('env.alertFlick holds exactly where wscript defines WW_ALERT_FLICK', () => 
     .exec(wscript);
   assert.ok(guard, 'wscript defines WW_ALERT_FLICK for a list of platforms');
   const flicked = guard[2].match(/'(\w+)'/g).map((name) => name.slice(1, -1));
-  ['aplite', 'basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     assert.equal(platform.computeEnv({ platform: p }).alertFlick, flicked.indexOf(p) !== -1, p);
   });
   assert.equal(platform.computeEnv(null).alertFlick, false, 'an unknown watch has none');

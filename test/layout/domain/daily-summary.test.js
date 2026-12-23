@@ -171,12 +171,14 @@ test('the watch reads back each screen\'s look from the word as the page counts 
   assert.equal(cases, 2 * 3 * 3 * 3 * 3 * 2 * 3 * 3);
 });
 
-test('CLAY_DAILY_SUMMARY rides a known emery\'s Clay bundle only', () => {
+test('CLAY_DAILY_SUMMARY rides a known emery\'s or gabbro\'s Clay bundle only', () => {
   const clayPayload = require('../../../src/pkjs/settings/domain/clay-payload.js');
   const S = Object.assign({}, SCREENS, { viewDaily2: '0', viewDailyDays2: '3' });
   const now = new Date(2026, 11, 6, 12);
-  assert.equal(clayPayload.buildClayPayload(S, { platform: 'emery' }, now).CLAY_DAILY_SUMMARY, (0x8 | 1) << 8);
-  assert.equal(clayPayload.buildClayPayload(SCREENS, { platform: 'emery' }, now).CLAY_DAILY_SUMMARY, 0);
+  ['emery', 'gabbro'].forEach((platform) => {
+    assert.equal(clayPayload.buildClayPayload(S, { platform }, now).CLAY_DAILY_SUMMARY, (0x8 | 1) << 8, platform);
+    assert.equal(clayPayload.buildClayPayload(SCREENS, { platform }, now).CLAY_DAILY_SUMMARY, 0, platform);
+  });
   ['basalt', 'aplite', 'diorite', 'chalk'].forEach((platform) => {
     assert.equal('CLAY_DAILY_SUMMARY' in clayPayload.buildClayPayload(S, { platform: platform }, now), false, platform);
   });

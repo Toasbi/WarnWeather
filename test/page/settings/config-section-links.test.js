@@ -93,7 +93,7 @@ test('a link in the page\'s copy names the card its words name, and the card sho
   }, 'each link, wherever it shows, leads to one card: the Data sources card, the Screens card (to add something '
     + 'to a screen), and the list of graphs');
   let checked = 0;
-  ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', ''].forEach((platform) => {
+  ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', 'gabbro', ''].forEach((platform) => {
     [true, false, undefined].forEach((plugins) => {
       // The page's env, as its gates read it.
       const ctx = { env: Object.assign(computeEnv({ platform }), { plugins }) };

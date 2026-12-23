@@ -625,7 +625,7 @@ test('Discover presets shows each watch the app\'s presets the phone hands it, t
   + 'Time 2, then those made for it; aplite\'s card, with none, has no Discover presets row', (t) => {
   const appPresets = require('../../../src/pkjs/settings/domain/app-presets.js');
   [['emery', 'Pebble Time 2 · ', ['WarnWeather creator\'s daily']], ['basalt', 'Pebble Time · ', []],
-    ['gabbro', '', []]].forEach(([platform, where, first]) => {
+    ['gabbro', 'Pebble Round 2 · ', []], ['chalk', '', []]].forEach(([platform, where, first]) => {
     const h = page(t, { platform: platform, phone: true, userData: { presets: [] } });
     assert.ok(presetsCard(h).html.indexOf('data-edit-sheet="discoverPresets"') !== -1, platform + ': the row');
     openDiscover(h);
@@ -666,7 +666,7 @@ test('Discover presets says one is in My presets only for a copy saved on the wa
   // 24 hours as Add to My presets keeps it on each watch: the app's preset with its id and watch.
   const at = (watch) => appPresets.forWatch(watch).findIndex((p) => p.id === 'hours-24');
   const copy = (watch) => appPresets.forWatch(watch)[at(watch)];
-  assert.deepEqual([copy('basalt'), copy('emery'), copy('gabbro')].map((p) => [p.id, p.watch, p.name]),
+  assert.deepEqual([copy('basalt'), copy('emery'), copy('chalk')].map((p) => [p.id, p.watch, p.name]),
     [['hours-24', 'basalt', '24 hours'], ['hours-24', 'emery', '24 hours'], ['hours-24', '', '24 hours']],
     'premise: the same id on every watch');
   // Its row in Discover presets.
@@ -677,8 +677,8 @@ test('Discover presets says one is in My presets only for a copy saved on the wa
   };
   assert.equal(first('basalt', [copy('basalt')]).row.mine, true, 'the Pebble Time\'s copy, on the Pebble Time');
   assert.equal(first('basalt', [copy('')]).row.mine, false, 'one saved on a watch the page doesn\'t know');
-  assert.equal(first('gabbro', [copy('')]).row.mine, true, 'a watch the page doesn\'t know: one saved on none');
-  assert.equal(first('gabbro', [copy('basalt')]).row.mine, false, 'not one saved on a watch it knows');
+  assert.equal(first('chalk', [copy('')]).row.mine, true, 'a watch the page doesn\'t know: one saved on none');
+  assert.equal(first('chalk', [copy('basalt')]).row.mine, false, 'not one saved on a watch it knows');
   // On the Pebble Time 2, a Pebble Time copy leaves the Pebble Time 2's to add, under a name of its own.
   const { h, row } = first('emery', [copy('basalt')]);
   assert.deepEqual([row.name, row.mine, row.apply], ['24 hours', false, true]);

@@ -177,7 +177,7 @@ test('the Pebble 2s and the Pebble Time 2 round their lines\' corners; Pebble Ti
   assert.ok(guard, 'wscript defines WW_LINE_CURVE on every platform but a list');
   const straight = guard[1].match(/'(\w+)'/g).map((name) => name.slice(1, -1));
   assert.deepEqual(straight.slice().sort(), ['aplite', 'basalt', 'chalk']);
-  ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     assert.equal(platform.computeEnv({ platform: p }).roundedCorners, straight.indexOf(p) === -1, p);
     assert.equal(platform.isRoundedCornerPlatform(p), straight.indexOf(p) === -1, p);
   });

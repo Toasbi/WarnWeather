@@ -133,9 +133,9 @@ test('lockstep: FORECAST_MAX_ENTRIES in forecast_span.h is MAX_FORECAST_HOURS on
   const day = src.match(/#define FORECAST_SPAN_DAY_SENT\s+(\d+)/);
   assert.ok(day, 'forecast_span.h defines FORECAST_SPAN_DAY_SENT');
   assert.equal(Number(day[1]), forecastSpan.DAY_WIDE_HOURS);
-  // The platform fact and the C arm name the same watch.
+  // The platform fact and the C arm name the same watches: those built as emery.
   const fact = fs.readFileSync(path.join(__dirname, '..', '..', '../src/pkjs/config-ui/lib/platform.js'), 'utf8');
-  assert.match(fact, /var FORECAST_SPAN_PLATFORMS = \{ emery: true \};/);
+  assert.match(fact, /var FORECAST_SPAN_PLATFORMS = EMERY_CLASS;/);
 });
 
 test('lockstep: the screen editor\'s Forecast lengths are CHOICES and DAYS_CHOICES, the stored one hidden at the long span', () => {

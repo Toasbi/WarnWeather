@@ -30,7 +30,7 @@ const { NOTHING_PLACED, placeOn } = require('../../helpers/on-demand.js');
 
 const I = catalog.ICONS;
 const K = catalog.KINDS;
-const PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
+const PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro'];
 const env = (p) => platform.computeEnv({ platform: p });
 // The items with one fixed drawing, in the catalog's order: the plan's sixteen (K4).
 const PICKABLE = ['temp', 'highLow', 'humidity', 'dew', 'wind', 'gust', 'pressure', 'rainAmount', 'uv', 'aqi',
@@ -77,7 +77,7 @@ test('pickOf: the id of the icon picked, on a watch that draws it; nothing for D
     uvSlotIcon: 'nope', windSlotIcon: '__proto__', gustSlotIcon: 'constructor', aqiSlotIcon: 7,
     conditionSlotIcon: 'rain' };
   assert.equal(slotIcons.DEFAULT, '');
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     assert.equal(slotIcons.pickOf('temp', S, env(p)), I.COND_RAIN, p + ': a text slot');
     assert.equal(slotIcons.pickOf('steps', S, env(p)), I.HR, p + ': a live slot');
   });
@@ -98,7 +98,7 @@ test('None: the pick of no drawing, id 0, for every item with an Icon row on a w
   assert.equal(slotIcons.NONE, '__none');
   assert.ok(!Object.prototype.hasOwnProperty.call(ICON_FORMS, slotIcons.NONE) && !slotIcons.names().includes(slotIcons.NONE),
     'no icon\'s name');
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => PICKABLE.forEach((code) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => PICKABLE.forEach((code) => {
     assert.equal(slotIcons.pickOf(code, { [code + 'SlotIcon']: slotIcons.NONE }, env(p)), I.NONE, p + ': ' + code);
   }));
   const S = { tempSlotIcon: slotIcons.NONE, stepsSlotIcon: slotIcons.NONE };
@@ -134,7 +134,7 @@ function watchBar(settings, p) {
 test('the bake packs each slot of an item with its pick, at no byte, and every watch but aplite gets it', () => {
   const S = { statusTopLeft: 'temp', statusTopMid: 'steps', statusTopRight: 'humidity', tempSlotIcon: 'rain',
     stepsSlotIcon: 'heartRate' };
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     const slots = watchBar(S, p);
     assert.deepEqual(slots.map((s) => [s.kind, s.icon]), [[catalog.KIND_DRAWN | I.COND_RAIN, I.TEMP],
       [K.LIVE_STEPS, I.HR], [K.TEXT, I.DEWPOINT]], p + ': the temperature\'s in its kind byte, the steps\' in its icon byte, '
@@ -161,7 +161,7 @@ test('the bake packs a slot on None with no drawing, at no byte, with its text a
   const S = { statusTopLeft: 'temp', statusTopMid: 'steps', statusTopRight: 'pressure', tempSlotIcon: NONE,
     stepsSlotIcon: NONE, pressureSlotIcon: NONE };
   const plainS = Object.assign({}, S, { tempSlotIcon: '', stepsSlotIcon: '', pressureSlotIcon: '' });
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     const slots = watchBar(S, p);
     assert.deepEqual(slots.map((s) => [s.kind, s.icon]), [[catalog.KIND_DRAWN, I.TEMP], [K.LIVE_STEPS, I.NONE],
       [catalog.KIND_DRAWN, I.PRESSURE]], p + ': a text slot keeps its own id, a live slot its kind');
@@ -274,7 +274,7 @@ test('an On demand placement keeps its own icon, while a slot that shows its ite
   const UV = { UV_TREND_UINT8: [30], UV_DAY_PEAKS: [80, 60, 0] };
   const S = placeOn(Object.assign({ statusTopLeft: 'empty', statusTopMid: 'uv', statusTopRight: 'empty',
     alertUvDisplay: 'value', uvSlotIcon: 'sun' }, NOTHING_PLACED), 'top', 'right', 'uv');
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     const picked = bake(S, p, UV);
     const plain = bake(Object.assign({}, S, { uvSlotIcon: '' }), p, UV);
     assert.equal(picked.entries.length, 2, p + ': premise, the UV entry with its value');

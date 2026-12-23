@@ -58,7 +58,7 @@ test('buildSteps: Welcome, Forecast, Layout, Screens, Theme, Done; each gated by
   // aplite: one screen, nothing to flick to, AND no theme polarity to choose (WW_THEME_POLARITY
   // compiled out) nor line styles — the wizard skips all three steps.
   assert.deepEqual(W.buildSteps({ radar: false, health: false, themePolarity: false }), ['welcome', 'layout', 'done']);
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     assert.deepEqual(W.buildSteps(platform.computeEnv({ platform: p })),
       ['welcome', 'forecast', 'layout', 'screens', 'theme', 'done'], p);
   });

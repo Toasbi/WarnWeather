@@ -57,8 +57,8 @@ test('the page draws the very drawings the watch is built with', () => {
   }));
 });
 
-test('a platform draws its family\'s drawings: the Pebble Time 2\'s, the Classic\'s masks, else the 144 px watches\'', () => {
-  assert.equal(PixelIcon.family({ platform: 'emery' }), 'emery');
+test('a platform draws its family\'s drawings: the Pebble Time 2\'s and Round 2\'s, the Classic\'s masks, else the 144 px watches\'', () => {
+  ['emery', 'gabbro'].forEach((p) => assert.equal(PixelIcon.family({ platform: p }), 'emery', p));
   assert.equal(PixelIcon.family({ platform: 'aplite' }), 'aplite');
   ['basalt', 'chalk', 'diorite', 'flint'].forEach((p) => assert.equal(PixelIcon.family({ platform: p }), 'basalt', p));
   assert.equal(PixelIcon.family(null), 'basalt', 'no platform known');

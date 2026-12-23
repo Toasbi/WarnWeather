@@ -185,9 +185,9 @@ test('every drawing becomes a resource and a table entry per family and box, key
   assert.deepEqual(media.filter(m => /^PX_/.test(m.name)).map(m => [m.name, m.file, m.type, m.targetPlatforms]), [
     ['PX_RAIN_BASALT_11', 'data/PX_RAIN_BASALT_11.grid', 'raw', ['basalt', 'diorite', 'flint']],
     ['PX_RAIN_BASALT_13', 'data/PX_RAIN_BASALT_13.grid', 'raw', ['basalt', 'diorite', 'flint']],
-    ['PX_RAIN_EMERY_13', 'data/PX_RAIN_EMERY_13.grid', 'raw', ['emery']],
-    ['PX_RAIN_EMERY_15', 'data/PX_RAIN_EMERY_15.grid', 'raw', ['emery']],
-    ['PX_HEAVY_RAIN_EMERY_17', 'data/PX_HEAVY_RAIN_EMERY_17.grid', 'raw', ['emery']],
+    ['PX_RAIN_EMERY_13', 'data/PX_RAIN_EMERY_13.grid', 'raw', ['emery', 'gabbro']],
+    ['PX_RAIN_EMERY_15', 'data/PX_RAIN_EMERY_15.grid', 'raw', ['emery', 'gabbro']],
+    ['PX_HEAVY_RAIN_EMERY_17', 'data/PX_HEAVY_RAIN_EMERY_17.grid', 'raw', ['emery', 'gabbro']],
     ['PX_SUN_BASALT_11', 'data/PX_SUN_BASALT_11.grid', 'raw', ['basalt', 'diorite', 'flint']],
   ], 'one resource per drawing, on its family\'s watches');
 

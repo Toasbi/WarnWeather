@@ -16,7 +16,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 
 const engine = global.PConf.engine;
 // Every watch, and one that didn't say what it is.
-const ENVS = ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint']
+const ENVS = ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', 'gabbro']
   .map((watch) => platform.computeEnv({ platform: watch })).concat([platform.computeEnv(null)]);
 // The modes as an install may have stored them, beside the screens they no longer match.
 const MODES = [{ radarMode: 'graph', healthMode: 'all' }, { radarMode: 'off', healthMode: 'off' },

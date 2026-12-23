@@ -114,7 +114,7 @@ test('Pollen\'s dialog opens on its Icon row, not on a More options with nothing
 
 test('the Icon rows show only on a watch that draws a pick, Day length\'s only for a Day length slot', () => {
   const shown = (key, env, S) => showWhen.isVisible(rowsOf(key)[0].row, Object.assign({ env: env }, S || {}));
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     assert.equal(shown('tempSlotIcon', platform.computeEnv({ platform: p })), true, p);
   });
   assert.equal(shown('tempSlotIcon', platform.computeEnv({ platform: 'aplite' })), false, 'aplite: none');

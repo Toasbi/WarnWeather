@@ -28,7 +28,7 @@ const NOW = new Date('2026-06-26T00:00:00Z');
 const PRESETS = ['fullCal', 'compactCal', 'compactDense', 'noCal', 'weatherOnly'];
 const HEALTH = ['off', 'slot', 'status', 'all'];
 const RADAR = ['off', 'countdown', 'status', 'graph'];
-const COLOUR_WATCHES = ['basalt', 'diorite', 'emery', 'flint'];
+const COLOUR_WATCHES = ['basalt', 'diorite', 'emery', 'flint', 'gabbro'];
 
 /**
  * A seeded install's settings with some keys set.
@@ -66,7 +66,7 @@ test('every preset × health × radar × swap: the same Clay message and the sam
       assert.equal(r.send, false, label + ': nothing to send');
       n++;
     })))));
-  assert.equal(n, 640);
+  assert.equal(n, COLOUR_WATCHES.length * 160);
 });
 
 test('the moved preset reads as its screens, and the modes the page works out are the stored ones', () => {

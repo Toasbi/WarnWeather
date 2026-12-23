@@ -15,7 +15,7 @@ const { eachItem } = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 
 // The five watches the app is built for, and one that didn't say what it is (null).
-const WATCHES = ['aplite', 'basalt', 'diorite', 'emery', 'flint', null];
+const WATCHES = ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro', null];
 // Health on no screen ('off', also until the Save after a health item is picked: screens.js
 // deriveModes) and on one.
 const HEALTH_MODES = ['off', 'slot'];

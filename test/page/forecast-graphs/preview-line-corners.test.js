@@ -1,7 +1,7 @@
 // test/page/forecast-graphs/preview-line-corners.test.js — the forecast preview draws each watch's
 // lines as that watch draws them (src/pkjs/page/forecast-graphs/preview-forecast.js linePath): with
-// the rounded corners on Pebble 2, Pebble 2 Duo and Pebble Time 2 (chart-curve.js path, 3 of the
-// watch's px a corner), in straight segments previewing Pebble Time and the Classic (platform.js
+// the rounded corners on Pebble 2, Pebble 2 Duo, Pebble Time 2 and Pebble Round 2 (chart-curve.js
+// path, 3 of the watch's px a corner), in straight segments previewing Pebble Time and the Classic (platform.js
 // roundedCorners, wscript's WW_LINE_CURVE), through the same vertices either way.
 'use strict';
 const test = require('node:test');
@@ -14,7 +14,7 @@ const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js')
 const curve = require('../../../src/pkjs/forecast-graphs/domain/chart-curve.js');
 const { commands, lineVertices, near } = require('../../helpers/line-path.js');
 
-const PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
+const PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro'];
 // The Main metric a filled wind line, the temperature over it.
 const S = { barSource: 'off', secondaryLine: 'wind', secondaryLineStyle: 'line', secondaryLineFill: true,
   thirdLine: 'off', fourthLine: 'off', fifthLine: 'off', windScale: 'mid', dayNightShading: false, theme: 'dark' };
@@ -54,7 +54,7 @@ test('each watch\'s preview turns its lines\' corners as the watch does, through
     assert.deepEqual(drawn.lines.map(lineVertices), other.lines.map(lineVertices), p + ': the wind line\'s vertices');
   });
   assert.deepEqual(PLATFORMS.filter((p) => platform.computeEnv({ platform: p }).roundedCorners),
-    ['diorite', 'emery', 'flint'], 'premise: the Pebble 2s and the Pebble Time 2 round them');
+    ['diorite', 'emery', 'flint', 'gabbro'], 'premise: the Pebble 2s, the Pebble Time 2 and the Pebble Round 2 round them');
 });
 
 test('a picture of the watch takes the watch\'s 3 px a corner, in its own units', () => {

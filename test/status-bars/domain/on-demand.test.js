@@ -220,7 +220,8 @@ test('batteryLevel: 5 % steps on emery, the next 10 % step up everywhere else', 
 
 test('computeEnv: fineBattery on emery only, false for an unknown watch', () => {
   assert.equal(platform.computeEnv({platform: 'emery'}).fineBattery, true);
-  ['aplite', 'basalt', 'diorite', 'flint', 'x'].forEach((p) => {
+  // gabbro: the steps its firmware reports the battery in aren't known, so it keeps the 10 % ones.
+  ['aplite', 'basalt', 'diorite', 'flint', 'gabbro', 'x'].forEach((p) => {
     assert.equal(platform.computeEnv({platform: p}).fineBattery, false, p);
   });
   assert.equal(platform.computeEnv(null).fineBattery, false);

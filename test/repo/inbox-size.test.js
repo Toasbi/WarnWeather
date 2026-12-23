@@ -40,7 +40,7 @@ const radarWire = require('../../src/pkjs/weather/domain/radar/radar-wire');
 /**
  * The forecast hours a platform's heaviest bundle carries (NUM_ENTRIES).
  * @param {string} [platform] Watch platform; emery by default.
- * @returns {number} 68 on emery, 24 everywhere else.
+ * @returns {number} 68 on the emery class (emery and gabbro), 24 everywhere else.
  */
 function forecastEntries(platform) {
   return forecastSpan.maxHours(platformLib.computeEnv({ platform: platform || 'emery' }));
@@ -51,8 +51,9 @@ const RADAR_SLOTS = radarWire.NUM_BARS;
 /**
  * The inbox size a platform's watch actually opens, read from the C source:
  * aplite keeps its own (tiny-heap) value in the PBL_PLATFORM_APLITE arm, emery its
- * own (the forecast span's long bundle) in the PBL_PLATFORM_EMERY arm, every other platform
- * opens the #else arm's. The three arms must stay in that order.
+ * own (the forecast span's long bundle) in the PBL_PLATFORM_EMERY arm, which gabbro opens too
+ * (wscript builds it with the macro), every other platform opens the #else arm's. The three
+ * arms must stay in that order.
  * @param {string} [platform] Watch platform; emery by default.
  * @returns {number} inbox_size in bytes.
  */
@@ -64,7 +65,7 @@ function readInboxSize(platform) {
     + '\\s*#elif defined\\(PBL_PLATFORM_EMERY\\)' + arm + '\\s*#else' + arm + '\\s*#endif'));
   assert.ok(m, 'could not find the aplite / emery / other inbox_size arms in app_message.c');
   const p = platform || 'emery';
-  return parseInt(p === 'aplite' ? m[1] : (p === 'emery' ? m[2] : m[3]), 10);
+  return parseInt(p === 'aplite' ? m[1] : (platformLib.isEmeryClass(p) ? m[2] : m[3]), 10);
 }
 
 /**
@@ -222,8 +223,8 @@ function buildHeaviestBundle(platform, over) {
   });
   payload.AQI_TREND = range.map(function() { return 152; });
   payload.POLLEN_TODAY = '2-3';
-  // The days (emery): a fetch with the days carries their inputs (forecast-model.js addDaysInput).
-  if ((platform || 'emery') === 'emery') { payload.DAYS_INPUT = heaviestDaysInput(); }
+  // The days (the emery class): a fetch with the days carries their inputs (forecast-model.js addDaysInput).
+  if (platformLib.isEmeryClass(platform || 'emery')) { payload.DAYS_INPUT = heaviestDaysInput(); }
   toRenderPayload(payload, Object.assign({
     secondaryLine: 'wind', thirdLine: 'gust', fourthLine: 'uv', fifthLine: 'precip_prob',
     secondaryLineFill: false, barSource: 'rain', windScale: 'high',
@@ -242,8 +243,8 @@ function buildHeaviestBundle(platform, over) {
     statusRadarLeft: 'city', statusRadarMid: 'city', statusRadarRight: 'city',
     statusTopLeft: 'city', statusTopMid: 'city', statusTopRight: 'city',
     statusHealthLeft: 'city', statusHealthMid: 'city', statusHealthRight: 'city'
-  }, alertSettings, (platform || 'emery') === 'emery' ? HEAVIEST_GRAPHS : {},
-  (platform || 'emery') === 'emery' ? HEAVIEST_EXTRA_BARS : {}, over || {}),
+  }, alertSettings, platformLib.isEmeryClass(platform || 'emery') ? HEAVIEST_GRAPHS : {},
+  platformLib.isEmeryClass(platform || 'emery') ? HEAVIEST_EXTRA_BARS : {}, over || {}),
   { platform: platform || 'emery' }, NOW);
 
   // The entry tuple (off aplite: the bake skips it there, like the levels). The
@@ -297,9 +298,9 @@ function buildHeaviestBundleWithNotice(platform) {
 // trends (2 × 31 B), the STATUS_LEVELS_UINT8 threshold tuple aplite compiles out, the alert
 // entries, the radar sky rows and the Radar and Health bars' lines (2 × 51 B), which aplite
 // cannot draw; emery's carries its long span's 68 hours, the graph styles' spare row, bars
-// 4 to 6's lines, the days series and Daily summary (below).
-const WEATHER_BUNDLES = { emery: 1429, basalt: 605, diorite: 605, flint: 605, aplite: 371 };
-const INBOXES = { emery: 1536, basalt: 640, diorite: 640, flint: 640, aplite: 536 };
+// 4 to 6's lines, the days series and Daily summary (below), and gabbro's is the same.
+const WEATHER_BUNDLES = { emery: 1429, gabbro: 1429, basalt: 605, diorite: 605, flint: 605, aplite: 371 };
+const INBOXES = { emery: 1536, gabbro: 1536, basalt: 640, diorite: 640, flint: 640, aplite: 536 };
 // One of bars 4 to 6's lines with a full city in every slot, as the other bars' lines carry
 // it: a 7 B tuple header and three slots' packed bytes (status-lines.js).
 const EXTRA_LINE_BYTES = 51;
@@ -577,12 +578,12 @@ function buildHeaviestClayMessage(watchInfo, over) {
 }
 
 test('Clay settings message (with palette) fits the watch inbox', function() {
-  // Each watch against its own inbox, emery with its graph styles at their heaviest; an
+  // Each watch against its own inbox, emery and gabbro with their graph styles at their heaviest; an
   // unknown platform (the capable shape) against the smallest inbox, aplite's.
-  ['emery', 'basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
+  ['emery', 'gabbro', 'basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
     const inbox = readInboxSize(platform || 'aplite');
     const size = dictSize(buildHeaviestClayMessage(platform ? { platform } : null,
-      platform === 'emery' ? HEAVIEST_STYLES : null));
+      platformLib.isEmeryClass(platform) ? HEAVIEST_STYLES : null));
     assert.ok(size <= inbox, (platform || 'unknown') + ': the Clay message is ' + size
       + ' B but inbox_size is only ' + inbox + ' B — bump inbox_size.');
   });
@@ -682,6 +683,7 @@ test('the graph styles\' records ride emery\'s Clay bundle, at most 697 B of its
   const size = dictSize(styled);
   console.log(`heaviest emery Clay message: ${size} B of ${inbox} B (headroom ${inbox - size})`);
   assert.equal(size, 697, 'update the recorded size when the records change');
+  assert.equal(dictSize(buildHeaviestClayMessage({ platform: 'gabbro' }, HEAVIEST_STYLES)), size, 'gabbro\'s is the same');
   // A lone first style with grid lines: its record alone, well under the heaviest.
   const lone = buildHeaviestClayMessage({ platform: 'emery' }, { gridLines: true, barSource: 'rain' });
   assert.equal(lone.CLAY_GRAPH_STYLE_1_UINT8.length, 42, 'the first style\'s record, grid lines on');
@@ -710,9 +712,9 @@ test('the graph styles\' records ride emery\'s Clay bundle, at most 697 B of its
 // session — the accepted trade-off), so the capable bundles all stay at their recorded
 // size, and aplite's is unchanged by On demand.
 test('CLAY_BATTERY_LOW_ONLY rides aplite\'s Clay bundle only; the per-platform sizes', () => {
-  // emery's 50 B more: the graph styles' three empty record tuples, bars 4 to 6's cells and
-  // CLAY_DAILY_SUMMARY (the test above).
-  const sizes = { emery: 571, basalt: 521, diorite: 497, flint: 497, aplite: 399 };
+  // emery's and gabbro's 50 B more: the graph styles' three empty record tuples, bars 4 to 6's
+  // cells and CLAY_DAILY_SUMMARY (the test above).
+  const sizes = { emery: 571, gabbro: 571, basalt: 521, diorite: 497, flint: 497, aplite: 399 };
   Object.keys(sizes).forEach((platform) => {
     const payload = buildHeaviestClayMessage({ platform });
     assert.equal(dictSize(payload), sizes[platform], platform);
@@ -761,7 +763,7 @@ test('a custom layout with a non-zero ext word costs no Clay bytes and keeps bit
 // ── The countdown alerts' message (docs/adr/0010) ─────────────────────────────────
 // It rides alone, a message of its own (outbox.sendCountdowns): one tuple, the entries packed
 // to at most countdown-wire.js ENTRIES_MAX_BYTES, so its heaviest form is 1 + 7 + 256 = 264 B.
-// Only a watch env.countdowns names is sent it (emery for now).
+// Only a watch env.countdowns names is sent it (emery and gabbro).
 const countdownWire = require('../../src/pkjs/alerts/domain/countdown-wire');
 const statusCatalog = require('../../src/pkjs/status-bars/domain/status-line-catalog');
 
@@ -782,7 +784,7 @@ test('the countdown message at its cap fits every inbox it is sent to, with the 
   const entries = heaviestCountdownEntries();
   assert.equal(countdownWire.packEntries(entries).length, countdownWire.ENTRIES_MAX_BYTES, 'the entries fill the cap');
   let sent = 0;
-  ['emery', 'basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
+  ['emery', 'gabbro', 'basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
     const env = platformLib.computeEnv(platform ? { platform } : null);
     const payload = countdownWire.payloadFor(entries, env);
     if (!env.countdowns) {
@@ -793,14 +795,14 @@ test('the countdown message at its cap fits every inbox it is sent to, with the 
     assert.equal(dictSize(payload), 264, platform + ': the heaviest countdown message');
     assert.ok(readInboxSize(platform) - dictSize(payload) >= 10, platform + ': the 10 B floor');
   });
-  assert.ok(sent > 0, 'some watch is sent countdowns');
+  assert.equal(sent, 2, 'emery and gabbro are sent countdowns');
 });
 
 test('the countdown tuple rides no weather category and no Clay message', () => {
   WEATHER_CATEGORIES.forEach((category) => {
     assert.equal(category.keys.indexOf(countdownWire.KEY), -1, category.name + ' leaves the countdowns out');
   });
-  ['emery', 'basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
+  ['emery', 'gabbro', 'basalt', 'diorite', 'flint', 'aplite', null].forEach((platform) => {
     const payload = buildHeaviestClayMessage(platform ? { platform } : null);
     assert.equal(Object.prototype.hasOwnProperty.call(payload, countdownWire.KEY), false,
       (platform || 'unknown') + ': no countdowns on the Clay message');

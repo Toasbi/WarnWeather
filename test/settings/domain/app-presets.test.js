@@ -105,6 +105,8 @@ test('each watch has the presets made for it: a Default of each forecast length 
     emery: four('hours-24').concat(four('days-3'), four('days-5'),
       ['elegant-hours-24', 'elegant-days-3', 'elegant-days-5', 'elegant-health-radar']),
     flint: four('hours-24').concat(four('no-calendar'), elegant),
+    gabbro: four('hours-24').concat(four('days-3'), four('days-5'),
+      ['elegant-hours-24', 'elegant-days-3', 'elegant-days-5', 'elegant-health-radar']),
     '': four('hours-24').concat(four('no-calendar'), elegant)
   });
   assert.deepEqual(Object.keys(appPresets.MADE).sort(), gen.WATCHES.slice().sort(), 'every watch the app is built for, '
@@ -169,7 +171,7 @@ test('each elegant preset is the one it is made from with the Bitham clock and B
     assert.deepEqual(made.slice(made.length - elegant.length), elegant, (w || '\'\'') + ': after the others, before the '
       + 'owner\'s others (forWatch)');
   });
-  assert.equal(seen, 4 + 3 * 4, 'four on the Pebble Time 2, three on every other watch but aplite');
+  assert.equal(seen, 2 * 4 + 3 * 4, 'four on the Pebble Time 2 and the Pebble Round 2, three on every other watch but aplite');
 });
 
 // The switcher's name (page/settings/saved-presets-window.js .prs-name: Inter, which the page carries,
@@ -233,14 +235,14 @@ test('each watch gets its own: the owner\'s marked first, those made for it, the
   assert.deepEqual(ids('basalt'), ['basalt-first', 'b-1', 'basalt-own'], 'one marked first before those made for it, '
     + 'whatever its place among the owner\'s');
   assert.deepEqual(ids('aplite'), [], 'aplite: none');
-  ['', 'gabbro', undefined, null].forEach((w) => assert.deepEqual(ids(w), ['u-1'], String(w) + ': those made for a watch '
+  ['', 'chalk', undefined, null].forEach((w) => assert.deepEqual(ids(w), ['u-1'], String(w) + ': those made for a watch '
     + 'the page doesn\'t know'));
   assert.deepEqual(appPresets.forWatch('emery')[0], made('emery', 'e-1'), 'each whole, with its id');
   const first = appPresets.forWatch('emery');
   first[0].name = 'Changed';
   assert.equal(appPresets.forWatch('emery')[0].name, 'e-1', 'each call hands out presets of its own');
   // Whether Discover presets has any, told without unpacking them.
-  assert.deepEqual(['emery', 'basalt', 'aplite', '', 'gabbro'].map(appPresets.offeredOn), [true, true, false, true, true]);
+  assert.deepEqual(['emery', 'basalt', 'aplite', '', 'chalk'].map(appPresets.offeredOn), [true, true, false, true, true]);
   standIn(t, [basaltOwn], { aplite: [] });
   assert.equal(appPresets.offeredOn('basalt'), true, 'the owner\'s alone');
   assert.equal(appPresets.offeredOn('emery'), false);

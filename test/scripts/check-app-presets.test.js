@@ -28,7 +28,7 @@ test('the tree keeps its promises: its version comes before the presets tip\'s, 
   assert.deepEqual(brokenPromises(TREE), []);
   // The app's presets are every watch's: those made for each and the owner's.
   const appPresets = require('../../src/pkjs/settings/domain/app-presets.js');
-  assert.deepEqual(TREE.entries.map((p) => p.watch + ':' + p.id), ['aplite', 'basalt', 'diorite', 'emery', 'flint']
+  assert.deepEqual(TREE.entries.map((p) => p.watch + ':' + p.id), ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro']
     .reduce((out, w) => out.concat(appPresets.forWatch(w).map((p) => p.watch + ':' + p.id)), []));
   assert.ok(TREE.entries.some((p) => p.id === 'keep-it-simple') && TREE.entries.some((p) => p.watch === 'basalt'));
   const run = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'check-app-presets.js')], { encoding: 'utf8' });

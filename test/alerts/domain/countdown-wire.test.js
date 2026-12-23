@@ -207,7 +207,7 @@ test('env.countdowns holds exactly where wscript defines WW_COUNTDOWNS', () => {
     .exec(wscript);
   assert.ok(guard, 'wscript defines WW_COUNTDOWNS for a list of platforms');
   const shown = guard[2].match(/'(\w+)'/g).map((name) => name.slice(1, -1));
-  ['aplite', 'basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     assert.equal(platform.computeEnv({ platform: p }).countdowns, shown.indexOf(p) !== -1, p);
   });
   assert.equal(platform.computeEnv(null).countdowns, false, 'an unknown watch shows none');

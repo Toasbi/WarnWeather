@@ -2164,7 +2164,7 @@ test('the ledger order and marker policies are pinned: a released entry never mo
 // The properties every entry owes, checked once over the golden's boots (fresh installs,
 // 1.23.1 upgrades, marker-less legacy installs) and a freshly seeded blob per platform
 // rather than entry by entry.
-const FRESH = ['aplite', 'basalt', 'diorite', 'emery', 'flint'].map((platform) => ({
+const FRESH = ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro'].map((platform) => ({
   name: 'fresh seeded install, ' + platform, platform, hadExistingInstall: false, blob: null, marked: [] }));
 const BOOTS = SCENARIOS.concat(FRESH);
 

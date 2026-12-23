@@ -574,10 +574,11 @@ test('snapshot reports the countdowns the watch is sent, the Calendar among them
 // After a flick (docs/adr/0012-big-alerts-answer-a-flick.md), on the one watch whose big alerts
 // answer a flick (emery): the rain alert's while a bar the watch is sent shows it in its Text look,
 // and the countdowns' while one of those the watch is sent is a big alert, each choice once.
-test('snapshot reports After a flick of the big alerts the watch is sent, on emery alone', () => {
+test('snapshot reports After a flick of the big alerts the watch is sent, on emery and gabbro alone', () => {
   const EMERY_WATCH = { platform: 'emery' };
   const rain = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH).rainAlertFlick;
   assert.equal(rain({}), 'keep', 'the rain alert sits on the Watch bar, in its Text look, from the start');
+  assert.equal(rain({}, { platform: 'gabbro' }), 'keep', 'and so on the Pebble Round 2');
   assert.equal(rain({ rainAlertFlick: 'icon' }), 'icon');
   assert.equal(rain({ rainAlertFlick: 'shrink' }), 'keep', 'read as the Clay message packs it');
   assert.equal(rain({ rainAlertFlick: 'icon', rainAlertDisplay: 'minutes' }), undefined, 'no big alert');
@@ -588,6 +589,7 @@ test('snapshot reports After a flick of the big alerts the watch is sent, on eme
   });
   const flicks = (settings, watchInfo) => buildSettingsSnapshot(settings, watchInfo || EMERY_WATCH).countdownFlicks;
   assert.equal(flicks({}), 'keep', 'the Calendar, which a new install starts with');
+  assert.equal(flicks({}, { platform: 'gabbro' }), 'keep', 'on the Pebble Round 2 too');
   assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' }, flights: {}, timer: {} })), 'keep,icon');
   assert.equal(flicks(countdownsKept({ calendar: { flick: 'icon' }, timer: {} })), 'icon');
   assert.equal(flicks(countdownsKept({ timer: {}, tide: {} })), undefined, 'none is a big alert');

@@ -40,6 +40,9 @@ const kept = (S, id) => settings.countdownOf(S, id);
 test('the Countdowns card is there only where the watch shows countdowns and the Pebble app reads plugins', () => {
   const card = 'data-edit-sheet="countdown:countdownCalendar"';
   assert.ok(alertsTab().scroll.innerHTML.includes(card), 'the Calendar\'s row, the countdown a new install starts with');
+  const round = bootGeneratedPage({ provider: 'dwd' }, 'gabbro', { env: { plugins: true } });
+  round.clickTab('alerts');
+  assert.ok(round.scroll.innerHTML.includes(card), 'on the Pebble Round 2 too');
   const noPlugins = bootGeneratedPage({ provider: 'dwd' }, 'emery');
   noPlugins.clickTab('alerts');
   assert.ok(!noPlugins.scroll.innerHTML.includes(card), 'a Pebble app without plugins');

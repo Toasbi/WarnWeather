@@ -601,7 +601,7 @@ test('a B&W theme takes the B&W line arms; its night tail is discarded, not spec
 // sent Picton blue, Cobalt blue and Duke blue), and for [7], the filled area's night hatch,
 // which the phone decides now: the night base's own colour where the area has none
 // (line-style.js nightAreaHatch).
-const DRAW_FROM_PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
+const DRAW_FROM_PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro'];
 const DRAW_FROM_KEYS = ['precipLineFrom', 'cloudLineFrom', 'windLineFrom', 'uvLineFrom', 'rainBarFrom', 'radarBarFrom'];
 const STYLE_BYTE_OF = { secondaryLine: 9, thirdLine: 10, fourthLine: 11, fifthLine: 13 };
 // The shipped look (rain chance filled, UV dots) and four amount lines in four styles.
@@ -614,7 +614,8 @@ const PRE_DRAW_FROM = {
       basalt: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
       diorite: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
       emery: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
-      flint: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2]
+      flint: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
+      gabbro: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2]
     }
   },
   amounts: {
@@ -626,7 +627,8 @@ const PRE_DRAW_FROM = {
       basalt: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4],
       diorite: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4],
       emery: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4],
-      flint: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4]
+      flint: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4],
+      gabbro: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4]
     }
   }
 };
@@ -648,7 +650,7 @@ test('Draw from on Bottom, absent or junk: the fourteen bytes the build before i
 
 test('Draw from: Top sets bit 5 on exactly the matching line\'s style byte', () => {
   const { settings, bytes } = PRE_DRAW_FROM.amounts;
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((platform) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((platform) => {
     const base = bytes[platform];
     // wind (Main, bold) and gusts (Second, dots) share windLineFrom.
     [['windLineFrom', ['secondaryLine', 'thirdLine']], ['cloudLineFrom', ['fourthLine']],
@@ -699,7 +701,7 @@ test('Draw from: never on aplite, a stripe, a line not drawn, or a line without 
 // no edge of the graph, so the watch's temperature-axis margins ignore it (persist.h
 // LINE_STYLE_FLOATING, temp_axis_pad.h).
 test('the float bit: on every drawn pressure, feels and dew line, as a line or marks, on every capable watch', () => {
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((platform) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((platform) => {
     ['pressure', 'feels', 'dew'].forEach((metric) => {
       Object.keys(STYLE_BYTE_OF).forEach((lineKey) => {
         ['line', 'bold', 'dots', 'x'].forEach((st) => {

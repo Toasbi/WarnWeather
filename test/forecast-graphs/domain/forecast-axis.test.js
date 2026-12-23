@@ -1,4 +1,4 @@
-// The forecast's left axis options (emery only): src/pkjs/forecast-graphs/domain/forecast-axis.js, the one
+// The forecast's left axis options (the emery class only: emery and gabbro): src/pkjs/forecast-graphs/domain/forecast-axis.js, the one
 // reading of the two settings for the wire, the bake, the hours sent, the render signature,
 // telemetry, the settings gate and the preview; its wire bits held equal to
 // src/c/appendix/config.h.
@@ -38,9 +38,11 @@ test('readers: absent or junk read the shipped defaults', () => {
   assert.equal(forecastAxis.wireBits(retired, env('emery')), 0);
 });
 
-test('platform predicates: a known emery; the Clay word also carries for an unknown platform', () => {
-  assert.equal(forecastAxis.isEmery(env('emery')), true);
-  assert.equal(forecastAxis.carried(env('emery')), true);
+test('platform predicates: a known emery or gabbro; the Clay word also carries for an unknown platform', () => {
+  ['emery', 'gabbro'].forEach((p) => {
+    assert.equal(forecastAxis.isEmery(env(p)), true, p);
+    assert.equal(forecastAxis.carried(env(p)), true, p);
+  });
   NON_EMERY.forEach((p) => {
     assert.equal(forecastAxis.isEmery(env(p)), false, p);
     assert.equal(forecastAxis.carried(env(p)), false, p);

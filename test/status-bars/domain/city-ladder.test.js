@@ -121,7 +121,7 @@ function bakeTop(city, platform) {
 }
 
 test('an edge city that fits the cap only as a ladder form is sent as that form', () => {
-  ['basalt', 'diorite', 'emery', 'flint', ''].forEach((platform) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro', ''].forEach((platform) => {
     const slots = bakeTop('Bad Soden', platform);
     assert.equal(slots[0].kind, catalog.KINDS.TEXT);
     assert.equal(slots[0].text, 'B. Soden', platform + ' left');
@@ -159,7 +159,7 @@ test('a middle city too long for its cap is cut as before, never laddered', () =
   const plain = Buffer.from(statusLines.utf8Truncate(
     statusLines.utf8Encode(city), catalog.CAPS.MID_TEXT_MAX)).toString('utf8');
   assert.equal(plain, 'Bad Soden am Taunus');
-  ['basalt', 'diorite', 'emery', 'flint', ''].forEach((platform) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro', ''].forEach((platform) => {
     const slots = bakeTop(city, platform);
     assert.equal(slots[1].text, plain, platform + ' middle');
     // The edge: no form fits 8 B whole, so the name is cut there too.

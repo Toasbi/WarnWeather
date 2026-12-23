@@ -39,8 +39,9 @@ function oneScreen(upper, over) {
     viewUpper0: upper, viewLower0: 'weather' }, over || {});
 }
 
-test('the env fact: bars 4 to 6 on the Pebble Time 2 alone; an unknown watch has three bars', () => {
+test('the env fact: bars 4 to 6 on the Pebble Time 2 and the Pebble Round 2 alone; an unknown watch has three bars', () => {
   assert.equal(EMERY.extraBars, true);
+  assert.equal(platform.computeEnv({ platform: 'gabbro' }).extraBars, true);
   ['aplite', 'basalt', 'diorite', 'flint'].forEach((p) =>
     assert.equal(platform.computeEnv({ platform: p }).extraBars, false, p));
   assert.equal(UNKNOWN.extraBars, false, 'fail closed');

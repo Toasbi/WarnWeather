@@ -24,7 +24,7 @@ const { page, switcher } = require('../../helpers/presets-page.js');
 
 const engine = global.PConf.engine;
 const hooks = global.PConf.hooks;
-const WATCHES = ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint'];
+const WATCHES = ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', 'gabbro'];
 const EMERY = platform.computeEnv({ platform: 'emery' });
 
 /**

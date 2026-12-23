@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const { EMERY_WHEN } = require('../../../src/pkjs/page/settings/schema-gates.js');
 // The status slots: every bar's slot keys and each slot's Phone battery dialog.
 const slotCatalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
@@ -622,7 +623,7 @@ test('the Alerts tab: between Status bars and Graphs, hidden on aplite, holding 
   assert.deepEqual(tab.showWhen, { env: 'onDemand' }, 'env-hidden where the watch has no Alerts');
   const ctx = (p) => ({ env: platform.computeEnv({ platform: p }) });
   assert.equal(showWhen.isVisible(tab, ctx('aplite')), false, 'gone on aplite');
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) =>
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) =>
     assert.equal(showWhen.isVisible(tab, ctx(p)), true, 'shown on ' + p));
   assert.equal(showWhen.isVisible(tab, { env: platform.computeEnv(null) }), true, 'an unknown watch reads as capable');
   const cards = tab.sections.filter((s) => !s.sheetOnly);
@@ -1514,7 +1515,7 @@ test('Screen switching: Double flick and Back to Default after, once there is a 
   const custom = (viewCount) => ({ layoutPreset: 'custom', customLayoutSeeded: true, viewCount,
     viewTop1: 'none', viewBody1: 'forecast', viewUpper1: 'weather', viewLower1: 'off' });
   const vis = (p, S) => showWhen.isVisible(sec, Object.assign({ env: platform.computeEnv({ platform: p }) }, S));
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     assert.equal(vis(p, custom('1')), false, p + ': the Default screen alone');
     assert.equal(vis(p, custom('2')), true, p + ': a screen to flick to');
   });
@@ -1550,20 +1551,29 @@ test('swapClockStatus: aplite\'s Layout card, applied exactly where the radio sh
 });
 
 
-test('largeGraphFont is offered on emery only, and hidden when watchInfo is unavailable', () => {
+test('the page\'s emery gate names the emery class, every watch built as one', () => {
+  // The schema is data, so the gate lists the watches itself (schema-gates.js EMERY_WHEN).
+  const built = require('../../../package.template.json').pebble.targetPlatforms;
+  assert.deepEqual(EMERY_WHEN, { env: 'platform', in: built.filter(platform.isEmeryClass) });
+  assert.deepEqual(EMERY_WHEN.in, ['emery', 'gabbro']);
+});
+
+test('largeGraphFont is offered on the emery class only, and hidden when watchInfo is unavailable', () => {
   const it = byKey('largeGraphFont');
   assert.equal(it.type, 'toggle');
   // ON out of the box: the taller tier is the more readable one on emery's 200 px
   // screen, so it is the shipped default rather than something to go and find.
   assert.equal(it.defaultValue, true);
   assert.equal(it.label, 'Larger graph fonts');
-  assert.deepEqual(it.showWhen, { env: 'platform', eq: 'emery' });
+  assert.deepEqual(it.showWhen, EMERY_WHEN);
   const emery = { env: platform.computeEnv({ platform: 'emery' }) };
+  const gabbro = { env: platform.computeEnv({ platform: 'gabbro' }) };
   const basalt = { env: platform.computeEnv({ platform: 'basalt' }) };
   const aplite = { env: platform.computeEnv({ platform: 'aplite' }) };
   // computeEnv(null).platform is '' - an emery-only cosmetic toggle fails closed.
   const unknown = { env: platform.computeEnv(null) };
   assert.equal(showWhen.isVisible(it, emery), true, 'shown on emery');
+  assert.equal(showWhen.isVisible(it, gabbro), true, 'and on the Pebble Round 2, built as one');
   assert.equal(showWhen.isVisible(it, basalt), false, 'hidden on basalt (no room; its left axis is already calendar-sized)');
   assert.equal(showWhen.isVisible(it, aplite), false, 'hidden on aplite');
   assert.equal(showWhen.isVisible(it, unknown), false, 'hidden without watchInfo');
@@ -1767,7 +1777,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   assert.equal(scale.defaultValue, false);
   assert.deepEqual(scale.hintTailFrom, { resolver: 'screenGraphShared' });
   assert.equal(scale.hint, 'The high and low values come from all temperature lines on the graph, not only the air temperature.');
-  assert.deepEqual(scale.showWhen, { all: [{ env: 'platform', eq: 'emery' }, { key: 'screenGraphHighLow', ne: 'off' },
+  assert.deepEqual(scale.showWhen, { all: [EMERY_WHEN, { key: 'screenGraphHighLow', ne: 'off' },
     { when: 'screenGraphTempLine' }] }, 'while the screen\'s high and low are drawn and its graph draws a feels-like or dew point line');
   assert.equal(items.filter((i) => i.messageKey === 'forecastAxisScale').length, 1, 'one scale row');
   // Larger graph fonts, every graph's labels (the rain radar's and the health graph's too), went to
@@ -2495,7 +2505,7 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
   const rowsSec = onDemandItemsSection();
   [sec, rowsSec].forEach((s) => {
     assert.equal(showWhen.isVisible(s, ctx('aplite')), false, s.id + ': gone on aplite');
-    ['basalt', 'diorite', 'emery', 'flint'].forEach((p) =>
+    ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) =>
       assert.equal(showWhen.isVisible(s, ctx(p)), true, s.id + ': shown on ' + p));
   });
   // Double flick to dismiss first, one switch for every big alert, on the watches whose big alerts
@@ -2638,7 +2648,7 @@ test('aplite keeps the Watch bar\'s own battery, quiet time and Bluetooth rows, 
   const vis = (p) => own.filter((it) => showWhen.isVisible(it, { env: platform.computeEnv({ platform: p }) }))
     .map((it) => it.messageKey);
   assert.deepEqual(vis('aplite'), ['batteryLowOnly', 'showQt', 'vibe', 'btIcons']);
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.deepEqual(vis(p), [], p));
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => assert.deepEqual(vis(p), [], p));
 });
 
 test('rainCountdownHorizon: one row, the Rain sheet\'s Time window, ahead of its Look', () => {
@@ -3284,16 +3294,16 @@ test('Bold values is one switch, the last row in view of Watchface › Screens, 
     .map((it) => it.messageKey), ['statusBoldAll', 'dailyEditBold'],
   'two rows on the page are labelled Bold: Bold values, and Daily summary\'s in its editor');
   const shown = (p) => showWhen.isVisible(screens.items[1], { env: platform.computeEnv({ platform: p }) });
-  assert.deepEqual(['aplite', 'basalt', 'diorite', 'emery', 'flint'].map(shown), [false, true, true, true, true],
+  assert.deepEqual(['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro'].map(shown), [false, true, true, true, true, true],
     'not on aplite, which bolds no value');
   const resolve = PConf.sheetResolvers.get('statusSlotEditSheet');
   const edit = (code, p) => resolve({ statusForecastMid: code }, platform.computeEnv({ platform: p }),
     { messageKey: 'statusForecastMid' });
-  assert.deepEqual(['basalt', 'diorite', 'emery', 'flint', ''].map((p) => edit('week', p)), [null, null, null, null, null],
+  assert.deepEqual(['basalt', 'diorite', 'emery', 'flint', 'gabbro', ''].map((p) => edit('week', p)), [null, null, null, null, null, null],
     'week: no Edit button');
   assert.equal(sheetById('threshWeek'), undefined, 'week: no dialog');
-  assert.deepEqual(['basalt', 'diorite', 'emery', 'flint', ''].map((p) => edit('hr', p)),
-    ['threshHr', 'threshHr', 'threshHr', 'threshHr', null], 'hr: an Edit button where its Icon row shows');
+  assert.deepEqual(['basalt', 'diorite', 'emery', 'flint', 'gabbro', ''].map((p) => edit('hr', p)),
+    ['threshHr', 'threshHr', 'threshHr', 'threshHr', 'threshHr', null], 'hr: an Edit button where its Icon row shows');
   assert.deepEqual(sheetById('threshHr').items.map((it) => [it.messageKey, it.more]), [['hrSlotIcon', undefined]],
     'hr: its Icon row alone, in view');
 });

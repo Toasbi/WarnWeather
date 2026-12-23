@@ -126,7 +126,7 @@ function hintOf(h) {
 
 test('the switcher is over the pinned watch on every build and every watch, scrolling away with the page, and its '
   + 'arrows apply there', async (t) => {
-  for (const watch of ['aplite', 'basalt', 'chalk', 'diorite', 'flint', 'emery']) {
+  for (const watch of ['aplite', 'basalt', 'chalk', 'diorite', 'flint', 'emery', 'gabbro']) {
     const mine = { name: 'Mine', watch: watch, version: '3.7.0', build: 'release', values: { timeFont: 'bitham' } };
     const h = page(t, { platform: watch, env: { buildProfile: 'release' }, userData: { presets: [mine] },
       apps: [TEST_APP_PRESET] });

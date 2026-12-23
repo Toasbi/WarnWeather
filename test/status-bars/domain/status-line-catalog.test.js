@@ -125,16 +125,18 @@ test('availability gating', () => {
   assert.ok(!catalog.itemAvailable(catalog.byCode('hr'), s, ENV_BASALT));
 });
 
-// Today's high and low draws a triangle before each value, which only the Pebble Time 2's
-// image has room for (platform.js isHighLowPlatform). The owner: a setting shows only on the
-// watches that can draw it in full, so every other watch, and one that didn't say, has no slot.
-test('Today\'s high and low is offered on the Pebble Time 2 only, in every slot of its bars', () => {
+// Today's high and low draws a triangle before each value, which only the Pebble Time 2's and the
+// Pebble Round 2's images have room for (platform.js isHighLowPlatform). The owner: a setting shows
+// only on the watches that can draw it in full, so every other watch, and one that didn't say, has
+// no slot.
+test('Today\'s high and low is offered on the Pebble Time 2 and the Pebble Round 2 only, in every slot of their bars', () => {
   const item = catalog.byCode('highLow');
-  ['emery', 'basalt', 'diorite', 'flint', 'aplite'].forEach((p) => {
+  ['emery', 'gabbro', 'basalt', 'diorite', 'flint', 'aplite'].forEach((p) => {
     const env = platform.computeEnv({ platform: p });
+    const draws = platform.isEmeryClass(p);
     ALL_SLOT_CTXS.forEach((ctx) => {
-      assert.equal(catalog.itemAvailable(item, {}, env, ctx), p === 'emery', p + ' ' + ctx.slotKey);
-      assert.equal(catalog.slotOptions({}, env, ctx).some((o) => o[1] === 'highLow'), p === 'emery',
+      assert.equal(catalog.itemAvailable(item, {}, env, ctx), draws, p + ' ' + ctx.slotKey);
+      assert.equal(catalog.slotOptions({}, env, ctx).some((o) => o[1] === 'highLow'), draws,
         p + ' ' + ctx.slotKey + ' lists it');
     });
   });
@@ -153,10 +155,10 @@ test('env.highLow holds exactly where wscript defines WW_HIGH_LOW', () => {
     .exec(wscript);
   assert.ok(guard, 'wscript defines WW_HIGH_LOW for a list of platforms');
   const drawn = guard[2].match(/'(\w+)'/g).map((name) => name.slice(1, -1));
-  ['aplite', 'basalt', 'diorite', 'emery', 'flint'].forEach((p) => {
+  ['aplite', 'basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => {
     assert.equal(platform.computeEnv({ platform: p }).highLow, drawn.indexOf(p) !== -1, p);
   });
-  assert.deepEqual(drawn, ['emery'], 'the Pebble Time 2 alone');
+  assert.deepEqual(drawn, ['emery', 'gabbro'], 'the Pebble Time 2 and the Pebble Round 2 alone');
   assert.equal(platform.computeEnv(null).highLow, false, 'an unknown watch draws none');
 });
 
