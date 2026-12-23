@@ -1095,7 +1095,7 @@ test('a value\'s screen: its title and kicker, then Select by, the read, a row f
   assert.deepEqual(asked, [{ type: 'pluginRead', plugin: STOCKS, category: 'finance', item: 'stock' }],
     'the item read once, by its plugin, category and item, a draw while it is asked asking nothing more');
   html = screenHtml(S, MID + '/2');
-  inOrder(html, ['class="on" data-action="pluginValuePickBy" data-action-arg="' + MID + '/2/list">List position',
+  inOrder(html, ['class="on" data-action="pluginValuePickBy" data-action-arg="' + MID + '/2/list" aria-pressed="true">List position',
     '3 stocks, updated just now', 'data-action="pluginValueReadAgain" data-action-arg="' + MID + '/2">',
     '<span class="vpl">1st<span class="vnow">now Apple Inc.</span></span><span class="vpv">+1.23%</span>',
     '<span class="vpl">2nd<span class="vnow">now Microsoft</span></span><span class="vpv">-2.87%</span>',

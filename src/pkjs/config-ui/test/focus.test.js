@@ -18,7 +18,7 @@ function el(tag, attrs, children) {
   const heard = {};
   const node = {
     tagName: tag.toUpperCase(), attributes: Object.entries(attrs || {}).map(([name, value]) => ({ name, value })),
-    type: (attrs || {}).type, children: [], parentNode: null, scrollTop: 0, shown: true, options: [],
+    type: (attrs || {}).type, children: [], parentNode: null, scrollTop: 0, scrollLeft: 0, shown: true, options: [],
     getAttribute: (n) => (node.attributes.find((a) => a.name === n) || { value: null }).value,
     setAttribute(name, value) { node.attributes = node.attributes.filter((a) => a.name !== name).concat([{ name, value }]); },
     fill(list) { node.children = list; list.forEach((c) => { c.parentNode = node; }); },
@@ -97,11 +97,13 @@ test('a redraw keeps the focus on the control drawn in the place of the one that
   host.fill([row('one'), row('two'), row('two', true)]);
   // A WebView that knows no preventScroll scrolls to it.
   const own = host.children[2].focus;
-  host.children[2].focus = (o) => { own(o); host.scrollTop = 0; };
+  let restoring = false;
+  host.children[2].focus = (o) => { own(o); host.scrollTop = 0; host.scrollLeft = 7; restoring = focus.restoring(); };
   assert.equal(focus.back(was), true);
   assert.equal(doc.activeElement, host.children[2], 'the second of two alike, whatever its class says now');
   assert.deepEqual(host.children[2].options, [{ preventScroll: true }]);
-  assert.equal(host.scrollTop, 40, 'put back');
+  assert.deepEqual([host.scrollTop, host.scrollLeft], [40, 0], 'put back, a side at its start too');
+  assert.deepEqual([restoring, focus.restoring()], [true, false], 'a control that acts on focus can tell');
   focus.back(was);
   assert.equal(host.children[2].options.length, 1, 'one that kept the focus is left alone');
 });
@@ -126,9 +128,11 @@ test('nothing to go back to: a control gone, one hidden, one without a mark, one
 
 test('a text field is never focused again: that opens the phone\'s keyboard', (t) => {
   const field = el('input', { type: 'text', 'data-k': 'name' }), tick = el('input', { type: 'checkbox', 'data-k': 'on' });
-  const host = el('div', {}, [field, tick]);
+  const area = el('textarea', { 'data-k': 'paste' }), text = el('div', { 'data-vt': '1' });
+  text.isContentEditable = true;
+  const host = el('div', {}, [field, tick, area, text]);
   page(t, [host]);
-  assert.equal(focus.mark(field, [host]), null);
+  [field, area, text].forEach((node) => assert.equal(focus.mark(node, [host]), null, node.tagName));
   assert.ok(focus.mark(tick, [host]));
 });
 
@@ -137,8 +141,8 @@ test('a window: a named modal dialog, closed by Escape, the focus back on the co
   const host = el('div', {}, [opener()]), win = dialog([el('button')]);
   const doc = page(t, [host, win]);
   host.children[0].focus();
-  let back = null;
-  focus.open(win, 'ttl', () => { back = focus.close(win); });
+  const away = () => { host.fill([opener()]); };
+  focus.open(win, 'ttl', () => focus.close(win, away));
   assert.equal(win.open, true, 'showModal(): the page under it is inert');
   assert.deepEqual(['role', 'aria-modal', 'aria-labelledby'].map(win.getAttribute), ['dialog', 'true', 'ttl']);
   assert.equal(focus.top(), win);
@@ -147,21 +151,18 @@ test('a window: a named modal dialog, closed by Escape, the focus back on the co
   assert.equal(win.open, false);
   assert.equal(focus.top(), null);
   assert.equal(doc.count() + win.count(), 0, 'no listener left');
-  host.fill([opener()]);
-  assert.equal(back(), true);
-  assert.equal(doc.activeElement, host.children[0]);
-  assert.equal(focus.close(win)(), false, 'closed twice: nothing');
+  assert.equal(doc.activeElement, host.children[0], 'the one drawn as the window was taken away');
 });
 
 test('a dialog of the engine\'s over a window takes Escape first; of two windows, the last opened', (t) => {
   const one = dialog([el('button')]), two = dialog([el('button')]);
   const doc = page(t, [one, two]);
   const closed = [];
-  focus.open(one, 'a', () => { closed.push('one'); focus.close(one); });
+  focus.open(one, 'a', () => { closed.push('one'); focus.close(one, () => {}); });
   doc.modal.open = true;
   assert.equal(escape(doc), false);
   doc.modal.open = false;
-  focus.open(two, 'b', () => { closed.push('two'); focus.close(two); });
+  focus.open(two, 'b', () => { closed.push('two'); focus.close(two, () => {}); });
   escape(doc);
   escape(doc);
   assert.deepEqual(closed, ['two', 'one']);
@@ -171,10 +172,12 @@ test('a close the browser asks for closes one layer; a window with one left show
   const win = dialog([el('button')]);
   page(t, [win]);
   let layers = 3, prevented = 0;
-  focus.open(win, 'ttl', () => { layers -= 1; if (!layers) { focus.close(win); } });
+  focus.open(win, 'ttl', () => { layers -= 1; if (!layers) { focus.close(win, () => {}); } });
   win.dispatch('cancel', { target: win, preventDefault() { prevented += 1; } });
   assert.deepEqual([layers, prevented, win.open], [2, 1, true]);
-  // One let through: the dialog is closed already.
+  // One that cannot be stopped: the browser closes the dialog, and that close is the one that counts.
+  win.dispatch('cancel', { target: win, cancelable: false, preventDefault() {} });
+  assert.equal(layers, 2);
   win.open = false;
   win.dispatch('close', { target: win });
   assert.deepEqual([layers, win.open], [1, true], 'shown again, one layer down');
@@ -186,7 +189,7 @@ test('a close the browser asks for closes one layer; a window with one left show
 test('without showModal: the plain box takes the role, the focus and Escape', (t) => {
   const win = el('dialog', {}, [el('button')]);
   const doc = page(t, [win]);
-  focus.open(win, 'ttl', () => focus.close(win));
+  focus.open(win, 'ttl', () => focus.close(win, () => {}));
   assert.equal(win.getAttribute('role'), 'dialog');
   assert.equal(doc.activeElement, win.children[0]);
   assert.equal(escape(doc), true);

@@ -2728,18 +2728,24 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function closeEditor() {
         if (!ED.overlay) { return; }
-        var back = focus.close(ED.overlay);
-        if (ED.overlay.parentNode) { ED.overlay.parentNode.removeChild(ED.overlay); }
-        document.body.classList.remove('se-open');
+        var overlay = ED.overlay, i = ED.i;
         // Add a screen closed without adding one changed nothing: the page stays as drawn.
         var changed = ED.mode !== 'add' || ED.into >= 0;
         ED.overlay = null;
+        ED.from = null;
         ED.drawn = false;
         ED.drag = null;
         document.removeEventListener('keydown', onKeydown);
-        if (UI.ctx && changed) { UI.ctx.render(); }
-        backSteps.sync();
-        back();
+        focus.close(overlay, function () {
+            if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+            document.body.classList.remove('se-open');
+            if (UI.ctx && changed) { UI.ctx.render(); }
+            backSteps.sync();
+        });
+        // The last screen there can be takes Add a screen away: on to the screen's row.
+        if (!focus.focused()) {
+            focus.quiet(document.querySelector('.scr-row [data-action="openScreen"][data-action-arg="' + i + '"]'));
+        }
     }
 
     /**

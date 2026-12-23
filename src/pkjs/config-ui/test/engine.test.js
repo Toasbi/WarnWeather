@@ -1637,6 +1637,8 @@ test('a switch, a segmented control, a radio list and a color say their name and
   const shut = row({ type: 'color' }, { value: '#ff0055', openColor: null });
   assert.match(shut, /<button type="button" aria-label="My &quot;row&quot; #FF0055" aria-expanded="false" class="sw-wrap" data-color="k">/,
     'the color is a button, which the keyboard reaches');
+  assert.match(row({ type: 'color' }, { value: '#ff0055', openColor: null, disabled: true }), /data-color="k" disabled>/,
+    'a muted row\'s is inert for the keyboard too');
   const open = row({ type: 'color' }, { value: '#ff0055', openColor: 'k' });
   assert.match(open, /aria-expanded="true" class="sw-wrap"/);
   const swatches = open.match(/<button aria-label="#[0-9A-F]{6}" aria-pressed="(?:true|false)"[^>]*data-color-pick="[^"]*"/g);

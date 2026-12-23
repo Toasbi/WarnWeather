@@ -1730,6 +1730,12 @@ test('a repaint of the editor keeps the focus; a dialog over it hands it back to
   const before = way.focuses;
   page.tapEditor({ se: 'relayout' });
   assert.equal(way.focuses, before + 1);
+  // Closed with nothing left to go back to (Add a screen's row, gone with the last screen there can
+  // be): on to the row of the screen edited.
+  page.window.document.activeElement = null;
+  page.asked.length = 0;
+  page.tapEditor({ se: 'close' });
+  assert.ok(page.asked.indexOf('.scr-row [data-action="openScreen"][data-action-arg="0"]') !== -1);
 });
 
 test('the Screens card\'s rows open a screen of their own, so each ends on the red arrow', () => {

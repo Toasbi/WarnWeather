@@ -132,10 +132,10 @@
         };
 
         var closeSupportPopup = function () {
-            var back = focus.close(supportOverlay);
-            supportOverlay.style.display = 'none';
-            backSteps.sync();
-            back();
+            focus.close(supportOverlay, function () {
+                supportOverlay.style.display = 'none';
+                backSteps.sync();
+            });
         };
 
         var injectOverlay = function () {

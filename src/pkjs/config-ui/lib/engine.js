@@ -553,14 +553,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   })();
 
   /**
-   * The attributes that name a row's buttons after it: the row's label is a plain <div>, with its
-   * '?' in it, so its text is said here, as a text field's is (renderText).
+   * The attributes that make a row's options one group, named after the row: its label is a plain
+   * <div>, with its '?' in it, so its text is said here, as a text field's is (renderText).
    * @param {Object} item Schema item.
-   * @param {string} [role] The role a named box of buttons takes ('group').
-   * @returns {string} ' role="…" aria-label="…"', '' for a row without a label.
+   * @returns {string} ' role="group" aria-label="…"', '' for a row without a label.
    */
-  function namedAs(item, role) {
-    return item.label ? (role ? ' role="' + role + '"' : '') + ' aria-label="' + esc(item.label) + '"' : '';
+  function groupAttrs(item) {
+    return item.label ? ' role="group" aria-label="' + esc(item.label) + '"' : '';
   }
 
   // ---- control renderers: each takes (item, value[, openColor]) -> HTML string.
@@ -603,8 +602,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @param {Object} item Toggle schema item.
    * @param {*} v Current value (truthy renders the switch on).
    * @param {string} [ariaLabel] Accessible name for a switch rendered away from
-   *   its text label (a subheader-hosted toggle); omitted for row toggles, whose
-   *   row label does (namedAs).
+   *   its text label (a subheader-hosted toggle); omitted for row toggles, named
+   *   after their row's label.
    * @param {boolean} [disabled] Render the switch inert (a subheader-hosted toggle
    *   whose item.disabledWhen holds — a row toggle mutes through its row's .dis
    *   instead). The `disabled` attribute is what controlClick checks, so a switch
@@ -612,17 +611,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @returns {string} Switch button HTML.
    */
   function renderToggle(item, v, ariaLabel, disabled) {
+    var name = ariaLabel || item.label;
     return '<button class="sw' + (v ? ' on' : '') + '" data-k="' + esc(item.messageKey)
       + '" data-toggle="1" role="switch" aria-checked="' + (v ? 'true' : 'false') + '"'
-      + (ariaLabel ? ' aria-label="' + esc(ariaLabel) + '"' : namedAs(item))
+      + (name ? ' aria-label="' + esc(name) + '"' : '')
       + (disabled ? ' disabled' : '') + '><i></i></button>';
   }
   // item.full: the setup's picker — one equal segment per option across the row's width, a
   // long label wrapping inside its own segment (renderRow gives it its own row shape).
   function renderSegmented(item, v, off) {
-    return '<div class="seg' + (item.full ? ' full' : '') + '"' + namedAs(item, 'group') + '>' + optionButtons(item, v, false, off) + '</div>';
+    return '<div class="seg' + (item.full ? ' full' : '') + '"' + groupAttrs(item) + '>' + optionButtons(item, v, false, off) + '</div>';
   }
-  function renderRadio(item, v, off) { return '<div class="radio"' + namedAs(item, 'group') + '>' + optionButtons(item, v, true, off) + '</div>'; }
+  function renderRadio(item, v, off) { return '<div class="radio"' + groupAttrs(item) + '>' + optionButtons(item, v, true, off) + '</div>'; }
   /**
    * A radio drawn as the setup's picker in pictures (item.pictureFrom): each option a card,
    * its picture over its name, the picked one ringed in the accent with its name on the
@@ -1745,15 +1745,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + esc(item.suffixLabel || 'Go') + '</button></div>'
       + '<div class="hint txt-act-result" data-action-result="' + esc(item.messageKey) + '"></div>';
   }
-  function renderColor(item, v, openColor) {
+  // off: a muted row's (view.disabled), inert for the keyboard too, which the row's CSS cannot block.
+  function renderColor(item, v, openColor, off) {
     // Every picker offers the shared 64 Pebble swatches; excludeColors subtracts specific
     // ones (e.g. white as the holiday color, where white means "no highlight" rather than
     // a real color). A value the palette cannot represent — '' — is just an empty chip.
     var disp = String(v).toUpperCase();
     var chip = '<b style="background:' + esc(v) + '"></b>';
+    var dis = off ? ' disabled' : '';
     var h = '<button type="button" aria-label="' + esc((item.label ? item.label + ' ' : '') + disp)
       + '" aria-expanded="' + (openColor === item.messageKey ? 'true' : 'false')
-      + '" class="sw-wrap" data-color="' + item.messageKey + '">' + chip + '<span>' + esc(disp) + '</span></button>';
+      + '" class="sw-wrap" data-color="' + item.messageKey + '"' + dis + '>' + chip + '<span>' + esc(disp) + '</span></button>';
     if (openColor === item.messageKey) {
       var excluded = {};
       if (item.excludeColors) { for (var e = 0; e < item.excludeColors.length; e++) { excluded[item.excludeColors[e].toUpperCase()] = true; } }
@@ -1763,7 +1765,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         if (excluded[hex.toUpperCase()]) { continue; }
         var isOn = disp === hex.toUpperCase();
         h += '<button aria-label="' + hex + '" aria-pressed="' + (isOn ? 'true' : 'false') + '" class="' + (isOn ? 'on' : '')
-          + '" style="background:' + hex + '" data-k="' + item.messageKey + '" data-color-pick="' + hex + '"></button>';
+          + '" style="background:' + hex + '" data-k="' + item.messageKey + '" data-color-pick="' + hex + '"' + dis + '></button>';
       }
       h += '</div>';
     }
@@ -1786,7 +1788,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     text: function (item, view) { return renderText(item, view.value); },
     // view.displayValue (item.displayFrom) paints a derived colour — the chip AND the
     // palette's current-swatch marker follow it; the write path stays on the messageKey.
-    color: function (item, view) { return renderColor(item, view.displayValue == null ? view.value : view.displayValue, view.openColor); },
+    color: function (item, view) { return renderColor(item, view.displayValue == null ? view.value : view.displayValue, view.openColor, view.disabled); },
     searchSelect: function (item, view) { return renderSelectTrigger(item, view); },
     range: function (item, view) { return renderRange(item, view); },
     // Three single-thumb channel sliders + a live swatch, storing "r,g,b" in one

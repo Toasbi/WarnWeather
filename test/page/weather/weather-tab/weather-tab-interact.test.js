@@ -420,6 +420,11 @@ test('tabbing to a tile selects its day; pressing one leaves that to the click',
   HARNESS.listeners.focusin({ target: { getAttribute: () => null, parentNode: inVp('days') } });
   assert.deepEqual(landed, [3], 'something else inside the row carries no day');
 
+  // A redraw puts the focus back on the tile that had it: the day the user swiped to since stays.
+  const focus = require('../../../../src/pkjs/config-ui/lib/focus.js');
+  focus.quiet({ parentNode: null, focus: () => HARNESS.listeners.focusin({ target: tile(4) }) });
+  assert.deepEqual(landed, [3], 'a restored focus is not the keyboard');
+
   // A press focuses the tile BEFORE the click, and before a drag that
   // starts there has moved a pixel — honouring that focus would jump the
   // day out from under the gesture.

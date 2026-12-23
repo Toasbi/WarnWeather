@@ -127,7 +127,7 @@ test('the Stock slot\'s dialog while Stocks is read: the stocks and each choice 
   const asked = phoneLine(t, () => QUOTES_READ);
   const html = dialogHtml(stockSettings());
   inOrder(html, ['data-k="' + KEYS.look + '"', '>Text<', '<span class="ttl">Stock</span>',
-    'data-action="appSlotPickBy" data-action-arg="' + SLOT + '/list">List position', 'Reading Stocks on your phone…',
+    'data-action="appSlotPickBy" data-action-arg="' + SLOT + '/list" aria-pressed="true">List position', 'Reading Stocks on your phone…',
     '<div class="lbl">Show</div>', 'Each choice as your watch shows it, once Stocks is read.',
     'aria-pressed="true">Ticker and today&#39;s change<', '>Ticker and share price<', '>Share price<', '>Today&#39;s change<',
     'Your phone reads Stocks, usually within a few seconds. If it asks you to allow Stocks, answer there.']);
@@ -148,7 +148,7 @@ test('the Stock slot\'s dialog once Stocks is read: the places and each choice a
     'Stocks\' item read once, as the card first drew');
   const html = dialogHtml(S);
   inOrder(html, ['data-k="' + KEYS.look + '"', '<span class="ttl">Stock</span>',
-    'class="on" data-action="appSlotPickBy" data-action-arg="' + SLOT + '/list">List position',
+    'class="on" data-action="appSlotPickBy" data-action-arg="' + SLOT + '/list" aria-pressed="true">List position',
     '3 stocks, read on your phone just now', 'data-action="appSlotRead" data-action-arg="' + SLOT + '">Refresh',
     '<span class="vpl">1st<span class="vnow">now Apple Inc.</span></span><span class="vpv">AAPL +1.2%</span>',
     '<span class="vpl">2nd<span class="vnow">now Microsoft</span></span><span class="vpv">MSFT -2.9%</span>',
@@ -210,7 +210,7 @@ test('Show, the places, Select by and Decimals write the slot\'s text and values
   assert.equal(page.pickByPicked(SLOT + '/item', S), true);
   assert.equal(stored(S), T + 'ticker!=MSFT=Microsoft~' + T + 'price!=MSFT=Microsoft!!0',
     'Exact item: the stock at its place, by its id and name');
-  inOrder(dialogHtml(S), ['class="on" data-action="appSlotPickBy" data-action-arg="' + SLOT + '/item">Exact item',
+  inOrder(dialogHtml(S), ['class="on" data-action="appSlotPickBy" data-action-arg="' + SLOT + '/item" aria-pressed="true">Exact item',
     '<span class="vpl">Apple Inc.</span>', '<span class="vpl">Microsoft</span><span class="vpv">MSFT $402</span>',
     'The slot shows Microsoft wherever it moves in your list in Stocks.']);
   assert.equal(page.placePicked(SLOT + '/iGOOGL', S), true);

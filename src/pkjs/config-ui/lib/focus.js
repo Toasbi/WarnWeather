@@ -14,15 +14,27 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   : (typeof global !== 'undefined') ? (global.PConf = global.PConf || {}) : {};
 
 (function () {
-  // A field that takes text: focusing one opens the phone's keyboard, so a redraw never does.
-  var TYPED = /^(?:text|search|number|tel|url|email|password)$/;
-  // The windows open now, the top one last: {el, close, back, unwire}.
+  // The windows open now, the top one last: {el, opener, unwire}.
   var windows = [];
+  // Whether the page is putting the focus somewhere itself now (quiet).
+  var moving = false;
 
   /** @returns {?Object} The element with the focus, null for none (or only <body>). */
   function focused() {
     var el = typeof document !== 'undefined' ? document.activeElement : null;
     return el && el !== document.body ? el : null;
+  }
+
+  /**
+   * Whether the user types in an element: a text field, a search box, a text of its own. A render
+   * would take its caret and the phone's keyboard away, and focusing it opens the keyboard.
+   * @param {?Object} el The element with the focus.
+   * @returns {boolean}
+   */
+  function typesIn(el) {
+    var type = el && el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
+    return Boolean(el) && (el.isContentEditable === true || el.tagName === 'TEXTAREA'
+      || /^(text|search|number|email|url|tel|password)$/.test(type));
   }
 
   /**
@@ -49,11 +61,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @param {Array<?Object>} [hosts] The parts of the page drawn anew: a control in none of them is
    *   not noted. The whole page when left out.
    * @returns {?{host: Object, selector: string, at: number}} The note (at: its place among the
-   *   elements the selector finds), null for a control that cannot be found again or a text field.
+   *   elements the selector finds), null for a control that cannot be found again or one the user types in
+   *   (typesIn): a redraw never opens the phone's keyboard.
    */
   function mark(el, hosts) {
     var i, host, selector, all;
-    if (!el || (el.tagName === 'INPUT' && TYPED.test(el.type))) { return null; }
+    if (!el || typesIn(el)) { return null; }
     hosts = hosts || [document.body];
     for (i = 0; i < hosts.length; i++) {
       host = hosts[i];
@@ -76,14 +89,23 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var boxes = [], node, i;
     if (!el || !el.focus) { return false; }
     for (node = el.parentNode; node; node = node.parentNode) {
-      if (node.scrollTop) { boxes.push({ node: node, top: node.scrollTop }); }
+      boxes.push({ node: node, top: node.scrollTop, left: node.scrollLeft });
     }
-    el.focus({ preventScroll: true });
+    moving = true;
+    try { el.focus({ preventScroll: true }); } finally { moving = false; }
     for (i = 0; i < boxes.length; i++) {
       if (boxes[i].node.scrollTop !== boxes[i].top) { boxes[i].node.scrollTop = boxes[i].top; }
+      if (boxes[i].node.scrollLeft !== boxes[i].left) { boxes[i].node.scrollLeft = boxes[i].left; }
     }
     return true;
   }
+
+  /**
+   * Whether a focus event comes from the page putting the focus back (quiet), not from the user: for
+   * a control that acts as the keyboard reaches it.
+   * @returns {boolean}
+   */
+  function restoring() { return moving; }
 
   /**
    * Focus the control drawn in a noted one's place (mark), unless it still has the focus.
@@ -115,7 +137,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @returns {void}
    */
   function open(el, titleId, close) {
-    var entry = { el: el, close: close, back: mark(focused()) };
+    var entry = { el: el, opener: mark(focused()) };
     /**
      * Whether this window is what the keyboard is in: the last one opened, no dialog of the
      * engine's over it.
@@ -125,13 +147,16 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       var modal = document.getElementById('modal');
       return top() === el && !(modal && modal.open);
     };
+    // Escape as the key it is, ahead of the browser's own close: asked for twice without a tap
+    // between, Chromium closes a <dialog> without asking (onClosed), which flickers.
     var onKey = function (e) {
       if ((e.key !== 'Escape' && e.keyCode !== 27) || e.isComposing || !onTop()) { return; }
       e.preventDefault();
       close();
     };
     var onCancel = function (e) {
-      if (e.target !== el) { return; }
+      // One that cannot be kept from closing the <dialog> is onClosed's.
+      if (e.target !== el || e.cancelable === false) { return; }
       e.preventDefault();
       close();
     };
@@ -158,20 +183,26 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * Close a window (open), before the caller hides it or takes it off the page.
+   * Close a window (open) and hand the focus back to the control that opened it.
    * @param {Object} el The window.
-   * @returns {function(): boolean} Hands the focus back to the control that opened it, for once the
-   *   page under it is drawn; false where that control is gone.
+   * @param {function(): void} takeAway Hides the window or takes it off the page, and draws the page
+   *   under it where it changed: the focus goes to what is drawn then.
+   * @returns {void}
    */
-  function close(el) {
-    var i, entry = null;
-    for (i = 0; i < windows.length; i++) { if (windows[i].el === el) { entry = windows.splice(i, 1)[0]; } }
-    if (!entry) { return function () { return false; }; }
-    entry.unwire();
+  function close(el, takeAway) {
+    var opener = null, i;
+    for (i = windows.length - 1; i >= 0; i--) {
+      if (windows[i].el === el) {
+        opener = windows[i].opener;
+        windows[i].unwire();
+        windows.splice(i, 1);
+      }
+    }
     if (el.open && el.close) { el.close(); }
-    return function () { return back(entry.back); };
+    takeAway();
+    back(opener);
   }
 
-  PConf.focus = { focused: focused, mark: mark, back: back, quiet: quiet, open: open, close: close, top: top };
+  PConf.focus = { focused: focused, typesIn: typesIn, mark: mark, back: back, quiet: quiet, restoring: restoring, open: open, close: close, top: top };
   if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.focus; }
 })();

@@ -335,10 +335,10 @@
          * @returns {void}
          */
         var closeNewsPopup = function () {
-            var back = focus.close(newsOverlay);
-            newsOverlay.style.display = 'none';
-            backSteps.sync();
-            back();
+            focus.close(newsOverlay, function () {
+                newsOverlay.style.display = 'none';
+                backSteps.sync();
+            });
         };
         var openNewsPopup = function () {
             if (!newsOverlay) {
