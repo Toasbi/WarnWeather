@@ -573,7 +573,8 @@ automatic: aplite has no themes chapter and no radar or health frames, flint sho
 
 ### Pixel icons
 
-The status icons are drawn once per watch family and box, in `resources/pixel-icons.json`; each
+The status icons are drawn once per watch family and box, in `resources/pixel-icons.json`, each
+from one shape in WarnWeatherTools (`docs/adr/0019-one-shape-per-status-icon.md`); each
 drawing carries its size and seat (`docs/adr/0006-status-icons-carry-their-size-and-seat.md`)
 and its faded pixels, which the colour watches draw (`docs/adr/0007-status-icons-draw-faded-pixels.md`).
 The build writes each drawing in as few bytes as it finds (`docs/adr/0008-status-icons-in-fewer-bytes.md`).

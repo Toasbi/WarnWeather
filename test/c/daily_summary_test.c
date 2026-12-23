@@ -394,9 +394,10 @@ static void test_bold(void) {
           == (3 | DAILY_LOOK_ICONS | DAILY_LOOK_NO_WD | DAILY_LOOK_STACKED), "3 days bold, Weekdays off");
 }
 
-// emery's drawings' widths in the 17, 15 and 13 px boxes (resources/pixel-icons.json, 7 Dec, the
-// cloud's and the 15 px partly cloudy one's 12 Dec; test/layout/domain/daily-summary-look.test.js
-// holds them to the drawings).
+// Icons' widths in the 17, 15 and 13 px boxes: some of emery's drawings' from 12 to 23 Dec, wider
+// than any weather drawing is now, so two digits still take a day a box down in the cases below
+// (test/layout/domain/daily-summary-look.test.js holds the drawings' own widths, and that beside
+// every bold pair from -9 to 99 each keeps its 17 px drawing).
 static const uint8_t CLOUD[3] = { 19, 18, 16 };
 static const uint8_t SUN_CLOUD[3] = { 23, 19, 17 };
 static const uint8_t MOON_CLOUD[3] = { 23, 17, 16 };

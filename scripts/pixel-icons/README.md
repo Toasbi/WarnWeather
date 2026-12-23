@@ -5,7 +5,8 @@ time) and the rain alert's icons, drawn once for every box the watch draws them 
 at its own size is crisp: nothing gets scaled, so no line lands between two pixels and turns grey.
 Each drawing carries its size and its seat: the watch centres it on the text and knows nothing
 else about it ([ADR 0006](../../docs/adr/0006-status-icons-carry-their-size-and-seat.md)). The icon
-creator (WarnWeatherTools) draws and tunes them, and exports them here.
+set of the icon creator (WarnWeatherTools) draws them all, each icon from one shape at every size
+([ADR 0019](../../docs/adr/0019-one-shape-per-status-icon.md)).
 
 | File | What it does |
 |---|---|
@@ -16,8 +17,12 @@ creator (WarnWeatherTools) draws and tunes them, and exports them here.
 
 ## Changing an icon
 
-1. **Edit the drawing** in `resources/pixel-icons.json`, best in the icon creator. A drawing is
-   keyed by its watch family and box: `basalt-11` is the 144 px watches' 11-row box, `emery-17`
+1. **Change its shape** in WarnWeatherTools, `icon-creator/server/domain/icon-set/shapes/`, and draw
+   it into this checkout, in `icon-creator/`: `node scripts/icon-set/draw-icon-set.ts --app <this
+   checkout> <KEY>`. `check-icon-set.ts` there, called the same way, measures every drawing. The
+   command writes `resources/pixel-icons.json`; a size edited by hand there, or exported from the
+   creator's editor, holds until it draws that icon again. A drawing is keyed by its watch family
+   and box: `basalt-11` is the 144 px watches' 11-row box, `emery-17`
    the Pebble Time 2's 17-row one (Which boxes, below). Its `pixels` are the box's rows, `#` for a
    lit pixel and `.` for a blank one: how tall the ink is, is the icon's size; the blank rows above
    and below it are its seat. The box has an odd number of rows, so it has a middle row the watch
@@ -47,17 +52,18 @@ its ink the black and white watches' ink, its smoothing faded pixels, a third or
 ([ADR 0009](../../docs/adr/0009-status-icons-as-pixel-grids.md)). A slanted line's look is in its
 faded pixels, which the icon creator works out as the watch smooths a 1 px line.
 
-`"smoothed": true` in a size's entry is the icon creator's: the size was drawn in lines the colour
-watches smoothed, so its faded pixels are its own, and the creator's Fade adds none to them, as it
-added none to the lines (the creator's ADR 0035). The watch draws a size the same with it or
-without; the build refuses any other value, and the mark on a Pebble Classic and Steel mask.
+`"smoothed": true` in a size's entry is the icon creator's: the size's faded pixels are its own, and
+the creator's Fade adds none to them (the creator's ADR 0035). Every drawing of the icon set has
+it, as a size drawn in lines the colour watches smoothed had. The watch draws a size the same with
+it or without; the build refuses any other value, and the mark on a Pebble Classic and Steel mask.
 
 ## Faded pixels
 
 A size may carry faded pixels (`faded` in its entry): single pixels the colour watches draw a
 third or two thirds of the way from what is behind the icon to its ink, beside the ink or on it.
-They soften an outline's steps and its small dots as smoothing softens a slanted line. The icon
-creator's Fade and touch-ups set them, and its export brings them
+They soften an outline's steps and its small dots as smoothing softens a slanted line, and at 17
+rows they make a 1 px line about 1.5 px wide. The icon set draws them with the rest; the creator's
+Fade and touch-ups set those of a size exported from its editor
 ([ADR 0007](../../docs/adr/0007-status-icons-draw-faded-pixels.md)).
 
 `faded` is rows over the ink and a pixel round it: `1` a third, `2` two thirds, `.` none. The first row and column

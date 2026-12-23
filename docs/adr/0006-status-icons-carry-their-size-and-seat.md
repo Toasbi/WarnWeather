@@ -1,5 +1,9 @@
 # Status icons carry their size and seat
 
+> **Amended** by [ADR 0019](0019-one-shape-per-status-icon.md) (2026-12-23): the icon creator's
+> icon set draws every icon from one shape, and a rule sets its size and its seat, in place of the
+> eye. The drawings still carry both, and the watch still knows neither.
+
 Every status icon drawing carries how big it reads and where it sits beside the text. The watch
 centres the drawing's box on the digits' cap centre and knows nothing about one icon or another.
 Both values are set in the icon creator (WarnWeatherTools), which draws the icons. This replaces

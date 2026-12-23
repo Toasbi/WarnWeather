@@ -445,14 +445,7 @@
           "name": "PX_SUN_CLOUD_BASALT_11",
           "file": "data/PX_SUN_CLOUD_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SUN_CLOUD_BASALT_11_BW",
-          "file": "data/PX_SUN_CLOUD_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -513,7 +506,14 @@
           "name": "PX_MOON_CLOUD_BASALT_13",
           "file": "data/PX_MOON_CLOUD_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_MOON_CLOUD_BASALT_13_BW",
+          "file": "data/PX_MOON_CLOUD_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -557,14 +557,7 @@
           "name": "PX_CLOUD_BASALT_13",
           "file": "data/PX_CLOUD_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_CLOUD_BASALT_13_BW",
-          "file": "data/PX_CLOUD_BASALT_13_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -652,7 +645,14 @@
           "name": "PX_HAZE_BASALT_13",
           "file": "data/PX_HAZE_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HAZE_BASALT_13_BW",
+          "file": "data/PX_HAZE_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -686,14 +686,7 @@
           "name": "PX_DRIZZLE_BASALT_11",
           "file": "data/PX_DRIZZLE_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DRIZZLE_BASALT_11_BW",
-          "file": "data/PX_DRIZZLE_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -703,14 +696,7 @@
           "name": "PX_DRIZZLE_BASALT_13",
           "file": "data/PX_DRIZZLE_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DRIZZLE_BASALT_13_BW",
-          "file": "data/PX_DRIZZLE_BASALT_13_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -744,14 +730,7 @@
           "name": "PX_RAIN_BASALT_11",
           "file": "data/PX_RAIN_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_RAIN_BASALT_11_BW",
-          "file": "data/PX_RAIN_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -917,7 +896,14 @@
           "name": "PX_HAIL_BASALT_13",
           "file": "data/PX_HAIL_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_HAIL_BASALT_13_BW",
+          "file": "data/PX_HAIL_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -961,7 +947,14 @@
           "name": "PX_THUNDER_BASALT_13",
           "file": "data/PX_THUNDER_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_THUNDER_BASALT_13_BW",
+          "file": "data/PX_THUNDER_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1056,14 +1049,7 @@
           "name": "PX_TEMP_BASALT_13",
           "file": "data/PX_TEMP_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_TEMP_BASALT_13_BW",
-          "file": "data/PX_TEMP_BASALT_13_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1151,7 +1137,14 @@
           "name": "PX_UV_BASALT_13",
           "file": "data/PX_UV_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_UV_BASALT_13_BW",
+          "file": "data/PX_UV_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -1341,14 +1334,7 @@
           "name": "PX_POLLEN_BASALT_13",
           "file": "data/PX_POLLEN_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_POLLEN_BASALT_13_BW",
-          "file": "data/PX_POLLEN_BASALT_13_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1477,14 +1463,7 @@
           "name": "PX_STEPS_BASALT_11",
           "file": "data/PX_STEPS_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_STEPS_BASALT_11_BW",
-          "file": "data/PX_STEPS_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1579,14 +1558,7 @@
           "name": "PX_SLEEP_BASALT_11",
           "file": "data/PX_SLEEP_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEEP_BASALT_11_BW",
-          "file": "data/PX_SLEEP_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1596,14 +1568,7 @@
           "name": "PX_SLEEP_BASALT_13",
           "file": "data/PX_SLEEP_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_SLEEP_BASALT_13_BW",
-          "file": "data/PX_SLEEP_BASALT_13_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1637,14 +1602,7 @@
           "name": "PX_HEART_BASALT_11",
           "file": "data/PX_HEART_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_HEART_BASALT_11_BW",
-          "file": "data/PX_HEART_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1732,14 +1690,7 @@
           "name": "PX_BT_BASALT_11",
           "file": "data/PX_BT_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_BT_BASALT_11_BW",
-          "file": "data/PX_BT_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -1790,14 +1741,7 @@
           "name": "PX_BT_OFF_BASALT_11",
           "file": "data/PX_BT_OFF_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_BT_OFF_BASALT_11_BW",
-          "file": "data/PX_BT_OFF_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -2122,7 +2066,14 @@
           "name": "PX_TIMER_BASALT_13",
           "file": "data/PX_TIMER_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_TIMER_BASALT_13_BW",
+          "file": "data/PX_TIMER_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -2210,7 +2161,14 @@
           "name": "PX_POMODORO_BASALT_13",
           "file": "data/PX_POMODORO_BASALT_13.grid",
           "targetPlatforms": [
-            "basalt",
+            "basalt"
+          ]
+        },
+        {
+          "type": "raw",
+          "name": "PX_POMODORO_BASALT_13_BW",
+          "file": "data/PX_POMODORO_BASALT_13_BW.grid",
+          "targetPlatforms": [
             "diorite",
             "flint"
           ]
@@ -2816,14 +2774,7 @@
           "name": "PX_DAWN_BASALT_11",
           "file": "data/PX_DAWN_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DAWN_BASALT_11_BW",
-          "file": "data/PX_DAWN_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]
@@ -2874,14 +2825,7 @@
           "name": "PX_DUSK_BASALT_11",
           "file": "data/PX_DUSK_BASALT_11.grid",
           "targetPlatforms": [
-            "basalt"
-          ]
-        },
-        {
-          "type": "raw",
-          "name": "PX_DUSK_BASALT_11_BW",
-          "file": "data/PX_DUSK_BASALT_11_BW.grid",
-          "targetPlatforms": [
+            "basalt",
             "diorite",
             "flint"
           ]

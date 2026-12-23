@@ -278,12 +278,16 @@ test('the days shown: those whose noon is past today\'s midnight drop out, each 
 });
 
 // THE ICONS (the owner, 7 Dec: "choose for now the next smaller size of the icon if it does not
-// fit"): the rule over the drawings' own widths and the watch's fonts, the cases of
-// test/c/daily_summary_test.c test_icons.
+// fit"): the rule over icons' widths and the watch's fonts, the cases of test/c/daily_summary_test.c
+// test_icons, and the drawings' own widths.
 const PixelIcon = require('../../../src/pkjs/page/weather/pixel-icon.js');
 const WT = require('../../../src/pkjs/page/layout/watch-text.js');
-// Each icon's drawing's width in the 17, 15 and 13 px boxes on 7 Dec, the cloud's and the 15 px
-// partly cloudy one's narrower drawings of 12 Dec (ADR 0015's table).
+// Every weather drawing's width in the 17, 15 and 13 px boxes since 23 Dec (ADR 0015's list).
+const DRAWN_W = { SUN: [17, 15, 13], MOON: [16, 15, 12], SUN_CLOUD: [18, 16, 14], MOON_CLOUD: [18, 16, 14],
+  CLOUD: [18, 16, 14], FOG: [17, 15, 13], HAZE: [17, 15, 13], DRIZZLE: [17, 15, 13], RAIN: [17, 15, 13],
+  SLEET: [17, 15, 13], SNOW: [17, 15, 13], HAIL: [17, 15, 13], THUNDER: [17, 15, 13], WIND: [15, 13, 11] };
+// The icons of the cases: as wide as these drawings were from 12 to 23 Dec, wider than any is now, so
+// two digits still take a day a box down in them, as three do beside today's drawings.
 const ICON_W = { CLOUD: [19, 18, 16], SUN_CLOUD: [23, 19, 17], MOON_CLOUD: [23, 17, 16], SUN: [19, 16, 15],
   SLEET: [20, 18, 15], RAIN: [18, 16, 14] };
 /** @param {number} v @param {boolean} bold @returns {number} Gothic 24's digits 9 px, '-' 6; bold 10, 6. */
@@ -299,10 +303,13 @@ const dayW = (hi, lo, bold, icon) => ({ wd: 30, hi: numW(hi, bold), bar: bold ? 
 const boxes = (ws, look, cw) => ws.map((w) => L.dayIconPx(w, look, cw));
 
 test('the icons\' widths and the numbers\' are the watch\'s: each drawing in the 17, 15 and 13 px boxes, Gothic 24 and its bold', () => {
-  Object.keys(ICON_W).forEach((name) => {
-    const key = PixelIcon.pixels.ids['STATUS_ICON_COND_' + name];
-    assert.deepEqual([L.ICON_PX, L.ICON_SMALL_PX, L.ICON_SMALLEST_PX].map((box) => PixelIcon.forBox(key, 'emery', box).w),
-      ICON_W[name], name + ': ADR 0015 and these cases follow the drawings; change them together');
+  const COND = 'STATUS_ICON_COND_';
+  assert.deepEqual(Object.keys(PixelIcon.pixels.ids).filter((id) => id.indexOf(COND) === 0).map((id) => id.slice(COND.length)).sort(),
+    Object.keys(DRAWN_W).sort(), 'every weather icon');
+  Object.keys(DRAWN_W).forEach((name) => {
+    assert.deepEqual([L.ICON_PX, L.ICON_SMALL_PX, L.ICON_SMALLEST_PX].map((box) =>
+      PixelIcon.forBox(PixelIcon.pixels.ids[COND + name], 'emery', box).w),
+    DRAWN_W[name], name + ': ADR 0015 and this table follow the drawings; change them together');
   });
   [5, 45, -1, -12, 105].forEach((v) => {
     assert.equal(numW(v, false), WT.width(L.FONT_H, false, String(v)), String(v));
@@ -318,6 +325,20 @@ test('the icons\' widths and the numbers\' are the watch\'s: each drawing in the
   });
   assert.equal(WT.width(L.FONT_H, false, '|'), 3);
   assert.equal(WT.width(L.FONT_H, true, '|'), 4);
+});
+
+test('each weather icon keeps its 17 px drawing at 5 days bold beside every high over low from -9 to 99', () => {
+  const look = 5 | ICONS | L.LOOK.STACKED | L.LOOK.BESIDE;
+  Object.keys(DRAWN_W).forEach((name) => {
+    for (let hi = -9; hi <= 99; hi++) {
+      for (let lo = -9; lo <= hi; lo++) {
+        const w = dayW(hi, lo, true, DRAWN_W[name]), fit = L.fit(5 | ICONS | L.LOOK.BOLD, [w, w, w, w, w], 40);
+        assert.equal(fit & ~L.LOOK.GAP, look, name + ' beside ' + hi + ' over ' + lo + ': its icon and its weekday kept');
+        assert.equal(L.dayIconPx(w, fit, 40), 17, name + ' beside ' + hi + ' over ' + lo);
+        assert.ok(L.alignsAt(w, fit, 17, 40), name + ' beside ' + hi + ' over ' + lo + ': the digits one over the other');
+      }
+    }
+  });
 });
 
 test('a day whose icon doesn\'t fit beside its numbers takes it a box smaller, 15 then 13, that day alone; the band keeps its look and its height', () => {
