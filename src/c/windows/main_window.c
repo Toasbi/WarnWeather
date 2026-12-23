@@ -295,6 +295,9 @@ static void render_active_view(void) {
         }
     }
 #endif
+#if defined(PBL_ROUND)
+    time_layer_set_large(L.clock_large);   // round: a view without a graph draws a larger clock
+#endif
     // Tier push: per-view layout facts flow one way, view spec -> window -> owner ->
     // layer/row state. Layers never read tier facts from config (see CONTEXT.md
     // "Tier push"). Sits after the peek fork above, so the pushed facts track

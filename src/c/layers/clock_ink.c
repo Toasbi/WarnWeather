@@ -30,4 +30,12 @@ ClockInk clock_ink_for(int16_t time_font) {
     };
     return k[time_font];
 }
+
+#if defined(PBL_ROUND)
+ClockInk clock_ink_large(int16_t time_font) {
+    return time_font == TIME_FONT_ROBOTO ? (ClockInk){ 2, CLOCK_GLYPHS_ROBOTO_LARGE_INK_H }
+         : time_font == TIME_FONT_BITHAM ? (ClockInk){ 2, CLOCK_GLYPHS_BITHAM_LARGE_INK_H }
+         : (ClockInk){ 0, 0 };
+}
+#endif
 #endif   /* WW_CLOCK_INK — aplite links none of this; see wscript */

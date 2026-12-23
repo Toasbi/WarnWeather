@@ -77,11 +77,20 @@
 // spec's measured table exactly (basalt noCal 9/8, emery noCal 14/14, basalt leco 11/12).
 #if defined(WW_CLOCK_INK)
 ClockInk clock_ink_for(int16_t time_font);
+#if defined(PBL_ROUND)
+// round: the larger digits' (clock_glyphs.h CLOCK_GLYPHS_LARGE), ink_h 0 for a face without them.
+ClockInk clock_ink_large(int16_t time_font);
+#endif
 #endif
 
 // Build the layout's font metrics for RIGHT NOW. The platform arms live here, in the leaf file,
 // so main_window.c stays free of #ifdefs and simply writes `LAYOUT_METRICS_NOW()`.
-#if defined(WW_CLOCK_INK)
+#if defined(PBL_ROUND)
+#define LAYOUT_METRICS_NOW()                                                  \
+    ((LayoutMetrics){ (int16_t) status_forecast_band_h(status_full_tier_font()), \
+                      clock_ink_for(config_get()->time_font),                 \
+                      clock_ink_large(config_get()->time_font) })
+#elif defined(WW_CLOCK_INK)
 #define LAYOUT_METRICS_NOW()                                                  \
     ((LayoutMetrics){ (int16_t) status_forecast_band_h(status_full_tier_font()), \
                       clock_ink_for(config_get()->time_font) })

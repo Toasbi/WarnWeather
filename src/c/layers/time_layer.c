@@ -106,6 +106,18 @@ static bool s_glyphs;            // true: the digits draw as glyphs, else as tex
 static GPoint s_glyph_origin;    // pen x of the first digit, and the digits' first inked row
 #endif
 
+#if defined(PBL_ROUND)
+// round: whether the view draws the larger digits (layout_round.c), set before the refresh that
+// follows every change of view; and the face the glyphs draw with it.
+static bool s_large;
+void time_layer_set_large(bool large) { s_large = large; }
+static int16_t glyph_face(void) {
+    return (int16_t) (config_get()->time_font | (s_large ? CLOCK_GLYPHS_LARGE : 0));
+}
+#elif defined(PBL_COLOR)
+static int16_t glyph_face(void) { return config_get()->time_font; }
+#endif
+
 // The clock draws in the container itself, which IS the band: main_window re-frames it per
 // view, and it clips to it. The digits first (the glyphs, or the text in the active time font),
 // then the AM/PM label over them, each in the ink the theme gives it at this draw. The text
@@ -115,7 +127,7 @@ static void container_update(Layer *layer, GContext *ctx) {
     const GColor time_ink = theme_pick(config_get()->color_time, theme_fg());
 #if defined(PBL_COLOR)
     if (s_glyphs) {
-        clock_glyphs_draw(ctx, config_get()->time_font, s_time_text, s_glyph_origin, time_ink);
+        clock_glyphs_draw(ctx, glyph_face(), s_time_text, s_glyph_origin, time_ink);
     } else
 #endif
     {
@@ -140,6 +152,9 @@ static GSize text_size(const char *text, GFont font, int w, int h) {
 // The active time font's measured ink — where its digits sit inside their line box, which is
 // what both the band solver and the AM/PM label are seated against.
 static ClockInk time_layer_ink(void) {
+#if defined(PBL_ROUND)
+    if (s_large) { return clock_ink_large(config_get()->time_font); }
+#endif
 #if defined(WW_CLOCK_INK)
     return clock_ink_for(config_get()->time_font);
 #else
@@ -186,7 +201,7 @@ void time_layer_tick() {
         // the first inked row is the one the band solver was given (clock_ink_for reports these
         // faces' ink_h from the same glyphs), so the band's centring holds with no line box in
         // between to measure.
-        digits_w = clock_glyphs_width(config_get()->time_font, s_time_text);
+        digits_w = clock_glyphs_width(glyph_face(), s_time_text);
         text_left = clock_seat_x(bounds.size.w, digits_w, am_pm_text_w);
         s_glyph_origin = GPoint(text_left, clock_ink_top_in_band(bounds.size.h, time_layer_ink()));
     } else

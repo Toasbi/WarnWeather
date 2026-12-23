@@ -13,6 +13,13 @@ _Static_assert(RESOURCE_ID_CLOCK_ROBOTO_10 == RESOURCE_ID_CLOCK_ROBOTO_0 + CLOCK
 _Static_assert(RESOURCE_ID_CLOCK_BITHAM_10 == RESOURCE_ID_CLOCK_BITHAM_0 + CLOCK_GLYPH_COUNT - 1,
                "CLOCK_BITHAM_0..10 must be consecutive resources");
 
+#if defined(PBL_ROUND)
+_Static_assert(RESOURCE_ID_CLOCK_ROBOTO_LARGE_10 == RESOURCE_ID_CLOCK_ROBOTO_LARGE_0 + CLOCK_GLYPH_COUNT - 1,
+               "CLOCK_ROBOTO_LARGE_0..10 must be consecutive resources");
+_Static_assert(RESOURCE_ID_CLOCK_BITHAM_LARGE_10 == RESOURCE_ID_CLOCK_BITHAM_LARGE_0 + CLOCK_GLYPH_COUNT - 1,
+               "CLOCK_BITHAM_LARGE_0..10 must be consecutive resources");
+#endif
+
 typedef struct {
     uint32_t first_id;        // the face's '0' (resources/img/clock-<face>-0~<platform>.png)
     const ClockGlyph *glyphs; // '0'..'9', then ':'
@@ -24,6 +31,15 @@ static const ClockGlyphFace *face_for(int16_t time_font) {
         RESOURCE_ID_CLOCK_ROBOTO_0, CLOCK_GLYPHS_ROBOTO, CLOCK_GLYPHS_ROBOTO_INK_H };
     static const ClockGlyphFace bitham = {
         RESOURCE_ID_CLOCK_BITHAM_0, CLOCK_GLYPHS_BITHAM, CLOCK_GLYPHS_BITHAM_INK_H };
+#if defined(PBL_ROUND)
+    // round: the larger digits of a view without a graph (clock_glyphs.h CLOCK_GLYPHS_LARGE).
+    static const ClockGlyphFace roboto_large = {
+        RESOURCE_ID_CLOCK_ROBOTO_LARGE_0, CLOCK_GLYPHS_ROBOTO_LARGE, CLOCK_GLYPHS_ROBOTO_LARGE_INK_H };
+    static const ClockGlyphFace bitham_large = {
+        RESOURCE_ID_CLOCK_BITHAM_LARGE_0, CLOCK_GLYPHS_BITHAM_LARGE, CLOCK_GLYPHS_BITHAM_LARGE_INK_H };
+    if (time_font == (TIME_FONT_ROBOTO | CLOCK_GLYPHS_LARGE)) { return &roboto_large; }
+    if (time_font == (TIME_FONT_BITHAM | CLOCK_GLYPHS_LARGE)) { return &bitham_large; }
+#endif
     if (time_font == TIME_FONT_ROBOTO) { return &roboto; }
     if (time_font == TIME_FONT_BITHAM) { return &bitham; }
     return NULL;

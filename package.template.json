@@ -370,6 +370,226 @@
           ]
         },
         {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_0",
+          "file": "img/clock-roboto-large-0.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_1",
+          "file": "img/clock-roboto-large-1.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_2",
+          "file": "img/clock-roboto-large-2.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_3",
+          "file": "img/clock-roboto-large-3.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_4",
+          "file": "img/clock-roboto-large-4.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_5",
+          "file": "img/clock-roboto-large-5.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_6",
+          "file": "img/clock-roboto-large-6.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_7",
+          "file": "img/clock-roboto-large-7.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_8",
+          "file": "img/clock-roboto-large-8.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_9",
+          "file": "img/clock-roboto-large-9.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_ROBOTO_LARGE_10",
+          "file": "img/clock-roboto-large-10.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_0",
+          "file": "img/clock-bitham-large-0.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_1",
+          "file": "img/clock-bitham-large-1.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_2",
+          "file": "img/clock-bitham-large-2.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_3",
+          "file": "img/clock-bitham-large-3.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_4",
+          "file": "img/clock-bitham-large-4.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_5",
+          "file": "img/clock-bitham-large-5.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_6",
+          "file": "img/clock-bitham-large-6.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_7",
+          "file": "img/clock-bitham-large-7.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_8",
+          "file": "img/clock-bitham-large-8.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_9",
+          "file": "img/clock-bitham-large-9.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
+          "type": "bitmap",
+          "name": "CLOCK_BITHAM_LARGE_10",
+          "file": "img/clock-bitham-large-10.png",
+          "memoryFormat": "2BitPalette",
+          "storageFormat": "pbi",
+          "targetPlatforms": [
+            "gabbro"
+          ]
+        },
+        {
           "type": "raw",
           "name": "PX_SUN_BASALT_11",
           "file": "data/PX_SUN_BASALT_11.grid",

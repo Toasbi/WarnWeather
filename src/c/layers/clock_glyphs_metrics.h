@@ -75,3 +75,32 @@ static const ClockGlyph CLOCK_GLYPHS_BITHAM[CLOCK_GLYPH_COUNT] = {
 #else
 #error "No anti-aliased clock glyphs for this colour platform: add it to scripts/gen-clock-glyphs.py"
 #endif
+
+#if defined(PBL_ROUND)
+static const ClockGlyph CLOCK_GLYPHS_ROBOTO_LARGE[CLOCK_GLYPH_COUNT] = {
+    { 40,   4, 48 },  // '0'
+    { 26,   7, 48 },  // '1'
+    { 42,   3, 48 },  // '2'
+    { 42,   2, 48 },  // '3'
+    { 44,   2, 48 },  // '4'
+    { 41,   4, 48 },  // '5'
+    { 41,   4, 48 },  // '6'
+    { 42,   3, 48 },  // '7'
+    { 41,   4, 48 },  // '8'
+    { 41,   3, 48 },  // '9'
+    { 14,   5, 24 },  // ':'
+};
+static const ClockGlyph CLOCK_GLYPHS_BITHAM_LARGE[CLOCK_GLYPH_COUNT] = {
+    { 44,   3, 51 },  // '0'
+    { 19,   1, 28 },  // '1'
+    { 40,   1, 44 },  // '2'
+    { 40,   0, 43 },  // '3'
+    { 47,   3, 51 },  // '4'
+    { 40,   1, 44 },  // '5'
+    { 42,   3, 47 },  // '6'
+    { 40,   2, 45 },  // '7'
+    { 43,   3, 49 },  // '8'
+    { 42,   2, 47 },  // '9'
+    { 11,   3, 17 },  // ':'
+};
+#endif

@@ -35,6 +35,8 @@
 #define ROUND_CLOCK_AIR    6
 #define ROUND_CLOCK_H      (46 + 2 * ROUND_CLOCK_AIR)
 #define ROUND_CLOCK_UNDER_STRIP (ROUND_STRIP_Y + 13)
+// The rows the strip's line and its tails take: a band under the strip starts below them.
+#define ROUND_STRIP_INK_H  status_strip_ink_h(ROUND_STRIP_H, ROUND_STRIP_FONT_H)
 // The calendar: Gothic 18 digits in rows of 18, in columns as wide as the circle allows.
 #define ROUND_CAL_ROW_H    18
 #define ROUND_CAL_INK_OVER 3    // a digit's clear rows in its cell (calendar_metrics.h)
@@ -49,6 +51,7 @@
 #define ROUND_GRAPH_X      8    // a graph's columns to the screen's sides, where the circle allows it
 // The columns each band needs on its outermost inked rows, wherever it stands first or last.
 #define ROUND_NEED_CLOCK   164  // four Roboto digits and the colon
+#define ROUND_NEED_CLOCK_LARGE 221   // the larger digits of either face
 #define ROUND_NEED_ROW     176
 #define ROUND_NEED_CAL     (7 * 22 + 2)   // two 7 px digits and 8 px of air a day, as on emery
 #define ROUND_NEED_DAILY   180
@@ -96,14 +99,15 @@ static int graph_rows(const ViewSpec *s, uint8_t b) {
         : band_rows(s->body_size, 0, s->body == BODY_FORECAST);
 }
 
-// Band `b` at its own height; a filling graph's comes once the others' are known.
-static RoundBand band_of(const ViewSpec *s, uint8_t b, LayoutMetrics m) {
+// Band `b` at its own height; a filling graph's comes once the others' are known. `large`: the
+// clock draws its larger digits.
+static RoundBand band_of(const ViewSpec *s, uint8_t b, LayoutMetrics m, bool large) {
     RoundBand r = { .id = b, .kind = (uint8_t) kind_of(s, b) };
     switch (r.kind) {
         case KIND_CLOCK:
-            r.h = ROUND_CLOCK_H;
+            r.h = large ? m.clock_large.ink_h + 2 * ROUND_CLOCK_AIR : ROUND_CLOCK_H;
             r.over = r.under = ROUND_CLOCK_AIR;
-            r.need = r.need_foot = ROUND_NEED_CLOCK;
+            r.need = r.need_foot = large ? ROUND_NEED_CLOCK_LARGE : ROUND_NEED_CLOCK;
             break;
         case KIND_ROW: {
             const bool squeezed = s->status_tier == LAYOUT_TIER_FULL;
@@ -176,13 +180,13 @@ static GRect frame_of(int d, const RoundBand *r) {
 
 // The clock's frame at row `y`: as wide as the screen is beside its AM/PM label, which stands on
 // the digits' edge nearer the screen's middle (round_screen.h round_label_low, time_layer.c).
-static GRect clock_frame(int d, int y, ClockInk ink) {
-    const int top = y + clock_ink_top_in_band(ROUND_CLOCK_H, ink);
+static GRect clock_frame(int d, int y, int h, ClockInk ink) {
+    const int top = y + clock_ink_top_in_band(h, ink);
     const int end = top + ink.ink_h - 1;
     const int cap = status_cap_h(18) - 1;
     const int x = 1 + (round_label_low(d, top, ink.ink_h) ? round_inset_box(d, end - cap, end)
                                                           : round_inset_box(d, top, top + cap));
-    return GRect(x, y, d - 2 * x, ROUND_CLOCK_H);
+    return GRect(x, y, d - 2 * x, h);
 }
 
 // The view's `n` bands, `list`, on a screen `d` px across whose rows from `bottom` on are covered
@@ -192,32 +196,38 @@ static void stack_round(MainLayout *L, int d, int bottom, const ViewSpec *spec,
     const bool strip = spec->strip_off == 0;
     const uint8_t join = layout_daily_join(spec);
     RoundBand band[STK_BANDS];
-    int fill = -1;
-    int used = 0;
-    for (int i = 0; i < n; i++) {
-        band[i] = band_of(spec, list[i], m);
-        if (is_graph(band[i].kind) && band[i].h == 0) { fill = i; }
-        if (i + 1 == n || (band[i].kind == KIND_DAILY
-                           && (list[i + 1] == STK_CLOCK || join == DAILY_JOIN_OVER))) {
-            band[i].gap = 0;
+    int fill, used, start, floor;
+    // A view without a graph is its clock's: the larger digits, while the stack fits with them.
+    bool large = m.clock_large.ink_h > 0 && spec->clock_off == 0;
+    for (int i = 0; i < n; i++) { large = large && !is_graph(kind_of(spec, list[i])); }
+    for (;; large = false) {
+        fill = -1;
+        used = 0;
+        for (int i = 0; i < n; i++) {
+            band[i] = band_of(spec, list[i], m, large);
+            if (is_graph(band[i].kind) && band[i].h == 0) { fill = i; }
+            if (i + 1 == n || (band[i].kind == KIND_DAILY
+                               && (list[i + 1] == STK_CLOCK || join == DAILY_JOIN_OVER))) {
+                band[i].gap = 0;
+            }
+            used += band[i].h + band[i].gap;
         }
-        used += band[i].h + band[i].gap;
-    }
-
-    int start = ROUND_STRIP_Y;
-    int floor = bottom;
-    if (n > 0) {
-        start = round_first_row(d, band[0].need) - band[0].over;
-        if (strip) {
-            const int under = band[0].kind == KIND_CLOCK
-                ? ROUND_CLOCK_UNDER_STRIP
-                : ROUND_STRIP_Y + status_strip_ink_h(ROUND_STRIP_H, ROUND_STRIP_FONT_H);
-            if (start < under) { start = under; }
+        start = ROUND_STRIP_Y;
+        floor = bottom;
+        if (n > 0) {
+            start = round_first_row(d, band[0].need) - band[0].over;
+            if (strip) {
+                const int under = band[0].kind == KIND_CLOCK ? ROUND_CLOCK_UNDER_STRIP
+                                                             : ROUND_STRIP_Y + ROUND_STRIP_INK_H;
+                if (start < under) { start = under; }
+            }
+            const RoundBand *const last = &band[n - 1];
+            const int foot = d - round_first_row(d, last->need_foot) + last->under;
+            if (floor > foot) { floor = foot; }
         }
-        const RoundBand *const last = &band[n - 1];
-        const int foot = d - round_first_row(d, last->need_foot) + last->under;
-        if (floor > foot) { floor = foot; }
+        if (!large || used <= floor - start) { break; }
     }
+    const ClockInk ink = large ? m.clock_large : m.clock;
     if (fill >= 0) {
         const int h = floor - start - used;
         band[fill].h = h > 0 ? h : 0;
@@ -236,18 +246,19 @@ static void stack_round(MainLayout *L, int d, int bottom, const ViewSpec *spec,
     const int block_end = n > 0 ? band[n - 1].y + band[n - 1].h : start;
 
     // The clock's digits stand halfway between the ink over them and the ink under them; without
-    // either, in the middle of its slot.
+    // either, in the middle of its slot. The strip over a leading clock counts only while the stack
+    // stays under it: a stack nothing fills moves away from it below.
     int clock_y = 0;
     if (clock_at >= 0) {
         const RoundBand *const c = &band[clock_at];
-        const bool over = clock_at > 0 || strip;
+        const bool over = clock_at > 0 || (strip && fill >= 0);
         const bool under = clock_at + 1 < n;
         const int above = clock_at > 0 ? ink_last(&band[clock_at - 1])
             : ROUND_STRIP_Y + status_strip_seat_y(ROUND_STRIP_H, ROUND_STRIP_FONT_H)
               + ROUND_STRIP_FONT_H - 1;
         clock_y = over && under
-            ? clock_seat_y(ROUND_CLOCK_H, m.clock, above, ink_first(&band[clock_at + 1]))
-            : c->y - m.clock.centre_off;
+            ? clock_seat_y(c->h, ink, above, ink_first(&band[clock_at + 1]))
+            : c->y - ink.centre_off;
     }
 
     // A stack nothing fills has free rows; the strip stays.
@@ -255,7 +266,7 @@ static void stack_round(MainLayout *L, int d, int bottom, const ViewSpec *spec,
         const int slack = floor - block_end;
         const int off = slack <= 0 ? 0
             : stack_align_offset(align, slack, clock_at >= 0, clock_y,
-                                 d / 2 - ROUND_CLOCK_H / 2 - m.clock.centre_off);
+                                 clock_at < 0 ? 0 : d / 2 - band[clock_at].h / 2 - ink.centre_off);
         for (int i = 0; i < n; i++) { band[i].y += off; }
         clock_y += off;
         y = block_end + off;
@@ -268,14 +279,21 @@ static void stack_round(MainLayout *L, int d, int bottom, const ViewSpec *spec,
     GRect rect[STK_BANDS];
     for (int b = 0; b < STK_BANDS; b++) { rect[b] = parked; }
     for (int i = 0; i < n; i++) {
-        rect[band[i].id] = i == clock_at ? clock_frame(d, clock_y, m.clock) : frame_of(d, &band[i]);
+        rect[band[i].id] = i == clock_at ? clock_frame(d, clock_y, band[i].h, ink)
+                                         : frame_of(d, &band[i]);
     }
 
     // The strip's line: the columns on its caps' first row, less one for an icon that rises over it.
-    const int cap_y = ROUND_STRIP_Y + status_strip_seat_y(ROUND_STRIP_H, ROUND_STRIP_FONT_H)
+    // It holds the date, so it stands right over a calendar that leads the stack, wherever that is.
+    int strip_y = ROUND_STRIP_Y;
+    if (n > 0 && band[0].kind == KIND_CALENDAR && band[0].y - ROUND_STRIP_INK_H > strip_y) {
+        strip_y = band[0].y - ROUND_STRIP_INK_H;
+    }
+    const int cap_y = strip_y + status_strip_seat_y(ROUND_STRIP_H, ROUND_STRIP_FONT_H)
                       + status_ink_top(ROUND_STRIP_FONT_H);
     const int strip_x = round_inset(d, cap_y - 1) + 1;
-    L->top_status = GRect(strip_x, ROUND_STRIP_Y, d - 2 * strip_x, strip ? ROUND_STRIP_H : 0);
+    L->top_status = GRect(strip_x, strip_y, d - 2 * strip_x, strip ? ROUND_STRIP_H : 0);
+    L->clock_large = large;
     L->top = rect[STK_TOP];
     L->time = rect[STK_CLOCK];
     L->status = rect[STK_A];

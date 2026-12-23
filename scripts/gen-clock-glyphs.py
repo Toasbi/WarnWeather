@@ -64,6 +64,11 @@ FACES = [
     ('ROBOTO', 'roboto', 'Roboto-Bold.ttf', {'basalt': 49, 'emery': 62}),
     ('BITHAM', 'bitham', 'Montserrat-Medium.ttf', {'basalt': 44, 'emery': 62}),
 ]
+# The round screens' larger digits, for a view without a graph (layout_round.c): one size, gabbro's.
+LARGE_FACES = [
+    ('ROBOTO_LARGE', 'roboto-large', 'Roboto-Bold.ttf', 84),
+    ('BITHAM_LARGE', 'bitham-large', 'Montserrat-Medium.ttf', 76),
+]
 PLATFORMS = ['basalt', 'emery']
 PLATFORM_MACRO = {'basalt': 'PBL_PLATFORM_BASALT', 'emery': 'PBL_PLATFORM_EMERY'}
 # The colour platforms that draw another one's glyphs: {platform: whose}.
@@ -564,6 +569,11 @@ def platform_arms(emit):
     return out + PLATFORM_ARMS_END
 
 
+def round_arm(lines):
+    """The round screens' own lines (LARGE_FACES), after the platforms' arms."""
+    return ['#if defined(PBL_ROUND)'] + lines + ['#endif', '']
+
+
 def write(path, lines):
     with open(path, 'w') as f:
         f.write('\n'.join(lines))
@@ -584,6 +594,9 @@ def write_ink_header(results):
         '#define CLOCK_GLYPHS_%s_INK_H %d  // %s px' % (name, results[(platform, name)]['ink_h'],
                                                       results[(platform, name)]['size'])
         for name, _stem, _ttf, _sizes in FACES]))
+    out.extend(round_arm([
+        '#define CLOCK_GLYPHS_%s_INK_H %d  // %s px' % (name, results[('gabbro', name)]['ink_h'], size)
+        for name, _stem, _ttf, size in LARGE_FACES]))
     return write(os.path.join(ROOT, 'src', 'c', 'layers', 'clock_glyphs_ink.h'), out)
 
 
@@ -618,6 +631,10 @@ def write_header(results):
             lines.extend(c_table(name, r['glyphs']))
         return lines
     out.extend(platform_arms(tables))
+    large = []
+    for name, _stem, _ttf, _size in LARGE_FACES:
+        large.extend(c_table(name, results[('gabbro', name)]['glyphs']))
+    out.extend(round_arm(large))
     return write(os.path.join(ROOT, 'src', 'c', 'layers', 'clock_glyphs_metrics.h'), out)
 
 
@@ -679,6 +696,13 @@ def main():
             widest = max(sum(adv[c] for c in s) for s in ['00:00', '12:34', '20:08', '08:08'])
             print('%-6s %-6s %2dpx  ink_h %2d  widest glyph %2d px  widest-ish time %d px'
                   % (platform, stem, sizes[platform], ink_h, max(g['w'] for g in glyphs), widest))
+    for name, stem, ttf_name, size in LARGE_FACES:
+        glyphs, ink_top, ink_h = render_face(os.path.join(ROOT, 'resources', 'fonts', ttf_name), size)
+        for n, g in enumerate(glyphs):
+            build_glyph(g, ink_top, ink_h).save(
+                os.path.join(ROOT, 'resources', 'img', 'clock-%s-%d~gabbro.png' % (stem, n)), optimize=True)
+        results[('gabbro', name)] = {'glyphs': glyphs, 'ink_top': ink_top, 'ink_h': ink_h, 'size': size}
+        print('gabbro %-12s %2dpx  ink_h %2d  widest glyph %2d px' % (stem, size, ink_h, max(g['w'] for g in glyphs)))
     for path in (write_ink_header(results), write_header(results)):
         print('wrote', os.path.relpath(path, ROOT))
     if args.preview:

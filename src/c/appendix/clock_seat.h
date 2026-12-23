@@ -40,6 +40,9 @@ typedef struct {
 #if defined(WW_CLOCK_INK)
     ClockInk clock;      // the active time font's measured ink
 #endif
+#if defined(PBL_ROUND)
+    ClockInk clock_large;   // round: its larger digits', ink_h 0 where it has none
+#endif
 } LayoutMetrics;
 
 // ── Clock seating ────────────────────────────────────────────────────────────

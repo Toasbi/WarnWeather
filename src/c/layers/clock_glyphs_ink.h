@@ -14,3 +14,8 @@
 #else
 #error "No anti-aliased clock glyphs for this colour platform: add it to scripts/gen-clock-glyphs.py"
 #endif
+
+#if defined(PBL_ROUND)
+#define CLOCK_GLYPHS_ROBOTO_LARGE_INK_H 61  // 84 px
+#define CLOCK_GLYPHS_BITHAM_LARGE_INK_H 56  // 76 px
+#endif

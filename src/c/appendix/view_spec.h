@@ -27,6 +27,9 @@ typedef struct {
     GRect time;
     GRect bottom;        // BottomView band: forecast / health_graph (same frame)
     GRect loading;
+#if defined(PBL_ROUND)
+    bool clock_large;   // round: the clock draws its larger digits (layout_round.c)
+#endif
     GRect radar;         // rain_radar frame: == top in full/compact, == bottom in none
 #if defined(PBL_PLATFORM_EMERY)
     // emery: Daily summary's band (ViewSpec.daily), zero rows parked at its seat without it.

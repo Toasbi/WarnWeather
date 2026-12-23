@@ -17,6 +17,12 @@
 // every call site is guarded the same way.
 #if defined(PBL_COLOR)
 
+#if defined(PBL_ROUND)
+// round: OR-ed into a time font, its larger digits, which a view without a graph draws
+// (windows/layout_round.c). LECO has none: the firmware's largest is the one it draws everywhere.
+#define CLOCK_GLYPHS_LARGE 0x100
+#endif
+
 // Whether `time_font` draws through the glyph images: Roboto and Bitham, not LECO. Their ink
 // heights, which the layout solver seats the band with, are in clock_glyphs_ink.h.
 bool clock_glyphs_face(int16_t time_font);
