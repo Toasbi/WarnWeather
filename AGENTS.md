@@ -19,6 +19,19 @@ Other references:
 - For Pebble C SDK lookups, use the `pebble` skill in `.agents/skills/`. The C API is not in
   your training data, so look up any SDK call you aren't certain of before using it.
 
+## Watches
+
+The app builds for aplite (Pebble Classic, Steel), basalt (Pebble Time), diorite (Pebble 2), flint
+(Pebble 2 Duo), emery (Pebble Time 2) and gabbro (Pebble Round 2, a round 260 px screen).
+
+- gabbro is in the emery class: `wscript` builds it with `PBL_PLATFORM_EMERY` defined too, so what
+  this file says of emery holds for both. Only what needs the Pebble Time 2's heart rate sensor or
+  RGB backlight is the Pebble Time 2's alone. On the phone, ask `config-ui/lib/platform.js`
+  (`isEmeryClass`, or the env fact of the feature) instead of comparing with `'emery'`.
+- What a round screen does differently sits behind `PBL_ROUND` in C and `env.round` on the phone.
+  It has a geometry of its own (`src/c/windows/layout_round.c`), the graph in the middle
+  (`docs/adr/0019-a-round-screen-seats-the-graph-in-the-middle.md`).
+
 ## Build and verify loop
 
 - After any change, run `mise build` to check that it builds.
@@ -113,7 +126,7 @@ README.md.
   because the AppMessage channel is half-duplex and back-to-back sends collide. They commit
   the last-sent cache only in the ACK callback, so a NACK retries next time.
 - Keep the bundled message within the watch's inbox. `inbox_size` is 536 B on aplite,
-  1536 B on emery and 640 B everywhere else (`src/c/appendix/app_message.c`).
+  1536 B on emery and gabbro and 640 B everywhere else (`src/c/appendix/app_message.c`).
   - All changed categories ride in one send, so a new or enlarged payload key has to keep
     the *heaviest* bundle under budget on every platform. An overflow is dropped silently
     (`APP_MSG_BUFFER_OVERFLOW` → "Message dropped!").
@@ -339,7 +352,7 @@ build and release steps.
   life.
 - Derive geometry from `layer_get_bounds()`; never hardcode screen sizes.
 - When branching on `#ifdef PBL_PLATFORM_EMERY`, add a brief `emery:` comment explaining
-  the Emery-specific behavior.
+  the Emery-specific behavior, and on `PBL_ROUND` a `round:` one.
 - A setting shows only on the watches that can draw it in full. A feature that doesn't fit a
   watch's memory is left off that watch's settings page, the way the countdowns are kept to
   emery; it never shows there in a reduced form (the owner's call).

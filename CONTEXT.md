@@ -63,7 +63,24 @@ across platforms (`app_message.c`, `persist.c`, `config.c`). It is never forked.
 Feature-frozen: a twin never gains new features, but it still receives
 hand-ported bugfixes and interface updates.
 
+**Emery class**:
+The watches built with the Pebble Time 2's sizes, fonts, buffers, messages and features: the Pebble
+Time 2 (`emery`) and the Pebble Round 2 (`gabbro`), which `wscript` builds with
+`PBL_PLATFORM_EMERY` defined too (`config-ui/lib/platform.js` isEmeryClass). Where this file or a
+decision record says "on emery", it means the class; the heart rate sensor and the RGB backlight
+are the Pebble Time 2's alone.
+
 ## Layout
+
+**Round screen**:
+The Pebble Round 2's (`PBL_ROUND`, `env.round`). Its view specs, messages and settings are every
+watch's. What differs is the order a view's bands stack in, the graph in the middle with two of the
+order's bands above it and two below it (`layout.c` stack_walk, `view-cycle.js` roundWalk), and that
+each band takes the columns the circle leaves on its rows (`src/c/windows/layout_round.c`,
+`src/c/appendix/round_screen.h`, `src/pkjs/layout/domain/round-screen.js`). Nothing is bent to the
+circle. The screen editor keeps the graph there too (`screens.js`, A ROUND SCREEN). See
+`docs/adr/0019-a-round-screen-seats-the-graph-in-the-middle.md`.
+_Avoid_: circular layout, ring.
 
 **View spec**:
 The small struct that describes what is on screen: top-band content, calendar
@@ -126,7 +143,8 @@ _Avoid_: calling bars 4 to 6 "custom bars" or "user bars"; they are your bars li
 A screen that Add a screen offers as a card, also for Change layout: Blank (the Watch bar and the
 clock), then a group for each graph, each a row that scrolls sideways: the 24-hour, the 3-day and
 the 5-day forecast, Rain radar and Health (`src/pkjs/page/layout/screen-presets.js` KINDS, GROUPS;
-`docs/adr/0018-add-a-screen-shows-the-combinations.md`), each only where the watch can draw it.
+`docs/adr/0018-add-a-screen-shows-the-combinations.md`), each only where the watch can draw it. A
+round screen has a few cards of its own and none named for a place it doesn't have.
 A forecast card picks its graph next: one of yours or a template. On emery a 3-day or 5-day card,
 and Daily summary above the clock, brings a **card graph**: a template graph at the card's length,
 with the card's rain bars, Grid lines, Grid line values and High and low. Setup adds its screens
@@ -796,7 +814,8 @@ The hours the emery forecast draws on screen: those of the n hours sent whose ti
 lies on the plot of width W, through the one slot→x mapping
 (`src/c/appendix/slot_x.h`, in 1/256 px: min(n, ceil(W · 256 / pitch_q))). W
 runs from the plot's left edge to the screen's right edge, so the label strip
-(or its absence, with no left axis) sets it. Every grid runs the data to the right
+(or its absence, with no left axis) sets it. On a round screen it runs to the graph's own right
+edge, so each screen's place for the graph sets it too. Every grid runs the data to the right
 edge or past it, so there is no blank tail; every pitch is whole px, so every bar
 and every gap is one width, and the hours past the edge are cut. How many hours show for each class,
 feed and layout is set by the rule in `src/c/appendix/forecast_span.h` (see
@@ -865,8 +884,8 @@ _Avoid_: the graph's UI settings, axis values; calling it the graph's (a graph i
 **Days graph**:
 A screen's forecast graph at a Forecast length of 3 days or 5 days (stored '72' / '120', emery
 only): 3-hour steps in whole-pixel columns from the plot's left edge, a weekday under each day, and
-the graph running on to the right edge into the next day. A record's hours byte over 68 makes it
-one. It draws the days series, never the hourly one. Being built:
+the graph running on to the right edge into the next day; on a round screen it ends with its last
+day. A record's hours byte over 68 makes it one. It draws the days series, never the hourly one. Being built:
 `docs/adr/0014-the-days-graph-has-a-series-of-its-own.md`.
 _Avoid_: daily graph, long forecast (the long span is 48 h's option).
 

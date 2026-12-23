@@ -175,7 +175,8 @@ PebbleKit JS (phone-side JS):
 - `APP_LOG` is the debug logger, not printf.
 - All UI must run on the main app task. AppWorker is a separate background task.
 - This project's actual build targets are Aplite (B&W), Basalt (color),
-  Diorite, Emery, and Flint. (The general Pebble SDK platform lineup also
-  includes Chalk (round).) Use PBL_IF_* macros and check
+  Diorite, Emery, Flint, and Gabbro (round, 260 px; built in Emery's class,
+  see AGENTS.md). (The general Pebble SDK platform lineup also includes
+  Chalk (round, 180 px).) Use PBL_IF_* macros and check
   /docs/c/Foundation/Platform/.
 - PebbleKit JS supports only ECMAScript 5.1

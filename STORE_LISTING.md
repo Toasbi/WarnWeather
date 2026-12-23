@@ -9,7 +9,7 @@ Up to three screens, switched with a wrist flick. Highly customizable, with a se
 FORECAST
 - Hourly forecast graph: temperature plus up to four lines*
 - Rain, clouds, UV, wind, gusts, pressure, feels-like, dew point
-- 12, 24 or 66 hours ahead, or 3 or 5 days*, with day/night shading
+- 12, 24 or up to 66 hours ahead, or 3 or 5 days*, with day/night shading
 - Fully customizable lines and colors*
 - Grid lines for the temperature*
 - Daily summary: each day's weather and high and low, side by side or stacked, lined up with the graph*
@@ -44,6 +44,7 @@ CALENDAR
 - Two or three weeks, with holidays for 150+ countries
 
 WATCH
+- Rectangular and round screens: on the Pebble Round 2 the graph sits in the middle
 - Dark, light and black & white themes, with a night theme
 - 12h/24h, clock color
 - Battery saver hours, night backlight*
@@ -63,7 +64,7 @@ https://www.buymeacoffee.com/toaster2.
 ## Screenshots
 
 The store needs at least one screenshot per supported platform, so all five configs are
-captured on every platform (aplite, basalt, diorite, emery, flint): 25 files, grouped per
+captured on every platform (aplite, basalt, diorite, emery, flint, gabbro): 30 files, grouped per
 platform for upload.
 
 Each config is a fixture bundling its own settings + weather/radar data:

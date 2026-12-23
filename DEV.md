@@ -110,12 +110,12 @@ Capture screenshots for all platforms (replace `v1.4.1` with the version):
 mise capture-screenshots v1.4.1
 ```
 
-Capture the curated store configs on every platform (5 configs × 5 platforms):
+Capture the curated store configs on every platform (5 configs × 6 platforms):
 ```bash
 scripts/capture-store-shots.sh v1.4.1
 ```
 
-Capture two-phase (forecast + radar/wind) time-lapse frames on all five platforms:
+Capture two-phase (forecast + radar/wind) time-lapse frames on the five rectangular platforms:
 ```bash
 mise capture-timelapse v1.4.1
 ```
@@ -135,7 +135,8 @@ Composite a single screenshot PNG into an SVG Pebble frame:
 mise composite-screenshot
 ```
 
-The store banners are `resources/banner-<platform>.png` (720 × 320, one per watch); the
+The store banners are `resources/banner-<platform>.png` (720 × 320, one per watch but the
+Pebble Round 2, `gabbro`, which has none yet); the
 README shows `resources/banner-emery@2x.png`. They are made outside this repo: replace the
 files to change them.
 
@@ -218,7 +219,7 @@ mise install-cloud release
 
 ### Install on emulator
 
-Platforms: `aplite` · `basalt` · `diorite` · `emery` · `flint`
+Platforms: `aplite` · `basalt` · `diorite` · `emery` · `flint` · `gabbro`
 
 Dev build, basalt (defaults):
 ```bash

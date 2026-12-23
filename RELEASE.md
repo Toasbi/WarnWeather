@@ -177,10 +177,11 @@ prepares the release.
   item. Small fixes and settings-page polish are one last `Minor fixes` line (the owner, 14 Dec
   2026: "smaller Bugfixes can be omitted"), and a release with nothing else to fix still ends
   `Fixed` with it.
-- An item not on Pebble Classic or Steel ends with `*`, a Pebble Time 2 only item with `**`,
-  and the list ends with a blank line and only the footnotes it used: `* Not on Pebble Classic
-  or Steel` and `** Pebble Time 2 only` (a lone `*` or `**` prints as is). Other limits stay in
-  parentheses: `(color watches)`, `(Android)`.
+- An item not on Pebble Classic or Steel ends with `*`, one only the Pebble Time 2 and the Pebble
+  Round 2 have with `**`, and the list ends with a blank line and only the footnotes it used:
+  `* Not on Pebble Classic or Steel` and `** Pebble Time 2 and Round 2 only` (a lone `*` or `**`
+  prints as is). Other limits stay in parentheses: `(color watches)`, `(Android)`,
+  `(Pebble Time 2)`.
 
 The news body has the headings in bold (`**Added**`), with a blank line between the groups:
 `news.js` renders `**bold**`, `*italic*`, `[text](https://…)` links and `- ` bullets only, so
@@ -205,7 +206,8 @@ arguments and the scene set are in [DEV.md](DEV.md#store-screenshots).
    `scripts/capture-store-shots.sh <version>` ([DEV.md](DEV.md#store-screenshots)).
 2. Upload each platform's five raw PNGs from `screenshot/<version>/store/<platform>/` to that
    platform in the appstore, which wants at least one screenshot per supported platform. Its
-   banner is `resources/banner-<platform>.png` (720 × 320, one per platform).
+   banner is `resources/banner-<platform>.png` (720 × 320, one per platform; the Pebble Round 2's,
+   `banner-gabbro.png`, is still to be made).
 3. Composite the README hero shots from the store captures with `mise composite <version>`
    ([DEV.md](DEV.md#readme-hero-shots), which also says where the device frames come from).
 4. When the UI or the scene set changed, refresh the README showcase GIF: run
