@@ -10,13 +10,18 @@
 //
 // The showcase scenes use the status-bar accessors (steps / sleep / HR) and the health
 // graph; the hourly fills carry a plain canned daily pattern so the twin is a complete
-// drop-in for both. HR is EMERY-ONLY here, mirroring real hardware: of the target
-// platforms only Pebble Time 2 (emery) has a heart-rate sensor, so non-emery reports no
+// drop-in for both. HR is EMERY-ONLY here (FIXTURE_HR), mirroring real hardware: of the target
+// platforms only Pebble Time 2 (emery) has a heart-rate sensor, not the Pebble Round 2 (gabbro),
+// which is built as emery too, so every other one reports no
 // reading — the status-bar HR slot is compiled out (see health_status_layer.c) and the
 // graph's HR line stays absent (health_cache.c maps a 0 reading to CHART_ABSENT, so the
 // line draws nothing). This keeps non-emery showcase frames honest to what a real
 // non-emery user sees.
 #if defined(PBL_HEALTH)
+
+#if defined(PBL_PLATFORM_EMERY) && !defined(PBL_ROUND)
+#define FIXTURE_HR 1
+#endif
 
 #define HOUR_SECS 3600
 
@@ -24,7 +29,7 @@
 #define FIXTURE_STEPS_TODAY   8432
 #define FIXTURE_DISTANCE_M    6324                        // ~0.75 m/step over the canned steps
 #define FIXTURE_SLEEP_SECONDS (7 * HOUR_SECS + 12 * 60)   // 7 h 12 m
-#ifdef PBL_PLATFORM_EMERY
+#ifdef FIXTURE_HR
 #define FIXTURE_HR_CURRENT    72
 #endif
 
@@ -33,7 +38,7 @@ static const int16_t s_step_curve[24] = {
     0, 0, 0, 0, 0, 0, 120, 300, 650, 500, 400, 700,
     900, 600, 450, 500, 800, 1200, 700, 300, 150, 60, 0, 0,
 };
-#ifdef PBL_PLATFORM_EMERY
+#ifdef FIXTURE_HR
 static const int16_t s_hr_curve[24] = {
     58, 56, 55, 54, 55, 57, 62, 70, 75, 72, 74, 78,
     80, 76, 72, 74, 79, 85, 78, 72, 68, 64, 60, 59,
@@ -62,7 +67,7 @@ int health_sleep_today_seconds(void) {
 }
 
 int health_hr_current(void) {
-#ifdef PBL_PLATFORM_EMERY
+#ifdef FIXTURE_HR
     return FIXTURE_HR_CURRENT;
 #else
     return 0;   // no HRM off emery — real non-emery hardware reports no reading
@@ -89,7 +94,7 @@ void health_fill_hourly(int16_t *steps, int16_t *hr, int count, int hr_count,
         struct tm *lt = localtime(&t);
         steps[i] = s_step_curve[lt->tm_hour % 24] / FIXTURE_STEP_DIV;
         if (i < hr_count) {
-#ifdef PBL_PLATFORM_EMERY
+#ifdef FIXTURE_HR
             hr[i] = s_hr_curve[lt->tm_hour % 24];
 #else
             hr[i] = 0;
