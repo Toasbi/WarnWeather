@@ -1164,7 +1164,7 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 | `spinner()`, `waitButton(name)` | A ring that turns while something loads (a fade with reduced motion), silent to a screen reader; and an Edit button that waits: the spinner in its place, which can't be pressed, `name` its accessible name. |
 | `penButton(name, at)`, `renameField(o)` | The pencil after a name that renames it, and the name field with OK beside it. |
 | `header(o)` | A full-screen view's header: the way out (× or ‹), the kicker over the title with its pencil, Done; while renaming, the name field with OK. |
-| `popupHeader(title, closeAt)` | A popup over the page: its title and the × that closes it, in a `.ui-pop` holding a `.ui-pop-card`. |
+| `popupHeader(title, titleId, closeAt)` | A popup over the page: its title, which names the popup by its id, and the × that closes it, in a `<dialog class="ui-win ui-pop">` holding a `.ui-pop-card` (opened with `lib/focus.js`'s `open`). |
 | `note(text)`, `icon(name)`, `attrs(map)` | A note in the page's info look; a line icon (plus, pen, check, x, grip, swap, and prev and next, the presets' switcher's arrows); a tag's attributes, each escaped. |
 
 `at` is always a tag's attributes as a map (what a tap does, `aria-*`), escaped by `attrs`.
@@ -1240,6 +1240,9 @@ file.
    - `lib/html.js`: the escape helper, the shared sheet header, the swatch+hex colour readout
      that the `rgb` control and a `chip` badge both print, and a joined row's no-divider class
      (`PConf.html`)
+   - `lib/focus.js`: where the keyboard is (`PConf.focus`): the focused control kept through a
+     redraw (`mark`, `back`), and an app's own window over the page as a native `<dialog>` that
+     holds the focus and closes on Escape (`open`, `close`)
    - `lib/ui.js`: the [shared parts](#shared-parts-pconfui) (`PConf.ui`), after `html.js`, whose
      escape it reads, and before `engine.js`, which draws its own parts with it
    - `lib/date-picker.js`: the date control's value helpers, wheel renderers and scroll-settle

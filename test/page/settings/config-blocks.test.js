@@ -1734,7 +1734,7 @@ test('rainbowBudget block states the monthly plan, the projected month and the v
   // step of the ladder does any more, so an interval off it (4 min) stands in.
   const over = block(rainbowState({ fetchIntervalMin: '4', rainbowFitBudget: false }), {});   // 11160
   assert.ok(over.indexOf('every 4 min, no night pause → '
-    + '<b style="color:#FF6A52">~11,160 calls/month ✗ over budget</b>') !== -1, over);
+    + '<b style="color:var(--link)">~11,160 calls/month ✗ over budget</b>') !== -1, over);
 });
 
 test('rainbowBudget block writes its numbers with thousands commas, like the hints around it', () => {

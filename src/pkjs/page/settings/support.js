@@ -13,6 +13,8 @@
     // in shell.html (.ui-pop*), the same as News'. window's: this file's own PConf (below) is
     // hoisted over the page's.
     var kit = (typeof require !== 'undefined') ? require('../../config-ui/lib/ui.js') : window.PConf.ui;
+    // Opens the popup as a window that holds the focus.
+    var focus = (typeof require !== 'undefined') ? require('../../config-ui/lib/focus.js') : window.PConf.focus;
     // The page's history entries, one per layer open: the phone's Back closes the popup.
     var backSteps = (typeof require !== 'undefined') ? require('../../config-ui/lib/back-steps.js') : window.PConf.backSteps;
 
@@ -66,7 +68,7 @@
      * @returns {string} Modal HTML.
      */
     function renderSupportModalHtml() {
-        return kit.popupHeader('Support me', { 'data-bmc-close': '1' })
+        return kit.popupHeader('Support me', 'bmcTitle', { 'data-bmc-close': '1' })
             + '<div class="bmc-body">'
             + '<p>Thank you for using my watchface WarnWeather. It means a lot to me! '
             + 'If you want to support me, you can send me a cup of coffee through '
@@ -123,20 +125,22 @@
                 + '.bmc-body { flex: 1 1 auto; overflow-y: auto; padding: 4px 16px 18px;'
                 +   ' font-size: 13px; line-height: 1.5; }'
                 + '.bmc-body p { margin: 0 0 14px; }'
-                + '.bmc-body a { color: #FA4A35; text-decoration: underline;'
+                + '.bmc-body a { color: var(--link); text-decoration: underline;'
                 +   ' overflow-wrap: break-word; }'
                 + '.bmc-signoff { color: var(--muted); }';
             kit.style('bmc-style', css);
         };
 
         var closeSupportPopup = function () {
-            supportOverlay.style.display = 'none';
-            backSteps.sync();
+            focus.close(supportOverlay, function () {
+                supportOverlay.style.display = 'none';
+                backSteps.sync();
+            });
         };
 
         var injectOverlay = function () {
-            supportOverlay = document.createElement('div');
-            supportOverlay.className = 'ui-pop';
+            supportOverlay = document.createElement('dialog');
+            supportOverlay.className = 'ui-win ui-pop';
             supportOverlay.innerHTML = '<div class="ui-pop-card">' + renderSupportModalHtml() + '</div>';
             supportOverlay.addEventListener('click', function (e) {
                 if (e.target === supportOverlay || e.target.closest('[data-bmc-close]')) {
@@ -155,6 +159,7 @@
         var openSupportPopup = function () {
             if (!supportOverlay) { injectOverlay(); }
             supportOverlay.style.display = 'flex';
+            focus.open(supportOverlay, 'bmcTitle', closeSupportPopup);
             backSteps.sync();
         };
 

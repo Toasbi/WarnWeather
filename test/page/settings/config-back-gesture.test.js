@@ -534,6 +534,18 @@ test('the Weather tab\'s city search: Back closes it, as its Cancel does', async
   assert.equal(search(), null, 'so Back closes the only one');
 });
 
+test('the city search is a modal dialog of its own, which Escape closes', async () => {
+  const page = boot({ provider: 'dwd' });
+  page.clickTab('weather');
+  page.tapAction('wxEditLocation', 'new');
+  const search = page.overlay('wxloc');
+  assert.deepEqual([search.tagName, search.open, search.getAttribute('aria-labelledby')], ['DIALOG', true, 'wxloc-ttl']);
+  assert.ok(search.innerHTML.indexOf('<b id="wxloc-ttl">Add location</b>') !== -1, 'named by its title');
+  let taken = false;
+  page.docDispatch('keydown', { key: 'Escape', target: {}, preventDefault() { taken = true; } });
+  assert.deepEqual([taken, page.overlay('wxloc'), search.open], [true, null, false]);
+});
+
 test('the city search closed by Back sends no search still waiting to go out', async () => {
   const page = boot({ provider: 'dwd' });
   const sent = [];

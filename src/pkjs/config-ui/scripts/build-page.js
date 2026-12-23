@@ -9,7 +9,7 @@ var LIB = path.join(__dirname, '..', 'lib');
 // while its own runs, so it sits between them. accepts-value.js reads the date, range and rgb
 // controls while its body runs, so it follows them. color.js is the phone app's shared library
 // (src/pkjs/lib), which the engine uses as PConf.color.
-var LIB_PAGE_FILES = ['schema-walk.js', '../../lib/color.js', 'show-when.js', 'html.js', 'ui.js', 'date-picker.js', 'range-control.js',
+var LIB_PAGE_FILES = ['schema-walk.js', '../../lib/color.js', 'show-when.js', 'html.js', 'focus.js', 'ui.js', 'date-picker.js', 'range-control.js',
   'rgb-control.js', 'checklist.js', 'accepts-value.js', 'links.js', 'back-steps.js', 'section-links.js', 'engine.js'];
 
 /**

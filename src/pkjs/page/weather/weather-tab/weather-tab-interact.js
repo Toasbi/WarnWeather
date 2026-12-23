@@ -9,6 +9,10 @@
 (function () {
     'use strict';
 
+    // Tells a focus a redraw puts back from one the keyboard brings (focusDay).
+    var focus = (typeof require !== 'undefined')
+        ? require('../../../config-ui/lib/focus.js') : window.PConf.focus;
+
     // wired by weather-tab.js: view/day/commitDay/scrub/panTips/canPull/refresh
     var api = null;
     var wired = false;
@@ -426,12 +430,14 @@
      * Pointer focus is ignored: pressing a tile focuses it before the click
      * (and before a drag that starts there has moved a pixel), so honouring
      * it would jump the day out from under the gesture. The click handler
-     * owns that case, and the keyboard owns this one.
+     * owns that case, and the keyboard owns this one. So is the focus a
+     * redraw puts back on the tile that had it: the day may have been
+     * swiped on since.
      * @param {?Event} e Focus event.
      * @returns {void}
      */
     function focusDay(e) {
-        if (gesture || tapSuppressed()) { return; }
+        if (gesture || tapSuppressed() || focus.restoring()) { return; }
         var vp = findAttr(e && e.target, 'data-wxvp');
         if (!vp || vp.getAttribute('data-wxvp') !== 'days') { return; }
         var arg = e.target.getAttribute && e.target.getAttribute('data-action-arg');

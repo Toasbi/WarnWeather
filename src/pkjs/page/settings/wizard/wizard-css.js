@@ -18,7 +18,7 @@
         + 'stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
     // Overlay styles.
-    var ACCENT_FILL = 'linear-gradient(135deg,#FA4A35,#D93A24)';
+    var ACCENT_FILL = 'linear-gradient(135deg,#D93A24,#C9321D)';
     var FONT = 'Inter,-apple-system,system-ui,sans-serif';
     var WIZ_CSS =
         '#wizard{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;display:flex;flex-direction:column;'

@@ -343,7 +343,8 @@ function makeNode(tag) {
  *   `userData`: what the phone injects (default {}); `env`: what the phone adds to the platform's
  *   env (index.js: `plugins` where the Pebble app reads plugins); `dialog`: give #modal a native <dialog>'s
  *   showModal()/close()/open, so the Save button's confirm dialog can open (without it
- *   the page behaves like a webview with no <dialog>, and Save saves at once); `history`: give
+ *   the page behaves like a webview with no <dialog>, and Save saves at once), and the same to
+ *   every <dialog> the page makes (the screen editor, the city search); `history`: give
  *   the page a history as the Pebble app's WebView keeps it, and the phone's Back over it
  *   (config-ui/test/fake-history.js: the handle's `phone`; an object is installHistory's options,
  *   {activation: false} for a page no tap has reached yet; without it the page keeps no history
@@ -417,7 +418,15 @@ function bootGeneratedPage(cfg, platformName, opts) {
       if (at !== -1) { docAdded.splice(at, 1); }
     },
     // The screen editor's overlay is built by the page and appended to the body.
-    createElement: makeNode,
+    createElement(tag) {
+      const node = makeNode(tag);
+      if (tag === 'dialog' && opts.dialog) {
+        node.open = false;
+        node.showModal = () => { node.open = true; };
+        node.close = () => { node.open = false; };
+      }
+      return node;
+    },
     body: makeNode('body')
   };
   if (header) {

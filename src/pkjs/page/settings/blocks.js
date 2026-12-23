@@ -991,7 +991,7 @@ if (typeof require !== 'undefined') {
             + (radarOn ? ', incl. radar' : '');
         var verdict = ok
             ? '<b>~' + daily + ' calls/day ✓</b>'
-            : '<b style="color:#FF6A52">~' + daily + ' calls/day ✗ over budget</b>';
+            : '<b style="color:var(--link)">~' + daily + ' calls/day ✗ over budget</b>';
         var html = '<b>Free plan: ' + B.LIMIT_DAY + ' calls/day, ' + B.LIMIT_HOUR + '/hour.</b> '
             + 'Your settings: ' + settingsBits + ' → ' + verdict + '.';
         html += unlockRuleHtml(B, state, sleep, radarOn ? ' with radar' : '');
@@ -1046,7 +1046,7 @@ if (typeof require !== 'undefined') {
         // "10,000" like the hints around this read-out (RAINBOW_KEY_HINT, RAINBOW_BUDGET_HINT).
         var verdict = B.fits(state, interval)
             ? '<b>~' + withThousands(monthly) + ' calls/month ✓</b>'
-            : '<b style="color:#FF6A52">~' + withThousands(monthly) + ' calls/month ✗ over budget</b>';
+            : '<b style="color:var(--link)">~' + withThousands(monthly) + ' calls/month ✗ over budget</b>';
         // Bare content, no .static wrapper: same .blockrow rule as tomorrowioBudgetBlock.
         return '<b>Free plan: ' + withThousands(B.LIMIT_MONTH) + ' calls/month.</b> '
             + 'Your settings: ' + settingsBits + ' → ' + verdict + '.'

@@ -815,7 +815,9 @@ var SUN_SHOWS_LABELS = {sun: 'Sunrise and sunset', twilight: 'Dawn and dusk', bo
  */
 function sunSlotSheet() {
     var dialog = Object.assign(sheetOf('Sun', 'Sun', [{
+        // Its three names are too wide for one line on a phone: each wraps in its own segment.
         type: 'segmented',
+        full: true,
         messageKey: STATUS_LINE_CATALOG.sunShowsKey('@'),
         label: 'Shows',
         showWhen: SUN_SHOWS_WHEN,

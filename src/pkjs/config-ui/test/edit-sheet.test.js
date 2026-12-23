@@ -473,7 +473,7 @@ test('a subheader-hosted toggle honours its disabledWhen: disabled switch, held 
   const SCH = JSON.parse(JSON.stringify(SUB_SCHEMA));
   SCH.tabs[0].sections[0].items[2].disabledWhen = { key: 'bold', eq: 'always' };
   const held = E.renderEditModal(SCH, subCx(E.hydrate(SCH, { windOn: true, bold: 'always' })));
-  assert.match(held, /<button class="sw on" data-k="windOn" data-toggle="1" aria-label="Highlight this value" disabled><i><\/i><\/button>/,
+  assert.match(held, /<button class="sw on" data-k="windOn" data-toggle="1" role="switch" aria-checked="true" aria-label="Highlight this value" disabled><i><\/i><\/button>/,
     'the switch renders disabled, keeping its on look');
   const live = E.renderEditModal(SCH, subCx(E.hydrate(SCH, { windOn: true, bold: 'warn' })));
   assert.equal(live.indexOf(' disabled>'), -1, 'live again once the condition lifts');

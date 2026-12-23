@@ -26,6 +26,8 @@
     // in shell.html (.ui-pop*), the same as Support's. window's: this file's own PConf (below)
     // is hoisted over the page's.
     var kit = (typeof require !== 'undefined') ? require('../../config-ui/lib/ui.js') : window.PConf.ui;
+    // Opens the popup as a window that holds the focus.
+    var focus = (typeof require !== 'undefined') ? require('../../config-ui/lib/focus.js') : window.PConf.focus;
     // The page's history entries, one per layer open: the phone's Back closes the popup.
     var backSteps = (typeof require !== 'undefined') ? require('../../config-ui/lib/back-steps.js') : window.PConf.backSteps;
 
@@ -201,7 +203,7 @@
     function renderNewsListHtml(items, canReply) {
         // Header and contact line sit outside the scroll wrapper so they pin to the
         // top and bottom of the flex-column modal; only the items scroll.
-        var html = kit.popupHeader('News', { 'data-news-close': '1' })
+        var html = kit.popupHeader('News', 'newsTitle', { 'data-news-close': '1' })
             + '<div class="news-scroll">';
         if (!items.length) {
             html += '<div class="news-item news-empty">Nothing here yet. Check back after the next update.</div>';
@@ -333,14 +335,17 @@
          * @returns {void}
          */
         var closeNewsPopup = function () {
-            newsOverlay.style.display = 'none';
-            backSteps.sync();
+            focus.close(newsOverlay, function () {
+                newsOverlay.style.display = 'none';
+                backSteps.sync();
+            });
         };
         var openNewsPopup = function () {
             if (!newsOverlay) {
                 injectOverlay();
             }
             newsOverlay.style.display = 'flex';
+            focus.open(newsOverlay, 'newsTitle', closeNewsPopup);
             backSteps.sync();
             // Advance the server-side watermark once per page load; failure is
             // silent — the badge just reappears next open and heals then.
@@ -353,8 +358,8 @@
             newsPill.className = 'muted';
         };
         var injectOverlay = function () {
-            newsOverlay = document.createElement('div');
-            newsOverlay.className = 'ui-pop';
+            newsOverlay = document.createElement('dialog');
+            newsOverlay.className = 'ui-win ui-pop';
             newsOverlay.innerHTML = '<div class="ui-pop-card">'
                 + renderNewsListHtml(newsItems, Boolean(USERDATA.accountToken)) + '</div>';
             newsOverlay.addEventListener('click', function (e) {

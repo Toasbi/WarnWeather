@@ -1094,7 +1094,7 @@ function sheetRow(page, key) {
   const end = ['<div class="row', '<button type="button" class="row', '</div></div><div class="card']
     .map((s) => html.indexOf(s, at)).filter((n) => n !== -1).reduce((a, n) => Math.min(a, n), html.length);
   const row = html.slice(from, end);
-  const options = [...row.matchAll(new RegExp('<button class="(on)?" data-k="' + key + '" data-v="([^"]*)">([^<]*)</button>', 'g'))]
+  const options = [...row.matchAll(new RegExp('<button aria-pressed="(?:true|false)" class="(on)?" data-k="' + key + '" data-v="([^"]*)">([^<]*)</button>', 'g'))]
     .map((m) => [m[3], m[2], m[1] === 'on']);
   const sw = new RegExp('<button class="sw( on)?" data-k="' + key + '"').exec(row);
   const hint = /<div class="hint"[^>]*>([^<]*)<\/div>/.exec(row);
@@ -1680,8 +1680,62 @@ test('the editor\'s ≡ and the arrow keys: a row moves a place, keeps the focus
   assert.deepEqual(M.screensOf(page.S, BASALT)[0].map((x) => x.k), ['strip', 'cal', 'fcbar', 'clock', 'fc']);
   assert.ok(page.editor(), 'still open');
   // Escape closes the editor.
-  page.docDispatch('keydown', { key: 'Escape' });
+  page.docDispatch('keydown', { key: 'Escape', preventDefault() {} });
   assert.equal(page.editor(), null);
+});
+
+test('the editor is a modal dialog of its own: the page under it is out of reach, and Escape closes one layer', () => {
+  const page = bootGeneratedPage(THREE, 'basalt', { dialog: true });
+  const escape = () => {
+    let taken = false;
+    page.docDispatch('keydown', { key: 'Escape', target: {}, preventDefault() { taken = true; } });
+    return taken;
+  };
+  page.tapAction('openScreen', 0);
+  const ed = page.editor();
+  assert.deepEqual([ed.tagName, ed.open, ed.getAttribute('aria-labelledby')], ['DIALOG', true, 'seTitle']);
+  page.tapEditor({ se: 'relayout' });
+  assert.equal(escape(), true);
+  assert.equal(page.editor(), ed, 'Change layout went, the editor stays');
+  assert.equal(ed.open, true);
+  // A dialog over it takes the key itself.
+  page.tapEditor({ se: 'editbar', j: 0 });
+  assert.equal(page.modal.open, true, 'premise: the bar\'s dialog');
+  assert.equal(escape(), false);
+  assert.equal(page.editor(), ed);
+  page.modal.dispatch('cancel', { preventDefault() {} });
+  assert.equal(page.modal.open, false);
+  assert.equal(escape(), true);
+  assert.equal(page.editor(), null);
+  assert.equal(ed.open, false);
+});
+
+test('a repaint of the editor keeps the focus; a dialog over it hands it back to what opened it', () => {
+  const page = bootGeneratedPage(THREE, 'basalt', { dialog: true });
+  page.tapAction('openScreen', 0);
+  const ed = page.editor(), way = ed.querySelector('.dlg-x');
+  const edit = { tagName: 'BUTTON', attributes: [{ name: 'data-se', value: 'editbar' }, { name: 'data-j', value: '0' }],
+    getAttribute: (n) => ({ 'data-se': 'editbar', 'data-j': '0' }[n] || null), closest: () => edit, focuses: 0,
+    focus() { edit.focuses += 1; } };
+  let there = [edit];
+  ed.contains = (x) => x === edit;
+  ed.querySelectorAll = (sel) => (sel === 'button[data-se="editbar"][data-j="0"]' ? there : []);
+  ed.dispatch('click', { target: edit });
+  assert.equal(page.modal.open, true, 'premise: the bar\'s dialog');
+  page.modal.dispatch('cancel', { preventDefault() {} });
+  assert.equal(edit.focuses, 1);
+  // The control that has the focus goes with a repaint: on to the header's way back.
+  page.window.document.activeElement = edit;
+  there = [];
+  const before = way.focuses;
+  page.tapEditor({ se: 'relayout' });
+  assert.equal(way.focuses, before + 1);
+  // Closed with nothing left to go back to (Add a screen's row, gone with the last screen there can
+  // be): on to the row of the screen edited.
+  page.window.document.activeElement = null;
+  page.asked.length = 0;
+  page.tapEditor({ se: 'close' });
+  assert.ok(page.asked.indexOf('.scr-row [data-action="openScreen"][data-action-arg="0"]') !== -1);
 });
 
 test('the Screens card\'s rows open a screen of their own, so each ends on the red arrow', () => {

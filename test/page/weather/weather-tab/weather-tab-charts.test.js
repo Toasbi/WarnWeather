@@ -224,9 +224,9 @@ test('the precip-probability row carries its title and steps its ink with the ch
     'the probability numbers are at least as large as the hour labels (' + probSize + ' vs ' + hourSize + ')');
   assert.match(temp.main, new RegExp('font-size="' + probSize + '" font-weight="700" fill="' + pal.probHi + '">60%<'),
     'a wet hour (>=60%) wears the AA text step of the water hue, bold');
-  assert.match(temp.main, new RegExp('font-size="' + probSize + '" font-weight="600" fill="' + pal.faint + '">10%<'),
-    'a dry hour stays faint — but still semibold, not hairline');
-  assert.match(temp.main, new RegExp('font-size="' + probSize + '" font-weight="600" fill="' + pal.faint + '">–<'),
+  assert.match(temp.main, new RegExp('font-size="' + probSize + '" font-weight="600" fill="' + pal.muted + '">10%<'),
+    'a dry hour stays quiet — but still semibold, not hairline');
+  assert.match(temp.main, new RegExp('font-size="' + probSize + '" font-weight="600" fill="' + pal.muted + '">–<'),
     'the past-hour dash keeps the row on one size');
   // The middle tier (30-59%): muted ink, semibold. The fixture never lands
   // there, so plant one on a future 3h step.
@@ -1939,10 +1939,13 @@ test('the accent the day tiles fade to IS the page accent, per theme', () => {
     require('node:path').join(__dirname, '..', '..', '..', '..', 'src/pkjs/config-ui/lib/shell.html'), 'utf8');
   const links = (shell.match(/--link:\s*(#[0-9A-Fa-f]{6})/g) || [])
     .map((m) => /(#[0-9A-Fa-f]{6})/.exec(m)[1]);
-  assert.equal(links.length, 2, 'the shell declares an accent for each theme');
+  assert.equal(links.length, 3, 'the shell declares an accent for each theme');
   // Dark is declared first (body), light second (body.light).
   assert.equal(charts.palette('dark').link, links[0], 'the dark palette carries the dark --link');
   assert.equal(charts.palette('light').link, links[1], 'the light palette carries the light --link');
+  assert.equal(charts.palette('black').link, links[2], 'the black palette carries the black --link');
+  const on = [...shell.matchAll(/--link-on:\s*(#[0-9A-Fa-f]{6})/g)].map((m) => m[1]);
+  assert.deepEqual(['dark', 'light', 'black'].map((t) => charts.palette(t).linkOn), on, 'and its --link-on');
 });
 
 test('fadeInk and mixInk: the fraction a swipe hands over, as colour', () => {
@@ -2204,7 +2207,8 @@ test('palette: black is the dark palette on the Black card surface; anything unk
   const dark = charts.palette('dark');
   const black = charts.palette('black');
   assert.equal(dark.surface, '#3A3B3F');
-  assert.deepEqual(Object.assign({}, black, { surface: dark.surface }), dark, 'only the surface differs');
+  assert.deepEqual(Object.assign({}, black, { surface: dark.surface, link: dark.link,
+    linkOn: dark.linkOn }), dark, 'only the surface and the accent differ');
   // The surface is the Black theme's card: read from the shell, so the two cannot drift.
   const shell = require('node:fs').readFileSync(
     require('node:path').join(__dirname, '..', '..', '..', '..', 'src/pkjs/config-ui/lib/shell.html'), 'utf8');

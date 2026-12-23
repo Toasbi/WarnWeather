@@ -35,6 +35,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ? require('../../../weather/adapter/weather-tab-data.js') : window.WeatherTabData;
     var charts = (typeof require !== 'undefined')
         ? require('./weather-tab-charts.js') : window.WeatherTabCharts;
+    // Opens the city search as a window that holds the focus.
+    var focus = (typeof require !== 'undefined')
+        ? require('../../../config-ui/lib/focus.js') : PConf.focus;
     // The page's history entries, one per layer open: the phone's Back closes the city search.
     var backSteps = (typeof require !== 'undefined')
         ? require('../../../config-ui/lib/back-steps.js') : PConf.backSteps;
@@ -589,9 +592,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function openOverlay(slotIndex) {
         if (typeof document === 'undefined' || closeSearch) { return; }
-        var el = document.createElement('div');
+        var el = document.createElement('dialog');
         el.id = 'wxloc';
-        el.innerHTML = '<div class="hd"><b>Add location</b><button type="button" id="wxloc-cancel">Cancel</button></div>'
+        el.className = 'ui-win';
+        el.innerHTML = '<div class="hd"><b id="wxloc-ttl">Add location</b><button type="button" id="wxloc-cancel">Cancel</button></div>'
             + '<div class="bd"><input id="wxloc-q" type="text" placeholder="Search city…" autocomplete="off">'
             + '<div class="res" id="wxloc-res"><div class="note">Type at least two letters.</div></div></div>';
         document.body.appendChild(el);
@@ -602,10 +606,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             closeSearch = null;
             // A search typed just before it closed goes out no more.
             if (timer) { clearTimeout(timer); timer = null; }
-            if (el.parentNode) { el.parentNode.removeChild(el); }
-            backSteps.sync();
+            focus.close(el, function () {
+                if (el.parentNode) { el.parentNode.removeChild(el); }
+                backSteps.sync();
+            });
         };
         closeSearch = closeOverlay;
+        focus.open(el, 'wxloc-ttl', closeOverlay);
         backSteps.sync();
         document.getElementById('wxloc-cancel').onclick = closeOverlay;
         var renderResults = function (list, err) {
@@ -637,6 +644,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                     closeOverlay();
                     fetchState.key = null;   // force a refetch for the new pick
                     if (ctx) { ctx.render(); }
+                    // The third place takes + Add away: on to the place just added.
+                    if (!focus.focused()) { focus.quiet(document.querySelector('.wx-chip.on')); }
                 };
             };
             for (i = 0; i < buttons.length; i += 1) {
@@ -1169,7 +1178,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             if (nm) {
                 nm.style.webkitTransition = animated ? 'color ' + interact.settleCss() : 'none';
                 nm.style.transition = animated ? 'color ' + interact.settleCss() : 'none';
-                nm.style.color = charts.mixInk(pal.ink, pal.link, w);
+                nm.style.color = charts.mixInk(pal.ink, pal.linkOn, w);
             }
         }
         if (animated) { tileTimer = setTimeout(clearTileInk, interact.settleMs()); }

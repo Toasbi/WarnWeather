@@ -278,9 +278,9 @@ function screenFor(more) {
 
 test('a value\'s screen: Select by, the read with Refresh, a row for each place, Format, Decimals, its line', () => {
   const html = cards.screenHtml(screenFor());
-  const order = ['<div class="lbl">Select by</div>', '<div class="seg">',
-    '<button type="button" class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/list">List position',
-    '<button type="button" class="" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item',
+  const order = ['<div class="lbl">Select by</div>', '<div class="seg" role="group" aria-label="Select by">',
+    '<button type="button" class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/list" aria-pressed="true">List position',
+    '<button type="button" class="" data-action="pvPickBy" data-action-arg="statusTopMid/1/item" aria-pressed="false">Exact item',
     '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>',
     '<button type="button" class="txt-link" data-action="pvRead" data-action-arg="statusTopMid/1">Refresh',
     'role="radiogroup" aria-label="Item to show"',
@@ -320,10 +320,10 @@ test('the read line\'s Refresh is a link at the line\'s size and on its baseline
 test('a value\'s screen: Exact item greyed out with nothing to pick; no Refresh while it reads', () => {
   const off = cards.screenHtml(screenFor({ pickBy: { exact: false, off: true },
     read: { text: 'Reading Stocks on your phone\u2026', again: false } }));
-  assert.ok(off.indexOf('data-action-arg="statusTopMid/1/item" disabled>Exact item') !== -1);
+  assert.ok(off.indexOf('data-action-arg="statusTopMid/1/item" aria-pressed="false" disabled>Exact item') !== -1);
   assert.equal(off.indexOf('Refresh'), -1);
   const exact = cards.screenHtml(screenFor({ pickBy: { exact: true, off: true } }));
-  assert.ok(exact.indexOf('class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/item">Exact item') !== -1,
+  assert.ok(exact.indexOf('class="on" data-action="pvPickBy" data-action-arg="statusTopMid/1/item" aria-pressed="true">Exact item') !== -1,
     'an exact pick stays on, to be picked again');
 });
 
@@ -526,8 +526,8 @@ test('Add values\' rows: Select by, an item\'s name, its read, a place\'s head o
       format: { hint: '', chips: [{ label: '$415', on: true, pick: '' }, { label: '415', on: false, pick: 'bare' }] } }),
     tickRow({ name: 'Name', shown: '', note: 'A slot shows four values at most.', off: true, pick: 'v0.1.p1' })] });
   inOrder(html, [
-    '<button type="button" class="on" data-action="pb" data-action-arg="statusTopMid/list">List position</button>',
-    'data-action="pb" data-action-arg="statusTopMid/item" disabled>Exact item</button>',
+    '<button type="button" class="on" data-action="pb" data-action-arg="statusTopMid/list" aria-pressed="true">List position</button>',
+    'data-action="pb" data-action-arg="statusTopMid/item" aria-pressed="false" disabled>Exact item</button>',
     '<div class="vgroup">Room lights</div>',
     '<div class="row vread nbl"><span class="hint">3 stocks, read on your phone just now</span>'
       + '<button type="button" class="txt-link" data-action="rd" data-action-arg="statusTopMid/r0">Refresh</button></div>',

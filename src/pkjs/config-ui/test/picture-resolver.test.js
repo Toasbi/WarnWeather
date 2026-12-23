@@ -92,7 +92,7 @@ test('the resolver gets messageKey and value UNDER pictureFrom.args, the userDat
 
 test('without pictureFrom, or with an unregistered resolver, a radio keeps its plain list', () => {
   const html = body({ look: 'a', plain: 'y', orphan: 'q' });
-  assert.match(html, /<div class="radio"><button class="" data-k="plain" data-v="x"><span>X<\/span><span class="dot"><\/span><\/button>/);
-  assert.match(html, /<div class="radio"><button class="" data-k="orphan" data-v="p"><span>P<\/span>/);
+  assert.match(html, /<div class="radio" role="group" aria-label="Plain"><button aria-pressed="false" class="" data-k="plain" data-v="x"><span>X<\/span><span class="dot"><\/span><\/button>/);
+  assert.match(html, /<div class="radio" role="group" aria-label="Orphan"><button aria-pressed="false" class="" data-k="orphan" data-v="p"><span>P<\/span>/);
   assert.equal((html.match(/class="pics"/g) || []).length, 1, 'only the hooked radio draws pictures');
 });

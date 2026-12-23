@@ -767,10 +767,11 @@
      *   ('list', 'item').
      */
     function pickByHtml(act, arg, pickBy) {
-        return '<div class="row"><div class="lft"><div class="lbl">Select by</div></div><div class="rgt"><div class="seg">'
-            + '<button type="button" class="' + (pickBy.exact ? '' : 'on') + '"' + actAttrs(act, arg + '/list')
+        return '<div class="row"><div class="lft"><div class="lbl">Select by</div></div><div class="rgt"><div class="seg" role="group" aria-label="Select by">'
+            + '<button type="button" class="' + (pickBy.exact ? '' : 'on') + '"'
+            + actAttrs(act, arg + '/list', { 'aria-pressed': pickBy.exact ? 'false' : 'true' })
             + '>List position</button><button type="button" class="' + (pickBy.exact ? 'on' : '') + '"'
-            + actAttrs(act, arg + '/item', { disabled: pickBy.off && !pickBy.exact }) + '>Exact item</button>'
+            + actAttrs(act, arg + '/item', { 'aria-pressed': pickBy.exact ? 'true' : 'false', disabled: pickBy.off && !pickBy.exact }) + '>Exact item</button>'
             + '</div></div></div>';
     }
 
