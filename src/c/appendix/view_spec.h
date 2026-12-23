@@ -82,7 +82,8 @@ typedef struct {
     // copy/codegen — identical to pre-custom builds.
     uint8_t clock_off;      // 1 = this view omits the clock band (flick views only)
     uint8_t strip_off;      // 1 = this view omits the top status strip (any view)
-    uint8_t order;          // canonical band-order code; 0 = the legacy fixed order
+    uint8_t order;          // canonical band-order code; 0 = the legacy fixed order (on a round
+                            // watch the automatic one: layout.c stack_walk)
     // Custom layout v2 — decoded from the EXT word (the high half of the CLAY_VIEW_n
     // int32, persisted as Config.view_ext) by view_spec_apply_ext, always normalised:
     // 0 means "as before v2" in every field, so a preset is untouched by construction.
@@ -107,6 +108,12 @@ typedef struct {
     // measures no text).
     uint8_t daily;
     uint16_t daily_look;
+#if defined(PBL_ROUND)
+    // round: the days the view's forecast graph draws (forecast_days.h), 0 for an hourly one: its
+    // band ends with its last day (windows/layout_round.c). They are its graph style's, which no
+    // view word holds, so main_window sets them.
+    uint8_t graph_days;
+#endif
 #endif
 #endif
 } ViewSpec;
@@ -174,6 +181,18 @@ static inline LayoutTier layout_status_tier(uint8_t layout_tier, bool two_rows) 
     return (two_rows && layout_tier == LAYOUT_TIER_COMPACT) ? LAYOUT_TIER_FULL
                                                             : (LayoutTier) layout_tier;
 }
+
+#if defined(PBL_ROUND)
+// round: the tier a row renders at in a band `w` columns wide: its view's, but the full tier's,
+// the smaller type, where the circle leaves the band fewer columns than every row of the Pebble
+// Time 2 has. So a bar at the screen's bottom reads like the strip at its top (layers/status_row.c
+// row_font). The band keeps its height.
+// Mirrored by src/pkjs/layout/domain/round-screen.js ROW_LARGE_W.
+#define LAYOUT_ROW_LARGE_W 196
+static inline uint8_t layout_row_tier(uint8_t status_tier, int w) {
+    return w < LAYOUT_ROW_LARGE_W ? (uint8_t) LAYOUT_TIER_FULL : status_tier;
+}
+#endif
 
 // Is `src` on screen, in either status band? `src` must be a REAL source
 // (STATUS_SRC_FORECAST / _RADAR / _HEALTH, or a bar 4 to 6 on emery): with STATUS_SRC_NONE

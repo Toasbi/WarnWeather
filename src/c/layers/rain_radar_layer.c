@@ -83,6 +83,17 @@ static const ChartDef RADAR_DEF = {
     // no borders, no insets — the radar plot fills its outer rect
 };
 
+#if defined(PBL_ROUND)
+// round: RADAR_DEF with its bars as wide as `w` columns leave them, the 24 slots and the closing
+// tick: 5 px in 193 columns, as on emery, 7 px in 241.
+static ChartDef radar_round_def(int w) {
+    ChartDef d = RADAR_DEF;
+    const int bar_w = (w - d.tick_w) / RADAR_NUM_SLOTS - d.tick_w - 2 * d.bar_pad;
+    d.bar_w = (int8_t)(bar_w < 1 ? 1 : bar_w);
+    return d;
+}
+#endif
+
 // RADAR_TICK_COLOR is a runtime call (theme_pick/theme_furniture), so this can't
 // be a static initializer — build it fresh on every redraw instead.
 static TickSide radar_tick_style(void) {
@@ -357,10 +368,22 @@ static void radar_update_proc(Layer *layer, GContext *ctx) {
     persist_get_rain_radar_trend_area(area_tenths, RADAR_NUM_SLOTS);
 
     const int axis_h = radar_axis_h();
+#if defined(PBL_ROUND)
+    // round: the slots' whole columns, in the middle of the ones the circle leaves the layer.
+    const ChartDef round_def = radar_round_def(bounds.size.w);
+    const ChartDef *const def = &round_def;
+    const int grid_w = RADAR_NUM_SLOTS * chart_def_pitch(def) + def->tick_w;
+    const GRect axis_outer = GRect(bounds.origin.x + (bounds.size.w - grid_w) / 2,
+                                   bounds.origin.y + axis_h,
+                                   grid_w,
+                                   bounds.size.h - axis_h);
+#else
+    const ChartDef *const def = &RADAR_DEF;
     const GRect axis_outer = GRect(bounds.origin.x,
                                    bounds.origin.y + axis_h,
                                    bounds.size.w,
                                    bounds.size.h - axis_h);
+#endif
     // Read once: the axis, the sky rows and the empty state all key off it.
     const time_t radar_start = persist_get_rain_radar_start();
     // The sky rows (radar_sky.h) take a band straight under the axis; the bars
@@ -391,7 +414,7 @@ static void radar_update_proc(Layer *layer, GContext *ctx) {
     // layers are built into the one scratch layer and drawn at once.
     ChartLayer *const l = &g_paint_scratch.radar.layer;
     ChartRender cr;
-    chart_begin(&cr, ctx, &RADAR_DEF, axis_outer);
+    chart_begin(&cr, ctx, def, axis_outer);
     *l = (ChartLayer){ CHART_LAYER_AXIS, .axis = {
         .side = GRAPH_SIDE_TOP, .style = radar_tick_style(), .slots = axis_slots } };
     chart_layer(&cr, l);
@@ -400,7 +423,7 @@ static void radar_update_proc(Layer *layer, GContext *ctx) {
         draw_radar_sky(ctx, GRect(axis_outer.origin.x, axis_outer.origin.y,
                                   axis_outer.size.w, sky_band),
                        axis_outer.size.h, sky, sky_n, radar_start,
-                       axis_outer.origin.x, chart_def_pitch(&RADAR_DEF));
+                       axis_outer.origin.x, chart_def_pitch(def));
     }
 #endif
     bool any_rain = false;
@@ -426,7 +449,7 @@ static void radar_update_proc(Layer *layer, GContext *ctx) {
         const ChartColorStop *const stops = palette_radar_stops(&num_stops);
         const bool bars_top = palette_from_top(stops);
         const int gap = !sky_band && bars_top;
-        chart_begin(&cr, ctx, &RADAR_DEF,
+        chart_begin(&cr, ctx, def,
                     GRect(outer.origin.x, outer.origin.y + gap, outer.size.w, outer.size.h - gap));
         // Both passes hang together: the nearby-area bars from the zero row and direction
         // their layer would have (CHART_FLIP_ZERO / CHART_FLIP_DIR), the exact bars over

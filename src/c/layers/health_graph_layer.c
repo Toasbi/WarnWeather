@@ -3,6 +3,9 @@
 #include "health_graph_layer.h"
 #include "paint_scratch.h"
 #include "layer_util.h"
+#if defined(PBL_ROUND)
+#include "layer_round.h"   // round: the columns the circle leaves the hour labels
+#endif
 #include "c/appendix/chart.h"
 #include "c/appendix/forecast_grid.h"
 #include "c/appendix/series.h"          // MAX_BOTTOM_VIEW_ENTRIES
@@ -207,11 +210,28 @@ static ChartDef health_grid_def(void) {
                           - bottom_view_graph_inset(BOTTOM_VIEW_SRC_HEALTH);
     const int fc_pitch = chart_def_pitch(&FORECAST_GRID_DEF);
     int pitch = (d.num_slots > 0) ? avail / d.num_slots : fc_pitch;   // fit all buckets
+#if !defined(PBL_ROUND)   // round: the day fills the columns the circle leaves it
     if (pitch > fc_pitch)        { pitch = fc_pitch; }        // never sparser than forecast
+#endif
     if (pitch < d.tick_w + 1)    { pitch = d.tick_w + 1; }    // keep at least a 1 px bar
     d.bar_pad = 0;                                            // tight pitch → no side pad
     d.bar_w   = pitch - d.tick_w;                             // pitch == tick_w + 0 + bar_w
     return d;
+}
+
+// Where the label strip starts: the layer's left edge.
+// round: the strip and the 24 h beside it stand in the middle of the columns the circle leaves the
+// layer, half the columns the whole-pixel slots leave over on each side.
+static int health_strip_x(void) {
+#if defined(PBL_ROUND)
+    const ChartDef d = health_grid_def();
+    const int spare = layer_get_bounds(s_health_graph_layer).size.w
+                      - bottom_view_graph_inset(BOTTOM_VIEW_SRC_HEALTH)
+                      - d.num_slots * chart_def_pitch(&d);
+    return spare > 0 ? spare / 2 : 0;
+#else
+    return 0;
+#endif
 }
 
 // Formats a full-hundred step mark into a single-row axis label. The scale is in thousands
@@ -303,13 +323,14 @@ static void health_graph_compute(void) {
 // thousands ("2", "0.5") — no "k" suffix — each seated by its ink (step_label_ink_y). The
 // vertical axis line itself is painted by the FRAME layer.
 static void draw_left_axis(GContext *ctx, int h, const StepGrid *g) {
+    const int strip_x = health_strip_x();
     const int strip_w = bottom_view_label_strip_w(BOTTOM_VIEW_SRC_HEALTH);
     const int inset_w = bottom_view_graph_inset(BOTTOM_VIEW_SRC_HEALTH);
     const int axis_y  = h - BOTTOM_VIEW_AXIS_H;   // plot bottom; plot height == axis_y
 
     // Mask the label strip (anything that bled left of the plot).
     graphics_context_set_fill_color(ctx, theme_bg());
-    graphics_fill_rect(ctx, GRect(0, 0, inset_w, axis_y), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(strip_x, 0, inset_w, axis_y), 0, GCornerNone);
 
     graphics_context_set_text_color(ctx, theme_fg());
     const GFont font      = bottom_view_label_font();
@@ -321,7 +342,8 @@ static void draw_left_axis(GContext *ctx, int h, const StepGrid *g) {
         char label[6];
         step_mark_label(s_step_marks[i], label, sizeof label);
         graphics_draw_text(ctx, label, font,
-                           GRect(0, step_label_ink_y(g->rows[i], content_h) - blank, strip_w, box_h),
+                           GRect(strip_x, step_label_ink_y(g->rows[i], content_h) - blank, strip_w,
+                                 box_h),
                            GTextOverflowModeFill, GTextAlignmentRight, NULL);
     }
 }
@@ -352,7 +374,8 @@ static void health_graph_update_proc(Layer *layer, GContext *ctx) {
     const GRect   bounds        = layer_get_bounds(layer);
     const int     h             = bounds.size.h - BOTTOM_VIEW_BOTTOM_PAD;
     const int16_t axis_y        = h - BOTTOM_VIEW_AXIS_H;
-    const int     graph_left    = bottom_view_graph_inset(BOTTOM_VIEW_SRC_HEALTH);
+    const int     graph_left    = health_strip_x()
+                                  + bottom_view_graph_inset(BOTTOM_VIEW_SRC_HEALTH);
     const ChartDef def          = health_grid_def();   // full-24 h pitch (see health_grid_def)
     const int     pitch         = chart_def_pitch(&def);
     const int     visible_slots = s_visible_slots;
@@ -376,6 +399,14 @@ static void health_graph_update_proc(Layer *layer, GContext *ctx) {
     forecast_grid_fill_axis_slots(axis_slots, visible_slots,
                                   outer.origin.x, pitch,
                                   bounds.size.w, start_local);
+#if defined(PBL_ROUND)
+    // round: no label the circle cuts on the labels' rows, the frame's last ones.
+    int label_left, label_right;
+    layer_round_span(layer, axis_y + BOTTOM_VIEW_AXIS_H, bounds.size.h - 1, &label_left,
+                     &label_right);
+    forecast_grid_cut_labels(axis_slots, visible_slots, outer.origin.x, pitch, label_left,
+                             label_right);
+#endif
 
     // What the sleep stripe and the gridlines draw. The step marks this plot labels apart and
     // their rows, the lines' and the labels' alike (step_scale_grid): the plot's content rows are 0..axis_y, as

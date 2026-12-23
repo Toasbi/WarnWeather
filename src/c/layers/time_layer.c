@@ -2,6 +2,9 @@
 #include "c/appendix/config.h"
 #include "c/appendix/memory_log.h"
 #include "c/appendix/theme.h"
+#if defined(PBL_ROUND)
+#include "c/appendix/round_screen.h"
+#endif
 #include "c/layers/clock_glyphs.h"
 #include "c/layers/clock_ink.h"
 #include "c/layers/layer_util.h"
@@ -212,7 +215,19 @@ void time_layer_tick() {
         // inked row from the measured ClockInk pair, and backs off the label's own blank
         // leading. Nothing per-font or per-platform of its own — both halves are read from
         // models that already had to be right for the clock band and the status rows.
+#if defined(PBL_ROUND)
+        // round: on the digits' edge nearer the screen's middle, where the circle leaves it more
+        // columns: their last inked row while the clock stands in the upper half.
+        const ClockInk ink = time_layer_ink();
+        const int ink_top = layer_get_frame(s_container_layer).origin.y
+                            + clock_ink_top_in_band(bounds.size.h, ink);
+        int am_pm_y = clock_label_seat_y(bounds.size.h, ink, AM_PM_INK_TOP);
+        if (round_label_low(PBL_DISPLAY_WIDTH, ink_top, ink.ink_h)) {
+            am_pm_y += ink.ink_h - status_cap_h(AM_PM_CONTENT_H);
+        }
+#else
         int am_pm_y = clock_label_seat_y(bounds.size.h, time_layer_ink(), AM_PM_INK_TOP);
+#endif
         int am_pm_x = clock_label_x(bounds.size.w, text_left + digits_w, AM_PM_GAP,
                                     am_pm_text_w);
         s_am_pm_box = GRect(am_pm_x, am_pm_y, AM_PM_BOX_W, AM_PM_CONTENT_H);

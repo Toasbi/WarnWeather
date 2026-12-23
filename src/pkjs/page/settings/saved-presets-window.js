@@ -51,7 +51,7 @@
 
     /** The watches' names, as a preset's row says where it was saved. */
     var WATCH_NAMES = { aplite: 'Pebble Classic', basalt: 'Pebble Time', chalk: 'Pebble Time Round',
-        diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo' };
+        diorite: 'Pebble 2', emery: 'Pebble Time 2', flint: 'Pebble 2 Duo', gabbro: 'Pebble Round 2' };
     /** How many screens a row of a window shows: every screen a watch can have (screens.js). */
     var ROW_SCREENS = 3;
     /**
@@ -118,6 +118,8 @@
         + '.pr-pic+.pr-pic{margin-left:5%}'
         + '.pr-card{display:block;border-radius:8px;overflow:hidden;box-shadow:0 0 0 1px var(--card-line)}'
         + '.pr-card svg{display:block;width:100%;height:auto}'
+        // A round watch's screens (engine.js body.round).
+        + 'body.round .pr-card{border-radius:50%}'
         + '.pr-cap{display:block;margin-top:5px;font:700 10.5px/1.3 Inter,-apple-system,system-ui,sans-serif;color:var(--muted)}'
         + '.pr-line{margin-top:8px}'
         + '.pr-acts{display:flex;align-items:center;margin-top:6px}'

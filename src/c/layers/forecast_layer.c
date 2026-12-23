@@ -25,6 +25,9 @@
 #include "c/services/watch_services.h"  // emery: the watch's now, which a days graph's past ends at
 #endif
 #include "paint_scratch.h"
+#if defined(PBL_ROUND)
+#include "layer_round.h"   // round: the columns the circle leaves the hour labels
+#endif
 
 #define TEMP_LABEL_PAD 2
 // Base 6 on effectively-colour builds, 7 on B&W (a sparser dot pattern reads better
@@ -828,8 +831,14 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
 // hour labels (chart.c's Gothic 18 box: its bottom on the axis strip's last row), on a plot from
 // column x0, `w` px wide, `pitch` px a step, whose zero row's axis row is `axis_y`. The names
 // are strftime's %a in the app's locale, as the date slot's month names are (date_format.h).
+// round: each centred in what the circle leaves of its day, columns `left` to `right` on the
+// names' rows; a day left narrower than its name goes without it.
 static __attribute__((noinline)) void days_labels_draw(GContext *ctx, const ForecastDataset *ds,
-                                                       int x0, int pitch, int w, int axis_y) {
+                                                       int x0, int pitch, int w, int axis_y
+#if defined(PBL_ROUND)
+                                                       , int left, int right
+#endif
+                                                       ) {
     const GFont font = fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_BOLD
                                                             : BOTTOM_VIEW_LABEL_FONT_KEY);
     const int day_w = forecast_days_day_w(pitch);
@@ -840,8 +849,21 @@ static __attribute__((noinline)) void days_labels_draw(GContext *ctx, const Fore
         if (!forecast_days_weekday(name, sizeof(name), ds->forecast_start + (time_t)d * 24 * 3600)) {
             continue;
         }
-        graphics_draw_text(ctx, name, font,
-                           GRect(x0 + d * day_w, box_y, day_w, BOTTOM_VIEW_LABEL_FONT_H),
+#if defined(PBL_ROUND)
+        int x = x0 + d * day_w;
+        int end = x + day_w - 1;
+        if (x < left) { x = left; }
+        if (end > right) { end = right; }
+        if (graphics_text_layout_get_content_size(name, font,
+                GRect(0, 0, day_w, BOTTOM_VIEW_LABEL_FONT_H), GTextOverflowModeFill,
+                GTextAlignmentLeft).w > end - x + 1) {
+            continue;
+        }
+        const GRect box = GRect(x, box_y, end - x + 1, BOTTOM_VIEW_LABEL_FONT_H);
+#else
+        const GRect box = GRect(x0 + d * day_w, box_y, day_w, BOTTOM_VIEW_LABEL_FONT_H);
+#endif
+        graphics_draw_text(ctx, name, font, box,
                            GTextOverflowModeFill, GTextAlignmentCenter, NULL);
     }
 }
@@ -867,7 +889,13 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // custom layout's top band over the body) keeps its own strip: the forecast still starts at
     // the screen's edge (the owner's, 2026-11-07), as the two never shared an hour column
     // anyway (the health graph's past day at its own pitch, the forecast's hours ahead).
+#if defined(PBL_ROUND)
+    // round: the frame is as wide as the circle leaves the plot (windows/layout_round.c), so the
+    // plot starts and ends with it.
+    const int screen_left = 0;
+#else
     const int screen_left = -layer_get_frame(layer).origin.x;
+#endif
     const int graph_left = axis_on ? bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST) : screen_left;
 #else
     const int graph_left = bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST);
@@ -1019,11 +1047,20 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // (owner, 2026-10-09: "skip the first hour mark and draw one after the current one"); a
     // dropped label keeps its tick.
     // A days graph's ticks mark its midnights and every 6 hours (forecast_days.h THE AXIS).
+#if defined(PBL_ROUND)
+    // round: the labels' own edges, the circle's on their rows, the frame's last ones.
+    int label_left, label_right;
+    layer_round_span(layer, axis_y + BOTTOM_VIEW_AXIS_H, bounds.size.h - 1, &label_left,
+                     &label_right);
+#else
+    const int label_left = screen_left;
+    const int label_right = bounds.size.w - 1;
+#endif
     if (ds->days) {
         forecast_grid_fill_axis_days(axis_slots, ds->num_entries, forecast_start);
     } else {
         forecast_grid_fill_axis_span(axis_slots, span, forecast_start, SLOT_X_STEP_S,
-                                     outer.origin.x, screen_left, bounds.size.w - 1,
+                                     outer.origin.x, label_left, label_right,
                                      config_large_graph_font(), !axis_on);
     }
 #else
@@ -1349,7 +1386,11 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // or one whose screen has its Weekdays off).
     if (ds->days && s_weekdays) {
         days_labels_draw(ctx, ds, outer.origin.x, chart_def_pitch(grid),
-                         bounds.size.w - graph_left, axis_y);
+                         bounds.size.w - graph_left, axis_y
+#if defined(PBL_ROUND)
+                         , label_left, label_right
+#endif
+                         );
     }
     // emery: beside the graph, on it or off, naming the curve or the scale (left axis); none
     // over a days graph's empty frame.

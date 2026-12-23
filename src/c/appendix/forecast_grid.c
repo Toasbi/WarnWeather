@@ -82,6 +82,19 @@ void forecast_grid_fill_axis_slots(ChartAxisSlot *slots, int num_slots,
                  config_axis_hour(start_local->tm_hour + i));
     }
 }
+
+#if defined(PBL_ROUND)
+void forecast_grid_cut_labels(ChartAxisSlot *slots, int num_slots, int origin_x, int pitch,
+                              int left, int right) {
+    for (int i = 0; i < num_slots; ++i) {
+        if (slots[i].label[0] != '\0'
+                && !forecast_span_label_fits(origin_x + i * pitch, atoi(slots[i].label),
+                                             config_large_graph_font(), left, right)) {
+            slots[i].label[0] = '\0';
+        }
+    }
+}
+#endif
 #else
 _Static_assert(FORECAST_MAX_ENTRIES == MAX_BOTTOM_VIEW_ENTRIES,
                "off emery the forecast keeps the 24 h grid's slots");

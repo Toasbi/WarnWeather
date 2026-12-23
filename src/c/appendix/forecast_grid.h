@@ -43,3 +43,10 @@ void forecast_grid_fill_axis_span(ChartAxisSlot *slots, ForecastSpan span, time_
 // days graph prints its weekdays itself).
 void forecast_grid_fill_axis_days(ChartAxisSlot *slots, int n, time_t start);
 #endif
+
+#if defined(PBL_ROUND)
+// round: drops the hour labels of forecast_grid_fill_axis_slots the circle would cut: those not
+// whole between columns `left` and `right`. A dropped label keeps its tick.
+void forecast_grid_cut_labels(ChartAxisSlot *slots, int num_slots, int origin_x, int pitch,
+                              int left, int right);
+#endif

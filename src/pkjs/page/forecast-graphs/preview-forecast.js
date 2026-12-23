@@ -444,7 +444,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      * @param {Object} env Config-UI environment facts ({ color, platform, … }).
      * @param {Object} [userData] Page userData; `palette` is the page-open snapshot.
      * @param {{sample: Object, minHeight: number, bleed: boolean, bare: boolean, axisY: number,
-     *     watch: {u: number, f: number, w: number, h: number, pad: number, large: boolean},
+     *     watch: {u: number, f: number, w: number, h: number, pad: number, large: boolean,
+     *         left: (number|undefined), right: (number|undefined)},
      *     ticksOnly: boolean}} [opts]
      *   For the setup wizard and the Watchface tab's watch, which call this directly
      *   (window.PreviewForecast); the settings page's block call passes none. `sample`: the
@@ -455,10 +456,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      *   over a settings card's padding. `bare`: no legend, the frame ending BARE_FOOT under the
      *   hour axis. `axisY`: where that axis sits (94 without), so the plot takes the height of a
      *   band on the watch's screen. `watch`: a band of a picture of the screen (preview-watch.js
-     *   graphBand), drawn at the watch's pixels: `u` frame units a watch pixel, `f` 1 on emery,
-     *   `w` the band's width and `h` its height in frame units, `pad` the screen's side pad,
-     *   `large` emery's larger graph fonts. Its labels, ticks and frame lines are the watch's
-     *   (watch-text.js Gothic, no degree sign), its plot runs to the band's right edge.
+     *   graphBand), drawn at the watch's pixels: `u` frame units a watch pixel, `f` 1 on emery
+     *   (and the Pebble Round 2, which draws as emery does), `w` the band's width and `h` its
+     *   height in frame units, `pad` the screen's side pad, `large` emery's larger graph fonts,
+     *   `left` and `right` the band's first and last column its hour labels and weekdays may take
+     *   (a round screen's circle leaves them fewer; the whole band without them). Its labels, ticks
+     *   and frame lines are the watch's (watch-text.js Gothic, no degree sign), its plot runs to
+     *   the band's right edge.
      *   A days graph (Forecast length 3 days or 5 days on emery: forecast-span-hours.js
      *   storedDays) draws THE DAYS below: forecast-sample.js' days in 3-hour steps, whatever hourly
      *   `sample` the caller hands (a days sample, one with stepHours, is drawn as given), each named
@@ -650,6 +654,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // Gothic hi/lo numbers need (forecast_layer.c text_labels_refresh: 2 px more, 15 at
         // least, then BOTTOM_VIEW_LABEL_GAP to the plot), from the screen's edge or emery's pad.
         var watch = (opts && opts.watch) || null;
+        // The columns its hour labels and weekdays keep to: the band's, or on a round screen those
+        // the circle leaves on their rows.
+        var edgeL = watch ? watch.left || 0 : -Infinity;
+        var edgeR = watch ? (watch.right === undefined ? watch.w - 1 : watch.right) : Infinity;
         // Grid lines (ADR 0013, forecast-axis.js gridDrawn: a known emery with them on) and
         // whether they print their numbers (Grid line values not Off).
         var gridOn = forecastAxis.gridDrawn(state, env);
@@ -899,7 +907,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * wide from the axis row down in the furniture's colours (FUR); under them each whole
          * day's weekday (days-graph.js whole), Gothic 18, in its bold face with Bold values
          * (forecast-axis.js numbersBold: drawn in the watch's font in every preview), centred in
-         * its day (days_labels_draw).
+         * its day (days_labels_draw), on a round screen in what the circle leaves of it, left out
+         * where that is narrower than the name.
          * @returns {string} SVG markup.
          */
         function drawDaysAxis() {
@@ -917,7 +926,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             var w = Math.round(plotW / u), dayW = daysGraph.dayW(daysSpan.pitch), x0 = Math.round(PX0 / u);
             var named = !(opts && opts.ticksOnly);
             for (var d = 0; named && daysGraph.whole(d, daysSpan.pitch, w) && sample.weekdays[d]; d += 1) {
-                labels += WT.inBox(DAYS_LABEL_CH, bold, { x: x0 + d * dayW, y: top, w: dayW }, 'center', ink.fg,
+                var from = Math.max(x0 + d * dayW, edgeL), room = Math.min(x0 + (d + 1) * dayW - 1, edgeR) - from + 1;
+                if (room < dayW && WT.width(DAYS_LABEL_CH, bold, sample.weekdays[d]) > room) { continue; }
+                labels += WT.inBox(DAYS_LABEL_CH, bold, { x: from, y: top, w: room }, 'center', ink.fg,
                     sample.weekdays[d]);
             }
             return ticks + (labels ? '<g class="days-labels" transform="scale(' + u + ')">' + labels + '</g>' : '');
@@ -929,7 +940,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
          * emery's larger graph fonts) centred in chart.c's 40 px box under its tick: on the
          * 144 px watches the box 4 rows over the axis row and 3 px left (CHART_LABEL_BOTTOM_DY,
          * CHART_LABEL_NUDGE_X), on emery its ink on the strip's last rows (chart_axis_label),
-         * where a label the screen's edge would cut is left out (forecast_span_label_fits).
+         * where a label the screen's edge would cut is left out (forecast_span_label_fits), on a
+         * round screen the circle's edge on the labels' rows (watch.left, watch.right).
          * @param {{labelEvery: number, tickEvery: number, byClock: boolean}} cad The cadence.
          * @returns {string} SVG markup.
          */
@@ -947,7 +959,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 var label = String(state.axisTimeFormat === '12h' ? (hour % 12 || 12) : hour);
                 var w = WT.width(ch, false, label), lx = x - 20 + (watch.f ? 0 : -3) + Math.floor((40 - w) / 2);
                 var cw = label.length * (watch.large ? 7 : 6), start = x - 20 + Math.floor((40 - cw) / 2);
-                if (watch.f && (start + 1 < 0 || start + cw - 2 > watch.w - 1)) { continue; }
+                if (watch.f && (start + 1 < edgeL || start + cw - 2 > edgeR)) { continue; }
                 labels += WT.line(ch, false, lx, top, ink.fg, label);
             }
             return ticks + (labels ? '<g transform="scale(' + u + ')">' + labels + '</g>' : '');

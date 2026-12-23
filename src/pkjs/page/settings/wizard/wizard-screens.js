@@ -86,16 +86,17 @@
     /**
      * A template's screen on a calendar (screen-presets.js listOf); the second forecast screen's at
      * a days length its days graph with Daily summary beside it, no calendar (screen-presets.js
-     * dailyListOf, NEAR: over a 5-day graph). The second forecast screen's graph is put on it as it
+     * dailyListOf, near: over a 5-day graph). The second forecast screen's graph is put on it as it
      * goes in (wizard.js).
      * @param {Object} t A TEMPLATES entry.
      * @param {string} cal The calendar's rows: '' (none), '2' or '3'.
      * @param {string} [span] Its graph's length; an hourly one without.
+     * @param {?Object} [env] Platform env (a round watch's rows stand in an order of their own).
      * @returns {Array<Object>} a new list
      */
-    function listOf(t, cal, span) {
+    function listOf(t, cal, span, env) {
         var days = t.graph === 'fc' ? spanHours.daysOfLength(span) : '';
-        return days ? PRESETS.dailyListOf(PRESETS.NEAR[days], days) : PRESETS.listOf(t.graph, cal);
+        return days ? PRESETS.dailyListOf(PRESETS.near(days, env), days, null, env) : PRESETS.listOf(t.graph, cal, env);
     }
 
     /**

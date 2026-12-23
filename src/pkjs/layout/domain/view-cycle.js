@@ -5,6 +5,9 @@
 // page/layout/watch-layout.js, which places a view's bands on the fit engine's seats) and the
 // node tests.
 
+// The round screen's geometry (round-screen.js): what a view's bands take on the Pebble Round 2.
+var ROUND_SCREEN = typeof require !== 'undefined' ? require('./round-screen.js') : window.RoundScreen;
+
 var TIER_OFF = 0, TIER_NONE = 1, TIER_COMPACT = 2, TIER_FULL = 3;
 // TOP_GRAPH (custom layouts only): a forecast or health graph in the top band; which
 // one rides the ext word's topKind (packExt). The watch decodes it to TOP_BAND_GRAPH.
@@ -234,6 +237,12 @@ function dailySummaryH(look) {
   return Math.max(dailyRowsH(flat), dailyRowsH(tall));
 }
 
+// A ROUND SCREEN (the Pebble Round 2: env.round, docs/adr/0019). The view word is the same on every
+// watch; what differs is the order its bands stack in, since a round screen has its graph in the
+// middle (roundWalk). So a view compiled for one carries `round`, which every reader of its order
+// (walkOf), its heights (stackNeed) and its place on the screen (page/layout/watch-layout.js
+// roundLayout) follows. Never on the wire: the watch knows its own shape.
+
 /**
  * Build a view spec object.
  * @param {number} tier TIER_* value.
@@ -260,7 +269,8 @@ function spec(tier, top, body, statusUpper, statusLower) {
  *          clockOff:(boolean|undefined),stripOff:(boolean|undefined),order:(number|undefined),
  *          topKind:(number|undefined),topSize:(number|undefined),bodySize:(number|undefined),
  *          align:(number|undefined),graphStyle:(number|undefined),graphLength:(string|undefined),
- *          graphDisplay:(Object|undefined),daily:(number|undefined),dailyLook:(number|undefined)}} s
+ *          graphDisplay:(Object|undefined),daily:(number|undefined),dailyLook:(number|undefined),
+ *          round:(boolean|undefined),graphDays:(number|undefined)}} s
  * @returns {!Object} an independent copy with the same canonical fields
  */
 function cloneSpec(s) {
@@ -277,6 +287,8 @@ function cloneSpec(s) {
   if (s.graphDisplay) { out.graphDisplay = Object.assign({}, s.graphDisplay); }
   if (s.daily) { out.daily = s.daily; }
   if (s.dailyLook) { out.dailyLook = s.dailyLook; }
+  if (s.round) { out.round = true; }
+  if (s.graphDays) { out.graphDays = s.graphDays; }
   return out;
 }
 
@@ -522,6 +534,20 @@ function hasFill(s) {
   return extFields(s).fill;
 }
 
+// ── Screen families ─────────────────────────────────────────────────────────
+// The screens a view is laid out on: 144×168 (0), the Pebble Time 2's 200×228 (1) and the Pebble
+// Round 2's 260 px circle (2). Every per-family table of the page is indexed by them.
+var FAMILY_ROUND = 2;
+
+/**
+ * A watch's screen family.
+ * @param {?string} platform platform name
+ * @returns {number} 0 (a 144×168 watch, and an unknown one), 1 (emery) or 2 (gabbro)
+ */
+function familyOf(platform) {
+  return platform === 'emery' ? 1 : platform === 'gabbro' ? FAMILY_ROUND : 0;
+}
+
 // ── Fit check (the editor's size pickers) ───────────────────────────────────
 // The watch's band arithmetic in pixels, per screen family (index 0: the 144 px watches,
 // 1: emery) — the SEATS src/c/windows/layout.c layout_compute_spec gives each band, as the
@@ -664,7 +690,7 @@ function stackSeats(s, f, fullGraph) {
   var daily = f === 1 && Boolean(s.daily), join = daily ? dailyJoin(s) : DAILY_JOIN_NONE;
   var tier = rowTier(s, top.rows, daily), gap = FIT_PX.gap[f];
   // Present bands in the watch's walk order.
-  var seq = dailySeq(STACK_ORDERS[s.order || 0] || 'TACB', daily ? s.daily : 0), list = [], j, b;
+  var seq = dailySeq((STACK_ORDERS[s.order || 0] || STACK_ORDERS[0]) + 'G', daily ? s.daily : 0), list = [], j, b;
   var present = { T: s.top !== TOP_EMPTY && top.rows > 0, C: !s.clockOff,
                   A: s.statusUpper !== STATUS_SRC_NONE, B: s.statusLower !== STATUS_SRC_NONE,
                   G: s.body !== BODY_NONE, D: daily };
@@ -730,27 +756,46 @@ function dailyLook(s) {
 }
 
 /**
- * A walk's letters with Daily summary in its slot (layout.c layout_compute_spec's seq): the four
- * of an order, then the body 'G', and 'D' before slot `daily` - 1 (after the body for 6).
- * @param {string} order a STACK_ORDERS sequence
+ * A walk's letters with Daily summary in its slot (layout.c layout_compute_spec's seq): 'D' before
+ * slot `daily` - 1 (after the last band for 6).
+ * @param {string} walk five letters (walkOf)
  * @param {number} daily the spec's daily field, 0 for none
  * @returns {string}
  */
-function dailySeq(order, daily) {
-  var walk = order + 'G';
+function dailySeq(walk, daily) {
   if (!daily) { return walk; }
   var at = Math.min(daily - 1, 5);
   return walk.slice(0, at) + 'D' + walk.slice(at);
 }
 
 /**
+ * The walk a round watch stacks a spec's bands in (layout.c stack_walk): the graph body in the
+ * middle, two bands of its order over it and two under it. Order 0, every preset's and an untouched
+ * view's, is the automatic one: the clock and its bar, the graph, the second bar and the top area.
+ * A lone bar stands under the clock whichever row it sits in, and a radar or graph top without a
+ * body takes the graph's place.
+ * @param {!Object} s view spec
+ * @returns {string} five letters
+ */
+function roundWalk(s) {
+  if (s.order) {
+    var ord = orderName(s.order);
+    return ord.length === 5 ? ord : ord.slice(0, 2) + 'G' + ord.slice(2);
+  }
+  var loneB = s.statusUpper === STATUS_SRC_NONE;
+  var topGraph = s.body === BODY_NONE && (s.top === TOP_RADAR || s.top === TOP_GRAPH);
+  return 'C' + (loneB ? 'B' : 'A') + (topGraph ? 'T' : 'G') + (loneB ? 'A' : 'B') + (topGraph ? 'G' : 'T');
+}
+
+/**
  * The walk the watch stacks a spec's bands in, Daily summary aside: STACK_ORDERS[order] when it
  * is stacked, else its tier's legacy order (a compact calendar's T A C B, every other T C A B),
- * then the body.
+ * then the body; a round watch's its own (roundWalk).
  * @param {!Object} s view spec
  * @returns {string} five letters
  */
 function walkOf(s) {
+  if (s.round) { return roundWalk(s); }
   var order = isStacked(s) ? (s.order || 0) : (s.tier === TIER_COMPACT ? 0 : 1);
   return (STACK_ORDERS[order] || STACK_ORDERS[0]) + 'G';
 }
@@ -783,7 +828,7 @@ function isForecastBand(s, b) {
  * 1 + how many of its bands, in its walk, stand above it), in `look`: fixed as the walk slot it
  * stands before (daily), so a data fold that drops a band leaves it between the same neighbours. A
  * view that shows it is stacked (isStacked); an unstacked one takes its legacy order as its order,
- * so its bands stay where they were.
+ * so its bands stay where they were (a round watch's order 0 is one walk either way).
  * @param {!Object} s view spec (mutated)
  * @param {number} place 0 to 6
  * @param {number} look DAILY_LOOK_* bits: the screen's days, icons, weekdays, Bold values and Stack
@@ -795,7 +840,7 @@ function placeDaily(s, place, look) {
   delete s.daily;
   delete s.dailyLook;
   if (!(place > 0)) { return s; }
-  if (!isStacked(s) && s.tier !== TIER_COMPACT) { s.order = 1; }
+  if (!s.round && !isStacked(s) && s.tier !== TIER_COMPACT) { s.order = 1; }
   for (; k < 5; k++) {
     if (!shown[walk.charAt(k)]) { continue; }
     if (above === 0) { break; }
@@ -822,19 +867,23 @@ function dailyPlace(s) {
 /**
  * How a view's Daily summary meets its forecast graph (layout.c layout_daily_join): right over it
  * (the first band after it is the graph), right under it (the last band before it is), or
- * neither, as without Daily summary.
+ * neither, as without Daily summary. On a round watch it joins the graph right under it alone, and
+ * only below the clock, where the circle is as wide as the graph.
  * @param {?Object} s view spec
  * @returns {number} DAILY_JOIN_*
  */
 function dailyJoin(s) {
   if (!s || !s.daily) { return DAILY_JOIN_NONE; }
   var walk = walkOf(s), shown = bandsShown(s), at = Math.min(s.daily - 1, 5), k;
+  var clock = walk.indexOf('C');
+  if (s.round && !(shown.C && clock < at)) { return DAILY_JOIN_NONE; }
   for (k = at; k < 5; k++) {
     if (shown[walk.charAt(k)]) {
       if (isForecastBand(s, walk.charAt(k))) { return DAILY_JOIN_OVER; }
       break;
     }
   }
+  if (s.round) { return DAILY_JOIN_NONE; }
   for (k = at - 1; k >= 0; k--) {
     if (shown[walk.charAt(k)]) {
       return isForecastBand(s, walk.charAt(k)) ? DAILY_JOIN_UNDER : DAILY_JOIN_NONE;
@@ -869,14 +918,52 @@ function storedDailyPlace(S, i, s) {
 }
 
 /**
- * Pixels a stack needs on one screen family (stackSeats, summed), against the rows the
- * screen has.
+ * A round screen's stack (layout_round.c stack_round): the view's bands in the order the watch
+ * stacks them, each at its own height, and the rows the circle leaves them. A band after which
+ * nothing follows, and Daily summary over the clock or over the graph it joins, owes no clear rows.
+ * @param {!Object} s view spec as the watch lays it out, compiled for a round one (`round`)
+ * @returns {{bands: !Array<!Object>, fill: string, tier: number, start: number, floor: number,
+ *     used: number}} each band (round-screen.js band), a filling graph's `h` 0 and its letter
+ *     `fill` ('' for none); `tier` the status rows'; the rows the stack starts on and must end
+ *     before; and what its bands take but the filling one
+ */
+function roundStack(s) {
+  var e = extFields(s), top = topShape(s, e), tier = rowTier(s, top.rows, Boolean(s.daily));
+  var shown = bandsShown(s), join = dailyJoin(s), graphRow = ROUND_SCREEN.GRAPH.row, fill = '', used = 0;
+  shown.D = Boolean(s.daily);
+  var list = dailySeq(walkOf(s), s.daily || 0).split('').filter(function (b) { return shown[b]; });
+  var bands = list.map(function (b) {
+    if (b === 'C') { return ROUND_SCREEN.band(b, 'clock'); }
+    if (b === 'A' || b === 'B') { return ROUND_SCREEN.band(b, tier === TIER_FULL ? 'rowFull' : 'row'); }
+    if (b === 'D') { return ROUND_SCREEN.band(b, 'daily', dailySummaryH(dailyLook(s))); }
+    if (b === 'T' && s.top === TOP_CAL) { return ROUND_SCREEN.band(b, 'cal', top.rows * ROUND_SCREEN.CAL.row); }
+    var radar = b === 'T' ? s.top === TOP_RADAR : s.body === BODY_RADAR;
+    var rows = b === 'T' ? (top.fill ? 0 : top.rows) : sizeRows(e.bodySize, 0, s.body === BODY_FC);
+    if (!rows) { fill = b; }
+    return ROUND_SCREEN.band(b, radar ? 'radar' : 'plot', rows * graphRow);
+  });
+  bands.forEach(function (r, i) {
+    var next = list[i + 1];
+    if (!next || (r.band === 'D' && (next === 'C' || join === DAILY_JOIN_OVER))) { r.gap = 0; }
+    used += r.h + r.gap;
+  });
+  var at = ROUND_SCREEN.bounds(bands, !s.stripOff);
+  return { bands: bands, fill: fill, tier: tier, start: at.start, floor: at.floor, used: used };
+}
+
+/**
+ * Pixels a stack needs on one screen family (stackSeats, summed; on a round one roundStack's, a
+ * filling graph at its floor), against the rows the screen has.
  * @param {!Object} s view spec as the watch lays it out (resolveForFit for a data state)
- * @param {number} f family index (0 = 144 px, 1 = emery)
+ * @param {number} f family index (0 = 144 px, 1 = emery, 2 = the round one)
  * @param {boolean} [fullGraph] a filling forecast graph counts at its full 3 rows (stackSeats)
  * @returns {{need: number, avail: number}}
  */
 function stackNeed(s, f, fullGraph) {
+  if (f === FAMILY_ROUND) {
+    var r = roundStack(s), rows = !r.fill ? 0 : fullGraph && isForecastBand(s, r.fill) ? FC_FULL_ROWS : 2;
+    return { need: r.used + rows * ROUND_SCREEN.GRAPH.row, avail: r.floor - r.start };
+  }
   var st = stackSeats(s, f, fullGraph);
   return { need: st.need, avail: st.avail };
 }
@@ -916,11 +1003,11 @@ function resolveForFit(s, hasRadar, hasHealth) {
 
 /**
  * Does this compiled view fit the watch it is edited for? `family` is the watch's
- * platform name ('emery' → the 200×228 screen, any other named platform → 144×168); an
- * unknown platform ('') must fit both. `over` is how many pixels the tallest miss needs.
+ * platform name (its screen: familyOf); an unknown platform ('') must fit both rectangular
+ * ones. `over` is how many pixels the tallest miss needs.
  * The budget covers the watch's no-data fallbacks too (every data state, resolveForFit), so
  * a view that fits keeps fitting before the first radar frame or without health data. On the
- * Pebble Time 2 a filling forecast graph may shrink to 2 rows for what the user picks; with
+ * Pebble Time 2 and Round 2 a filling forecast graph may shrink to 2 rows for what the user picks; with
  * `fullGraph` it keeps its 3, the room every choice the page makes by itself keeps (Add a
  * screen's cards, Daily summary's add chain, the clock a screen moved to the top takes), so those
  * make the screens they always made.
@@ -933,7 +1020,7 @@ function stackFits(s, family, fullGraph) {
   // A disabled slot, or a preset-shaped view (legacy order, full chrome, a filling graph:
   // the presets' own seats, the graph takes what is left, nothing is ever cut), always fits.
   if (!s || !isStacked(s)) { return { fits: true, over: 0 }; }
-  var fams = family === 'emery' ? [1] : family ? [0] : [0, 1];
+  var fams = family ? [familyOf(family)] : [0, 1];
   // Every data state the watch can meet — radar and health present or missing — laid out
   // the way it folds them (resolveForFit: only the graphs fold, the status bars stay): the
   // view must fit in the worst one.
@@ -1122,6 +1209,19 @@ var STACK_ORDERS = [
   'TACB', 'TCAB', 'TABC', 'CTAB', 'CATB', 'CABT',
   'ATCB', 'ATBC', 'ACTB', 'ACBT', 'ABTC', 'ABCT'
 ];
+// A round watch's 13th, code 12: code 0's letters drawn as they stand, since 0 itself is its
+// automatic order (roundWalk). Its name spells the graph's place too, so any other watch reads it
+// as an unknown order, its legacy one.
+var ROUND_ORDER = 'TAGCB', ROUND_ORDER_CODE = 12;
+
+/**
+ * An order code's sequence, as the per-view key viewOrder<i> stores it.
+ * @param {number} code 0 to 11, or a round watch's 12
+ * @returns {string}
+ */
+function orderName(code) {
+  return code === ROUND_ORDER_CODE ? ROUND_ORDER : (STACK_ORDERS[code || 0] || STACK_ORDERS[0]);
+}
 
 /**
  * Does the watch draw this spec's bands LITERALLY in STACK_ORDERS[order] ('TACB' for code
@@ -1150,9 +1250,11 @@ function isStacked(s) {
  * Wire order code for a band sequence (e.g. 'CTAB'). Unknown sequences (including
  * a B-before-A non-canonical spelling) return 0 — the legacy order.
  * @param {string} seq 4-char permutation of T/C/A/B
- * @returns {number} 0-11
+ * @param {boolean} [round] a round watch's, which has ROUND_ORDER too
+ * @returns {number} 0-11 (round: 0-12)
  */
-function orderCode(seq) {
+function orderCode(seq, round) {
+  if (round && seq === ROUND_ORDER) { return ROUND_ORDER_CODE; }
   var i = STACK_ORDERS.indexOf(seq);
   return i < 0 ? 0 : i;
 }
@@ -1250,7 +1352,8 @@ var ALL_CAPABLE = { radarChart: true, healthBody: true };
  * @param {Object} [cap] the seats to keep, in place of capabilities(S) (screensCycle's
  *   ALL_CAPABLE)
  * @param {?Object} [env] platform env (bars 4 to 6 need env.extraBars; omitted = capable;
- *   Daily summary env.graphStyles, the Pebble Time 2's: omitted = none)
+ *   Daily summary env.graphStyles, the Pebble Time 2's and Round 2's: omitted = none; env.round
+ *   marks the specs `round`)
  * @returns {Array<?Object>} specs for packWire (length == viewCount, 1-3; null = disabled)
  */
 function buildCustomCycle(S, cap, env) {
@@ -1286,8 +1389,9 @@ function buildCustomCycle(S, cap, env) {
                                 || (t.kind === TOP_KIND_HEALTH && body === BODY_GRAPH))) {
       body = BODY_NONE;
     }
-    var code = orderCode(S['viewOrder' + i] || 'TACB');
+    var round = Boolean(env && env.round), code = orderCode(S['viewOrder' + i] || 'TACB', round);
     var s = spec(t.tier, t.top, body, su, sl);
+    if (round) { s.round = true; }
     if (t.kind) { s.topKind = t.kind; }
     // The Default view always keeps its clock; any view may drop its top bar.
     if (i > 0 && S['viewClockOff' + i]) { s.clockOff = true; }
@@ -1358,7 +1462,7 @@ function specToKeys(cycle) {
       : (s.body === BODY_NONE) ? 'none' : 'forecast';
     keys['viewUpper' + i] = SRC_NAME[s.statusUpper] || 'off';
     keys['viewLower' + i] = SRC_NAME[s.statusLower] || 'off';
-    keys['viewOrder' + i] = STACK_ORDERS[s.order || 0];
+    keys['viewOrder' + i] = orderName(s.order);
     if (i > 0) { keys['viewClockOff' + i] = Boolean(s.clockOff); }
     keys['viewStripOff' + i] = Boolean(s.stripOff);
     // A calendar's size is its rows (the tier); a radar/graph top's is its ext code.
@@ -1448,8 +1552,13 @@ function resolveViewCycle(settings, env) {
   if (s.layoutPreset === 'custom' && !(env && env.platform === 'aplite')) {
     return buildCustomCycle(s, null, env);
   }
-  return buildViewCycle(presetKeyFor(s, env), s.healthMode || 'off', s.radarMode || 'graph',
+  var cycle = buildViewCycle(presetKeyFor(s, env), s.healthMode || 'off', s.radarMode || 'graph',
     Boolean(s.swapClockStatus));
+  return !(env && env.round) ? cycle : cycle.map(function (v) {
+    var r = cloneSpec(v);   // the presets' specs are shared
+    r.round = true;
+    return r;
+  });
 }
 
 /**
@@ -1558,10 +1667,12 @@ var VIEW_CYCLE = {
   rowSource: rowSource, barOfSource: barOfSource,
   spec: spec, cloneSpec: cloneSpec, packSpec: packSpec, unpackSpec: unpackSpec,
   packExt: packExt, packWire: packWire, unpackWire: unpackWire, hasFill: hasFill,
+  FAMILY_ROUND: FAMILY_ROUND, familyOf: familyOf, roundStack: roundStack,
   stackFits: stackFits, stackNeed: stackNeed, stackSeats: stackSeats, resolveForFit: resolveForFit, FIT_PX: FIT_PX,
   extFields: extFields, sizeRows: sizeRows, topShape: topShape, rowTier: rowTier, rowSeat: rowSeat,
   swapUpperToLower: swapUpperToLower, demoteRadarBody: demoteRadarBody,
-  STACK_ORDERS: STACK_ORDERS, orderCode: orderCode, isStacked: isStacked,
+  STACK_ORDERS: STACK_ORDERS, ROUND_ORDER: ROUND_ORDER, orderCode: orderCode, orderName: orderName,
+  isStacked: isStacked,
   RADAR_CHART_MODES: RADAR_CHART_MODES, RADAR_ROW_MODES: RADAR_ROW_MODES,
   HEALTH_ROW_MODES: HEALTH_ROW_MODES, HEALTH_BODY_MODES: HEALTH_BODY_MODES,
   capabilities: capabilities,

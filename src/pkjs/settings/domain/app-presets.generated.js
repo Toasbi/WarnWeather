@@ -122,6 +122,41 @@ module.exports = {
         + 'T3kA7mesASErcQAYkZ7Q09kQxnrAJ4T4MAQhnrABx8T4EECvVBxn1ALoT40AQhotAEHLBkAGFxPi1lWzsLc6FsEAlv6LEgyQQEcJ'
         + 'cPFSdWSiDCakwA2UJc66NLayozfMgzsTS6NDDLsUAFAme8ExhixWfRYQN0BJGGdASmf0AMuGHJABRZn7BQ-ExivzATz4LAsaBQFM'
         + '-NwAy8IXFABQZp0u_fdaA',
+    // hours-24               24 hours: 24-hour forecast, Compact calendar
+    // hours-24-health        24 hours + Health: 24-hour forecast, Compact calendar | Health, No calendar
+    // hours-24-radar         24 hours + Radar: 24-hour forecast, Compact calendar | Rain radar, No calendar
+    // hours-24-health-radar  24 hours + Health + Radar: 24-hour forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    // days-3                 3 days: 3-day forecast, Compact calendar
+    // days-3-health          3 days + Health: 3-day forecast, Compact calendar | Health, No calendar
+    // days-3-radar           3 days + Radar: 3-day forecast, Compact calendar | Rain radar, No calendar
+    // days-3-health-radar    3 days + Health + Radar: 3-day forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    // days-5                 5 days: 5-day forecast, Compact calendar
+    // days-5-health          5 days + Health: 5-day forecast, Compact calendar | Health, No calendar
+    // days-5-radar           5 days + Radar: 5-day forecast, Compact calendar | Rain radar, No calendar
+    // days-5-health-radar    5 days + Health + Radar: 5-day forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    // elegant-hours-24       Elegant 24 hours: 24-hour forecast, Compact calendar
+    // elegant-days-3         Elegant 3 days: 3-day forecast, Compact calendar
+    // elegant-days-5         Elegant 5 days: 5-day forecast, Compact calendar
+    // elegant-health-radar   Elegant + Health + Radar: 24-hour forecast, Compact calendar | Health, No calendar | Rain radar, No calendar
+    gabbro: '~AAFCsrb2RNLIRHRE0N7q5OZaZGhEWETcwtrLYImRoQTgpYIu7C6MbRYJM7CxMTk32CDsyuTm0t7dYJGZcblxhYIsTq0tkojuTK2'
+        + 'MrC5ssoRsLY6srmRHT2RNjC8t7q6KDkyubK6WETG6ubo3tthDEgQmTg6psrKyMtiA6OTqy2HbSyu6o3uCm0vTKYSkURRIJKbo8tk'
+        + '4IG2ZMZW5ndGicIjSLBJIaWdoTG93lBNncmFwaIsFkdyaWRMaW5lczCFRjlBVWnKeUL29mZo0aGhhZGluZ4XCtEYWlseUljb25zg'
+        + 'hBZXZWVrZGF5gjBlCb2xkghBVTdGFja4XBZCb2R5MZU_YWRhcoshVVwcGVyh0FE9yZMqohoKERQulRjiolGZQRhlF4TBGPRKGwTi'
+        + 'UQhMFItDYTBGcxESzwlBMzIodSAxwxYMszC2OcOpCY4VMceZYTMsJmWFDLCBlhAywkZYTMsIGWEjLChlhgywqZYVjwWc3RhdHVzQ'
+        + 'mFyNExlZpdldGVtcCKFQXTZ_nZGF0ZYXBZSs9ZQvYXFphUFzWCsRjXLZhsjS6SQBQqDcaJbQ6trTYPPMMj-wsjLD5WmsE4KmidER'
+        + 'BKbLKM5BEQ_FhE6NFQhNCC4tKe3RoZT_FNAtNDTJF1YELcrCpje3M5AzN7kysbC5ulgfEgEh1E9KWhEuyjfEhuttzq2NhY92L7S5'
+        + 'TvfOKFj-5ujk0uDLcd2GDNUhbo0Sg7YMMzKytjnC4KRoZNkoQSgxEjukTSgnREbyzqzxsnQiXsbJcthTp4-wSkPBWKhiZGEJgqgv'
+        + 'DS5pzq2sTLODcRGXByOLE3ukqrM7HUzTG0uEoUIjC5NdgyRmpqjWAEJg4jNLY2ZzCwANTWGSqhNFIMS-hNQWd1nZSCFQGK7skobb'
+        + 'G91nERGcqoruh52Ed2lughBSHUWmoKg5PmLR2yDnHpob3eXAWxlcpSTZ2NDjR8hFDpQAhEG4VQ2EwbR4sUI0GpVDMDCdKIKYQglI'
+        + 'CULXJhaW68HQ29sb3LTu0NLpBjKsE4iLr7A6oxATqA3tc_lMLk8w3FkLgvBLu8CnBELiXKUEdKVBW9MK17OM8EtewXQCOE-ML7g5'
+        + 'N7FBPZMLhw0s0P31GglDd8zVlJzepXASoyvEkpxE-ywnC20xa0MrC2T97DW1pAVkCRGg1AVW20lQKG3urc6RVpkGG40SUia3yTxW'
+        + 'ujYRQDybs2dsmkrc3zSCQpvXHuHC29kLgrAB95uNGV4QQbiqUWDMB_biTlFFbhwprvAEGbiwfL2MAH3m4cQrYQZblRC8hAbG6Zng'
+        + 'wgBCRestDjLCMCNv1ABrNunJRCWmcIbiGZBKCMBYbYwOBWAuhjD2vZuZYEGKizgA2IKwOAiREnxiUBLy1sb29rjdbhsAmON1SXV4'
+        + 'A7Th2Hit6iOJIBfCt4gGk5QgCGl82ADwbj2GiImjuPIBdivvgHY48gAw-K_GAEquOoKCxohph-gGiLGaAPCYmoAKLixogBKbko1h'
+        + 'Dj01gFULOGIkohrfaEDYugA4yLOCJkWAESuHYeLOE1wGvAL5yhAENMIsAHhHHsNEU-awDWFnDANhx5ABkkWcEAIscdQUFnCa4Dzg'
+        + 'DmmJqACoIs4IARK5KrednYW50LYIB80UWJBkggJAfNmKoIslUGE1KgBsQfO90aW1lRm-ZGhYml0aGFtIoAIIOWoA7reCHBfrIzd6'
+        + 'AjBftIDM3cgBiQX8qACETd6AEnBBGoW5XNcIwEYIJVAeXK8AL-CCgQARMcrQAi4RSEExZuRnLsBQFm7AsczwG8WecALoD8eQAQic'
+        + '6wBzW_a6KYEc',
     // hours-24                  24 hours: 24-hour forecast, Compact calendar
     // hours-24-health           24 hours + Health: 24-hour forecast, Compact calendar | Health, No calendar
     // hours-24-radar            24 hours + Radar: 24-hour forecast, Compact calendar | Rain radar, No calendar

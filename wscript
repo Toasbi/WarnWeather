@@ -272,6 +272,13 @@ def build(ctx):
         # -68 B on aplite. The loader's relocations stay the .rel.data ones it already
         # had; .rel.text holds no absolute relocation either way.
         ctx.env.CFLAGS += ['-include', ctx.path.find_node('src/c/hidden_visibility.h').abspath()]
+        # Pebble Round 2 (gabbro): the Pebble Time 2's class of watch, with the same 128 KB of app
+        # RAM, colours and pixel density (about 200 ppi on both), so it draws the emery look and
+        # carries emery's features. The SDK's own headers never branch on the macro. In DEFINES, not
+        # CFLAGS: waf follows an #include inside `#if defined(PBL_PLATFORM_EMERY)` only for the
+        # macros it finds there, and needs it to build the resource ids before the files using them.
+        if platform == 'gabbro':
+            ctx.env.DEFINES += ['PBL_PLATFORM_EMERY']
         # Rain radar is a rich feature aplite cannot afford: on the 24 KB Pebble
         # Classic the extra layer + drawing code starved the boot heap and the
         # watchface OOM-faulted before first paint. Every other platform defines
@@ -375,7 +382,7 @@ def build(ctx):
         # handler, the persist accessors and the bars' and window's hooks ride this macro, so the
         # other images do not grow by a byte. Needs WW_ON_DEMAND: the countdowns lay out with the
         # On demand items.
-        if platform == 'emery':
+        if platform in ('emery', 'gabbro'):
             ctx.env.CFLAGS += ['-DWW_COUNTDOWNS=1']
         # The big alerts' flick (docs/adr/0012-big-alerts-answer-a-flick.md): a flick shrinks a
         # big alert, a countdown's or the rain alert's text, to its icon, and two in a row dismiss
@@ -383,7 +390,7 @@ def build(ctx):
         # WW_ON_DEMAND (appendix/alert_flick.h stops the build without them). appendix/
         # alert_flick.c's body, the persist accessors and the hooks of the bars, the window and
         # the inbox ride this macro, so the other images do not grow by a byte.
-        if platform == 'emery':
+        if platform in ('emery', 'gabbro'):
             ctx.env.CFLAGS += ['-DWW_ALERT_FLICK=1']
         # Today's high and low status slot: the triangle the watch draws before the high and the one
         # before the low, at the marks the phone puts in the slot's text. Defined by inclusion, like
@@ -391,7 +398,7 @@ def build(ctx):
         # full; src/pkjs/config-ui/lib/platform.js HIGH_LOW_PLATFORMS). The phone offers the slot on
         # no other watch, and the drawing rides this macro, so the other images do not grow by a
         # byte.
-        if platform == 'emery':
+        if platform in ('emery', 'gabbro'):
             ctx.env.CFLAGS += ['-DWW_HIGH_LOW=1']
         # The status slots' Icon picks (the Icon row of a slot's dialog): the drawing a slot draws
         # in place of its own, which a text slot's kind byte carries (appendix/status_line.h

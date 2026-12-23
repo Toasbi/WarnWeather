@@ -26,11 +26,23 @@
 //             forecast graph (layout_daily_join), in each data state (view-cycle.js placeDaily,
 //             dailyJoin);
 //   H <h>     every look's height (view-cycle.js dailySummaryH), <wire>, <ext> and <place> 0.
+// The round family (the Pebble Round 2) has one more order, prints its bands' columns too, the Watch
+// bar's box first ("<x>,<y>,<w>,<h>") and the days its forecast graph draws after the Position (<a>
+// is "<align>/<days>": 0, 3 or 5, which cut its band's columns), and gives every stack one fit line:
+// F, whether each band kept its rows, the filling graph its floor.
 #include <stdio.h>
 #include "c/windows/layout.h"
 #include "c/appendix/daily_summary.h"
+#include "c/windows/layout_stack.h"   // ORDER_LAST
+#if defined(PBL_ROUND)
+#include "c/appendix/round_screen.h"
+#endif
 
-#ifdef PBL_PLATFORM_EMERY
+#if defined(PBL_ROUND)
+#define FAMILY 2   // round: no start or floor of its own, the circle sets both (print_round_fit)
+#define BOUNDS GRect(0, 0, 260, 260)
+#define ROW 20
+#elif defined(PBL_PLATFORM_EMERY)
 #define FAMILY 1
 #define BOUNDS GRect(0, 0, 200, 228)
 #define START_STRIP 22
@@ -79,10 +91,46 @@ static const uint16_t LOOKS[] = {
 #define PLACE_DAILY(c, place, look) ((void)(c), (void)(place), (void)(look))
 #endif
 
-// One band's placed rows, or "-" when the view does not show it.
+// One band's placed rows (round: its columns too), or "-" when the view does not show it.
 static void print_rect(GRect r, bool shown) {
-    if (shown) { printf(" %d,%d", r.origin.y, r.size.h); } else { printf(" -"); }
+    if (!shown) { printf(" -"); return; }
+#if defined(PBL_ROUND)
+    printf(" %d,%d,%d,%d", r.origin.x, r.origin.y, r.size.w, r.size.h);
+#else
+    printf(" %d,%d", r.origin.y, r.size.h);
+#endif
 }
+
+#if defined(PBL_ROUND)
+// round: whether every band of the view has the rows it asks for, a filling graph `fc_rows` rows as
+// the forecast and 2 as another.
+static bool keeps_rows(const ViewSpec *s, const MainLayout *L, int fc_rows, int centre_off) {
+    const bool fc_top = s->top == TOP_BAND_GRAPH && s->top_kind == TOP_GRAPH_FORECAST;
+    bool ok = true;
+    if (s->top == TOP_BAND_CALENDAR && s->calendar_rows >= 2) { ok &= L->top.size.h == s->calendar_rows * 18; }
+    if (s->top == TOP_BAND_RADAR || s->top == TOP_BAND_GRAPH) {
+        const int rows = band_rows(s->top_size, 3, fc_top);
+        ok &= rows ? L->top.size.h == rows * ROW : L->top.size.h >= (fc_top ? fc_rows : 2) * ROW;
+    }
+    if (s->body != BODY_NONE) {
+        const bool fc = s->body == BODY_FORECAST;
+        const int rows = band_rows(s->body_size, 0, fc);
+        ok &= rows ? L->bottom.size.h == rows * ROW : L->bottom.size.h >= (fc ? fc_rows : 2) * ROW;
+    }
+    const int row_h = s->status_tier == LAYOUT_TIER_FULL ? 20 : 21;
+    if (s->status_upper != STATUS_SRC_NONE) { ok &= L->status.size.h == row_h; }
+    if (s->status_lower != STATUS_SRC_NONE) { ok &= L->status_lower.size.h == row_h; }
+    if (s->daily) { ok &= L->daily.size.h == daily_summary_h(s->daily_look); }
+    // The clock's frame is always whole: as the last band its slot ends where the circle is as wide as
+    // its digits (164 columns, 6 clear rows under them), or it is too low.
+    uint8_t list[STK_BANDS];
+    const int n = layout_stack_list(s, list);
+    if (n > 0 && list[n - 1] == STK_CLOCK) {
+        ok &= L->time.origin.y + centre_off + L->time.size.h <= 260 - round_first_row(260, 164) + 6;
+    }
+    return ok;
+}
+#endif
 
 // The R lines of one shape: in each data state, placed with each Position in `aligns` (a bit
 // each) the configured view keeps (a fill drops it, so a filling view is placed once, with its
@@ -99,10 +147,19 @@ static void print_rects(uint16_t wire, uint16_t ext0, uint8_t place, uint16_t lo
         for (int state = 0; state < 4; state++) {
             int hr = state & 1, hh = state >> 1;
             ViewSpec s = view_spec_resolve(c, hr, hh);
+#if defined(PBL_ROUND)
+            // round: an hourly graph, a 3-day and a 5-day one by turns.
+            const uint8_t days[] = { 0, 3, 5 };
+            s.graph_days = days[(wire + ext0 + a + state) % 3];
+#endif
             MainLayout L = layout_compute_spec(BOUNDS, &s, m);
             bool top = s.top == TOP_BAND_RADAR || s.top == TOP_BAND_GRAPH
                        || (s.top == TOP_BAND_CALENDAR && (s.calendar_rows == 2 || s.calendar_rows == 3));
             printf("%d %u %u %u %u %d %d R %d", FAMILY, wire, ext, place, look, hr, hh, a);
+#if defined(PBL_ROUND)
+            printf("/%d", s.graph_days);
+            print_rect(L.top_status, true);
+#endif
             print_rect(L.top, top);
             print_rect(L.time, !s.clock_off);
             print_rect(L.status, s.status_upper != STATUS_SRC_NONE);
@@ -142,6 +199,12 @@ static void dump_shape(uint16_t wire, uint16_t ext, uint8_t place, uint16_t look
         // changing its height.
         s.align = ALIGN_TOP;
         MainLayout L = layout_compute_spec(BOUNDS, &s, m);
+#if defined(PBL_ROUND)
+        (void) flags;
+        printf("%d %u %u %u %u %d %d F %d %d\n", FAMILY, wire, ext, place, look, hr, hh,
+               keeps_rows(&s, &L, FC_FILL_ROWS, m.clock.centre_off),
+               keeps_rows(&s, &L, 3, m.clock.centre_off));
+#else
         int start = (flags >> 1) ? START_NOSTRIP : START_STRIP;
         bool top_fill = (s.top == TOP_BAND_RADAR || s.top == TOP_BAND_GRAPH)
                         && s.top_size == BAND_SIZE_FILL;
@@ -162,6 +225,7 @@ static void dump_shape(uint16_t wire, uint16_t ext, uint8_t place, uint16_t look
 #endif
             printf("%c %d\n", end >= FLOOR ? 'C' : 'N', end - start);
         }
+#endif
     }
 }
 
@@ -201,7 +265,7 @@ int main(void) {
                     for (unsigned bs = 0; bs < (bi < 0 ? 1u : 4u); bs++) {
                         if (!all && bs != 0 && bs != 2) { continue; }
                         for (unsigned r = 0; r < 4; r++) {
-                            for (int order = 0; order < 12; order++) {
+                            for (int order = 0; order <= ORDER_LAST; order++) {
                                 for (int flags = 0; flags < (all ? 4 : 3); flags++) {
                                     int body = bi < 0 ? BODY_NONE : bodies[bi];
                                     uint16_t wire = (uint16_t)((tops[t].tier << 8) | (tops[t].top << 6)

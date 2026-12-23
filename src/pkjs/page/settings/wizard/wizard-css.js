@@ -51,14 +51,18 @@
         + '#wizard .wiz-watch{display:inline-block;border-radius:20px;overflow:hidden;'
         + 'box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 0 1px var(--card-line)}'
         + 'body.light #wizard .wiz-watch{box-shadow:0 12px 28px rgba(0,0,0,.24),0 0 0 1px var(--card-line)}'
+        // a round watch's in a round card (engine.js body.round), the small ones too
+        + 'body.round #wizard .wiz-watch{border-radius:50%}'
         // The frame is the screen plus its margin (162 px wide for a 144 px screen, 224 for emery's
         // 200, #wizard.w200), and the screen is never drawn smaller than it is, so its text stays
         // on whole pixels. So each width below is the screen's width x 1.125 (emery 1.12): its own
-        // size, or 252 px (emery 260) on the big stage.
+        // size, or 252 px (emery 260) on the big stage. A round one's 260 and its margin are 280 px
+        // (#wizard.w260), its own size on either stage, less on a phone too narrow for it.
         + '#wizard .wiz-scr{display:block;width:162px;height:auto}'
         + '#wizard.w200 .wiz-scr{width:224px}'
         + '#wizard .wiz-stage.big .wiz-scr{width:283.5px;width:min(69.75vw,283.5px)}'
         + '#wizard.w200 .wiz-stage.big .wiz-scr{width:291px;width:min(85vw,291px)}'
+        + '#wizard.w260 .wiz-scr,#wizard.w260 .wiz-stage.big .wiz-scr{width:280px;width:min(82vw,280px)}'
         // a pick redraws the picker's screen: the old one fades out, the new one in (wizard.js swapPicture)
         + '#wizard [data-wiz-watch] .wiz-scr{transition:opacity .16s}'
         + '#wizard [data-wiz-watch] .wiz-scr.fade{opacity:0}'
@@ -173,9 +177,11 @@
         + '@keyframes wiz-tilt{0%{transform:rotate(0)}30%{transform:rotate(14deg)}55%{transform:rotate(-5deg)}'
         + '75%{transform:rotate(2deg)}100%{transform:rotate(0)}}'
         // short screens (small phones, a keyboard up): a smaller watch keeps the options in view
-        // (the screen at 180 px; at its own size on emery and on the Screens step, emery last: same specificity)
+        // (the screen at 180 px; at its own size on emery and on the Screens step, emery last: same
+        // specificity; a round one at 222)
         + '@media (max-height:700px){#wizard .wiz-stage.big .wiz-scr{width:202.5px}'
         + '#wizard .wiz-flick .wiz-stage.big .wiz-scr{width:162px}#wizard.w200 .wiz-stage.big .wiz-scr{width:224px}'
+        + '#wizard.w260 .wiz-scr,#wizard.w260 .wiz-stage.big .wiz-scr{width:240px}'
         + '#wizard .wiz-graph{max-width:290px}#wizard .wiz-title{font-size:22px}}'
         + '@media (prefers-reduced-motion:reduce){#wizard .wiz-step,#wizard .wiz-badge,#wizard .wiz-flick-watch.tilt,'
         + '#wizard .wiz-graph svg,#wizard .wiz-look svg{animation:none}#wizard [data-wiz-watch] .wiz-scr,#wizard .wiz-seg{transition:none}}';

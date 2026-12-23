@@ -1,4 +1,5 @@
 #include "layout.h"
+#include "layout_stack.h"   // the band ids, and what the round screens' engine shares
 #include "c/appendix/status_metrics.h"   // status_min_band_h — integer font math, no SDK
 #include "c/layers/calendar_metrics.h" // calendar_last_row_ink_bottom — ditto, for the
                                        // ink the clock is centred against
@@ -122,6 +123,7 @@
 #define COMPACT_DENSE_ROW_INK_LIFT (-1)
 #endif
 
+#if !defined(PBL_ROUND)   // the rectangular screens' engine; layout_round.c is the round ones'
 // ── Strip-adjacent seats ────────────────────────────────────────────────────
 // Two rows the engine seats against the strip — the clock centred under it and the
 // calendar seated on its ink — live here so the measured reasoning exists once.
@@ -172,6 +174,14 @@ static int strip_calendar_seat(int content_y, int strip_h) {
     return content_y + status_strip_ink_h(strip_h, STATUS_LARGE_FONT_H)
            + STATUS_STRIP_CAL_GAP;
 }
+#endif
+
+// What the round screens' engine calls too (layout_stack.h) is this file's own elsewhere.
+#if defined(PBL_ROUND)
+#define ENGINE_SHARED
+#else
+#define ENGINE_SHARED static
+#endif
 
 // ── ViewSpec producers/consumers ────────────────────────────────────────────
 
@@ -182,7 +192,7 @@ static int strip_calendar_seat(int content_y, int strip_h) {
 // (forecast_layer.c). The phone compiles the same clamp, so its fit check and the watch
 // agree. A FILLING forecast graph takes what the other bands leave, which on emery may be
 // down to 2 rows: it draws cleanly there (temp_axis_pad.h SHORT GRAPHS; docs/adr/0015).
-static int band_rows(uint8_t code, int seat_default, bool forecast) {
+ENGINE_SHARED int band_rows(uint8_t code, int seat_default, bool forecast) {
     int r = (code == BAND_SIZE_2) ? 2 : (code == BAND_SIZE_3) ? 3 : (code == BAND_SIZE_4) ? 4
           : (code == BAND_SIZE_FILL) ? 0 : seat_default;
     return (forecast && r == 2) ? 3 : r;
@@ -255,10 +265,10 @@ ViewSpec view_spec_unpack(uint16_t v) {
     spec.clock_off = (uint8_t)((v >> 10) & 1);
     spec.strip_off = (uint8_t)((v >> 11) & 1);
     spec.order     = (uint8_t)((v >> 12) & 15);
-    // Garbage order codes (12-15 — no compiler emits them) fold to the legacy order at
-    // this decode boundary, so spec.order is a trustworthy 0-11 everywhere downstream:
-    // the engine dispatch and the STACK_ORDER indexing both read it unchecked.
-    if (spec.order > 11) { spec.order = 0; }
+    // Garbage order codes (past ORDER_LAST — no compiler emits them) fold to the legacy order
+    // at this decode boundary, so spec.order is a trustworthy 0 to ORDER_LAST everywhere
+    // downstream: the engine dispatch and the STACK_ORDER indexing both read it unchecked.
+    if (spec.order > ORDER_LAST) { spec.order = 0; }
     // The v2 fields live in the EXT word, not in this 16-bit value: zero here (= "as
     // before v2"), filled in by view_spec_apply_ext when the caller has an ext word.
     spec.top_kind = 0;
@@ -397,7 +407,7 @@ LayerVisibility layout_visibility(const ViewSpec *spec) {
     return v;
 }
 
-#if defined(WW_QUICK_VIEW)
+#if defined(WW_QUICK_VIEW) && !defined(PBL_ROUND)
 // Excluded on aplite (Timeline Quick View is compiled out there via WW_QUICK_VIEW, see
 // wscript) so aplite's layout code pays nothing for a view it never renders.
 MainLayout layout_compute_peek(GRect bounds, ViewSpec *spec, LayoutMetrics m) {
@@ -500,17 +510,7 @@ MainLayout layout_compute_peek(GRect bounds, ViewSpec *spec, LayoutMetrics m) {
 // Then the clock is ink-centred between its neighbours (clock_seat_y) and, when nothing
 // fills, the block is aligned (stack_align_offset). All integer.
 //
-// Band ids; A renders above B by canonicalization (the phone compiler assigns the
-// visually-upper source to the wire's upper slot). STK_NONE is the "no neighbour"
-// sentinel (the strip or the top edge above, nothing below).
-// emery: Daily summary is a sixth band, STK_DAILY, which stands before any walk slot (ViewSpec.daily).
-#if defined(PBL_PLATFORM_EMERY)
-enum { STK_TOP = 0, STK_CLOCK = 1, STK_A = 2, STK_B = 3, STK_BODY = 4, STK_DAILY = 5, STK_NONE = 6 };
-#define STK_BANDS 6
-#else
-enum { STK_TOP = 0, STK_CLOCK = 1, STK_A = 2, STK_B = 3, STK_BODY = 4, STK_NONE = 5 };
-#define STK_BANDS 5
-#endif
+// Band ids: layout_stack.h.
 
 // The 12 canonical orderings of {top, clock, A, B} with A before B; the body always
 // follows. Code 0 is also the COMPACT tier's legacy order and code 1 the FULL / NONE
@@ -518,7 +518,7 @@ enum { STK_TOP = 0, STK_CLOCK = 1, STK_A = 2, STK_B = 3, STK_BODY = 4, STK_NONE 
 // orderings in lexicographic id order. MIRRORED in src/pkjs/layout/domain/view-cycle.js STACK_ORDERS —
 // both sides pin the same documented list in their tests; edit in lockstep or the phone
 // previews one order and the watch renders another.
-static const uint8_t STACK_ORDER[12][4] = {
+static const uint8_t STACK_ORDER[ORDER_LAST + 1][4] = {
     { STK_TOP,   STK_A,     STK_CLOCK, STK_B     },   //  0: TACB (COMPACT legacy order)
     { STK_TOP,   STK_CLOCK, STK_A,     STK_B     },   //  1: TCAB (FULL / NONE legacy order)
     { STK_TOP,   STK_A,     STK_B,     STK_CLOCK },   //  2: TABC
@@ -531,7 +531,40 @@ static const uint8_t STACK_ORDER[12][4] = {
     { STK_A,     STK_CLOCK, STK_B,     STK_TOP   },   //  9: ACBT
     { STK_A,     STK_B,     STK_TOP,   STK_CLOCK },   // 10: ABTC
     { STK_A,     STK_B,     STK_CLOCK, STK_TOP   },   // 11: ABCT
+#if defined(PBL_ROUND)
+    // round: code 0's letters, drawn as they stand; 0 itself is the automatic order (stack_walk).
+    { STK_TOP,   STK_A,     STK_CLOCK, STK_B     },   // 12: TACB
+#endif
 };
+
+#if defined(PBL_ROUND)
+// round: the view's five bands in the order it stacks them, Daily summary aside. A round screen is
+// widest across its middle, so the graph body stands there: third, two bands over it and two under
+// it, where a rectangular one draws it last, at the bottom edge (docs/adr/0019). Order 0, every
+// preset's and an untouched view's, stacks the clock and its bar over the graph and the second bar
+// and the top area under it: a lone bar stands under the clock whichever row it sits in, and a
+// radar or graph top without a body takes the graph's place. Every other order keeps its own
+// four bands around the graph.
+// Mirrored by src/pkjs/layout/domain/view-cycle.js roundWalk.
+static void stack_walk(const ViewSpec *s, uint8_t walk[5]) {
+    const uint8_t *const ord = STACK_ORDER[s->order];
+    walk[0] = ord[0];
+    walk[1] = ord[1];
+    walk[2] = STK_BODY;
+    walk[3] = ord[2];
+    walk[4] = ord[3];
+    if (s->order == 0) {
+        const bool lone_b = s->status_upper == STATUS_SRC_NONE;
+        const bool top_graph = s->body == BODY_NONE
+                               && (s->top == TOP_BAND_RADAR || s->top == TOP_BAND_GRAPH);
+        walk[0] = STK_CLOCK;
+        walk[1] = lone_b ? STK_B : STK_A;
+        walk[2] = top_graph ? STK_TOP : STK_BODY;
+        walk[3] = lone_b ? STK_A : STK_B;
+        walk[4] = top_graph ? STK_BODY : STK_TOP;
+    }
+}
+#endif
 
 #if defined(PBL_PLATFORM_EMERY)
 // emery: which of the five bands a view shows, Daily summary aside: layout_compute_spec's
@@ -557,16 +590,23 @@ void view_spec_place_daily(ViewSpec *s, uint8_t place, uint16_t look) {
     s->daily_look = 0;
     s->status_tier = status_tier_for(s);
     if (place == 0) { return; }
+#if !defined(PBL_ROUND)   // round: order 0 is one walk whatever the tier (stack_walk)
     // A view with Daily summary renders its order literally (spec_is_stacked): the one it
     // stores, or, unstacked, its tier's legacy order (code 0 COMPACT, 1 FULL / NONE).
     if (!s->stacked && layout_tier_for_rows(s->calendar_rows) != LAYOUT_TIER_COMPACT) {
         s->order = 1;
     }
+#endif
     s->stacked = 1;
     bool present[5];
     spec_present(s, present);
+#if defined(PBL_ROUND)
+    uint8_t walk[5];
+    stack_walk(s, walk);
+#else
     const uint8_t *ord = STACK_ORDER[s->order];
     const uint8_t walk[5] = { ord[0], ord[1], ord[2], ord[3], STK_BODY };
+#endif
     // Before the first band shown once place - 1 shown bands stand above it; past them all,
     // after the body (slot 5).
     int above = place - 1, k = 0;
@@ -584,9 +624,21 @@ uint8_t layout_daily_join(const ViewSpec *s) {
     if (!s->daily) { return DAILY_JOIN_NONE; }
     bool present[5];
     spec_present(s, present);
+#if defined(PBL_ROUND)
+    uint8_t walk[5];
+    stack_walk(s, walk);
+#else
     const uint8_t *ord = STACK_ORDER[s->order];
     const uint8_t walk[5] = { ord[0], ord[1], ord[2], ord[3], STK_BODY };
+#endif
     const int at = s->daily > 6 ? 5 : s->daily - 1;
+#if defined(PBL_ROUND)
+    // round: it joins a graph right under it below the clock alone, where the circle is as wide as
+    // the graph; over the clock or under the graph its days keep narrower columns of their own.
+    bool below_clock = false;
+    for (int k = 0; k < at; k++) { below_clock |= walk[k] == STK_CLOCK && present[STK_CLOCK]; }
+    if (!below_clock) { return DAILY_JOIN_NONE; }
+#endif
     // The first band shown after it, then the last before it.
     for (int k = at; k < 5; k++) {
         if (present[walk[k]]) {
@@ -594,10 +646,28 @@ uint8_t layout_daily_join(const ViewSpec *s) {
             break;
         }
     }
+#if !defined(PBL_ROUND)
     for (int k = at - 1; k >= 0; k--) {
         if (present[walk[k]]) { return is_fc_graph(s, walk[k]) ? DAILY_JOIN_UNDER : DAILY_JOIN_NONE; }
     }
+#endif
     return DAILY_JOIN_NONE;
+}
+#endif
+
+#if defined(PBL_ROUND)
+int layout_stack_list(const ViewSpec *s, uint8_t list[STK_BANDS]) {
+    bool present[5];
+    spec_present(s, present);
+    uint8_t walk[5];
+    stack_walk(s, walk);
+    int n = 0;
+    for (int k = 0; k < 5; k++) {
+        if (s->daily == k + 1) { list[n++] = STK_DAILY; }
+        if (present[walk[k]]) { list[n++] = walk[k]; }
+    }
+    if (s->daily > 5) { list[n++] = STK_DAILY; }   // after the last band
+    return n;
 }
 #endif
 
@@ -608,8 +678,8 @@ uint8_t layout_daily_join(const ViewSpec *s) {
 // the clock that already push it past the midline leave the view top-anchored, and bands
 // below that would overflow stop it short by exactly the overflow. Without a clock, CLOCK
 // reads as CENTRE. The block moves RIGIDLY: every gap the solver balanced survives.
-static int stack_align_offset(uint8_t align, int slack, bool clock,
-                              int clock_y, int clock_target) {
+ENGINE_SHARED int stack_align_offset(uint8_t align, int slack, bool clock,
+                                     int clock_y, int clock_target) {
     switch (align) {
         case ALIGN_TOP:    return 0;
         case ALIGN_BOTTOM: return slack;
@@ -622,6 +692,7 @@ static int stack_align_offset(uint8_t align, int slack, bool clock,
     }
 }
 
+#if !defined(PBL_ROUND)
 // The shortest remainder a graphless view's loading / "No data" overlay is given: two
 // large status bands (34 | 42 rows) hold loading_layer's Gothic-18 line seated at a
 // third of the height with its tails; anything shorter would clip it to a sliver.
@@ -1020,6 +1091,7 @@ MainLayout layout_compute_spec(GRect bounds, const ViewSpec *spec, LayoutMetrics
                || (spec->body != BODY_RADAR && present[STK_TOP] && !graph_top)) ? L.top : L.bottom;
     return L;
 }
+#endif   // !PBL_ROUND: the rectangular screens' engine
 
 // Does this spec render STACK_ORDER[order] literally, rather than its tier's legacy
 // order? (Sticky: ViewSpec.stacked records the answer for the configured spec, so

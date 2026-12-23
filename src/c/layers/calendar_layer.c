@@ -15,7 +15,8 @@
 #define EMERY_CALENDAR_TEXT_SHIFT_X 1
 
 // emery: render calendar dates with larger fonts
-#ifdef PBL_PLATFORM_EMERY
+// round: not there: it stands low in the circle, in rows of 18 (windows/layout_round.c).
+#if defined(PBL_PLATFORM_EMERY) && !defined(PBL_ROUND)
 #define CALENDAR_FONT_KEY FONT_KEY_GOTHIC_24
 #define CALENDAR_FONT_KEY_BOLD FONT_KEY_GOTHIC_24_BOLD
 #else

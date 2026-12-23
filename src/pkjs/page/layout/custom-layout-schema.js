@@ -310,7 +310,7 @@ var graphSection = {
             + 'only the air temperature.',
         hintTailFrom: {resolver: 'screenGraphShared'},
         more: true,
-        showWhen: {all: [{env: 'platform', eq: 'emery'}, {key: 'screenGraphHighLow', ne: forecastAxis.OFF},
+        showWhen: {all: [{env: 'platform', in: ['emery', 'gabbro']}, {key: 'screenGraphHighLow', ne: forecastAxis.OFF},
             {when: 'screenGraphTempLine'}]}
     }, {type: 'subheader', text: ''}, {
         // The graph's own dialog (schema.js graphDialog) over this one, drawing the graph as this

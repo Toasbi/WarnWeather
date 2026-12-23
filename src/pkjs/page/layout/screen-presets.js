@@ -41,7 +41,15 @@
 // summary above the clock without the Watch bar; the health graph over its bar; and the 5-day
 // screens of Daily summary over the graph with the Health bar in the Watch bar's place
 // (healthBarOver). A screen whose rows leave no seat for a calendar has none
-// (calendars). Dense (the owner's ask, 2026-11-10: more status bars at once) is the compact
+// (calendars). A ROUND WATCH (env.round, the Pebble Round 2: docs/adr/0019) has its graph in the
+// middle, so a calendar goes under the graph there, and Dense's forecast bar over it (listOf). A
+// kind that puts something above the clock, where the circle is too narrow for it, or leaves its
+// graph no place in the middle is a rectangular watch's alone (`rect`), and so is Daily summary
+// under a 3-day graph: the circle narrows there, so its columns are not the graph's, and the
+// weekdays would show twice. The round watch has kinds of its own in their place (needs 'round'):
+// Daily summary over the 3-day graph, in the graph's columns, and a second graph under the
+// forecast. Dense (the owner's ask,
+// 2026-11-10: more status bars at once) is the compact
 // calendar with the radar bar right under it and the graph's own bar under the clock (the forecast
 // bar under the Rain radar's), on a watch with the rain radar. Every card fits on every watch that
 // is offered it (test/page/layout/config-screen-presets.test.js).
@@ -140,21 +148,24 @@
     var UNDER = 'Daily summary under the graph';
     // The 3-day and 5-day groups' cards bring their own graph (CARD GRAPHS): Clean at the group's
     // length, its high and low On graph at 3 days and Off at 5, and Daily summary under a 3-day graph
-    // and over a 5-day one (NEAR). Each card names what it changes. A Classic card would draw as the
-    // Clean one beside it (Solid bars, the high and low set by the card), so there is none.
+    // and over a 5-day one (near), over both on a round watch (A SCREEN'S ROWS). Each card names what
+    // it changes. A Classic card would draw as the Clean one beside it (Solid bars, the high and low
+    // set by the card), so there is none.
     var DAYS3 = { graph: 'fc', needs: OWN_GRAPH, group: 'days3', look: 'clean', len: '72', display: GRID_HIGH_LOW };
     var DAYS5 = { graph: 'fc', needs: OWN_GRAPH, group: 'days5', look: 'clean', len: '120', display: GRID };
-    var UNDER3 = like(DAYS3, { name: UNDER, daily: 'under', days: '3' });
+    var UNDER3 = like(DAYS3, { name: UNDER, daily: 'under', days: '3', rect: true });
+    var OVER3 = like(DAYS3, { name: OVER, daily: 'over', days: '3', needs: OWN_GRAPH.concat(['round']) });
     var OVER5 = like(DAYS5, { name: OVER, daily: 'over', days: '5' });
     // OVER5's screens of the app's presets with the Health bar at the top, in rows of their own
     // (healthBarOver).
-    var OVER5_HEALTH_BAR = like(DAYS5, { name: OVER, needs: OWN_GRAPH.concat(['health']), note: 'Health bar at the top' });
+    var OVER5_HEALTH_BAR = like(DAYS5, { name: OVER, needs: OWN_GRAPH.concat(['health']), rect: true,
+        note: 'Health bar at the top' });
     // In the order Add a screen lists them, but for a layout's cards, which go around the others of
     // their group by their calendar (cards, CARD_RANK). `graph` is the graph the screen shows (screens.js
     // kinds; none on Blank), the forecast graph on a screen of two graphs; `daily` Daily summary's place
     // (dailyListOf) with its `days` and the values the card sets over its days' (`summary`); `needs`
-    // names the env facts (config-ui/lib/platform.js computeEnv) the watch must have; `group` the heading
-    // it is listed under (GROUPS). `layouts`: its cards are its layouts, one per calendar (cards; all of
+    // names the env facts (config-ui/lib/platform.js computeEnv) the watch must have, `rect` that a round
+    // watch has no room for it (A SCREEN'S ROWS); `group` the heading it is listed under (GROUPS). `layouts`: its cards are its layouts, one per calendar (cards; all of
     // them, or its `cals`), named after it (cardName); another kind's calendar is picked after its card,
     // which shows none, or each of its `cardCals` (one card each, named after it too: Health's and Rain
     // radar's). `rows` are the screen's rows as they are, for a screen neither listOf nor dailyListOf
@@ -165,11 +176,11 @@
     var KINDS = [
         { id: 'blank', name: 'Blank', graph: '', rows: BLANK, needs: [], group: 'start' },
         { id: 'forecast', name: 'Forecast', graph: 'fc', needs: [], group: 'day', layouts: true },
-        { id: 'dayTop', name: ABOVE, graph: 'fc', daily: 'top', days: '5', needs: ['graphStyles'], group: 'day',
+        { id: 'dayTop', name: ABOVE, graph: 'fc', daily: 'top', days: '5', needs: ['graphStyles'], rect: true, group: 'day',
             look: 'clean', len: '24', display: GRID },
         // A screen of the app's presets (THE APP'S PRESETS' SCREENS): Daily summary above the clock, its Bold values
         // and Stack high and low on, without the Watch bar.
-        { id: 'dayTopNoStrip', name: ABOVE, graph: 'fc', needs: ['graphStyles'], group: 'day', look: 'clean',
+        { id: 'dayTopNoStrip', name: ABOVE, graph: 'fc', needs: ['graphStyles'], rect: true, group: 'day', look: 'clean',
             note: 'bold values, no Watch bar', len: '24', display: GRID_NO_VALUES,
             rows: [{ k: 'daily', days: '5', icons: true, wd: true, bold: true, stack: true }, { k: 'clock' }, { k: 'fcbar' },
                 { k: 'fc', size: 'fill' }] },
@@ -182,7 +193,14 @@
         // show options where the weekdays are disabled and where the bold values are disabled").
         like(UNDER3, { id: 'days3UnderNoWeekdays', summary: NO_WEEKDAYS, note: 'no weekdays' }),
         like(UNDER3, { id: 'days3UnderNoBold', summary: NO_BOLD, note: 'no bold values' }),
-        like(DAYS3, { id: 'days3Top', name: ABOVE, daily: 'top', days: '3' }),
+        // A round watch's, one for each of the five.
+        like(OVER3, { id: 'days3Over' }),
+        like(OVER3, { id: 'days3OverStripes', look: 'stripes' }),
+        like(OVER3, { id: 'days3OverStripesBottom', look: 'stripes', over: BARS_FROM_BOTTOM,
+            note: 'bars from the bottom' }),
+        like(OVER3, { id: 'days3OverNoWeekdays', summary: NO_WEEKDAYS, note: 'no weekdays' }),
+        like(OVER3, { id: 'days3OverNoBold', summary: NO_BOLD, note: 'no bold values' }),
+        like(DAYS3, { id: 'days3Top', name: ABOVE, daily: 'top', days: '3', rect: true }),
         like(DAYS3, { id: 'days3Cal', name: '3-day forecast', layouts: true, cals: ['2', '3'] }),
         like(OVER5, { id: 'days5Over' }),
         // The owner's, 11 Dec: "this daily summary should be without weekdays enabled...just so we have more variety".
@@ -198,21 +216,27 @@
         like(OVER5_HEALTH_BAR, { id: 'days5OverHealthBar', rows: healthBarOver(false) }),
         like(OVER5_HEALTH_BAR, { id: 'days5OverHealthBarIcons', note: 'Health bar at the top, weather icons',
             rows: healthBarOver(true) }),
-        like(DAYS5, { id: 'days5Top', name: ABOVE, daily: 'top', days: '5' }),
+        like(DAYS5, { id: 'days5Top', name: ABOVE, daily: 'top', days: '5', rect: true }),
         like(DAYS5, { id: 'days5Cal', name: '5-day forecast', layouts: true, cals: ['2', '3'] }),
         // The Rain radar row as the Health one (the owner's, 11 Dec: "i want a compact calendar rain
         // radar version similar to the health and calendar as well"): the radar alone on the compact
         // calendar, then on none, then above the clock, then under it.
         { id: 'radar', name: 'Rain radar', graph: 'radar', needs: ['radar'], group: 'radar', cardCals: ['2', ''],
             sets: RADAR_FROM_TOP },
-        { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP,
+        { id: 'radarfc', name: 'Rain radar above the clock', graph: 'fc', needs: ['radar'], rect: true, group: 'radar',
+            sets: RADAR_FROM_TOP,
             rows: [{ k: 'radar', size: UPPER_SIZE }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }] },
-        { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', needs: ['radar'], group: 'radar', sets: RADAR_FROM_TOP,
+        { id: 'radarUnder', name: 'Rain radar under the clock', graph: 'fc', needs: ['radar'], rect: true, group: 'radar',
+            sets: RADAR_FROM_TOP,
             rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'radar', size: UNDER_SIZE }, { k: 'fc', size: 'fill' }] },
+        // A round watch's two graphs: the forecast in the middle, the radar under it.
+        { id: 'fcradar', name: 'Rain radar under the forecast', graph: 'fc', needs: ['radar', 'round'], group: 'radar',
+            sets: RADAR_FROM_TOP,
+            rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }, { k: 'radar', size: UNDER_SIZE }] },
         // A screen of the app's presets (THE APP'S PRESETS' SCREENS): the radar above the clock, two rows under its bar
         // in the Watch bar's place.
-        { id: 'radarfcBar', name: 'Rain radar and its bar above the clock', graph: 'fc', needs: ['radar'], group: 'radar',
-            sets: RADAR_FROM_TOP,
+        { id: 'radarfcBar', name: 'Rain radar and its bar above the clock', graph: 'fc', needs: ['radar'], rect: true,
+            group: 'radar', sets: RADAR_FROM_TOP,
             rows: [{ k: 'radarbar' }, { k: 'radar', size: UNDER_SIZE }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }] },
         // In the owner's order (11 Dec: "the layout for health should show first: a compact calender layout, where
         // instead of the forecast graph the health graph is shown.. then the no calender view with health, then
@@ -221,11 +245,14 @@
         { id: 'health', name: 'Health', graph: 'health', needs: ['health'], group: 'health', cardCals: ['2', ''] },
         // With its bar between it and the clock (the owner's, 11 Dec: "health graph above the clock should also show
         // the health bar between health graph and clock").
-        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', needs: ['health'], group: 'health',
+        { id: 'healthfc', name: 'Health graph above the clock', graph: 'fc', needs: ['health'], rect: true, group: 'health',
             rows: [{ k: 'health', size: UPPER_SIZE }, { k: 'healthbar' }, { k: 'clock' }, { k: 'fcbar' },
                 { k: 'fc', size: 'fill' }] },
-        { id: 'healthUnder', name: 'Health graph under the clock', graph: 'fc', needs: ['health'], group: 'health',
+        { id: 'healthUnder', name: 'Health graph under the clock', graph: 'fc', needs: ['health'], rect: true, group: 'health',
             rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'health', size: UNDER_SIZE }, { k: 'fc', size: 'fill' }] },
+        // A round watch's, as the radar's.
+        { id: 'fchealth', name: 'Health graph under the forecast', graph: 'fc', needs: ['health', 'round'], group: 'health',
+            rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'fcbar' }, { k: 'fc', size: 'fill' }, { k: 'health', size: UNDER_SIZE }] },
         { id: 'healthBarUnder', name: 'Health bar under the graph', graph: 'health', needs: ['health'], group: 'health',
             rows: [{ k: 'strip' }, { k: 'clock' }, { k: 'health', size: 'fill' }, { k: 'healthbar' }] }
     ];
@@ -233,7 +260,7 @@
     // the graphs' (THE GROUPS).
     var GROUPS = [{ id: 'start', name: '' }, { id: 'day', name: '24-hour forecast' }, { id: 'days3', name: '3-day forecast' },
         { id: 'days5', name: '5-day forecast' }, { id: 'radar', name: 'Rain radar' }, { id: 'health', name: 'Health' }];
-    // Where Daily summary goes beside a days graph: under a 3-day one, over a 5-day one (the
+    // Where Daily summary goes beside a days graph (near): under a 3-day one, over a 5-day one (the
     // owner's cards, 11 Dec), and setup's Daily summary layout with it.
     var NEAR = { '3': 'under', '5': 'over' };
     // A screen's calendars: [name, rows] ('' for none, DENSE for the compact one with the radar bar
@@ -254,15 +281,17 @@
     var SOLID = 'white';
 
     /**
-     * Whether a watch can draw a kind: it has every fact the kind needs. An unknown watch (no env)
-     * is capable, as the page reads one everywhere, of all but a card with a graph of its own (a
-     * `look`), which only a known Pebble Time 2 draws.
+     * Whether a watch can draw a kind: it has every fact the kind needs, and the room for a `rect`
+     * one. An unknown watch (no env) is capable, as the page reads one everywhere, of all but a card
+     * with a graph of its own (a `look`), which only a known Pebble Time 2 or Round 2 draws, and a
+     * round watch's own.
      * @param {Object} kind A KINDS entry.
      * @param {?Object} env Platform env.
      * @returns {boolean}
      */
     function drawable(kind, env) {
-        if (!env) { return !kind.look; }
+        if (!env) { return !kind.look && kind.needs.indexOf('round') === -1; }
+        if (kind.rect && env.round) { return false; }
         return kind.needs.every(function (fact) { return Boolean(env[fact]); });
     }
 
@@ -299,10 +328,20 @@
      * A screen's rows (A SCREEN'S ROWS above).
      * @param {string} graph The graph it shows: 'fc' | 'health' | 'radar'.
      * @param {string} cal Its calendar's rows: '' (none), '2' or '3', or DENSE.
+     * @param {?Object} [env] Platform env: a round watch's calendar goes under the graph.
      * @returns {Array<Object>} a new list
      */
-    function listOf(graph, cal) {
-        var list = [{ k: 'strip' }], bar = BAR_OF[graph];
+    function listOf(graph, cal, env) {
+        var list = [{ k: 'strip' }], bar = BAR_OF[graph], fill = { k: graph, size: 'fill' };
+        if (env && env.round) {
+            // Dense: the radar bar over the graph, the graph's own under it (view-cycle.js roundWalk's
+            // automatic order, which the presets draw too).
+            var under = cal === DENSE ? { k: graph === 'radar' ? BAR_OF.fc : bar } : null;
+            list.push({ k: 'clock' }, { k: under ? BAR_OF.radar : bar }, fill);
+            if (under) { list.push(under); }
+            if (cal) { list.push({ k: 'cal', rows: cal === DENSE ? '2' : cal }); }
+            return M.forWatch(list, env);
+        }
         if (cal === DENSE) {
             // The radar bar under the compact calendar, the graph's own under the clock: the
             // forecast bar under the Rain radar's, whose bar is up top.
@@ -311,7 +350,7 @@
         } else if (cal) {
             list.push({ k: 'cal', rows: cal });
         }
-        return list.concat([{ k: 'clock' }, { k: bar }, { k: graph, size: 'fill' }]);
+        return list.concat([{ k: 'clock' }, { k: bar }, fill]);
     }
 
     /**
@@ -324,15 +363,27 @@
      * @param {string} days Its days: '3' | '5'.
      * @param {{icons: boolean, wd: boolean, bold: boolean, stack: boolean}} [own] Its Weather icons,
      *   Weekdays, Bold values or Stack high and low, over its days' (a KINDS `summary`).
+     * @param {?Object} [env] Platform env: the rows are the same, the list a round watch's.
      * @returns {Array<Object>} a new list
      */
-    function dailyListOf(place, days, own) {
+    function dailyListOf(place, days, own, env) {
         var daily = Object.assign({ k: 'daily', days: days === '3' ? '3' : '5', icons: true, wd: true, bold: days === '3',
             stack: false }, own || {});
         var fc = { k: 'fc', size: 'fill' };
-        if (place === 'top') { return [{ k: 'strip' }, daily, { k: 'clock' }, { k: BAR_OF.fc }, fc]; }
-        if (place === 'over') { return [{ k: 'strip' }, { k: 'clock' }, daily, fc, { k: BAR_OF.fc }]; }
-        return [{ k: 'strip' }, { k: 'clock' }, { k: BAR_OF.fc }, fc, daily];
+        return M.forWatch(place === 'top' ? [{ k: 'strip' }, daily, { k: 'clock' }, { k: BAR_OF.fc }, fc]
+            : place === 'over' ? [{ k: 'strip' }, { k: 'clock' }, daily, fc, { k: BAR_OF.fc }]
+            : [{ k: 'strip' }, { k: 'clock' }, { k: BAR_OF.fc }, fc, daily], env);
+    }
+
+    /**
+     * Where Daily summary goes beside a days graph on this watch (NEAR): over it on a round one,
+     * where it has the graph's columns (A SCREEN'S ROWS).
+     * @param {string} days The graph's days: '3' | '5'.
+     * @param {?Object} [env] Platform env.
+     * @returns {string} 'over' | 'under' (dailyListOf's `place`)
+     */
+    function near(days, env) {
+        return env && env.round ? 'over' : NEAR[days];
     }
 
     /**
@@ -354,11 +405,12 @@
      * where it has one, else its graph on the calendar.
      * @param {Object} kind A KINDS entry.
      * @param {string} cal Its calendar's rows: '' | '2' | '3' | DENSE.
+     * @param {?Object} [env] Platform env (listOf).
      * @returns {Array<Object>} a new list
      */
-    function screenOf(kind, cal) {
-        return kind.rows ? M.copy(kind.rows) : kind.daily ? dailyListOf(kind.daily, kind.days, kind.summary)
-            : listOf(kind.graph, cal);
+    function screenOf(kind, cal, env) {
+        return kind.rows ? M.forWatch(M.copy(kind.rows), env)
+            : kind.daily ? dailyListOf(kind.daily, kind.days, kind.summary, env) : listOf(kind.graph, cal, env);
     }
 
     /**
@@ -661,7 +713,7 @@
         CALENDARS: CALENDARS,
         DENSE: DENSE,
         BLANK: BLANK,
-        NEAR: NEAR,
+        near: near,
         drawable: drawable,
         offered: offered,
         byId: byId,

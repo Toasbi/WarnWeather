@@ -4895,6 +4895,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       // the sheet mid-scroll, making it jump and flicker the header/spacer.
       window.visualViewport.addEventListener('resize', fitToKeyboard);
     }
+    // body.round on a round watch (platform.js env.round): the cards an app's pictures of its screen
+    // sit in follow it.
+    if (ENV.round && typeof window !== 'undefined' && document.body) { document.body.classList.add('round'); }
     render();
     PConf.hooks.runReady({
       S: S, ENV: ENV, USERDATA: USERDATA, schema: SCHEMA, cfg: INJECTED_CFG || {},

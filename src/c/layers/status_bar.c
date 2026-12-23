@@ -128,7 +128,13 @@ static inline LayerUpdateProc bar_proc(StatusBarId id) {
 static void apply_row(StatusBarId id) {
     StatusBar *b = &s_bars[id];
     if (!b->row || !b->layer) { return; }
+#if defined(PBL_ROUND)
+    // round: a bar where the circle is narrow takes the smaller type.
+    const GRect bounds = layer_get_bounds(b->layer);
+    status_row_apply(b->row, bounds, layout_row_tier(s_tier, bounds.size.w), s_full_date);
+#else
     status_row_apply(b->row, layer_get_bounds(b->layer), s_tier, s_full_date);
+#endif
 }
 
 static void refresh_row(StatusBarId id) {

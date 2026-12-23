@@ -103,12 +103,19 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         compactCal: 'Shows a two-row calendar, which leaves more room for the forecast.',
         noCal: 'Shows a big clock and the date above a full-size forecast.'
     };
+    // A round watch's calendar goes under the graph (screen-presets.js A ROUND WATCH).
+    var LAYOUT_DESC_ROUND = Object.assign({}, LAYOUT_DESC, {
+        fullCal: 'Shows a three-row calendar below the forecast, with today highlighted.',
+        compactCal: 'Shows a two-row calendar below the forecast, which leaves the graph more room.'
+    });
     // The layouts of a 3- or 5-day graph (the owner's, 11 Dec: "the 5 day with the daily summary or
     // with a calendar"; Pebble Time 2): a calendar, or Daily summary beside the graph (under a 3-day
-    // one, over a 5-day one: screen-presets.js NEAR) or above the clock, in the order of Add a
+    // one, over a 5-day one: screen-presets.js near) or above the clock, in the order of Add a
     // screen's 3-day and 5-day cards (the owner's, 11 Dec: "first compact and then daily summary").
     var DAYS_LAYOUT_OPTS = [['Compact', 'compactCal'], ['Daily summary', 'daily'], ['Summary on top', 'dailyTop'],
         ['Full calendar', 'fullCal']];
+    // A round watch has no room for it above the clock (screen-presets.js KINDS `rect`).
+    var DAYS_LAYOUT_OPTS_ROUND = DAYS_LAYOUT_OPTS.filter(function (o) { return o[1] !== 'dailyTop'; });
     // schema.js' two theme selects: colour watches get four, black-and-white ones dark and light.
     var THEME_OPTS_COLOR = [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']];
     var THEME_OPTS_BW = [['Dark', 'dark'], ['Light', 'light']];
@@ -128,8 +135,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     var PICKERS = {
         layoutPreset: {
-            options: function () { return defaultDays() ? DAYS_LAYOUT_OPTS : LAYOUT_OPTS; },
-            desc: function () { return defaultDays() ? daysLayoutDesc(defaultDays()) : LAYOUT_DESC; },
+            options: function () {
+                return !defaultDays() ? LAYOUT_OPTS : run.env.round ? DAYS_LAYOUT_OPTS_ROUND : DAYS_LAYOUT_OPTS;
+            },
+            desc: function () { return defaultDays() ? daysLayoutDesc(defaultDays()) : layoutDesc(); },
             selected: currentLayout,
             write: pickLayout
         },
@@ -442,7 +451,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * The Default screen at a length (the owner's, 11 Dec: a 3- or 5-day graph comes with Daily
      * summary or a calendar): setup's No calendar takes Daily summary beside a 3- or 5-day graph
-     * (under a 3-day one, over a 5-day one: screen-presets.js NEAR), Daily summary follows the
+     * (under a 3-day one, over a 5-day one: screen-presets.js near), Daily summary follows the
      * graph's days, and its layouts turn to No calendar on an hourly graph. A calendar, and a
      * screen of the user's own, stay as they are; the graph and its length are kept (keepGraph).
      * @param {Array<Object>} list The Default screen at its new length.
@@ -454,9 +463,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var daily = layout === 'daily' || layout === 'dailyTop';
         if (!run.env.forecastSpan || !(daily || (layout === 'noCal' && PRESETS.graphOf(list) === 'fc'))) { return list; }
         if (days) {
-            next = PRESETS.dailyListOf(layout === 'dailyTop' ? 'top' : PRESETS.NEAR[days], days);
+            next = PRESETS.dailyListOf(layout === 'dailyTop' ? 'top' : PRESETS.near(days, run.env), days, null, run.env);
         } else if (daily) {
-            next = PRESETS.listOf('fc', '');
+            next = PRESETS.listOf('fc', '', run.env);
         }
         return next ? keepGraph(next, list) : list;
     }
@@ -481,7 +490,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * @returns {Array<Object>} a new list
      */
     function secondScreen(list) {
-        var len = secondLength(), next = SCREENS.listOf(SCREENS.byId('forecast2'), PRESETS.calOf(list[0]), len);
+        var len = secondLength(), next = SCREENS.listOf(SCREENS.byId('forecast2'), PRESETS.calOf(list[0]), len, run.env);
         var fc = next[M.idxOf(next, 'fc')], display = lookDisplay();
         fc.style = GS.codeOf(lookStyle());
         fc.len = len;
@@ -756,17 +765,23 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     // --- the layout: the Default screen ---
     /**
+     * The Layout picker's descriptions of an hourly graph's layouts, as this watch lays them out.
+     * @returns {Object<string, string>} layout -> description
+     */
+    function layoutDesc() { return run.env.round ? LAYOUT_DESC_ROUND : LAYOUT_DESC; }
+    /**
      * The Layout picker's descriptions of a 3- or 5-day graph's layouts (DAYS_LAYOUT_OPTS): Daily
-     * summary under a 3-day graph, over a 5-day one.
+     * summary under a 3-day graph, over a 5-day one (screen-presets.js near).
      * @param {string} days The Default graph's days: '3' | '5'.
      * @returns {Object<string, string>} layout -> description
      */
     function daysLayoutDesc(days) {
         return {
-            daily: 'Shows each day’s weather and high and low ' + PRESETS.NEAR[days] + ' the graph, lined up with its days.',
+            daily: 'Shows each day’s weather and high and low ' + PRESETS.near(days, run.env)
+                + ' the graph, lined up with its days.',
             dailyTop: 'Shows each day’s weather and high and low above the clock, in place of the calendar.',
-            compactCal: LAYOUT_DESC.compactCal,
-            fullCal: LAYOUT_DESC.fullCal
+            compactCal: layoutDesc().compactCal,
+            fullCal: layoutDesc().fullCal
         };
     }
     /**
@@ -796,8 +811,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!SP.hasScreens(run.env)) { run.ctx.setValue('layoutPreset', layout); return; }
         if (layout === 'daily' || layout === 'dailyTop') {
             var days = defaultDays() || '5';
-            SP.writeScreen(S, 0, keepGraph(PRESETS.dailyListOf(layout === 'dailyTop' ? 'top' : PRESETS.NEAR[days], days),
-                screens()[0]), run.env);
+            var place = layout === 'dailyTop' ? 'top' : PRESETS.near(days, run.env);
+            SP.writeScreen(S, 0, keepGraph(PRESETS.dailyListOf(place, days, null, run.env), screens()[0]), run.env);
         } else {
             var keys = VC.specToKeys([VC.buildViewCycle(layout, 'off', 'off', S.swapClockStatus !== false)[0]]);
             var kept = ['viewCount', VC.GRAPH_LENGTH_KEY + '0'].concat(GD.viewKeys(0));
@@ -814,7 +829,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         list.forEach(function (scr, i) {
             var t = i > 0 ? SCREENS.templateOf(scr) : null;
             if (!t || t.id === 'forecast2' || run.added.indexOf(t.id) === -1 || PRESETS.calOf(scr) === cal) { return; }
-            SP.writeScreen(S, i, keepGraph(SCREENS.listOf(t, cal), scr), run.env);
+            SP.writeScreen(S, i, keepGraph(SCREENS.listOf(t, cal, '', run.env), scr), run.env);
         });
         followSecond();
     }
@@ -854,7 +869,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function putTemplate(S, id, list) {
         var t = SCREENS.byId(id), at = SCREENS.insertAt(list, id), second = id === 'forecast2';
-        var screen = second ? secondScreen(list) : SCREENS.listOf(t, PRESETS.calOf(list[0]));
+        var screen = second ? secondScreen(list) : SCREENS.listOf(t, PRESETS.calOf(list[0]), '', run.env);
         if (!SP.insertScreen(S, at, screen, run.env)) { return -1; }
         return at;
     }
@@ -1457,8 +1472,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         kit.style('wiz-style', CSS.CSS);
         var overlay = document.createElement('div');
         overlay.id = 'wizard';
-        // emery's screen is 200 px wide, the others 144: the CSS sizes each by its own width.
-        overlay.className = run.env.platform === 'emery' ? 'w200' : '';
+        // emery's screen is 200 px wide, a round one 260, the others 144: the CSS sizes each by its
+        // own width.
+        overlay.className = run.env.round ? 'w260' : run.env.platform === 'emery' ? 'w200' : '';
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
         overlay.setAttribute('aria-labelledby', 'wiz-title');

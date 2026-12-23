@@ -93,7 +93,11 @@ typedef struct {
 // the 14th hour's vertex (13 * 16 = 208) past its edge, where 15 stops at 195.
 #define FORECAST_SPAN_HALF_PAD       2
 #define FORECAST_SPAN_HALF_PITCH_MIN 11
+#if defined(PBL_ROUND)
+#define FORECAST_SPAN_HALF_PITCH_MAX 21   // round: a graph of 252 px (windows/layout_round.c)
+#else
 #define FORECAST_SPAN_HALF_PITCH_MAX 16
+#endif
 // emery: the long class's pitch: the owner's floor (tick 1 + a 2 px bar, "that's the min
 // width for the bars") up to the 24 h grid's; 1 px pads from a pitch of 6, so pitch 8 is the
 // 24 h look. Always whole px (forecast_span).

@@ -256,9 +256,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var n = local.length, PX0 = 11, PX1 = 196;
         var step = (PX1 - PX0) / n, bw = step - 1.6;
         // The watch's pixel grid, for the sky rows: its 24 slots of RADAR_DEF's pitch
-        // (6 px, 8 on emery's 200 px bucket) span PX0..PX1, watch x 0 (the stripe
+        // (6 px, 8 on emery's 200 px bucket, the Pebble Round 2's too) span PX0..PX1, watch x 0 (the stripe
         // lines' anchor) at PX0 — so one watch pixel is `unit` preview units.
-        var WATCH_PITCH = (env && env.platform === 'emery') ? 8 : 6, SKY_H = 4;
+        var WATCH_PITCH = (env && (env.platform === 'emery' || env.platform === 'gabbro')) ? 8 : 6, SKY_H = 4;
         var unit = step / WATCH_PITCH, topY = AXIS_Y;
         var skyBand = sky ? (2 * SKY_H + 2) * unit : 0;
         // The plot keeps its height with the sky rows on: they and their legend row grow

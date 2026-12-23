@@ -1,4 +1,5 @@
-// src/pkjs/forecast-graphs/domain/forecast-axis.js — ES5. The forecast graph's axis options (emery only;
+// src/pkjs/forecast-graphs/domain/forecast-axis.js — ES5. The forecast graph's axis options (the emery
+// class only, config-ui/lib/platform.js EMERY_CLASS: the Pebble Time 2 and the Pebble Round 2;
 // High and low, its scale, and the grid lines: each screen's forecast graph sheet in the screen
 // editor since docs/adr/0017, the scale one setting for every screen): THE
 // one reading of those settings, for the wire (clay-payload.js graphOptionsWord, the graph style
@@ -32,7 +33,7 @@
 // the wire bits stay canonical (all zero exactly when the graph is today's) and a dormant flip
 // resends nothing.
 //
-// THE WATCH. emery only. The wire bits ride the CLAY_LARGE_GRAPH_FONT int (bit 0 Larger graph
+// THE WATCH. The emery class only. The wire bits ride the CLAY_LARGE_GRAPH_FONT int (bit 0 Larger graph
 // fonts, bits 2, 3 and 5 these; src/c/appendix/config.h GRAPH_OPT_*), which only emery's C
 // reads. The 144 px watches keep the left axis (the owner's call, 2026-11-07): emery's numbers
 // On graph (forecast_numbers.h and its callers) measured 2144 B of basalt's 64 KB image, and
@@ -73,16 +74,18 @@
 // (forecast-hints.js gridValuesOptions), and a pick of On axis stores Right in their place
 // (graph-display.js axisPicked). A days graph draws a stored On axis On graph and Auto Both
 // (forecast-span-hours.js axisDrawn), which the readers apply first: a stored side stays.
-// A known emery alone draws them (isEmery): they ride the graph style record's grid byte
+// A known emery-class watch alone draws them (isEmery): they ride the graph style record's grid byte
 // (graph-style-wire.js packRecord, gridByte), which only a known emery is sent. While the
 // lines are off the byte is 0, the values dormant, so a dormant flip resends nothing.
 //
 // Dual-context: a CommonJS module on the phone and in the tests, a plain concatenated
 // <script> in the settings-page webview (scripts/build-config-page.js' APP_FILES, after
-// line-style.js and status-thresholds.js, which it reads at load, and ahead of
+// platform.js, line-style.js and status-thresholds.js, which it reads at load, and ahead of
 // preview-forecast.js and when-resolvers.js, which read window.ForecastAxis at theirs), which
 // has no require().
 (function () {
+    var platforms = (typeof require !== 'undefined')
+        ? require('../../config-ui/lib/platform.js') : window.PConf.platform;
     var lineStyle = (typeof require !== 'undefined')
         ? require('./line-style.js') : window.LineStyle;
     var statusThresholds = (typeof require !== 'undefined')
@@ -151,22 +154,23 @@
     }
 
     /**
-     * Whether the watch is a KNOWN emery (the bake's and the settings page's test).
+     * Whether the watch is a KNOWN emery-class one (the bake's and the settings page's test):
+     * the Pebble Time 2 or the Pebble Round 2, which run the same graph code.
      * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
      * @returns {boolean}
      */
     function isEmery(env) {
-        return Boolean(env) && env.platform === 'emery';
+        return Boolean(env) && platforms.isEmeryClass(env.platform);
     }
 
     /**
-     * Whether the Clay word carries the options: emery, or an unknown platform (capable, the
-     * Clay message's rule). False for a KNOWN non-emery watch.
+     * Whether the Clay word carries the options: an emery-class watch, or an unknown platform
+     * (capable, the Clay message's rule). False for any other KNOWN watch.
      * @param {?Object} env config-ui/lib/platform.js computeEnv() result.
      * @returns {boolean}
      */
     function carried(env) {
-        return !env || !env.platform || env.platform === 'emery';
+        return !env || !env.platform || isEmery(env);
     }
 
     /**

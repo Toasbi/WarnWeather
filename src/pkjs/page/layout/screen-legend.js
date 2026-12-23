@@ -46,7 +46,7 @@
      * @returns {Array<{graph: string, rows: Array<Object>}>} graph: 'forecast' | 'health' | 'radar'
      */
     function groups(spec, S, env, userData) {
-        return PW.graphKinds(spec, env && env.platform === 'emery' ? 1 : 0).map(function (graph) {
+        return PW.graphKinds(spec, PW.familyOf(env)).map(function (graph) {
             var rows = graph === 'forecast' ? PF.legend(GSP.screenSettings(S, env, spec), env, userData)
                 : graph === 'health' ? PH.legend(S, env) : PR.legend(S, env, userData);
             return { graph: graph, rows: rows.map(function (r) {

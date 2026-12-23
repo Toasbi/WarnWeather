@@ -65,14 +65,15 @@
     }
 
     /**
-     * Which of the watch's drawings a platform draws: the Pebble Time 2's, the Pebble Classic and
-     * Steel's bit masks, or the 144 px watches' (status_pixel_icons.generated.h).
+     * Which of the watch's drawings a platform draws: the Pebble Time 2's, which the Pebble Round 2
+     * draws too (scripts/pixel-icons/gen_watch_icons.js TARGETS), the Pebble Classic and Steel's bit
+     * masks, or the 144 px watches' (status_pixel_icons.generated.h).
      * @param {Object} env Platform env.
      * @returns {string} 'emery', 'aplite' or 'basalt'.
      */
     function family(env) {
         var p = env && env.platform;
-        return p === 'emery' ? 'emery' : p === 'aplite' ? 'aplite' : 'basalt';
+        return p === 'emery' || p === 'gabbro' ? 'emery' : p === 'aplite' ? 'aplite' : 'basalt';
     }
 
     /**

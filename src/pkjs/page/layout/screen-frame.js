@@ -9,19 +9,34 @@
 //
 // A card's corner radius clips nothing on the screen while it stays under about 3.4 times the
 // margin as drawn: the corner's arc reaches the screen's corner at r = m·√2 / (√2 − 1).
+//
+// A ROUND SCREEN (the Pebble Round 2) is a disc of the ground with its margin round it, and
+// nothing in the picture's corners: a card with a border radius of 50 % (body.round, engine.js) fits
+// it. A ring of the ground lies over the drawing from the screen's edge on, so what the watch cuts
+// off there the picture does too.
 (function () {
     var svgLib = typeof require !== 'undefined' ? require('../settings/preview-svg.js') : window.PreviewSvg;
     // The margin, in the drawing's own pixels: about 6 % of its width, 9 on the 144 px wide
-    // screens and 12 on emery's 200.
-    var MARGIN = { 144: 9, 200: 12 };
+    // screens and 12 on emery's 200; a round one's 260 need less, as its card clips no corner.
+    var MARGIN = { 144: 9, 200: 12, 260: 10 };
 
     /**
      * The margin a drawing keeps all round.
-     * @param {number} w The drawing's width (a screen's: 144, or 200 on emery).
+     * @param {number} w The drawing's width (a screen's: 144, 200 on emery, 260 on a round one).
      * @returns {number} The margin, in the drawing's pixels.
      */
     function margin(w) {
         return MARGIN[w] || Math.round(w * 0.0625);
+    }
+
+    /**
+     * A circle as a path's data, for a ring's two edges.
+     * @param {number} c Its centre, across and down. @param {number} r Its radius.
+     * @returns {string}
+     */
+    function circle(c, r) {
+        return 'M' + (c - r) + ' ' + c + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 '
+            + (-2 * r) + ' 0z';
     }
 
     /**
@@ -34,14 +49,17 @@
      * @param {string} bg The ground, the watch's background ('#000000' or '#FFFFFF').
      * @param {string} inner The drawing, in its own coordinates (0,0 its top-left corner).
      * @param {string} [cls] The <svg>'s class.
+     * @param {boolean} [round] A round screen (A ROUND SCREEN above): `w` across, `h` the same.
      * @returns {string} SVG markup.
      */
-    function svg(w, h, bg, inner, cls) {
+    function svg(w, h, bg, inner, cls, round) {
         var m = margin(w), vw = w + 2 * m, vh = h + 2 * m;
+        var ring = round ? '<path d="' + circle(w / 2, vw / 2) + circle(w / 2, w / 2) + '" fill="' + bg
+            + '" fill-rule="evenodd"></path>' : '';
         return '<svg' + (cls ? ' class="' + cls + '"' : '') + ' viewBox="' + (-m) + ' ' + (-m) + ' ' + vw + ' ' + vh
             + '" aria-hidden="true" focusable="false">'
-            + '<rect x="' + (-m) + '" y="' + (-m) + '" width="' + vw + '" height="' + vh + '" fill="' + bg + '"></rect>'
-            + svgLib.displayColors(inner) + '</svg>';
+            + '<rect x="' + (-m) + '" y="' + (-m) + '" width="' + vw + '" height="' + vh + (round ? '" rx="' + vw / 2 : '')
+            + '" fill="' + bg + '"></rect>' + svgLib.displayColors(inner) + ring + '</svg>';
     }
 
     /**

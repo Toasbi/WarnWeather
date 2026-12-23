@@ -11,9 +11,9 @@
 // producer (main_window) supplies the value; availability is resolved separately by
 // view_spec_resolve. Value 0 decodes to a zeroed spec. Bits 10-15 exist only on the
 // custom-layout wire; every preset value keeps them clear, and the aplite twin never
-// reads them. Garbage order codes (12-15 — no compiler emits them) are clamped to 0
-// (the legacy order) here at the decode boundary, so spec.order is a valid 0-11
-// everywhere downstream.
+// reads them. Garbage order codes (12-15 — no compiler emits them; 13-15 on a round watch,
+// where 12 is one more order: layout_stack.h ORDER_LAST) are clamped to 0 (the legacy order)
+// here at the decode boundary, so spec.order is a valid code everywhere downstream.
 ViewSpec view_spec_unpack(uint16_t v);
 
 #if defined(WW_VIEW_CYCLE)

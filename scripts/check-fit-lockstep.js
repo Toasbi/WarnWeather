@@ -14,9 +14,12 @@
 //   X <daily> <join>  Daily summary's walk slot and how it meets the forecast graph equal
 //             placeDaily's and dailyJoin's (emery);
 //   H <h>     Daily summary's height in the line's look equals dailySummaryH's (emery).
+// On the round family (the Pebble Round 2) the bands are watch-layout.js roundLayout's, columns and
+// Watch bar in, with an hourly graph, a 3-day and a 5-day one by turns (after the Position's slash),
+// and F says for every stack whether each of its bands keeps its rows.
 // Each line carries Daily summary's place and look on the configured view (0 0 while it has
 // none), which the phone's spec takes through placeDaily, as the watch's view_spec_place_daily.
-// Run by scripts/test-c.sh for both screen families; any disagreement fails the build, so the
+// Run by scripts/test-c.sh for every screen family; any disagreement fails the build, so the
 // editor's size pickers can never promise a fit the watch does not deliver (or refuse one it
 // does), and the page never draws a band where the watch does not.
 'use strict';
@@ -24,21 +27,25 @@ const fs = require('fs');
 const vc = require('../src/pkjs/layout/domain/view-cycle.js');
 const wl = require('../src/pkjs/page/layout/watch-layout.js');
 
-const MIN_LINES = 40000;   // both families; a truncated or empty dump must not pass
+const MIN_LINES = 40000;   // a dump's; a truncated or empty one must not pass
 const MIN_RECTS = 40000;
-const MIN_PLACES = 100000;   // emery's Daily summary slots and joins: every place's shapes
+const MIN_PLACES = 100000;   // Daily summary's slots and joins (emery's, the round family's): every place's shapes
 // The clock ink test/c/fit_lockstep_dump.c lays the views out with (its LayoutMetrics).
-const INK = [{ centreOff: 0, inkH: 35 }, { centreOff: 2, inkH: 46 }];
-const BANDS = [['T', 'C', 'A', 'B', 'G'], ['T', 'C', 'A', 'B', 'G', 'D']];
+const INK = [{ centreOff: 0, inkH: 35 }, { centreOff: 2, inkH: 46 }, { centreOff: 2, inkH: 46 }];
+const BANDS = [['T', 'C', 'A', 'B', 'G'], ['T', 'C', 'A', 'B', 'G', 'D'], ['T', 'C', 'A', 'B', 'G', 'D']];
+const ROUND = vc.FAMILY_ROUND;
 const lines = fs.readFileSync(process.argv[2] || 0, 'utf8').trim().split('\n');
 let bad = 0;
+const families = {};
 const counts = { N: 0, F: 0, C: 0, R: 0, X: 0, H: 0 };
 for (const line of lines) {
   const f = line.split(' ');
   const [family, wire, ext, place, look, hr, hh] = f.slice(0, 7).map(Number);
   const kind = f[7];
+  families[family] = true;
   counts[kind] = (counts[kind] || 0) + 1;
   const configured = vc.unpackWire(wire + ext * 65536);
+  if (configured && family === ROUND) { configured.round = true; }
   if (configured && place) { vc.placeDaily(configured, place, look); }
   const spec = configured ? vc.resolveForFit(configured, hr === 1, hh === 1) : null;
   let ok, got;
@@ -49,11 +56,14 @@ for (const line of lines) {
     got = (spec.daily || 0) + ' ' + vc.dailyJoin(spec);
     ok = got === f.slice(8).join(' ');
   } else if (kind === 'R') {
-    const lay = wl.stackLayout(spec, family, INK[family]);
+    const [align, days] = f[8].split('/').map(Number);
+    if (days) { spec.graphDays = days; }
+    const lay = family === ROUND ? wl.roundLayout(spec, INK[family]) : wl.stackLayout(spec, family, INK[family]);
+    const box = (b) => (family === ROUND ? [b.x, b.y, b.w, b.h] : [b.y, b.h]).join(',');
     const at = {};
-    lay.bands.forEach((b) => { at[b.band] = b.y + ',' + b.h; });
-    got = BANDS[family].map((b) => at[b] || '-').join(' ');
-    ok = got === f.slice(9).join(' ') && Number(f[8]) === (spec.align || 0);
+    lay.bands.forEach((b) => { at[b.band] = box(b); });
+    got = (lay.strip ? [box(lay.strip)] : []).concat(BANDS[family].map((b) => at[b] || '-')).join(' ');
+    ok = got === f.slice(9).join(' ') && align === (spec.align || 0);
   } else {
     const value = Number(f[8]);
     const n = vc.stackNeed(spec, family);
@@ -84,6 +94,6 @@ if (fits < MIN_LINES || counts.R < MIN_RECTS || counts.X < MIN_PLACES || counts.
     + MIN_RECTS + ', ' + MIN_PLACES + ' and 2048)');
   process.exit(1);
 }
-console.log('fit lockstep OK (' + fits + ' shape states: ' + counts.N + ' exact, '
-  + counts.F + ' fill verdicts, ' + counts.C + ' at the floor; ' + counts.R + ' placements; '
+console.log('fit lockstep OK (screen families ' + Object.keys(families).join(', ') + '; ' + fits + ' shape states: ' + counts.N + ' exact, '
+  + counts.F + ' verdicts, ' + counts.C + ' at the floor; ' + counts.R + ' placements; '
   + counts.X + ' Daily summary slots, ' + counts.H + ' heights)');

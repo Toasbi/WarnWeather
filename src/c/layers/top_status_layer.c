@@ -31,7 +31,12 @@ static bool s_full_date;
 // edge), so they keep a PADDING right pad.
 static GRect content_rect(void) {
     GRect bounds = layer_get_bounds(s_top_status_layer);
+#if defined(PBL_ROUND)
+    // round: flush both ways: the layout cut the strip to the circle (windows/layout_round.c).
+    int16_t left = 0;
+#else
     int16_t left = PADDING;
+#endif
     // emery: the wider band clears the right-slot glyph at content_w, so the top-right
     // slot sits flush (aligned with the weather/health rows). The smaller-screen bands
     // clip a flush right slot, so they keep the small right pad.

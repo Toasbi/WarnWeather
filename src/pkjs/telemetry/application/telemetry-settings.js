@@ -597,8 +597,11 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     var sunSlots = isAplite ? [] : statusLines.sentSlotsShowing(safe, env, 'sun');
     // Custom-layout usage: the three packed CLAY_VIEW values fully describe what a
     // custom user built (elements, seats, order, clock/strip omissions) in 3 ints.
-    // null (-> absent fields) unless custom is active, so preset rows stay unchanged.
-    var customCycle = safe.layoutPreset === 'custom' ? viewCycle.buildCustomCycle(safe) : null;
+    // null (-> absent fields) unless custom is active, so preset rows stay unchanged. A round
+    // watch's are compiled for one (docs/adr/0019: it has an order more, as the watch is sent it);
+    // Daily summary has fields of its own below.
+    var customCycle = safe.layoutPreset === 'custom'
+        ? viewCycle.buildCustomCycle(safe, null, env.round ? { round: true, extraBars: true } : null) : null;
     var customPacked = customCycle ? customCycle.map(viewCycle.packSpec) : null;
     // The v2 fields (sizes, top-graph kind, Position) ride their own ADDITIVE fields
     // (packExt, 0..0x7FFF) rather than widening customView*: an ingest that predates

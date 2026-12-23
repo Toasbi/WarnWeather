@@ -244,8 +244,15 @@ static GFont row_font(const StatusRow *row, bool bold) {
         { STATUS_FULL_TIER_FONT_KEY, STATUS_FULL_TIER_FONT_KEY_BOLD },
         { STATUS_TOP_TIER_FONT_KEY, STATUS_TOP_TIER_FONT_KEY_BOLD },
     };
+#if defined(PBL_ROUND)
+    // round: the strip stands where the circle is narrowest, so it takes the smaller size; the
+    // other rows theirs as anywhere (windows/layout_round.c).
+    const bool large = row->line_id != STATUS_LINE_TOP
+        && (row->tier == LAYOUT_TIER_COMPACT || row->tier == LAYOUT_TIER_NONE);
+#else
     const bool large = row->line_id == STATUS_LINE_TOP || row->tier == LAYOUT_TIER_COMPACT
         || row->tier == LAYOUT_TIER_NONE;
+#endif
     return fonts_get_system_font(KEYS[large][bold]);
 }
 
@@ -860,7 +867,11 @@ bool status_row_refresh(StatusRow *row) {
 // strip), capped at the band. The draw sizes the slot glyphs and the On demand items
 // with it, so an alert icon is exactly the size the same icon has in a slot beside it.
 static int16_t icon_target_h(const StatusRow *row, int content_h) {
+#if defined(PBL_ROUND)
+    const bool top = false;   // round: the strip's smaller font keeps the rows' own ratio
+#else
     bool top = (row->line_id == STATUS_LINE_TOP);
+#endif
     int rn = top ? TOP_ICON_RATIO_NUM : ICON_RATIO_NUM;
     int rd = top ? TOP_ICON_RATIO_DEN : ICON_RATIO_DEN;
     int16_t target_h = (int16_t)((content_h * rn) / rd);

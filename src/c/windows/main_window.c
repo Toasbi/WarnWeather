@@ -207,8 +207,13 @@ static uint8_t next_view_index(uint8_t from) {
 static void daily_summary_seat(const ViewSpec *spec, const MainLayout *L, bool bold, bool ticks,
                                uint8_t join, int graph_days, int w) {
     const bool shown = spec->daily != 0 && L->daily.size.h > 0;
-    daily_summary_layer_place(GRect(0, L->daily.origin.y, w, L->daily.size.h), shown,
-                              spec->daily_look, bold, join, graph_days);
+#if defined(PBL_ROUND)
+    (void) w;
+    const GRect band = L->daily;   // round: as wide as the circle leaves it
+#else
+    const GRect band = GRect(0, L->daily.origin.y, w, L->daily.size.h);
+#endif
+    daily_summary_layer_place(band, shown, spec->daily_look, bold, join, graph_days);
     forecast_layer_set_weekdays(!(shown && ticks));
 }
 #endif
@@ -229,13 +234,25 @@ static void render_active_view(void) {
     // reads the screen's look and the fitted one: the screen's Weekdays off drop the graph's
     // weekdays, the fit's own drop of the band's leaves them (daily_summary_ticks_only).
     forecast_layer_set_style(view_ext_graph_style(config_get()->view_ext[s_view_index]));
+#if defined(PBL_ROUND)
+    spec.graph_days = (uint8_t) forecast_layer_days();   // round: its band ends with its last day
+#endif
     const uint8_t daily_join = layout_daily_join(&spec);
     const int graph_days = daily_join != DAILY_JOIN_NONE ? forecast_layer_days() : 0;
     const bool daily_bold = daily_summary_bold(spec.daily_look);
     bool daily_ticks = false;
     if (spec.daily) {
         const DailyLook set = spec.daily_look;
+#if defined(PBL_ROUND)
+        // round: the days fit the columns the circle leaves their band, which follow the band's
+        // height and so the look: laid out with the look as set, then with the one that fits.
+        for (int pass = 0; pass < 2; pass++) {
+            const MainLayout at = layout_compute_spec(bounds, &spec, LAYOUT_METRICS_NOW());
+            spec.daily_look = daily_summary_layer_fit(set, graph_days, at.daily.size.w);
+        }
+#else
         spec.daily_look = daily_summary_layer_fit(set, graph_days, bounds.size.w);
+#endif
         daily_ticks = daily_summary_ticks_only(set, spec.daily_look, daily_join, graph_days);
     }
 #endif

@@ -58,13 +58,13 @@ const GRID_HEAD = 7;
 const ICONS_JSON = path.join(__dirname, 'icons.json');
 const ICON_IDS = Object.fromEntries(JSON.parse(fs.readFileSync(ICONS_JSON, 'utf8')).icons.map((i) => [i.key, i.ids]));
 // The watches each platform's resources go to.
-const TARGETS = { basalt: ['basalt', 'diorite', 'flint'], emery: ['emery'] };
+const TARGETS = { basalt: ['basalt', 'diorite', 'flint'], emery: ['emery', 'gabbro'] };
 // The header's watch families (one table each): the Pebble Time 2, the black and white 144 px
 // watches (PBL_BW: diorite, flint), and the colour one (basalt). A platform's drawing goes to
 // each of its families; where the black and white watches draw it otherwise, to its colour
 // watches alone, and theirs (_BW) to them.
 const FAMILIES = { basalt: ['basalt', 'bw'], emery: ['emery'] };
-const COLOUR_TARGETS = { basalt: ['basalt'], emery: ['emery'] };
+const COLOUR_TARGETS = { basalt: ['basalt'], emery: ['emery', 'gabbro'] };
 
 /**
  * The set pixels of '#'/'.' rows, moved so the ink starts at (0, 0).

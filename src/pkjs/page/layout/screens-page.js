@@ -585,7 +585,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      *   forecast graph)
      */
     function addChoice(N, env, lists, kind, cal, g, span, into) {
-        var n = into >= 0 ? into : lists.length, list = PRESETS.screenOf(kind, cal), at = M.idxOf(list, 'fc');
+        var n = into >= 0 ? into : lists.length, list = PRESETS.screenOf(kind, cal, env), at = M.idxOf(list, 'fc');
         // The screen it replaces names no graph any more, so its template's graph is free again.
         var base = N;
         if (n < lists.length) { base = Object.assign({}, N); base['viewStyle' + n] = '1'; }
@@ -758,7 +758,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function screenPicture(S, i, env, userData, prefix, cycle) {
         var spec = (cycle || VC.screensCycle(S, env))[i] || null;
         if (!spec) { return PW.viewScreen(S, env, i, userData); }
-        return PW.screenSvg(drawnView(spec, S), i, S, env, userData || {}, env && env.platform === 'emery' ? 1 : 0,
+        return PW.screenSvg(drawnView(spec, S), i, S, env, userData || {}, VC.familyOf(env && env.platform),
             new Date(), prefix);
     }
 
@@ -1014,7 +1014,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.bl-pin{display:grid;gap:8px}'
         + '.bl-pin .ui-d{text-align:center}'
         // Daily summary's editor's picture: its screen a CSS pixel for each of the watch's (the
-        // picture's 12 px bezel aside), why it is too tall under it.
+        // picture's bezel aside, 12 px on the Pebble Time 2), why it is too tall under it.
         + '.ds-pin{display:grid;justify-items:center;gap:10px}'
         + '.ds-pin .se-pic-card{width:224px;max-width:100%}'
         + '.ds-pin .ui-note{justify-self:stretch}'
@@ -1034,6 +1034,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.se-pic-card{display:block;width:148px;border-radius:13px;overflow:hidden;line-height:0;'
         + 'box-shadow:0 8px 20px rgba(0,0,0,.28),0 0 0 1px var(--card-line)}'
         + '.se-pic-card svg{display:block;width:100%;height:auto}'
+        // A round watch's screens in round cards (engine.js body.round), each about as tall as
+        // another watch's; Daily summary's editor's a CSS pixel for each of the watch's there too.
+        + 'body.round .se-pic-card,body.round .sa-pic,body.round .sa-big{border-radius:50%}'
+        + 'body.round .se-pic-card{width:168px}body.round .ds-pin .se-pic-card{width:280px}'
+        + 'body.round .sa-big{width:252px}'
         // A row: its ≡, its name, the calendar's rows or a graph's size (a dropdown), its ✕.
         // Where the name and the dropdowns do not fit side by side, the dropdowns go under it.
         + '.se-row{position:relative;display:grid;grid-template-columns:40px minmax(0,1fr) 44px;align-items:center;'

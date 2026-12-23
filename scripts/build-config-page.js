@@ -7,6 +7,9 @@ var build = require('../src/pkjs/config-ui/scripts/build-page.js');
 var ROOT = path.join(__dirname, '..');
 var OUT  = path.join(ROOT, 'src/pkjs/settings/page.generated.js');
 var APP_FILES = [
+  // The watches' facts (PConf.platform, platform.js): it reads nothing at load, and forecast-axis.js
+  // and page/settings/saved-presets-look.js bind it while their bodies run, so it comes first.
+  path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),
   // view-cycle.js must precede preview-watch.js and status-line-catalog.js must
   // precede blocks.js: their VC / statusLineCatalog fallbacks (used when this page is a
   // flat concatenated <script>, not a Node module) read their declarations directly from
@@ -22,6 +25,10 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/weather/domain/open-meteo-models.js'),
   path.join(ROOT, 'src/pkjs/weather/domain/provider-readings.js'),
   path.join(ROOT, 'src/pkjs/weather/domain/source-plan.js'),
+  // The round screen's geometry (window.RoundScreen, the Pebble Round 2): it reads nothing at load;
+  // view-cycle.js, watch-layout.js and preview-watch.js bind it while their bodies run, so it
+  // precedes all three.
+  path.join(ROOT, 'src/pkjs/layout/domain/round-screen.js'),
   path.join(ROOT, 'src/pkjs/layout/domain/view-cycle.js'),
   // Daily summary's places (window.DailySummary): it reads VIEW_CYCLE while its body runs, so it
   // follows view-cycle.js; the weather sources' page reads it when it counts the days.
@@ -420,9 +427,8 @@ var APP_FILES = [
   // all five; the packer the presets come in and leave in (window.TextPack, lib/text-pack.js),
   // which reads nothing at load; the saved presets' shape (window.SavedPresets), which binds
   // PrivateSettings, PluginValues and TextPack (the list and a preset's text, packed) while its body
-  // runs; the watches' facts (PConf.platform,
-  // platform.js: the env of the watch a preset was saved on); the dark Chance of rain re-tune
-  // (window.PrecipColors, migrations/precip-colors.js), which binds LineStyle and GraphStyles,
+  // runs; the dark Chance of rain re-tune (window.PrecipColors, migrations/precip-colors.js), which
+  // binds LineStyle and GraphStyles,
   // from further up, while its body runs; the migrations a preset's values take as it is applied
   // or imported (window.SavedPresetMigrations, migrations/saved-presets.js), which binds
   // PrecipColors, the body it runs, while its own body runs; what a preset holds
@@ -441,12 +447,11 @@ var APP_FILES = [
   // migration's, Apply and Import throw, or the page does as it loads.
   // The app's presets (settings/domain/app-presets.js) stay on the phone, which hands the page
   // every one of them, packed apart from the list (userData.appPresets: saved-presets.js packList).
-  // test/page/settings/saved-presets-page.test.js pins all ten into the page, in this order,
+  // test/page/settings/saved-presets-page.test.js pins them all into the page, in this order,
   // and applies and imports a preset there.
   path.join(ROOT, 'src/pkjs/settings/domain/private-settings.js'),
   path.join(ROOT, 'src/pkjs/lib/text-pack.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/saved-presets.js'),
-  path.join(ROOT, 'src/pkjs/config-ui/lib/platform.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/migrations/precip-colors.js'),
   path.join(ROOT, 'src/pkjs/settings/domain/migrations/saved-presets.js'),
   path.join(ROOT, 'src/pkjs/page/settings/saved-presets-look.js'),

@@ -1,8 +1,9 @@
 // src/pkjs/page/layout/preview-watch.js — ES5, WebView (+ Node for tests). The Watchface tab's
 // pinned preview (block 'watchPreview'): each view of the cycle — Default, then the flicks —
-// drawn as the watch shows it, on its screen's own grid (144×168, emery 200×228) with every
-// band on the seat the watch gives it (view-cycle.js stackSeats: the walk layout.c's
-// layout_compute_spec makes, presets in their tier's legacy order), in the theme's colours.
+// drawn as the watch shows it, on its screen's own grid (144×168, emery 200×228, the Pebble
+// Round 2 a circle 260 across) with every band on the seat the watch gives it (view-cycle.js
+// stackSeats: the walk layout.c's layout_compute_spec makes, presets in their tier's legacy
+// order), in the theme's colours.
 // What fills the bands: the top bar and the status bars with the Status bars tab's sample
 // slots (preview-status-bars.js barSlots), the calendar around today in its weekday and
 // today colours, the clock at the samples' 15:00 in the watch's own digits, and the
@@ -22,6 +23,8 @@
         : null;
     var VC = NODE ? require('../../layout/domain/view-cycle.js') : VIEW_CYCLE;
     var WL = NODE ? require('./watch-layout.js') : window.WatchLayout;
+    // The round screen's geometry (the Pebble Round 2).
+    var RS = NODE ? require('../../layout/domain/round-screen.js') : window.RoundScreen;
     var svgLib = NODE ? require('../settings/preview-svg.js') : window.PreviewSvg;
     var resolveInk = NODE ? require('../../theme/domain/resolve-ink.js') : window.ResolveInk;
     var statusBars = NODE ? require('../status-bars/preview-status-bars.js') : window.PreviewStatusBars;
@@ -61,11 +64,22 @@
         return PConf && PConf.blocks ? PConf.blocks.get(id) : null;
     }
 
-    // Each screen family's grid (view-cycle.js FIT_PX's index).
+    // Each screen family's grid (view-cycle.js familyOf: the 144 px watches, emery, the round
+    // Pebble Round 2). A round watch draws with emery's fonts, glyphs and drawings, so what is
+    // only of the two sizes of watch is indexed by `f ? 1 : 0`, a draw context's `f`.
+    var ROUND = VC.FAMILY_ROUND;
     var SCREEN = [
         { w: 144, h: 168 },
-        { w: 200, h: 228 }
+        { w: 200, h: 228 },
+        { w: RS.D, h: RS.D }
     ];
+    // The columns emery keeps clear at each side of its text bands (layout.c LAYOUT_PAD_X). On a
+    // round screen the circle leaves each band its own.
+    var PAD_X = [0, 2];
+    // The Gothic size of the Watch bar, and of the other bars: the large one and the squeezed one
+    // of a full screen (layout.c status_tier_for).
+    var STRIP_FONT = [18, 24, RS.STRIP.font];
+    var ROW_FONT = [{ row: 18, rowFull: 14 }, { row: 24, rowFull: 18 }, RS.ROW_FONT];
     // A screen's name (screens.js nameOf), the caption under its picture.
     var screens = NODE ? require('../../layout/domain/screens.js') : window.Screens;
     // The watch's text in the page: a narrow system sans stands in for the watch's Gothic.
@@ -138,23 +152,50 @@
     }
 
     /**
+     * The screen family of the watch the page is open for.
+     * @param {?Object} env Platform env.
+     * @returns {number} An index of SCREEN.
+     */
+    function familyOf(env) { return VC.familyOf(env && env.platform); }
+
+    /**
+     * A view's bands where the watch places them (watch-layout.js).
+     * @param {!Object} spec The view. @param {number} f Screen family.
+     * @param {{centreOff: number, inkH: number}} ink The time font's ink.
+     * @returns {!Object} stackLayout's answer, a round screen's roundLayout's
+     */
+    function placedOn(spec, f, ink) {
+        return f === ROUND ? WL.roundLayout(spec, ink) : WL.stackLayout(spec, f, ink);
+    }
+
+    /**
      * Where each band of one view sits on its screen: where the watch places it
-     * (watch-layout.js stackLayout, layout.c layout_compute_spec, kept in lockstep with it), the
-     * clock's ink centred between its neighbours' for the time font drawn. A band that fills
-     * the stack and ends it runs on to the screen's bottom edge (emery's floor keeps 4 rows the
-     * forecast's hour labels end in: graphBand's foot).
+     * (watch-layout.js stackLayout and roundLayout, layout.c layout_compute_spec, kept in lockstep
+     * with it), the clock's ink centred between its neighbours' for the time font drawn. On a
+     * rectangular screen a band spans it, emery's rows and calendar less their side pads, and one
+     * that fills the stack and ends it runs on to the screen's bottom edge (emery's floor keeps 4
+     * rows the forecast's hour labels end in: graphBand's foot). On a round one each band takes the
+     * columns the circle leaves its rows.
      * @param {!Object} spec One ViewSpec of the cycle.
-     * @param {number} f Screen family (0 = 144 px, 1 = emery).
+     * @param {number} f Screen family (an index of SCREEN).
      * @param {{centreOff: number, inkH: number}} [ink] The time font's ink (clockInk), Roboto's
      *     by default.
-     * @returns {{strip: number, tier: number, bands: !Array<{band: string, y: number, h: number}>}}
-     *     The top bar's height (0 without one), the status rows' tier and each band's rows.
+     * @returns {{strip: number, bar: {x: number, y: number, w: number, h: number}, tier: number,
+     *     bands: !Array<{band: string, x: number, y: number, w: number, h: number}>}}
+     *     The top bar's height (0 without one) and its row's box, the status rows' tier and each
+     *     band's box.
      */
     function layoutView(spec, f, ink) {
-        var lay = WL.stackLayout(spec, f, ink || clockInk(null, f, false));
+        var lay = placedOn(spec, f, ink || clockInk(null, f, false));
+        if (f === ROUND) { return { strip: lay.strip.h, bar: lay.strip, tier: lay.tier, bands: lay.bands }; }
         var last = lay.bands[lay.bands.length - 1];
         if (last && last.band === lay.fill) { last.h = SCREEN[f].h - last.y; }
-        return { strip: spec.stripOff ? 0 : STRIP[f].h, tier: lay.tier, bands: lay.bands };
+        return { strip: spec.stripOff ? 0 : STRIP[f].h, bar: barRowBox('top', f, STRIP[f].y, STRIP[f].h),
+            tier: lay.tier, bands: lay.bands.map(function (b) {
+                var text = b.band === 'A' || b.band === 'B' || (b.band === 'T' && spec.top === VC.TOP_CAL);
+                var pad = text ? PAD_X[f] : 0;
+                return { band: b.band, x: pad, y: b.y, w: SCREEN[f].w - 2 * pad, h: b.h };
+            }) };
     }
 
     /**
@@ -166,8 +207,8 @@
      * @returns {{centreOff: number, inkH: number}}
      */
     function clockInk(S, f, bw) {
-        var font = S && (S.timeFont === 'leco' || S.timeFont === 'bitham') ? S.timeFont : 'roboto';
-        var row = clockGlyphs ? clockGlyphs.ink[f][font] : null, set = clockSet(font, { f: f, bw: bw });
+        var font = S && (S.timeFont === 'leco' || S.timeFont === 'bitham') ? S.timeFont : 'roboto', size = f ? 1 : 0;
+        var row = clockGlyphs ? clockGlyphs.ink[size][font] : null, set = clockSet(font, { f: size, bw: bw });
         return { centreOff: row ? row.centreOff : 0, inkH: set ? set.inkH : (f ? 46 : 35) };
     }
 
@@ -211,13 +252,14 @@
      * (Auto: its day's), holidays in the holiday colour and Saturdays and Sundays in theirs
      * — all in the ink on a black-and-white watch or theme — and bold: today, a holiday,
      * and a weekend day whose colour differs from the ink (calendar_layer.c). Cells and the
-     * digits' seat are the watch's (calendar_cell_rect, calendar_text_top): Gothic 18, 24 on
-     * emery, each date centred in its cell, its box 5 rows over the cell's top (emery: the
-     * line centred in the cell, then lifted 5, a two-digit date starting with 1 a column left).
+     * digits' seat are the watch's (calendar_cell_rect, watch-layout.js calendarTextTop): Gothic
+     * 18, 24 on emery, each date centred in its cell, on emery and a round screen a two-digit date
+     * starting with 1 a column left.
      * @param {Object} S Settings.
      * @param {{x: number, y: number, w: number, h: number}} box The band.
      * @param {number} rows 2 | 3.
-     * @param {{fg: string, color: boolean, f: number, now: Date, holidays: ?Object}} cx Draw context.
+     * @param {{fg: string, color: boolean, f: number, family: number, now: Date, holidays: ?Object}} cx
+     *     Draw context.
      * @returns {string} SVG markup.
      */
     function calendarBand(S, box, rows, cx) {
@@ -227,7 +269,7 @@
         var todayAt = col + (rows === 3 && S.firstWeek !== 'curr' ? 7 : 0);
         var sun = hex(S.colorSunday, '#FF0055'), sat = hex(S.colorSaturday, '#FF0055');
         var holidayInk = hex(S.colorUSFederal, '#0055FF');
-        var size = cx.f ? 24 : 18;
+        var size = cx.f && cx.family !== ROUND ? 24 : RS.CAL.font;
         /** @param {number} dow @param {boolean} holiday @returns {string} */
         function dayColor(dow, holiday) {
             if (!cx.color) { return cx.fg; }
@@ -248,7 +290,7 @@
                 bold = true;
             }
             var day = String(d.getDate());
-            var top = cx.f ? y + cdiv(rh - size, 2) - 5 : y - 5;
+            var top = WL.calendarTextTop(y, rh, size, cx.family);
             var shift = cx.f && day.length === 2 && day.charAt(0) === '1' ? 1 : 0;
             e += WT.inBox(size, bold, { x: x - shift, y: top, w: cw }, 'center', ink, day);
         }
@@ -497,8 +539,9 @@
     }
 
     /**
-     * @param {boolean} top The Watch bar's strip. @param {number} ch The row's Gothic size.
-     * @param {number} h The band's height.
+     * @param {boolean} top The Watch bar's strip on a rectangular screen (a round one's keeps the
+     *     rows' ratio: status_row.c icon_target_h).
+     * @param {number} ch The row's Gothic size. @param {number} h The band's height.
      * @returns {number} The row's icon height.
      */
     function rowIconH(top, ch, h) {
@@ -607,17 +650,47 @@
     }
 
     /**
-     * The box a bar's row is laid out in, as the watch hands it to its row (status_row_apply):
-     * the band less emery's LAYOUT_PAD_X columns at each side, and for the Watch bar its
-     * strip's inset too (STRIP_INSET). The row keeps ROW_MARGIN inside it.
+     * The box a bar's row is laid out in on a rectangular screen, as the watch hands it to its row
+     * (status_row_apply): the band less emery's LAYOUT_PAD_X columns at each side, and for the
+     * Watch bar its strip's inset too (STRIP_INSET). The row keeps ROW_MARGIN inside it.
      * @param {string} bar 'top' (the Watch bar) or another bar.
      * @param {number} f Screen family (0: 144 px, 1: emery).
      * @param {number} y The band's top. @param {number} h Its height.
      * @returns {{x: number, y: number, w: number, h: number}}
      */
     function barRowBox(bar, f, y, h) {
-        var pad = f ? 2 : 0, inset = bar === 'top' ? STRIP_INSET[f] : { left: 0, right: 0 };
+        var pad = PAD_X[f], inset = bar === 'top' ? STRIP_INSET[f] : { left: 0, right: 0 };
         return { x: pad + inset.left, y: y, w: SCREEN[f].w - 2 * pad - inset.left - inset.right, h: h };
+    }
+
+    /**
+     * The Gothic size a status bar other than the Watch bar draws in: the squeezed one where the
+     * rows' tier is the full one (layout.c status_tier_for), and on a round screen where the circle
+     * leaves its band fewer columns than the Pebble Time 2's bars have (view_spec.h layout_row_tier).
+     * @param {number} tier The rows' tier (view-cycle.js TIER_*). @param {number} f Screen family.
+     * @param {number} w Its band's width.
+     * @returns {number} px
+     */
+    function rowFont(tier, f, w) {
+        return tier === VC.TIER_FULL || (f === ROUND && w < RS.ROW_LARGE_W) ? ROW_FONT[f].rowFull : ROW_FONT[f].row;
+    }
+
+    /**
+     * The width of the box a bar's row is laid out in on a round screen: the Watch bar's own, and
+     * another bar's what the circle leaves its band on the screen showing it, the widest a band
+     * gets where no screen does.
+     * @param {string} bar The bar.
+     * @param {?Object} spec The screen showing it (null: none).
+     * @param {?{bands: !Array}} lay That screen laid out (layoutView).
+     * @returns {number}
+     */
+    function roundRowW(bar, spec, lay) {
+        if (bar === 'top') { return WL.roundStrip().w; }
+        var band = lay && lay.bands.filter(function (b) {
+            return (b.band === 'A' && VC.barOfSource(spec.statusUpper) === bar)
+                || (b.band === 'B' && VC.barOfSource(spec.statusLower) === bar);
+        })[0];
+        return band ? band.w : RS.D - 2 * RS.GRAPH.x;
     }
 
     /**
@@ -633,14 +706,11 @@
      * @returns {{left: string, mid: string, right: string}} Each slot's text.
      */
     function barLabels(S, env, bar, spec, bars) {
-        var f = env && env.platform === 'emery' ? 1 : 0, ch;
-        if (bar === 'top') { ch = f ? 24 : 18; }
-        else {
-            var rowFull = Boolean(spec)
-                && layoutView(spec, f, clockInk(S, f, Boolean(env && env.color === false))).tier === VC.TIER_FULL;
-            ch = f ? (rowFull ? 18 : 24) : (rowFull ? 14 : 18);
-        }
-        var row = rowLayout(bars, barRowBox(bar, f, 0, 0).w - 2 * ROW_MARGIN, ch, rowIconH(bar === 'top', ch, Infinity), f,
+        var f = familyOf(env), top = bar === 'top';
+        var lay = spec && !top ? layoutView(spec, f, clockInk(S, f, Boolean(env && env.color === false))) : null;
+        var w = f === ROUND ? roundRowW(bar, spec, lay) : barRowBox(bar, f, 0, 0).w;
+        var ch = top ? STRIP_FONT[f] : rowFont(lay ? lay.tier : VC.TIER_NONE, f, w);
+        var row = rowLayout(bars, w - 2 * ROW_MARGIN, ch, rowIconH(top && f !== ROUND, ch, Infinity), f ? 1 : 0,
             PixelIcon.family(env));
         var out = { left: '', mid: '', right: '' };
         ['left', 'mid', 'right'].forEach(function (pos, i) {
@@ -661,14 +731,14 @@
      * @param {string} bar 'top' | 'forecast' | 'health' | 'radar'.
      * @param {{x: number, y: number, w: number, h: number}} box The band.
      * @param {number} ch The row's Gothic size (14 | 18 | 24).
-     * @param {{fg: string, f: number, now: Date, fullDate: boolean}} cx Draw context.
+     * @param {{fg: string, f: number, family: number, now: Date, fullDate: boolean}} cx Draw context.
      * @returns {string} SVG markup.
      */
     function rowBand(S, env, bar, box, ch, cx) {
         var top = bar === 'top', e = '';
         var lineTop = box.y + seatY(box.h, ch) - (top ? 2 : 0);
         var mid = lineTop + ch - glyphBelow(ch);
-        var iconH = rowIconH(top, ch, box.h);
+        var iconH = rowIconH(top && cx.family !== ROUND, ch, box.h);
         var fam = PixelIcon.family(env);
         var row = rowLayout(statusBars.barSlots(S, env, bar, cx.fullDate, cx.now), box.w - 2 * ROW_MARGIN,
             ch, iconH, cx.f, fam);
@@ -699,27 +769,30 @@
      * @param {Object} userData Page userData (the palette).
      * @param {{x: number, y: number, w: number, h: number}} box The band.
      * @param {string} tag The band's id suffix.
+     * @param {number} f Screen family.
      * @param {boolean} [ticksOnly] A days graph right over or right under Daily summary of its
      *     days that keeps its ticks alone (dailyOf ticks: the summary draws its weekdays, or the
      *     screen's Weekdays are off): its ticks without its weekdays, its zero row
      *     DAILY_GRAPH_TICKS over its foot (forecast_layer.c).
      * @returns {string} SVG markup.
      */
-    function graphBand(kind, S, env, userData, box, tag, ticksOnly) {
+    function graphBand(kind, S, env, userData, box, tag, f, ticksOnly) {
         var frame;
         if (kind === 'forecast') {
             var hours = spanHours.shownHours(S, env);
             // The band at the watch's own scale (forecastPreview opts.watch): u frame units a
             // watch pixel, its hour axis BOTTOM_VIEW_AXIS_H over the band's foot (emery's 10 more
-            // for its labels, BOTTOM_VIEW_BOTTOM_PAD, over the window's bottom pad).
-            var f = box.w === SCREEN[1].w ? 1 : 0, unit = 200 / box.w;
-            var foot = Math.min(box.y + box.h, SCREEN[f].h - (f ? 4 : 0)) - box.y;
+            // for its labels, BOTTOM_VIEW_BOTTOM_PAD, over the window's bottom pad). A round
+            // screen's band is the watch's frame, its labels where the circle leaves them room.
+            var round = f === ROUND, unit = 200 / box.w;
+            var foot = round ? box.h : Math.min(box.y + box.h, SCREEN[f].h - (f ? 4 : 0)) - box.y;
             var under = !f ? 10 : ticksOnly ? DSL.GRAPH_TICKS : DSL.GRAPH_FOOT;
+            var axisRow = Math.max(12, foot - under), span = round ? WL.roundSpan(box, axisRow + 10) : {};
             frame = previewForecast.forecastPreview(S, env, userData, {
                 sample: forecastSample.sample(hours + 1, S.temperatureUnits),
-                bare: true, axisY: Math.max(12, foot - under) * unit, bleed: false, ticksOnly: Boolean(ticksOnly),
-                watch: { u: unit, f: f, w: box.w, h: box.h * unit, pad: f ? 2 : 0,
-                    large: Boolean(f) && S.largeGraphFont !== false } });
+                bare: true, axisY: axisRow * unit, bleed: false, ticksOnly: Boolean(ticksOnly),
+                watch: { u: unit, f: f ? 1 : 0, w: box.w, h: box.h * unit, pad: round ? 0 : PAD_X[f],
+                    large: Boolean(f) && S.largeGraphFont !== false, left: span.left, right: span.right } });
         } else {
             var fn = previewBlock(kind === 'radar' ? 'radarPreview' : 'healthPreview');
             frame = fn ? fn(S, env, userData, { bare: true }) : '';
@@ -790,7 +863,9 @@
      * digits stand over the other number's: daily_summary.h THE DIGITS), and their icons at 17, 15
      * and 13 px, and the look they fit in (daily-summary-look.js fit, over the screen's width: its
      * gap with it), and whether the days graph it joins keeps its ticks alone (daily-summary-look.js
-     * ticksOnly, from the screen's look and the fitted one, as main_window.c reads it).
+     * ticksOnly, from the screen's look and the fitted one, as main_window.c reads it). On a round
+     * screen the days fit the columns the circle leaves their band, which follow the band's height
+     * and so the look: laid out with the look as set, then with the one that fits (main_window.c).
      * @param {!Object} spec The view (its daily slot, its dailyLook: the screen's days, icons,
      *     weekdays, Bold values and Stack high and low, each high over its low).
      * @param {Object} S Settings. @param {Object} env Platform env.
@@ -818,9 +893,24 @@
                 icon: big ? big.w : 0, iconSmall: small ? small.w : 0, iconSmallest: smallest ? smallest.w : 0,
                 hiMinus: t.hi.charAt(0) === '-' ? minus : 0, loMinus: t.lo.charAt(0) === '-' ? minus : 0 } };
         });
-        var look = DSL.fit(set, shown.map(function (d) { return d.w; }), DSL.colW(days, SCREEN[1].w, graphDays));
+        var f = familyOf(env), ink = clockInk(S, f, Boolean(env && env.color === false));
+        var widths = shown.map(function (d) { return d.w; }), look = set;
+        for (var pass = 0; pass < (f === ROUND ? 2 : 1); pass++) {
+            look = DSL.fit(set, widths, DSL.colW(days, f === ROUND ? dailyW(spec, look, ink) : SCREEN[1].w, graphDays));
+        }
         return { join: join, look: look, graphDays: graphDays, bold: bold, ticks: DSL.ticksOnly(set, look, join, graphDays),
             shown: shown };
+    }
+
+    /**
+     * The columns a round screen leaves Daily summary drawn in a look.
+     * @param {!Object} spec The view. @param {number} look The look.
+     * @param {{centreOff: number, inkH: number}} ink The clock's ink.
+     * @returns {number}
+     */
+    function dailyW(spec, look, ink) {
+        return placedOn(Object.assign(VC.cloneSpec(spec), { dailyLook: look }), ROUND, ink).bands
+            .filter(function (b) { return b.band === 'D'; })[0].w;
     }
 
     /**
@@ -888,7 +978,7 @@
     function dailyLaid(dp, spec, f, ink) {
         var laid = Object.assign(VC.cloneSpec(spec), { dailyLook: dp.look });
         if (dp.join === DSL.JOIN.NONE) { return laid; }
-        var fc = WL.stackLayout(laid, f, ink).bands.filter(function (b) {
+        var fc = placedOn(laid, f, ink).bands.filter(function (b) {
             return (b.band === 'T' || b.band === 'G') && graphKind(spec, b.band) === 'forecast';
         })[0];
         dp.look = DSL.plotLook(dp.look, fc ? fc.h : 0, dp.ticks);
@@ -916,7 +1006,7 @@
      * The graphs a view draws, top to bottom (its layout's bands): what a legend of it lists
      * (screen-legend.js).
      * @param {?Object} spec The view.
-     * @param {number} f Screen family (0 = 144 px, 1 = emery).
+     * @param {number} f Screen family.
      * @returns {string[]} 'forecast' | 'radar' | 'health' each
      */
     function graphKinds(spec, f) {
@@ -964,10 +1054,11 @@
      * @param {number} h Its height (the screen's, or a band's).
      * @param {string} bg The watch's background.
      * @param {string} inner What is drawn on it, in the screen's coordinates.
+     * @param {boolean} [round] A round screen.
      * @returns {string} SVG markup.
      */
-    function framedSvg(w, h, bg, inner) {
-        return screenFrame.svg(w, h, bg, inner, 'wpv-scr');
+    function framedSvg(w, h, bg, inner, round) {
+        return screenFrame.svg(w, h, bg, inner, 'wpv-scr', round);
     }
 
     /**
@@ -987,17 +1078,19 @@
     function screenSvg(spec, vi, S, env, userData, f, now, idPrefix) {
         var sc = SCREEN[f], theme = themeOf(S, env), ink = svgLib.previewInk(theme);
         var cx = { fg: ink.fg, color: resolveInk.drawsColor(env, theme), bw: Boolean(env && env.color === false),
-                   f: f, now: now, fullDate: !statusBars.calendarShown(spec),
+                   f: f ? 1 : 0, family: f, now: now, fullDate: !statusBars.calendarShown(spec),
                    holidays: (userData && userData.holidays) || null };
         // The forecast graph draws the screen's graph style, as the watch does (the view's
         // style, where the watch has styles and the style exists); every other band the
         // settings as they are.
         var graphS = graphStylesPage.screenSettings(S, env, spec);
-        // Daily summary (Pebble Time 2): its fitted look sizes its band, as on the watch; its day
+        // A round screen cuts a days graph's band to its days (watch-layout.js roundLayout).
+        if (f === ROUND) { spec = Object.assign({}, spec, { graphDays: spanHours.storedDays(graphS, env) }); }
+        // Daily summary (Pebble Time 2, Round 2): its fitted look sizes its band, as on the watch; its day
         // lines take the graph style's midnight line's colour. Right over or right under a days
         // graph of its days the graph keeps its ticks alone while the band draws its weekdays or
         // the screen's Weekdays are off (dailyOf ticks), and its own where the fit dropped them.
-        var dp = f === 1 ? dailyOf(spec, S, env, graphS, now, userData) : null, clock = clockInk(S, f, cx.bw);
+        var dp = f ? dailyOf(spec, S, env, graphS, now, userData) : null, clock = clockInk(S, f, cx.bw);
         if (dp) {
             cx.light = theme === 'light' || theme === 'bw-light';
             cx.dayLine = hex(lineStyle.resolveGraphColors(graphS, { color: true, themePolarity: true, lineStyles: true })
@@ -1006,33 +1099,26 @@
         var laid = dp ? dailyLaid(dp, spec, f, clock) : spec;
         var ticksOnly = Boolean(dp) && dp.ticks;
         var lay = layoutView(laid, f, clock), e = '';
-        // The rows' tier (layout.c status_tier_for): the squeezed font on a FULL view.
-        var rowFull = lay.tier === VC.TIER_FULL;
-        // emery's window keeps LAYOUT_PAD_X columns clear at each side of its text bands (layout.c).
-        var pad = f ? 2 : 0;
-        if (lay.strip) {
-            e += rowBand(S, env, 'top', barRowBox('top', f, STRIP[f].y, STRIP[f].h), f ? 24 : 18, cx);
-        }
-        lay.bands.forEach(function (b, bi) {
-            var box = { x: 0, y: b.y, w: sc.w, h: b.h }, tag = (idPrefix || 'w' + vi) + bi;
-            var inset = { x: pad, y: b.y, w: sc.w - 2 * pad, h: b.h };
-            if (b.band === 'C') {
+        if (lay.strip) { e += rowBand(S, env, 'top', lay.bar, STRIP_FONT[f], cx); }
+        lay.bands.forEach(function (box, bi) {
+            var tag = (idPrefix || 'w' + vi) + bi;
+            if (box.band === 'C') {
                 e += clockBand(S, box, cx, tag);
-            } else if (b.band === 'A' || b.band === 'B') {
-                var bar = VC.barOfSource(b.band === 'A' ? spec.statusUpper : spec.statusLower);
-                if (bar) { e += rowBand(S, env, bar, inset, f ? (rowFull ? 18 : 24) : (rowFull ? 14 : 18), cx); }
-            } else if (b.band === 'D') {
+            } else if (box.band === 'A' || box.band === 'B') {
+                var bar = VC.barOfSource(box.band === 'A' ? spec.statusUpper : spec.statusLower);
+                if (bar) { e += rowBand(S, env, bar, box, rowFont(lay.tier, f, box.w), cx); }
+            } else if (box.band === 'D') {
                 e += dailyBand(dp, box, cx);
             } else {
-                var kind = graphKind(spec, b.band);
-                if (kind === 'forecast') { e += graphBand(kind, graphS, env, userData, box, tag, ticksOnly); }
-                else if (kind) { e += graphBand(kind, S, env, userData, box, tag); }
-                else if (b.band === 'T' && spec.top === VC.TOP_CAL) {
-                    e += calendarBand(S, inset, spec.tier === VC.TIER_FULL ? 3 : 2, cx);
+                var kind = graphKind(spec, box.band);
+                if (kind === 'forecast') { e += graphBand(kind, graphS, env, userData, box, tag, f, ticksOnly); }
+                else if (kind) { e += graphBand(kind, S, env, userData, box, tag, f); }
+                else if (box.band === 'T' && spec.top === VC.TOP_CAL) {
+                    e += calendarBand(S, box, spec.tier === VC.TIER_FULL ? 3 : 2, cx);
                 }
             }
         });
-        return { svg: framedSvg(sc.w, sc.h, ink.bg, e), label: describe(spec, lay, S), bg: ink.bg };
+        return { svg: framedSvg(sc.w, sc.h, ink.bg, e, f === ROUND), label: describe(spec, lay, S), bg: ink.bg };
     }
 
     // One card per view, on the page (the tab pins the block bare, schema pinBare): the card is
@@ -1048,6 +1134,8 @@
         + '.wpv-card{display:block;border-radius:12px;overflow:hidden;'
         + 'box-shadow:0 6px 16px rgba(0,0,0,.35),0 0 0 1px var(--card-line)}'
         + 'body.light .wpv-card{box-shadow:0 4px 12px rgba(0,0,0,.16),0 0 0 1px var(--card-line)}'
+        // A round watch's card is round (engine.js body.round), and a little wider than a tall one.
+        + 'body.round .wpv-v{max-width:172px}body.round .wpv-card{border-radius:50%}'
         + '.wpv-scr{display:block;width:100%;height:auto}'
         + '.wpv-cap{display:block;margin-top:7px;font:700 11.5px Inter,-apple-system,system-ui,sans-serif;color:var(--muted)}'
         // A screen is a button that opens its editor (screens-page.js), on every watch but aplite.
@@ -1096,7 +1184,7 @@
         var st = S || {};
         var views = VC.resolveViewCycle(st, env);
         var editable = !(env && env.platform === 'aplite');
-        var f = env && env.platform === 'emery' ? 1 : 0, now = new Date();
+        var f = familyOf(env), now = new Date();
         var bg = svgLib.previewInk(themeOf(st, env)).bg;
         var n = 0, figs = '', hint;
         views.forEach(function (spec, i) {
@@ -1131,12 +1219,12 @@
      *     watch's background.
      */
     function viewScreen(S, env, i, userData) {
-        var st = S || {}, f = env && env.platform === 'emery' ? 1 : 0, sc = SCREEN[f];
+        var st = S || {}, f = familyOf(env), sc = SCREEN[f];
         var spec = VC.resolveViewCycle(st, env)[i] || null;
         if (spec) { return screenSvg(spec, i, st, env, userData || {}, f, new Date(), 've' + i + '-'); }
         var ink = svgLib.previewInk(themeOf(st, env));
         return { svg: framedSvg(sc.w, sc.h, ink.bg,
-            text(sc.w / 2, sc.h / 2 + 4, f ? 15 : 12, ink.rgba('0.6'), 'middle', 600, 'Nothing to show')),
+            text(sc.w / 2, sc.h / 2 + 4, f ? 15 : 12, ink.rgba('0.6'), 'middle', 600, 'Nothing to show'), f === ROUND),
             bg: ink.bg,
             label: 'Nothing to show' };
     }
@@ -1145,7 +1233,8 @@
      * The Time card's Clock font picker's picture of one face (picture resolver
      * 'timeFontPicture'): the clock band alone, the samples' time in that face as the watch
      * draws it (clockBand), on the watch's ground in the time colour — so a face shows where
-     * it is picked, below the pinned preview's reach.
+     * it is picked, below the pinned preview's reach. A round watch's digits are emery's, and so is
+     * their band's picture.
      * @param {Object} S Live settings.
      * @param {Object} env Platform env.
      * @param {{value: string}} args The option's face.
@@ -1154,7 +1243,7 @@
     function fontPicture(S, env, args) {
         var st = Object.assign({}, S || {}, { timeFont: args.value });
         var theme = themeOf(st, env), ink = svgLib.previewInk(theme);
-        var f = env && env.platform === 'emery' ? 1 : 0, w = SCREEN[f].w, h = f ? 64 : 49;
+        var f = familyOf(env) ? 1 : 0, w = SCREEN[f].w, h = f ? 64 : 49;
         var cx = { fg: ink.fg, color: resolveInk.drawsColor(env, theme), bw: Boolean(env && env.color === false), f: f };
         return framedSvg(w, h, ink.bg,
             clockBand(st, { x: 0, y: 0, w: w, h: h }, cx, 'tf' + String(args.value).replace(/[^A-Za-z0-9]/g, '') + '-'));
@@ -1164,7 +1253,7 @@
     if (PConf && PConf.pictureResolvers) { PConf.pictureResolvers.register('timeFontPicture', fontPicture); }
     var api = { watchPreview: watchPreview, layoutView: layoutView, clockInk: clockInk, screenSvg: screenSvg,
         barLabels: barLabels, swapShortForms: swapShortForms, ROW_STEPS: ROW_STEPS,
-        graphKinds: graphKinds, dailyOf: dailyOf, dailyBand: dailyBand,
+        graphKinds: graphKinds, dailyOf: dailyOf, dailyBand: dailyBand, familyOf: familyOf,
                 fontPicture: fontPicture, viewScreen: viewScreen, SCREEN: SCREEN, CSS: CSS,
         _drawingAt: drawingAt, _drawingOnRow: drawingOnRow, _barRowBox: barRowBox, ROW_MARGIN: ROW_MARGIN };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

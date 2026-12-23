@@ -1801,8 +1801,8 @@ module.exports = {
                 // setting existed, whose missing key seedDefaults backfills -- lands here; a v1.14.0
                 // install already stores its own value. It sat in the graph's dialog (Axis values)
                 // until the graph's display went to the screens (docs/adr/0017); here, beside Bold
-                // values, it shows whatever the screens show, a forecast graph or not. Emery only
-                // (fails closed): on a 144 px watch the graph's left axis is already drawn at the
+                // values, it shows whatever the screens show, a forecast graph or not. The emery class
+                // only (fails closed): on a 144 px watch the graph's left axis is already drawn at the
                 // calendar size, so there is nothing to step. Its hint says every graph shares it
                 // while there are several (the SHARED pass at the end).
                 type: 'toggle',
@@ -1811,7 +1811,7 @@ module.exports = {
                 defaultValue: true,
                 hint: 'Draw the graph axis labels in bigger type.',
                 more: true,
-                showWhen: {env: 'platform', eq: 'emery'}
+                showWhen: EMERY_WHEN
             }]
         }, {
             // aplite keeps a plain Layout choice: its watch draws one screen, a preset (a
