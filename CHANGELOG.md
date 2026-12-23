@@ -5,6 +5,22 @@ release's `public.news` row body (the settings page's News popup) and, with plai
 headings, its appstore release notes. Write the next entry like these (RELEASE.md, Changelog
 style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.md`).
 
+## 3.8.0 (2026-12-23)
+
+```
+**Added**
+- Temperature line with its own colors below freezing and in the heat (color watches)
+
+**Changed**
+- Clearer text and screen reader support on the settings page
+
+**Fixed**
+- Wrong high, low and grid lines when another screen shows feels-like**
+- Minor fixes
+
+** Pebble Time 2 only
+```
+
 ## 3.7.4 (2026-12-19)
 
 ```

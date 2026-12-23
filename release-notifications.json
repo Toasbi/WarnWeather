@@ -234,5 +234,9 @@
   "3.7.0": {
     "title": "Presets and rounder lines",
     "body": "Try presets made for your watch without losing your own look. Rounder graph lines on Pebble 2, 2 Duo and Time 2. Open the settings to see what's new."
+  },
+  "3.8.0": {
+    "title": "New temperature colors",
+    "body": "On color watches, the temperature line is now white below freezing (black in light themes) and magenta in the heat. Pick your own colors in the settings."
   }
 }
