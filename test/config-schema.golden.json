@@ -8044,6 +8044,7 @@
             "items": [
               {
                 "type": "segmented",
+                "full": true,
                 "messageKey": "@SunShows",
                 "label": "Shows",
                 "showWhen": {
