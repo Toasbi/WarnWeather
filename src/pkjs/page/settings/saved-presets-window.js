@@ -112,7 +112,7 @@
         + '.pr-ttl{flex:1 1 auto;display:flex;align-items:center;min-width:0}'
         + '.pr-ttl .ui-n{min-width:0}'
         + '.pr-on{flex:none;margin-left:8px;padding:2px 8px;border-radius:999px;background:rgba(250,74,53,.14);'
-        + 'color:var(--link);font:800 11px/1.4 Inter,-apple-system,system-ui,sans-serif}'
+        + 'color:var(--lbl);font:800 11px/1.4 Inter,-apple-system,system-ui,sans-serif}'
         + '.pr-pics{display:flex;align-items:flex-start;margin-top:10px;cursor:pointer}'
         + '.pr-pic{flex:0 0 auto;width:30%;text-align:center}'
         + '.pr-pic+.pr-pic{margin-left:5%}'

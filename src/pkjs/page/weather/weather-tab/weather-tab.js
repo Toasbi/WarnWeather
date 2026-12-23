@@ -1178,7 +1178,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             if (nm) {
                 nm.style.webkitTransition = animated ? 'color ' + interact.settleCss() : 'none';
                 nm.style.transition = animated ? 'color ' + interact.settleCss() : 'none';
-                nm.style.color = charts.mixInk(pal.ink, pal.link, w);
+                nm.style.color = charts.mixInk(pal.ink, pal.linkOn, w);
             }
         }
         if (animated) { tileTimer = setTimeout(clearTileInk, interact.settleMs()); }

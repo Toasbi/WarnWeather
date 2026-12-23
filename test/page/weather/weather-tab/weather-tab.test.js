@@ -1610,9 +1610,9 @@ test('the tile highlight is handed over BY the drag, not after it', () => {
     assert.equal(tiles[2].style.borderColor, charts.fadeInk(pal.link, 0.3));
     assert.equal(tiles[0].style.borderColor, charts.fadeInk(pal.link, 0),
       'a day away is no highlight at all');
-    assert.equal(tiles[1].name.style.color, charts.mixInk(pal.ink, pal.link, 0.7),
+    assert.equal(tiles[1].name.style.color, charts.mixInk(pal.ink, pal.linkOn, 0.7),
       'the weekday name travels on the same fraction as the border');
-    assert.equal(tiles[2].name.style.color, charts.mixInk(pal.ink, pal.link, 0.3));
+    assert.equal(tiles[2].name.style.color, charts.mixInk(pal.ink, pal.linkOn, 0.3));
     assert.equal(tiles[0].style.transition, 'none',
       'a drag frame tracks the finger rather than chasing it');
     assert.equal(queued.length, 0, 'and schedules nothing');

@@ -29,7 +29,7 @@ function tokens(selector) {
   return out;
 }
 
-test('shell.html has a black override that changes the surfaces only', () => {
+test('shell.html has a black override: the surfaces, the greys and the accent\'s text', () => {
   const dark = tokens('\\n  body');
   const black = tokens('body\\.black');
   ['--bg', '--card', '--ctl', '--tab', '--sw-track'].forEach((t) => {
@@ -39,13 +39,83 @@ test('shell.html has a black override that changes the surfaces only', () => {
   assert.equal(black['--bg'], '#000000');
   assert.equal(black['--card'], '#141414');
   assert.equal(black['--ctl'], '#1F1F1F');
-  // Text, accent and the amber keep dark's values: black sets none of them.
-  ['--fg', '--lbl', '--muted', '--hint', '--ttl', '--link', '--info-rule'].forEach((t) => {
+  // The other text and the amber keep dark's values: black sets none of them.
+  ['--fg', '--lbl', '--muted', '--hint', '--info-rule'].forEach((t) => {
     assert.equal(black[t], undefined, 'black must not restyle ' + t);
   });
   // Dark stays the classless default, so the two themes are not one block.
   assert.equal(dark['--bg'], '#333333');
   assert.equal(dark['--card'], '#3A3B3F');
+});
+
+/**
+ * A colour's red, green, blue and alpha.
+ * @param {string} c '#RRGGBB' or 'rgba(r,g,b,a)'.
+ * @returns {number[]}
+ */
+function rgba(c) {
+  return c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat([1])
+    : c.match(/[\d.]+/g).map(Number);
+}
+
+/**
+ * A tint laid over an opaque colour.
+ * @param {string} tint @param {string} ground
+ * @returns {string} '#RRGGBB'
+ */
+function over(tint, ground) {
+  const t = rgba(tint), g = rgba(ground);
+  return '#' + [0, 1, 2].map((i) => Math.round(t[i] * t[3] + g[i] * (1 - t[3])).toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * The contrast ratio of two opaque colours (WCAG 2.2, relative luminance).
+ * @param {string} a @param {string} b
+ * @returns {number}
+ */
+function contrast(a, b) {
+  const lum = (c) => rgba(c).slice(0, 3).map((v) => v / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)))
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+test('text reads at 4.5:1 on every ground it is drawn on, in each theme', () => {
+  assert.equal(contrast('#FFFFFF', '#000000'), 21);
+  const dark = tokens('\\n  body'), low = [];
+  const sheet = tokens('body\\.black dialog#modal, body\\.black \\.ui-pop-card');
+  const themes = { dark, light: Object.assign({}, dark, tokens('body\\.light')), black: Object.assign({}, dark, tokens('body\\.black')) };
+  themes['black, in a dialog'] = Object.assign({}, themes.black, sheet);
+  Object.keys(themes).forEach((name) => {
+    const t = themes[name], card = t['--card'];
+    const info = over(t['--info-tint'], card), err = over(t['--err-tint'], card);
+    // A picked row of a list and a picked chip: the accent's tint.
+    const row = over('rgba(250,74,53,0.16)', t['--ctl']), chip = over('rgba(250,74,53,0.14)', card);
+    [['--link', [t['--bg'], card]], ['--link-on', [t['--ctl'], info, err]], ['--ttl', [t['--bg'], card]],
+      ['--faint', [t['--bg'], card]], ['--hint', [t['--bg'], card]], ['--muted', [t['--ctl'], info, err]],
+      ['--static', [row, info, err]], ['--fg', [row]], ['--lbl', [chip]], ['--info-rule', [info]], ['--err-rule', [err]]
+    ].forEach(([token, grounds]) => grounds.forEach((ground) => {
+      const ratio = contrast(t[token], ground);
+      if (ratio < 4.5) { low.push(name + ' ' + token + ' on ' + ground + ': ' + ratio.toFixed(2)); }
+    }));
+  });
+  assert.deepEqual(low, []);
+});
+
+test('white on the accent reads at 4.5:1, wherever the page fills with it', () => {
+  const root = path.resolve(__dirname, '..', '..');
+  const files = fs.readdirSync(root, { recursive: true }).map(String)
+    .filter((f) => /\.(js|html)$/.test(f) && !/generated|(^|\/)test\//.test(f));
+  const fills = {};
+  files.forEach((f) => {
+    const text = fs.readFileSync(path.join(root, f), 'utf8');
+    for (const m of text.matchAll(/linear-gradient\(135deg,\s*(#[0-9A-F]{6}),\s*(#[0-9A-F]{6})\)/gi)) { fills[m[1]] = fills[m[2]] = f; }
+  });
+  assert.ok(Object.keys(fills).length >= 2, 'the walk finds the accent');
+  Object.keys(fills).concat(/\.info-q\.on \{ background-color: (#[0-9A-F]{6})/.exec(shell)[1]).forEach((c) => {
+    assert.ok(contrast('#FFFFFF', c) >= 4.5, c + ' in ' + fills[c] + ': ' + contrast('#FFFFFF', c).toFixed(2));
+  });
 });
 
 test('shell.html leaves the light and dark tokens as they were', () => {

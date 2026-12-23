@@ -632,7 +632,7 @@ test('shell.html defines the info amber for both themes', () => {
   // 3:1 non-text minimum (text ~8.6:1).
   assert.match(dark[1], /--info-rule: #FFB02E;/);
   assert.match(dark[1], /--info-tint: rgba\(255,176,46,0\.12\);/);
-  assert.match(light[1], /--info-rule: #B86E00;/);
+  assert.match(light[1], /--info-rule: #945800;/);
   assert.match(light[1], /--info-tint: rgba\(217,142,4,0\.12\);/);
   assert.equal(/5A8CFF|90,140,255/i.test(shell), false, 'no info blue is left');
 });
@@ -885,7 +885,7 @@ test('renderBody: button and sheet rows share ONE chevron, coloured by class not
     'both rows emit the same class-based chevron');
   assert.equal((html.match(/<div class="row nav" data-(action|edit-sheet)="/g) || []).length, 2,
     'both render as the same nav-row shape');
-  // A literal here is the light-theme bug: --link is #FF6A52 dark / #D93A24 light, and
+  // A literal here is the light-theme bug: --link differs by theme, and
   // only the .chev rule in shell.html follows the flip.
   assert.equal(html.indexOf('#FF6A52'), -1, 'no hard-coded link colour survives');
   assert.ok(html.indexOf('Runs it.') >= 0, 'the button row keeps its hint');

@@ -125,7 +125,7 @@
                 + '.bmc-body { flex: 1 1 auto; overflow-y: auto; padding: 4px 16px 18px;'
                 +   ' font-size: 13px; line-height: 1.5; }'
                 + '.bmc-body p { margin: 0 0 14px; }'
-                + '.bmc-body a { color: #FA4A35; text-decoration: underline;'
+                + '.bmc-body a { color: var(--link); text-decoration: underline;'
                 +   ' overflow-wrap: break-word; }'
                 + '.bmc-signoff { color: var(--muted); }';
             kit.style('bmc-style', css);

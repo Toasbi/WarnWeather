@@ -194,7 +194,7 @@ test('the cards take the page\'s note colours for every theme, and none of their
     assert.ok(used.indexOf(name) !== -1, name));
   // The page's primary button (shell.html .cfm-btn.pri), the shadows and the dimmed page are all
   // it writes itself.
-  const own = panel.WARN_CSS.replace(/linear-gradient\(135deg,#FA4A35,#D93A24\);color:#FFFFFF/g, '')
+  const own = panel.WARN_CSS.replace(/linear-gradient\(135deg,#D93A24,#C9321D\);color:#FFFFFF/g, '')
     .replace(/rgba\(0,0,0,0\.\d+\)/g, '');
   assert.equal(/#[0-9a-f]{3,6}\b|rgba?\(/i.test(own), false, 'no colour of its own');
 });

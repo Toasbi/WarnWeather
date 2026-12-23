@@ -30,7 +30,7 @@
     var WX_CSS = ''
         + '.wx-chips{display:flex;flex-wrap:wrap;gap:8px;}'
         + '.wx-chip{background:var(--ctl);color:var(--fg);border:none;border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;}'
-        + '.wx-chip.on{background:linear-gradient(135deg,#FA4A35,#D93A24);color:#fff;font-weight:600;}'
+        + '.wx-chip.on{background:linear-gradient(135deg,#D93A24,#C9321D);color:#fff;font-weight:600;}'
         + '.wx-chip.add{color:var(--muted);}'
         + '.wx-chip:disabled{opacity:0.45;}'
         + '.wx-chip-tools{margin-top:8px;display:flex;gap:14px;}'
@@ -152,7 +152,7 @@
         // and an outline is drawn OUTSIDE the tile's box.
         + '.wx-day.today{box-shadow:inset 0 0 0 1px var(--card-line);}'
         + '.wx-day.sel{border-color:var(--link);}'
-        + '.wx-day.sel .wx-day-name{color:var(--link);}'
+        + '.wx-day.sel .wx-day-name{color:var(--link-on);}'
         + '.wx-day.off{opacity:0.4;cursor:default;}'
         // Tile text runs at full contrast throughout (--fg: white on the
         // dark theme) — the muted steps read too dim on the tinted tile
