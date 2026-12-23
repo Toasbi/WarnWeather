@@ -660,7 +660,7 @@ test('shell.html: an info box keeps the row standoff on both sides, whatever joi
 
 test('shell.html: a toggle\'s switch is its cell\'s whole line (no strut under it)', () => {
   const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
-  assert.match(shell, /\.row \.rgt > \.sw\s*\{\s*vertical-align:\s*top;\s*\}/);
+  assert.match(shell, /\.row \.rgt \.sw\s*\{\s*vertical-align:\s*top;\s*\}/);
 });
 
 test('shell.html: a picture tile\'s name spans the tile\'s side padding, so Temperature keeps to one line', () => {
@@ -1637,14 +1637,27 @@ test('a switch, a segmented control, a radio list and a color say their name and
   const shut = row({ type: 'color' }, { value: '#ff0055', openColor: null });
   assert.match(shut, /<button type="button" aria-label="My &quot;row&quot; #FF0055" aria-expanded="false" class="sw-wrap" data-color="k">/,
     'the color is a button, which the keyboard reaches');
-  assert.match(row({ type: 'color' }, { value: '#ff0055', openColor: null, disabled: true }), /data-color="k" disabled>/,
-    'a muted row\'s is inert for the keyboard too');
   const open = row({ type: 'color' }, { value: '#ff0055', openColor: 'k' });
   assert.match(open, /aria-expanded="true" class="sw-wrap"/);
   const swatches = open.match(/<button aria-label="#[0-9A-F]{6}" aria-pressed="(?:true|false)"[^>]*data-color-pick="[^"]*"/g);
   assert.equal(swatches.length, 64, 'each swatch says its color');
   assert.deepEqual(swatches.filter((s) => s.indexOf('aria-pressed="true"') !== -1).map((s) => s.slice(8, 28)),
     ['aria-label="#FF0055"']);
+test('a muted row\'s control is off for the keyboard and a screen reader too, whatever its type', () => {
+  const item = { messageKey: 'k', label: 'L', options: [['A', 'a'], ['B', 'b']] };
+  const values = { toggle: true, segmented: 'a', radio: 'a', select: 'a', searchSelect: 'a', color: '#FF0055', text: 'a',
+    date: '2026-12-24' };
+  Object.keys(values).forEach((type) => {
+    const draw = (disabled) => E.renderControl(Object.assign({ type }, item), { value: values[type], disabled });
+    assert.ok(draw(false).length > 0, type);
+    assert.equal(draw(true), '<fieldset class="off" disabled>' + draw(false) + '</fieldset>', type);
+  });
+  assert.equal(E.renderControl({ type: 'readout' }, { disabled: true }), '', 'no control, no box');
+  const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
+  assert.match(shell, /fieldset\.off \{ display: contents; min-width: 0; margin: 0; padding: 0; border: 0; \}/,
+    'the box draws nothing, in a WebView without display: contents either');
+});
+
 });
 
 test('date helpers use local YYYY-MM-DD and clamp invalid days', () => {

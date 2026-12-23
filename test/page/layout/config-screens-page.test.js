@@ -472,10 +472,11 @@ function dailyKeys(page) {
  */
 function dialogToggle(page, key) {
   const m = new RegExp('<div class="row( dis)?"><div class="lft"><div class="lbl">[^<]*</div>(?:<div class="hint" '
-    + 'data-hint-for="' + key + '">((?:[^<]|</?b>)*)</div>)?</div><div class="rgt"><button class="sw( on)?" data-k="'
-    + key + '"').exec(page.modal.innerHTML);
+    + 'data-hint-for="' + key + '">((?:[^<]|</?b>)*)</div>)?</div><div class="rgt">(<fieldset class="off" disabled>)?'
+    + '<button class="sw( on)?" data-k="' + key + '"').exec(page.modal.innerHTML);
   assert.ok(m, key + ' is in the open dialog');
-  return [Boolean(m[3]), Boolean(m[1]), m[2] || ''];
+  assert.equal(Boolean(m[3]), Boolean(m[1]), key + ': greyed out, it is off for the keyboard too');
+  return [Boolean(m[4]), Boolean(m[1]), m[2] || ''];
 }
 
 test('the editor on a Pebble Time 2: Daily summary\'s chip takes the days of the screen\'s 3-day or 5-day graph', () => {

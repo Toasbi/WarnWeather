@@ -492,6 +492,7 @@ Item fields:
 | `defaultValue` | any | Default value. Color defaults are ints (e.g. `0xFFFFFF`). |
 | `defaultFrom` | `{ resolver, args?, sticky? }` | A per-watch default from a named [defaults resolver](#defaults-resolver-registry-pconfdefaultsresolvers), used instead of `defaultValue`. Never seeded by `deriveDefaults`. `sticky: false` leaves the key out of the save blob while it holds that default. |
 | `options` | `[label, value][]` | Choices for `select`, `segmented`, `radio` |
+| `disabledWhen` | Predicate | Greys the row out while its condition holds: it still shows what it would offer, and its control is off for a tap, the keyboard and a screen reader. |
 | `optionDisabledWhen` | `{ value: showWhen }` | Renders individual `segmented`/`radio` options inert while their condition holds. Prefer this to gating the list itself with `optionsFrom`: an option that disappears is snapped away, which silently rewrites a stored value the user never touched. |
 | `displayFrom` | `{ resolver, args }` | Paints a derived value from a named [display resolver](#display-resolver-registry-pconfdisplayresolvers) while the stored value stays untouched. Read by `color` only; ignored on an `inline` item. |
 | `description` | string | HTML description rendered below the label |

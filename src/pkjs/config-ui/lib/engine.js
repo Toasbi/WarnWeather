@@ -1742,17 +1742,15 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + esc(item.suffixLabel || 'Go') + '</button></div>'
       + '<div class="hint txt-act-result" data-action-result="' + esc(item.messageKey) + '"></div>';
   }
-  // off: a muted row's (view.disabled), inert for the keyboard too, which the row's CSS cannot block.
-  function renderColor(item, v, openColor, off) {
+  function renderColor(item, v, openColor) {
     // Every picker offers the shared 64 Pebble swatches; excludeColors subtracts specific
     // ones (e.g. white as the holiday color, where white means "no highlight" rather than
     // a real color). A value the palette cannot represent — '' — is just an empty chip.
     var disp = String(v).toUpperCase();
     var chip = '<b style="background:' + esc(v) + '"></b>';
-    var dis = off ? ' disabled' : '';
     var h = '<button type="button" aria-label="' + esc((item.label ? item.label + ' ' : '') + disp)
       + '" aria-expanded="' + (openColor === item.messageKey ? 'true' : 'false')
-      + '" class="sw-wrap" data-color="' + item.messageKey + '"' + dis + '>' + chip + '<span>' + esc(disp) + '</span></button>';
+      + '" class="sw-wrap" data-color="' + item.messageKey + '">' + chip + '<span>' + esc(disp) + '</span></button>';
     if (openColor === item.messageKey) {
       var excluded = {};
       if (item.excludeColors) { for (var e = 0; e < item.excludeColors.length; e++) { excluded[item.excludeColors[e].toUpperCase()] = true; } }
@@ -1762,7 +1760,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         if (excluded[hex.toUpperCase()]) { continue; }
         var isOn = disp === hex.toUpperCase();
         h += '<button aria-label="' + hex + '" aria-pressed="' + (isOn ? 'true' : 'false') + '" class="' + (isOn ? 'on' : '')
-          + '" style="background:' + hex + '" data-k="' + item.messageKey + '" data-color-pick="' + hex + '"' + dis + '></button>';
+          + '" style="background:' + hex + '" data-k="' + item.messageKey + '" data-color-pick="' + hex + '"></button>';
       }
       h += '</div>';
     }
@@ -1785,7 +1783,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     text: function (item, view) { return renderText(item, view.value); },
     // view.displayValue (item.displayFrom) paints a derived colour — the chip AND the
     // palette's current-swatch marker follow it; the write path stays on the messageKey.
-    color: function (item, view) { return renderColor(item, view.displayValue == null ? view.value : view.displayValue, view.openColor, view.disabled); },
+    color: function (item, view) { return renderColor(item, view.displayValue == null ? view.value : view.displayValue, view.openColor); },
     searchSelect: function (item, view) { return renderSelectTrigger(item, view); },
     range: function (item, view) { return renderRange(item, view); },
     // Three single-thumb channel sliders + a live swatch, storing "r,g,b" in one
@@ -1797,17 +1795,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     checklist: function (item, view) { return renderChecklist(item, view); }
   };
   /**
-   * Dispatch to the control renderer for item.type; '' for an unknown type.
+   * Dispatch to the control renderer for item.type; '' for an unknown type. A muted row's
+   * control stands in a disabled <fieldset>, which takes every button and field in it from the
+   * keyboard and says so to a screen reader; the row's CSS stops only a tap.
    *
    * @param {Object} item Schema item.
    * @param {{value: *, displayValue: *, openColor: ?string, openSelect: ?string,
-   *   openDate: ?string, selectQuery: ?string}} view Render view state
+   *   openDate: ?string, selectQuery: ?string, disabled: ?boolean}} view Render view state
    *   (displayValue overrides what a `color` control paints; see resolveDisplayValue).
    * @returns {string} Control HTML.
    */
   function renderControl(item, view) {
-    var fn = CONTROLS[item.type];
-    return fn ? fn(item, view) : '';
+    var fn = CONTROLS[item.type], html = fn ? fn(item, view) : '';
+    return view.disabled && html ? '<fieldset class="off" disabled>' + html + '</fieldset>' : html;
   }
 
   /**
@@ -1903,8 +1903,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + (wideSegmented ? ' segwide' : '') + nbClass(noDivider) + (item.indent ? ' indent' : '')
       + ((item.type === 'searchSelect' || isCompact) && !stacked ? ' slot' : '')
       // A disabled row (item.disabledWhen) stays visible — showing what WOULD be
-      // configurable — but muted and inert (CSS pointer-events; the range handlers
-      // also guard on .dis for keyboard focus that CSS can't block).
+      // configurable — but muted and inert (CSS pointer-events, and renderControl's fieldset
+      // for the keyboard; a range's thumbs are no form controls, so its handlers guard on .dis).
       + (view.disabled ? ' dis' : '');
     // A picture radio (item.pictureFrom) reads as the setup's pickers do, as a full-width
     // segmented does: the label, the pictures, then what the picked one does.

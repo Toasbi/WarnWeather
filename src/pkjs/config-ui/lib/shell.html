@@ -349,7 +349,7 @@
      strut) hung 4px of air under it: a hint-less toggle row's cell stood 32px tall around
      a 28px switch, centred 2px high, and anything under it sat 4px further off. Top-
      aligned, the switch IS the line, so the cell is exactly the switch. */
-  .row .rgt > .sw { vertical-align: top; }
+  .row .rgt .sw { vertical-align: top; }
   .row.wrap { display: block; }
   .row.wrap::after { content: ''; display: block; clear: both; }
   .row.wrap .rgt { float: right; margin: 2px 0 8px 14px; }
@@ -512,6 +512,8 @@
   .row.dis .info-q { pointer-events: auto; }
   /* a label's or a head's action (item.labelAction, a reset): dim, underlined text, at the right
      of a card's head and a group's sub-header, after a row's label. Its padding widens what a
+  /* ...and its control's box (engine renderControl), there for the keyboard, draws nothing */
+  fieldset.off { display: contents; min-width: 0; margin: 0; padding: 0; border: 0; }
      finger can tap; the negative margin keeps it out of the layout. The look is unscoped: a
      `.lbl .lbl-act` scope would leave the heads' copies with the webview's default (white) button
      background. */
