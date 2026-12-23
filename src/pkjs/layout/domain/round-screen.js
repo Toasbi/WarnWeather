@@ -41,7 +41,7 @@
     cal: { h: 0, over: 0, under: 0, need: 156, foot: 156, gap: 0 },
     daily: { h: 0, over: 2, under: 2, need: 180, foot: 180, gap: 1 },
     radar: { h: 0, over: 0, under: 0, need: 171, foot: 195, gap: GRAPH.gap },
-    plot: { h: 0, over: 7, under: 2, need: 176, foot: 200, gap: GRAPH.gap }
+    plot: { h: 0, over: 7, under: 0, need: 176, foot: 200, gap: GRAPH.gap }
   };
 
   /**
@@ -57,8 +57,8 @@
   }
 
   /**
-   * The columns off the circle at either end of a row (round_inset): the row's first column on
-   * screen. A row off the screen is all inset.
+   * The columns the circle takes of a row at either end (round_inset): the row's first column whole
+   * on screen. A row off the screen is all inset.
    * @param {number} y The row, from the screen's top.
    * @returns {number} px
    */

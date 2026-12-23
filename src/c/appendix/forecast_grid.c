@@ -85,11 +85,11 @@ void forecast_grid_fill_axis_slots(ChartAxisSlot *slots, int num_slots,
 
 #if defined(PBL_ROUND)
 void forecast_grid_cut_labels(ChartAxisSlot *slots, int num_slots, int origin_x, int pitch,
-                              int left, int right) {
+                              int left, int right, bool large) {
     for (int i = 0; i < num_slots; ++i) {
         if (slots[i].label[0] != '\0'
-                && !forecast_span_label_fits(origin_x + i * pitch, atoi(slots[i].label),
-                                             config_large_graph_font(), left, right)) {
+                && !forecast_span_label_fits(origin_x + i * pitch, atoi(slots[i].label), large,
+                                             left, right)) {
             slots[i].label[0] = '\0';
         }
     }

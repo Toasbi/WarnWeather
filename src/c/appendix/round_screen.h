@@ -16,8 +16,9 @@ static inline int round_isqrt(int v) {
     return root;
 }
 
-// The columns off the circle at either end of row `y`: the row's first column on screen, so
-// d - 2 * inset columns are. Measured at the row's middle; a row off the screen is all inset.
+// The columns the circle takes of row `y` at either end: the row's first column whole on screen, so
+// d - 2 * inset columns are (the screen lights the one beside it too where its middle is inside the
+// circle). Measured at the row's middle; a row off the screen is all inset.
 static inline int round_inset(int d, int y) {
     const int off = 2 * y + 1 - d;   // the row's middle from the screen's, in half px
     if (off <= -d || off >= d) { return d / 2; }

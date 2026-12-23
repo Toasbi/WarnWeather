@@ -46,7 +46,8 @@ void forecast_grid_fill_axis_days(ChartAxisSlot *slots, int n, time_t start);
 
 #if defined(PBL_ROUND)
 // round: drops the hour labels of forecast_grid_fill_axis_slots the circle would cut: those not
-// whole between columns `left` and `right`. A dropped label keeps its tick.
+// whole between columns `left` and `right` (`large`: in GOTHIC_18, Larger graph fonts). A dropped
+// label keeps its tick.
 void forecast_grid_cut_labels(ChartAxisSlot *slots, int num_slots, int origin_x, int pitch,
-                              int left, int right);
+                              int left, int right, bool large);
 #endif

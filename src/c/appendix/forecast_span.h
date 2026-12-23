@@ -94,7 +94,7 @@ typedef struct {
 #define FORECAST_SPAN_HALF_PAD       2
 #define FORECAST_SPAN_HALF_PITCH_MIN 11
 #if defined(PBL_ROUND)
-#define FORECAST_SPAN_HALF_PITCH_MAX 21   // round: a graph of 252 px (windows/layout_round.c)
+#define FORECAST_SPAN_HALF_PITCH_MAX 21   // round: 252 px, past its widest graph (layout_round.c)
 #else
 #define FORECAST_SPAN_HALF_PITCH_MAX 16
 #endif

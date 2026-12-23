@@ -41,6 +41,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var GD = node ? require('../../../forecast-graphs/domain/graph-display.js') : window.GraphDisplay;
     // The days a Forecast length draws (forecast-span-hours.js daysOfLength).
     var spanHours = node ? require('../../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
+    // Where the watch places a screen's bands: a round watch's graph, which its long span's hours fit.
+    var WL = node ? require('../../layout/watch-layout.js') : window.WatchLayout;
     var FINISH = node ? require('./wizard-finish.js') : window.WizardFinish;
     var UPSELL = node ? require('./wizard-upsell.js') : window.WizardUpsell;
     // The page's history entries, one per layer open: the phone's Back steps back through setup.
@@ -598,7 +600,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var look = currentLook().label;
         if (!spanShown()) { return look; }
         return look + ', ' + (labelFor(optsFor('forecastHours'), highlighted('forecastHours'))
-            || FORECAST.lengthLabel(lookSettings(), run.env));
+            || FORECAST.lengthLabel(lookSettings(), run.env, WL.graphWidth(run.ctx.S, run.env, forecastScreen().i)));
     }
     /**
      * The forecast step's picture: the first screen holding the forecast graph (forecastScreen) as

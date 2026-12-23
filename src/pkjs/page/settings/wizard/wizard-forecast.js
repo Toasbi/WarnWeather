@@ -380,13 +380,14 @@
      * @param {string} id A look's id.
      * @param {?Object} env Platform env.
      * @param {?Object} S The user's settings.
+     * @param {number} [w] The graph's columns on a round watch, on the screen it is picked for.
      * @returns {Array<Array<string>>} [label, value] pairs; none for no such look or watch
      */
-    function lookSpanOptions(id, env, S) {
+    function lookSpanOptions(id, env, S, w) {
         var look = lookOf(id);
         if (!look || !(env && env.forecastSpan)) { return []; }
         if (look.days) { return spanHours.DAYS_OPTIONS.slice(); }
-        return spanHours.spanOptions(Object.assign({}, S, look.over));
+        return spanHours.hourOptions(Object.assign({}, S, look.over), env, w);
     }
 
     /**
@@ -591,10 +592,11 @@
      * spanLabel): for one setup's picker does not offer ("Your own" over 66 hours).
      * @param {Object} S The graph's settings at its length.
      * @param {?Object} env Platform env.
+     * @param {number} [w] The graph's columns on a round watch (watch-layout.js graphWidth).
      * @returns {string} "66 h", "3 days"
      */
-    function lengthLabel(S, env) {
-        return spanHours.spanLabel(S, env);
+    function lengthLabel(S, env, w) {
+        return spanHours.spanLabel(S, env, w);
     }
 
     /**

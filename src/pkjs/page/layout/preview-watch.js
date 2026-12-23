@@ -779,7 +779,7 @@
     function graphBand(kind, S, env, userData, box, tag, f, ticksOnly) {
         var frame;
         if (kind === 'forecast') {
-            var hours = spanHours.shownHours(S, env);
+            var hours = spanHours.shownHours(S, env, box.w);
             // The band at the watch's own scale (forecastPreview opts.watch): u frame units a
             // watch pixel, its hour axis BOTTOM_VIEW_AXIS_H over the band's foot (emery's 10 more
             // for its labels, BOTTOM_VIEW_BOTTOM_PAD, over the window's bottom pad). A round

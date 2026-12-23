@@ -3,12 +3,13 @@
 // which pinned the same lifecycle twice and (because the radar copy had no test at
 // all) missed the missing-accessor bug that collapse fixes.
 //
-// Built THREE times by scripts/test-c.sh:
+// Built FOUR times by scripts/test-c.sh:
 //   - evolving:  -DPBL_HEALTH -DWW_RAIN_RADAR -DWW_ON_DEMAND => STATUS_BAR_COUNT == 3,
 //                plus the minute tick (status_bar_tick)
 //   - emery:     the same, with -DPBL_PLATFORM_EMERY and the countdowns and the After a
 //                flick it has            => STATUS_BAR_COUNT == 6, and what a flick
 //                reaches (status_bar_flick_shown)
+//   - round:     emery's, with -DPBL_ROUND: a bar in a narrow band takes the smaller type
 //   - aplite:    none of the three               => STATUS_BAR_COUNT == 1, no tick
 // The second build is what pins the compact-enum contract: it is the only place a
 // stray unguarded STATUS_BAR_RADAR / STATUS_BAR_HEALTH becomes a compile error,
@@ -30,6 +31,14 @@ struct Layer {
     bool hidden;
 };
 struct StatusRow { uint8_t line_id; };
+
+// A band's width: the 144 px screen's, and on the round watch one wide enough for the view's own type
+// (narrow_bars_take_the_smaller_type has the narrow ones).
+#if defined(PBL_ROUND)
+#define BAND_W 228
+#else
+#define BAND_W 144
+#endif
 
 static int s_failures;
 static int s_sequence;
@@ -243,7 +252,7 @@ static void create_wires_every_bar_in_order(void) {
     s_refresh_changed = true;
 
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
 
     const int fc = STATUS_LINE_FORECAST;
@@ -280,7 +289,7 @@ static void apply_view_assigns_bands_and_visibility(void) {
     s_refresh_changed = false;
 
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
 
     const int fc = STATUS_LINE_FORECAST;
@@ -295,7 +304,7 @@ static void apply_view_assigns_bands_and_visibility(void) {
     ViewSpec none = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
     status_bar_apply_view(&none, &L);
     expect_int("nosrc.forecast_hidden", s_layer_of[fc]->hidden, 1);
-    expect_int("nosrc.still_framed", s_layer_of[fc]->frame.size.w, 144);
+    expect_int("nosrc.still_framed", s_layer_of[fc]->frame.size.w, BAND_W);
 
     status_bar_destroy_all();
 }
@@ -305,7 +314,7 @@ static void tier_and_full_date_are_change_gated(void) {
     s_refresh_changed = true;
 
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
 
     const int fc = STATUS_LINE_FORECAST;
@@ -364,7 +373,7 @@ static void live_health_gate(void) {
     memset(s_live_health, 0, sizeof(s_live_health));
 
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
     status_bar_apply_view(&spec, &L);
 
@@ -415,7 +424,7 @@ static void tick_refreshes_visible_ticking_bars(void) {
     memset(s_live_health, 0, sizeof(s_live_health));
 
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
     status_bar_apply_view(&spec, &L);
     const int fc = STATUS_LINE_FORECAST;
@@ -470,7 +479,7 @@ static void system_change_refreshes_every_visible_bar(void) {
     memset(s_live_health, 0, sizeof(s_live_health));
 
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
     status_bar_apply_view(&spec, &L);
     const int fc = STATUS_LINE_FORECAST;
@@ -502,7 +511,7 @@ static void radar_bar_is_a_first_class_bar(void) {
     memset(s_live_health, 0, sizeof(s_live_health));
 
     ViewSpec spec = spec_of(2, STATUS_SRC_RADAR, STATUS_SRC_FORECAST, LAYOUT_TIER_FULL);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
 
     const int rd = STATUS_LINE_RADAR;
@@ -550,7 +559,7 @@ static void health_bar_sits_in_its_band(void) {
     s_refresh_changed = true;
 
     ViewSpec full = spec_of(3, STATUS_SRC_HEALTH, STATUS_SRC_NONE, LAYOUT_TIER_FULL);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &full, &L);
 
     const int hl = STATUS_LINE_HEALTH;
@@ -580,7 +589,7 @@ static void health_bar_sits_in_its_band(void) {
     // A band that really moves re-seats the row and repaints it through the frame change.
     status_bar_apply_view(&dense, &L);
     reset_records();
-    MainLayout moved = layout_of(GRect(0, 6, 144, 18), GRect(0, 90, 144, 16));
+    MainLayout moved = layout_of(GRect(0, 6, BAND_W, 18), GRect(0, 90, BAND_W, 16));
     status_bar_apply_view(&dense, &moved);
     expect_int("health.moved.frame_y", s_layer_of[hl]->frame.origin.y, 6);
     expect_int("health.moved.bounds_h", s_last_bounds[hl].size.h, 18);
@@ -605,7 +614,7 @@ static void health_bar_refreshes_like_every_bar(void) {
     memset(s_live_health, 0, sizeof(s_live_health));
 
     ViewSpec spec = spec_of(2, STATUS_SRC_HEALTH, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
     status_bar_apply_view(&spec, &L);
 
@@ -698,7 +707,7 @@ static void unused_bars_are_never_read(void) {
     const int fc = STATUS_LINE_FORECAST;
     status_bar_set_in_use((uint8_t) (1u << STATUS_SRC_FORECAST));
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
+    MainLayout L = layout_of(GRect(0, 4, BAND_W, 20), GRect(0, 90, BAND_W, 16));
     status_bar_create_all(&parent, &spec, &L);
     expect_int("unused.forecast_read", s_refresh_count[fc], 1);
 #if defined(WW_RAIN_RADAR)
@@ -790,6 +799,42 @@ static void flick_reaches_the_visible_bars(void) {
 }
 #endif
 
+#if defined(PBL_ROUND)
+// round: the circle leaves a bar near the screen's top or bottom a narrow band, which takes the
+// smaller type (GOTHIC_18, LAYOUT_TIER_FULL's) whatever the view's; a bar that only trades one band
+// for the other is seated again in its new one's type.
+static void narrow_bars_take_the_smaller_type(void) {
+    Layer parent = {0};
+    s_refresh_changed = true;
+
+    const int fc = STATUS_LINE_FORECAST;
+    ViewSpec upper = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
+    ViewSpec lower = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_FORECAST, LAYOUT_TIER_COMPACT);
+    MainLayout L = layout_of(GRect(9, 85, 242, 21), GRect(44, 209, 172, 21));
+    status_bar_create_all(&parent, &upper, &L);
+    expect_int("round.wide", s_last_tier[fc], LAYOUT_TIER_COMPACT);
+
+    reset_records();
+    status_bar_apply_view(&lower, &L);
+    expect_int("round.narrow", s_last_tier[fc], LAYOUT_TIER_FULL);
+    expect_int("round.narrow_refreshed", s_refresh_count[fc], 1);
+    expect_int("round.narrow_dirty", s_dirty_count[fc] >= 1, 1);
+
+    status_bar_apply_view(&upper, &L);
+    expect_int("round.wide_again", s_last_tier[fc], LAYOUT_TIER_COMPACT);
+
+    // The last width of the smaller type, and the first of the view's.
+    MainLayout edge = layout_of(GRect(32, 60, LAYOUT_ROW_LARGE_W, 21),
+                                GRect(33, 60, LAYOUT_ROW_LARGE_W - 1, 21));
+    status_bar_apply_view(&upper, &edge);
+    expect_int("round.first_wide", s_last_tier[fc], LAYOUT_TIER_COMPACT);
+    status_bar_apply_view(&lower, &edge);
+    expect_int("round.last_narrow", s_last_tier[fc], LAYOUT_TIER_FULL);
+
+    status_bar_destroy_all();
+}
+#endif
+
 // The compact enum is the whole aplite story: without radar and health there is
 // exactly ONE bar, and every loop in status_bar.c folds to today's single-row code.
 static void bar_count_matches_platform(void) {
@@ -829,6 +874,9 @@ int main(void) {
 #endif
 #if defined(WW_ALERT_FLICK)
     flick_reaches_the_visible_bars();
+#endif
+#if defined(PBL_ROUND)
+    narrow_bars_take_the_smaller_type();
 #endif
     if (s_failures) {
         printf("%d status_bar failure(s)\n", s_failures);

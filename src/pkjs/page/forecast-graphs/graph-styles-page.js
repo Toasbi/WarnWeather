@@ -452,20 +452,31 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
+     * The page's layout of the watch's screens (page/layout/watch-layout.js), which loads after this
+     * file: read when a screen's graph is measured.
+     * @returns {Object}
+     */
+    function watchLayout() {
+        return (typeof require !== 'undefined') ? require('../layout/watch-layout.js') : window.WatchLayout;
+    }
+
+    /**
      * The screens each graph shows on, by their names as the Watchface tab lists them, each with
-     * the Forecast length it draws the graph at there (blockLength) and the screen's own display
-     * (THE DISPLAY), read off the screens once.
+     * the Forecast length it draws the graph at there (blockLength), the screen's own display (THE
+     * DISPLAY) and, on a round watch, the graph's columns there (watch-layout.js graphWidth), read
+     * off the screens once.
      * @param {Object} S Settings as stored.
      * @param {?Object} env Platform env.
-     * @returns {Object<number, Array<{name: string, len: string, display: ?Object}>>} by style
-     *   index; a graph no screen shows has none
+     * @returns {Object<number, Array<{name: string, len: string, display: ?Object, w: number}>>} by
+     *   style index; a graph no screen shows has none
      */
     function screenNames(S, env) {
         var out = {};
         M.screensOf(S, env).forEach(function (list, i) {
             var fc = list[M.idxOf(list, 'fc')], k = drawnBy(S, fc);
             if (k >= 0) {
-                (out[k] = out[k] || []).push({ name: M.nameOf(i), len: blockLength(S, fc), display: GD.ofBlock(fc) });
+                (out[k] = out[k] || []).push({ name: M.nameOf(i), len: blockLength(S, fc), display: GD.ofBlock(fc),
+                    w: env && env.round ? watchLayout().graphWidth(S, env, i) : 0 });
             }
         });
         return out;
@@ -483,10 +494,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * A graph's row line: the screens it shows on (screenNames) after the Forecast length each
      * draws it at (THE LENGTH), named by the hours that screen's display shows (THE DISPLAY: the
-     * long span's hours follow its High and low), the screens at one label together: "66 h ·
-     * Flick 1", "24 h · Default, Flick 2", "24 h · Default; 5 days · Flick 1", "No screen".
+     * long span's hours follow its High and low, and on a round watch the graph's columns there),
+     * the screens at one label together: "66 h · Flick 1", "24 h · Default, Flick 2", "24 h ·
+     * Default; 5 days · Flick 1", "No screen".
      * @param {Object} Sk The graph's settings (the long span's label reads its plot).
-     * @param {Array<{name: string, len: string, display: ?Object}>} where The screens it shows on.
+     * @param {Array<{name: string, len: string, display: ?Object, w: number}>} where The screens it
+     *   shows on (screenNames).
      * @param {?Object} env Platform env (a days graph's length: forecast-span-hours.js spanLabel).
      * @returns {string}
      */
@@ -494,7 +507,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!where.length) { return 'No screen'; }
         var labels = [], names = {};
         where.forEach(function (w) {
-            var label = spanHours.spanLabel(GD.over(GS.atLength(Sk, w.len), w.display), env), at = '#' + label;
+            var label = spanHours.spanLabel(GD.over(GS.atLength(Sk, w.len), w.display), env, w.w), at = '#' + label;
             if (!names[at]) { labels.push(label); names[at] = []; }
             names[at].push(w.name);
         });

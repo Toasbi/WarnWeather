@@ -100,7 +100,7 @@ test('generateUrl: the page a phone opens, byte for byte', () => {
     + String.raw`INJECTED_ENV={color:true,platform:'basalt',health:true,radar:true,themePolarity:true,hr:false,`
     + String.raw`thresholds:true,colorBacklight:false,lineStyles:true,roundedCorners:false,onDemand:true,fineBattery:false,`
     + String.raw`forecastSpan:false,graphStyles:false,extraBars:false,countdowns:false,alertFlick:false,highLow:false,`
-    + String.raw`slotIcons:true,phoneBattery:true};INJECTED_USERDATA={lastFetchSuccess:'X'};`
+    + String.raw`slotIcons:true,round:false,phoneBattery:true};INJECTED_USERDATA={lastFetchSuccess:'X'};`
     + String.raw`INJECTED_RETURN="pebblejs://close#";`;
   assert.equal(url, 'data:text/html;charset=utf-8,' + encodeURIComponent(PAGE.replace('/*__PCONF_INJECT__*/', () => line)));
 });

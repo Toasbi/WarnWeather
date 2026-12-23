@@ -4,8 +4,8 @@
 // for the provider's feed and the layout. The count is the watch's rule
 // (src/c/appendix/forecast_span.h forecast_span_whole). The full parity runs under
 // scripts/test-c.sh, not here: test/c/forecast_span_dump.c prints the watch's count for every
-// n 27..68 on every plot width 145..200 and scripts/check-forecast-span-lockstep.js holds
-// wholeHours to each. Here, every plot width the page computes is held inside that range, and
+// n 27..68 on every plot width 145..200 (145..244 on a round watch) and
+// scripts/check-forecast-span-lockstep.js holds wholeHours to each. Here, every plot width the page computes is held inside that range, and
 // the geometry constants are pinned against the C sources they name.
 
 const test = require('node:test');
@@ -362,4 +362,73 @@ test('axisDrawn: a days graph has no axis strip, so On axis draws On graph, and 
   const hourly = { forecastHours: '24', forecastAxisNumbers: 'axis' };
   assert.equal(spanHours.axisDrawn(hourly, EMERY), hourly);
   assert.equal(spanHours.axisDrawn(days, platform.computeEnv({ platform: 'basalt' })), days, 'off emery, an hourly graph');
+});
+
+// A round watch (the Pebble Round 2): the circle leaves each screen's graph a width of its own, so
+// its counts are asked for with the graph's frame (page/layout/watch-layout.js graphWidth).
+const ROUND = platform.computeEnv({ platform: 'gabbro' });
+const WL = require('../../../src/pkjs/page/layout/watch-layout.js');
+const M = require('../../../src/pkjs/layout/domain/screens.js');
+const presets = require('../../../src/pkjs/page/layout/screen-presets.js');
+
+test('a round watch: ROUND_W is the default screen\'s graph, and the lockstep covers every graph a screen has', () => {
+  const DEFAULTS = { layoutPreset: 'compactCal', swapClockStatus: true, healthMode: 'off', radarMode: 'countdown' };
+  assert.equal(spanHours.ROUND_W, WL.graphWidth(DEFAULTS, ROUND, 0));
+  const widest = cDefine(DUMP, 'W_MAX_ROUND'), seen = {};
+  presets.cards(ROUND).forEach(({ kind, cal }) => {
+    const S = Object.assign({ layoutPreset: 'custom', viewCount: '1', healthMode: 'all', radarMode: 'graph' },
+      M.compileKeys(presets.screenOf(kind, cal, ROUND), 0));
+    const w = WL.graphWidth(S, ROUND, 0);
+    if (!w) { return; }   // no forecast graph
+    seen[w] = true;
+    ['axis', 'graph', 'off'].forEach((numbers) => [true, false].forEach((bold) => {
+      const plot = spanHours.plotWidth({ forecastAxisNumbers: numbers, largeGraphFont: true, statusBoldAll: bold },
+        ROUND, w);
+      assert.ok(plot >= W_MIN && plot <= widest, kind.id + ' ' + cal + ': W ' + plot);
+    }));
+  });
+  assert.ok(Object.keys(seen).length > 1, 'the screens\' graphs differ in width: ' + Object.keys(seen));
+});
+
+test('a round watch\'s plot is the graph\'s own frame, less the label strip On axis', () => {
+  const strip = (over) => 242 - spanHours.plotWidth(Object.assign({ forecastAxisNumbers: 'axis' }, over), ROUND, 242);
+  assert.equal(strip({ largeGraphFont: true }), 22);
+  assert.equal(strip({ largeGraphFont: false }), 18);
+  assert.equal(strip({ largeGraphFont: true, statusBoldAll: true }), 24, 'in bold');
+  ['graph', 'off'].forEach((numbers) =>
+    assert.equal(spanHours.plotWidth({ forecastAxisNumbers: numbers }, ROUND, 216), 216, numbers));
+});
+
+test('a round watch names the hours its wider graphs show, screen by screen', () => {
+  const graph = { forecastAxisNumbers: 'graph', largeGraphFont: true }, axis = Object.assign({}, graph, { forecastAxisNumbers: 'axis' });
+  const names = (S, w) => spanHours.hourOptions(S, ROUND, w).map((o) => o[0]);
+  assert.deepEqual(names(graph), ['12 h', '24 h', '60 h'], 'a full feed at 4 px on the default screen');
+  assert.deepEqual(names(axis), ['12 h', '24 h', '55 h']);
+  assert.deepEqual(names(graph, 200), ['12 h', '24 h', '66 h'], 'as many as the Pebble Time 2 on as narrow a graph');
+  assert.equal(spanHours.spanLabel(Object.assign({ forecastHours: '48' }, graph), ROUND, 216), '54 h');
+  // The hours each length draws, 24 h at 10 px and 12 h at 20.
+  const shown = (S, hours, w) => spanHours.shownHours(Object.assign({}, S, { forecastHours: hours }), ROUND, w);
+  assert.deepEqual(['12', '24', '48'].map((h) => shown(graph, h)), [12, 24, 60]);
+  assert.deepEqual(['12', '24', '48'].map((h) => shown(axis, h)), [12, 22, 55]);
+  // Its days graphs follow the hourly lengths, as on the Pebble Time 2.
+  assert.deepEqual(spanHours.spanOptions(graph, ROUND).map((o) => o[0]).slice(3), ['3 days', '5 days']);
+});
+
+test('dayPitch: the 24 h grid\'s 8 px, or the pitch whose last hour reaches a wider plot\'s edge', () => {
+  assert.equal(spanHours.dayPitch(26, 200), 8, 'emery');
+  assert.equal(spanHours.dayPitch(24, 200), 9, 'emery, two hours short of its plot');
+  assert.equal(spanHours.dayPitch(26, 176), 8);
+  assert.equal(spanHours.dayPitch(26, 242), 10);
+});
+
+test('a graph\'s frame moves nothing on a watch that is not round', () => {
+  [undefined, EMERY, platform.computeEnv({ platform: 'basalt' }), platform.computeEnv({ platform: 'aplite' })].forEach((env) => {
+    ['12', '24', '48'].forEach((forecastHours) => ['axis', 'graph'].forEach((forecastAxisNumbers) => {
+      const S = { forecastHours: forecastHours, forecastAxisNumbers: forecastAxisNumbers, largeGraphFont: true };
+      assert.equal(spanHours.plotWidth(S, env, 242), spanHours.plotWidth(S));
+      assert.equal(spanHours.shownHours(S, env, 242), spanHours.shownHours(S, env));
+      assert.deepEqual(spanHours.spanOptions(S, env, 242), spanHours.spanOptions(S, env));
+      assert.equal(spanHours.spanLabel(S, env, 242), spanHours.spanLabel(S, env));
+    }));
+  });
 });

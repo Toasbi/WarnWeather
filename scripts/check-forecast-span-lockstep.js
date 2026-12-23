@@ -7,17 +7,23 @@
 // checked too, so a shrunken loop cannot pass:
 //   N_MIN   the long class's first feed: forecast-span.js DAY_WIDE_HOURS + 1;
 //   N_MAX   emery's FORECAST_MAX_ENTRIES: hourly-window.js MAX_FORECAST_HOURS;
-//   W_MAX   the whole screen: forecast-span-hours.js SCREEN_W;
+//   W_MAX   the whole screen: forecast-span-hours.js SCREEN_W; with `round` after the file, for
+//           the round watch's dump, its widest graph: the screen less GRAPH.x to each side
+//           (round-screen.js);
 //   W_MIN   below every plot the page computes (test/weather/domain/forecast-span-hours.test.js);
-// and one line per (W, n) of that grid, in order.
+// and one line per (W, n) of that grid, in order. The DAY lines after them hold the 24 h grid's
+// pitch to dayPitch, for each width and the hours the phone sends (24, 26).
 // Run by scripts/test-c.sh; any disagreement fails the build.
 'use strict';
 const fs = require('fs');
+const RS = require('../src/pkjs/layout/domain/round-screen.js');
 const spanHours = require('../src/pkjs/weather/domain/forecast-span-hours.js');
 const forecastSpan = require('../src/pkjs/weather/domain/forecast-span.js');
 const hourlyWindow = require('../src/pkjs/weather/domain/hourly-window.js');
 
-const lines = fs.readFileSync(process.argv[2] || 0, 'utf8').trim().split('\n');
+const round = process.argv[3] === 'round';
+const all = fs.readFileSync(process.argv[2] || 0, 'utf8').trim().split('\n');
+const lines = all.filter((line) => !/^DAY /.test(line)), days = all.filter((line) => /^DAY /.test(line));
 const head = /^W_MIN (\d+) W_MAX (\d+) N_MIN (\d+) N_MAX (\d+)$/.exec(lines.shift());
 if (!head) {
   console.log('forecast span lockstep: the dump has no W_MIN / W_MAX / N_MIN / N_MAX header');
@@ -32,7 +38,8 @@ expect(nMin === forecastSpan.DAY_WIDE_HOURS + 1, 'N_MIN ' + nMin + ', want '
   + (forecastSpan.DAY_WIDE_HOURS + 1));
 expect(nMax === hourlyWindow.MAX_FORECAST_HOURS, 'N_MAX ' + nMax + ', want '
   + hourlyWindow.MAX_FORECAST_HOURS);
-expect(wMax === spanHours.SCREEN_W, 'W_MAX ' + wMax + ', want ' + spanHours.SCREEN_W);
+const widest = round ? RS.D - 2 * RS.GRAPH.x : spanHours.SCREEN_W;
+expect(wMax === widest, 'W_MAX ' + wMax + ', want ' + widest);
 expect(wMin < wMax, 'W_MIN ' + wMin + ' is not below W_MAX');
 const cells = (wMax - wMin + 1) * (nMax - nMin + 1);
 expect(lines.length === cells, lines.length + ' lines, want ' + cells);
@@ -52,9 +59,21 @@ for (let w = wMin; w <= wMax; w++) {
     }
   }
 }
+const wantDays = [];
+for (let w = wMin; w <= wMax; w++) {
+  [hourlyWindow.FORECAST_HOURS, forecastSpan.DAY_WIDE_HOURS].forEach((n) => {
+    wantDays.push('DAY ' + w + ' ' + n + ' ' + spanHours.dayPitch(n, w));
+  });
+}
+expect(days.length === wantDays.length, days.length + ' DAY lines, want ' + wantDays.length);
+wantDays.forEach((want, i) => {
+  if (days[i] === want) { return; }
+  if (bad < 15) { console.log('MISMATCH watch ' + JSON.stringify(days[i]) + ', page ' + JSON.stringify(want)); }
+  bad++;
+});
 if (bad) {
   console.log(bad + ' forecast span cell(s) disagree');
   process.exit(1);
 }
-console.log('forecast span lockstep OK (' + cells + ' cells: W ' + wMin + '..' + wMax + ' x n '
-  + nMin + '..' + nMax + ')');
+console.log('forecast span lockstep OK (' + (round ? 'round, ' : '') + cells + ' cells: W ' + wMin + '..' + wMax
+  + ' x n ' + nMin + '..' + nMax + '; ' + days.length + ' day pitches)');

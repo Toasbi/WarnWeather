@@ -7,6 +7,7 @@
 // The axis settings' keys and values (High and low, its scale, the grid lines): the forecast
 // graph's sheet's rows.
 var forecastAxis = require('../../forecast-graphs/domain/forecast-axis.js');
+var gates = require('../settings/schema-gates.js');
 
 // ── Custom layout: per-view keys (the screens' storage contract) ────────────
 // One hidden item per key per view slot (0 = Default, 1-2 = flicks), in a sheetOnly
@@ -310,7 +311,7 @@ var graphSection = {
             + 'only the air temperature.',
         hintTailFrom: {resolver: 'screenGraphShared'},
         more: true,
-        showWhen: {all: [{env: 'platform', in: ['emery', 'gabbro']}, {key: 'screenGraphHighLow', ne: forecastAxis.OFF},
+        showWhen: {all: [gates.EMERY_WHEN, {key: 'screenGraphHighLow', ne: forecastAxis.OFF},
             {when: 'screenGraphTempLine'}]}
     }, {type: 'subheader', text: ''}, {
         // The graph's own dialog (schema.js graphDialog) over this one, drawing the graph as this

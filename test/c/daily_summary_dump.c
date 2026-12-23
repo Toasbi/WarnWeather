@@ -98,10 +98,11 @@ int main(void) {
             }
         }
     }
-    // Each look over columns of every width the screen gives, with widths of every size.
+    // Each look over columns of every width a screen gives (81 px a day: 3 days on the Pebble Round
+    // 2), with widths of every size.
     for (int look = 0; look < LOOKS; ++look) {
         const DailyLook k = (DailyLook) look;
-        for (int col_w = 20; col_w <= 70; col_w += 5) {
+        for (int col_w = 20; col_w <= 85; col_w += 5) {
             for (int j = 0; j < 2; ++j) {
                 const DailyWidths w = widths();
                 const int col_x = next_w(160);
@@ -123,7 +124,7 @@ int main(void) {
     // a gap, and every seventh with one (the fit drops it first).
     for (int look = 0; look < LOOKS; look += look < 0x200 ? 1 : 7) {
         const DailyLook k = (DailyLook) look;
-        for (int col_w = 24; col_w <= 68; col_w += 4) {
+        for (int col_w = 24; col_w <= 84; col_w += 4) {
             for (int n = 1; n <= DAILY_SUMMARY_DAYS_MAX; ++n) {
                 DailyWidths w[DAILY_SUMMARY_DAYS_MAX];
                 printf("F %d %d %d", look, col_w, n);

@@ -94,7 +94,7 @@ test('{ env: onDemand } hides On demand on aplite only', () => {
   const item = { messageKey: 'x', showWhen: { env: 'onDemand' } };
   const on = (plat) => W.isVisible(item, { env: platform.computeEnv({ platform: plat }) });
   assert.equal(on('aplite'), false);
-  ['basalt', 'diorite', 'emery', 'flint'].forEach((p) => assert.equal(on(p), true, p));
+  ['basalt', 'diorite', 'emery', 'flint', 'gabbro'].forEach((p) => assert.equal(on(p), true, p));
   assert.equal(W.isVisible(item, { env: platform.computeEnv(null) }), true,
     'an unknown watch counts as capable');
 });

@@ -405,7 +405,7 @@ static void health_graph_update_proc(Layer *layer, GContext *ctx) {
     layer_round_span(layer, axis_y + BOTTOM_VIEW_AXIS_H, bounds.size.h - 1, &label_left,
                      &label_right);
     forecast_grid_cut_labels(axis_slots, visible_slots, outer.origin.x, pitch, label_left,
-                             label_right);
+                             label_right, config_large_graph_font());
 #endif
 
     // What the sleep stripe and the gridlines draw. The step marks this plot labels apart and

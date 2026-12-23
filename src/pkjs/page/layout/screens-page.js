@@ -45,6 +45,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var VC = (typeof require !== 'undefined') ? require('../../layout/domain/view-cycle.js') : window.VIEW_CYCLE;
     var M = (typeof require !== 'undefined') ? require('../../layout/domain/screens.js') : window.Screens;
     var PW = (typeof require !== 'undefined') ? require('./preview-watch.js') : window.PreviewWatch;
+    // Where the watch places a screen's bands: a round watch's graph, which its long span's hours fit.
+    var WL = (typeof require !== 'undefined') ? require('./watch-layout.js') : window.WatchLayout;
     var PSB = (typeof require !== 'undefined')
         ? require('../status-bars/preview-status-bars.js') : window.PreviewStatusBars;
     var catalog = (typeof require !== 'undefined')
@@ -1388,9 +1390,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * A Forecast length as its dropdown and its picker name it for the graph a block draws
-     * (forecast-span-hours.js spanLabel: the long span by the hours that graph shows, with the
-     * screen's own High and low: docs/adr/0017): "24 h", "66 h", "5 days".
+     * A Forecast length as its dropdown and its picker name it for the graph a block of the screen
+     * being edited draws (forecast-span-hours.js spanLabel: the long span by the hours that graph
+     * shows, with the screen's own High and low: docs/adr/0017): "24 h", "66 h", "5 days".
      * @param {Object} S Settings.
      * @param {Object} b The forecast block.
      * @param {string} v A length (graph-styles.js LENGTHS).
@@ -1399,7 +1401,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function lengthLabel(S, b, v, env) {
         var Sk = GS.atLength(GSP.styleSettings(S, blockStyle(b, GSP.asStored(S))), v);
-        return spanHours.spanLabel(env && env.graphStyles ? GD.over(Sk, GD.ofBlock(b)) : Sk, env);
+        return spanHours.spanLabel(env && env.graphStyles ? GD.over(Sk, GD.ofBlock(b)) : Sk, env,
+            WL.graphWidth(S, env, ED.i));
     }
 
     /**
@@ -2515,8 +2518,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + (gap ? '<div class="sa-gap">' + esc(gap) + '</div>' : '');
         var h = cals.length ? segRow('Calendar', 'acal', cals, c.cal) : '';
         if (item && env && env.forecastSpan) {
-            h += segRow(LENGTH_CAP, 'aspan', c.look ? PRESETS.spanOptions(c.look, env, N)
-                : spanHours.spanOptions(GS.settingsFor(N, c.k), env), c.span);
+            var graphW = WL.graphWidth(c.W, env, c.n);
+            h += segRow(LENGTH_CAP, 'aspan', c.look ? PRESETS.spanOptions(c.look, env, N, graphW)
+                : spanHours.spanOptions(GS.settingsFor(N, c.k), env, graphW), c.span);
         }
         var sets = PRESETS.changesOf(kind, N).map(function (key) {
             return SETS_FINE[key] ? '<div class="sa-fine">' + esc(SETS_FINE[key]) + '</div>' : '';

@@ -1,9 +1,9 @@
 // Host-compiled test for src/c/appendix/forecast_span.h (header-only, SDK-free) and the pure
 // half of src/c/appendix/forecast_grid.c: the forecast graph's span classes, the grid each
 // draws and the hour axis's marks. forecast_layer.c is SDK-bound; what it reads of the span
-// is pinned here. Built twice by scripts/test-c.sh: -DPBL_PLATFORM_BASALT (every platform but
-// emery: FORECAST_MAX_ENTRIES stays 24 and the axis keeps today's rule) and
-// -DPBL_PLATFORM_EMERY (the span classes).
+// is pinned here. Built three times by scripts/test-c.sh: -DPBL_PLATFORM_BASALT (every platform but
+// emery: FORECAST_MAX_ENTRIES stays 24 and the axis keeps today's rule), -DPBL_PLATFORM_EMERY (the
+// span classes), and with -DPBL_ROUND beside it the Pebble Round 2, whose graphs are wider.
 //
 // The unity pattern: forecast_grid.c is #included, so <stdio.h> must come first (the stub
 // pebble.h has no snprintf), and config_axis_hour is defined here (config.c is SDK-bound).
@@ -50,8 +50,20 @@ static struct tm start_at(int hour) {
 #define SCREEN_L (-2)
 #define SCREEN_R 197
 #define W_MIN 145
+#if defined(PBL_ROUND)
+#define W_MAX 244         // round: the widest graph (layout_round_test.c), its numbers on it
+#define W_MAX_SWEPT 252
+#define HALF_PITCH_MAX 21
+#define FULL_FEED_PITCH(w) ((w) > 202 ? 4 : 3)   // 67 * 3 = 201, a 202 px plot's last column
+#else
 #define W_MAX EMERY_SCREEN_W
 #define W_MAX_SWEPT 204
+#define HALF_PITCH_MAX 16
+#define FULL_FEED_PITCH(w) 3
+#endif
+// The column a feed as long as the phone sends reaches: past the last one of the 200 px screen's
+// plots, the last one itself of the round watch's wider ones.
+#define PAST_EDGE(w) ((w) <= EMERY_SCREEN_W ? (w) : (w) - 1)
 // The tightest hour-label spacing emery ships: two labels 18 px apart (the long span's 6-hour
 // marks at its 3 px floor; a two-digit GOTHIC_18 label's ink is 12 px wide).
 #define LABEL_MIN_PX FORECAST_SPAN_LABEL_MIN_PX
@@ -82,9 +94,10 @@ static void test_classes(void) {
             const ForecastSpan s = forecast_span(n, w);
             const int pitch = forecast_span_pitch(s);
             if (n <= FORECAST_SPAN_HALF_SENT) {
-                // 12 h: n slots (the phone sends 14), pitch W / 12 within [11, 16], 2 px pads.
+                // 12 h: n slots (the phone sends 14), pitch W / 12 within [11, 16] (round: 21), 2 px
+                // pads.
                 int want = w / 12;
-                want = want < 11 ? 11 : (want > 16 ? 16 : want);
+                want = want < 11 ? 11 : (want > HALF_PITCH_MAX ? HALF_PITCH_MAX : want);
                 CHECK(s.slots == n && s.bar_pad == 2 && pitch == want && s.bar_w == want - 5
                       && s.label_every == 2 && s.tick_every == 1 && !s.by_clock,
                       "12 h n=%d w=%d: {%d %d %d %d %d}", n, w, s.slots, s.bar_pad, s.bar_w,
@@ -247,8 +260,9 @@ static void test_invariants(void) {
             if (n == FORECAST_MAX_ENTRIES && w <= W_MAX) {
                 // A full feed draws pitch 3 on every real plot, and its last vertex (slot 67, at
                 // 67 * 3 = 201) lies past the edge of the widest: the line runs off the screen.
-                // (Past the 200 px screen the sweep's wider plots would need 4 px.)
-                CHECK(p == 3 && (n - 1) * p >= w, "a full feed at w=%d: pitch %d", w, p);
+                // (Past the 200 px screen the sweep's wider plots, the round watch's, take 4 px.)
+                CHECK(p == FULL_FEED_PITCH(w) && (n - 1) * p >= PAST_EDGE(w), "a full feed at w=%d: pitch %d",
+                      w, p);
             }
             if (n == FORECAST_SPAN_HALF_SENT) {
                 // 12 whole columns fit, and the 14th hour's vertex (13 * p) reaches the edge.
@@ -256,7 +270,7 @@ static void test_invariants(void) {
             }
             if (n == FORECAST_SPAN_DAY_SENT && w <= W_MAX) {
                 // 24 h, sent 26: the 26th hour's vertex (25 * 8 = 200) reaches the edge.
-                CHECK((n - 1) * p >= w, "24 h sent 26 at w=%d", w);
+                CHECK((n - 1) * p >= PAST_EDGE(w), "24 h sent 26 at w=%d", w);
             }
         }
     }
@@ -397,6 +411,32 @@ static void expect_slots(const ChartAxisSlot *slots, ForecastSpan s, time_t star
               slots[i].label, mark, want);
     }
 }
+
+#if defined(PBL_ROUND)
+// round: the health graph's hour labels the circle cuts go, whole ones and every tick stay.
+static void test_cut_labels(void) {
+    const struct tm t = start_at(14);
+    for (int large = 0; large < 2; ++large) {
+        for (int pitch = 8; pitch <= 10; ++pitch) {
+            for (int left = 0; left < 40; ++left) {
+                ChartAxisSlot full[24], cut[24];
+                const int right = 24 * pitch + 3 - left;
+                forecast_grid_fill_axis_slots(full, 24, 2, pitch, 24 * pitch + 4, &t);
+                memcpy(cut, full, sizeof(cut));
+                forecast_grid_cut_labels(cut, 24, 2, pitch, left, right, large);
+                for (int i = 0; i < 24; ++i) {
+                    const int x = 2 + i * pitch;
+                    const bool whole = full[i].label[0]
+                        && forecast_span_label_fits(x, atoi(full[i].label), large, left, right);
+                    CHECK(strcmp(cut[i].label, whole ? full[i].label : "") == 0, "slot %d: '%s', %d to %d", i,
+                          cut[i].label, left, right);
+                    CHECK(cut[i].tick == full[i].tick, "slot %d keeps its tick", i);
+                }
+            }
+        }
+    }
+}
+#endif
 
 static void test_marks(void) {
     ChartAxisSlot slots[FORECAST_MAX_ENTRIES];
@@ -664,6 +704,9 @@ int main(void) {
     test_visible();
     test_whole();
     test_label_fits();
+#if defined(PBL_ROUND)
+    test_cut_labels();
+#endif
     test_marks();
     test_mapping();
     test_daylight_saving();
@@ -674,7 +717,9 @@ int main(void) {
         printf("forecast_span_test: %d failure(s)\n", s_failures);
         return 1;
     }
-#if defined(PBL_PLATFORM_EMERY)
+#if defined(PBL_ROUND)
+    printf("forecast_span_test (round) OK\n");
+#elif defined(PBL_PLATFORM_EMERY)
     printf("forecast_span_test (emery) OK\n");
 #else
     printf("forecast_span_test OK\n");

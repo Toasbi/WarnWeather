@@ -42,10 +42,9 @@
 #define ROUND_CAL_COL_MAX  28   // emery's column
 // A sized radar or graph: emery's row.
 #define ROUND_GRAPH_ROW_H  20
-// A graph's curve stands clear of its first rows (bottom_view.h BOTTOM_VIEW_PRIMARY_LINE_INSET_Y),
-// and its hour labels of its last ones.
+// A graph's curve stands clear of its first rows (bottom_view.h BOTTOM_VIEW_PRIMARY_LINE_INSET_Y);
+// its hour labels end on its last one.
 #define ROUND_PLOT_LINE_OVER 7
-#define ROUND_PLOT_LABEL_UNDER 2
 #define ROUND_GRAPH_GAP    3    // rows between a graph and the band under it
 #define ROUND_GRAPH_X      8    // a graph's columns to the screen's sides, where the circle allows it
 // The columns each band needs on its outermost inked rows, wherever it stands first or last.
@@ -135,7 +134,6 @@ static RoundBand band_of(const ViewSpec *s, uint8_t b, LayoutMetrics m) {
             r.h = graph_rows(s, b) * ROUND_GRAPH_ROW_H;
             r.gap = ROUND_GRAPH_GAP;
             r.over = ROUND_PLOT_LINE_OVER;
-            r.under = ROUND_PLOT_LABEL_UNDER;
             r.need = ROUND_NEED_PLOT;
             r.need_foot = ROUND_NEED_PLOT_FOOT;
     }

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Host-compiled C tests (no Pebble SDK): geometry goldens for src/c/windows/layout.c.
-# layout.c is compiled twice so both platform variants of the #ifdefs are covered.
+# layout.c is compiled twice so both platform variants of the #ifdefs are covered, and a third time
+# for the round watch (the Pebble Round 2), whose bands layout_round.c places.
 # PBL_HEALTH is defined so the dual-status carve compiles on the host.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -13,6 +14,12 @@ cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK test/c/layout_test.c s
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY test/c/layout_test.c src/c/windows/layout.c -o build/host/layout_test_emery
 build/host/layout_test "${1:-}"
 build/host/layout_test_emery "${1:-}"
+# round: gabbro, built as emery is with PBL_ROUND (wscript). Its layout is an engine of its own
+# (windows/layout_round.c, docs/adr/0019), checked over every screen there can be.
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DPBL_ROUND \
+   test/c/layout_round_test.c src/c/windows/layout.c src/c/windows/layout_round.c \
+   -o build/host/layout_round_test
+build/host/layout_round_test "${1:-}"
 # The big alerts' flick (emery, WW_ALERT_FLICK): its router (layout.h flick_route and flick_act,
 # on the gate view_flick_accept), and its store (appendix/alert_flick.c), built as emery's are.
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DWW_ON_DEMAND \
@@ -39,7 +46,11 @@ build/host/countdown_clock_test
 # (scripts/check-fit-lockstep.js).
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK test/c/fit_lockstep_dump.c src/c/windows/layout.c -o build/host/fit_lockstep_dump
 cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY test/c/fit_lockstep_dump.c src/c/windows/layout.c -o build/host/fit_lockstep_dump_emery
-{ build/host/fit_lockstep_dump; build/host/fit_lockstep_dump_emery; } > build/host/fit_lockstep.txt
+cc $CFLAGS -DWW_QUICK_VIEW -DWW_VIEW_CYCLE -DWW_CLOCK_INK -DPBL_PLATFORM_EMERY -DPBL_ROUND \
+   test/c/fit_lockstep_dump.c src/c/windows/layout.c src/c/windows/layout_round.c \
+   -o build/host/fit_lockstep_dump_round
+{ build/host/fit_lockstep_dump; build/host/fit_lockstep_dump_emery; build/host/fit_lockstep_dump_round; } \
+   > build/host/fit_lockstep.txt
 node scripts/check-fit-lockstep.js build/host/fit_lockstep.txt
 # Aplite lean twin: compiled exactly as the aplite platform build (no PBL_HEALTH,
 # no WW_QUICK_VIEW, no WW_VIEW_CYCLE), goldens equal layout_test.c's forecast cases.
@@ -146,6 +157,10 @@ node scripts/check-alert-lane-lockstep.js build/host/alert_lane.txt
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_span_dump.c -o build/host/forecast_span_dump
 build/host/forecast_span_dump > build/host/forecast_span.txt
 node scripts/check-forecast-span-lockstep.js build/host/forecast_span.txt
+# round: the same over its wider plots.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_ROUND test/c/forecast_span_dump.c -o build/host/forecast_span_dump_round
+build/host/forecast_span_dump_round > build/host/forecast_span_round.txt
+node scripts/check-forecast-span-lockstep.js build/host/forecast_span_round.txt round
 # The grid lines' rules (temp_grid.h, emery only) against the settings page's mirror
 # (src/pkjs/forecast-graphs/domain/temp-grid.js): dump the header's lines and numbers over a grid
 # of plots, bands and units and recompute each (scripts/check-temp-grid-lockstep.js).
@@ -281,6 +296,9 @@ cc $CFLAGS -DPBL_PLATFORM_BASALT test/c/forecast_span_test.c -o build/host/forec
 build/host/forecast_span_test
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_span_test.c -o build/host/forecast_span_test_emery
 build/host/forecast_span_test_emery
+# round: its plots are up to 244 px wide, and the circle cuts the health graph's hour labels.
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_ROUND test/c/forecast_span_test.c -o build/host/forecast_span_test_round
+build/host/forecast_span_test_round
 # Emery's hourly grid pinned (the slot/time mapping, the hour axis and the night bands over a
 # sweep), so the days graph's step (docs/adr/0014) leaves today's graphs pixel-identical.
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/forecast_hourly_pin_test.c -o build/host/forecast_hourly_pin_test
@@ -405,6 +423,10 @@ build/host/status_bar_test
 cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DPBL_PLATFORM_EMERY -DWW_COUNTDOWNS \
    -DWW_ALERT_FLICK test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_emery
 build/host/status_bar_test_emery
+# round: the same, and a bar in a narrow band takes the smaller type (view_spec.h layout_row_tier).
+cc $CFLAGS -DWW_RAIN_RADAR -DWW_VIEW_CYCLE -DWW_ON_DEMAND -DPBL_PLATFORM_EMERY -DPBL_ROUND -DWW_COUNTDOWNS \
+   -DWW_ALERT_FLICK test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_round
+build/host/status_bar_test_round
 cc -std=c11 -Wall -Wextra -Werror -Itest/c/stub -Isrc -DPBL_PLATFORM_APLITE \
    test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_aplite
 build/host/status_bar_test_aplite

@@ -21,8 +21,8 @@
 // on or past the plot's last column, held to 3..8 px, and the hours past the edge are cut. A
 // full feed stays at the 3 px floor and runs past the edge. wholeHours() is that rule for the
 // long class (27..68 hours); scripts/test-c.sh holds it to the watch's count for every n
-// 27..68 on every plot width 145..200 (test/c/forecast_span_dump.c,
-// scripts/check-forecast-span-lockstep.js).
+// 27..68 on every plot width 145..200, and on a round watch 145..244
+// (test/c/forecast_span_dump.c, scripts/check-forecast-span-lockstep.js).
 //
 // THE FEED (feedHours): the hours the provider's adapter delivers for the long span's request.
 // OpenWeatherMap's One Call hourly list holds 48 hours (openweathermap.js); Weather
@@ -43,6 +43,11 @@
 // common case: 176 px with Larger graph fonts, 180 px without; 174 px and 178 px in bold. With
 // the numbers On graph or Off the forecast claims no strip and spans the whole 200 px screen on
 // every view (forecast_layer.c forecast_update_proc).
+// A round watch (the Pebble Round 2, env.round) gives each screen's graph the columns the circle
+// leaves it on its rows, so there the plot is that frame, less the strip On axis: the caller hands
+// the frame's width over for the screen it asks for (page/layout/watch-layout.js graphWidth), and
+// ROUND_W, the default screen's, stands where there is none to ask for. "60 h" with a full feed on
+// the default screen, "55 h" On axis.
 // What only the watch knows moves W a little: a one-digit, negative or three-digit temperature
 // moves the count by an hour or so (docs/adr/0004-forecast-span-is-the-data.md, "The long
 // option names the hours it shows").
@@ -71,6 +76,9 @@
     // EMERY_SCREEN_W / EMERY_W.
     var SCREEN_W = 200;
     var LAYER_W = 198;
+    // The frame a round watch gives the forecast graph on its default screen (THE PLOT;
+    // test/weather/domain/forecast-span-hours.test.js holds it to watch-layout.js).
+    var ROUND_W = 242;
     // bottom_view.h BOTTOM_VIEW_LABEL_STRIP_MIN_W and BOTTOM_VIEW_LABEL_GAP, forecast_layer.c
     // TEMP_LABEL_PAD.
     var STRIP_MIN_W = 15;
@@ -87,10 +95,11 @@
     var PITCH_MIN = 3;
     var PITCH_MAX = 8;
     var PAD_FROM = 6;
-    // forecast_span.h's 24 h class on emery: a fixed 8 px pitch (tick 1, pad 1, bar 5, pad 1:
-    // FORECAST_SPAN_DAY_*), 24 slots for 24 hours and one per hour past them, of the 24 the phone
-    // sends or the 26 with no left axis (forecast-span.js DAY_WIDE_HOURS). Its 12 h class fits
-    // FORECAST_SPAN_HALF_SLOTS whole columns to any plot.
+    // forecast_span.h's 24 h class on emery: an 8 px pitch (tick 1, pad 1, bar 5, pad 1:
+    // FORECAST_SPAN_DAY_*; a round watch's wider plots take a wider one, dayPitch), 24 slots for 24
+    // hours and one per hour past them, of the 24 the phone sends or the 26 with no left axis
+    // (forecast-span.js DAY_WIDE_HOURS). Its 12 h class fits FORECAST_SPAN_HALF_SLOTS whole columns
+    // to any plot.
     var DAY = { pitch: 8, sent: 24, wideSent: 26 };
     var HALF_SLOTS = 12;
     // The 144 px watches' one grid (forecast_grid.h FORECAST_GRID_DEF at DISPLAY_WIDTH_144): pitch
@@ -213,21 +222,36 @@
     }
 
     /**
+     * The 24 h grid's pitch for `n` hourly slots in a plot `w` px wide (forecast_span.h
+     * forecast_span): 8 px, or the smallest whole one that puts the last slot's tick on the plot's
+     * last column, where 8 px stops short of it. scripts/test-c.sh holds it to the watch's.
+     * @param {number} n Hours the watch holds (24..26).
+     * @param {number} w Plot width in px.
+     * @returns {number} px
+     */
+    function dayPitch(n, w) {
+        return Math.max(DAY.pitch, Math.ceil((w - 1) / (n - 1)));
+    }
+
+    /**
      * The hours the forecast graph shows with these settings on this watch: the long span's whole
      * hours for its feed and layout (longHours), 12 at 12 h, and at 24 h what the plot spans at the
-     * grid's fixed pitch: 22 beside emery's left axis, 25 with the high and low on the graph or off,
-     * 18 on the 144 px watches. The setup's preview draws these hours.
+     * grid's pitch: 22 beside emery's left axis, 25 with the high and low on the graph or off, 24
+     * on a round watch's default screen, 18 on the 144 px watches. The setup's preview draws these
+     * hours.
      * @param {?Object} settings Clay settings.
      * @param {?Object} [env] Platform env.
+     * @param {number} [w] The graph's frame on a round watch (frameW).
      * @returns {number} Hours on screen.
      */
-    function shownHours(settings, env) {
+    function shownHours(settings, env, w) {
         var span = option(settings, env);
-        if (span === 48) { return longHours(settings); }
+        if (span === 48) { return longHours(settings, env, w); }
         if (span === 12) { return HALF_SLOTS; }
         if (!(env && env.forecastSpan)) { return gridHours(DAY_HOURS, SMALL.plot, SMALL); }
-        var wide = forecastAxis.numbers(settings) !== forecastAxis.AXIS;
-        return gridHours(wide ? DAY.wideSent : DAY.sent, plotWidth(settings), DAY);
+        var n = forecastAxis.numbers(settings) !== forecastAxis.AXIS ? DAY.wideSent : DAY.sent;
+        var plot = plotWidth(settings, env, w);
+        return gridHours(n, plot, { pitch: dayPitch(n, plot) });
     }
 
     /**
@@ -251,28 +275,45 @@
     }
 
     /**
+     * The width of the frame the forecast graph draws in on a round watch, where it moves with the
+     * screen (THE PLOT): the screen's own, or without one the default screen's.
+     * @param {?Object} env Platform env.
+     * @param {number} [w] The graph's frame on the screen asked for (watch-layout.js graphWidth); 0
+     *   or absent where there is none.
+     * @returns {number} px; 0 on every other watch, whose frame is one width on every screen
+     */
+    function frameW(env, w) {
+        return env && env.round ? w || ROUND_W : 0;
+    }
+
+    /**
      * The forecast plot's width. On axis: the layer less the forecast's own label strip, a
      * two-digit hi/lo label in the graph label font (GOTHIC_24 with Larger graph fonts or while
      * the grid lines print values: forecast-axis.js numbersLarge), bold with Bold values. On
-     * graph or Off: the whole screen.
+     * graph or Off: the whole screen. On a round watch, both of the graph's frame.
      * @param {?Object} settings Clay settings, a graph style's (reads forecastAxisNumbers,
      *   largeGraphFont, gridLines, gridValues and statusBoldAll).
+     * @param {?Object} [env] Platform env.
+     * @param {number} [w] The graph's frame on a round watch (frameW).
      * @returns {number} Plot width in px.
      */
-    function plotWidth(settings) {
-        if (forecastAxis.numbers(settings) !== forecastAxis.AXIS) { return SCREEN_W; }
+    function plotWidth(settings, env, w) {
+        var frame = frameW(env, w);
+        if (forecastAxis.numbers(settings) !== forecastAxis.AXIS) { return frame || SCREEN_W; }
         var face = forecastAxis.numbersBold(settings) ? DIGIT_W_BOLD : DIGIT_W;
         var digit = forecastAxis.numbersLarge(settings) ? face.large : face.small;
-        return LAYER_W - Math.max(STRIP_MIN_W, LABEL_DIGITS * digit + LABEL_PAD) - STRIP_GAP;
+        return (frame || LAYER_W) - Math.max(STRIP_MIN_W, LABEL_DIGITS * digit + LABEL_PAD) - STRIP_GAP;
     }
 
     /**
      * The long span's whole hours for these settings: the provider's feed in this layout.
      * @param {?Object} settings Clay settings.
+     * @param {?Object} [env] Platform env.
+     * @param {number} [w] The graph's frame on a round watch (frameW).
      * @returns {number} Whole hours on screen.
      */
-    function longHours(settings) {
-        return wholeHours(feedHours(settings), plotWidth(settings));
+    function longHours(settings, env, w) {
+        return wholeHours(feedHours(settings), plotWidth(settings, env, w));
     }
 
     /**
@@ -280,15 +321,27 @@
      * on a watch that draws days graphs (env.forecastSpan, emery) 3 days and 5 days after them.
      * @param {?Object} settings Clay settings.
      * @param {?Object} [env] Platform env; without it, the hourly lengths alone.
+     * @param {number} [w] The graph's frame on a round watch (frameW).
      * @returns {Array.<Array.<string>>} [label, value] pairs.
      */
-    function spanOptions(settings, env) {
-        var out = [
+    function spanOptions(settings, env, w) {
+        var out = hourOptions(settings, env, w);
+        return env && env.forecastSpan ? out.concat(DAYS_OPTIONS) : out;
+    }
+
+    /**
+     * The hourly ones of spanOptions, on any watch.
+     * @param {?Object} settings Clay settings.
+     * @param {?Object} [env] Platform env.
+     * @param {number} [w] The graph's frame on a round watch (frameW).
+     * @returns {Array.<Array.<string>>} [label, value] pairs.
+     */
+    function hourOptions(settings, env, w) {
+        return [
             ['12 h', CHOICES[0]],
             ['24 h', CHOICES[1]],
-            [longHours(settings) + ' h', CHOICES[2]]
+            [longHours(settings, env, w) + ' h', CHOICES[2]]
         ];
-        return env && env.forecastSpan ? out.concat(DAYS_OPTIONS) : out;
     }
 
     /**
@@ -297,12 +350,13 @@
      * a watch that draws days graphs "3 days" or "5 days".
      * @param {?Object} settings Clay settings.
      * @param {?Object} [env] Platform env; without it, a days graph reads as the 24 h default.
+     * @param {number} [w] The graph's frame on a round watch (frameW).
      * @returns {string}
      */
-    function spanLabel(settings, env) {
+    function spanLabel(settings, env, w) {
         var days = storedDays(settings, env);
         if (days) { return DAYS_OPTIONS[DAYS_CHOICES.indexOf(String(days * 24))][0]; }
-        var want = String(storedHours(settings)), opts = spanOptions(settings);
+        var want = String(storedHours(settings)), opts = hourOptions(settings, env, w);
         for (var i = 0; i < opts.length; i++) {
             if (opts[i][1] === want) { return opts[i][0]; }
         }
@@ -314,6 +368,7 @@
         GRAPH_READINGS: GRAPH_READINGS,
         SCREEN_W: SCREEN_W,
         LAYER_W: LAYER_W,
+        ROUND_W: ROUND_W,
         STRIP_MIN_W: STRIP_MIN_W,
         STRIP_GAP: STRIP_GAP,
         LABEL_PAD: LABEL_PAD,
@@ -332,10 +387,12 @@
         axisDrawn: axisDrawn,
         option: option,
         wholeHours: wholeHours,
+        dayPitch: dayPitch,
         feedHours: feedHours,
         plotWidth: plotWidth,
         longHours: longHours,
         shownHours: shownHours,
+        hourOptions: hourOptions,
         spanOptions: spanOptions,
         spanLabel: spanLabel
     };

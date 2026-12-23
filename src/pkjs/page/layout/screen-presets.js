@@ -701,10 +701,11 @@
      * @param {string} id A template's id.
      * @param {?Object} env Platform env.
      * @param {?Object} S The user's settings (the weather service).
+     * @param {number} [w] The graph's columns on a round watch (watch-layout.js graphWidth).
      * @returns {Array<Array<string>>} [label, value] pairs
      */
-    function spanOptions(id, env, S) {
-        return template(id, env) ? looks().lookSpanOptions(id, env, S) : [];
+    function spanOptions(id, env, S, w) {
+        return template(id, env) ? looks().lookSpanOptions(id, env, S, w) : [];
     }
 
     var api = {

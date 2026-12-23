@@ -270,6 +270,31 @@
   }
 
   /**
+   * The band a view draws its forecast graph in.
+   * @param {!Object} s view spec
+   * @returns {string} 'G' the body, 'T' the top area, '' for none
+   */
+  function forecastBand(s) {
+    return s.body === VC.BODY_FC ? 'G' : s.top === VC.TOP_GRAPH && s.topKind !== VC.TOP_KIND_HEALTH ? 'T' : '';
+  }
+
+  /**
+   * The columns a screen's forecast graph has on a round watch, where they move with its rows: what
+   * the hours of its long span are counted on (weather/domain/forecast-span-hours.js THE PLOT).
+   * @param {Object} S Settings.
+   * @param {?Object} env Platform env.
+   * @param {number} i The screen's place.
+   * @returns {number} px; 0 on every other watch, and for a screen without a forecast graph
+   */
+  function graphWidth(S, env, i) {
+    var s = env && env.round ? VC.screensCycle(S, env)[i] : null, band = s ? forecastBand(s) : '';
+    // The clock's ink moves the clock alone.
+    return !band ? 0 : roundLayout(s, { centreOff: 0, inkH: 0 }).bands.reduce(function (w, b) {
+      return b.band === band ? b.w : w;
+    }, 0);
+  }
+
+  /**
    * Where each band of a view lands on a round screen: layout_round.c stack_round, for the settings
    * page's pictures of the watch. The bands stand one under the other from the rows the circle and
    * the Watch bar leave (roundStack), the filling graph taking the rest; the clock's digits stand
@@ -330,7 +355,7 @@
     // Daily summary right over the forecast graph it joins shares its columns, the narrower of the
     // two; a days graph's band ends with its last day, in the middle of its columns.
     var over = VC.dailyJoin(s) === VC.DAILY_JOIN_OVER;
-    var forecast = s.body === VC.BODY_FC ? 'G' : s.top === VC.TOP_GRAPH && s.topKind !== VC.TOP_KIND_HEALTH ? 'T' : '';
+    var forecast = forecastBand(s);
     out.forEach(function (g, i) {
       if (g.band !== forecast) { return; }
       var d = over && i > 0 && out[i - 1].h ? out[i - 1] : null, x = d ? Math.max(d.x, g.x) : g.x;
@@ -349,7 +374,7 @@
   }
 
   var api = { PLACE_PX: PLACE_PX, stackLayout: stackLayout, roundLayout: roundLayout, roundStrip: roundStrip,
-    roundSpan: roundSpan, calendarTextTop: calendarTextTop, statusSeatY: statusSeatY,
+    roundSpan: roundSpan, graphWidth: graphWidth, calendarTextTop: calendarTextTop, statusSeatY: statusSeatY,
     statusGlyphBelow: statusGlyphBelow };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   if (typeof window !== 'undefined') { window.WatchLayout = api; }
