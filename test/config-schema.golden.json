@@ -14810,7 +14810,7 @@
               {
                 "type": "subheader",
                 "text": "Lines",
-                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row. To change the screen's High and low, Grid lines, and Day / night shading, tap Edit on that row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
+                "intro": "The forecast graph shows up to 24 hours ahead. On Pebble Time 2 and Pebble Round 2, each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row. To change the screen's High and low, Grid lines, and Day / night shading, tap Edit on that row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it."
               },
               {
                 "type": "sheet",

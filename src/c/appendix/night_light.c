@@ -20,7 +20,8 @@
 
 // wscript lights WW_COLOR_BACKLIGHT for emery alone, and persist.h lights
 // NIGHT_LIGHT_SUPPORTED for the SDK's PBL_RGB_BACKLIGHT capability (emery alone) or
-// the emery platform macro — so on every real build the first implies the second.
+// the emery platform macro off a round watch — so on every real build the first
+// implies the second.
 // If that ever stops being true the persist accessors below are declared away and
 // this file would fail to LINK, one platform at a time, with no hint as to why. Say
 // it here instead, naming both macros.

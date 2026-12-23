@@ -375,8 +375,8 @@ def build(ctx):
         # The countdown alerts (docs/adr/0010-countdown-alerts-show-by-the-watch-clock.md): the
         # entries the phone sends in COUNTDOWN_ENTRIES_UINT8, which the watch shows in the bars'
         # slots and counts down by its own clock, in seconds where Show seconds says so. Defined
-        # by inclusion, like WW_COLOR_BACKLIGHT below: emery only for now. The feature takes about
-        # 3.1 KB of image on diorite and flint, which have 1.1 KB under their ceilings
+        # by inclusion, like WW_COLOR_BACKLIGHT below: emery and gabbro only for now. The feature
+        # takes about 3.1 KB of image on diorite and flint, which have 1.1 KB under their ceilings
         # (scripts/check-64k-size.sh); basalt has less, and aplite is frozen (docs/adr/0001). The
         # phone sends the tuple to no other watch, and appendix/countdown.c's body, the inbox
         # handler, the persist accessors and the bars' and window's hooks ride this macro, so the
@@ -386,18 +386,18 @@ def build(ctx):
             ctx.env.CFLAGS += ['-DWW_COUNTDOWNS=1']
         # The big alerts' flick (docs/adr/0012-big-alerts-answer-a-flick.md): a flick shrinks a
         # big alert, a countdown's or the rain alert's text, to its icon, and two in a row dismiss
-        # it until the next one. emery only, with the countdowns it needs, and WW_VIEW_CYCLE and
-        # WW_ON_DEMAND (appendix/alert_flick.h stops the build without them). appendix/
-        # alert_flick.c's body, the persist accessors and the hooks of the bars, the window and
-        # the inbox ride this macro, so the other images do not grow by a byte.
+        # it until the next one. emery and gabbro only, with the countdowns it needs, and
+        # WW_VIEW_CYCLE and WW_ON_DEMAND (appendix/alert_flick.h stops the build without them).
+        # appendix/alert_flick.c's body, the persist accessors and the hooks of the bars, the
+        # window and the inbox ride this macro, so the other images do not grow by a byte.
         if platform in ('emery', 'gabbro'):
             ctx.env.CFLAGS += ['-DWW_ALERT_FLICK=1']
         # Today's high and low status slot: the triangle the watch draws before the high and the one
         # before the low, at the marks the phone puts in the slot's text. Defined by inclusion, like
-        # WW_COUNTDOWNS above: emery only (the owner: no setting on a watch that can't draw it in
-        # full; src/pkjs/config-ui/lib/platform.js HIGH_LOW_PLATFORMS). The phone offers the slot on
-        # no other watch, and the drawing rides this macro, so the other images do not grow by a
-        # byte.
+        # WW_COUNTDOWNS above: emery and gabbro only (the owner: no setting on a watch that can't
+        # draw it in full; src/pkjs/config-ui/lib/platform.js HIGH_LOW_PLATFORMS). The phone offers the
+        # slot on no other watch, and the drawing rides this macro, so the other images do not grow
+        # by a byte.
         if platform in ('emery', 'gabbro'):
             ctx.env.CFLAGS += ['-DWW_HIGH_LOW=1']
         # The status slots' Icon picks (the Icon row of a slot's dialog): the drawing a slot draws
@@ -454,8 +454,8 @@ def build(ctx):
         # The "Dim backlight" night tint (appendix/night_light.c) drives the RGB
         # backlight LED to the user's colour inside their night window. Unlike the
         # exclusions above, this one is not an aplite budget call at all — it is
-        # hardware: only emery has a colour backlight (the firmware gates the LED on
-        # CONFIG_BACKLIGHT_AW2016, which appears in exactly one board file,
+        # hardware: only emery has a colour backlight, and gabbro a white one (the firmware
+        # gates the LED on CONFIG_BACKLIGHT_AW2016, which appears in exactly one board file,
         # boards/obelix, which is CONFIG_PLATFORM_EMERY), and light_set_color_rgb888()
         # is a documented no-op everywhere else. So this is the one flag defined by
         # INCLUSION rather than by excluding aplite: emery gets WW_COLOR_BACKLIGHT,

@@ -29,7 +29,7 @@ while (($#)); do
       emulator="${1#*=}"
       shift
       ;;
-    aplite|basalt|diorite|emery|flint)
+    aplite|basalt|diorite|emery|flint|gabbro)
       emulator="$1"
       shift
       ;;

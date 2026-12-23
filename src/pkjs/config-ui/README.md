@@ -663,12 +663,13 @@ env = {
   lineStyles:    true,       // false for aplite (no WW_LINE_STYLE — third metric line + per-line marker styles)
   onDemand:      true,       // false for aplite (no WW_ON_DEMAND — the Alerts at the status bars' edges)
   fineBattery:   false,      // true only for emery (battery charge reported in 5 % steps)
-  forecastSpan:  false       // true only for emery (the 12 h / 24 h / long forecast time span)
+  forecastSpan:  false,      // true only for emery, gabbro (the 12 h / 24 h / long forecast time span)
+  round:         false       // true only for gabbro (a round screen; the page's body gets class "round")
 }
 // Fallback when watchInfo is unavailable:
 // { color: true, platform: '', health: true, radar: true,
 //   themePolarity: true, hr: false, thresholds: true, colorBacklight: false,
-//   lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false }
+//   lineStyles: true, onDemand: true, fineBattery: false, forecastSpan: false, round: false }
 ```
 
 The host app may add facts by passing them as `generateUrl`'s `env`. The value is merged over
@@ -681,12 +682,12 @@ Chromium WebView).
 The library owns these Pebble facts in `lib/platform.js`: the known 1-bit platforms (`aplite`,
 `diorite`, `flint`), the platform without health, radar, theme polarity, thresholds and on
 demand (`aplite`), the heart-rate platforms (`emery`, `diorite`), the colour-backlight platform
-(`emery`), the 5 % battery-step platform (`emery`) and the forecast-time-span platform
-(`emery`). Every fallback except `hr`, `colorBacklight`, `fineBattery` and `forecastSpan` is
-conservative (show the controls if the platform is unknown). Those four default to `false`, so
-an unrecognized watch is not offered a slot that stays empty, hardware it probably does not have
-(the RGB backlight LED), a battery warn level its firmware cannot resolve, or a long forecast its
-AppMessage inbox would drop. `colorBacklight` is a fact about the backlight, not the screen:
+(`emery`), the 5 % battery-step platform (`emery`), the forecast-time-span platforms (`emery`,
+`gabbro`) and the round platform (`gabbro`). Every fallback except `hr`, `colorBacklight`,
+`fineBattery`, `forecastSpan` and `round` is conservative (show the controls if the platform is
+unknown). Those five default to `false`, so an unrecognized watch is not offered a slot that stays
+empty, hardware it probably does not have (the RGB backlight LED), a battery warn level its firmware
+cannot resolve, a long forecast its AppMessage inbox would drop, or a round watch's layout. `colorBacklight` is a fact about the backlight, not the screen:
 basalt is `color: true` but `colorBacklight: false`, because only emery's board has the LED
 driver that `light_set_color_rgb888()` needs. Each of these values gates a shipped feature.
 

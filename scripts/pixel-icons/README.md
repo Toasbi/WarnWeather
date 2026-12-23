@@ -18,7 +18,7 @@ creator (WarnWeatherTools) draws and tunes them, and exports them here.
 
 1. **Edit the drawing** in `resources/pixel-icons.json`, best in the icon creator. A drawing is
    keyed by its watch family and box: `basalt-11` is the 144 px watches' 11-row box, `emery-17`
-   the Pebble Time 2's 17-row one (Which boxes, below). Its `pixels` are the box's rows, `#` for a
+   the Pebble Time 2's and the Pebble Round 2's 17-row one (Which boxes, below). Its `pixels` are the box's rows, `#` for a
    lit pixel and `.` for a blank one: how tall the ink is, is the icon's size; the blank rows above
    and below it are its seat. The box has an odd number of rows, so it has a middle row the watch
    puts on the text's cap centre; it may be taller than the bar's box, to sit the ink higher or
@@ -116,7 +116,7 @@ own reads too faintly on a thin outline; it would need filled drops.
 ## Which boxes an icon gets
 
 The watch picks a bar's icon height from its text (`status_row.c` `icon_target_h`: 6/9 of the
-font's content height in a bar, 5/9 in the top bar). A height `h` paints `h + 1` rows when `h` is
+font's content height in a bar, 5/9 in a rectangular watch's top bar). A height `h` paints `h + 1` rows when `h` is
 even and `h + 2` when odd (ADR-0002 §3), so a box is always odd, and every icon in a bar gets the
 same box:
 
@@ -125,9 +125,10 @@ same box:
 | Pebble Time, Pebble 2 | bars with 14 px text | Gothic 14 | 9 | 11 | `basalt-11` |
 | Pebble Time, Pebble 2 | top bar | Gothic 18 | 10 | 11 | `basalt-11` |
 | Pebble Time, Pebble 2 | bars with 18 px text | Gothic 18 | 12 | 13 | `basalt-13` |
-| Pebble Time 2 | bars with 18 px text | Gothic 18 | 12 | 13 | `emery-13` |
+| Pebble Time 2, Pebble Round 2 | bars with 18 px text | Gothic 18 | 12 | 13 | `emery-13` |
+| Pebble Round 2 | top bar | Gothic 18 | 12 | 13 | `emery-13` |
 | Pebble Time 2 | top bar | Gothic 24 | 13 | 15 | `emery-15` |
-| Pebble Time 2 | bars with 24 px text | Gothic 24 | 16 | 17 | `emery-17` |
+| Pebble Time 2, Pebble Round 2 | bars with 24 px text | Gothic 24 | 16 | 17 | `emery-17` |
 
 The two 11-row bars of the 144 px watches share one drawing. `test/c/status_icon_drawings_test.c
 --sizes` prints the box every bar asks each icon for. Wind speed (`WIND`) and the Windy weather

@@ -1369,8 +1369,8 @@ var STATUS_INTRO = 'Each status bar has a left, middle, and right slot. Tap a ba
 // "up to 66": a full feed on the whole screen (High and low On graph or Off). The Forecast length
 // is each screen's own (docs/adr/0016), set in the screen editor (screens-page.js), on emery only
 // (env.forecastSpan: the 640 / 536 B inboxes of every other watch cannot take the long span).
-var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 each screen sets its own '
-    + 'forecast length: 12, 24, or up to ' + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W))
+var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble Time 2 and Pebble Round 2, each '
+    + 'screen sets its own forecast length: 12, 24, or up to ' + String(spanHours.wholeHours(spanHours.FULL_HOURS, spanHours.SCREEN_W))
     + ' hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast '
     + 'graph\'s row. To change the screen\'s High and low, Grid lines, and Day / night shading, tap Edit on that '
     + 'row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it.';

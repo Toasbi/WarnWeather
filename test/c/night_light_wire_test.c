@@ -8,12 +8,13 @@
 // host-compiled (it needs the whole AppMessage + layer surface), which is exactly
 // why the rule lives in a header instead of inside the handler.
 //
-// Built THREE times by scripts/test-c.sh: plain, with -DPBL_RGB_BACKLIGHT (the SDK's
-// colour-backlight capability) and with -DPBL_PLATFORM_EMERY (the board that carries
-// it today). The runtime assertions are identical on purpose — the WIRE is
-// platform-independent, only the persist accessors behind it are gated — while the
-// two gated builds prove persist.h's guarded declarations still parse, and the static
-// check below pins the gate itself in all three.
+// Built FOUR times by scripts/test-c.sh: plain, with -DPBL_RGB_BACKLIGHT (the SDK's
+// colour-backlight capability), with -DPBL_PLATFORM_EMERY (the board that carries
+// it today) and with that and -DPBL_ROUND (the Pebble Round 2, in the emery class
+// but with a white backlight). The runtime assertions are identical on purpose — the
+// WIRE is platform-independent, only the persist accessors behind it are gated — while
+// the two gated builds prove persist.h's guarded declarations still parse, and the
+// static check below pins the gate itself in all four.
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,8 +24,9 @@
 // persist.h spells the gate once, as NIGHT_LIGHT_SUPPORTED, so the unpacker, the
 // persist accessors and the apply cannot drift apart. Pin both of its terms: either
 // one alone must light it up (an SDK too old for the capability macro must still
-// build the feature on the board that has the hardware), and neither must not.
-#if defined(PBL_RGB_BACKLIGHT) || defined(PBL_PLATFORM_EMERY)
+// build the feature on the board that has the hardware), and neither must not. The
+// platform macro alone does not count on a round watch.
+#if defined(PBL_RGB_BACKLIGHT) || (defined(PBL_PLATFORM_EMERY) && !defined(PBL_ROUND))
 #  if !defined(NIGHT_LIGHT_SUPPORTED)
 #    error "NIGHT_LIGHT_SUPPORTED must follow PBL_RGB_BACKLIGHT / PBL_PLATFORM_EMERY"
 #  endif

@@ -1658,7 +1658,7 @@ test('forecastHours: no row of its own (docs/adr/0016); the length each graph st
   // The graph dialog's intro sends the reader to the screen's row, never to a row of the dialog.
   const lines = schema.tabs.find((t) => t.id === 'graphs').sections.find((sec) => sec.sheetId === 'graph')
     .items.find((i) => i.type === 'subheader' && i.text === 'Lines');
-  assert.match(lines.intro, /On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days\. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row\./);
+  assert.match(lines.intro, /On Pebble Time 2 and Pebble Round 2, each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days\. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row\./);
   assert.doesNotMatch(lines.intro, /under Forecast length/);
   // And the screen's display to the Edit on that row (docs/adr/0017).
   assert.match(lines.intro, /graph's row\. To change the screen's High and low, Grid lines, and Day \/ night shading, tap Edit on that row\. /);

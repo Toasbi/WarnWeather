@@ -435,18 +435,21 @@ build/host/status_bar_test_aplite
 # date_format_test pattern): the acceptance rule for the inbound
 # CLAY_NIGHT_LIGHT_UINT8 "Dim backlight" tuple, which is the one decision in
 # app_message.c's unpack path that is not an SDK call (app_message.c itself needs
-# the whole AppMessage + layer surface, so it cannot be host-compiled). Built THREE
+# the whole AppMessage + layer surface, so it cannot be host-compiled). Built FOUR
 # times: the wire itself is platform-independent, but persist.h's night-light
 # accessors sit behind NIGHT_LIGHT_SUPPORTED, and both of that gate's terms
 # (PBL_RGB_BACKLIGHT, the SDK capability, and PBL_PLATFORM_EMERY, the board that has
-# it today) have to declare them — the test's own #error pins that, and each gated
-# build proves the declarations parse.
+# it today) have to declare them, while the round build, in the emery class with a white
+# backlight, must not — the test's own #error pins that, and each gated build proves
+# the declarations parse.
 cc $CFLAGS test/c/night_light_wire_test.c -o build/host/night_light_wire_test
 build/host/night_light_wire_test
 cc $CFLAGS -DPBL_RGB_BACKLIGHT test/c/night_light_wire_test.c -o build/host/night_light_wire_test_rgb
 build/host/night_light_wire_test_rgb
 cc $CFLAGS -DPBL_PLATFORM_EMERY test/c/night_light_wire_test.c -o build/host/night_light_wire_test_emery
 build/host/night_light_wire_test_emery
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_ROUND test/c/night_light_wire_test.c -o build/host/night_light_wire_test_round
+build/host/night_light_wire_test_round
 
 # The other end of the same feature: the window predicate that decides, from the
 # clock, whether the "Dim backlight" tint should be burning right now, plus its

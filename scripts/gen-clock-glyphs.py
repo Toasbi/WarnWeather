@@ -37,6 +37,8 @@ digits keep their size and the layout's measured ink (clock_ink.h) still holds:
   bitham  Montserrat-Medium.ttf  basalt 44 (Bitham 42's 31-row digit height; Bitham
                                  itself ships only inside the firmware, as a 1-bit
                                  font), emery 62 (the retired FONT_MONTSERRAT_MEDIUM_62's)
+The Pebble Round 2 (gabbro) has emery's sizes, so its images are copies of emery's (COPIES); the
+headers' emery numbers are its numbers, as it is built with PBL_PLATFORM_EMERY too (wscript).
 
 Requires freetype-py and Pillow:  pip install freetype-py pillow
 Run:      python3 scripts/gen-clock-glyphs.py
@@ -64,6 +66,8 @@ FACES = [
 ]
 PLATFORMS = ['basalt', 'emery']
 PLATFORM_MACRO = {'basalt': 'PBL_PLATFORM_BASALT', 'emery': 'PBL_PLATFORM_EMERY'}
+# The colour platforms that draw another one's glyphs: {platform: whose}.
+COPIES = {'gabbro': 'emery'}
 
 # Grid fitting. LIGHT hinting snapped only vertically, so every vertical stem kept fractional left
 # and right edges: a grey rail down each side. Instead, FreeType's auto-hinter fits the outline for
@@ -664,9 +668,11 @@ def main():
         for platform in PLATFORMS:
             glyphs, ink_top, ink_h = render_face(ttf, sizes[platform])
             for n, g in enumerate(glyphs):
-                path = os.path.join(ROOT, 'resources', 'img',
-                                    'clock-%s-%d~%s.png' % (stem, n, platform))
-                build_glyph(g, ink_top, ink_h).save(path, optimize=True)
+                img = build_glyph(g, ink_top, ink_h)
+                for tag in [platform] + [c for c in sorted(COPIES) if COPIES[c] == platform]:
+                    path = os.path.join(ROOT, 'resources', 'img',
+                                        'clock-%s-%d~%s.png' % (stem, n, tag))
+                    img.save(path, optimize=True)
             results[(platform, name)] = {'glyphs': glyphs, 'ink_top': ink_top,
                                          'ink_h': ink_h, 'size': sizes[platform]}
             adv = dict((g['char'], g['adv']) for g in glyphs)

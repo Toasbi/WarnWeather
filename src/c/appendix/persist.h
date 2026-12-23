@@ -317,8 +317,9 @@ void persist_get_night_colors(uint8_t out[NIGHT_COLOR_BYTES]);
 // appears only in boards/obelix/defconfig (CONFIG_PLATFORM_EMERY). The platform
 // macro is a belt-and-braces second term: on an SDK too old to declare the
 // capability the feature must still compile IN on the board the hardware provably
-// is, rather than silently dropping out of the one image that wants it.
-#if defined(PBL_RGB_BACKLIGHT) || defined(PBL_PLATFORM_EMERY)
+// is, rather than silently dropping out of the one image that wants it. round: the
+// Pebble Round 2 is built with that macro too (wscript) and has a white backlight.
+#if defined(PBL_RGB_BACKLIGHT) || (defined(PBL_PLATFORM_EMERY) && !defined(PBL_ROUND))
 #define NIGHT_LIGHT_SUPPORTED 1
 #endif
 

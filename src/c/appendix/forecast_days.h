@@ -9,7 +9,8 @@
 // width W: pitch = floor(W / (days * 8)). A days graph has no axis strip (High and low On axis
 // reads as On graph), so W is the screen's width: 5 days 5 px a step, 40 px a day, 200 px; 3 days
 // 8 px, 64 px a day, 192 px, and the graph runs on into the 4th day's first step to the right
-// edge. The days start at the plot's left edge.
+// edge. The days start at the plot's left edge. round: W is the most columns the circle leaves the
+// graph that are whole days, so it ends with its last day (windows/layout_round.c).
 //
 // THE BARS. Every rain bar and every gap alike, each gap the 24 h graph's: a 1 px tick column
 // with a 1 px pad each side (chart.h ChartDef: tick_w 1, bar_pad 1), so every tick and every
