@@ -272,9 +272,12 @@ never weather-derived, so under `AGENTS.md`'s message-boundary rule they must no
 weather send. One array tuple is also the cheap shape: four scalar tuples would cost 44 B.
 
 ```
-[0] main line   [1] area fill   [2] second line   [3] line flags (bit 0 = fill on)
+[0] main line   [1] area fill   [2] second line   [3] line flags (below)
 [4] night hatch [5] day line    [6] area base     [7] area hatch
 ```
+
+The flags of `[3]`: bit 0, the area fill is on; bit 1, the graph's high and low print bold; bit 2,
+the temperature line keeps one colour (§10).
 
 Bytes `[4..7]` are byte-for-byte the watch's `NIGHT_COLORS` persist blob (`persist.h`,
 `NIGHT_COLOR_BYTES = 4`); `app_message.c` stores the tail straight through with no repacking.
@@ -402,3 +405,33 @@ contradicts the watch.
 resolver returns while storing under its own key. Writes are untouched, so picking the shown
 colour pins it, which is the right meaning for that gesture. The row badge dot uses the same
 helper.
+
+## 10. The temperature line in two colours
+
+The temperature line is no metric of this model. It has no key, no row in Graph colors and no
+byte on the wire: `forecast_layer.c` draws it in red, and in the one ink of a Black & White theme.
+Since December 2026 it is blue below 0 °C (32 °F) and red from there up (GitHub issue #167), with
+one switch under Graph colors, Blue below freezing (`tempFreezeBlue`), on unless the user
+switches it off. Black and white watches have neither.
+
+- **Fixed colours.** Blue is Vivid cerulean on the dark theme and Blue moon on the light one, where
+  Vivid cerulean is too pale at 3 px on white. A days graph's hours before now draw Liberty beside
+  their Rose vale. No pickers: the two colours say one thing, and a picked pair would say it less
+  clearly. Freezing itself, 0 °C, is red.
+- **The watch finds the row.** The curve's lowest and highest byte stand for `TEMP_MIN` and
+  `TEMP_MAX`, so the row of 32 °F follows from the curve's own fit (`temp_axis_pad.h`
+  `temp_axis_cold_rows`), and it is the row the 0° grid line takes. The weather message carries
+  nothing for it. Where the two name the scale's ends (High/low includes feels-like & dew point),
+  bytes 0 and 250 stand for them, on every graph shown: the graph's record says so (its byte `[2]`),
+  and rides for that alone where its own High and low is Off (`forecast-axis.js` `scaleUnsaid`).
+- **The line changes colour on that row**, inside a segment too (`chart.c` `chart_line_piece`).
+  Colouring whole hours was rejected: the change would stand up to an hour from the crossing.
+- **The flag names the off side.** Bit 2 of the flag byte (§7) is set only while the switch is off,
+  and only for a colour watch. The default then sends the bytes sent before the switch existed, so
+  every installed watch draws the two colours after the update with no new message. A bit for "on"
+  would have needed a resend, or left them in one colour until the next Save.
+- **Each graph's own on emery.** The key is a governed one (`graph-styles.js` `GOVERNED`) and a
+  graph's record keeps the bit, unlike Bold values', which is one setting for every graph. Setup's
+  looks leave it as it is, like the graph colours; a new graph from a template starts with it on.
+- **Only the line.** The high and low, the feels-like and dew point lines and Daily summary keep
+  their colours.

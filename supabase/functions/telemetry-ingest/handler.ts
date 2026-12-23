@@ -360,6 +360,12 @@ const settingsSchema = z
     btIcons: z.string().optional(),
     secondaryLine: z.string().optional(),
     secondaryLineFill: z.boolean().optional(),
+    // Blue below freezing (src/pkjs/forecast-graphs/domain/line-style.js tempFreezeBlue): the
+    // first graph's temperature line in blue below 0 °C and red from there up (true, the default),
+    // or in one color. Absent on a black and white watch, which has no such switch.
+    // DEPLOY-ORDERING: ship this function before the app release that sends it, or the strip step
+    // drops it silently.
+    tempFreezeBlue: z.boolean().optional(),
     windScale: z.string().optional(),
     // The wind, gust and UV lines' Show, 'all' or 'alert' (1.24.0, src/pkjs/alerts/domain/line-alert.js
     // showOf). DEPLOY-ORDERING: ship this function before the app release that sends

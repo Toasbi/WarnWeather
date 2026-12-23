@@ -45,6 +45,10 @@ typedef struct {
     int32_t step_s;              // emery: a slot's seconds: an hour, or a days graph's 3 hours
     uint8_t days;                // emery: a days graph's days (forecast_days.h), 0: hourly
 #endif
+#if defined(PBL_COLOR)
+    uint8_t cold_h;              // the rows over the zero row under which the temperature draws
+                                 // blue (temp_axis_pad.h temp_axis_cold_rows), 0: none
+#endif
     time_t forecast_start;
     Series series[SERIES_COUNT];
 } ForecastDataset;
@@ -59,13 +63,13 @@ typedef struct {
 #define FORECAST_STEP_S(ds) BOTTOM_VIEW_STEP_SECONDS
 #endif
 
-// forecast_update_proc: the dataset, the chart layer it builds and draws in turn (the
-// plot's, then each stripe band's), the lines' vertices and the area fill's contour (one
+// forecast_update_proc: the chart layer it builds and draws in turn (the plot's, then each
+// stripe band's), the dataset, the lines' vertices and the area fill's contour (one
 // buffer: chart.h ChartLineLayer.points), the hour axis, the night bands and the rain
 // bars' palette rescaled to the wire range.
 typedef struct {
+    ChartLayer      layer;   // first: its fields are stored one by one, in the short encodings
     ForecastDataset ds;
-    ChartLayer      layer;
     GPoint          area_pts[FORECAST_MAX_ENTRIES + 2];
     ChartAxisSlot   axis_slots[FORECAST_MAX_ENTRIES];
     ChartBand       night_bands[FORECAST_NIGHTS_MAX];   // forecast_night.h NightSegments' cap

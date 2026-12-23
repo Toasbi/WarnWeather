@@ -36,7 +36,7 @@
 // the graphs' item, graphStyles, as the object its JSON text is (saved-presets.js cleanValues), each
 // graph with only its values off their default on the preset's watch, as of every other setting
 // (forecast-graphs/domain/graph-style-forms.js leanItem). A preset of five graphs then holds a few
-// dozen of their values, not every one of 340, and the list packs a hundred such presets in its room. Apply and
+// dozen of their values, not every one, and the list packs a hundred such presets in its room. Apply and
 // Import take them back as the settings hold them (givenValues): each graph's values it leaves
 // out at the watch's default, the item as its JSON text, as the page stores it. A list stored
 // before, each graph whole, the page holds so as it opens (holdList).

@@ -438,6 +438,29 @@ __attribute__((noinline)) static int16_t chart_curve_y_for_x(const GPoint *pts, 
 }
 #endif
 
+#if defined(PBL_COLOR)
+// One piece of a line, a to b, in the line's color, or in `cold` where it runs under the row
+// cold_h rows over the plot's bottom (chart.h ChartLineLayer; no piece does at 0). A piece that
+// crosses that row draws as its two halves, which meet on it. Out of line: inside chart_layer it
+// costs basalt's image about 50 bytes more.
+static __attribute__((noinline)) void chart_line_piece(const ChartRender *r,
+                                                       const ChartLineLayer *l,
+                                                       GPoint a, GPoint b) {
+    const int row = r->geo.content.origin.y + r->geo.content.size.h - l->cold_h;
+    const int a_under = a.y - row, b_under = b.y - row;
+    if (a_under * b_under < 0) {
+        const GPoint m = GPoint(a.x + (b.x - a.x) * a_under / (a_under - b_under), row);
+        chart_line_piece(r, l, a, m);
+        chart_line_piece(r, l, m, b);
+        return;
+    }
+    graphics_context_set_stroke_color(r->ctx, a_under + b_under > 0 ? l->cold : l->color);
+    graphics_draw_line(r->ctx, a, b);
+}
+#else
+#define chart_line_piece(r, l, a, b) graphics_draw_line((r)->ctx, (a), (b))
+#endif
+
 static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
     const int count = chart_clamp_count(r, l->count);
     if (count < 2) return;
@@ -463,7 +486,9 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
                         chart_line_row(l, vals[i], range, inner_h, zero, CHART_DIR(r)));
     }
 
-    graphics_context_set_stroke_color(r->ctx, l->color);
+#if !defined(PBL_COLOR)
+    graphics_context_set_stroke_color(r->ctx, l->color);   // else each piece's (chart_line_piece)
+#endif
     graphics_context_set_stroke_width(r->ctx, l->width);
 #if defined(WW_LINE_CURVE)
     // The rows of the samples past the layer's ends that give a curve's first and last vertices
@@ -499,16 +524,7 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
         if (run == 0) { break; }
         i = start + run;
         if (run >= 2) {
-#ifdef PBL_PLATFORM_APLITE
-            // aplite: stroke the open polyline segment-by-segment instead of via a
-            // GPath. gpath_draw_outline_open allocates a transient transformed-points
-            // buffer that OOMs on aplite's ~2.7 KB boot heap (gpath.c "Unable to
-            // allocate memory for GPath call"); graphics_draw_line is allocation-free
-            // and identical at the 1 px B/W stroke this chart uses.
-            for (int k = start; k + 1 < start + run; ++k) {
-                graphics_draw_line(r->ctx, pts[k], pts[k + 1]);
-            }
-#elif defined(WW_LINE_CURVE)
+#if defined(WW_LINE_CURVE)
             // Column by column along the curve (chart_curve_y_for_x) through the run's own
             // vertices, every point a whole pixel: the stroke passes through the very rows the
             // area under it fills, from the run's first column (on its first vertex's corner,
@@ -527,12 +543,17 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
             while (a.x < last) {
                 const int16_t x = a.x + 1;
                 const GPoint b = GPoint(x, chart_curve_y_for_x(own, run, 0, b_row, e_row, x));
-                graphics_draw_line(r->ctx, a, b);
+                chart_line_piece(r, l, a, b);
                 a = b;
             }
 #else
-            GPath path = { .num_points = (uint32_t)run, .points = &pts[start] };
-            gpath_draw_outline_open(r->ctx, &path);
+            // Straight from vertex to vertex, a segment a call, as gpath_draw_outline_open
+            // strokes an open path: on aplite its transient transformed-points buffer OOMs
+            // the ~2.7 KB boot heap (gpath.c "Unable to allocate memory for GPath call"),
+            // and on basalt a segment can change color inside (chart_line_piece).
+            for (int k = start; k + 1 < start + run; ++k) {
+                chart_line_piece(r, l, pts[k], pts[k + 1]);
+            }
 #endif
         } else if (run == 1) {
             // A lone reading between two gaps can't form a line; mark it with a

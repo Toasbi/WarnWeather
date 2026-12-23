@@ -288,6 +288,16 @@ bool persist_set_forecast_numbers_bold(bool bold);
 #define NIGHT_COLOR_BYTES 4
 bool persist_set_night_colors(const uint8_t colors[NIGHT_COLOR_BYTES]);
 void persist_get_night_colors(uint8_t out[NIGHT_COLOR_BYTES]);
+
+// Blue below freezing (GitHub issue #167), switched off: bit 2 of CLAY_LINE_STYLE_UINT8's flag
+// byte [3] (forecast-graphs/domain/graph-wire.js FLAG_TEMP_ONE_COLOR). The forecast's
+// temperature line then draws in one color, else blue below 0 °C (32 °F) and red from there up
+// (forecast_layer.c). The bit names the off side, so the bytes a phone sent and a watch stored
+// before the switch existed draw the two colors. Stored as TEMP_ONE_COLOR, absent while the
+// switch is on; get reads false then. Color watches only.
+#define LINE_STYLE_FLAG_TEMP_ONE_COLOR 0x04
+bool persist_get_temp_one_color(void);
+bool persist_set_temp_one_color(bool one_color);
 #endif
 
 // The night-light tint is hardware, not style: only a watch with an RGB backlight

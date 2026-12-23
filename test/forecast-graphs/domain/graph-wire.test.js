@@ -736,6 +736,65 @@ test('the float bit: never on an amount line, a stripe, a line not drawn, or on 
   [9, 10, 11, 13].forEach((i) => assert.equal(ap[i] & 0x40, 0, 'aplite byte ' + i));
 });
 
+// --- Blue below freezing: bit 2 of the flag byte (FLAG_TEMP_ONE_COLOR) ------------------
+// The temperature line is blue below freezing and red from there up while the graph's switch is
+// on (line-style.js tempFreezeBlue). The bit names the off side, so with the switch on, the
+// default, the fourteen bytes are the ones sent before it (PRE_DRAW_FROM pins them per platform)
+// and a watch that updates draws the two colours without a new message.
+
+// Read out of the header the watch decodes the byte with, as Bold values' bit is above.
+test('the line flag byte\'s one-colour bit is the one the watch reads', () => {
+  assert.equal(graphWire.FLAG_TEMP_ONE_COLOR, 0x04);
+  assert.equal(graphWire.FLAG_TEMP_ONE_COLOR, cDefine(readC('src/c/appendix/persist.h'), 'LINE_STYLE_FLAG_TEMP_ONE_COLOR'));
+  assert.equal(graphWire.FLAG_TEMP_ONE_COLOR & (graphWire.FLAG_SECONDARY_FILL | graphWire.FLAG_BOLD_NUMBERS), 0,
+    'its own bit');
+});
+
+test('Blue below freezing on, absent or junk: the fourteen bytes sent before it', () => {
+  Object.keys(PRE_DRAW_FROM).forEach((name) => {
+    const { settings, bytes } = PRE_DRAW_FROM[name];
+    DRAW_FROM_PLATFORMS.forEach((platform) => [true, undefined, null, 'false', 0].forEach((v) =>
+      assert.deepEqual(graphWire.buildLineStyleBytes(Object.assign({ tempFreezeBlue: v }, settings), { platform }),
+        bytes[platform], [name, platform, String(v)].join(' '))));
+  });
+});
+
+test('Blue below freezing off sets bit 2 of the flag byte alone, on a colour watch alone', () => {
+  Object.keys(PRE_DRAW_FROM).forEach((name) => {
+    const { settings, bytes } = PRE_DRAW_FROM[name];
+    const off = Object.assign({ tempFreezeBlue: false }, settings);
+    ['basalt', 'emery'].forEach((platform) => {
+      const want = bytes[platform].slice();
+      want[3] = want[3] + 4;
+      assert.deepEqual(graphWire.buildLineStyleBytes(off, { platform }), want, name + ' ' + platform);
+    });
+    // A black and white watch draws one ink and has no switch: a value stored for another watch
+    // sends the bytes it always got.
+    ['aplite', 'diorite', 'flint'].forEach((platform) =>
+      assert.deepEqual(graphWire.buildLineStyleBytes(off, { platform }), bytes[platform], name + ' ' + platform));
+  });
+});
+
+test('Blue below freezing off stands beside the fill and Bold values', () => {
+  /**
+   * @param {boolean} fill The Main metric's area fill.
+   * @param {boolean} bold Bold values.
+   * @param {boolean} freeze Blue below freezing.
+   * @param {string} platform The watch.
+   * @returns {number} The flag byte.
+   */
+  const flags = (fill, bold, freeze, platform) => graphWire.buildLineStyleBytes({ secondaryLine: 'wind', thirdLine: 'gust',
+    theme: 'dark', secondaryLineFill: fill, statusBoldAll: bold, tempFreezeBlue: freeze }, { platform })[graphWire.FLAGS_AT];
+  ['basalt', 'emery'].forEach((p) => {
+    assert.deepEqual([flags(false, false, true, p), flags(true, false, true, p), flags(false, true, true, p),
+      flags(true, true, true, p)], [0, 1, 2, 3], p + ': on');
+    assert.deepEqual([flags(false, false, false, p), flags(true, false, false, p), flags(false, true, false, p),
+      flags(true, true, false, p)], [4, 5, 6, 7], p + ': off');
+  });
+  assert.equal(flags(true, true, false, 'diorite'), 3, 'black and white: the other two alone');
+  assert.equal(flags(true, true, false, 'aplite'), 1, 'aplite: the fill alone');
+});
+
 // --- One packer: the Clay send and the fixture send ------------------------------------
 // Both ship the three graph tuples, so both take them from buildGraphTuples: two call
 // sites that each built a palette and a style tuple once drifted apart in their comments,
@@ -747,7 +806,8 @@ const GRAPH_SETTINGS = [
   { secondaryLine: 'precip_prob', thirdLine: 'uv', secondaryLineFill: true, theme: 'dark', rainBarColor: 'multicolor' },
   { secondaryLine: 'wind', thirdLine: 'gust', fourthLine: 'cloud', fifthLine: 'pressure', secondaryLineStyle: 'bold',
     windLineFrom: 'top', cloudLineFrom: 'top', rainBarFrom: 'top', radarBarFrom: 'top', theme: 'light',
-    rainBarColor: 'white', radarColor: 'multicolor', gcWindLineLight: '#FF0000', statusBoldAll: true },
+    rainBarColor: 'white', radarColor: 'multicolor', gcWindLineLight: '#FF0000', statusBoldAll: true,
+    tempFreezeBlue: false },
   { secondaryLine: 'uv', secondaryLineStyle: 'stripeTop', thirdLine: 'feels', fourthLine: 'dew', theme: 'bw',
     uvLineFrom: 'top' }
 ];
@@ -771,13 +831,14 @@ test('an unknown watch packs the basalt bytes', () => {
   [null, undefined, {}, { platform: '' }, { platform: 'foo' }].forEach((watchInfo) => GRAPH_SETTINGS.forEach((settings, n) =>
     assert.deepEqual(graphWire.buildGraphTuples(settings, watchInfo),
       graphWire.buildGraphTuples(settings, { platform: 'basalt' }), JSON.stringify(watchInfo) + ' #' + n)));
-  // ...which hangs and prints its high and low bold, where aplite would not.
+  // ...which hangs, prints its high and low bold and draws the temperature in one colour, where
+  // aplite would not.
   const hung = graphWire.buildGraphTuples(GRAPH_SETTINGS[1], null);
   assert.equal(hung.CLAY_LINE_STYLE_UINT8[9] & graphWire.LINE_BIT, graphWire.LINE_BIT);
   assert.equal(hung.BAR_PALETTE_UINT8[1] & graphWire.PALETTE_BIT, graphWire.PALETTE_BIT);
-  assert.equal(hung.CLAY_LINE_STYLE_UINT8[3] & graphWire.FLAG_BOLD_NUMBERS, graphWire.FLAG_BOLD_NUMBERS);
-  assert.equal(graphWire.buildGraphTuples(GRAPH_SETTINGS[1], { platform: 'aplite' }).CLAY_LINE_STYLE_UINT8[3]
-    & graphWire.FLAG_BOLD_NUMBERS, 0);
+  const own = graphWire.FLAG_BOLD_NUMBERS | graphWire.FLAG_TEMP_ONE_COLOR;
+  assert.equal(hung.CLAY_LINE_STYLE_UINT8[3] & own, own);
+  assert.equal(graphWire.buildGraphTuples(GRAPH_SETTINGS[1], { platform: 'aplite' }).CLAY_LINE_STYLE_UINT8[3] & own, 0);
 });
 
 test('the Clay payload and the fixture send carry the same three graph tuples', () => {

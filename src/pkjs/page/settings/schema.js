@@ -1584,14 +1584,23 @@ function graphDialog() {
     // every graph's labels, went to the Watchface tab's Screens card. Their keys stay every graph's
     // stored values (graphStyleKeys below), what a screen without its own draws.
     // The Graph colors row, a card of its own: one dialog holding one row per graph metric plus
-    // the night band, each opening that row's colours. B&W watches and themes have no colours to
-    // pick, so the card is gone there.
+    // the night band, each opening that row's colours. Under it Blue below freezing, the two
+    // colours of the temperature line, which has no row in that dialog (line-style.js
+    // tempFreezeBlue). B&W watches and themes have no colours to pick, so the card is gone there.
     var colors = [{
         type: 'sheet',
         sheetId: 'graphColors',
         label: 'Graph colors',
         hint: 'Pick the colors of each metric and of the night shading.',
         navNote: String(GRAPH_COLOR_ROWS.length),
+        capabilities: ['COLOR'],
+        showWhen: COLOR_THEME_WHEN
+    }, {
+        type: 'toggle',
+        messageKey: lineStyle.TEMP_FREEZE_KEY,
+        label: 'Blue below freezing',
+        defaultValue: true,
+        hint: 'The temperature line is blue below 0\u00a0°C (32\u00a0°F) and red above.',
         capabilities: ['COLOR'],
         showWhen: COLOR_THEME_WHEN
     }];

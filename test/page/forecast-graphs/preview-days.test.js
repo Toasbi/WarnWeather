@@ -20,9 +20,12 @@ const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
 const days = require('../../../src/pkjs/forecast-graphs/domain/days-graph.js');
 const WT = require('../../../src/pkjs/page/layout/watch-text.js');
 const { splitRings } = require('../../helpers/page-rows.js');
+const { lineVertices, near } = require('../../helpers/line-path.js');
+const { tempStrokes, freezingY } = require('../../helpers/temp-curve.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
 const BASALT = platform.computeEnv({ platform: 'basalt' });
+const DIORITE = platform.computeEnv({ platform: 'diorite' });
 // Monday 7 December 2026.
 const MONDAY = new Date(2026, 11, 7, 12);
 const S0 = Object.assign(E.hydrate(schema, {}, EMERY), { forecastHours: '120', forecastAxisNumbers: 'graph',
@@ -199,8 +202,9 @@ test('outside a screen picture a days graph\'s frame is an hourly graph\'s heigh
   const svg = draw({});
   const base = Number(/<g class="days-labels" transform="scale\(1\)"><text x="\d+" y="(\d+)"/.exec(svg)[1]);
   assert.equal(base, 84 + 2 + 18, 'the weekdays\' foot: 2 rows under the axis, Gothic 18 high');
-  // The legend's first row: the temperature's swatch, after the weekdays.
-  const swatch = /<line x1="8" y1="([\d.]+)"[^>]*stroke-width="2.2"/.exec(svg.slice(svg.indexOf('class="days-labels"')));
+  // The legend's first row: the temperature's swatch, after the weekdays (in one colour, a line).
+  const one = draw({ tempFreezeBlue: false });
+  const swatch = /<line x1="8" y1="([\d.]+)"[^>]*stroke-width="2.2"/.exec(one.slice(one.indexOf('class="days-labels"')));
   assert.ok(Number(swatch[1]) > base, 'the legend under them');
 });
 
@@ -238,4 +242,145 @@ test('a sample the caller hands is drawn only when it is a days sample; off emer
   const svg = FC.forecastPreview(basalt, BASALT, {}, { now: MONDAY });
   assert.equal(weekdays(svg).length, 0);
   assert.equal(svg, FC.forecastPreview(Object.assign({}, basalt, { forecastHours: '24' }), BASALT, {}, { now: MONDAY }));
+});
+
+// BLUE BELOW FREEZING (GitHub issue #167). The watch draws its temperature red down to the row
+// 0 °C, 32 °F, takes on the curve's own scale, that row included, and blue from the row under it
+// (chart.c chart_line_piece, temp_axis_pad.h temp_axis_cold_rows); a days graph's steps before now
+// in their own two. The days sample runs from -3 to 7 °C and crosses freezing before now and after.
+const PICTURE = { bare: true, axisY: 100, bleed: false, watch: WATCH };
+
+/**
+ * What a preview strokes its temperature with, in the order drawn: '#RRGGBB' for a path drawn
+ * whole, '#RRGGBB over' and '#RRGGBB under' for one shown on its side of freezing alone.
+ * @param {string} svg SVG markup.
+ * @returns {string[]}
+ */
+function inks(svg) {
+  const y = freezingY(svg);
+  return tempStrokes(svg).map((s) => s.color + (!s.band ? '' : s.band.bottom === y ? ' over' : ' under'));
+}
+
+/**
+ * The days sample with each temperature changed.
+ * @param {function(number): number} change A temperature to its new one.
+ * @param {string} [units] The display unit ('c').
+ * @returns {Object} forecastPreview's opts, a screen picture's.
+ */
+function pictureOf(change, units) {
+  const sample = FS.days(5, units || 'c', MONDAY);
+  return Object.assign({}, PICTURE, { sample: Object.assign({}, sample, { temps: sample.temps.map(change) }) });
+}
+
+/**
+ * A screen picture of an hourly day that runs from -5 to 6 °C on a 144 px watch, which has no days
+ * graph.
+ * @param {number} rows The watch pixels over its hour axis.
+ * @param {Object} [over] Settings over S0.
+ * @returns {string} SVG markup.
+ */
+function picture144(rows, over) {
+  const u = 200 / 144, day = FS.sample(25);
+  return draw(over || {}, { bare: true, axisY: rows * u, bleed: false,
+    watch: { u, f: 0, w: 144, h: (rows + 16) * u, pad: 0, large: false },
+    sample: Object.assign({}, day, { temps: day.temps.map((t) => t - 18) }) }, BASALT);
+}
+
+test('below freezing the temperature is blue, before now too: the whole curve in each colour, cut at freezing\'s row', () => {
+  assert.deepEqual([FS.days(5, 'c', MONDAY).temps[6], FS.days(5, 'f', MONDAY).temps[6]], [0, 32],
+    'premise: the step after now is at freezing');
+  // GColorVividCerulean on the dark theme and GColorBlueMoon on the light one, the past GColorLiberty on both.
+  [['dark', '#00AAFF'], ['light', '#0055FF']].forEach(([theme, blue]) => {
+    ['c', 'f'].forEach((units) => ['120', '72'].forEach((hours) => [PICTURE, undefined].forEach((opts) => {
+      const what = [theme, units, hours, opts ? 'a screen picture' : 'the dialog\'s preview'].join(', ');
+      const svg = draw({ theme, temperatureUnits: units, forecastHours: hours }, opts);
+      assert.deepEqual(inks(svg), ['#AA5555 over', '#FF0000 over', '#5555AA under', blue + ' under'], what);
+      const [past, now, pastCold, nowCold] = tempStrokes(svg);
+      assert.deepEqual([past.past, pastCold.past, now.past, nowCold.past], [true, true, false, false], what);
+      // Both colours stroke one path, so its corners are the whole curve's.
+      assert.deepEqual([pastCold.d, pastCold.width], [past.d, past.width], what + ': before now');
+      assert.deepEqual([nowCold.d, nowCold.width], [now.d, now.width], what + ': from now on');
+      // The present's second vertex is the step at freezing: the red ends at the foot of the row
+      // nearest it.
+      const y = lineVertices(now.d)[1][1], row = freezingY(svg) - 1;
+      assert.ok(Number.isInteger(row) && Math.abs(row - y) <= 0.5, what + ': freezing at y ' + y + ', its row ' + row);
+    })));
+  });
+});
+
+test('a 144 px watch\'s picture changes colour at a row of that watch\'s own pixels, 200 / 144 units each', () => {
+  const u = 200 / 144;
+  assert.equal(FS.sample(25).temps[6] - 18, 0, 'premise: the seventh hour is at freezing');
+  for (let rows = 40; rows <= 110; rows += 1) {
+    const svg = picture144(rows), foot = freezingY(svg);
+    const y = lineVertices(tempStrokes(svg)[0].d)[6][1], row = Math.round(foot / u) - 1;
+    assert.ok(near(foot, (row + 1) * u), rows + ' rows: its foot at y ' + foot);
+    assert.ok(Math.abs(row - y / u) <= 0.51, rows + ' rows: freezing at row ' + y / u + ', the red ends with row ' + row);
+  }
+});
+
+test('a curve on one side of freezing is drawn once, in no band: all red as it always was, or all blue', () => {
+  const red = ['#AA5555', '#FF0000'], blue = ['#5555AA', '#00AAFF'];
+  [
+    ['2 .. 12 °C', (t) => t + 5, 'c', red],
+    ['0 .. 10 °C, its low on freezing\'s row', (t) => t + 3, 'c', red],
+    ['-13 .. -3 °C', (t) => t - 10, 'c', blue],
+    ['-11 .. -1 °C, its high a degree under', (t) => t - 8, 'c', blue],
+    ['36 .. 54 °F', (t) => t + 9, 'f', red],
+    ['9 .. 27 °F, over 0 yet frozen', (t) => t - 18, 'f', blue],
+    ['a flat 0 °C', () => 0, 'c', red],
+    ['a flat -4 °C', () => -4, 'c', blue],
+    ['a flat 20 °F', () => 20, 'f', blue],
+  ].forEach(([what, change, units, want]) => {
+    const opts = pictureOf(change, units);
+    const svg = draw({ temperatureUnits: units }, opts);
+    assert.deepEqual(inks(svg), want, what);
+    assert.equal(svg.split('<svg').length, 2, what + ': no <svg> in the picture\'s own');
+    // Red, it is the markup of a graph without the blue, to the byte.
+    const plain = draw({ temperatureUnits: units, tempFreezeBlue: false }, opts);
+    assert.deepEqual(inks(plain), red, what + ', the switch off');
+    if (want === red) { assert.equal(svg, plain, what); }
+  });
+  // The light theme's own blue; and a high right on freezing keeps its peak red.
+  assert.deepEqual(inks(draw({ theme: 'light' }, pictureOf((t) => t - 10))), ['#5555AA', '#0055FF']);
+  assert.deepEqual(inks(draw({}, pictureOf((t) => t - 7))), ['#AA5555 over', '#FF0000 over', '#5555AA under', '#00AAFF under']);
+});
+
+test('one ink with the switch off, on a Black & White theme and on a black-and-white watch', () => {
+  assert.deepEqual(inks(draw({ tempFreezeBlue: false }, PICTURE)), ['#AA5555', '#FF0000']);
+  assert.deepEqual(inks(draw({ tempFreezeBlue: false, theme: 'light' }, PICTURE)), ['#AA5555', '#FF0000']);
+  [['bw', '#FFFFFF'], ['bw-light', '#000000']].forEach(([theme, ink]) => {
+    const svg = draw({ theme }, PICTURE);
+    assert.deepEqual(inks(svg), [ink, ink], theme);
+    assert.equal(svg, draw({ theme, tempFreezeBlue: false }, PICTURE), theme + ': whatever the switch says');
+  });
+  // An hourly graph that freezes, on the watches without a days graph.
+  const hourly = FS.sample(25);
+  const winter = { bare: true, bleed: false, sample: Object.assign({}, hourly, { temps: hourly.temps.map((t) => t - 18) }) };
+  assert.ok(Math.min(...winter.sample.temps) < 0 && Math.max(...winter.sample.temps) > 0, 'premise: it crosses freezing');
+  assert.deepEqual(inks(draw({}, winter, DIORITE)), ['#FFFFFF'], 'a black-and-white watch, on its dark theme');
+  assert.deepEqual(inks(draw({}, winter, BASALT)), ['#FF0000 over', '#00AAFF under'], 'a color one');
+  assert.deepEqual(inks(draw({ theme: 'light' }, winter, BASALT)), ['#FF0000 over', '#0055FF under']);
+});
+
+// The page shows several pictures of one graph, some of them hidden, and looks an id up in the
+// first that has it: a clip in a hidden one leaves the others' curves unclipped, or hides them.
+test('the two colours add no id to a picture, and refer to none', () => {
+  /**
+   * The ids a picture gives and those it refers to.
+   * @param {string} svg SVG markup.
+   * @returns {string[]}
+   */
+  const ids = (svg) => svg.match(/\bid="[^"]*"|url\([^)]*\)|href="[^"]*"/g);
+  const off = { tempFreezeBlue: false };
+  ['dark', 'light'].forEach((theme) => [
+    ['a 5-day screen picture', (over) => draw(over, PICTURE)],
+    ['the dialog\'s preview', (over) => draw(over)],
+    ['a 144 px watch\'s picture', (over) => picture144(60, over)],
+  ].forEach(([what, of]) => {
+    const both = of({ theme });
+    assert.ok(freezingY(both) > 0, what + ', ' + theme + ': premise: it draws the two colours');
+    // In one colour the curve has none (its paths hold their own points and a '#RRGGBB').
+    assert.deepEqual(ids(both), ids(of(Object.assign({ theme }, off))), what + ', ' + theme);
+  }));
 });

@@ -657,6 +657,49 @@ test('the page: the one graph\'s dialog on a watch without graphs of its own', (
   ['data-dlg-rename', 'deleteGraphStyle', 'graphOnScreen'].forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
 });
 
+test('the page: Blue below freezing under Graph colors is each graph\'s own; a graph stored before it starts on', async () => {
+  const p = bootGeneratedPage(TWO, 'emery');
+  p.clickTab('graphs');
+  // The switch's row in the open dialog: whether it reads on, null without the row.
+  const reads = (page) => {
+    const m = /<button class="sw( on)?" data-k="tempFreezeBlue"/.exec(page.modal.innerHTML);
+    return m ? Boolean(m[1]) : null;
+  };
+  // The preview pinned at the dialog's top.
+  const pin = () => p.modal.innerHTML.split('<div class="pin dlg-pin">')[1].split('<div class="card')[0];
+  p.tapAction('openGraph', 2);
+  assert.equal(reads(p), true, 'Long holds no value of the key: on');
+  const card = cardsOf(p.modal.innerHTML).find((c) => c[1].indexOf('data-edit-sheet="graphColors"') !== -1)[1];
+  assert.ok(card.indexOf('data-edit-sheet="graphColors"') < card.indexOf('data-k="tempFreezeBlue"'),
+    'in the Graph colors card, under its row');
+  const both = pin();
+  p.clickModalToggle('tempFreezeBlue');
+  assert.equal(reads(p), false);
+  assert.notEqual(pin(), both, 'the pinned preview shows it at once');
+  p.doneDialog();
+  assert.equal(p.S.tempFreezeBlue, true, 'the first graph keeps its own');
+  p.tapAction('openGraph', 1);
+  assert.equal(reads(p), true);
+  p.cancelDialog();
+  p.tapAction('openGraph', 2);
+  assert.equal(reads(p), false, 'Long as it was left');
+  p.cancelDialog();
+  // A copy of a graph has its switch; a graph from a template starts with it on, as with the
+  // built-in colors, whatever the first graph's.
+  p.tapAction('newGraph');
+  p.pickOption('graphStyleNewFrom', 'copy2');
+  assert.equal(reads(p), false, 'a copy of Long');
+  p.doneDialog();
+  const blob = await p.save();
+  assert.deepEqual([blob.tempFreezeBlue].concat(GS.parse(blob).styles.filter(Boolean).map((s) => s.tempFreezeBlue)),
+    [true, false, false], 'stored by graph');
+  const q = bootGeneratedPage(Object.assign({}, TWO, { tempFreezeBlue: false }), 'emery');
+  q.clickTab('graphs');
+  q.tapAction('newGraph');
+  q.pickOption('graphStyleNewFrom', 'clean');
+  assert.equal(reads(q), true, 'from a template');
+});
+
 test('the page: Revert puts every graph back, the pick too', () => {
   const p = bootGeneratedPage(TWO, 'emery');
   // As the page opened: each graph whole (graph-style-forms.js healItem), drawing what TWO's does.
@@ -714,7 +757,8 @@ test('the page: New graph from a template opens the new graph\'s dialog, its nam
   // Each template's picture draws it at its own length (the Days template's a days graph: each day
   // named under its axis); a copy's at 24 hours, as the Your graphs card draws the graphs, though
   // Long stores the long span.
-  const daysPic = /id="nh-gs-days"[\s\S]*?<\/svg>/.exec(sheet)[0];
+  // The picture to its end: it holds pictures of its own (the temperature's two colors).
+  const daysPic = /id="nh-gs-days"[\s\S]*?<\/svg><\/span>/.exec(sheet)[0];
   assert.match(daysPic, /<g class="days-labels"/);
   const svg = require('../../../src/pkjs/page/settings/preview-svg.js');
   const longAt = (len) => svg.tagIds(WF.previewSvg(GS.atLength(GS.settingsFor(TWO, 1), len), EMERY, {}), 'gs-copy2');

@@ -481,6 +481,19 @@ test('effectiveLineMetric: every forecast line may carry a temperature-axis metr
   assert.equal(lineStyle.effectiveLineMetric({}, 'fifthLine'), null, 'unset is off');
 });
 
+// Blue below freezing: on unless it was switched off, so a graph stored before the switch
+// existed, and a value no page writes, draw the two colours.
+test('tempFreezeBlue: on unless it is stored off', () => {
+  assert.equal(lineStyle.TEMP_FREEZE_KEY, 'tempFreezeBlue');
+  assert.equal(lineStyle.tempFreezeBlue({}), true, 'never stored');
+  assert.equal(lineStyle.tempFreezeBlue({ tempFreezeBlue: true }), true);
+  assert.equal(lineStyle.tempFreezeBlue({ tempFreezeBlue: false }), false);
+  [undefined, null, 0, '', 'false'].forEach((v) =>
+    assert.equal(lineStyle.tempFreezeBlue({ tempFreezeBlue: v }), true, JSON.stringify(v)));
+  // It is no graph colour: the reset of the Graph colors dialog leaves it as it is.
+  assert.equal(lineStyle.graphColorKeys().indexOf(lineStyle.TEMP_FREEZE_KEY), -1);
+});
+
 // THE one walk for "which forecast line draws metric X": forecast-axis.js' feels-like /
 // dew point gate, forecast-series.js' bake gate and the settings page's hostLine ask it.
 test('firstDrawnLine: the first line drawing a metric that passes, lines 3-4 only with allLines', () => {

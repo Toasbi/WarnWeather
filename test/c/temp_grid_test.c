@@ -141,6 +141,34 @@ static void test_scale(void) {
     expect("ceil_div.pos", temp_grid_ceil_div(7, 2), 4);
 }
 
+// The temperature curve turns blue on the 0° line's own row (temp_axis_pad.h temp_axis_cold_rows):
+// over plots, bands and fits, the air's bytes on the whole scale or inside a wider one.
+static void test_freezing_row(void) {
+    static const TempAxisRange AIRS[] = { { 0, 250 }, { 40, 250 }, { 0, 180 }, { 60, 200 } };
+    static const TempAxisRange FITS[] = { { 0, 250 }, { 0, 90 }, { 110, 250 }, { 30, 170 } };
+    int cases = 0;
+    for (int base = 20; base <= 130; base += 11) {
+        for (int lo = -40; lo < 32; lo += 5) {
+            for (int hi = 32; hi <= 110; hi += 6) {
+                for (int k = 0; k < 16; ++k) {
+                    const TempAxisRange air = AIRS[k / 4];
+                    const TempMargin m = { MARGIN, MARGIN };
+                    const TempAxisFit f = temp_axis_fit_range(FITS[k % 4], m, base, 250);
+                    TempGridScale s;
+                    if (!temp_grid_scale(base, f.off, f.d, f.span, air.lo, air.hi, lo, hi, true, &s)) {
+                        continue;
+                    }
+                    const int rows = base - temp_grid_row(&s, 0);
+                    expect("freezing.row", temp_axis_cold_rows(f, air, lo, hi),
+                           rows < 0 ? 0 : rows > TEMP_AXIS_ALL_COLD ? TEMP_AXIS_ALL_COLD : rows);
+                    ++cases;
+                }
+            }
+        }
+    }
+    expect("freezing.cases", cases > 20000, 1);
+}
+
 static void test_lines(void) {
     TempGridScale s;
     TempGridLine l[TEMP_GRID_MAX_LINES];
@@ -1337,6 +1365,7 @@ static void test_give_way(void) {
 
 int main(void) {
     test_scale();
+    test_freezing_row();
     test_lines();
     test_past_the_range();
     test_one_line();

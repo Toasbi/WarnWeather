@@ -481,7 +481,8 @@ static bool handle_curve_insets(DictionaryIterator *iterator, bool *forecast_dir
 // platform renders the forecast graph, so every platform needs the colours.
 //
 // Head (always present): [0] main-metric line, [1] area fill, [2] second-metric line,
-// [3] line flags (bit 0 = fill on; bit 1 = bold hi/lo, persist.h LINE_STYLE_FLAG_BOLD_NUMBERS).
+// [3] line flags (bit 0 = fill on; bit 1 = bold hi/lo, persist.h LINE_STYLE_FLAG_BOLD_NUMBERS;
+// bit 2 = the temperature in one color, persist.h LINE_STYLE_FLAG_TEMP_ONE_COLOR, color only).
 // Tail (optional): bytes [4..7] ARE the NIGHT_COLORS persist blob, byte for
 // byte — layout in persist.h. Nothing is repacked or translated on the way
 // through.
@@ -540,6 +541,7 @@ static bool handle_line_style(DictionaryIterator *iterator, bool *forecast_dirty
     changed |= persist_series_set_color(SERIES_THIRD, (GColor){ .argb = b[2] });
     changed |= persist_set_line_fill((b[3] & LINE_STYLE_FLAG_SECONDARY_FILL) != 0);
 #if defined(PBL_COLOR)
+    changed |= persist_set_temp_one_color((b[3] & LINE_STYLE_FLAG_TEMP_ONE_COLOR) != 0);
     // Optional tail: store it straight through, so forecast_layer.c reads the
     // wire's own bytes back in a single persist hit.
     if (tuple->length >= LINE_STYLE_NIGHT_OFFSET + NIGHT_COLOR_BYTES) {

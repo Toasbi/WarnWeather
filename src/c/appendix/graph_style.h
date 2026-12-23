@@ -85,7 +85,9 @@
 #define GS_LS_THIRD_COLOR      2
 #define GS_LS_FLAGS            3    // bit 0: the main metric's area fill; bit 1 (Bold values,
                                     // persist.h LINE_STYLE_FLAG_BOLD_NUMBERS) never set here:
-                                    // every style reads the flag CLAY_LINE_STYLE_UINT8 carries
+                                    // every style reads the flag CLAY_LINE_STYLE_UINT8 carries;
+                                    // bit 2: the temperature in one color (persist.h
+                                    // LINE_STYLE_FLAG_TEMP_ONE_COLOR), each style's own
 #define GS_LS_NIGHT            4    // the four night colours (persist.h NIGHT_COLOR_BYTES)
 #define GS_LS_FOURTH_COLOR     8
 #define GS_LS_STYLES           9    // SECOND, THIRD, FOURTH line styles (LINE_STYLES)

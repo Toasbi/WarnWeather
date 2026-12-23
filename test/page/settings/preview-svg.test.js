@@ -39,3 +39,11 @@ test('a bare radar frame keeps the axis and the plot, and drops the legend and t
   assert.ok(bare.h < full.h, 'shorter');
   assert.ok(bare.inner.indexOf('now') !== -1, 'the time axis stays');
 });
+
+test('a legend\'s line glyph: one round-ended stroke, or its left half in a second colour', () => {
+  const line = (x0, x1, color) => '<line x1="' + x0 + '" y1="112" x2="' + x1 + '" y2="112" stroke="' + color
+    + '" stroke-width="2.2" stroke-linecap="round"></line>';
+  assert.equal(svg.lineGlyph(20, 32, 112, 2.2, '#FF0000'), line(20, 32, '#FF0000'));
+  assert.equal(svg.lineGlyph(20, 32, 112, 2.2, '#FF0000', null), line(20, 32, '#FF0000'));
+  assert.equal(svg.lineGlyph(20, 32, 112, 2.2, '#FF0000', '#00AAFF'), line(20, 26, '#00AAFF') + line(26, 32, '#FF0000'));
+});

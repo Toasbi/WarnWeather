@@ -181,6 +181,54 @@ test('Bold values rides the flat line styling alone: no record carries it, a fli
   });
 });
 
+test('Blue below freezing: each record carries its own graph\'s bit, the flat tuple the first graph\'s', () => {
+  assert.equal(cDefine('GS_LS_FLAGS'), graphWire.FLAGS_AT, 'where the watch reads a record\'s flag byte');
+  const FREEZE = Object.assign({}, LONG, { tempFreezeBlue: true });
+  const ONE = Object.assign({}, LONG, { tempFreezeBlue: false });
+  /**
+   * The four flag bytes of a message: the flat tuple's, then each graph's record's.
+   * @param {?Object} two Graph 2's values.
+   * @param {?Object} three Graph 3's.
+   * @param {Object} [over] The first graph's flat keys.
+   * @returns {number[]}
+   */
+  const flags = (two, three, over) => {
+    const payload = buildClayPayload(styled(['1', '2', '3'], two, three, over), EMERY, NOW);
+    return [payload.CLAY_LINE_STYLE_UINT8[graphWire.FLAGS_AT]].concat(
+      wire.KEYS.map((key) => payload[key][GS.LINE_STYLE + graphWire.FLAGS_AT]));
+  };
+  // Every graph fills its area: bit 0 throughout.
+  assert.deepEqual(flags(FREEZE, FREEZE), [1, 1, 1, 1], 'on everywhere, the default: no bit');
+  assert.deepEqual(flags(FREEZE, ONE), [1, 1, 1, 5], 'graph 3 alone in one colour');
+  assert.deepEqual(flags(FREEZE, FREEZE, { tempFreezeBlue: false }), [5, 5, 1, 1], 'the first graph alone');
+  assert.deepEqual(flags(ONE, ONE), [1, 1, 5, 5], 'both others');
+  // Bold values is every graph's: the flat tuple's alone, beside the first graph's own bit.
+  assert.deepEqual(flags(ONE, FREEZE, { tempFreezeBlue: false, statusBoldAll: true }), [7, 5, 5, 1]);
+  // A graph stored before the switch existed reads the first graph's (graph-styles.js settingsFor).
+  assert.deepEqual(flags(LONG, LONG), [1, 1, 1, 1]);
+  assert.deepEqual(flags(LONG, FREEZE, { tempFreezeBlue: false }), [5, 5, 5, 1]);
+});
+
+test('Blue below freezing: a flip sends that graph\'s record anew, or the flat tuple, and fetches nothing', () => {
+  const on = styled(['1', '2'], Object.assign({}, LONG, { tempFreezeBlue: true }), null, { tempFreezeBlue: true });
+  const before = buildClayPayload(on, EMERY, NOW);
+  /**
+   * The tuples a flip changes.
+   * @param {Object} S The settings after it.
+   * @returns {string[]}
+   */
+  const moved = (S) => {
+    const after = buildClayPayload(S, EMERY, NOW);
+    assert.deepEqual(Object.keys(after), Object.keys(before), 'no tuple joins or leaves');
+    assert.equal(renderSignature(S, EMERY), renderSignature(on, EMERY), 'the bake reads none of it');
+    return Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
+  };
+  assert.deepEqual(moved(styled(['1', '2'], Object.assign({}, LONG, { tempFreezeBlue: false }), null, { tempFreezeBlue: true })),
+    ['CLAY_GRAPH_STYLE_2_UINT8'], 'graph 2');
+  assert.deepEqual(moved(Object.assign({}, on, { tempFreezeBlue: false })).sort(),
+    ['CLAY_GRAPH_STYLE_1_UINT8', 'CLAY_LINE_STYLE_UINT8'], 'the first graph: its record and the flat tuple');
+});
+
 test('graphs 4 to 6: each shown graph\'s record rides in its view words\' slot', () => {
   const S = styled(['1', '5', '6'], null, null, {
     graphStyles: JSON.stringify({ names: ['', '', '', '', '', ''],
@@ -217,11 +265,11 @@ test('the scale rows: every feels-like and dew point row, while the scale option
   assert.equal(wire.buildStyleTuples(off, EMERY).CLAY_GRAPH_STYLE_1_UINT8[GS.SCALE], 0);
 });
 
-// The watch places a temperature by the bytes TEMP_MIN and TEMP_MAX stand on (the grid lines, the
-// high and low of its hours): 0 and 250 where the graph's record names a row the phone baked the two
-// over, or without a record where High and low names the scale; else the air's own lowest and highest
-// byte (forecast_layer.c forecast_scale_baked). Read so, every hour must be the hour it was, on every
-// graph the screens show.
+// The watch places a temperature by the bytes TEMP_MIN and TEMP_MAX stand on (the grid lines, Blue
+// below freezing, the high and low of its hours): 0 and 250 where the graph's record names a row the
+// phone baked the two over, or without a record where High and low names the scale; else the air's
+// own lowest and highest byte (forecast_layer.c forecast_scale_baked). Read so, every hour must be
+// the hour it was, on every graph the screens show.
 test('every graph a screen shows tells the watch which bytes TEMP_MIN and TEMP_MAX stand on', () => {
   const AIR = [26, 30, 37, 44, 35, 29], FEELS = [8, 14, 30, 41, 30, 20];
   const PLACES = ['axis', 'graph', 'off'];

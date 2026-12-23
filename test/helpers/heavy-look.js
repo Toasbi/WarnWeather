@@ -2,7 +2,7 @@
 // A heavy look on Pebble Time 2, shaped like the heaviest presets users save: three screens of its
 // own, each with its own graph display and Daily summary, two more status bars, and five graphs
 // beside the first, a few of each graph's values picked. The page stores each graph whole: every
-// value the page keeps of a graph (graph-styles.js GOVERNED, 68 of them), most at their default. A
+// value the page keeps of a graph (graph-styles.js GOVERNED), most at their default. A
 // preset that held that store's text held about four times what the look holds, and 4 of them once
 // filled the list's room (test/page/settings/saved-presets-page.test.js). The app's presets are looks
 // like this one too: test/settings/adapter/settings-url-budget.test.js stands 5 of them in for the

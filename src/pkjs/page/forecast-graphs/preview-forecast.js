@@ -143,6 +143,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     // The past colour a days graph draws the temperature before now in (forecast_layer.c:
     // GColorRoseVale on a colour theme, the foreground on a black-and-white one), a pixel thinner.
     var DAYS_PAST_COLOR = '#AA5555';
+    // The temperature below freezing (forecast_layer.c TEMP_COLD): GColorVividCerulean on the dark
+    // theme, GColorBlueMoon on the light one, and before now GColorLiberty on both.
+    var TEMP_COLD = '#00AAFF';
+    var TEMP_COLD_LIGHT = '#0055FF';
+    var DAYS_PAST_COLD = '#5555AA';
     var PX0_NO_AXIS = 0;
     var LEGEND_X0_NO_AXIS = 8;
     // The frame's edges (preview-svg.js svgFrame's viewBox is 200 units wide).
@@ -319,7 +324,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      * @param {?Object} env Config-UI environment facts.
      * @param {Object} [userData] Page userData; `palette` is the page-open snapshot.
      * @returns {{cx: Object, gc: Object, isColor: boolean, ink: Object, P: Object, barFg: string,
-     *     barEdge: ?string, stylesFrozen: boolean, lines: Array<Object>, tempColor: string}}
+     *     barEdge: ?string, stylesFrozen: boolean, lines: Array<Object>, tempColor: string,
+     *     tempCold: ?string}} tempCold: the temperature's colour below freezing, null while it draws
+     *     in one.
      */
     function graphKey(state, env, userData) {
         // The graph's colours, resolved by the SAME function whose answer the watch's Clay
@@ -393,30 +400,34 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
               on: !stylesFrozen && Boolean(lineStyle.effectiveLineMetric(state, 'fifthLine')),
               style: styleFor('fifthLineStyle'), color: hexColor(gc.fifth) }
         ];
+        // Blue below freezing (line-style.js tempFreezeBlue), on a colour render only.
+        var cold = isLightPolarity(cx.theme) ? TEMP_COLD_LIGHT : TEMP_COLD;
         return { cx: cx, gc: gc, isColor: isColor, ink: ink, P: P, barFg: barFg, barEdge: barEdge,
-            stylesFrozen: stylesFrozen, lines: LINES, tempColor: isColor ? P.temp : ink.fg };
+            stylesFrozen: stylesFrozen, lines: LINES, tempColor: isColor ? P.temp : ink.fg,
+            tempCold: isColor && lineStyle.tempFreezeBlue(state) ? cold : null };
     }
 
     /**
      * What a forecast graph draws, as a legend lists it, top to bottom: the temperature (a thick
-     * line), each metric line the graph draws in its style and colour (graphKey's lines, the
-     * draw pass's own: a filled main line `fill`, with its area's colour on a colour display
-     * `fillColor`, a stripe `top` or along the bottom), then the rain bars (`tiers`: the
-     * palette's tier colours, else one `color`, outlined on a black-and-white display; `top`:
-     * hung from the top). The graph's own legend (drawLegend) and Add a screen's
-     * (screen-legend.js) read it.
+     * line, `cold` its colour below freezing, null while it draws in one), each metric line the
+     * graph draws in its style and colour (graphKey's lines, the draw pass's own: a filled main
+     * line `fill`, with its area's colour on a colour display `fillColor`, a stripe `top` or
+     * along the bottom), then the rain bars (`tiers`: the palette's tier colours, else one
+     * `color`, outlined on a black-and-white display; `top`: hung from the top). The graph's own
+     * legend (drawLegend) and Add a screen's (screen-legend.js) read it.
      * @param {Object} state Live settings.
      * @param {?Object} env Config-UI environment facts.
      * @param {Object} [userData] Page userData (the palette).
      * @param {Object} [key] graphKey(state, env, userData), when the caller has it.
-     * @returns {Array<{metric: string, kind: string, color: string, bold: boolean, fill: boolean,
-     *     fillColor: ?string, top: boolean, tiers: ?Array<string>, outline: boolean}>} kind:
-     *     'line' | 'dots' | 'x' | 'stripe' | 'bars'; metric: 'temp', a line's metric, or 'rain'.
+     * @returns {Array<{metric: string, kind: string, color: string, cold: ?string, bold: boolean,
+     *     fill: boolean, fillColor: ?string, top: boolean, tiers: ?Array<string>, outline: boolean}>}
+     *     kind: 'line' | 'dots' | 'x' | 'stripe' | 'bars'; metric: 'temp', a line's metric, or 'rain';
+     *     `cold` on the temperature alone.
      */
     function graphLegend(state, env, userData, key) {
         var k = key || graphKey(state, env, userData);
-        var out = [{ metric: 'temp', kind: 'line', color: k.tempColor, bold: true, fill: false, top: false,
-            tiers: null, outline: false }];
+        var out = [{ metric: 'temp', kind: 'line', color: k.tempColor, cold: k.tempCold, bold: true, fill: false,
+            top: false, tiers: null, outline: false }];
         k.lines.forEach(function (l) {
             if (!l.on) { return; }
             var fills = l.key === 'secondaryLine' && Boolean(k.gc.fillOn);
@@ -853,16 +864,62 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         function linePath(pts, i0, i1) {
             return chartCurve.path(pts, i0, i1, cornerSize);
         }
+        /**
+         * The temperature curve. With a colour for below freezing (graphKey tempCold) it changes
+         * colour where the watch's does (chart.c chart_line_piece): at the row 0 °C, 32 °F, takes on
+         * the curve's own scale, a 0° grid line's (gridScale). On that row and over it it is in the
+         * one colour, under it in the other: the whole curve in each, each in the band of its side,
+         * as one under the other would show along its edges.
+         * @returns {string} SVG markup.
+         */
         function drawTempCurve() {
             var pts = temps.map(function (t, i) { return [tickX(i), yT(t)]; });
-            // A days graph's steps before now: the curve up to the step that holds now, in the past
-            // colour and a pixel thinner, under the rest (forecast_layer.c). Both parts read the
-            // whole curve's vertices, so they meet on now's corner (chart_corner.h THE NEIGHBOURS).
-            var past = from ? '<path class="past" d="' + linePath(pts, 0, from) + '" fill="none" stroke="'
-                + (isColor ? DAYS_PAST_COLOR : ink.fg) + '" stroke-width="' + (tempW - pxU)
-                + '" stroke-linecap="round"></path>' : '';
-            return past + '<path d="' + linePath(pts, from)
-                + '" fill="none" stroke="' + tempColor + '" stroke-width="' + tempW + '" stroke-linecap="round"></path>';
+            /**
+             * The curve whole. A days graph's steps before now, up to the step that holds now, are in
+             * the past colour and a pixel thinner, under the rest (forecast_layer.c). Both parts read
+             * the whole curve's vertices, so they meet on now's corner (chart_corner.h THE NEIGHBOURS).
+             * @param {string} pastColor Its colour before now.
+             * @param {string} color Its colour from now on.
+             * @returns {string} SVG markup.
+             */
+            function curve(pastColor, color) {
+                var past = from ? '<path class="past" d="' + linePath(pts, 0, from) + '" fill="none" stroke="'
+                    + pastColor + '" stroke-width="' + (tempW - pxU) + '" stroke-linecap="round"></path>' : '';
+                return past + '<path d="' + linePath(pts, from) + '" fill="none" stroke="' + color
+                    + '" stroke-width="' + tempW + '" stroke-linecap="round"></path>';
+            }
+            var warm = curve(isColor ? DAYS_PAST_COLOR : ink.fg, tempColor);
+            if (!key.tempCold) { return warm; }
+            var scale = gridScale(), freezing = state.temperatureUnits === 'f' ? 32 : 0;
+            var row = scale ? tempGrid.row(scale, freezing) : 0;
+            /**
+             * Is a temperature under freezing's row? A flat range has no scale, and lies on one side.
+             * @param {number} t A temperature.
+             * @returns {boolean}
+             */
+            function under(t) {
+                return scale ? tempGrid.row(scale, t) > row : t < freezing;
+            }
+            if (!under(Math.min.apply(null, temps))) { return warm; }
+            var cold = curve(DAYS_PAST_COLD, key.tempCold);
+            if (under(Math.max.apply(null, temps))) { return cold; }
+            /**
+             * What a band of the frame shows of a drawing: an <svg> of its own, which clips to its
+             * box, its viewBox that box, so the drawing keeps the frame's coordinates. A clipPath
+             * would need an id, and the page looks an id up in its first picture that has it: with
+             * that one hidden, the others' curves would draw unclipped, or not at all.
+             * @param {number} y The band's top.
+             * @param {number} h Its height; the frame cuts what runs past its foot.
+             * @param {string} markup The drawing.
+             * @returns {string} SVG markup.
+             */
+            function band(y, h, markup) {
+                return '<svg x="0" y="' + y + '" width="' + FRAME_W + '" height="' + h + '" viewBox="0 ' + y + ' '
+                    + FRAME_W + ' ' + h + '">' + markup + '</svg>';
+            }
+            // The foot of freezing's row, where the two colours meet.
+            var foot = Math.round((row + 1) * gu * 1000) / 1000;
+            return band(0, foot, warm) + band(foot, frameH, cold);
         }
         function drawAxis() {
             // The watch's hour axis (forecast_grid.c forecast_grid_fill_axis_span, mirrored):
@@ -1505,7 +1562,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         }
         /**
          * Legend strip below the chart. Lists only the shown series (Temp always; the metric
-         * lines that are on; Rain if bars on), each with a glyph in the line's own style.
+         * lines that are on; Rain if bars on), each with a glyph in the line's own style: Temp's
+         * is half blue, half red while it draws in both (its `cold`).
          * Color watch: hued glyph + label, with a 5-band gradient for Rain. B&W: white style
          * glyphs (thick line / thin line / dots / x / outline box).
          *
@@ -1520,8 +1578,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 pressure: 'Pressure', feels: 'Feels', dew: 'Dew', rain: 'Rain' };
             // What the graph draws (legend), each glyph at this frame's line widths.
             var entries = graphLegend(state, env, userData, key).map(function (en) {
-                return { kind: en.kind === 'bars' ? 'rain' : en.kind, color: en.color, label: LABEL[en.metric] || '',
-                    w: en.metric === 'temp' ? tempW : en.bold ? boldW : mainW };
+                return { kind: en.kind === 'bars' ? 'rain' : en.kind, color: en.color, cold: en.cold,
+                    label: LABEL[en.metric] || '', w: en.metric === 'temp' ? tempW : en.bold ? boldW : mainW };
             });
 
             // Pass 1 — layout. Same width model the draw pass uses: glyph gw, 3-unit
@@ -1549,7 +1607,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 en = entries[i];
                 var ex = en.x, gy = en.gy;
                 if (en.kind === 'line') {
-                    out += '<line x1="' + ex + '" y1="' + gy + '" x2="' + (ex + 12) + '" y2="' + gy + '" stroke="' + en.color + '" stroke-width="' + en.w + '" stroke-linecap="round"></line>';
+                    out += svg.lineGlyph(ex, ex + 12, gy, en.w, en.color, en.cold);
                 } else if (en.kind === 'dots') {
                     out += rect(ex + 1, gy - 1.6, 3.2, 3.2, en.color) + rect(ex + 8, gy - 1.6, 3.2, 3.2, en.color);
                 } else if (en.kind === 'x') {

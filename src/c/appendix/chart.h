@@ -190,8 +190,8 @@ typedef struct {
                                       // of the AREA drawn before it. The mark styles need none.
     uint16_t       count;
     int16_t        lo, hi;
-    uint16_t       inset_top;         // top margin px: value==hi lands at plot_top + inset_top
-    uint16_t       inset_bottom;      // bottom margin px: value==lo lands at plot_bottom -
+    uint8_t        inset_top;         // top margin px: value==hi lands at plot_top + inset_top
+    uint8_t        inset_bottom;      // bottom margin px: value==lo lands at plot_bottom -
                                       // inset_bottom. Set larger than inset_top to lift the
                                       // baseline clear of a bottom band (e.g. the health
                                       // sleep stripe). Equal top/bottom = a symmetric inset.
@@ -213,6 +213,12 @@ typedef struct {
                                       // (forecast-series.js metricBytes); the temperature
                                       // curve and the HR line leave it DATA (0) — their
                                       // floor is real data.
+#if defined(PBL_COLOR)
+    uint8_t        cold_h;            // a standing SOLID line in two colors (the forecast's
+    GColor         cold;              // temperature, blue below freezing): under the row
+                                      // cold_h rows over the plot's bottom it draws in `cold`,
+                                      // on that row and over it in `color`. 0: one color.
+#endif
 #if defined(PBL_PLATFORM_EMERY)
     uint8_t        ends;              // emery: CHART_CURVE_BEFORE / CHART_CURVE_AFTER
                                       // (chart_corner.h), the samples past the layer's ends

@@ -15038,6 +15038,23 @@
                 }
               },
               {
+                "type": "toggle",
+                "messageKey": "tempFreezeBlue",
+                "label": "Blue below freezing",
+                "defaultValue": true,
+                "hint": "The temperature line is blue below 0 °C (32 °F) and red above.",
+                "capabilities": [
+                  "COLOR"
+                ],
+                "showWhen": {
+                  "key": "theme",
+                  "nin": [
+                    "bw",
+                    "bw-light"
+                  ]
+                }
+              },
+              {
                 "type": "subheader",
                 "text": "Show on"
               },

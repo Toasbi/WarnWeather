@@ -82,7 +82,7 @@
         + '#wizard .wiz-graph{width:100%;max-width:380px;border-radius:18px;overflow:hidden;'
         + 'box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08)}'
         + 'body.light #wizard .wiz-graph{box-shadow:0 12px 28px rgba(0,0,0,.24),0 0 0 1px rgba(0,0,0,.08)}'
-        + '#wizard .wiz-graph svg,#wizard .wiz-look svg{animation:wiz-fade .22s ease both}'
+        + '#wizard .wiz-graph>svg,#wizard .wiz-look>svg{animation:wiz-fade .22s ease both}'
         + '#wizard .wiz-sub{margin:26px 0 0;text-align:center}'
         + '#wizard .wiz-sub+.wiz-opts{margin-top:10px}'
         + '#wizard button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}'
@@ -178,7 +178,7 @@
         + '#wizard .wiz-flick .wiz-stage.big .wiz-scr{width:162px}#wizard.w200 .wiz-stage.big .wiz-scr{width:224px}'
         + '#wizard .wiz-graph{max-width:290px}#wizard .wiz-title{font-size:22px}}'
         + '@media (prefers-reduced-motion:reduce){#wizard .wiz-step,#wizard .wiz-badge,#wizard .wiz-flick-watch.tilt,'
-        + '#wizard .wiz-graph svg,#wizard .wiz-look svg{animation:none}#wizard [data-wiz-watch] .wiz-scr,#wizard .wiz-seg{transition:none}}';
+        + '#wizard .wiz-graph>svg,#wizard .wiz-look>svg{animation:none}#wizard [data-wiz-watch] .wiz-scr,#wizard .wiz-seg{transition:none}}';
 
     var api = { CSS: WIZ_CSS, ICON_BACK: ICON_BACK, ICON_DONE: ICON_DONE, ICON_FLICK: ICON_FLICK, ICON_X: ICON_X };
 

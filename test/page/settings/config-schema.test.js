@@ -94,7 +94,7 @@ const EXPECTED_KEYS = [
   // stores it apart from the settings (settings/adapter/saved-presets-store.js).
   'presets',
   'backlightDim','backlightDimStartHour','backlightDimEndHour','backlightDimColor',
-  'temperatureUnits','aqiSource','aqiScale','windUnits','distanceUnits','feelsFormula','dayNightShading','healthMode','hrScale','secondaryLine','secondaryLineFill','secondaryLineStyle','windScale','pressureScale','thirdLine','thirdLineStyle','fourthLine','fourthLineStyle','fifthLine','fifthLineStyle','tempSlotDisplay',
+  'temperatureUnits','aqiSource','aqiScale','windUnits','distanceUnits','feelsFormula','dayNightShading','tempFreezeBlue','healthMode','hrScale','secondaryLine','secondaryLineFill','secondaryLineStyle','windScale','pressureScale','thirdLine','thirdLineStyle','fourthLine','fourthLineStyle','fifthLine','fifthLineStyle','tempSlotDisplay',
   'windLineShow','gustLineShow','uvLineShow',
   'precipLineFrom','cloudLineFrom','windLineFrom','uvLineFrom','rainBarFrom','radarBarFrom',
   'tempSlotSeparator','tempSlotSeparatorCustom','tempSlotSeparatorSpaced','tempSlotOrder',
@@ -3549,7 +3549,8 @@ test('pressureScale hint copy quotes the curve core (no drift)', () => {
 });
 
 // --- Graph colors (Graphs tab, Forecast pane) -----------------------------------
-// One card on the pane with one row that opens the Graph colors dialog; the dialog holds
+// One card on the pane with one row that opens the Graph colors dialog, and under it the
+// temperature line's own switch, Blue below freezing; the dialog holds
 // one row per graph metric plus the night band, each opening its own sheet. Every colour
 // is a CONCRETE per-polarity value defaulting to the built-in line-style.js resolves
 // today, so a picker opens with the colour the graph already draws highlighted — no Auto
@@ -3576,10 +3577,11 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
   assert.equal(graphDialog(schema).collapsible, undefined);
   // One nav row, labelled for what it opens: the Graph colors dialog, its rows counted; it carries
   // the theme gate, and a card with no row to show drops out (engine buildCards), so a B&W theme
-  // leaves no empty card under the plain subheader.
-  assert.deepEqual(card.items, [{ type: 'sheet', sheetId: 'graphColors', label: 'Graph colors',
+  // leaves no empty card under the plain subheader. Under it Blue below freezing (the next test).
+  assert.deepEqual(card.items.map((it) => it.sheetId || it.messageKey), ['graphColors', 'tempFreezeBlue']);
+  assert.deepEqual(card.items[0], { type: 'sheet', sheetId: 'graphColors', label: 'Graph colors',
     hint: 'Pick the colors of each metric and of the night shading.', navNote: '9', capabilities: ['COLOR'],
-    showWhen: { key: 'theme', nin: ['bw', 'bw-light'] } }]);
+    showWhen: { key: 'theme', nin: ['bw', 'bw-light'] } });
   const dialog = graphColorsDialog();
   assert.equal(dialog.sheetOnly, true);
   assert.equal(dialog.title, 'Graph colors');
@@ -3598,6 +3600,24 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
     assert.equal(showWhen.isVisible(sec, { theme: 'bw-light', env: { color: true } }), false);
     assert.equal(showWhen.isVisible(sec, { theme: 'dark', env: { color: false } }), false);
   });
+});
+
+test('Blue below freezing: a switch under the Graph colors row, on by default, on a colour watch\'s colour themes alone', () => {
+  const row = graphCard().items[1];
+  assert.deepEqual(row, { type: 'toggle', messageKey: lineStyle.TEMP_FREEZE_KEY, label: 'Blue below freezing',
+    defaultValue: true, hint: 'The temperature line is blue below 0\u00a0°C (32\u00a0°F) and red above.',
+    capabilities: ['COLOR'], showWhen: { key: 'theme', nin: ['bw', 'bw-light'] } });
+  assert.equal(items.filter((it) => it.messageKey === 'tempFreezeBlue').length, 1, 'one row, in the graph\'s dialog');
+  assert.equal(settings.getDefaults().tempFreezeBlue, true, 'the default an install is seeded with');
+  // The watches and themes that draw a colour, as the watch does (graph-wire.js packs the switch
+  // for env.color, and a B&W theme paints one ink).
+  const shown = (p, theme) => showWhen.isVisible(row, { theme, env: platform.computeEnv(p ? { platform: p } : null) });
+  ['basalt', 'emery', null].forEach((p) => {
+    ['dark', 'light'].forEach((theme) => assert.equal(shown(p, theme), true, p + ' ' + theme));
+    ['bw', 'bw-light'].forEach((theme) => assert.equal(shown(p, theme), false, p + ' ' + theme));
+  });
+  ['aplite', 'diorite', 'flint'].forEach((p) =>
+    ['dark', 'light', 'bw', 'bw-light'].forEach((theme) => assert.equal(shown(p, theme), false, p + ' ' + theme)));
 });
 
 test('the Graph colors dialog is nine sheet rows in metric-picker order, each identified by its badge args', () => {

@@ -34,6 +34,10 @@ var FLAG_SECONDARY_FILL = 0x01;
 // Bit 1: Bold values, so the forecast graph's high and low print bold (forecast-axis.js
 // numbersBold). Never for aplite, whose watch reads bit 0 alone.
 var FLAG_BOLD_NUMBERS = 0x02;
+// Bit 2: Blue below freezing is switched off, so the temperature line keeps one color
+// (line-style.js tempFreezeBlue; persist.h LINE_STYLE_FLAG_TEMP_ONE_COLOR). Only for a color
+// watch. Why it names the off side: ADR-0003 §10.
+var FLAG_TEMP_ONE_COLOR = 0x04;
 // The flag byte's place in the fourteen bytes (buildLineStyleBytes).
 var FLAGS_AT = 3;
 // persist.h LINE_STYLE_FROM_TOP: bit 5 of a non-stripe line's style byte.
@@ -115,7 +119,8 @@ function buildPaletteTuples(settings, watchInfo) {
  *   [0] main-metric line colour    (GColor8 argb)
  *   [1] area fill colour           (GColor8 argb)
  *   [2] second-metric line colour  (GColor8 argb)
- *   [3] line flags — bit 0 = fill on, bit 1 = the high and low in bold
+ *   [3] line flags — bit 0 = fill on, bit 1 = the high and low in bold, bit 2 = the
+ *       temperature in one color
  *   [4] full-height night hatch    (GColor8 argb)  ┐ bytes [4..7] are byte-for-byte
  *   [5] day line at midnight       (GColor8 argb)  │ the watch's NIGHT_COLORS persist
  *   [6] night-area underlay base   (GColor8 argb)  │ blob (NIGHT_COLOR_BYTES = 4);
@@ -141,6 +146,9 @@ function buildPaletteTuples(settings, watchInfo) {
  * the switch, so never for aplite; with Bold values off the bytes are the ones sent before.
  * The watch keeps it for every screen (persist.h persist_get_forecast_numbers_bold): a graph
  * style's record carries the bytes without it (recordLineStyleBytes).
+ *
+ * Its bit 2 (FLAG_TEMP_ONE_COLOR), Blue below freezing switched off, is each graph's own, so a
+ * graph style's record keeps it.
  *
  * The colours are line-style.js resolveGraphColors' answer for this watch, the one
  * resolution the settings preview runs too (ADR-0003 §8). rgbToGColor8 matches Pebble's
@@ -171,7 +179,8 @@ function buildLineStyleBytes(settings, watchInfo) {
             drawFrom.lineEdge(settings, lineKey, env));
     }
     var flags = (s.fillOn ? FLAG_SECONDARY_FILL : 0)
-        | (forecastAxis.numbersBold(settings, env) ? FLAG_BOLD_NUMBERS : 0);
+        | (forecastAxis.numbersBold(settings, env) ? FLAG_BOLD_NUMBERS : 0)
+        | (env.color && !lineStyle.tempFreezeBlue(settings) ? FLAG_TEMP_ONE_COLOR : 0);
     return [
         rainTier.rgbToGColor8(s.secondary),
         rainTier.rgbToGColor8(s.fill),
@@ -194,7 +203,8 @@ function buildLineStyleBytes(settings, watchInfo) {
  * The line styling a graph style's record carries (graph-style-wire.js packRecord): the
  * fourteen bytes without Bold values' bit (FLAG_BOLD_NUMBERS). Bold values is one setting for
  * every graph, not a style's own: the flat CLAY_LINE_STYLE_UINT8 alone carries it, so a flip of
- * the switch leaves every record as it was, on the watch's flash too.
+ * the switch leaves every record as it was, on the watch's flash too. The other flags, the fill
+ * and Blue below freezing, are the style's own and stay.
  * @param {Object} settings A graph style's settings (graph-styles.js settingsFor).
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result, or null.
  * @returns {number[]} The fourteen bytes, bit 1 of the flag byte clear.
@@ -263,6 +273,7 @@ function buildGraphTuples(settings, watchInfo) {
 module.exports = {
     FLAG_SECONDARY_FILL: FLAG_SECONDARY_FILL,
     FLAG_BOLD_NUMBERS: FLAG_BOLD_NUMBERS,
+    FLAG_TEMP_ONE_COLOR: FLAG_TEMP_ONE_COLOR,
     FLAGS_AT: FLAGS_AT,
     LINE_BIT: LINE_BIT,
     FLOAT_BIT: FLOAT_BIT,

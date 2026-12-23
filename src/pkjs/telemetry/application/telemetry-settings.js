@@ -908,6 +908,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         btIcons: safe.btIcons,
         secondaryLine: safe.secondaryLine,
         secondaryLineFill: Boolean(safe.secondaryLineFill),
+        // Blue below freezing, the first graph's as chosen (line-style.js tempFreezeBlue: on
+        // unless switched off), on the color watches, the ones with the switch. Lockstep with
+        // handler.ts -- deploy it first.
+        tempFreezeBlue: env.color ? lineStyle.tempFreezeBlue(safe) : undefined,
         windScale: safe.windScale,
         // The wind, gust and UV lines' Show, 'all' or 'alert' (line-alert.js showOf:
         // absent or junk reads 'all'), as chosen: whether that metric is on a line at

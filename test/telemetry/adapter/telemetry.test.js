@@ -850,6 +850,7 @@ const HEAVIEST_SETTINGS = {
   // Grid lines on (one digit whatever the values say).
   gridLines: true, gridValues: 'right',
   doubleFlick: false,  // false: the longer JSON value
+  tempFreezeBlue: false,  // and here
   secondaryLine: 'precip_prob', secondaryLineFill: true, windScale: 'high',
   pressureScale: 'high', thirdLine: 'wind', barSource: 'precip_prob',
   // The third and fourth metric lines on their longest realistic options (the UI
@@ -1265,6 +1266,24 @@ test('snapshot reports largeGraphFont as a real boolean, on emery only', () => {
   });
 });
 
+test('snapshot reports tempFreezeBlue as a real boolean, on unless switched off, on the color watches alone', () => {
+  // An unknown watch reads as a color one (platform.js), as for the graph colors.
+  [{ platform: 'basalt' }, EMERY, undefined].forEach((watchInfo) => {
+    [[{}, true], [{ tempFreezeBlue: true }, true], [{ tempFreezeBlue: false }, false]].forEach(([settings, want]) => {
+      assert.strictEqual(buildSettingsSnapshot(settings, watchInfo).tempFreezeBlue, want,
+        JSON.stringify([watchInfo, settings]));
+    });
+  });
+  // A black and white watch has no such switch, so a leftover says nothing; the key stays (the lockstep).
+  ['diorite', 'flint', 'aplite'].forEach((platform) => {
+    [{}, { tempFreezeBlue: true }, { tempFreezeBlue: false }].forEach((settings) => {
+      const snap = buildSettingsSnapshot(settings, { platform });
+      assert.strictEqual(snap.tempFreezeBlue, undefined, platform + ' ' + JSON.stringify(settings));
+      assert.ok(Object.prototype.hasOwnProperty.call(snap, 'tempFreezeBlue'), platform);
+    });
+  });
+});
+
 test('snapshot includes doubleFlick as a real boolean', () => {
   assert.strictEqual(buildSettingsSnapshot({ doubleFlick: true }).doubleFlick, true);
   assert.strictEqual(buildSettingsSnapshot({}).doubleFlick, false);
@@ -1643,6 +1662,7 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // without the graph) in the place of the first graph's forecastAxisNumbers and grid, and on emery
 // dayNightShading, made it 4145 of 4608, headroom 463. Each screen's Stack high and low in its code
 // (100000 with it: 6 digits, as the fixture's three are) made it 4148 of 4608, headroom 460.
+// Blue below freezing (tempFreezeBlue, off: the longer value) made it 4171 of 4608, headroom 437.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the

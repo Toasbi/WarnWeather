@@ -15,6 +15,7 @@ const { commands, lineVertices, near: pathNear, pathY } = require('../../helpers
 const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const DG = require('../../../src/pkjs/page/telemetry/preview-diagnostics.js');
 const RAIN = require('../../../src/pkjs/page/forecast-graphs/preview-rain.js');
+const SVG = require('../../../src/pkjs/page/settings/preview-svg.js');
 // The graph-colour key vocabulary and its built-in table — the preview resolves through
 // it, so the graph-colour cases below derive their keys and defaults from it too.
 const lineStyle = require('../../../src/pkjs/forecast-graphs/domain/line-style.js');
@@ -752,6 +753,31 @@ test('legend lists the shown series with palette colors (color watch)', () => {
   assert.ok(svg.indexOf('>Precip %<') >= 0, 'main metric entry (Precip %)');
   assert.ok(svg.indexOf('>Wind<') >= 0, 'second metric entry (Wind)');
   assert.ok(svg.indexOf('>Rain<') >= 0, 'Rain entry (bars on)');
+});
+
+// The hourly sample is a June day that never freezes, so in an hourly graph's dialog the legend is
+// where the pinned preview shows Blue below freezing (GitHub issue #167).
+test('Temp\'s glyph is half blue, half red while the line is blue below freezing, and nothing else changes', () => {
+  const S = { barSource: 'rain', rainBarColor: 'multicolor', secondaryLine: 'precip_prob', thirdLine: 'wind', windScale: 'mid',
+    dayNightShading: true };
+  const one = SVG.lineGlyph(20, 32, 112, 2.2, '#FF0000');
+  [['dark', '#00AAFF'], ['light', '#0055FF']].forEach(([theme, blue]) => {
+    const T = Object.assign({ theme }, S), off = Object.assign({ tempFreezeBlue: false }, T);
+    const both = SVG.lineGlyph(20, 32, 112, 2.2, '#FF0000', blue);
+    const on = FC.forecastPreview(T, { color: true }), plain = FC.forecastPreview(off, { color: true });
+    assert.equal(on.split(both).length, 2, theme + ': the glyph in both colours');
+    assert.equal(plain.split(one).length, 2, theme + ': the glyph in red with the switch off');
+    assert.equal(on.replace(both, one), plain, theme + ': the same picture otherwise');
+    assert.equal(FC.legend(T, { color: true })[0].cold, blue, theme);
+    assert.equal(FC.legend(off, { color: true })[0].cold, null, theme + ', the switch off');
+  });
+  // The other lines have one colour; and one ink on a Black & White theme or watch, whatever is stored.
+  assert.ok(FC.legend(S, { color: true }).slice(1).every((row) => !row.cold), 'the temperature alone');
+  [['bw', true], ['bw-light', true], ['dark', false], ['light', false]].forEach(([theme, color]) => {
+    const T = Object.assign({ theme }, S);
+    assert.equal(FC.legend(T, { color })[0].cold, null, theme + (color ? '' : ', a black-and-white watch'));
+    assert.equal(FC.forecastPreview(T, { color }), FC.forecastPreview(Object.assign({ tempFreezeBlue: false }, T), { color }));
+  });
 });
 
 test('legend wraps onto a second row when three metrics + Rain outgrow the frame', () => {

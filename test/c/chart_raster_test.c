@@ -7,9 +7,10 @@
 // polarity and the line styles: straight lines), as Pebble 2 and Pebble 2 Duo are (black and
 // white, with the rounded corners: WW_LINE_CURVE; the curves' cases alone, the bars and the
 // re-shade being the colour watches' pictures) and as emery is (colour, with the corners). A
-// curved line's strokes the canvas records point by point instead (a curve's slanted steps are
-// the SDK's to draw).
+// line's strokes the canvas records point by point instead, each with its colour (a slanted
+// stroke is the SDK's to draw).
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "c/appendix/chart.h"
@@ -35,6 +36,7 @@ static const ChartDef DEF = { .num_slots = 4, .tick_w = 1, .bar_pad = 1, .bar_w 
 #define TIER5    0xE0
 #define UNDERLAY 0xC6
 #define INK      0xDB
+#define COLD     0xCB
 static const struct { uint8_t argb; char letter; } LEGEND[] = {
     { UNDER, '.' }, { BLACK, 'k' }, { WHITE, 'w' }, { TIER1, '1' }, { TIER2, '2' },
     { TIER3, '3' }, { TIER4, '4' }, { TIER5, '5' }, { UNDERLAY, 'u' }, { INK, 'h' },
@@ -82,26 +84,24 @@ void graphics_draw_pixel(GContext *ctx, GPoint point) {
     plot(point.x, point.y, s_stroke);
 }
 
-#if defined(WW_LINE_CURVE)
-// A curved line's strokes, recorded: each from the point the last one ended on, one column on.
+// A line's strokes, recorded: each from the point the last one ended on, in its colour.
 #define MAX_STROKES 64
 static GPoint s_stroke_from[MAX_STROKES], s_stroke_to[MAX_STROKES];
+static uint8_t s_stroke_ink[MAX_STROKES];
 static int s_strokes;
 static bool s_record;
-#endif
 
 void graphics_draw_line(GContext *ctx, GPoint p0, GPoint p1) {
     (void) ctx;
-#if defined(WW_LINE_CURVE)
     if (s_record) {
         if (s_strokes < MAX_STROKES) {
             s_stroke_from[s_strokes] = p0;
             s_stroke_to[s_strokes] = p1;
+            s_stroke_ink[s_strokes] = s_stroke.argb;
         }
         s_strokes++;
         return;
     }
-#endif
     if (s_stroke_width != 1) { unmodelled("a line wider than 1 px"); }
     if (p0.x != p1.x && p0.y != p1.y) { unmodelled("a slanted line"); }
     const int x0 = p0.x < p1.x ? p0.x : p1.x, x1 = p0.x < p1.x ? p1.x : p0.x;
@@ -450,6 +450,73 @@ static void test_contour_hatch(void) {
 }
 #endif
 
+// --- Lines ----------------------------------------------------------------------------------
+static bool same_point(GPoint a, GPoint b) {
+    return a.x == b.x && a.y == b.y;
+}
+
+// No row of the canvas: a line in one colour.
+#define NO_COLD_ROW 1000
+
+// The recorded strokes against the points at[0 .. n) the line runs through: one from each point
+// to the next, in INK, or in COLD where it runs under row `cold_row`. A step over that row is two
+// strokes that meet on it, less than a column off the straight way.
+static void expect_through(const char *name, const GPoint *at, int n, int cold_row) {
+    int k = 0;
+    for (int i = 0; i + 1 < n; ++i) {
+        GPoint from = at[i];
+        const GPoint end = at[i + 1];
+        const bool over = (from.y < cold_row) != (end.y < cold_row)
+            && from.y != cold_row && end.y != cold_row;
+        for (int part = over ? 0 : 1; part < 2; ++part, ++k) {
+            if (k >= s_strokes || k >= MAX_STROKES) { break; }
+            const GPoint to = s_stroke_to[k];
+            const int dx = end.x - at[i].x, dy = end.y - at[i].y;
+            const int off = (to.x - at[i].x) * dy - (to.y - at[i].y) * dx;   // columns * dy
+            const bool lands = part ? same_point(to, end)
+                                    : to.y == cold_row && off < abs(dy) && off > -abs(dy);
+            const uint8_t ink = from.y > cold_row || to.y > cold_row ? COLD : INK;
+            if (!same_point(s_stroke_from[k], from) || !lands || s_stroke_ink[k] != ink) {
+                printf("FAIL %s: stroke %d of %d is (%d, %d) -> (%d, %d) in %02X, on the way from "
+                       "(%d, %d) to (%d, %d)\n", name, k, s_strokes, s_stroke_from[k].x,
+                       s_stroke_from[k].y, to.x, to.y, s_stroke_ink[k], at[i].x, at[i].y, end.x,
+                       end.y);
+                s_failures++;
+                return;
+            }
+            from = to;
+        }
+    }
+    if (k != s_strokes || s_unmodelled) {
+        printf("FAIL %s: %d strokes, want %d%s%s\n", name, s_strokes, k,
+               s_unmodelled ? ", and it drew " : "", s_unmodelled ? s_unmodelled : "");
+        s_failures++;
+    }
+}
+
+static GPoint s_line_pts[6];
+
+// A 1 px SOLID line over `values`, 0 to 100.
+static ChartLayer line_layer(const int16_t *values, int count, int zero_absent) {
+    return (ChartLayer){ CHART_LAYER_LINE, .line = {
+        .values = values, .points = s_line_pts, .count = (uint16_t) count, .lo = 0, .hi = 100,
+        .color = { .argb = INK }, .width = 1, .style = CHART_LINE_SOLID,
+        .zero_absent = (uint8_t) zero_absent } };
+}
+
+// Draw `l`, recording its strokes.
+static void draw_recorded(const ChartLayer *l) {
+    s_strokes = 0;
+    s_record = true;
+    draw(THEME_DARK, l);
+    s_record = false;
+}
+
+static void draw_line(const int16_t *values, int count, int zero_absent) {
+    const ChartLayer l = line_layer(values, count, zero_absent);
+    draw_recorded(&l);
+}
+
 #if defined(WW_LINE_CURVE)
 // --- Curves (chart_corner.h) -----------------------------------------------------------------
 // The pictures and strokes below are drawn by the header's walk (chart_corner_row), so they hold
@@ -530,54 +597,22 @@ static void test_contour_tail(void) {
 }
 #endif
 
-static bool same_point(GPoint a, GPoint b) {
-    return a.x == b.x && a.y == b.y;
+// The points of columns x0 to x1 of the curve through v[0 .. n), `before` and `after` the rows of
+// the vertices past its ends: what a curved line's strokes run through, a column a stroke.
+static int curve_points(GPoint *at, const GPoint *v, int n, int before, int after, int x0,
+                        int x1) {
+    for (int x = x0; x <= x1; ++x) {
+        at[x - x0] = GPoint(x, chart_corner_row(v, n, 0, before, after, x));
+    }
+    return x1 - x0 + 1;
 }
 
 // A curved line's strokes against the points the header puts its curve through: from each
 // vertex of each run one column at a time to the run's last vertex.
 static void expect_strokes(const char *name, const GPoint *v, int n, int before, int after,
                            int x0, int x1) {
-    int k = 0;
-    GPoint at = GPoint(x0, chart_corner_row(v, n, 0, before, after, x0));
-    for (int x = x0 + 1; x <= x1; ++x, ++k) {
-        const GPoint to = GPoint(x, chart_corner_row(v, n, 0, before, after, x));
-        if (k >= s_strokes || k >= MAX_STROKES || !same_point(s_stroke_from[k], at)
-                || !same_point(s_stroke_to[k], to)) {
-            printf("FAIL %s: stroke %d of %d is not (%d, %d) -> (%d, %d)\n", name, k, s_strokes,
-                   at.x, at.y, to.x, to.y);
-            s_failures++;
-            return;
-        }
-        at = to;
-    }
-    if (k != s_strokes) {
-        printf("FAIL %s: %d strokes, want %d\n", name, s_strokes, k);
-        s_failures++;
-    }
-}
-
-static GPoint s_line_pts[6];
-
-// A 1 px SOLID line over `values`, 0 to 100.
-static ChartLayer line_layer(const int16_t *values, int count, int zero_absent) {
-    return (ChartLayer){ CHART_LAYER_LINE, .line = {
-        .values = values, .points = s_line_pts, .count = (uint16_t) count, .lo = 0, .hi = 100,
-        .color = { .argb = INK }, .width = 1, .style = CHART_LINE_SOLID,
-        .zero_absent = (uint8_t) zero_absent } };
-}
-
-// Draw `l`, recording its strokes.
-static void draw_recorded(const ChartLayer *l) {
-    s_strokes = 0;
-    s_record = true;
-    draw(THEME_DARK, l);
-    s_record = false;
-}
-
-static void draw_line(const int16_t *values, int count, int zero_absent) {
-    const ChartLayer l = line_layer(values, count, zero_absent);
-    draw_recorded(&l);
+    GPoint at[CANVAS_W];
+    expect_through(name, at, curve_points(at, v, n, before, after, x0, x1), NO_COLD_ROW);
 }
 
 static void test_curved_lines(void) {
@@ -717,25 +752,62 @@ static void test_curved_lines(void) {
 }
 #else
 // --- Straight lines (Pebble Time: no WW_LINE_CURVE) --------------------------------------------
-// A SOLID line is the SDK's open path through its vertices, as the store build draws it: the one
-// call the canvas leaves unmodelled, and nothing else drawn.
+// A SOLID line's strokes run from vertex to vertex, as the SDK's open path strokes them.
 static void test_straight_line(void) {
     static const int16_t VALUES[] = { 0, 30, 90, 0 };
-    GPoint pts[4];
-    const ChartLayer l = (ChartLayer){ CHART_LAYER_LINE, .line = {
-        .values = VALUES, .points = pts, .count = 4, .lo = 0, .hi = 100,
-        .color = { .argb = INK }, .width = 1, .style = CHART_LINE_SOLID,
-        .zero_absent = CHART_ZERO_JOIN } };
-    draw(THEME_DARK, &l);
-    bool blank = true;
-    for (int y = 0; y < CANVAS_H; ++y) {
-        for (int x = 0; x < CANVAS_W; ++x) { blank = blank && s_px[y][x] == UNDER; }
+    draw_line(VALUES, 4, CHART_ZERO_JOIN);
+    const GPoint v[] = { GPoint(1, 11), GPoint(7, 8), GPoint(13, 2), GPoint(19, 11) };
+    expect_through("a straight line", v, 4, NO_COLD_ROW);
+}
+#endif
+
+#if defined(PBL_COLOR)
+// --- A line in two colours (the forecast's temperature, blue below freezing) --------------------
+// The points a line through v[0 .. n) runs through on this build: a curve's columns, or its
+// vertices.
+static int line_points(GPoint *at, const GPoint *v, int n) {
+#if defined(WW_LINE_CURVE)
+    return curve_points(at, v, n, CHART_CURVE_NO_END, CHART_CURVE_NO_END, v[0].x, v[n - 1].x);
+#else
+    memcpy(at, v, (size_t) n * sizeof(v[0]));
+    return n;
+#endif
+}
+
+static void test_two_colours(void) {
+    // Down over row 6, up onto it and on over it: 80, 20, 50 and 90 stand on rows 3, 9, 6 and 2.
+    static const int16_t VALUES[] = { 80, 20, 50, 90 };
+    const GPoint v[] = { GPoint(1, 3), GPoint(7, 9), GPoint(13, 6), GPoint(19, 2) };
+    GPoint at[CANVAS_W];
+    const int n = line_points(at, v, 4);
+    ChartLayer l = line_layer(VALUES, 4, CHART_ZERO_DATA);
+    l.line.cold = (GColor){ .argb = COLD };
+    // Each: the rows over the zero row 11 under which it is cold, and that row. No row of the
+    // line lies under row 9, every one under row 1; 0 is a line in one colour, 255 all of it cold.
+    static const struct { const char *name; uint8_t cold_h; int row; } CASES[] = {
+        { "two colours at row 6", 5, 6 }, { "two colours at row 5", 6, 5 },
+        { "two colours at its lowest row", 2, 9 }, { "two colours over it all", 10, 1 },
+        { "one colour", 0, NO_COLD_ROW }, { "cold all along", 255, -244 },
+    };
+    for (size_t k = 0; k < sizeof(CASES) / sizeof(CASES[0]); ++k) {
+        l.line.cold_h = CASES[k].cold_h;
+        draw_recorded(&l);
+        expect_through(CASES[k].name, at, n, CASES[k].row);
     }
-    if (!s_unmodelled || strcmp(s_unmodelled, "an open path") != 0 || !blank) {
-        printf("FAIL a straight line: %s, the canvas %s\n", s_unmodelled ? s_unmodelled : "no path",
-               blank ? "blank" : "drawn on");
-        s_failures++;
-    }
+    // A level stretch on the row itself is not under it.
+    static const int16_t LEVEL[] = { 50, 50, 50, 50 };
+    const GPoint level[] = { GPoint(1, 6), GPoint(7, 6), GPoint(13, 6), GPoint(19, 6) };
+    l.line.values = LEVEL;
+    l.line.cold_h = 5;
+    draw_recorded(&l);
+    expect_through("level on the row", at, line_points(at, level, 4), 6);
+    // One that hangs from the top (a metric line's Draw from: Top) is in one colour, its rows
+    // counted from the top edge: 80, 20, 50 and 90 on rows 8, 2, 5 and 9.
+    const GPoint hung[] = { GPoint(1, 8), GPoint(7, 2), GPoint(13, 5), GPoint(19, 9) };
+    ChartLayer top = line_layer(VALUES, 4, CHART_ZERO_JOIN);
+    top.from_top = 1;
+    draw_recorded(&top);
+    expect_through("one colour, hanging", at, line_points(at, hung, 4), NO_COLD_ROW);
 }
 #endif
 
@@ -752,6 +824,9 @@ int main(void) {
 #endif
 #if defined(WW_LINE_CURVE) && defined(PBL_COLOR)
     test_contour_tail();
+#endif
+#if defined(PBL_COLOR)
+    test_two_colours();
 #endif
     if (s_failures) {
         printf("%d chart raster failure(s)\n", s_failures);

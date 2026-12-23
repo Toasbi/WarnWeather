@@ -31,8 +31,8 @@
 // point line is (tempAxisLineDrawn). A dormant value is kept, but read as its default here, so
 // the wire bits stay canonical (all zero exactly when the graph is today's) and a dormant flip
 // resends nothing. The bake alone doesn't (bakesScale): with High and low Off it still puts the
-// scale's ends in TEMP_MIN / TEMP_MAX, which the watch places its grid lines by, so that graph's
-// record rides to say so (scaleUnsaid).
+// scale's ends in TEMP_MIN / TEMP_MAX, which the watch places its grid lines and Blue below
+// freezing by, so that graph's record rides to say so (scaleUnsaid).
 //
 // THE WATCH. emery only. The wire bits ride the CLAY_LARGE_GRAPH_FONT int (bit 0 Larger graph
 // fonts, bits 2, 3 and 5 these; src/c/appendix/config.h GRAPH_OPT_*), which only emery's C

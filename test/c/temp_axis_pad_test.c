@@ -633,6 +633,62 @@ static int ink_bottom(int y, int h) { return y + h - 1; }
 static int hi_today(int h, bool emery) { return emery ? status_ink_top(18) - status_ink_top(h) : -3; }
 static int lo_today(int h, int baseline) { return baseline - h - 2; }
 
+// Blue below freezing (THE header's BLUE BELOW FREEZING): the rows under which the curve is blue.
+// Three margins of 7 in a 50-row plot leave the curve 36 rows.
+static TempAxisFit fit_over(int lo, int hi, int plot_h) {
+    const TempMargin m = { INSET, INSET };
+    return temp_axis_fit_range((TempAxisRange){ lo, hi }, m, plot_h, 250);
+}
+
+static void test_freezing(void) {
+    const TempAxisRange whole = { 0, 250 };
+    // 14 to 68 °F (-10 to 20 °C): 32 °F is a third of the way up, 12 of the 36 rows over row 7.
+    assert(temp_axis_cold_rows(fit_over(0, 250, 50), whole, 14, 68) == 19);
+    // The air on bytes 50 to 200 of a scale a feels-like line widened: 20 to 50 °F puts 32 °F on
+    // byte 110, 15.84 rows over the margin's.
+    assert(temp_axis_cold_rows(fit_over(0, 250, 50), (TempAxisRange){ 50, 200 }, 20, 50) == 22);
+    // Never below freezing: no row, 32 °F itself included (0 °C is red). Always below: every row.
+    assert(temp_axis_cold_rows(fit_over(0, 250, 50), whole, 33, 60) == 0);
+    assert(temp_axis_cold_rows(fit_over(0, 250, 50), whole, 32, 60) == 0);
+    assert(temp_axis_cold_rows(fit_over(0, 250, 50), whole, -4, 31) == TEMP_AXIS_ALL_COLD);
+    // A high of exactly 32 °F: blue up to the curve's top row, which stays red.
+    assert(temp_axis_cold_rows(fit_over(0, 250, 50), whole, 14, 32) == 50 - INSET);
+    // A flat curve, all on one byte (no degrees to divide by).
+    const TempAxisRange flat = { 125, 125 };
+    assert(temp_axis_cold_rows(fit_over(125, 125, 50), flat, 20, 20) == TEMP_AXIS_ALL_COLD);
+    assert(temp_axis_cold_rows(fit_over(125, 125, 50), flat, 32, 32) == 0);
+    assert(temp_axis_cold_rows(fit_over(125, 125, 50), flat, 60, 60) == 0);
+    // A fit over fewer hours than the air's low and high (emery: the hours on screen). -4 to
+    // 68 °F puts 32 °F on byte 125: hours on bytes 150 to 250 lie over it, so none is blue; hours
+    // on bytes 0 to 60 under it, a row past the plot's top; and past the byte's reach, every row.
+    assert(temp_axis_cold_rows(fit_over(150, 250, 50), whole, -4, 68) == 0);
+    assert(temp_axis_cold_rows(fit_over(0, 60, 50), whole, -4, 68) == 82);
+    assert(temp_axis_cold_rows(fit_over(0, 10, 50), whole, -4, 68) == TEMP_AXIS_ALL_COLD);
+    // Every byte's side: one at freezing or over it never stands under the row, one below it never
+    // over it (it may share it).
+    int blue = 0, red = 0;
+    for (int lo = -40; lo < 32; lo += 3) {
+        for (int hi = 32; hi <= 100; hi += 7) {
+            for (int plot_h = 20; plot_h <= 100; plot_h += 11) {
+                const TempAxisFit f = fit_over(0, 250, plot_h);
+                const int cold = temp_axis_cold_rows(f, whole, lo, hi);
+                for (int b = 0; b <= 250; ++b) {
+                    int16_t row = (int16_t) b;
+                    temp_axis_rows(&row, 1, f, false);
+                    if (b * (hi - lo) >= (32 - lo) * 250) {
+                        assert(row >= cold);
+                        ++red;
+                    } else {
+                        assert(row <= cold);
+                        blue += row < cold;
+                    }
+                }
+            }
+        }
+    }
+    assert(blue > 100000 && red > 100000);
+}
+
 static void test_label_examples(void) {
     // Nothing anchored, no stripe band: the curve spans today's inset rows, which lie beyond
     // today's label ink centres in every view, so neither label moves.
@@ -1635,6 +1691,7 @@ int main(void) {
     test_layout_cases();
     test_top_band_inset();
     test_unchanged_frames();
+    test_freezing();
     test_label_examples();
     test_label_invariants();
     test_label_curve();

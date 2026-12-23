@@ -851,10 +851,27 @@
             && !(styled && isStripeStyle(settings, 'secondaryLineStyle'));
     }
 
+    // The graph's switch that colors its temperature line by value (Blue below freezing).
+    var TEMP_FREEZE_KEY = 'tempFreezeBlue';
+
+    /**
+     * Whether a graph's temperature line is blue below freezing (0 °C, 32 °F) and red from there
+     * up: on unless it was switched off, so a graph stored before the switch has it too. Only a
+     * color render draws the two colors (renderContextFor's isColor); a Black & White one has a
+     * single ink, whatever this says.
+     * @param {Object} settings Clay settings (tempFreezeBlue).
+     * @returns {boolean}
+     */
+    function tempFreezeBlue(settings) {
+        return settings[TEMP_FREEZE_KEY] !== false;
+    }
+
     var api = {
         renderContextFor: renderContextFor,
         resolveGraphColors: resolveGraphColors,
         mainLineFills: mainLineFills,
+        TEMP_FREEZE_KEY: TEMP_FREEZE_KEY,
+        tempFreezeBlue: tempFreezeBlue,
         GRAPH_METRICS: GRAPH_METRICS,
         METRIC_SLUG: METRIC_SLUG,
         METRIC_ROLES: METRIC_ROLES,

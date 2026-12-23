@@ -309,6 +309,7 @@
  "statusBar6OnDemandRightItems": ["basalt","diorite","emery","flint"],
  "rainBarColor": ["basalt","emery"],
  "rainBarFrom": ["basalt","diorite","emery","flint"],
+ "tempFreezeBlue": ["basalt","emery"],
  "gcPrecipLineDark": ["basalt","emery"],
  "gcPrecipLineLight": ["basalt","emery"],
  "gcPrecipFillDark": ["basalt","emery"],

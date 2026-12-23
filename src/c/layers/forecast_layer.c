@@ -181,6 +181,26 @@ static inline SeriesId graph_style_series(uint8_t t) {
 #define SERIES_TREND(rec, s) (s)
 #endif
 
+#if defined(PBL_COLOR)
+// Whether the temperature draws in one color: in a Black & White theme's one ink, or with Blue
+// below freezing off (persist.h LINE_STYLE_FLAG_TEMP_ONE_COLOR).
+static bool forecast_temp_one_color(void) {
+    if (theme_is_bw()) { return true; }
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: its graph style's record's, while it has one.
+    if (s_style.len) {
+        return (s_style.rec[GS_LINE_STYLE + GS_LS_FLAGS] & LINE_STYLE_FLAG_TEMP_ONE_COLOR) != 0;
+    }
+#endif
+    return persist_get_temp_one_color();
+}
+// The temperature curve's color below freezing, the last fields of its layer literal: `color` under
+// the row fit_temp_axis found.
+#define TEMP_COLD(ds, color) , .cold = (color), .cold_h = (ds)->cold_h
+#else
+#define TEMP_COLD(ds, color)
+#endif
+
 // Chart config: frame + ticks + slots in one block. Two variants because
 // the axis colour tracks the night-overlay state — orange (or theme_fg() on
 // B&W) normally, darker grey under night shading so the axis reads as
@@ -787,26 +807,31 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
     const int n = ds->num_entries;
     const int fit_n = FORECAST_FIT_N(ds, n);   // emery: the hours on screen (12 h, long)
     TempAxisRange range = TEMP_AXIS_RANGE_NONE;
+#if defined(PBL_COLOR)
+    TempAxisRange air = TEMP_AXIS_RANGE_NONE;   // the bytes of TEMP_MIN and TEMP_MAX
+#endif
     for (Series *s = first; s < end; ++s) {
         if (s == first || (s->present && s->line.inset_y)) {
             temp_axis_range_widen(&range, s->line.values, fit_n, s->line.floating);
         }
+#if defined(PBL_COLOR)
+        if (s == first) { air = range; }   // the curve's own lowest and highest
+#endif
     }
 #if defined(PBL_PLATFORM_EMERY)
+    air = forecast_temp_ends(ds);
     // emery: with grid lines on, the fit temp_grid.h temp_grid_fit gives (THE ONE LINE, THE ONE
-    // NUMBER, THE SECOND LINE) on the grid lines' band (THE SCALE): the bytes TEMP_MIN and TEMP_MAX
-    // stand on (forecast_temp_ends), read before they turn into rows below. Its numbers count by the
-    // ink of the size they print in (THE SIZES), in the paint scratch's lines, which grid_build fills
-    // again after. The fit and the lines' band and range stay in ds for grid_build. No grid lines
-    // over a days graph's empty frame (no series yet). A plot shorter than both margins and the
-    // curve's rows gives up margin rows (temp_axis_pad.h SHORT GRAPHS).
+    // NUMBER, THE SECOND LINE) on that band. Its numbers count by the ink of the size they print
+    // in (THE SIZES), in the paint scratch's lines, which grid_build fills again after. The fit
+    // and the lines' band and range stay in ds for grid_build. No grid lines over a days graph's
+    // empty frame (no series yet). A plot shorter than both margins and the curve's rows gives up
+    // margin rows (temp_axis_pad.h SHORT GRAPHS).
     const TempMargin margins = temp_axis_margins_short(temp_axis_margins(first->line.inset_y,
                                                                          plot_h, anchors),
                                                        plot_h);
     TempAxisFit fit;
     ds->grid.ok = 0;
     if (grid_on() && first->present) {
-        const TempAxisRange air = forecast_temp_ends(ds);
         fit = temp_grid_fit(range, margins, plot_h, FORECAST_TREND_FULL_SCALE, air.lo, air.hi,
                             forecast_temp_min(), forecast_temp_max(), s_label_vals[0],
                             s_label_vals[1], config_get()->celsius,
@@ -821,6 +846,12 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
                                                 temp_axis_margins(first->line.inset_y, plot_h,
                                                                   anchors),
                                                 plot_h, FORECAST_TREND_FULL_SCALE);
+#endif
+#if defined(PBL_COLOR)
+    ds->cold_h = (uint8_t) temp_axis_cold_rows(fit, air, forecast_temp_min(), forecast_temp_max());
+    // Asked only while the curve has a part below freezing: on basalt, with the switch on, it is a
+    // flash read for a slot that isn't there, which walks the whole store.
+    if (ds->cold_h && forecast_temp_one_color()) { ds->cold_h = 0; }
 #endif
     for (Series *s = first; s < end; ++s) {
         if (s == first || (s->present && s->line.inset_y)) {
@@ -1292,7 +1323,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .lo = 0, .hi = TEMP_HI,
             .color = theme_pick(GColorRoseVale, theme_fg()), .width = first->line.width - 1,
             // the step after now too, so its last vertex takes the present curve's corner
-            .ends = s_paint_past + 1 < ds->num_entries ? CHART_CURVE_AFTER : 0 } };
+            .ends = s_paint_past + 1 < ds->num_entries ? CHART_CURVE_AFTER : 0
+            TEMP_COLD(ds, GColorLiberty) } };
         chart_layer(&cr, l);
     }
     // emery: a days graph's empty frame (no series yet) draws no curve.
@@ -1304,7 +1336,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = TEMP_HI,
             .inset_top = LINE_INSET(first->line.inset_y),
             .inset_bottom = LINE_INSET(first->line.inset_y),
-            .color = first->line.color, .width = first->line.width TEMP_ENDS } };
+            .color = first->line.color, .width = first->line.width TEMP_ENDS
+            TEMP_COLD(ds, theme_is_light() ? GColorBlueMoon : GColorVividCerulean) } };
         chart_layer(fr, l);
     }
     *l = (ChartLayer){ CHART_LAYER_FRAME, .frame = {

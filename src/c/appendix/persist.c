@@ -176,7 +176,11 @@ enum key {
     // Appended: Daily summary's days (DAILY_SUMMARY_UINT8, layout in daily_summary.h;
     // docs/adr/0015), stored as sent so the summary shows after a restart. emery only, listed
     // everywhere (append-only).
-    DAILY_SUMMARY                 // 73 — <= DAILY_SUMMARY_MAX_BYTES, absent = none
+    DAILY_SUMMARY,                // 73 — <= DAILY_SUMMARY_MAX_BYTES, absent = none
+    // Appended: Blue below freezing switched off (bit 2 of the flag byte [3] of
+    // CLAY_LINE_STYLE_UINT8, persist.h LINE_STYLE_FLAG_TEMP_ONE_COLOR). Color watches only
+    // (PBL_COLOR), listed everywhere (append-only).
+    TEMP_ONE_COLOR                // 74 — bool, absent = the switch is on
 };
 
 // Setters report whether the stored value actually changed so callers can
@@ -1029,6 +1033,16 @@ void persist_get_night_colors(uint8_t out[NIGHT_COLOR_BYTES]) {
         return;  // short/corrupt — keep the defaults
     }
     memcpy(out, stored, sizeof(stored));
+}
+
+bool persist_get_temp_one_color(void) {
+    return store_read_bool(TEMP_ONE_COLOR);
+}
+
+// Two colors, the default, is the absent slot.
+bool persist_set_temp_one_color(bool one_color) {
+    if (!one_color) { return delete_if_present(TEMP_ONE_COLOR); }
+    return write_bool_if_changed(TEMP_ONE_COLOR, true);
 }
 #endif  // PBL_COLOR
 
