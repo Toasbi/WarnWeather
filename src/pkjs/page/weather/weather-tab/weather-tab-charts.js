@@ -1088,10 +1088,9 @@
                 + '" stroke="none" stroke-width="1" opacity="0.45"/>';
         }
         // Precip probability row every 3 h; past hours show the app's dash.
-        // Ink steps up with the chance — the wetter the hour, the more it
-        // wears the water color. Each figure is centred over the bar of the
-        // hour it is the chance for, not on the tick at that bar's left edge,
-        // where it read as half the hour before's.
+        // From 60 % a figure wears the water color, bold. Each is centred over
+        // the bar of the hour it is the chance for, not on the tick at that
+        // bar's left edge, where it read as half the hour before's.
         var over = '';
         for (i = 0; i < view.prob.length; i += 3) {
             // A midnight figure would start on a viewport seam, clipped by
@@ -1106,9 +1105,9 @@
             }
             var p = view.prob[i];
             if (p === null || p === undefined) { continue; }
-            var ink = p >= 60 ? pal.probHi : pal.muted;
+            var likely = p >= 60;
             over += '<text x="' + px + '" y="' + probY + '" text-anchor="middle" font-size="' + probSize
-                + '" font-weight="' + (p >= 60 ? 700 : 600) + '" fill="' + ink + '">'
+                + '" font-weight="' + (likely ? 700 : 600) + '" fill="' + (likely ? pal.probHi : pal.muted) + '">'
                 + Math.round(p) + '%</text>';
         }
         return assemblePanel('temp', view, pal, {

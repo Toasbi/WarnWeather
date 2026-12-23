@@ -30,7 +30,7 @@
     var WX_CSS = ''
         + '.wx-chips{display:flex;flex-wrap:wrap;gap:8px;}'
         + '.wx-chip{background:var(--ctl);color:var(--fg);border:none;border-radius:999px;padding:7px 13px;font:inherit;font-size:13px;}'
-        + '.wx-chip.on{background:linear-gradient(135deg,#D93A24,#C9321D);color:#fff;font-weight:600;}'
+        + '.wx-chip.on{background:var(--accent-fill);color:#fff;font-weight:600;}'
         + '.wx-chip.add{color:var(--muted);}'
         + '.wx-chip:disabled{opacity:0.45;}'
         + '.wx-chip-tools{margin-top:8px;display:flex;gap:14px;}'

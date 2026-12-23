@@ -628,8 +628,6 @@ test('shell.html defines the info amber for both themes', () => {
   const dark = /\n  body \{([^}]*)\}/.exec(shell);
   const light = /\n  body\.light \{([^}]*)\}/.exec(shell);
   assert.ok(dark && light, 'the body and body.light variable blocks');
-  // Measured against --card: dark rule 6.1:1 (text 6.0:1); light rule 3.65:1, over the
-  // 3:1 non-text minimum (text ~8.6:1).
   assert.match(dark[1], /--info-rule: #FFB02E;/);
   assert.match(dark[1], /--info-tint: rgba\(255,176,46,0\.12\);/);
   assert.match(light[1], /--info-rule: #945800;/);
@@ -1643,6 +1641,8 @@ test('a switch, a segmented control, a radio list and a color say their name and
   assert.equal(swatches.length, 64, 'each swatch says its color');
   assert.deepEqual(swatches.filter((s) => s.indexOf('aria-pressed="true"') !== -1).map((s) => s.slice(8, 28)),
     ['aria-label="#FF0055"']);
+});
+
 test('a muted row\'s control is off for the keyboard and a screen reader too, whatever its type', () => {
   const item = { messageKey: 'k', label: 'L', options: [['A', 'a'], ['B', 'b']] };
   const values = { toggle: true, segmented: 'a', radio: 'a', select: 'a', searchSelect: 'a', color: '#FF0055', text: 'a',
@@ -1656,8 +1656,6 @@ test('a muted row\'s control is off for the keyboard and a screen reader too, wh
   const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
   assert.match(shell, /fieldset\.off \{ display: contents; min-width: 0; margin: 0; padding: 0; border: 0; \}/,
     'the box draws nothing, in a WebView without display: contents either');
-});
-
 });
 
 test('date helpers use local YYYY-MM-DD and clamp invalid days', () => {

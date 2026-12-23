@@ -188,13 +188,14 @@ test('the cards take the page\'s note colours for every theme, and none of their
   const used = panel.WARN_CSS.match(/var\(--[a-z-]+\)/g).map((v) => v.slice(4, -1));
   used.forEach((name) => {
     assert.ok(dark.indexOf(name + ':') !== -1, name + ' is the dark theme\'s');
-    assert.ok(light.indexOf(name + ':') !== -1, name + ' is the light theme\'s');
+    // The accent under white text is the same in every theme.
+    if (name !== '--accent-fill') { assert.ok(light.indexOf(name + ':') !== -1, name + ' is the light theme\'s'); }
   });
   ['--err-tint', '--err-line', '--err-rule', '--info-tint', '--info-line', '--info-rule'].forEach((name) =>
     assert.ok(used.indexOf(name) !== -1, name));
   // The page's primary button (shell.html .cfm-btn.pri), the shadows and the dimmed page are all
   // it writes itself.
-  const own = panel.WARN_CSS.replace(/linear-gradient\(135deg,#D93A24,#C9321D\);color:#FFFFFF/g, '')
+  const own = panel.WARN_CSS.replace(/var\(--accent-fill\);color:#FFFFFF/g, '')
     .replace(/rgba\(0,0,0,0\.\d+\)/g, '');
   assert.equal(/#[0-9a-f]{3,6}\b|rgba?\(/i.test(own), false, 'no colour of its own');
 });

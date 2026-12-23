@@ -598,23 +598,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
   /**
    * The .sw switch control — the ONLY producer of the switch markup; row toggles
-   * and subheader-hosted toggles both render through here.
+   * and subheader-hosted toggles both render through here, named after their label.
    * @param {Object} item Toggle schema item.
    * @param {*} v Current value (truthy renders the switch on).
-   * @param {string} [ariaLabel] Accessible name for a switch rendered away from
-   *   its text label (a subheader-hosted toggle); omitted for row toggles, named
-   *   after their row's label.
    * @param {boolean} [disabled] Render the switch inert (a subheader-hosted toggle
-   *   whose item.disabledWhen holds — a row toggle mutes through its row's .dis
-   *   instead). The `disabled` attribute is what controlClick checks, so a switch
+   *   whose item.disabledWhen holds — a row toggle mutes with its row instead:
+   *   renderControl). The `disabled` attribute is what controlClick checks, so a switch
    *   that CSS cannot stop (keyboard, a synthetic click) still does not flip.
    * @returns {string} Switch button HTML.
    */
-  function renderToggle(item, v, ariaLabel, disabled) {
-    var name = ariaLabel || item.label;
+  function renderToggle(item, v, disabled) {
     return '<button class="sw' + (v ? ' on' : '') + '" data-k="' + esc(item.messageKey)
-      + '" data-toggle="1" role="switch" aria-checked="' + (v ? 'true' : 'false') + '"'
-      + (name ? ' aria-label="' + esc(name) + '"' : '')
+      + '" data-toggle="1" role="switch" aria-checked="' + (v ? 'true' : 'false')
+      + '" aria-label="' + esc(item.label || 'Enable') + '"'
       + (disabled ? ' disabled' : '') + '><i></i></button>';
   }
   // item.full: the setup's picker — one equal segment per option across the row's width, a
@@ -1244,11 +1240,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         }
       }
       // A gated-off toggle leaves the header bare rather than drawing a switch
-      // the platform can't honour. The toggle's text label stays behind in the
-      // body, so the accessible name must ride the switch itself.
+      // the platform can't honour.
       if (it && PConf.showWhen.isVisible(it, cx.evalCtx)) {
-        toggle = renderToggle(it, cx.S[it.messageKey], String(it.label || 'Enable'),
-          isMuted(it, cx.evalCtx));
+        toggle = renderToggle(it, cx.S[it.messageKey], isMuted(it, cx.evalCtx));
       }
     }
     // item.intro is the group's own explanatory copy — the section-level `intro`
@@ -2868,8 +2862,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       if (sec.items[i].messageKey === item.toggleKey && sec.items[i].type === 'toggle') { it = sec.items[i]; }
     }
     if (!it || !PConf.showWhen.isVisible(it, cx.evalCtx)) { return ''; }
-    return renderToggle(it, cx.S[it.messageKey], String(it.label || 'Enable'),
-      isMuted(it, cx.evalCtx));
+    return renderToggle(it, cx.S[it.messageKey], isMuted(it, cx.evalCtx));
   }
 
   /**

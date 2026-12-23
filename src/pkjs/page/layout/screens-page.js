@@ -1146,7 +1146,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.sa-lbl{font:700 12.5px/1.3 Inter,system-ui,sans-serif;color:var(--lbl);padding:0 3px}'
         + '.sa-why,.sa-gap{padding:0 3px;font-size:12.5px;line-height:1.45;color:var(--hint)}'
         + '.sa-add{width:100%;min-height:44px;margin-top:2px;border:none;border-radius:12px;'
-        + 'background:linear-gradient(135deg,#D93A24,#C9321D);color:#FFFFFF;font:700 15px Inter,system-ui,sans-serif;'
+        + 'background:var(--accent-fill);color:#FFFFFF;font:700 15px Inter,system-ui,sans-serif;'
         + 'box-shadow:0 4px 14px rgba(250,74,53,.35);cursor:pointer}'
         + '.sa-add[disabled]{opacity:.4;box-shadow:none;cursor:default}';
 

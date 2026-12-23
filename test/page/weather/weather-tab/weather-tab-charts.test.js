@@ -8,6 +8,7 @@ const charts = require('../../../../src/pkjs/page/weather/weather-tab/weather-ta
 const model = require('../../../../src/pkjs/weather/domain/weather-tab-model.js');
 const icons = require('../../../../src/pkjs/page/weather/weather-tab/weather-tab-icons.js');
 const data = require('../../../../src/pkjs/weather/adapter/weather-tab-data.js');
+const { contrast } = require('../../../../src/pkjs/config-ui/test/contrast.js');
 
 // UTC fixtures + an explicit utcOffsetSec pin the location clock, so the
 // suite is deterministic in any container timezone.
@@ -228,16 +229,16 @@ test('the precip-probability row carries its title and steps its ink with the ch
     'a dry hour stays quiet — but still semibold, not hairline');
   assert.match(temp.main, new RegExp('font-size="' + probSize + '" font-weight="600" fill="' + pal.muted + '">–<'),
     'the past-hour dash keeps the row on one size');
-  // The middle tier (30-59%): muted ink, semibold. The fixture never lands
-  // there, so plant one on a future 3h step.
+  // Just under the step, which the fixture never lands on: plant one on a
+  // future 3h step.
   const mid = charts.prepareView(fixtureData(), NOON);
   // A future 3-hour step, so the figure prints in the chance row (the
   // hours before now have theirs settled away).
   const step = mid.nowIndex + 3 - (mid.nowIndex % 3);
-  mid.prob[step] = 45;
+  mid.prob[step] = 59;
   const midPanel = charts.tempPanelSvg(mid, { temperatureUnits: 'c' }, pal);
-  assert.match(midPanel.main, new RegExp('font-size="' + probSize + '" font-weight="600" fill="' + pal.muted + '">45%<'),
-    'a maybe hour (30-59%) wears muted ink, semibold');
+  assert.match(midPanel.main, new RegExp('font-size="' + probSize + '" font-weight="600" fill="' + pal.muted + '">59%<'),
+    'an hour under 60% stays quiet');
   // The light surface must wear ITS OWN AA step, not the dark one —
   // both palettes' probHi values are load-bearing for contrast.
   const palL = charts.palette('light');
@@ -1024,22 +1025,13 @@ test('the rise/set glyph is AA-legible: it is text, not a line', () => {
   // which way it went, so it needs text contrast. `sun` is tuned for the arc
   // — 1.98:1 on the light surface — which is the same carve-out probHi
   // already exists for. `moon` clears AA on both surfaces as it is.
-  const chan = (h, i) => {
-    const v = parseInt(h.slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
-  };
-  const lum = (h) => 0.2126 * chan(h, 1) + 0.7152 * chan(h, 3) + 0.0722 * chan(h, 5);
-  const ratio = (a, b) => {
-    const x = lum(a), y = lum(b);
-    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
-  };
   [true, false].forEach((isLight) => {
     const pal = charts.palette(isLight ? 'light' : 'dark');
     const where = isLight ? 'light' : 'dark';
-    assert.ok(ratio(pal.sunText, pal.surface) >= 4.5,
-      'sunText on the ' + where + ' surface: ' + ratio(pal.sunText, pal.surface).toFixed(2) + ':1');
-    assert.ok(ratio(pal.moon, pal.surface) >= 4.5,
-      'moon on the ' + where + ' surface: ' + ratio(pal.moon, pal.surface).toFixed(2) + ':1');
+    assert.ok(contrast(pal.sunText, pal.surface) >= 4.5,
+      'sunText on the ' + where + ' surface: ' + contrast(pal.sunText, pal.surface).toFixed(2) + ':1');
+    assert.ok(contrast(pal.moon, pal.surface) >= 4.5,
+      'moon on the ' + where + ' surface: ' + contrast(pal.moon, pal.surface).toFixed(2) + ':1');
     // Guard the guard: sunText is a stepped twin of sun, not sun itself, and
     // the arc keeps the untouched ink.
     assert.notEqual(pal.sunText, pal.sun, 'sunText is stepped away from the arc ink on ' + where);

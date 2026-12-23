@@ -3148,9 +3148,6 @@ test('resetStatusSlots restores the Moon phase slot\'s Look, Shows and Name', ()
   assert.deepEqual([S.moonSlotLook, S.moonSlotShows, S.moonSlotName], ['both', 'phase', 'short']);
 });
 
-// The sun and moon slots' dialogs: the Sun's, which Sunrise/sunset and Day length open, each slot
-// for itself, says what the two show and holds Sunrise/sunset's Shows, the slot's own; the Moon
-// phase's leads with its Look, and Shows and Name show only where they print something.
 test('a segmented control too wide for the narrowest phone spans its row, each option wrapping in its segment', () => {
   // A 320 px phone leaves a row 254 px; an option takes its text (6 px a character at
   // least, in the 13 px bold Inter) and 26 px, 2 px apart, in a 6 px frame. Four options and more
@@ -3160,6 +3157,9 @@ test('a segmented control too wide for the narrowest phone spans its row, each o
   assert.deepEqual([...new Set(wide.map((it) => it.messageKey))], []);
 });
 
+// The sun and moon slots' dialogs: the Sun's, which Sunrise/sunset and Day length open, each slot
+// for itself, says what the two show and holds Sunrise/sunset's Shows, the slot's own; the Moon
+// phase's leads with its Look, and Shows and Name show only where they print something.
 test('the Sun slot\'s dialog: what the two sun slots show, then Sunrise/sunset\'s Shows', () => {
   const sun = sheetById('threshSun');
   assert.equal(sun.title, 'Sun slot');

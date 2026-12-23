@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const { rgba, contrast } = require('./contrast.js');
 
 const shell = fs.readFileSync(
   path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
@@ -49,16 +50,6 @@ test('shell.html has a black override: the surfaces, the greys and the accent\'s
 });
 
 /**
- * A colour's red, green, blue and alpha.
- * @param {string} c '#RRGGBB' or 'rgba(r,g,b,a)'.
- * @returns {number[]}
- */
-function rgba(c) {
-  return c[0] === '#' ? [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)).concat([1])
-    : c.match(/[\d.]+/g).map(Number);
-}
-
-/**
  * A tint laid over an opaque colour.
  * @param {string} tint @param {string} ground
  * @returns {string} '#RRGGBB'
@@ -66,19 +57,6 @@ function rgba(c) {
 function over(tint, ground) {
   const t = rgba(tint), g = rgba(ground);
   return '#' + [0, 1, 2].map((i) => Math.round(t[i] * t[3] + g[i] * (1 - t[3])).toString(16).padStart(2, '0')).join('');
-}
-
-/**
- * The contrast ratio of two opaque colours (WCAG 2.2, relative luminance).
- * @param {string} a @param {string} b
- * @returns {number}
- */
-function contrast(a, b) {
-  const lum = (c) => rgba(c).slice(0, 3).map((v) => v / 255)
-    .map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)))
-    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
-  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
 }
 
 test('text reads at 4.5:1 on every ground it is drawn on, in each theme', () => {
@@ -145,6 +123,10 @@ test('shell.html keeps literal fallbacks before var() for var-less WebViews', ()
     'missing --bg literal fallback');
   assert.ok(/color:\s*#F0F2F6;\s*color:\s*var\(--fg\)/.test(shell),
     'missing --fg literal fallback');
+  // Only its fill says that a switch is on, or which segment is picked.
+  ['.sw.on', '.seg button.on'].forEach((rule) => assert.ok(
+    shell.indexOf('  ' + rule + ' { background: #D93A24; background: var(--accent-fill);') !== -1,
+    rule + ': missing --accent-fill literal fallback'));
 });
 
 test('shell.html fades the ring a section link lights from the theme\'s accent to nothing', () => {
