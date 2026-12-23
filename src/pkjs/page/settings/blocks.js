@@ -492,8 +492,8 @@ if (typeof require !== 'undefined') {
         return thresholdDisplayColor(S, args.keyStem, args.which, env);
     });
 
-    // Reset-to-defaults for one threshold kind (the small button beside the slider's
-    // label). Returns true so the engine re-renders.
+    // Reset-to-defaults for one threshold kind (the Reset in its levels card's header).
+    // Returns true so the engine re-renders.
     PConf.actions = PConf.actions || {};
     PConf.actions.resetThresholds = function (stem, S, env, defaultOf) {
         if (!stem || !S || !THRESHOLD_RANGES[stem] || !defaultOf) { return false; }
@@ -1348,7 +1348,7 @@ if (typeof require !== 'undefined') {
     }
     PConf.hintResolvers.register('radarColorHint', radarColorHint);
 
-    // Reset-to-defaults for EVERY graph colour (the Graph colors dialog's link): each
+    // Reset-to-defaults for EVERY graph colour (the Graph colors dialog's Reset): each
     // metric's sheet keeps its own reset (resetGraphColors, its key list in the button's
     // arg); this one walks the full key set line-style.js hands out, so it cannot miss a
     // row the schema adds. Each key lands on its schema default through the engine.

@@ -1146,9 +1146,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * The action of a label or a head (item.labelAction: {action, arg, label, text}), dispatching
    * through the shared [data-action] path, e.g. the threshold group's reset-to-defaults: a dim,
-   * underlined line of text, its `text` ("Reset" without one), at the right of a card's head, a
-   * group's sub-header or a dialog's title line, after a row's label. Its `label` names it for a
-   * screen reader. '' when the item has none.
+   * underlined line of text, its `text` ("Reset" without one), at the right of a card's head or a
+   * group's sub-header, after a row's label. Its `label` names it for a screen reader. '' when the
+   * item has none.
    * @param {Object} item Schema item.
    * @returns {string} Button HTML, or ''.
    */
@@ -1536,7 +1536,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   function pickSheet(titleId, title, body) {
     return '<div class="psheet-scrim" data-psheet-close></div>'
       + '<div class="psheet" role="group" aria-labelledby="' + titleId + '">'
-      + sheetHeader(titleId, title, '', 'data-psheet-close')
+      + sheetHeader(titleId, title, 'data-psheet-close')
       + body
       + '</div>';
   }
@@ -1544,7 +1544,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   /**
    * The open dialog: a sheetOnly section rendered full-screen into the shared <dialog> —
    * the dialog header (× or ‹, the kicker: the section's kickerBy answer, else cx.editKicker;
-   * the section title with its '?' and reset, Done), the section's pinBlock, what a page module
+   * the section title with its '?', Done), the section's pinBlock, what a page module
    * says at its top (PConf.hooks.onDialogTop), its intro while
    * open (dialogIntro: its introBy answer, else its intro), then its cards
    * (buildCards, untitled first card) through the same item renderer the tab body uses,
@@ -1607,8 +1607,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // The kicker: where the dialog opened from, or its kickerBy answer, which names what it is
     // part of (a value's screen: its slot's dialog and its plugin).
     return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
-        introId ? infoButtonHtml(introId, introOpen, title) : '', labelActionHtml(sec), rename,
-        Boolean(sec.closeKeeps))
+        introId ? infoButtonHtml(introId, introOpen, title) : '', rename, Boolean(sec.closeKeeps))
       + '<div class="ssel-list esheet">' + pin + top
       + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
       + body + '</div>' + renderPickSheet(schema, cx);
@@ -1681,8 +1680,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * A full-screen dialog's header (ui.js header, the screen editor's too): on the left the way
    * out — × (close and discard what was changed since the dialog opened) on a dialog opened
    * from a tab, ‹ (back to the dialog it was opened from, keeping the changes) on a nested
-   * one — then the kicker (where it was opened from) over the title, with the title's '?' and
-   * reset beside it, and Done (keep the changes) on the right. A dialog whose section keeps
+   * one — then the kicker (where it was opened from) over the title, with the title's '?'
+   * beside it, and Done (keep the changes) on the right. A dialog whose section keeps
    * what it changed as it closes (closeKeeps: a list that applies each change as it is made,
    * My presets) has no Done, and its × closes it keeping the changes, as ‹ and Done do.
    * @param {string} titleId DOM id of the title.
@@ -1690,7 +1689,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @param {string} kicker Where it opened from (plain text, '' for none).
    * @param {boolean} nested Opened from another dialog.
    * @param {string} [info] The title's '?' (infoButtonHtml), glued to its last word.
-   * @param {string} [afterTitle] Markup after the title (a reset).
    * @param {?{key: string, label: string, title: string, maxlength: number, placeholder: string,
    *   value: string, editing: boolean}} [rename] A title that renames (renderEditModal): a pencil after it,
    *   or while it is renamed a field holding the name and OK in Done's place (the title stays
@@ -1698,14 +1696,13 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @param {boolean} [keeps] The section's closeKeeps: no Done, and a × that keeps the changes.
    * @returns {string} Header HTML.
    */
-  function dialogHeader(titleId, title, kicker, nested, info, afterTitle, rename, keeps) {
+  function dialogHeader(titleId, title, kicker, nested, info, rename, keeps) {
     return ui.header({
       titleId: titleId, title: title, titleHtml: labelWithInfo(title, info || ''), kicker: kicker,
       way: nested ? { glyph: '&#8249;', label: 'Back', at: { 'data-dlg-back': true } }
         : keeps ? { glyph: '&#215;', label: 'Close', at: { 'data-dlg-back': true } }
         : { glyph: '&#215;', label: 'Close and discard changes', at: { 'data-dlg-close': true } },
       pen: rename ? { 'data-dlg-rename': true } : null,
-      afterTitle: afterTitle || '',
       done: keeps ? null : { 'data-dlg-done': true },
       rename: rename && rename.editing ? { at: { 'data-dlg-rename-in': true }, okAt: { 'data-dlg-rename-ok': true },
         label: rename.label, maxlength: rename.maxlength, placeholder: rename.placeholder, value: rename.value } : null

@@ -191,37 +191,6 @@ test('a dialog that keeps what it changed (closeKeeps): its × closes keeping, a
   assert.ok(nested.indexOf('data-dlg-back aria-label="Back">&#8249;</button>') !== -1);
 });
 
-// A sheet whose reset covers everything in it hangs the button off the TITLE rather than
-// off a group sub-header, so the sheet needs no chrome row of its own. The graph-colour
-// sheets are the case: a 'Colors' sub-header sat directly under a title already reading
-// "Wind colors".
-test('a section-level labelAction rides the sheet title, between the text and the close', () => {
-  const WITH_RESET = JSON.parse(JSON.stringify(SCHEMA));
-  WITH_RESET.tabs[0].sections[1].labelAction =
-    { action: 'resetThings', arg: 'a,b', label: 'Reset to default' };
-  const S = E.hydrate(WITH_RESET, {});
-  const html = E.renderEditModal(WITH_RESET, cxFor(S, { openEdit: 'sheetWind' }));
-
-  assert.ok(html.indexOf('data-action="resetThings"') !== -1, 'the button is rendered');
-  assert.ok(html.indexOf('data-action-arg="a,b"') !== -1, 'carrying its key list');
-  // The dialog header reads × · title · [reset] · Done: the reset rides the title line,
-  // after its text and before Done on the right.
-  const title = html.indexOf('Wind thresholds');
-  const button = html.indexOf('data-action="resetThings"');
-  const done = html.indexOf('data-dlg-done');
-  assert.ok(title < button && button < done,
-    'seated after the title text and before the Done button');
-  assert.ok(/<span class="dlg-ttlline"><span class="ssel-modal-ttl dlg-ttl"[^>]*>Wind thresholds<\/span><button type="button" class="lbl-act" data-action="resetThings"/.test(html),
-    'on the title line itself, right after the title');
-  // Inside the header, not floated into the body — otherwise it scrolls away with the rows.
-  assert.ok(button < html.indexOf('ssel-list esheet'), 'still within the header row');
-
-  // And a sheet without one is unchanged: no stray button, close still present.
-  const plain = E.renderEditModal(SCHEMA, cxFor(E.hydrate(SCHEMA, {}), { openEdit: 'sheetWind' }));
-  assert.equal(plain.indexOf('lbl-act'), -1, 'no reset button when the section declares none');
-  assert.ok(plain.indexOf('data-dlg-close') !== -1);
-});
-
 test('a gated sheetOnly section renders an empty modal (and no pencil can reach it)', () => {
   const GATED = JSON.parse(JSON.stringify(SCHEMA));
   GATED.tabs[0].sections[1].showWhen = { env: 'thresholds' };
@@ -299,6 +268,14 @@ test('subheader carries a labelAction button', () => {
   const S = E.hydrate(SUB_SCHEMA, {});
   const html = E.renderEditModal(SUB_SCHEMA, subCx(S));
   assert.match(html, /data-action="resetIt"[^>]*data-action-arg="Wind"/);
+});
+
+test('a dialog\'s header takes no action of its own: a reset is its card\'s', () => {
+  const OWN = JSON.parse(JSON.stringify(SUB_SCHEMA));
+  OWN.tabs[0].sections[0].labelAction = { action: 'resetAll', label: 'Reset to defaults' };
+  const html = E.renderEditModal(OWN, subCx(E.hydrate(OWN, {})));
+  assert.equal(html.split('lbl-act').length - 1, 1, 'the card\'s alone');
+  assert.equal(html.indexOf('resetAll'), -1);
 });
 
 test('a toggle hosted by a subheader still hydrates and serializes', () => {

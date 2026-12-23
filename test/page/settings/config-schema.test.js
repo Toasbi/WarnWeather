@@ -3603,7 +3603,7 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
 test('Color by temperature: a switch atop the Temperature colors sheet, on by default, the two steps\' pickers under it', () => {
   const sheet = gcSheetById('gcTemp');
   assert.equal(sheet.title, 'Temperature colors');
-  const [row, ...pickers] = sheet.items;
+  const [, row, ...pickers] = sheet.items;   // under the card's header
   assert.deepEqual(row, { type: 'toggle', messageKey: lineStyle.COLOR_BY_TEMP_KEY, label: 'Color by temperature',
     defaultValue: true, hint: 'The temperature line changes its color below freezing and when it\'s hot.' });
   assert.equal(items.filter((it) => it.messageKey === 'colorByTemp').length, 1, 'one row');
@@ -3630,11 +3630,11 @@ test('Color by temperature: a switch atop the Temperature colors sheet, on by de
 test('the Graph colors dialog is ten sheet rows, the temperature over the metric pickers\' order, each identified by its '
   + 'badge args', () => {
   const all = graphColorsDialog().items;
-  // The ten rows, then one reset-all link — nothing else in the dialog.
+  // The card's header with the reset of them all, then the ten rows — nothing else in the dialog.
   assert.equal(all.length, 11);
-  assert.deepEqual(all[10], { type: 'button', style: 'link', action: 'resetAllGraphColors',
-    label: 'Reset graph colors to defaults' });
-  const rows = all.slice(0, 10);
+  assert.deepEqual(all[0], { type: 'subheader', text: 'Colors',
+    labelAction: { action: 'resetAllGraphColors', label: 'Reset graph colors to defaults' } });
+  const rows = all.slice(1);
   rows.forEach((row) => assert.equal(row.type, 'sheet'));
   assert.deepEqual(rows.map((r) => r.sheetId), GRAPH_ROW_SHEETS);
   // The eight metric rows carry the metric picker's own labels, in its own order, so the
@@ -3756,25 +3756,25 @@ test('no graph colour row writes a sibling key; exactly the Night rows paint a d
   });
 });
 
-test('each sheet resets exactly its own keys, and the lists partition the key set', () => {
+test('no dialog has an action beside its title: a reset sits in the header of the card it resets', () => {
+  const dialogs = schema.tabs.reduce((all, t) => all.concat(t.sections.filter((s) => s.sheetOnly)), []);
+  assert.ok(dialogs.length > 30, 'the page\'s dialogs');
+  assert.deepEqual(dialogs.filter((s) => s.labelAction).map((s) => s.sheetId), []);
+});
+
+test('each sheet resets exactly its own keys, in its card\'s header, and the lists partition the key set', () => {
   let all = [];
   GRAPH_ROW_SHEETS.forEach((id) => {
-    const sec = gcSheetById(id);
+    const [head, ...rows] = gcSheetById(id).items;
     // The temperature's switch goes back on with its colours.
-    const keys = sec.items.map((i) => i.messageKey);
-    assert.deepEqual(sec.items.filter((i) => i.type !== 'color').map((i) => i.messageKey),
+    const keys = rows.map((i) => i.messageKey);
+    assert.deepEqual(rows.filter((i) => i.type !== 'color').map((i) => i.messageKey),
       id === 'gcTemp' ? [lineStyle.COLOR_BY_TEMP_KEY] : [], id + ' holds its pickers and nothing else');
-    // The reset rides the SHEET, not a row inside it — renderEditModal seats a
-    // section-level labelAction beside the title text. blocks.js takes the key list from
-    // HERE through data-action-arg, so it keeps no copy that could drift. BOTH polarities
-    // ride it: leaving the hidden one tuned would resurrect old picks on the next theme
-    // switch.
-    assert.deepEqual(sec.labelAction,
-      { action: 'resetGraphColors', arg: keys.join(','), label: 'Reset to default' });
-    // The sheet carries no chrome row of its own now that the reset lives in the header (a
-    // 'Colors' sub-header under a "<Metric> colors" title said the same word twice).
-    assert.equal(sec.items.filter((i) => i.labelAction).length, 0,
-      'no row carries a reset of its own');
+    // One card, its header like the alert levels'. blocks.js takes the key list from HERE through
+    // data-action-arg, so it keeps no copy that could drift. BOTH polarities ride it: leaving the
+    // hidden one tuned would resurrect old picks on the next theme switch.
+    assert.deepEqual(head, { type: 'subheader', text: 'Colors',
+      labelAction: { action: 'resetGraphColors', arg: keys.join(','), label: 'Reset to defaults' } });
     all = all.concat(keys);
   });
   // A partition of the renderer's key list: every key is resettable from exactly one

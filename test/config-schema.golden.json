@@ -15073,6 +15073,14 @@
             "pinBlock": "forecastPreview",
             "items": [
               {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetAllGraphColors",
+                  "label": "Reset graph colors to defaults"
+                }
+              },
+              {
                 "type": "sheet",
                 "sheetId": "gcTemp",
                 "label": "Temperature",
@@ -15181,12 +15189,6 @@
                     "scope": "night"
                   }
                 }
-              },
-              {
-                "type": "button",
-                "style": "link",
-                "action": "resetAllGraphColors",
-                "label": "Reset graph colors to defaults"
               }
             ]
           },
@@ -15262,13 +15264,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "colorByTemp,gcTempLineDark,gcTempLineLight,gcTempColdDark,gcTempColdLight,gcTempHotDark,gcTempHotLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "temperaturePreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "colorByTemp,gcTempLineDark,gcTempLineLight,gcTempColdDark,gcTempColdLight,gcTempHotDark,gcTempHotLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "toggle",
                 "messageKey": "colorByTemp",
@@ -15432,13 +15438,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcPrecipLineDark,gcPrecipLineLight,gcPrecipFillDark,gcPrecipFillLight,gcPrecipNightDark,gcPrecipNightLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcPrecipLineDark,gcPrecipLineLight,gcPrecipFillDark,gcPrecipFillLight,gcPrecipNightDark,gcPrecipNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcPrecipLineDark",
@@ -15577,13 +15587,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcCloudLineDark,gcCloudLineLight,gcCloudFillDark,gcCloudFillLight,gcCloudNightDark,gcCloudNightLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcCloudLineDark,gcCloudLineLight,gcCloudFillDark,gcCloudFillLight,gcCloudNightDark,gcCloudNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcCloudLineDark",
@@ -15722,13 +15736,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcWindLineDark,gcWindLineLight,gcWindFillDark,gcWindFillLight,gcWindNightDark,gcWindNightLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcWindLineDark,gcWindLineLight,gcWindFillDark,gcWindFillLight,gcWindNightDark,gcWindNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcWindLineDark",
@@ -15867,13 +15885,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcGustLineDark,gcGustLineLight,gcGustFillDark,gcGustFillLight,gcGustNightDark,gcGustNightLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcGustLineDark,gcGustLineLight,gcGustFillDark,gcGustFillLight,gcGustNightDark,gcGustNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcGustLineDark",
@@ -16012,13 +16034,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcUvLineDark,gcUvLineLight,gcUvFillDark,gcUvFillLight,gcUvNightDark,gcUvNightLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcUvLineDark,gcUvLineLight,gcUvFillDark,gcUvFillLight,gcUvNightDark,gcUvNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcUvLineDark",
@@ -16157,13 +16183,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcPressureLineDark,gcPressureLineLight,gcPressureFillDark,gcPressureFillLight,gcPressureNightDark,gcPressureNightLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcPressureLineDark,gcPressureLineLight,gcPressureFillDark,gcPressureFillLight,gcPressureNightDark,gcPressureNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcPressureLineDark",
@@ -16302,13 +16332,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcFeelsLineDark,gcFeelsLineLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcFeelsLineDark,gcFeelsLineLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcFeelsLineDark",
@@ -16361,13 +16395,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcDewLineDark,gcDewLineLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcDewLineDark,gcDewLineLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcDewLineDark",
@@ -16420,13 +16458,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcNightHatchDark,gcNightHatchLight,gcNightBoundaryDark,gcNightBoundaryLight",
-              "label": "Reset to default"
-            },
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcNightHatchDark,gcNightHatchLight,gcNightBoundaryDark,gcNightBoundaryLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcNightHatchDark",

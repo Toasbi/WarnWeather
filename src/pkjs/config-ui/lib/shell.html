@@ -188,8 +188,8 @@
   .blockrow.sticky { position: sticky; top: 0; z-index: 5; background: var(--card); -webkit-transform: translateZ(0); transform: translateZ(0); }
   .cardHdr { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 15px 16px; background: transparent; border: none; cursor: default; font: inherit; text-align: left; }
   .cardHdr.coll { cursor: pointer; }
-  /* the title and what rides beside it (the card's '?' and a reset) pack from the left;
-     a hosted switch, the collapsed value and the chevron follow on the right */
+  /* the title and the card's '?' beside it pack from the left; a reset, a hosted switch,
+     the collapsed value and the chevron follow on the right */
   .cardHdr .ttlwrap { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; }
   .cardHdr .sw { flex: none; margin-left: 12px; }
   .cardHdr .lbl-act { flex: none; margin: -8px -6px -8px 12px; }
@@ -237,10 +237,8 @@
      reads just like a section header. The preceding group's last-row divider carries the
      separating line, so this stays borderless. */
   .subhdr { padding: 15px 16px 8px; font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ttl); }
-  /* A `subheader` ITEM (.grp) also carries the group's controls: title, then an
-     optional reset action hugging the title's right, and ONLY the master switch
-     pushed to the right edge. The push is the switch's own auto margin, so a
-     header without a labelAction still right-aligns its switch. */
+  /* A `subheader` ITEM (.grp) also carries the group's controls at its right: a reset,
+     then the master switch, the first of them pushed over by its own auto margin. */
   /* A .grp sub-header HOSTS the group's master switch, so its title reads as that
      toggle's label: it wears the row-label treatment (.row .lbl — 14.5px/600,
      var(--lbl), sentence case), not the muted uppercase section-title gray. */
@@ -504,10 +502,10 @@
   /* ...but its '?' still opens: the info text often says why the row is off */
   .row.dis .info-q { pointer-events: auto; }
   /* a label's or a head's action (item.labelAction, a reset): dim, underlined text, at the right
-     of a card's head, a group's sub-header and a dialog's title line, after a row's label. Its
-     padding widens what a finger can tap; the negative margin keeps it out of the layout. The
-     look is unscoped: a `.lbl .lbl-act` scope would leave the heads' copies with the webview's
-     default (white) button background. */
+     of a card's head and a group's sub-header, after a row's label. Its padding widens what a
+     finger can tap; the negative margin keeps it out of the layout. The look is unscoped: a
+     `.lbl .lbl-act` scope would leave the heads' copies with the webview's default (white) button
+     background. */
   .lbl-act { display: inline-block; border: none; background: none; color: var(--hint); cursor: pointer;
     font: 500 12.5px 'Inter', sans-serif; letter-spacing: 0; text-transform: none; line-height: 1.2;
     text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; padding: 8px 6px;
@@ -704,13 +702,9 @@
   }
   @keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
   @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
-  /* Packs from the LEFT so an edit sheet's reset button can sit beside the title; the
-     close button takes the right corner with margin-left:auto, which is identical to the
-     old space-between for the two-child (title + close) headers. */
-  .ssel-modal-hdr { flex: none; display: flex; align-items: center; justify-content: flex-start; padding: 14px 16px 10px; }
+  .ssel-modal-hdr { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
   .ssel-modal-ttl { font: 800 15px 'Inter', sans-serif; color: var(--fg); }
-  .ssel-modal-hdr .lbl-act { flex: none; margin: -8px -6px -8px auto; }
-  .ssel-modal-close { flex: none; margin-left: auto; border: none; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px 2px; }
+  .ssel-modal-close { flex: none; border: none; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px 2px; }
   /* The spacing is the WRAPPER's padding, never a margin on the input: a child's margin
      leaves the dialog's own box showing, and a tap there hits the <dialog> itself — the
      same target a ::backdrop tap has — so it light-dismissed the sheet. */
@@ -762,7 +756,6 @@
   .dlg-ttl { font: 800 19px 'Inter', sans-serif; letter-spacing: -.02em; color: var(--lbl); line-height: 1.2; overflow-wrap: break-word; word-wrap: break-word; min-width: 0; }
   .dlg-ttl .nw { white-space: nowrap; display: inline-flex; align-items: center; }
   .dlg-ttl .info-q { margin-left: 3px; letter-spacing: 0; }
-  .dlg-ttlline .lbl-act { flex: none; margin: -8px -6px -8px auto; padding-left: 16px; }
   .dlg-done { flex: none; padding: 9px 18px; border: none; border-radius: 11px; background: linear-gradient(135deg, #FA4A35, #D93A24); color: #FFFFFF; font: 700 14px 'Inter', sans-serif; box-shadow: 0 4px 14px rgba(250,74,53,0.35); cursor: pointer; }
   .dlg-done:active { transform: translateY(1px); }
   /* a title that renames (ui.js header's pen and rename: a status bar's or a graph's name): the

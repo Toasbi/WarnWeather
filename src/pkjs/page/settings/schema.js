@@ -69,7 +69,6 @@ var gateAll = gates.gateAll;
 var alsoWhen = gates.alsoWhen;
 var bothWhen = gates.bothWhen;
 var sectionLink = gates.sectionLink;
-var linkRow = gates.linkRow;
 // A kind's level group (its Alert levels or Goals: the header, the slider, the warn look
 // and the colours), the group's two voices and the next-day mark options
 // (page/alerts/level-rows-schema.js), shared with the Alerts tab's alert sheets.
@@ -275,8 +274,18 @@ function colorByTempRow() {
 }
 
 /**
- * One row's colour sheet: every picker that row owns (the temperature's under its switch),
- * with the reset for exactly those keys beside its title. BOTH gates are set —
+ * The header of a colour dialog's card, with the reset of what the card holds at its right as in
+ * every card's: never in the dialog's own header (the owner, 23 Dec 2026).
+ * @param {{action: string, arg: (string|undefined), label: string}} labelAction The reset.
+ * @returns {Object} Schema item.
+ */
+function colorsHead(labelAction) {
+    return {type: 'subheader', text: 'Colors', labelAction: labelAction};
+}
+
+/**
+ * One row's colour sheet: a card with every picker that row owns (the temperature's under its
+ * switch) and, in its header, the reset for exactly those keys. BOTH gates are set —
  * buildSectionBody and renderEditModal test sec.showWhen first, so capabilities alone would
  * not gate a section. The preview is the dialog's own pinned header (pinBlock), which lets go
  * while the 64-swatch palette is open; a sticky block over the rows (blockBefore) would cover
@@ -293,24 +302,17 @@ function graphColorSheet(row) {
         if (temp && role !== 'Line') { alsoWhen(pair, {key: lineStyle.COLOR_BY_TEMP_KEY, eq: true}); }
         items = items.concat(pair);
     });
+    var keys = items.map(function (item) { return item.messageKey; });
     return {
         sheetOnly: true,
         sheetId: row.sheetId,
         title: row.label + ' colors',
         capabilities: ['COLOR'],
         showWhen: COLOR_THEME_WHEN,
-        // The reset covers the whole sheet, so it rides the sheet's TITLE (renderEditModal
-        // seats a section-level labelAction beside the title text). It used to hang off a
-        // 'Colors' sub-header, which then sat directly under a title already reading
-        // "<Metric> colors" and said the same word twice. blocks.js takes the key list
-        // from HERE through data-action-arg and keeps no copy that could drift. Every row's key
-        // rides it, both polarities: leaving the hidden one tuned would resurrect old picks on
-        // the next theme switch.
-        labelAction: {action: 'resetGraphColors',
-            arg: items.map(function (item) { return item.messageKey; }).join(','), label: 'Reset to default'},
         // The temperature's pins a sample that runs from frost to heat, so every colour shows.
         pinBlock: temp ? 'temperaturePreview' : 'forecastPreview',
-        items: items
+        items: [colorsHead({action: 'resetGraphColors', arg: keys.join(','), label: 'Reset to defaults'})]
+            .concat(items)
     };
 }
 
@@ -2612,9 +2614,8 @@ module.exports = {
             showWhen: COLOR_THEME_WHEN,
             intro: GRAPH_COLORS_INTRO,
             pinBlock: 'forecastPreview',
-            items: GRAPH_COLOR_ROWS.map(function (row) {
-                return graphColorRow(row, false);
-            }).concat([linkRow('resetAllGraphColors', 'Reset graph colors to defaults')])
+            items: [colorsHead({action: 'resetAllGraphColors', label: 'Reset graph colors to defaults'})]
+                .concat(GRAPH_COLOR_ROWS.map(function (row) { return graphColorRow(row, false); }))
         }, {
             // Graph styles 2 to 6 (Pebble Time 2): their names and their values of the keys a
             // style holds, one JSON string (src/pkjs/forecast-graphs/domain/graph-styles.js parse). The flat keys are the

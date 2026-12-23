@@ -245,12 +245,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * A full-screen view's header (an engine dialog's, the screen editor's): the way out on the
-   * left, the kicker over the title with the pencil after it and what else rides it, Done on
-   * the right. While renamed the title is a name field with OK in Done's place, the title
-   * kept for assistive tech as the view's label. The title carries ssel-modal-ttl, so a
-   * dialog's aria-labelledby finds it like every sheet's.
+   * left, the kicker over the title with the pencil after it, Done on the right. While renamed the
+   * title is a name field with OK in Done's place, the title kept for assistive tech as the view's
+   * label. The title carries ssel-modal-ttl, so a dialog's aria-labelledby finds it like every
+   * sheet's.
    * @param {{titleId: string, title: string, titleHtml: string, kicker: string,
-   *   way: {glyph: string, label: string, at: Object}, pen: ?Object, afterTitle: string,
+   *   way: {glyph: string, label: string, at: Object}, pen: ?Object,
    *   done: ?Object, rename: ?Object}} o titleHtml the title as markup (its '?' glued on;
    *   the escaped title when absent); way the way out (× closes and discards, ‹ goes back
    *   keeping the changes); pen the pencil's attributes (null: no rename); done Done's
@@ -269,7 +269,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + (o.kicker ? '<span class="dlg-kick">' + esc(o.kicker) + '</span>' : '')
       + '<span class="dlg-ttlline"><span class="ssel-modal-ttl dlg-ttl" id="' + esc(o.titleId) + '">'
       + (o.titleHtml !== undefined ? o.titleHtml : esc(o.title)) + '</span>'
-      + (o.pen ? penButton(o.title, o.pen) : '') + (o.afterTitle || '') + '</span></div>'
+      + (o.pen ? penButton(o.title, o.pen) : '') + '</span></div>'
       + (o.done ? '<button type="button" class="dlg-done"' + attrs(o.done) + '>Done</button>' : '') + '</div>';
   }
 
