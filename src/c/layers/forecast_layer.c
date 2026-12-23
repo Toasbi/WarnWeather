@@ -1463,12 +1463,18 @@ static void text_labels_refresh()
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the clip takes the frame's rows from the window's left edge to the frame's right end
 // (the screen's right edge: a graph runs to it, layout.c); the layer sits in it where the
-// window frame puts it.
+// window frame puts it. round: the plot is the frame (screen_left), so the clip is too: a line's
+// round end would leave a pixel left of it, where the "No data" overlay doesn't reach.
 void forecast_layer_set_frame(GRect frame)
 {
+#if defined(PBL_ROUND)
+    layer_set_frame(s_forecast_clip, frame);
+    frame.origin = GPointZero;
+#else
     layer_set_frame(s_forecast_clip,
                     GRect(0, frame.origin.y, frame.origin.x + frame.size.w, frame.size.h));
     frame.origin.y = 0;
+#endif
     layer_set_frame(s_forecast_layer, frame);
 }
 #endif
