@@ -25,18 +25,18 @@ and which trade-offs were accepted without a fix.
 `gc` + metric slug + role + polarity: `gcPrecipLineDark`, `gcNightHatchLight`. Built by
 `graphColorKey(scope, role, suffix)`.
 
-- scope: a metric id from `GRAPH_METRICS`, or the pseudo-scope `'night'` for the full-height
-  band.
-- role: `Line` / `Fill` / `Night` for a metric; `Hatch` / `Boundary` for `'night'`. `Night` is
-  the night fill tint, the base of the area pair.
+- scope: a metric id from `GRAPH_METRICS`, or a pseudo-scope: `'night'` for the full-height
+  band, `'temp'` for the temperature line (§10).
+- role: `Line` / `Fill` / `Night` for a metric; `Hatch` / `Boundary` for `'night'`; `Line` /
+  `Cold` / `Hot` for `'temp'`. `Night` is the night fill tint, the base of the area pair.
 - polarity: `Dark` / `Light`, read off the folded theme so an aplite install never looks up a
   Light colour it cannot paint.
 
 Slugs exist because the ids are snake_case wire values and `gcPrecip_probLineDark` reads badly.
 
-There are 42 keys: six metrics × three roles × two polarities, `feels`' Line pair, and the night
-band's two pairs. `feels` is Line-only. It never fills (§6), so a Fill or tint row would offer a
-colour nothing can paint.
+There are 50 keys: six metrics × three roles × two polarities, the Line pairs of `feels` and
+`dew`, the night band's two pairs and the temperature's three. `feels` and `dew` are Line-only.
+They never fill (§6), so a Fill or tint row would offer a colour nothing can paint.
 
 Both polarities are stored independently and reset together. Leaving the hidden one tuned would
 bring old picks back on the next theme switch.
@@ -59,6 +59,7 @@ distinction are the wire's opt-in bit (§4) and telemetry's `default` vs `#RRGGB
 | role | source |
 |---|---|
 | `night` / `Hatch`, `Boundary` | `NIGHT_HATCH_DEFAULT`, `NIGHT_DAY_LINE_DEFAULT` |
+| `temp` / `Line`, `Cold`, `Hot` | `TEMP_COLORS` |
 | metric / `Night` | `nightAreaColorsFor(scope, null).base` |
 | metric / `Fill` | `fillColorFor(scope, true, theme)` |
 | anything else | `lineColorFor(scope, settings, true, theme)` |
@@ -266,8 +267,9 @@ wind yellow, pressure orange, gust the greys, cloud a grey-blue.
 
 ## 7. The wire
 
-Fourteen bytes on `CLAY_LINE_STYLE_UINT8` (the head and night tail below, then the blocks in
-"The style tail and Draw from"), on the Clay settings message. These values are settings-derived,
+Seventeen bytes on `CLAY_LINE_STYLE_UINT8` (the head and night tail below, the blocks in
+"The style tail and Draw from", then the temperature line's three colours, §10), on the Clay
+settings message. These values are settings-derived,
 never weather-derived, so under `AGENTS.md`'s message-boundary rule they must not ride every
 weather send. One array tuple is also the cheap shape: four scalar tuples would cost 44 B.
 
@@ -276,8 +278,7 @@ weather send. One array tuple is also the cheap shape: four scalar tuples would 
 [4] night hatch [5] day line    [6] area base     [7] area hatch
 ```
 
-The flags of `[3]`: bit 0, the area fill is on; bit 1, the graph's high and low print bold; bit 2,
-the temperature line keeps one colour (§10).
+The flags of `[3]`: bit 0, the area fill is on; bit 1, the graph's high and low print bold.
 
 Bytes `[4..7]` are byte-for-byte the watch's `NIGHT_COLORS` persist blob (`persist.h`,
 `NIGHT_COLOR_BYTES = 4`); `app_message.c` stores the tail straight through with no repacking.
@@ -406,32 +407,48 @@ resolver returns while storing under its own key. Writes are untouched, so picki
 colour pins it, which is the right meaning for that gesture. The row badge dot uses the same
 helper.
 
-## 10. The temperature line in two colours
+## 10. The temperature line's colours
 
-The temperature line is no metric of this model. It has no key, no row in Graph colors and no
-byte on the wire: `forecast_layer.c` draws it in red, and in the one ink of a Black & White theme.
-Since December 2026 it is blue below 0 °C (32 °F) and red from there up (GitHub issue #167), with
-one switch under Graph colors, Blue below freezing (`tempFreezeBlue`), on unless the user
-switches it off. Black and white watches have neither.
+Since December 2026 the temperature line changes its colour by the value it shows (GitHub issue
+#167): white below 0 °C (32 °F), red from there up and fashion magenta from 30 °C (86 °F) up. On the
+light theme the cold part is black. A step's own row has the warmer colour. A Black & White theme
+and a black and white watch draw the line in their one ink.
 
-- **Fixed colours.** Blue is Vivid cerulean on the dark theme and Blue moon on the light one, where
-  Vivid cerulean is too pale at 3 px on white. A days graph's hours before now draw Liberty beside
-  their Rose vale. No pickers: the two colours say one thing, and a picked pair would say it less
-  clearly. Freezing itself, 0 °C, is red.
-- **The watch finds the row.** The curve's lowest and highest byte stand for `TEMP_MIN` and
-  `TEMP_MAX`, so the row of 32 °F follows from the curve's own fit (`temp_axis_pad.h`
-  `temp_axis_cold_rows`), and it is the row the 0° grid line takes. The weather message carries
-  nothing for it. Where the two name the scale's ends (High/low includes feels-like & dew point),
-  bytes 0 and 250 stand for them, on every graph shown: the graph's record says so (its byte `[2]`),
-  and rides for that alone where its own High and low is Off (`forecast-axis.js` `scaleUnsaid`).
+- **Three pickers, one switch.** The line is the pseudo-scope `'temp'` (§1), so its colours are
+  picked under Graph colors › Temperature like any line's: Line, Below freezing and Hot. Color by
+  temperature (`colorByTemp`), over them, is on unless the user switches it off, and then only Line
+  shows. The first build had fixed colours with blue for the cold: the owner asked for pickers, for
+  a cold colour that is not the rain's and for one for hot weather (23 December 2026).
+- **Why these.** White, and black on the light theme, stands clear of the rain's blues. The lines
+  that have them too (gusts, feels-like) are 1 px wide unless they are set to Bold, beside the
+  temperature's 3. Fashion magenta was picked from pictures of eight candidates in both themes:
+  Orange and Folly are hard to tell from red at 3 px, the yellows are the wind line's and Magenta
+  is UV's, Melon is pale on white, and Purple does not say hot.
+- **The phone sends the colours it wants drawn.** They are the last block of
+  `CLAY_LINE_STYLE_UINT8`, `[14..16]`: below freezing, the line's own, hot, byte for byte the
+  watch's `TEMP_COLORS` persist blob. With the switch off the phone sends the line's own colour
+  three times, so the watch has no switch to know. A watch with no blob draws the phone's defaults,
+  so an install shows the colours after the update with no new message.
+- **The watch finds the rows.** The curve's lowest and highest byte stand for `TEMP_MIN` and
+  `TEMP_MAX`, so the rows of 32 °F and 86 °F follow from the curve's own fit (`temp_axis_pad.h`
+  `temp_axis_under_h`), and they are the rows the 0° and 30° grid lines take. The weather message
+  carries nothing for them. Where the two name the scale's ends (High/low includes feels-like & dew
+  point), bytes 0 and 250 stand for them, on every graph shown: the graph's record says so (its byte
+  `[2]`), and rides for that alone where its own High and low is Off (`forecast-axis.js`
+  `scaleUnsaid`).
 - **The line changes colour on that row**, inside a segment too (`chart.c` `chart_line_piece`).
   Colouring whole hours was rejected: the change would stand up to an hour from the crossing.
-- **The flag names the off side.** Bit 2 of the flag byte (§7) is set only while the switch is off,
-  and only for a colour watch. The default then sends the bytes sent before the switch existed, so
-  every installed watch draws the two colours after the update with no new message. A bit for "on"
-  would have needed a resend, or left them in one colour until the next Save.
-- **Each graph's own on emery.** The key is a governed one (`graph-styles.js` `GOVERNED`) and a
-  graph's record keeps the bit, unlike Bold values', which is one setting for every graph. Setup's
-  looks leave it as it is, like the graph colours; a new graph from a template starts with it on.
+- **An hour right on a step can stand a row under it**, in the colder colour, as it stands a row under
+  the grid line then: the phone sends the curve in 250 steps, its ends on whole °F. Rounding the step
+  as the phone rounds an hour was rejected: it settles this only for a forecast in whole °F, and on
+  up to 7 in 100 of the days that cross a step it moves the change off the grid line's row.
+- **Each graph's own on emery.** The seven keys are governed ones (`graph-styles.js` `GOVERNED`), and
+  a graph's record ends on its three colours, after the rain bars' palette. Bit 6 of its grid byte
+  says so (`graph_style.h` `GS_GRID_TEMP_COLORS`): a record stored before has the bit clear, stays
+  whole and draws the flat colours until the phone sends it again. Setup's looks leave the keys as
+  they are, like the other graph colours; a new graph from a template starts on the defaults.
+- **The past of a days graph is muted.** The hours before now draw each colour with every channel
+  held to the middle two of its four levels (`forecast_days.h` `forecast_days_past_argb`), so red
+  gives the Rose vale they had before, white Light gray and black Dark gray.
 - **Only the line.** The high and low, the feels-like and dew point lines and Daily summary keep
   their colours.

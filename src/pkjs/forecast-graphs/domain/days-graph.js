@@ -130,7 +130,7 @@
     /**
      * The steps before now of `n` starting at `start` (forecast_days_past): the steps that end at
      * or before `now` (the step that holds now is not past), 0 .. n - 1. They draw only the
-     * temperature, in the past colour.
+     * temperature, in its past colours.
      * @param {number} now Now, epoch seconds.
      * @param {number} start The first step's time, epoch seconds.
      * @param {number} n The steps.
@@ -140,6 +140,17 @@
         if (now <= start || n <= 0) { return 0; }
         var k = Math.floor((now - start) / STEP_S);
         return k > n - 1 ? n - 1 : k;
+    }
+
+    /**
+     * A temperature colour as those steps draw it (forecast_days_past_argb, on the page's own form of a
+     * colour): each channel at one of the two middle steps of the watch's four, so red is
+     * GColorRoseVale, white GColorLightGray and black GColorDarkGray.
+     * @param {string} color '#RRGGBB', one of the watch's 64, in capitals.
+     * @returns {string} '#RRGGBB'.
+     */
+    function pastColor(color) {
+        return color.replace(/[0-9A-F]{2}/g, function (c) { return c < '80' ? '55' : 'AA'; });
     }
 
     var api = {
@@ -164,7 +175,8 @@
         dayW: dayW,
         mark: mark,
         whole: whole,
-        past: past
+        past: past,
+        pastColor: pastColor
     };
 
     // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/temp-grid.js.

@@ -19,7 +19,7 @@ const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
 const { PRESETS_KEY } = require('../../../src/pkjs/settings/domain/private-settings.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
-const { heavySettings } = require('../../helpers/heavy-look.js');
+const { TEMP_COLOR_KEYS, heavySettings, withoutTempColors } = require('../../helpers/heavy-look.js');
 const { page, switcher } = require('../../helpers/presets-page.js');
 
 const engine = global.PConf.engine;
@@ -262,23 +262,21 @@ test('a preset of the page\'s own look reads on, five graphs and all, in whateve
   assert.equal(switcher(page(t, { cfg: older, userData: { presets: list } })).name, 'Heavy');
 });
 
-test('a preset on before an update reads on after it: neither it nor the graphs stored then name Blue below freezing', (t) => {
+test('a preset on before an update reads on after it: neither it nor the graphs stored then name the temperature\'s '
+  + 'colours', (t) => {
   const { stored, schema: heavySchema, env } = heavySettings();
   const list = [look.makePreset(heavySchema, stored, env, 'Heavy', '3.7.0')];
-  assert.equal(JSON.stringify(list).indexOf('tempFreezeBlue'), -1, 'premise: the preset doesn\'t name it');
-  // The settings as an app before the switch stored them: no such key, in the first graph or in another.
-  const before = Object.assign({}, stored);
-  delete before.tempFreezeBlue;
-  const item = JSON.parse(stored.graphStyles);
-  item.styles.filter(Boolean).forEach((st) => { delete st.tempFreezeBlue; });
-  before.graphStyles = JSON.stringify(item);
+  const before = withoutTempColors(stored);
+  TEMP_COLOR_KEYS.forEach((k) => [list, before].forEach((v) =>
+    assert.equal(JSON.stringify(v).indexOf(k), -1, 'premise: no word of ' + k)));
   const h = page(t, { cfg: before, userData: { presets: list } });
   assert.equal(switcher(h).name, 'Heavy');
-  assert.deepEqual([h.S.tempFreezeBlue].concat(JSON.parse(h.S.graphStyles).styles.filter(Boolean).map((st) => st.tempFreezeBlue)),
+  assert.deepEqual([h.S.colorByTemp].concat(JSON.parse(h.S.graphStyles).styles.filter(Boolean).map((st) => st.colorByTemp)),
     [true, true, true, true, true, true], 'on, in each graph as in the first');
-  // The switch is the look's: with it off the settings are no longer that preset's.
-  assert.equal(switcher(page(t, { cfg: Object.assign({}, stored, { tempFreezeBlue: false }), userData: { presets: list } })).name,
-    'Your settings');
+  // They are the look's: with the switch off, or another colour, the settings are no longer that preset's.
+  [{ colorByTemp: false }, { gcTempHotLight: '#FF5500' }].forEach((pick) => assert.equal(
+    switcher(page(t, { cfg: Object.assign({}, stored, pick), userData: { presets: list } })).name, 'Your settings',
+    JSON.stringify(pick)));
 });
 
 test('the check answers as the Apply worked out and settled does, over the app\'s presets and a heavy look\'s, with the '

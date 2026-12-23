@@ -227,25 +227,25 @@ test('upgrade: a Clay-only highlight switch re-bakes a level word an older build
   assert.equal(uvLevel(after[0].STATUS_LEVELS_UINT8), 2, 'the watch gets UV\'s danger level at once');
 });
 
-test('Blue below freezing: a flip sends the settings once, each way, and fetches nothing', (t) => {
-  // Bit 2 of the line styling's flag byte, set while the switch is off (graph-wire.js).
+test('Color by temperature: a flip sends the settings once, each way, and fetches nothing', (t) => {
+  // The line styling's last three bytes, one colour thrice while the switch is off (graph-wire.js).
   const { h } = bootBaked(t, { secondaryLine: 'precip_prob', secondaryLineFill: true });
   const fetches = h.count(FETCHING);
   /**
    * Save the switch and return the settings messages that followed.
-   * @param {boolean} on Blue below freezing.
-   * @returns {number[]} Each one's flag byte.
+   * @param {boolean} on Color by temperature.
+   * @returns {Array.<number[]>} Each one's three colours.
    */
-  const flagsSent = (on) => {
+  const colorsSent = (on) => {
     const before = h.sends.length;
-    h.saveSettings({ tempFreezeBlue: on });
+    h.saveSettings({ colorByTemp: on });
     h.advance(5 * 1000);
-    return h.sends.slice(before).filter((d) => !isWeatherMessage(d)).map((d) => d.CLAY_LINE_STYLE_UINT8[3]);
+    return h.sends.slice(before).filter((d) => !isWeatherMessage(d)).map((d) => d.CLAY_LINE_STYLE_UINT8.slice(-3));
   };
-  assert.deepEqual(flagsSent(true), [], 'on, the default: what the boot sent already says it');
-  assert.deepEqual(flagsSent(false), [5], 'off: one message, the fill and the one colour');
-  assert.deepEqual(flagsSent(false), [], 'saved again as it is: nothing to send');
-  assert.deepEqual(flagsSent(true), [1], 'on again: one message, the fill alone');
+  assert.deepEqual(colorsSent(true), [], 'on, the default: what the boot sent already says it');
+  assert.deepEqual(colorsSent(false), [[0xF0, 0xF0, 0xF0]], 'off: one message, red throughout');
+  assert.deepEqual(colorsSent(false), [], 'saved again as it is: nothing to send');
+  assert.deepEqual(colorsSent(true), [[0xFF, 0xF0, 0xF2]], 'on again: one message, the three');
   assert.equal(h.count(FETCHING), fetches, 'no fetch');
   assert.equal(h.uncaught.length, 0);
 });

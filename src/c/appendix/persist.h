@@ -289,15 +289,17 @@ bool persist_set_forecast_numbers_bold(bool bold);
 bool persist_set_night_colors(const uint8_t colors[NIGHT_COLOR_BYTES]);
 void persist_get_night_colors(uint8_t out[NIGHT_COLOR_BYTES]);
 
-// Blue below freezing (GitHub issue #167), switched off: bit 2 of CLAY_LINE_STYLE_UINT8's flag
-// byte [3] (forecast-graphs/domain/graph-wire.js FLAG_TEMP_ONE_COLOR). The forecast's
-// temperature line then draws in one color, else blue below 0 °C (32 °F) and red from there up
-// (forecast_layer.c). The bit names the off side, so the bytes a phone sent and a watch stored
-// before the switch existed draw the two colors. Stored as TEMP_ONE_COLOR, absent while the
-// switch is on; get reads false then. Color watches only.
-#define LINE_STYLE_FLAG_TEMP_ONE_COLOR 0x04
-bool persist_get_temp_one_color(void);
-bool persist_set_temp_one_color(bool one_color);
+// CANONICAL layout of the TEMP_COLORS blob: the forecast's temperature line's colors (GitHub
+// issue #167), copied verbatim off the end of CLAY_LINE_STYLE_UINT8 (bytes 14..16; app_message.c).
+// Three packed GColor8 argb bytes:
+//   [0] below freezing (under 32 °F)   [1] in between   [2] hot (from 86 °F, 30 °C, up)
+// forecast_layer.c names these indices in its `enum temp_ink`. With Color by temperature off the
+// phone sends the middle one three times. Get always fills out[], defaulting to the phone's own
+// defaults when unset/short (a watch that updated before the phone sent its settings again): the
+// theme's foreground, red and fashion magenta.
+#define TEMP_COLOR_BYTES 3
+bool persist_set_temp_colors(const uint8_t colors[TEMP_COLOR_BYTES]);
+void persist_get_temp_colors(uint8_t out[TEMP_COLOR_BYTES]);
 #endif
 
 // The night-light tint is hardware, not style: only a watch with an RGB backlight

@@ -142,11 +142,20 @@ static inline bool forecast_days_weekday(char *out, size_t n, time_t day_start) 
 /**
  * emery: the steps before now of `n` starting at `start`: the steps that end at or before
  * `now` (the step that holds now is not past), 0 .. n - 1. They draw only the temperature,
- * in the past colour.
+ * in its past colors (forecast_days_past_argb).
  */
 static inline int forecast_days_past(time_t now, time_t start, int n) {
     if (now <= start || n <= 0) { return 0; }
     const int32_t k = (int32_t)((now - start) / FORECAST_DAYS_STEP_S);
     return k > n - 1 ? n - 1 : (int)k;
+}
+
+/**
+ * emery: a temperature color (a GColor8 argb byte) as the steps before now draw it: each channel
+ * held to the middle two of its four levels, so red draws RoseVale, white LightGray and black
+ * DarkGray. A channel's high bit stays, and its low bit becomes the high one's opposite.
+ */
+static inline uint8_t forecast_days_past_argb(uint8_t argb) {
+    return (uint8_t)((argb & 0xEA) | ((~argb >> 1) & 0x15));
 }
 #endif  // PBL_PLATFORM_EMERY

@@ -46,8 +46,21 @@ function cDefine(name) {
 const GS = {
   HOURS: cDefine('GS_HOURS'), FLAGS: cDefine('GS_FLAGS'), SCALE: cDefine('GS_SCALE'),
   MAP: cDefine('GS_MAP'), INSETS: cDefine('GS_INSETS'), LINE_STYLE: cDefine('GS_LINE_STYLE'),
-  GRID: wire.AT_GRID, PALETTE: wire.AT_PALETTE, SPARE: cDefine('GS_TREND_SPARE'), MAX: 42
+  GRID: wire.AT_GRID, PALETTE: wire.AT_PALETTE, SPARE: cDefine('GS_TREND_SPARE'), MAX: 45
 };
+// The temperature's colours, at every record's end, and the grid byte's bit that says so.
+const TEMPS = cDefine('GS_TEMP_COLOR_BYTES'), TEMPS_BIT = cDefine('GS_GRID_TEMP_COLORS');
+
+/**
+ * A record's parts after its fixed bytes.
+ * @param {number[]} rec A record.
+ * @returns {{grid: number, palette: number[], temps: number[]}} The grid byte without the bit every
+ *   record sets, the rain bars' palette and the temperature's colours.
+ */
+function tailOf(rec) {
+  assert.equal(rec[GS.GRID] & TEMPS_BIT, TEMPS_BIT, 'the record says that it ends on the colours');
+  return { grid: rec[GS.GRID] - TEMPS_BIT, palette: rec.slice(GS.PALETTE, -TEMPS), temps: rec.slice(-TEMPS) };
+}
 
 /**
  * Custom-layout settings with one forecast screen per style named, and graph styles 2 and 3.
@@ -82,10 +95,14 @@ test('the record layout is graph_style.h\'s', () => {
   assert.equal(cDefine('GS_GRID'), GS.GRID);
   assert.equal(cDefine('GS_PALETTE'), GS.PALETTE);
   assert.equal(cDefine('GS_MAP_BYTES'), 4);
-  assert.equal(cDefine('GS_LINE_STYLE_BYTES'), graphWire.buildLineStyleBytes({}, EMERY).length);
+  assert.equal(cDefine('GS_LINE_STYLE_BYTES'), graphWire.TEMP_COLORS_AT);
+  assert.equal(cDefine('GS_LINE_STYLE_BYTES') + TEMPS, graphWire.buildLineStyleBytes({}, EMERY).length);
   assert.equal(cDefine('GS_INSETS') + graphWire.buildCurveInsetBytes({}).length, GS.LINE_STYLE);
   assert.equal(cDefine('GS_FLAG_NIGHT'), wire.FLAG_NIGHT);
-  assert.equal(GS.PALETTE + cDefine('GS_STOP_BYTES') * cDefine('GS_MAX_STOPS'), GS.MAX);
+  assert.equal(GS.PALETTE + cDefine('GS_STOP_BYTES') * cDefine('GS_MAX_STOPS') + TEMPS, GS.MAX);
+  // Every bit the grid byte itself can have leaves the record's own alone.
+  assert.equal((cDefine('GS_GRID_ON') | cDefine('GS_GRID_VALUES_MASK') | cDefine('GS_GRID_METRIC_MASK')
+    | cDefine('GS_GRID_RESERVED')) & TEMPS_BIT, 0);
   assert.match(HEADER, /#define\s+GRAPH_STYLE_MIN_BYTES\s+GS_PALETTE\b/, 'a style without rain bars has no palette');
   // The axis bits fit the flags byte above the night bit, as the watch masks them.
   assert.equal(forecastAxis.BIT.NUMS_GRAPH & wire.FLAG_NIGHT, 0);
@@ -113,9 +130,9 @@ test('the first style\'s record is the look the flat tuples carry', () => {
     | (payload.CLAY_LARGE_GRAPH_FONT & 0xFE));
   assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows');
   assert.deepEqual(rec.slice(GS.INSETS, GS.LINE_STYLE), payload.CLAY_CURVE_INSET_UINT8);
-  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), payload.CLAY_LINE_STYLE_UINT8);
-  assert.equal(rec[GS.GRID], 0, 'no grid lines');
-  assert.deepEqual(rec.slice(GS.PALETTE), payload.BAR_PALETTE_UINT8);
+  assert.deepEqual(tailOf(rec), { grid: 0, palette: payload.BAR_PALETTE_UINT8,
+    temps: payload.CLAY_LINE_STYLE_UINT8.slice(-TEMPS) }, 'no grid lines');
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID).concat(rec.slice(-TEMPS)), payload.CLAY_LINE_STYLE_UINT8);
   assert.equal(rec.length, GS.MAX, 'multicolor: five stops');
   assert.deepEqual(payload.CLAY_GRAPH_STYLE_3_UINT8, [], 'no screen shows style 3');
 });
@@ -129,8 +146,8 @@ test('another style\'s record: its own hours, look and rows, no palette without 
   assert.equal(rec[GS.SCALE], 0);
   assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 3, 0, 0], 'the rain chance shared, cloud on a free row');
   assert.deepEqual(rec.slice(GS.INSETS, GS.LINE_STYLE), graphWire.buildCurveInsetBytes(S2));
-  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), graphWire.buildLineStyleBytes(S2, EMERY));
-  assert.equal(rec.length, GS.PALETTE, 'no rain bars: no palette');
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID).concat(rec.slice(-TEMPS)), graphWire.buildLineStyleBytes(S2, EMERY));
+  assert.deepEqual(tailOf(rec).palette, [], 'no rain bars: no palette');
 });
 
 test('grid lines: a single style with them on sends its record, the grid byte at [26], the bake its own', () => {
@@ -138,10 +155,10 @@ test('grid lines: a single style with them on sends its record, the grid byte at
   const lone = Object.assign({}, flat, { gridLines: true, gridValues: 'auto', forecastAxisNumbers: 'graph' });
   const payload = buildClayPayload(lone, EMERY, NOW);
   const rec = payload.CLAY_GRAPH_STYLE_1_UINT8;
-  assert.equal(rec[GS.GRID], 0x03, 'on, Right (auto with High and low On graph), the temperature');
+  assert.equal(tailOf(rec).grid, 0x03, 'on, Right (auto with High and low On graph), the temperature');
   assert.deepEqual(rec.slice(GS.MAP, GS.INSETS), [1, 2, 0, 0], 'its own rows, the flat bake\'s');
-  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), payload.CLAY_LINE_STYLE_UINT8);
-  assert.deepEqual(rec.slice(GS.PALETTE), payload.BAR_PALETTE_UINT8, 'the palette after the grid byte');
+  assert.deepEqual(rec.slice(GS.LINE_STYLE, GS.GRID), payload.CLAY_LINE_STYLE_UINT8.slice(0, -TEMPS));
+  assert.deepEqual(tailOf(rec).palette, payload.BAR_PALETTE_UINT8, 'the palette after the grid byte');
   assert.equal(rec.length, GS.MAX);
   assert.deepEqual([payload.CLAY_GRAPH_STYLE_2_UINT8, payload.CLAY_GRAPH_STYLE_3_UINT8], [[], []]);
   // The bake, the fetch and the signature are the first style's own, as without grid lines.
@@ -159,16 +176,17 @@ test('grid lines: each style its own grid byte, the values dormant while the lin
   const S = styled(['1', '2'], Object.assign({}, LONG, { gridLines: true, gridValues: 'both' }), null,
     { gridLines: false, gridValues: 'right' });
   const payload = buildClayPayload(S, EMERY, NOW);
-  assert.equal(payload.CLAY_GRAPH_STYLE_1_UINT8[GS.GRID], 0, 'the first style: no grid lines');
-  assert.equal(payload.CLAY_GRAPH_STYLE_2_UINT8[GS.GRID], 0x05, 'style 2: on, Both');
-  assert.equal(payload.CLAY_GRAPH_STYLE_2_UINT8.length, GS.PALETTE, 'no rain bars: the grid byte last');
+  assert.equal(tailOf(payload.CLAY_GRAPH_STYLE_1_UINT8).grid, 0, 'the first style: no grid lines');
+  assert.equal(tailOf(payload.CLAY_GRAPH_STYLE_2_UINT8).grid, 0x05, 'style 2: on, Both');
+  assert.equal(payload.CLAY_GRAPH_STYLE_2_UINT8.length, GS.PALETTE + TEMPS, 'no rain bars: the colours after the grid byte');
   [['left', 0x01], ['right', 0x03], ['both', 0x05], ['off', 0x07]].forEach(([v, byte]) => {
     const T = styled(['1', '2'], Object.assign({}, LONG, { gridLines: true, gridValues: v }));
-    assert.equal(wire.buildStyleTuples(T, EMERY).CLAY_GRAPH_STYLE_2_UINT8[GS.GRID], byte, v);
+    assert.equal(tailOf(wire.buildStyleTuples(T, EMERY).CLAY_GRAPH_STYLE_2_UINT8).grid, byte, v);
   });
 });
 
 test('Bold values rides the flat line styling alone: no record carries it, a flip moves none', () => {
+  assert.equal(cDefine('GS_LS_FLAGS'), graphWire.FLAGS_AT, 'where the watch reads a record\'s flag byte');
   const off = buildClayPayload(styled(['1', '2', '3'], LONG, { forecastHours: '12' }), EMERY, NOW);
   const on = buildClayPayload(styled(['1', '2', '3'], LONG, { forecastHours: '12' }, { statusBoldAll: true }),
     EMERY, NOW);
@@ -181,39 +199,34 @@ test('Bold values rides the flat line styling alone: no record carries it, a fli
   });
 });
 
-test('Blue below freezing: each record carries its own graph\'s bit, the flat tuple the first graph\'s', () => {
-  assert.equal(cDefine('GS_LS_FLAGS'), graphWire.FLAGS_AT, 'where the watch reads a record\'s flag byte');
-  const FREEZE = Object.assign({}, LONG, { tempFreezeBlue: true });
-  const ONE = Object.assign({}, LONG, { tempFreezeBlue: false });
+test('the temperature\'s colours: each record ends on its own graph\'s, the flat tuple on the first graph\'s', () => {
+  const BLUE = Object.assign({}, LONG, { gcTempColdDark: '#00AAFF' });
+  const ONE = Object.assign({}, LONG, { colorByTemp: false });
+  // The built-ins (graph-wire.test.js DARK_TEMPS), another color below freezing, and red throughout.
+  const OWN = [0xFF, 0xF0, 0xF2], COLD = [0xCB, 0xF0, 0xF2], RED = [0xF0, 0xF0, 0xF0];
   /**
-   * The four flag bytes of a message: the flat tuple's, then each graph's record's.
+   * The colours of a message: the flat tuple's, then each graph's record's.
    * @param {?Object} two Graph 2's values.
    * @param {?Object} three Graph 3's.
    * @param {Object} [over] The first graph's flat keys.
-   * @returns {number[]}
+   * @returns {Array.<number[]>}
    */
-  const flags = (two, three, over) => {
+  const temps = (two, three, over) => {
     const payload = buildClayPayload(styled(['1', '2', '3'], two, three, over), EMERY, NOW);
-    return [payload.CLAY_LINE_STYLE_UINT8[graphWire.FLAGS_AT]].concat(
-      wire.KEYS.map((key) => payload[key][GS.LINE_STYLE + graphWire.FLAGS_AT]));
+    return [payload.CLAY_LINE_STYLE_UINT8.slice(-TEMPS)].concat(wire.KEYS.map((key) => tailOf(payload[key]).temps));
   };
-  // Every graph fills its area: bit 0 throughout.
-  assert.deepEqual(flags(FREEZE, FREEZE), [1, 1, 1, 1], 'on everywhere, the default: no bit');
-  assert.deepEqual(flags(FREEZE, ONE), [1, 1, 1, 5], 'graph 3 alone in one colour');
-  assert.deepEqual(flags(FREEZE, FREEZE, { tempFreezeBlue: false }), [5, 5, 1, 1], 'the first graph alone');
-  assert.deepEqual(flags(ONE, ONE), [1, 1, 5, 5], 'both others');
-  // Bold values is every graph's: the flat tuple's alone, beside the first graph's own bit.
-  assert.deepEqual(flags(ONE, FREEZE, { tempFreezeBlue: false, statusBoldAll: true }), [7, 5, 5, 1]);
-  // A graph stored before the switch existed reads the first graph's (graph-styles.js settingsFor).
-  assert.deepEqual(flags(LONG, LONG), [1, 1, 1, 1]);
-  assert.deepEqual(flags(LONG, FREEZE, { tempFreezeBlue: false }), [5, 5, 5, 1]);
+  assert.deepEqual(temps(LONG, LONG), [OWN, OWN, OWN, OWN], 'nothing picked: the built-ins');
+  assert.deepEqual(temps(BLUE, ONE), [OWN, OWN, COLD, RED], 'graphs 2 and 3 their own');
+  // A graph without values of its own reads the first graph's (graph-styles.js settingsFor).
+  assert.deepEqual(temps(LONG, Object.assign({ colorByTemp: true }, LONG), { colorByTemp: false }), [RED, RED, RED, OWN]);
 });
 
-test('Blue below freezing: a flip sends that graph\'s record anew, or the flat tuple, and fetches nothing', () => {
-  const on = styled(['1', '2'], Object.assign({}, LONG, { tempFreezeBlue: true }), null, { tempFreezeBlue: true });
+test('the temperature\'s colours: a change sends that graph\'s record anew, or the flat tuple, and fetches nothing', () => {
+  const TEMP = { colorByTemp: true, gcTempHotDark: '#FF00AA' };
+  const on = styled(['1', '2'], Object.assign({}, LONG, TEMP), null, TEMP);
   const before = buildClayPayload(on, EMERY, NOW);
   /**
-   * The tuples a flip changes.
+   * The tuples a change moves.
    * @param {Object} S The settings after it.
    * @returns {string[]}
    */
@@ -223,10 +236,12 @@ test('Blue below freezing: a flip sends that graph\'s record anew, or the flat t
     assert.equal(renderSignature(S, EMERY), renderSignature(on, EMERY), 'the bake reads none of it');
     return Object.keys(after).filter((k) => JSON.stringify(after[k]) !== JSON.stringify(before[k]));
   };
-  assert.deepEqual(moved(styled(['1', '2'], Object.assign({}, LONG, { tempFreezeBlue: false }), null, { tempFreezeBlue: true })),
-    ['CLAY_GRAPH_STYLE_2_UINT8'], 'graph 2');
-  assert.deepEqual(moved(Object.assign({}, on, { tempFreezeBlue: false })).sort(),
-    ['CLAY_GRAPH_STYLE_1_UINT8', 'CLAY_LINE_STYLE_UINT8'], 'the first graph: its record and the flat tuple');
+  [{ colorByTemp: false }, { gcTempHotDark: '#FF5500' }].forEach((pick) => {
+    assert.deepEqual(moved(styled(['1', '2'], Object.assign({}, LONG, TEMP, pick), null, TEMP)),
+      ['CLAY_GRAPH_STYLE_2_UINT8'], 'graph 2');
+    assert.deepEqual(moved(Object.assign({}, on, pick)).sort(),
+      ['CLAY_GRAPH_STYLE_1_UINT8', 'CLAY_LINE_STYLE_UINT8'], 'the first graph: its record and the flat tuple');
+  });
 });
 
 test('graphs 4 to 6: each shown graph\'s record rides in its view words\' slot', () => {
@@ -265,11 +280,11 @@ test('the scale rows: every feels-like and dew point row, while the scale option
   assert.equal(wire.buildStyleTuples(off, EMERY).CLAY_GRAPH_STYLE_1_UINT8[GS.SCALE], 0);
 });
 
-// The watch places a temperature by the bytes TEMP_MIN and TEMP_MAX stand on (the grid lines, Blue
-// below freezing, the high and low of its hours): 0 and 250 where the graph's record names a row the
-// phone baked the two over, or without a record where High and low names the scale; else the air's
-// own lowest and highest byte (forecast_layer.c forecast_scale_baked). Read so, every hour must be
-// the hour it was, on every graph the screens show.
+// The watch places a temperature by the bytes TEMP_MIN and TEMP_MAX stand on (the grid lines, the
+// rows its line changes colour at, the high and low of its hours): 0 and 250 where the graph's
+// record names a row the phone baked the two over, or without a record where High and low names the
+// scale; else the air's own lowest and highest byte (forecast_layer.c forecast_scale_baked). Read so,
+// every hour must be the hour it was, on every graph the screens show.
 test('every graph a screen shows tells the watch which bytes TEMP_MIN and TEMP_MAX stand on', () => {
   const AIR = [26, 30, 37, 44, 35, 29], FEELS = [8, 14, 30, 41, 30, 20];
   const PLACES = ['axis', 'graph', 'off'];
@@ -407,10 +422,10 @@ test('a screen\'s graph display (ADR 0017): its record carries it, the other scr
   const own = recs.CLAY_GRAPH_STYLE_1_UINT8, other = recs.CLAY_GRAPH_STYLE_2_UINT8;
   assert.equal(own[GS.HOURS], 26, '24 h without the left axis: 26 hours');
   assert.equal(own[GS.FLAGS], forecastAxis.BIT.NUMS_OFF, 'no shading, the high and low off');
-  assert.equal(own[GS.GRID], forecastAxis.GRID.ON | (1 << forecastAxis.GRID.PLACE_SHIFT), 'the grid lines, values at the right');
+  assert.equal(tailOf(own).grid, forecastAxis.GRID.ON | (1 << forecastAxis.GRID.PLACE_SHIFT), 'the grid lines, values at the right');
   assert.equal(other[GS.HOURS], 24, 'its graph\'s High and low: On axis');
   assert.equal(other[GS.FLAGS], wire.FLAG_NIGHT, 'its graph\'s shading');
-  assert.equal(other[GS.GRID], 0);
+  assert.equal(tailOf(other).grid, 0);
   assert.deepEqual(own.slice(GS.MAP, GS.GRID), other.slice(GS.MAP, GS.GRID), 'the same lines and look');
   assert.deepEqual(own.slice(GS.PALETTE), other.slice(GS.PALETTE));
   assert.deepEqual(recs.CLAY_GRAPH_STYLE_3_UINT8, []);

@@ -753,7 +753,7 @@ _Avoid_: history, past weather.
 **Graph style**:
 A named set of the forecast graph's settings on emery: its four lines (metric,
 style, Draw from, Visible values), the main metric's fill, the rain bars, the graph colors and
-**Blue below freezing** (`src/pkjs/forecast-graphs/domain/graph-styles.js`
+**Color by temperature** (`src/pkjs/forecast-graphs/domain/graph-styles.js`
 GOVERNED). There are up to six. The first is the flat settings keys; the others live in
 the `graphStyles` item. Each screen's forecast graph names its style
 (`viewStyle{i}`) and draws it at the screen's Forecast length (`viewLength{i}`, ADR 0016) with
@@ -773,14 +773,15 @@ and calls the look it starts from a template. A template never changes and is ne
 of the graphs (`src/pkjs/page/forecast-graphs/graph-styles-page.js`).
 _Avoid_: graph profile; calling a look a style (a look is where a style starts).
 
-**Blue below freezing**:
-The switch that draws the forecast graph's temperature line in two colors, blue below 0 °C (32 °F)
-and red from there up (`tempFreezeBlue`, on unless switched off;
-`src/pkjs/forecast-graphs/domain/line-style.js` `tempFreezeBlue`). It sits under Graph colors in the
-graph's dialog, on color watches in a color theme, and is each graph's own on emery. The watch finds
-the freezing row itself (`src/c/appendix/temp_axis_pad.h` BLUE BELOW FREEZING). See
+**Color by temperature**:
+The switch that gives the forecast graph's temperature line a color of its own below freezing
+(0 °C, 32 °F) and one from 30 °C (86 °F) up, beside the line's own in between (`colorByTemp`, on
+unless switched off; `src/pkjs/forecast-graphs/domain/line-style.js` `colorByTemp`, `TEMP_STEPS`). It
+sits with the three colors' pickers in Graph colors › Temperature in the graph's dialog, on color
+watches in a color theme, and is each graph's own on emery. The watch finds the rows where the line
+changes color itself (`src/c/appendix/temp_axis_pad.h` COLOR BY TEMPERATURE). See
 `docs/adr/0003-graph-colour-model.md` §10.
-_Avoid_: freezing line (the 0° grid line is that), two-color graph.
+_Avoid_: freezing line (the 0° grid line is that), gradient (the color changes at a step).
 
 **Forecast span**:
 The forecast graph's Forecast length option. On emery each screen sets it for its forecast graph,

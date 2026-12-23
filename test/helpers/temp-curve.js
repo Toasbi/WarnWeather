@@ -1,7 +1,7 @@
 // test/helpers/temp-curve.js — a forecast preview's temperature curve as its markup draws it
 // (src/pkjs/page/forecast-graphs/preview-forecast.js drawTempCurve): its strokes are the picture's
-// only paths with round caps. A curve that crosses freezing, with Blue below freezing on, is there
-// twice, red and blue, each in the band of the frame on its side: an <svg> that clips to its box.
+// only paths with round caps. A curve that takes several colours is there once in each, in the band
+// of the frame that shows it: an <svg> that clips to its box.
 'use strict';
 const assert = require('node:assert/strict');
 
@@ -30,16 +30,33 @@ function tempStrokes(svg) {
 }
 
 /**
- * The y at which the curve changes colour, the edge its two bands share.
+ * The colours the curve shows: a list for each of its bands, from the top, in the order drawn.
  * @param {string} svg SVG markup.
- * @returns {?number} null while the curve does not cross freezing.
+ * @returns {Array.<string[]>} One list while it draws whole.
  */
-function freezingY(svg) {
-  const [over, under, ...more] = [...svg.matchAll(BAND)].map((m) => ({ top: Number(m[1]), bottom: Number(m[1]) + Number(m[2]) }));
-  if (!over) { return null; }
-  assert.deepEqual([over.top, under.top, more.length], [0, over.bottom, 0], 'the blue\'s band starts where the red\'s ends');
-  assert.ok(under.bottom >= Number(/viewBox="0 0 200 ([\d.]+)"/.exec(svg)[1]), 'and runs down to the frame\'s foot');
-  return over.bottom;
+function tempInks(svg) {
+  const inks = new Map();
+  tempStrokes(svg).forEach(({ band, color }) => {
+    const top = band && band.top;
+    inks.set(top, (inks.get(top) || []).concat(color));
+  });
+  return [...inks.values()];
 }
 
-module.exports = { tempStrokes, freezingY };
+/**
+ * The ys at which the curve changes colour, from the top: the edges its bands share.
+ * @param {string} svg SVG markup.
+ * @returns {number[]} None while it draws whole.
+ */
+function colorEdges(svg) {
+  const bands = [...svg.matchAll(BAND)].map((m) => ({ top: Number(m[1]), bottom: Number(m[1]) + Number(m[2]) }));
+  bands.forEach((b, i) => assert.ok(Math.abs(b.top - (i ? bands[i - 1].bottom : 0)) < 1e-6,
+    'each band starts where the one over it ends, the first at the frame\'s top'));
+  if (bands.length) {
+    assert.ok(bands[bands.length - 1].bottom >= Number(/viewBox="0 0 200 ([\d.]+)"/.exec(svg)[1]) - 1e-3,
+      'and the last runs down to the frame\'s foot');
+  }
+  return bands.slice(1).map((b) => b.top);
+}
+
+module.exports = { tempStrokes, tempInks, colorEdges };

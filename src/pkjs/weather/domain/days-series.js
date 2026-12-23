@@ -12,7 +12,7 @@
 //     therefore draws the step's highest chance at its start.
 // Today's hours before the forecast's first: the temperature from the day record the Today's high
 // and low slot keeps (day-peaks.js earlierHours); a lines' hour, or a temperature the record
-// misses, holds the first value the forecast has (those vertices are drawn in the past colour); a
+// misses, holds the first value the forecast has (those vertices are drawn in the past colours); a
 // rain bar wholly before it is 0. A gap inside the forecast is drawn straight across (linear), and
 // the series stops at its last vertex with a temperature: a provider that stops short sends fewer.
 //

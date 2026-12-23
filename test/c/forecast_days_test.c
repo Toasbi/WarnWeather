@@ -101,6 +101,24 @@ static void test_days_and_past(void) {
     CHECK(forecast_days_past(start + 400 * 3600, start, 41) == 40, "at most n - 1");
 }
 
+// The temperature's colors in the steps before now: red as RoseVale, the approved days graph's past
+// color, and white and black, the defaults below freezing, as grays.
+static void test_past_color(void) {
+    CHECK(forecast_days_past_argb(0xF0) == 0xE5, "red: %02X", forecast_days_past_argb(0xF0));
+    CHECK(forecast_days_past_argb(0xFF) == 0xEA, "white: %02X", forecast_days_past_argb(0xFF));
+    CHECK(forecast_days_past_argb(0xC0) == 0xD5, "black: %02X", forecast_days_past_argb(0xC0));
+    // Every color of the watch: each channel held to 1 .. 2, and opaque.
+    for (int c = 0xC0; c <= 0xFF; ++c) {
+        int want = 0xC0;
+        for (int shift = 0; shift < 6; shift += 2) {
+            const int level = (c >> shift) & 3;
+            want |= (level < 1 ? 1 : level > 2 ? 2 : level) << shift;
+        }
+        CHECK(forecast_days_past_argb((uint8_t) c) == want, "%02X: %02X, want %02X", c,
+              forecast_days_past_argb((uint8_t) c), want);
+    }
+}
+
 // The axis: a big tick on each new day's first step, a small one every 6 clock hours, nothing
 // on step 0 and no labels; across a daylight-saving change the big tick stays on the new day.
 static void test_axis(void) {
@@ -171,6 +189,7 @@ int main(void) {
     test_count();
     test_columns();
     test_days_and_past();
+    test_past_color();
     test_axis();
     test_series();
     if (s_failures) {

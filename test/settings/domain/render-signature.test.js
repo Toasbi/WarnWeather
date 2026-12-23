@@ -317,8 +317,8 @@ test('settings that need no refetch stay OUT of the render signature', () => {
     // flag, threshold auto-colours) rides the Clay message
     { theme: 'light' }, { theme: 'bw' }, { secondaryLineFill: true },
     { secondaryLineFill: false },
-    // live, but Clay-delivered: Blue below freezing is the line styling's flag bit
-    { tempFreezeBlue: true }, { tempFreezeBlue: false },
+    // live, but Clay-delivered: the temperature's colours are the line styling's last bytes
+    { colorByTemp: true }, { colorByTemp: false }, { gcTempColdDark: '#00AAFF' },
     // live, but Clay-delivered: the per-line marker styles ride
     // CLAY_LINE_STYLE_UINT8 bytes [11..13], never the weather bake
     { secondaryLineStyle: 'bold' }, { thirdLineStyle: 'x' }, { fourthLineStyle: 'dots' },
@@ -377,10 +377,10 @@ test('each item\'s Icon pick stays OUT of the render signature', () => {
   });
 });
 
-// The premise behind keeping the theme, the area fill and Blue below freezing out: the weather
+// The premise behind keeping the theme, the area fill and Color by temperature out: the weather
 // bake reads none of them. Should a bake ever start reading one again, this goes red and the key
 // has to rejoin the signature (the force-fetch rule above).
-test('the weather bake is identical across themes, the area-fill toggle and Blue below freezing', () => {
+test('the weather bake is identical across themes, the area-fill toggle and Color by temperature', () => {
   const fs = require('fs');
   const path = require('path');
   const store = {};
@@ -405,7 +405,7 @@ test('the weather bake is identical across themes, the area-fill toggle and Blue
               const s = Object.assign({}, defaults, fx.claySettings || {}, {
                 secondaryLine, theme, secondaryLineFill,
                 // On with the fill, off without it: the one reference payload holds for both.
-                tempFreezeBlue: secondaryLineFill,
+                colorByTemp: secondaryLineFill,
                 // Weather thresholds on, with auto colours: the one bake-time reader of
                 // settings.theme (status-thresholds' resolveAutoColor) is exercised.
                 threshWindWarn: '5', threshWindDanger: '10', threshUvWarn: '1', threshUvDanger: '2'

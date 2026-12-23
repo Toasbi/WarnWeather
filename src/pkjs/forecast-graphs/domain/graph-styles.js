@@ -28,7 +28,7 @@
 // rain bars (on/off, colour, Bars from), Day / night shading, High and low, Grid lines and Grid
 // line values (ADR 0013),
 // the lines' Show: All | Alert (the owner's, 2026-11-10: each graph its own Visible values),
-// the graph colours and Blue below freezing. What shapes the data the phone bakes stays ONE
+// the graph colours and Color by temperature. What shapes the data the phone bakes stays ONE
 // setting for every style (SHARED): the wind and pressure scales, the left axis's scale option
 // (it decides TEMP_MIN / TEMP_MAX) and Larger graph fonts, a watch-wide tier.
 //
@@ -120,7 +120,7 @@
     // style keys, the Main metric's fill, the rain bars, the Draw from keys, the shading, the
     // length (a screen's fallback alone: THE LENGTH), High and low, Grid lines and Grid line
     // values (forecast-axis.js; with the shading, a screen's fallback alone: THE DISPLAY), the
-    // lines' Show: All | Alert, every graph colour and Blue below freezing.
+    // lines' Show: All | Alert, every graph colour and Color by temperature.
     var GOVERNED = [];
     lineStyle.FORECAST_LINES.forEach(function (line) { GOVERNED.push(line.key, line.styleKey); });
     GOVERNED = GOVERNED.concat(['secondaryLineFill', 'barSource', 'rainBarColor', drawFrom.BAR_KEYS.rain],
@@ -128,7 +128,7 @@
         ['dayNightShading', 'forecastHours', forecastAxis.KEYS.numbers, forecastAxis.KEYS.gridLines,
             forecastAxis.KEYS.gridValues],
         lineAlert.METRIC_IDS.map(lineAlert.settingKey),
-        lineStyle.graphColorKeys(), [lineStyle.TEMP_FREEZE_KEY]);
+        lineStyle.graphColorSettings());
 
     // The keys every style shares, because the phone bakes them into the weather data (or, for
     // Larger graph fonts, because every graph on the watch reads it).

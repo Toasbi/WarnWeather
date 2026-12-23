@@ -46,8 +46,8 @@ typedef struct {
     uint8_t days;                // emery: a days graph's days (forecast_days.h), 0: hourly
 #endif
 #if defined(PBL_COLOR)
-    uint8_t cold_h;              // the rows over the zero row under which the temperature draws
-                                 // blue (temp_axis_pad.h temp_axis_cold_rows), 0: none
+    ChartLineSteps temp_steps;   // the temperature line's colors under its hot one: normal and
+                                 // below freezing (load_dataset), and their rows (fit_temp_axis)
 #endif
     time_t forecast_start;
     Series series[SERIES_COUNT];

@@ -178,16 +178,18 @@ function slotIconRow(code, name, inView, gate) {
     return row;
 }
 
-// The nine rows of the Graph colors dialog, each opening its own sheet. The eight metrics
-// come first, labelled and ordered exactly like the metric pickers offer them
-// (forecast-metrics.js, their one table — a user reads the two lists together), then the
-// full-height night band. `scope` is line-style.js' vocabulary: a metric id or 'night'.
+// The ten rows of the Graph colors dialog, each opening its own sheet. The temperature, which
+// every graph draws, comes first, then the eight metrics, labelled and ordered exactly like the
+// metric pickers offer them (forecast-metrics.js, their one table — a user reads the two lists
+// together), then the full-height night band. `scope` is line-style.js' vocabulary: 'temp', a
+// metric id or 'night'.
 // A row is NOT gated on the metric being selected — its colours are configurable before
 // it is picked, and the feels row simply has fewer pickers in its sheet.
 var FORECAST_METRICS = require('../forecast-graphs/forecast-metrics.js');
-var GRAPH_COLOR_ROWS = FORECAST_METRICS.METRICS.map(function (m) {
-    return {scope: m.id, sheetId: 'gc' + lineStyle.METRIC_SLUG[m.id], label: m.label};
-}).concat([{scope: 'night', sheetId: 'gcNight', label: 'Night shading'}]);
+var GRAPH_COLOR_ROWS = [{scope: 'temp', sheetId: 'gcTemp', label: 'Temperature'}]
+    .concat(FORECAST_METRICS.METRICS.map(function (m) {
+        return {scope: m.id, sheetId: 'gc' + lineStyle.METRIC_SLUG[m.id], label: m.label};
+    }), [{scope: 'night', sheetId: 'gcNight', label: 'Night shading'}]);
 // What each role is called and explained as inside a sheet. Keyed by line-style.js'
 // role names, so a role it stops handing out simply stops being rendered.
 var GRAPH_ROLE_LABELS = {
@@ -197,13 +199,18 @@ var GRAPH_ROLE_LABELS = {
     Fill: 'Area fill',
     Night: 'Night fill tint',
     Hatch: 'Night hatch',
-    Boundary: 'Day line'
+    Boundary: 'Day line',
+    Cold: 'Below freezing',
+    Hot: 'Hot'
 };
 var GRAPH_ROLE_HINTS = {
     Fill: 'Only drawn while this is the Main metric and “Area fill” is on.',
     Night: 'Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.',
     Hatch: 'Only drawn while “Day / night shading” is on.',
-    Boundary: 'The line at midnight. Only drawn while “Day / night shading” is on.'
+    Boundary: 'The line at midnight. Only drawn while “Day / night shading” is on.',
+    // The two temperatures are line-style.js TEMP_STEPS'.
+    Cold: 'Below 0\u00a0°C (32\u00a0°F).',
+    Hot: '30\u00a0°C (86\u00a0°F) and above.'
 };
 
 /**
@@ -212,8 +219,9 @@ var GRAPH_ROLE_HINTS = {
  * (the colorUSFederal idiom below). The default is the CONCRETE built-in from
  * line-style.js, so the picker opens with the colour the graph draws today already
  * highlighted — there is no "Auto" sentinel to name any more.
- * @param {string} scope A metric id or 'night' (line-style.js' graphColorKey vocabulary).
- * @param {string} role 'Line'|'Fill'|'Night' for a metric; 'Hatch'|'Boundary' for 'night'.
+ * @param {string} scope A metric id, 'night' or 'temp' (line-style.js' graphColorKey vocabulary).
+ * @param {string} role 'Line'|'Fill'|'Night' for a metric; 'Hatch'|'Boundary' for 'night';
+ *   'Line'|'Cold'|'Hot' for 'temp'.
  * @returns {Object[]} The two schema items, Dark first.
  */
 function graphColorPair(scope, role) {
@@ -252,26 +260,39 @@ function graphColorPair(scope, role) {
 }
 
 /**
- * One row's colour sheet: every picker that row owns, headed by a sub-header carrying
- * the reset for exactly those keys. BOTH gates are set — buildSectionBody and
- * renderEditModal test sec.showWhen first, so capabilities alone would not gate a
- * section. No blockBefore: a blockBeforeSticky preview stays pinned below the sheet's
- * header while the rows scroll under it, so on a narrow phone it would cover part of
- * the open 64-swatch palette wherever the sheet is scrolled to.
+ * The Temperature colors sheet's switch, over its pickers: off, the line keeps its one colour and
+ * the two others' pickers are gone.
+ * @returns {Object} Schema item.
+ */
+function colorByTempRow() {
+    return {
+        type: 'toggle',
+        messageKey: lineStyle.COLOR_BY_TEMP_KEY,
+        label: 'Color by temperature',
+        defaultValue: true,
+        hint: 'The temperature line changes its color below freezing and when it\'s hot.'
+    };
+}
+
+/**
+ * One row's colour sheet: every picker that row owns (the temperature's under its switch),
+ * with the reset for exactly those keys beside its title. BOTH gates are set —
+ * buildSectionBody and renderEditModal test sec.showWhen first, so capabilities alone would
+ * not gate a section. The preview is the dialog's own pinned header (pinBlock), which lets go
+ * while the 64-swatch palette is open; a sticky block over the rows (blockBefore) would cover
+ * part of the palette on a narrow phone.
  * @param {Object} row An entry of GRAPH_COLOR_ROWS.
  * @returns {Object} A sheetOnly schema section.
  */
 function graphColorSheet(row) {
-    var roles = lineStyle.graphColorRoles(row.scope);
-    var items = [], keys = [], i, pair;
-    for (i = 0; i < roles.length; i++) {
-        pair = graphColorPair(row.scope, roles[i]);
+    var temp = row.scope === 'temp';
+    var items = temp ? [colorByTempRow()] : [];
+    lineStyle.graphColorRoles(row.scope).forEach(function (role) {
+        var pair = graphColorPair(row.scope, role);
+        // The two steps' pickers show only while the line draws in them (line-style.js colorByTemp).
+        if (temp && role !== 'Line') { alsoWhen(pair, {key: lineStyle.COLOR_BY_TEMP_KEY, eq: true}); }
         items = items.concat(pair);
-        // Both polarities ride the reset: the button resets the ROW, and leaving the
-        // hidden polarity tuned would resurrect old picks on the next theme switch.
-        keys.push(pair[0].messageKey);
-        keys.push(pair[1].messageKey);
-    }
+    });
     return {
         sheetOnly: true,
         sheetId: row.sheetId,
@@ -282,8 +303,13 @@ function graphColorSheet(row) {
         // seats a section-level labelAction beside the title text). It used to hang off a
         // 'Colors' sub-header, which then sat directly under a title already reading
         // "<Metric> colors" and said the same word twice. blocks.js takes the key list
-        // from HERE through data-action-arg and keeps no copy that could drift.
-        labelAction: {action: 'resetGraphColors', arg: keys.join(','), label: 'Reset to default'},
+        // from HERE through data-action-arg and keeps no copy that could drift. Every row's key
+        // rides it, both polarities: leaving the hidden one tuned would resurrect old picks on
+        // the next theme switch.
+        labelAction: {action: 'resetGraphColors',
+            arg: items.map(function (item) { return item.messageKey; }).join(','), label: 'Reset to default'},
+        // The temperature's pins a sample that runs from frost to heat, so every colour shows.
+        pinBlock: temp ? 'temperaturePreview' : 'forecastPreview',
         items: items
     };
 }
@@ -1374,8 +1400,8 @@ var FORECAST_INTRO = 'The forecast graph shows up to 24 hours ahead. On Pebble T
     + ' hours, or 3 or 5 days. To change it, tap a screen on the Watchface tab, then the length on its forecast '
     + 'graph\'s row. To change the screen\'s High and low, Grid lines, and Day / night shading, tap Edit on that '
     + 'row. Temperature is always drawn, and the metrics and rain bars you pick below are added to it.';
-var GRAPH_COLORS_INTRO = 'There is a row for each metric and one for the night shading. Each row keeps '
-    + 'separate colors for the Dark and the Light theme.';
+var GRAPH_COLORS_INTRO = 'There is a row for the temperature, one for each metric, and one for the night '
+    + 'shading. Each row keeps separate colors for the Dark and the Light theme.';
 
 // The forecast graph's four lines: each a nav row on the Graphs tab (its metric and
 // style as the summary, its line colour as the swatch) opening the line's own dialog.
@@ -1583,24 +1609,15 @@ function graphDialog() {
     // screen editor's forecast graph sheet, custom-layout-schema.js graphSection); Larger graph fonts,
     // every graph's labels, went to the Watchface tab's Screens card. Their keys stay every graph's
     // stored values (graphStyleKeys below), what a screen without its own draws.
-    // The Graph colors row, a card of its own: one dialog holding one row per graph metric plus
-    // the night band, each opening that row's colours. Under it Blue below freezing, the two
-    // colours of the temperature line, which has no row in that dialog (line-style.js
-    // tempFreezeBlue). B&W watches and themes have no colours to pick, so the card is gone there.
+    // The Graph colors row, a card of its own: one dialog holding one row for the temperature, one
+    // per graph metric and one for the night band, each opening that row's colours. B&W watches and
+    // themes have no colours to pick, so the card is gone there.
     var colors = [{
         type: 'sheet',
         sheetId: 'graphColors',
         label: 'Graph colors',
-        hint: 'Pick the colors of each metric and of the night shading.',
+        hint: 'Pick the colors of the temperature, each metric, and the night shading.',
         navNote: String(GRAPH_COLOR_ROWS.length),
-        capabilities: ['COLOR'],
-        showWhen: COLOR_THEME_WHEN
-    }, {
-        type: 'toggle',
-        messageKey: lineStyle.TEMP_FREEZE_KEY,
-        label: 'Blue below freezing',
-        defaultValue: true,
-        hint: 'The temperature line is blue below 0\u00a0°C (32\u00a0°F) and red above.',
         capabilities: ['COLOR'],
         showWhen: COLOR_THEME_WHEN
     }];
@@ -2657,11 +2674,7 @@ module.exports = {
                 pictureFrom: {resolver: 'graphStylePicture'},
                 onChange: 'graphStyleCreate'
             }]
-        }].concat(GRAPH_COLOR_ROWS.map(function (row) {
-            var sheet = graphColorSheet(row);
-            sheet.pinBlock = 'forecastPreview';
-            return sheet;
-        }), [
+        }].concat(GRAPH_COLOR_ROWS.map(graphColorSheet), [
             // The four lines' dialogs: each picker with the rows the old Forecast tab
             // stacked under it (style, Draw from, fill, scales, Visible values).
             lineSheet(GRAPH_LINES[0], [{

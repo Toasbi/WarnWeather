@@ -182,23 +182,38 @@ static inline SeriesId graph_style_series(uint8_t t) {
 #endif
 
 #if defined(PBL_COLOR)
-// Whether the temperature draws in one color: in a Black & White theme's one ink, or with Blue
-// below freezing off (persist.h LINE_STYLE_FLAG_TEMP_ONE_COLOR).
-static bool forecast_temp_one_color(void) {
-    if (theme_is_bw()) { return true; }
+// Named indices into the temperature line's colors (the TEMP_COLORS blob, layout in persist.h).
+enum temp_ink {
+    TEMP_INK_COLD = 0,        // below freezing
+    TEMP_INK_NORMAL,
+    TEMP_INK_HOT
+};
+
+// The temperature line's colors into `ink`: the ones the phone sent, or a Black & White theme's
+// one ink.
+static void load_temp_ink(uint8_t ink[TEMP_COLOR_BYTES]) {
+    memset(ink, theme_fg().argb, TEMP_COLOR_BYTES);
+    if (theme_is_bw()) { return; }
+    persist_get_temp_colors(ink);
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: its graph style's record's, while it has one.
-    if (s_style.len) {
-        return (s_style.rec[GS_LINE_STYLE + GS_LS_FLAGS] & LINE_STYLE_FLAG_TEMP_ONE_COLOR) != 0;
-    }
+    // emery: its graph style's record's, while it has them.
+    const uint8_t *const own = s_style.len ? graph_style_temp_colors(s_style.rec, s_style.len)
+                                           : NULL;
+    if (own) { memcpy(ink, own, TEMP_COLOR_BYTES); }
 #endif
-    return persist_get_temp_one_color();
 }
-// The temperature curve's color below freezing, the last fields of its layer literal: `color` under
-// the row fit_temp_axis found.
-#define TEMP_COLD(ds, color) , .cold = (color), .cold_h = (ds)->cold_h
+// The last field of the temperature curve's layer literal: its colors under its `color`, the hot one.
+#define TEMP_STEPS(steps_) , .steps = (steps_)
 #else
-#define TEMP_COLD(ds, color)
+#define TEMP_STEPS(steps_)
+#endif
+
+#if defined(PBL_PLATFORM_EMERY)
+// emery: a color of the temperature line in a days graph's steps before now (forecast_days.h). A
+// Black & White theme keeps its one ink there.
+static GColor temp_past(GColor c) {
+    return theme_pick((GColor){ .argb = forecast_days_past_argb(c.argb) }, c);
+}
 #endif
 
 // Chart config: frame + ticks + slots in one block. Two variants because
@@ -308,7 +323,7 @@ static void load_days(ForecastDataset *ds, const uint8_t *rec, int days) {
         if (bytes) { days_values(ds->series[s].line.values, bytes, n); }
     }
     const uint8_t *const bars = days_series_trend(d, DAYS_SERIES_BIT_BARS);
-    ds->series[SERIES_BARS].present = bars && graph_style_bars(s_style.len);
+    ds->series[SERIES_BARS].present = bars && graph_style_bars(rec, s_style.len);
     if (ds->series[SERIES_BARS].present) {
         days_values(ds->series[SERIES_BARS].bars.values, bars, n);
     }
@@ -356,7 +371,15 @@ static void load_dataset(ForecastDataset *ds) {
     }
     SeriesLine *const first = &ds->series[SERIES_FIRST].line;
     ds->series[SERIES_FIRST].present = (n > 0);
-    first->color = theme_pick(GColorRed, theme_fg());
+#if defined(PBL_COLOR)
+    uint8_t ink[TEMP_COLOR_BYTES];
+    load_temp_ink(ink);
+    first->color = (GColor){ .argb = ink[TEMP_INK_HOT] };
+    ds->temp_steps.under[0] = (GColor){ .argb = ink[TEMP_INK_NORMAL] };
+    ds->temp_steps.under[1] = (GColor){ .argb = ink[TEMP_INK_COLD] };
+#else
+    first->color = theme_fg();
+#endif
     first->width = 3;
     first->inset_y = curve_insets[SERIES_FIRST];
 
@@ -424,7 +447,7 @@ static void load_dataset(ForecastDataset *ds) {
         }
         ds->num_entries = graph_style_shown(n, rec[GS_HOURS]);
         // A style without a bar palette draws no rain bars, though another style may.
-        ds->series[SERIES_BARS].present &= graph_style_bars(s_style.len);
+        ds->series[SERIES_BARS].present &= graph_style_bars(rec, s_style.len);
     }
 #endif
     if (n > 0) {
@@ -848,10 +871,10 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
                                                 plot_h, FORECAST_TREND_FULL_SCALE);
 #endif
 #if defined(PBL_COLOR)
-    ds->cold_h = (uint8_t) temp_axis_cold_rows(fit, air, forecast_temp_min(), forecast_temp_max());
-    // Asked only while the curve has a part below freezing: on basalt, with the switch on, it is a
-    // flash read for a slot that isn't there, which walks the whole store.
-    if (ds->cold_h && forecast_temp_one_color()) { ds->cold_h = 0; }
+    const int lo = forecast_temp_min(), hi = forecast_temp_max();
+    ds->temp_steps.under_h[0] = (uint8_t) temp_axis_under_h(fit, air, lo, hi, TEMP_AXIS_HOT_F);
+    ds->temp_steps.under_h[1] =
+        (uint8_t) temp_axis_under_h(fit, air, lo, hi, TEMP_AXIS_FREEZING_F);
 #endif
     for (Series *s = first; s < end; ++s) {
         if (s == first || (s->present && s->line.inset_y)) {
@@ -1114,7 +1137,8 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a graph style's record carries its own rain-bar palette (graph_style.h).
     if (s_style.len) {
-        const int k = palette_parse_stops(s_style.rec + GS_PALETTE, s_style.len - GS_PALETTE,
+        const int k = palette_parse_stops(s_style.rec + GS_PALETTE,
+                                          graph_style_palette_bytes(s_style.rec, s_style.len),
                                           paint->style_bar_stops);
         if (k > 0) {
             bar_stops = paint->style_bar_stops;
@@ -1190,7 +1214,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     ChartRender cr;
     chart_begin(&cr, ctx, grid, plot);
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: a days graph's steps before now draw only the temperature, in the past colour:
+    // emery: a days graph's steps before now draw only the temperature, in its past colors:
     // the fill, the bars and the metric lines draw in `fr`, the same columns from the step that
     // holds now on (FROM_NOW). An hourly graph has none: `fr` is the plot's chart.
     s_paint_past = (ds->days && first->present)
@@ -1316,15 +1340,17 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
 
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a days graph's steps before now: the curve up to the step that holds now, in the
-    // past colour and a size thinner (the approved days graph, ADR 0014), under the rest.
+    // past colors and a size thinner (the approved days graph, ADR 0014), under the rest.
     if (s_paint_past) {
+        ChartLineSteps past = ds->temp_steps;
+        for (int i = 0; i < 2; ++i) { past.under[i] = temp_past(past.under[i]); }
         *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
             .values = first->line.values, .points = area_pts, .count = s_paint_past + 1,
             .lo = 0, .hi = TEMP_HI,
-            .color = theme_pick(GColorRoseVale, theme_fg()), .width = first->line.width - 1,
+            .color = temp_past(first->line.color), .width = first->line.width - 1,
             // the step after now too, so its last vertex takes the present curve's corner
             .ends = s_paint_past + 1 < ds->num_entries ? CHART_CURVE_AFTER : 0
-            TEMP_COLD(ds, GColorLiberty) } };
+            TEMP_STEPS(past) } };
         chart_layer(&cr, l);
     }
     // emery: a days graph's empty frame (no series yet) draws no curve.
@@ -1337,7 +1363,7 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
             .inset_top = LINE_INSET(first->line.inset_y),
             .inset_bottom = LINE_INSET(first->line.inset_y),
             .color = first->line.color, .width = first->line.width TEMP_ENDS
-            TEMP_COLD(ds, theme_is_light() ? GColorBlueMoon : GColorVividCerulean) } };
+            TEMP_STEPS(ds->temp_steps) } };
         chart_layer(fr, l);
     }
     *l = (ChartLayer){ CHART_LAYER_FRAME, .frame = {

@@ -169,10 +169,10 @@ test('a glyph: a tile of the watch\'s ground with the row drawn on it, in the co
   assert.ok(tile({ kind: 'bolt', color: '#FFFF00' }, 'radar').indexOf(shade('#FFFF00')) !== -1);
 });
 
-test('the temperature\'s glyph is half blue, half red while its line is blue below freezing (its row\'s `cold`)', () => {
+test('the temperature\'s glyph is in each of its line\'s colours, the coldest first (its row\'s `colors`)', () => {
   const temp = legendOf('forecast', EMERY)[0].rows[0];
-  assert.deepEqual([temp.color, temp.cold], ['#FF0000', '#00AAFF']);
-  const glyph = svgLib.displayColors(svgLib.lineGlyph(4, 20, 7, 2.6, temp.color, temp.cold));
+  assert.deepEqual([temp.color, temp.colors], ['#FF0000', ['#FFFFFF', '#FF0000', '#FF00AA']]);
+  const glyph = svgLib.displayColors(svgLib.lineGlyph(4, 20, 7, 2.6, temp.colors));
   assert.ok(L.glyph(temp, 'forecast', '#000000').indexOf(glyph) !== -1);
 });
 

@@ -189,16 +189,16 @@ test('On graph, a plot too short for a number\'s ink shows none', () => {
   assert.ok(graphNumbers(draw(Object.assign({}, graph, TWO_TOP), ROWS_3, large)) >= 1);
 });
 
-// Blue below freezing (GitHub issue #167): freezing's row is where the curve's own scale puts it, in
-// the plot or out of it, never held inside it as the curve's points are (yT).
-test('a curve that takes every row of its plot is one colour where it is all on one side of freezing', () => {
+// The temperature's colours (GitHub issue #167): a step's row is where the curve's own scale puts it,
+// in the plot or out of it, never held inside it as the curve's points are (yT).
+test('a curve that takes every row of its plot is one colour where it crosses neither step', () => {
   const stripes = {};
   [['secondaryLine', 'cloud'], ['thirdLine', 'uv'], ['fourthLine', 'precip_prob'], ['fifthLine', 'wind']].forEach(([key, metric]) => {
     stripes[key] = metric;
     stripes[key + 'Style'] = 'stripeBottom';
   });
   const day = FS.sample(25);
-  [[-30, '#00AAFF', 'a frozen day'], [0, '#FF0000', 'a warm one']].forEach(([by, color, what]) => {
+  [[-30, '#FFFFFF', 'a frozen day'], [0, '#FF0000', 'a warm one'], [30, '#FF00AA', 'a hot one']].forEach(([by, color, what]) => {
     const svg = FC.forecastPreview(Object.assign({}, S0, stripes), EMERY, {}, { bare: true, axisY: ROWS_2, bleed: false,
       watch: WATCH, sample: Object.assign({}, day, { temps: day.temps.map((t) => t + by) }) });
     const { top, bottom } = curve(svg);

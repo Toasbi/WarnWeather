@@ -585,10 +585,11 @@ if (typeof require !== 'undefined') {
     //
     // ONE DOT PER PICKER in that row's sheet — three for a metric (line, fill, night
     // tint), one for feels (which never fills, so line-style hands it no fill or tint
-    // key) and two for the night band — so the badge is the row's whole colour state
-    // rather than a sample of it, and the dot count also says how many pickers are
-    // behind the row. The threshold badge shows two dots for the same reason: a threshold
-    // kind owns exactly two colours.
+    // key), two for the night band and three for the temperature, one while Color by
+    // temperature is off (its sheet shows one picker then) — so the badge is the row's whole
+    // colour state rather than a sample of it, and the dot count also says how many pickers
+    // are behind the row. The threshold badge shows two dots for the same reason: a
+    // threshold kind owns exactly two colours.
     //
     // The last dot of a multi-dot row is drawn as a ring purely so several chips read
     // as several colours instead of one bar; unlike the threshold badge's ring — the
@@ -610,7 +611,7 @@ if (typeof require !== 'undefined') {
         if (!lineStyle || !env || !env.color || !args || !args.scope) { return null; }
         var scope = args.scope;
         var sfx = lineStyle.renderContextFor(S, {color: true, themePolarity: true}).suffix;
-        var roles = lineStyle.graphColorRoles(scope);
+        var roles = scope === 'temp' && !lineStyle.colorByTemp(S) ? ['Line'] : lineStyle.graphColorRoles(scope);
         var dots = [], i;
         for (i = 0; i < roles.length; i++) {
             dots.push({
@@ -1359,18 +1360,8 @@ if (typeof require !== 'undefined') {
      * @returns {boolean} true so the engine re-renders.
      */
     PConf.actions.resetAllGraphColors = function (arg, S, env, defaultOf) {
-        if (!S || !defaultOf || !lineStyle) { return false; }
-        var scopes = forecastMetrics.METRICS.map(function (m) { return m.id; }).concat(['night']);
-        scopes.forEach(function (scope) {
-            lineStyle.graphColorRoles(scope).forEach(function (role) {
-                ['Dark', 'Light'].forEach(function (sfx) {
-                    var key = lineStyle.graphColorKey(scope, role, sfx);
-                    var d = defaultOf(key);
-                    if (typeof d !== 'undefined') { S[key] = d; }
-                });
-            });
-        });
-        return true;
+        if (!lineStyle) { return false; }
+        return PConf.actions.resetGraphColors(lineStyle.graphColorSettings().join(','), S, env, defaultOf);
     };
 
     if (typeof module !== 'undefined' && module.exports) {

@@ -14,7 +14,7 @@ require('../../../src/pkjs/lib/color.js');
 require('../../../src/pkjs/config-ui/lib/engine.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const TG = require('../../../src/pkjs/forecast-graphs/domain/temp-grid.js');
-const { freezingY, tempStrokes } = require('../../helpers/temp-curve.js');
+const { colorEdges, tempInks, tempStrokes } = require('../../helpers/temp-curve.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
 const BASALT = platform.computeEnv({ platform: 'basalt' });
@@ -456,9 +456,10 @@ test("a number's outline stays inside the plot, off the zero row's axis line", (
   assert.deepEqual(gridRows(svg), [[40 - 9 - 1, false]], 'a row over the numbers\' bottom margin row');
 });
 
-// Blue below freezing (GitHub issue #167): the curve changes colour at the row 0 °C takes on its own
-// scale, which is the row the 0 °C line takes (gridScale). The line is the graph's one dashed line here.
-test('the curve is red down to the 0 °C line and on it, and blue from the row under it, on every plot', () => {
+// The temperature's colours (GitHub issue #167): the curve changes colour at the row 0 °C takes on its
+// own scale, which is the row the 0 °C line takes (gridScale). The line is the graph's one dashed line
+// here.
+test('the curve is red down to the 0 °C line and on it, and white from the row under it, on every plot', () => {
   let seen = 0;
   /**
    * Hold a graph's colour change to its 0 °C line's foot.
@@ -469,7 +470,7 @@ test('the curve is red down to the 0 °C line and on it, and blue from the row u
     const zero = gridRows(svg).filter((r) => r[1]);
     if (!zero.length) { return; }   // a plot too short for its lines
     assert.equal(zero.length, 1, what + ': premise: 0 °C alone is dashed');
-    assert.equal(freezingY(svg), zero[0][0] + 1, what + ': the foot of row ' + zero[0][0]);
+    assert.deepEqual(colorEdges(svg), [zero[0][0] + 1], what + ': the foot of row ' + zero[0][0]);
     seen += 1;
   }
   for (let axisY = 30; axisY <= 140; axisY += 1) {
@@ -489,7 +490,12 @@ test('the curve is red down to the 0 °C line and on it, and blue from the row u
   });
   // Without the lines it changes on the curve's own fit: -4 .. 4 °C in the middle of its rows.
   const plain = drawRange(-4, 4, { gridLines: false });
-  assert.deepEqual(tempStrokes(plain).map((s) => s.color), ['#FF0000', '#00AAFF']);
+  assert.deepEqual(tempInks(plain), [['#FF0000'], ['#FFFFFF']]);
   const [top, bottom] = curveRows(plain);
-  assert.ok(Math.abs(freezingY(plain) - 1 - (top + bottom) / 2) <= 0.5, 'the row nearest ' + (top + bottom) / 2);
+  assert.ok(Math.abs(colorEdges(plain)[0] - 1 - (top + bottom) / 2) <= 0.5, 'the row nearest ' + (top + bottom) / 2);
+  // And from 30 °C up at the 30 °C line, which is no dashed one.
+  const hot = drawRange(22, 38, {});
+  assert.deepEqual(tempInks(hot), [['#FF00AA'], ['#FF0000']]);
+  assert.ok(gridValues(hot).includes('30'), 'premise: a line at 30 °C');
+  assert.ok(gridRows(hot).some(([row]) => row + 1 === colorEdges(hot)[0]), 'its row the last in the hot colour');
 });

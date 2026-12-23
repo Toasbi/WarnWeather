@@ -542,16 +542,26 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_ON_DEMAND -DWW_COUNTDOWNS -DWW_
    src/c/appendix/countdown.c src/c/appendix/time_until.c src/c/appendix/status_row_layout.c \
    -o build/host/alert_flick_persist_test
 build/host/alert_flick_persist_test
-# The switches stored as one bool, through a relaunch: Bold values for the forecast graph's high
-# and low (WW_LINE_STYLE: every watch but aplite), slot 70, and Blue below freezing switched off
-# (PBL_COLOR), slot 74. Each absent on its usual side, change gating. Built as the 144 px watches
-# store a bool and as emery stores it, in persist_store.c's RAM copy.
-cc $CFLAGS -DPBL_COLOR -DWW_LINE_STYLE test/c/switch_persist_test.c src/c/appendix/persist.c \
-   src/c/appendix/persist_store.c -o build/host/switch_persist_test
-build/host/switch_persist_test
-cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/switch_persist_test.c \
-   src/c/appendix/persist.c src/c/appendix/persist_store.c -o build/host/switch_persist_test_emery
-build/host/switch_persist_test_emery
+# Bold values for the forecast graph's high and low, through a relaunch (WW_LINE_STYLE: every
+# watch but aplite): slot 70, absent while off, change gating. Built as the 144 px watches store
+# a bool and as emery stores it, in persist_store.c's RAM copy.
+cc $CFLAGS -DWW_LINE_STYLE test/c/forecast_numbers_bold_persist_test.c src/c/appendix/persist.c \
+   src/c/appendix/persist_store.c -o build/host/forecast_numbers_bold_persist_test
+build/host/forecast_numbers_bold_persist_test
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/forecast_numbers_bold_persist_test.c \
+   src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   -o build/host/forecast_numbers_bold_persist_test_emery
+build/host/forecast_numbers_bold_persist_test_emery
+# The temperature line's three colors through a relaunch (PBL_COLOR): slot 74, the defaults of an
+# absent or short one in each theme, change gating. Built as basalt is and as emery is.
+cc $CFLAGS -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE test/c/temp_colors_persist_test.c \
+   src/c/appendix/persist.c src/c/appendix/persist_store.c src/c/appendix/theme.c \
+   -o build/host/temp_colors_persist_test
+build/host/temp_colors_persist_test
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE \
+   test/c/temp_colors_persist_test.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   src/c/appendix/theme.c -o build/host/temp_colors_persist_test_emery
+build/host/temp_colors_persist_test_emery
 # Daily summary's days through a relaunch (emery, docs/adr/0015): slot 73, read back at the first
 # ask, change gating, and absent while there are none.
 cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/daily_summary_persist_test.c \

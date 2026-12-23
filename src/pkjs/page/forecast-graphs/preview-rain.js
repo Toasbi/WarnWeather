@@ -15,13 +15,11 @@
     var rect = svg.rect;
 
     // Fallback palette — used only if userData.palette wasn't injected (stale page).
-    // Shape mirrors what preview-palette.buildPreviewPalette() still builds: the temp
-    // curve's mirrored C constant and the rain-tier ramp. The per-metric line and fill
-    // tables that used to live here are GONE from both sides: the graph colours are
-    // resolved live off `state` by line-style.js now, so there is nothing left for a
-    // page-open snapshot of them to freeze — or to drift from.
+    // Shape mirrors what preview-palette.buildPreviewPalette() still builds: the rain-tier
+    // ramp. The line and fill colours that used to live here are GONE from both sides: the
+    // graph colours are resolved live off `state` by line-style.js now, so there is nothing
+    // left for a page-open snapshot of them to freeze — or to drift from.
     var FALLBACK_PALETTE = {
-        temp: '#FF0000',
         rainTiers: [
             { from: 0, color: '#AAAAAA' },
             { from: 140, color: '#55FFFF' },

@@ -56,3 +56,8 @@ test('the steps before now: those that end by now, never the step that holds it'
   assert.equal(days.past(start + 400 * 3600, start, 41), 40, 'at most the last step');
   assert.equal(days.past(start + 3600, start, 0), 0, 'no steps');
 });
+
+test('a colour before now: each channel at one of the two middle steps', () => {
+  assert.deepEqual(['#FF0000', '#FFFFFF', '#000000', '#FF00AA', '#55AAFF'].map(days.pastColor),
+    ['#AA5555', '#AAAAAA', '#555555', '#AA55AA', '#55AAAA']);
+});

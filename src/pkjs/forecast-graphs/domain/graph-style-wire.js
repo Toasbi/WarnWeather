@@ -29,13 +29,16 @@
 //            (graph-styles.js assign)
 //   [7..11]  the curve insets (graph-wire.js buildCurveInsetBytes)
 //   [12..25] the line styling (graph-wire.js recordLineStyleBytes: buildLineStyleBytes' bytes
-//            without Bold values, one setting for every graph, which only the flat tuple
-//            carries)
+//            up to the temperature's colors, without Bold values, one setting for every graph,
+//            which only the flat tuple carries)
 //   [26]     the grid byte (forecast-axis.js gridByte, ADR 0013): bit 0 Grid lines on;
 //            bits 1-2 Grid line values (0 Left, 1 Right, 2 Both, 3 Off); bits 3-5 the
-//            metric, 0 the temperature; bits 6-7 0. 0 while the style draws no grid lines
+//            metric, 0 the temperature. All 0 while the style draws no grid lines. Bit 6
+//            (GRID_TEMP_COLORS): the record ends on the temperature's colors, as every one
+//            does now; a watch's record from before them has it clear. Bit 7 0
 //   [27..]   the rain bars' palette (graph-wire.js buildPaletteTuples' BAR_PALETTE_UINT8),
 //            none while the style draws no rain bars
+//   the last three: the temperature line's colors (buildLineStyleBytes' last three)
 //
 // THE BAKE (weatherSettings). The weather message carries one set of rows for every screen.
 // While records ride, the bake reads a copy of the settings whose four lines are the union's
@@ -67,6 +70,8 @@ var FLAG_NIGHT = 0x01;
 // graph_style.h GS_GRID and GS_PALETTE: the grid byte's place, and the palette's after it.
 var AT_GRID = 26;
 var AT_PALETTE = 27;
+// graph_style.h GS_GRID_TEMP_COLORS: the grid byte's bit for the three colors at the record's end.
+var GRID_TEMP_COLORS = 0x40;
 // The style the bake gives a row: a stripe is a stripe whichever edge it sits on (the edge
 // bakes nothing), and every non-stripe style bakes heights.
 var STRIPE_STYLE = 'stripeTop';
@@ -213,7 +218,7 @@ function hoursSent(settings, watchInfo) {
  *   without.
  * @param {?Object} [display] The screen's own display (graph-styles.js graphsIn's display); the
  *   style's stored one without.
- * @returns {number[]} 27 bytes plus 3 per palette stop
+ * @returns {number[]} 27 bytes, 3 per palette stop and the temperature's 3 colors
  */
 function packRecord(settings, k, u, watchInfo, len, display) {
     var env = platforms.computeEnv(watchInfo);
@@ -235,12 +240,13 @@ function packRecord(settings, k, u, watchInfo, len, display) {
         (nightShading(Sk) ? FLAG_NIGHT : 0) | forecastAxis.wireBits(axisOf, env),
         scale
     ];
-    rec = rec.concat(u.maps[k], graphWire.buildCurveInsetBytes(Sk), graphWire.recordLineStyleBytes(Sk, watchInfo),
-        [forecastAxis.gridByte(axisOf, env)]);
+    var style = graphWire.recordLineStyleBytes(Sk, watchInfo);
+    rec = rec.concat(u.maps[k], graphWire.buildCurveInsetBytes(Sk), style.lines,
+        [forecastAxis.gridByte(axisOf, env) | GRID_TEMP_COLORS]);
     if (Sk.barSource === 'rain') {
         rec = rec.concat(graphWire.buildPaletteTuples(Sk, watchInfo).BAR_PALETTE_UINT8);
     }
-    return rec;
+    return rec.concat(style.temp);
 }
 
 /**

@@ -36,6 +36,7 @@ static const ChartDef DEF = { .num_slots = 4, .tick_w = 1, .bar_pad = 1, .bar_w 
 #define TIER5    0xE0
 #define UNDERLAY 0xC6
 #define INK      0xDB
+#define MILD     0xDC
 #define COLD     0xCB
 static const struct { uint8_t argb; char letter; } LEGEND[] = {
     { UNDER, '.' }, { BLACK, 'k' }, { WHITE, 'w' }, { TIER1, '1' }, { TIER2, '2' },
@@ -455,27 +456,40 @@ static bool same_point(GPoint a, GPoint b) {
     return a.x == b.x && a.y == b.y;
 }
 
-// No row of the canvas: a line in one colour.
-#define NO_COLD_ROW 1000
+// A line's colours by height: INK, ink[0] under row[0] and ink[1] under row[1], the later over the
+// earlier. NO_ROW: no row of the canvas, so nothing changes there.
+#define NO_ROW 1000
+typedef struct {
+    int     row[2];
+    uint8_t ink[2];
+} Shades;
+static const Shades ONE_COLOUR = { { NO_ROW, NO_ROW }, { INK, INK } };
 
 // The recorded strokes against the points at[0 .. n) the line runs through: one from each point
-// to the next, in INK, or in COLD where it runs under row `cold_row`. A step over that row is two
-// strokes that meet on it, less than a column off the straight way.
-static void expect_through(const char *name, const GPoint *at, int n, int cold_row) {
+// to the next, each in the colour of its height. A step over a row where the colour changes is cut
+// there: its strokes meet on the row, less than a column off the straight way on.
+static void expect_through(const char *name, const GPoint *at, int n, const Shades *shades) {
     int k = 0;
     for (int i = 0; i + 1 < n; ++i) {
         GPoint from = at[i];
         const GPoint end = at[i + 1];
-        const bool over = (from.y < cold_row) != (end.y < cold_row)
-            && from.y != cold_row && end.y != cold_row;
-        for (int part = over ? 0 : 1; part < 2; ++part, ++k) {
+        for (bool last = false; !last; ++k) {
             if (k >= s_strokes || k >= MAX_STROKES) { break; }
+            int cut = NO_ROW;   // the next row on the way
+            for (int s = 0; s < 2; ++s) {
+                const int row = shades->row[s];
+                const bool over = (from.y < row && row < end.y) || (end.y < row && row < from.y);
+                if (over && abs(row - from.y) < abs(cut - from.y)) { cut = row; }
+            }
+            last = cut == NO_ROW;
             const GPoint to = s_stroke_to[k];
-            const int dx = end.x - at[i].x, dy = end.y - at[i].y;
-            const int off = (to.x - at[i].x) * dy - (to.y - at[i].y) * dx;   // columns * dy
-            const bool lands = part ? same_point(to, end)
-                                    : to.y == cold_row && off < abs(dy) && off > -abs(dy);
-            const uint8_t ink = from.y > cold_row || to.y > cold_row ? COLD : INK;
+            const int dx = end.x - from.x, dy = end.y - from.y;
+            const int off = (to.x - from.x) * dy - (to.y - from.y) * dx;   // columns * dy
+            const bool lands = last ? same_point(to, end)
+                                    : to.y == cut && off < abs(dy) && off > -abs(dy);
+            const int low = from.y > to.y ? from.y : to.y;
+            const uint8_t ink = low > shades->row[1] ? shades->ink[1]
+                                : low > shades->row[0] ? shades->ink[0] : INK;
             if (!same_point(s_stroke_from[k], from) || !lands || s_stroke_ink[k] != ink) {
                 printf("FAIL %s: stroke %d of %d is (%d, %d) -> (%d, %d) in %02X, on the way from "
                        "(%d, %d) to (%d, %d)\n", name, k, s_strokes, s_stroke_from[k].x,
@@ -499,7 +513,7 @@ static GPoint s_line_pts[6];
 // A 1 px SOLID line over `values`, 0 to 100.
 static ChartLayer line_layer(const int16_t *values, int count, int zero_absent) {
     return (ChartLayer){ CHART_LAYER_LINE, .line = {
-        .values = values, .points = s_line_pts, .count = (uint16_t) count, .lo = 0, .hi = 100,
+        .values = values, .points = s_line_pts, .count = (uint8_t) count, .lo = 0, .hi = 100,
         .color = { .argb = INK }, .width = 1, .style = CHART_LINE_SOLID,
         .zero_absent = (uint8_t) zero_absent } };
 }
@@ -612,7 +626,7 @@ static int curve_points(GPoint *at, const GPoint *v, int n, int before, int afte
 static void expect_strokes(const char *name, const GPoint *v, int n, int before, int after,
                            int x0, int x1) {
     GPoint at[CANVAS_W];
-    expect_through(name, at, curve_points(at, v, n, before, after, x0, x1), NO_COLD_ROW);
+    expect_through(name, at, curve_points(at, v, n, before, after, x0, x1), &ONE_COLOUR);
 }
 
 static void test_curved_lines(void) {
@@ -757,12 +771,12 @@ static void test_straight_line(void) {
     static const int16_t VALUES[] = { 0, 30, 90, 0 };
     draw_line(VALUES, 4, CHART_ZERO_JOIN);
     const GPoint v[] = { GPoint(1, 11), GPoint(7, 8), GPoint(13, 2), GPoint(19, 11) };
-    expect_through("a straight line", v, 4, NO_COLD_ROW);
+    expect_through("a straight line", v, 4, &ONE_COLOUR);
 }
 #endif
 
 #if defined(PBL_COLOR)
-// --- A line in two colours (the forecast's temperature, blue below freezing) --------------------
+// --- A line in three colours (the forecast's temperature: hot, normal, below freezing) ----------
 // The points a line through v[0 .. n) runs through on this build: a curve's columns, or its
 // vertices.
 static int line_points(GPoint *at, const GPoint *v, int n) {
@@ -774,40 +788,59 @@ static int line_points(GPoint *at, const GPoint *v, int n) {
 #endif
 }
 
-static void test_two_colours(void) {
-    // Down over row 6, up onto it and on over it: 80, 20, 50 and 90 stand on rows 3, 9, 6 and 2.
+static void test_three_colours(void) {
+    // Down over rows 5 and 8 in one step, up over row 8 onto row 6 and on over row 5: 80, 20, 50
+    // and 90 stand on rows 3, 9, 6 and 2.
     static const int16_t VALUES[] = { 80, 20, 50, 90 };
     const GPoint v[] = { GPoint(1, 3), GPoint(7, 9), GPoint(13, 6), GPoint(19, 2) };
     GPoint at[CANVAS_W];
     const int n = line_points(at, v, 4);
     ChartLayer l = line_layer(VALUES, 4, CHART_ZERO_DATA);
-    l.line.cold = (GColor){ .argb = COLD };
-    // Each: the rows over the zero row 11 under which it is cold, and that row. No row of the
-    // line lies under row 9, every one under row 1; 0 is a line in one colour, 255 all of it cold.
-    static const struct { const char *name; uint8_t cold_h; int row; } CASES[] = {
-        { "two colours at row 6", 5, 6 }, { "two colours at row 5", 6, 5 },
-        { "two colours at its lowest row", 2, 9 }, { "two colours over it all", 10, 1 },
-        { "one colour", 0, NO_COLD_ROW }, { "cold all along", 255, -244 },
+    // Each: the line's steps, the rows over the zero row 11 and the colours under them, and what
+    // they draw. No row of the line lies under row 9, every one under row 1; 0 is no step, 255 a
+    // row over it all. A step into the colour the line has there cuts nothing.
+    const struct { const char *name; ChartLineSteps steps; Shades want; } CASES[] = {
+        { "both rows in one step", { { 6, 3 }, { { MILD }, { COLD } } }, { { 5, 8 }, { MILD, COLD } } },
+        { "a vertex on the lower row", { { 6, 5 }, { { MILD }, { COLD } } },
+          { { 5, 6 }, { MILD, COLD } } },
+        { "a vertex on each row", { { 8, 2 }, { { MILD }, { COLD } } }, { { 3, 9 }, { MILD, COLD } } },
+        { "over the lower row", { { 6, 0 }, { { MILD }, { COLD } } }, { { 5, NO_ROW }, { MILD, INK } } },
+        { "over both rows", { { 0, 0 }, { { MILD }, { COLD } } }, ONE_COLOUR },
+        { "under the upper row", { { 10, 5 }, { { MILD }, { COLD } } }, { { 1, 6 }, { MILD, COLD } } },
+        { "under the upper row, past the plot", { { 255, 5 }, { { MILD }, { COLD } } },
+          { { -244, 6 }, { MILD, COLD } } },
+        { "under both rows", { { 255, 255 }, { { MILD }, { COLD } } },
+          { { -244, -244 }, { MILD, COLD } } },
+        { "both on one row", { { 4, 4 }, { { MILD }, { COLD } } }, { { 7, 7 }, { MILD, COLD } } },
+        { "one colour", { { 6, 3 }, { { INK }, { INK } } }, ONE_COLOUR },
+        { "hot as normal", { { 6, 3 }, { { INK }, { COLD } } }, { { NO_ROW, 8 }, { INK, COLD } } },
+        { "normal as cold", { { 6, 3 }, { { COLD }, { COLD } } }, { { 5, NO_ROW }, { COLD, INK } } },
+        { "hot as cold", { { 6, 3 }, { { MILD }, { INK } } }, { { 5, 8 }, { MILD, INK } } },
     };
     for (size_t k = 0; k < sizeof(CASES) / sizeof(CASES[0]); ++k) {
-        l.line.cold_h = CASES[k].cold_h;
+        l.line.steps = CASES[k].steps;
         draw_recorded(&l);
-        expect_through(CASES[k].name, at, n, CASES[k].row);
+        expect_through(CASES[k].name, at, n, &CASES[k].want);
     }
-    // A level stretch on the row itself is not under it.
+    // A level stretch on a row is not under it: the upper one's, then the lower one's.
     static const int16_t LEVEL[] = { 50, 50, 50, 50 };
     const GPoint level[] = { GPoint(1, 6), GPoint(7, 6), GPoint(13, 6), GPoint(19, 6) };
+    const int level_n = line_points(at, level, 4);
     l.line.values = LEVEL;
-    l.line.cold_h = 5;
+    l.line.steps = (ChartLineSteps){ { 5, 2 }, { { .argb = MILD }, { .argb = COLD } } };
     draw_recorded(&l);
-    expect_through("level on the row", at, line_points(at, level, 4), 6);
+    expect_through("level on the upper row", at, level_n, &(Shades){ { 6, 9 }, { MILD, COLD } });
+    l.line.steps.under_h[0] = 8;
+    l.line.steps.under_h[1] = 5;
+    draw_recorded(&l);
+    expect_through("level on the lower row", at, level_n, &(Shades){ { 3, 6 }, { MILD, COLD } });
     // One that hangs from the top (a metric line's Draw from: Top) is in one colour, its rows
     // counted from the top edge: 80, 20, 50 and 90 on rows 8, 2, 5 and 9.
     const GPoint hung[] = { GPoint(1, 8), GPoint(7, 2), GPoint(13, 5), GPoint(19, 9) };
     ChartLayer top = line_layer(VALUES, 4, CHART_ZERO_JOIN);
     top.from_top = 1;
     draw_recorded(&top);
-    expect_through("one colour, hanging", at, line_points(at, hung, 4), NO_COLD_ROW);
+    expect_through("one colour, hanging", at, line_points(at, hung, 4), &ONE_COLOUR);
 }
 #endif
 
@@ -826,7 +859,7 @@ int main(void) {
     test_contour_tail();
 #endif
 #if defined(PBL_COLOR)
-    test_two_colours();
+    test_three_colours();
 #endif
     if (s_failures) {
         printf("%d chart raster failure(s)\n", s_failures);

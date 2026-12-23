@@ -75,20 +75,21 @@
     }
 
     /**
-     * A legend's line glyph: a short stroke with round ends, its left half in a second colour for a
-     * line in two (the temperature, blue below freezing).
+     * A legend's line glyph: a short stroke with round ends, cut into as many equal parts as the
+     * line has colours (the temperature's three).
      * @param {number} x0 Its left end.
      * @param {number} x1 Its right end.
      * @param {number} y Its middle's y.
      * @param {number} w Its stroke's width.
-     * @param {string} color Its colour.
-     * @param {?string} [cold] Its left half's colour, where it has two.
+     * @param {string[]} colors Its colours, from the left.
      * @returns {string} SVG markup.
      */
-    function lineGlyph(x0, x1, y, w, color, cold) {
-        var mid = cold ? (x0 + x1) / 2 : x0;
-        return (cold ? lineGlyph(x0, mid, y, w, cold) : '') + '<line x1="' + mid + '" y1="' + y + '" x2="' + x1 + '" y2="' + y
-            + '" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round"></line>';
+    function lineGlyph(x0, x1, y, w, colors) {
+        var step = (x1 - x0) / colors.length;
+        return colors.map(function (color, i) {
+            return '<line x1="' + (x0 + i * step) + '" y1="' + y + '" x2="' + (x0 + (i + 1) * step) + '" y2="' + y
+                + '" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round"></line>';
+        }).join('');
     }
 
     /**

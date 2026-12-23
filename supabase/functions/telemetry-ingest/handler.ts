@@ -360,12 +360,12 @@ const settingsSchema = z
     btIcons: z.string().optional(),
     secondaryLine: z.string().optional(),
     secondaryLineFill: z.boolean().optional(),
-    // Blue below freezing (src/pkjs/forecast-graphs/domain/line-style.js tempFreezeBlue): the
-    // first graph's temperature line in blue below 0 °C and red from there up (true, the default),
-    // or in one color. Absent on a black and white watch, which has no such switch.
-    // DEPLOY-ORDERING: ship this function before the app release that sends it, or the strip step
-    // drops it silently.
-    tempFreezeBlue: z.boolean().optional(),
+    // Color by temperature (src/pkjs/forecast-graphs/domain/line-style.js colorByTemp): the first
+    // graph's temperature line in colors of its own below 0 °C and from 30 °C up (true, the
+    // default), or in one color. Absent on a black and white watch, which has no such switch.
+    // The colors are tempLineColor, tempColdColor and tempHotColor below. DEPLOY-ORDERING: ship
+    // this function before the app release that sends them, or the strip step drops them silently.
+    colorByTemp: z.boolean().optional(),
     windScale: z.string().optional(),
     // The wind, gust and UV lines' Show, 'all' or 'alert' (1.24.0, src/pkjs/alerts/domain/line-alert.js
     // showOf). DEPLOY-ORDERING: ship this function before the app release that sends
@@ -429,6 +429,11 @@ const settingsSchema = z
     nightHatchColor: z.string().optional(),
     nightDayLineColor: z.string().optional(),
     nightFillColor: z.string().optional(),
+    // The temperature line's, in the same form: its own color, below freezing and from 30 °C up
+    // (the last two only while colorByTemp is on).
+    tempLineColor: z.string().optional(),
+    tempColdColor: z.string().optional(),
+    tempHotColor: z.string().optional(),
     // The settings page's Weather tab: whether the page opens on it, whole days since the
     // page last drew its graphs (absent without a stamp), and how many places it has saved
     // (a count; a place never leaves the phone). Open-ended ints (no max, like

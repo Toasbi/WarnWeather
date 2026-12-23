@@ -202,12 +202,15 @@ Deno.test("Bold values is accepted and kept, and so are the Bold rows older apps
   assertEquals(storedSettings({ statusBoldAll: "all" }), null, "the Bold card's old word is no switch");
 });
 
-// Blue below freezing, a switch on the color watches: true while the first graph's temperature
-// line is blue below 0 °C. A black and white watch sends none.
-Deno.test("Blue below freezing is accepted and kept", () => {
-  assertEquals(storedSettings({ tempFreezeBlue: true }), { tempFreezeBlue: true });
-  assertEquals(storedSettings({ tempFreezeBlue: false }), { tempFreezeBlue: false });
-  assertEquals(storedSettings({ tempFreezeBlue: "blue" }), null, "a word is no switch");
+// Color by temperature, a switch on the color watches: true while the first graph's temperature
+// line has colors of its own below freezing and from 30 °C up, each reported as picked or
+// "default". A black and white watch sends none.
+Deno.test("Color by temperature and the temperature's colors are accepted and kept", () => {
+  assertEquals(storedSettings({ colorByTemp: true }), { colorByTemp: true });
+  assertEquals(storedSettings({ colorByTemp: false }), { colorByTemp: false });
+  assertEquals(storedSettings({ colorByTemp: "red" }), null, "a word is no switch");
+  const colors = { tempLineColor: "default", tempColdColor: "#00AAFF", tempHotColor: "#FF5500" };
+  assertEquals(storedSettings(colors), colors);
 });
 
 // Daily summary (ADR 0015), each screen's in one number while a screen shows it: 0 without it,

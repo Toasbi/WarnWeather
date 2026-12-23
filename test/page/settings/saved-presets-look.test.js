@@ -27,7 +27,7 @@ const lookGolden = require('../../helpers/saved-presets-look-golden.js');
 const migrations = require('../../../src/pkjs/settings/domain/migrations/saved-presets.js');
 const { OLD_PRECIP, NEW_PRECIP, PICKED, darkPrecipOf, rainPreset, graphsOf } = require('../../helpers/precip-presets.js');
 const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
-const { GRAPH_PICKS, heavySettings } = require('../../helpers/heavy-look.js');
+const { GRAPH_PICKS, TEMP_COLOR_KEYS, heavySettings, withoutTempColors } = require('../../helpers/heavy-look.js');
 // A watch's env on a phone with plugins and a readable battery, on a dev build.
 const { envOf } = require('../../helpers/presets-page.js');
 
@@ -504,25 +504,28 @@ test('a list stored before is held as presets are now: each graph\'s values off 
 
 // ── A setting newer than the preset ────────────────────────────────────────────
 
-test('a preset from before Blue below freezing applies whole and ends with it on, in every graph, where it was off', () => {
-  // The heavy look as 3.7.0 stored it: every value of each graph, but no word of the switch. What a
-  // preset leaves out was at its default.
-  const asStored = JSON.parse(JSON.stringify(heavyLook().asStored).replace(/,?\\"tempFreezeBlue\\":true/g, ''));
-  assert.equal(Object.keys(JSON.parse(asStored.values.graphStyles).styles[1]).length, GS.GOVERNED.length - 1,
-    'premise: one key short');
-  /** @param {Object} S Settings. @returns {boolean[]} The switch as they store it: the first graph's, then each other's. */
-  const freezeOf = (S) => [S.tempFreezeBlue].concat(GS.parse(S).styles.filter(Boolean).map((s) => s.tempFreezeBlue));
-  // The page before the tap: the switch off, in graph 2 too.
-  const S = stateOf(EMERY, { tempFreezeBlue: false });
+test('a preset from before the temperature\'s colours applies whole and ends with them at their defaults, in every graph', () => {
+  // The heavy look as 3.7.0 stored it: every value of each graph, but no word of the switch or the
+  // colours. What a preset leaves out was at its default.
+  const { asStored } = heavyLook();
+  const older = Object.assign({}, asStored, { values: withoutTempColors(asStored.values) });
+  assert.equal(Object.keys(JSON.parse(older.values.graphStyles).styles[1]).length,
+    GS.GOVERNED.length - TEMP_COLOR_KEYS.length, 'premise: without their keys');
+  /** @param {Object} S Settings. @returns {Array.<Array>} The switch and the colours as they store them, by graph. */
+  const tempOf = (S) => [S].concat(GS.parse(S).styles.filter(Boolean)).map((s) => TEMP_COLOR_KEYS.map((k) => s[k]));
+  const defaults = tempOf(engine.serialize(schema, stateOf(EMERY), EMERY))[0];
+  assert.deepEqual([defaults[0], defaults.includes(undefined)], [true, false], 'premise: each has a default');
+  // The page before the tap: the switch off and a colour picked, in graph 2 too.
+  const S = stateOf(EMERY, { colorByTemp: false, gcTempColdLight: '#0055FF' });
   S.graphStyles = GS.withStyle(S, 1, GS.valuesOf(S, 0));
   const before = engine.serialize(schema, S, EMERY);
-  assert.deepEqual(freezeOf(before), [false, false], 'premise: off');
+  assert.deepEqual(GS.parse(before).styles[1].colorByTemp, false, 'premise: off');
   // Applied as it is held, and as its text reads.
-  const held = presets.cleanList([asStored])[0];
+  const held = presets.cleanList([older])[0];
   [held, look.fromText(schema, presets.toText(held), EMERY).preset].forEach((preset) => {
     const plan = look.applyPlan(schema, before, preset, EMERY);
     assert.deepEqual(plan.skipped, [], 'every value fits');
-    assert.deepEqual(freezeOf(plan.next), [true, true, true, true, true, true]);
+    assert.deepEqual(tempOf(plan.next), new Array(6).fill(defaults));
   });
 });
 

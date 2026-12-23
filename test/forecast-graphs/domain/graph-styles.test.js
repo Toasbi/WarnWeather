@@ -45,18 +45,18 @@ function layout(views, over) {
   return Object.assign(S, over || {});
 }
 
-test('the governed keys: setup\'s look keys, the shading, the length, Visible values, every graph colour and Blue '
-  + 'below freezing', () => {
+test('the governed keys: setup\'s look keys, the shading, the length, Visible values, every graph colour and Color '
+  + 'by temperature', () => {
   wizardForecast.KEYS.forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   ['dayNightShading', 'forecastHours', 'windLineShow', 'gustLineShow', 'uvLineShow'].forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   lineStyle.graphColorKeys().forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   // Setup's looks set every governed key but the length (its own picker), the grid lines (ADR
   // 0013), the lines' Visible values (each graph its own, the owner's, 2026-11-10), the colours
-  // and Blue below freezing: a look leaves them.
+  // and Color by temperature: a look leaves them.
   const shows = ['windLineShow', 'gustLineShow', 'uvLineShow'];
   assert.deepEqual(GS.GOVERNED.filter((k) => !wizardForecast.KEYS.includes(k)),
-    ['forecastHours', 'gridLines', 'gridValues'].concat(shows, lineStyle.graphColorKeys(), 'tempFreezeBlue'));
-  assert.equal(GS.GOVERNED[GS.GOVERNED.length - 1], lineStyle.TEMP_FREEZE_KEY, 'the last: the keys before it keep their order');
+    ['forecastHours', 'gridLines', 'gridValues'].concat(shows, lineStyle.graphColorKeys(), 'colorByTemp'));
+  assert.equal(GS.GOVERNED[GS.GOVERNED.length - 1], lineStyle.COLOR_BY_TEMP_KEY, 'the last: the keys before it keep their order');
   // Grid lines and their values: each graph its own (ADR 0013).
   ['forecastAxisNumbers', 'gridLines', 'gridValues'].forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   assert.ok(wizardForecast.KEYS.includes('dayNightShading'), 'the looks set the night shading');
@@ -142,12 +142,12 @@ test('settingsFor: the style\'s governed values over the flat keys; the first st
   assert.equal(S.forecastHours, '24', 'S is not touched');
 });
 
-test('settingsFor: Blue below freezing is each graph\'s own; a graph stored before the switch reads the first graph\'s', () => {
-  const freezes = (S) => [0, 1, 2].map((k) => lineStyle.tempFreezeBlue(GS.settingsFor(S, k)));
+test('settingsFor: Color by temperature is each graph\'s own; a graph stored before the switch reads the first graph\'s', () => {
+  const steps = (S) => [0, 1, 2].map((k) => lineStyle.colorByTemp(GS.settingsFor(S, k)));
   // Graph 2 holds no value of the key, graph 3 its own.
-  assert.deepEqual(freezes({ graphStyles: stylesItem({ thirdLine: 'cloud' }, { tempFreezeBlue: false }) }),
+  assert.deepEqual(steps({ graphStyles: stylesItem({ thirdLine: 'cloud' }, { colorByTemp: false }) }),
     [true, true, false], 'settings stored before the switch: on');
-  assert.deepEqual(freezes({ tempFreezeBlue: false, graphStyles: stylesItem({ thirdLine: 'cloud' }, { tempFreezeBlue: true }) }),
+  assert.deepEqual(steps({ colorByTemp: false, graphStyles: stylesItem({ thirdLine: 'cloud' }, { colorByTemp: true }) }),
     [false, false, true]);
 });
 
