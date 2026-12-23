@@ -7,17 +7,17 @@
 // 0016) with the screen's display (THE DISPLAY, ADR 0017: High and low, Grid lines, Grid line
 // values and Day / night shading), so the graphs the screens show are pairs at a display. While a
 // screen shows a style other than the first, the first style at two lengths or two displays, or a
-// graph that draws grid lines (ADR 0013), the days (ADR 0014) or a display other than the flat
-// keys' (graph-styles.js recordsRide: they ride the record alone), every graph the screens
-// show rides one packed tuple, its record, in the slot its screens' view words name
-// (graph-styles.js graphsIn: a style 1 to 3 in its own at its first length, any other pair in a
-// slot no shown graph needs): the look the other Clay tuples carry for the first style, built by
-// the same packers on the style's settings (graph-wire.js), plus its hours and the row each of
-// its lines reads. A slot no shown graph takes gets an empty tuple, which clears it on the watch;
-// with only the first style shown at one length and no grid lines all three are empty, and the
-// watch draws the flat tuples' look on every screen, as before graph styles. Known emery only
-// (env.graphStyles): an unknown watch could be an aplite, whose 536 B inbox has no room for
-// them. Layout in lockstep with
+// graph that draws grid lines (ADR 0013), the days (ADR 0014), a display other than the flat keys'
+// or a scale its High and low doesn't name (graph-styles.js recordsRide: they ride the record
+// alone), every graph the screens show rides one packed tuple, its record, in the slot its
+// screens' view words name (graph-styles.js graphsIn: a style 1 to 3 in its own at its first
+// length, any other pair in a slot no shown graph needs): the look the other Clay tuples carry for
+// the first style, built by the same packers on the style's settings (graph-wire.js), plus its
+// hours and the row each of its lines reads. A slot no shown graph takes gets an empty tuple,
+// which clears it on the watch; with only the first style shown and none of the above all three
+// are empty, and the watch draws the flat tuples' look on every screen, as before graph styles.
+// Known emery only (env.graphStyles): an unknown watch could be an aplite, whose 536 B inbox has
+// no room for them. Layout in lockstep with
 // src/c/appendix/graph_style.h, pinned by test/forecast-graphs/domain/graph-style-wire.test.js and test/c/graph_style_test.c:
 //   [0]      hours: the hours the style draws (forecast-span.js hours), or 72 / 120 for a days
 //            graph, which draws the days series (forecast-span.js recordHours, ADR 0014)

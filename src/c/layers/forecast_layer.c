@@ -146,6 +146,22 @@ static inline uint8_t forecast_axis_opts(void) {
     if (style_days() && !(opts & GRAPH_OPT_NUMS_MASK)) { return opts | GRAPH_OPT_NUMS_GRAPH; }
     return opts;
 }
+
+// emery: whether TEMP_MIN and TEMP_MAX name the ends of the scale every feels-like and dew point
+// line of the graphs shown shares, whatever this graph draws or its high and low name: its record
+// says so (graph_style.h GS_SCALE), or without one the high and low naming the scale.
+static inline bool forecast_scale_baked(void) {
+    if (s_style.len) { return s_style.rec[GS_SCALE] != 0; }
+    return (config_forecast_axis() & GRAPH_OPT_SCALE_NUMS) != 0;
+}
+
+// emery: the bytes TEMP_MIN and TEMP_MAX stand on (temp_grid.h THE SCALE): 0 and 250, the scale's
+// ends, or the temperature's own lowest and highest over every hour sent, on screen or not.
+static TempAxisRange forecast_temp_ends(const ForecastDataset *ds) {
+    return forecast_scale_baked()
+        ? (TempAxisRange){ 0, FORECAST_TREND_FULL_SCALE }
+        : temp_axis_range(ds->series[SERIES_FIRST].line.values, ds->sent_entries);
+}
 #else
 #define forecast_night_on() (config_get()->day_night_shading)
 #define forecast_axis_opts() config_forecast_axis()
@@ -250,7 +266,6 @@ static void days_values(int16_t *out, const uint8_t *bytes, int n) {
 static void load_days(ForecastDataset *ds, const uint8_t *rec, int days) {
     ds->days = (uint8_t) days;
     ds->step_s = FORECAST_DAYS_STEP_S;
-    ds->scale_undrawn = 0;   // the series' scale is its own temperature's
     for (SeriesId s = SERIES_FIRST; s < SERIES_COUNT; ++s) { ds->series[s].present = false; }
     const uint8_t *const d = days_series_get();
     const uint8_t *const temp = d ? days_series_trend(d, DAYS_SERIES_BIT_TEMP) : NULL;
@@ -779,25 +794,20 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
     }
 #if defined(PBL_PLATFORM_EMERY)
     // emery: with grid lines on, the fit temp_grid.h temp_grid_fit gives (THE ONE LINE, THE ONE
-    // NUMBER, THE SECOND LINE) on the grid lines' band (THE SCALE): the air's bytes over every hour
-    // sent, read before they turn into rows below, are TEMP_MIN and TEMP_MAX, or, with the high and
-    // low naming the scale, bytes 0 and 250 are. Its numbers count by the ink of the size they
-    // print in (THE SIZES), in the paint scratch's lines, which grid_build fills again after. The
-    // fit and the lines' band and range stay in ds for grid_build. No grid lines over a days
-    // graph's empty frame (no series yet). A plot shorter than both margins and the curve's rows
-    // gives up margin rows (temp_axis_pad.h SHORT GRAPHS).
+    // NUMBER, THE SECOND LINE) on the grid lines' band (THE SCALE): the bytes TEMP_MIN and TEMP_MAX
+    // stand on (forecast_temp_ends), read before they turn into rows below. Its numbers count by the
+    // ink of the size they print in (THE SIZES), in the paint scratch's lines, which grid_build fills
+    // again after. The fit and the lines' band and range stay in ds for grid_build. No grid lines
+    // over a days graph's empty frame (no series yet). A plot shorter than both margins and the
+    // curve's rows gives up margin rows (temp_axis_pad.h SHORT GRAPHS).
     const TempMargin margins = temp_axis_margins_short(temp_axis_margins(first->line.inset_y,
                                                                          plot_h, anchors),
                                                        plot_h);
     TempAxisFit fit;
     ds->grid.ok = 0;
     if (grid_on() && first->present) {
-        TempAxisRange air = TEMP_AXIS_RANGE_NONE;
-        temp_axis_range_widen(&air, first->line.values, ds->sent_entries, false);
-        const bool scale_nums = (forecast_axis_opts() & GRAPH_OPT_SCALE_NUMS) != 0;
-        fit = temp_grid_fit(range, margins, plot_h, FORECAST_TREND_FULL_SCALE,
-                            scale_nums ? 0 : air.lo,
-                            scale_nums ? FORECAST_TREND_FULL_SCALE : air.hi,
+        const TempAxisRange air = forecast_temp_ends(ds);
+        fit = temp_grid_fit(range, margins, plot_h, FORECAST_TREND_FULL_SCALE, air.lo, air.hi,
                             forecast_temp_min(), forecast_temp_max(), s_label_vals[0],
                             s_label_vals[1], config_get()->celsius,
                             grid_numbers_on() ? temp_grid_ink_h(temp_grid_small(ds->days)) : 0,
@@ -1114,9 +1124,10 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // strip and fewer than 26 hours, forecast_span.h) its last hour lies wholly past the edge,
     // so it fits over the hours on screen too: the numbers On graph never name a point off the
     // screen. The 8 px grid's labels are TEMP_MIN / TEMP_MAX as sent (pixel-identical) unless
-    // its graph style draws fewer hours than were sent, or the scale's ends lie on a trend the
-    // style draws no line of (graph_style.h): then it names its own too. Before fit_temp_axis:
-    // the relabel reads the bytes, which it turns into rows.
+    // its graph style draws fewer hours than were sent, the scale's ends lie on a trend the
+    // style draws no line of (graph_style.h), or they name the scale and its high and low do not:
+    // then it names its own too. Before fit_temp_axis: the relabel reads the bytes, which it turns
+    // into rows.
     const bool scale_nums = (axis_opts & GRAPH_OPT_SCALE_NUMS) != 0;
     const bool day8 = span.slots == FORECAST_SPAN_DAY_SLOTS
                       && forecast_span_pitch(span) == FORECAST_SPAN_DAY_PITCH;
@@ -1124,9 +1135,9 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     if (!day8) {
         ds->fit_entries = forecast_span_drawn(span, ds->num_entries, bounds.size.w - graph_left);
     }
-    if (!day8 || ds->num_entries < ds->sent_entries
-            || (scale_nums && ds->scale_undrawn)) {
-        forecast_numbers_relabel(ds, scale_nums, paint->scale_trend,   // every paint
+    if (!day8 || ds->num_entries < ds->sent_entries || ds->scale_undrawn
+            || (forecast_scale_baked() && !scale_nums)) {
+        forecast_numbers_relabel(ds, scale_nums, forecast_temp_ends(ds),   // every paint
                                  s_buffer_hi, s_buffer_lo, sizeof(s_buffer_hi), s_label_vals);
     }
 #endif

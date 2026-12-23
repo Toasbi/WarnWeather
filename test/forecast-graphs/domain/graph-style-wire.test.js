@@ -217,6 +217,42 @@ test('the scale rows: every feels-like and dew point row, while the scale option
   assert.equal(wire.buildStyleTuples(off, EMERY).CLAY_GRAPH_STYLE_1_UINT8[GS.SCALE], 0);
 });
 
+// The watch places a temperature by the bytes TEMP_MIN and TEMP_MAX stand on (the grid lines, the
+// high and low of its hours): 0 and 250 where the graph's record names a row the phone baked the two
+// over, or without a record where High and low names the scale; else the air's own lowest and highest
+// byte (forecast_layer.c forecast_scale_baked). Read so, every hour must be the hour it was, on every
+// graph the screens show.
+test('every graph a screen shows tells the watch which bytes TEMP_MIN and TEMP_MAX stand on', () => {
+  const AIR = [26, 30, 37, 44, 35, 29], FEELS = [8, 14, 30, 41, 30, 20];
+  const PLACES = ['axis', 'graph', 'off'];
+  let graphs = 0, hidden = 0;
+  PLACES.forEach((first) => PLACES.forEach((second) => ['feels', 'wind'].forEach((one) =>
+    [null, 'feels', 'wind'].forEach((other) => [false, true].forEach((scale) => [false, true].forEach((gridLines) => {
+      const S = styled(other ? ['1', '2'] : ['1'], Object.assign({}, LONG, { forecastHours: '24',
+        forecastAxisNumbers: second, thirdLine: other || 'off', thirdLineStyle: 'line' }), null,
+      { forecastAxisNumbers: first, forecastAxisScale: scale, thirdLine: one, thirdLineStyle: 'line', gridLines });
+      const sent = applyForecastSeries(Object.assign(JSON.parse(JSON.stringify(RAW)),
+        { TEMP_RAW_TREND: AIR.slice(), FEELS_TREND: FEELS.slice() }), S, EMERY);
+      const bytes = sent.TEMP_TREND_UINT8, range = sent.TEMP_MAX - sent.TEMP_MIN;
+      const clay = buildClayPayload(S, EMERY, NOW);
+      const records = wire.KEYS.map((key) => clay[key]).filter((rec) => rec.length);
+      const baked = records.length ? records.map((rec) => rec[GS.SCALE] !== 0)
+        : [Boolean(clay.CLAY_LARGE_GRAPH_FONT & forecastAxis.BIT.SCALE)];
+      baked.forEach((ends, n) => {
+        const lo = ends ? 0 : Math.min(...bytes), hi = ends ? 250 : Math.max(...bytes);
+        AIR.forEach((t, i) => {
+          const back = sent.TEMP_MIN + (bytes[i] - lo) * range / (hi - lo);
+          assert.ok(Math.abs(back - t) < 0.5, [first, second, one, other, scale, gridLines].join(' ') + ', graph ' + n
+            + ': ' + t + ' °F reads ' + back);
+        });
+        graphs += 1;
+        if (ends && !(records.length ? records[n][GS.FLAGS] & forecastAxis.BIT.SCALE : true)) { hidden += 1; }
+      });
+    }))))));
+  assert.equal(graphs, 9 * 2 * 4 * (1 + 2 + 2));
+  assert.ok(hidden > 50, 'premise: ' + hidden + ' graphs whose own High and low does not name the scale');
+});
+
 test('the bake\'s settings: the union\'s rows, the bars while one style draws them, the longest length', () => {
   const S = styled(['1', '2'], LONG);
   assert.equal(wire.weatherSettings(styled(['1', '1'], LONG), EMERY).graphStyleSlots, undefined);

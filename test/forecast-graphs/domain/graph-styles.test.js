@@ -341,6 +341,12 @@ test('a screen\'s graph display (ADR 0017): laid over its graph\'s, the graphs s
   assert.deepEqual(GS.recordsSent(solo({ viewGridValues0: 'right' }), EMERY), [], 'grid line values without the lines draw nothing');
   assert.deepEqual(GS.recordsSent(solo({ viewHighLow0: 'graph', viewShading0: true }), EMERY), [], 'alike: nothing rides');
   assert.deepEqual(GS.recordsSent(solo({}), EMERY), []);
+  // High and low Off over a baked scale: no option bit names it, so the record rides to say so.
+  const off = { forecastAxisNumbers: 'off', forecastAxisScale: true, secondaryLine: 'feels' };
+  assert.deepEqual(GS.recordsSent(solo(off), EMERY), [0]);
+  assert.deepEqual(GS.recordsSent(solo(Object.assign({}, off, { forecastAxisNumbers: 'graph' })), EMERY), []);
+  assert.deepEqual(GS.recordsSent(solo(Object.assign({}, off, { secondaryLine: 'wind' })), EMERY), []);
+  assert.deepEqual(GS.recordsSent(solo(off), BASALT), []);
   // Off emery the watch draws the flat keys' on every screen: no display on the views.
   const basalt = GS.drawnCycle(S, BASALT, VC.resolveViewCycle(S, BASALT));
   assert.ok(basalt.every((v) => !('graphDisplay' in v)));

@@ -81,9 +81,9 @@
 // views the watch runs) are the ones sent. While no screen shows a style other than the first,
 // nothing changes on the wire: no records, today's bake (stylesSent is empty). The exceptions
 // are what only a record carries: Grid lines (ADR 0013), a days graph (ADR 0014), a second
-// length of the first style (THE LENGTH) and a screen's own display (THE DISPLAY): while a shown
-// graph draws one, the records ride
-// (recordsSent) for the first style alone too, and the bake stays the first style's own
+// length of the first style (THE LENGTH), a screen's own display (THE DISPLAY) and the scale's ends
+// under a High and low that is Off (forecast-axis.js scaleUnsaid): while a shown graph has one, the
+// records ride (recordsSent) for the first style alone too, and the bake stays the first style's own
 // (stylesSent stays empty), which a lone style's record maps one to one. The phone side of the
 // wire (the records, the bake's settings) is forecast-graphs/domain/graph-style-wire.js.
 //
@@ -745,7 +745,8 @@
      * Whether the graphs the screens show need their records (ONLY WHAT IS SHOWN COUNTS): a style
      * other than the first, the first style at two lengths or with two displays, or a graph that
      * draws grid lines (ADR 0013), the days (ADR 0014) or another display than the flat keys' (THE
-     * DISPLAY: a screen's own), which only a record carries.
+     * DISPLAY: a screen's own), or whose High and low, Off, leaves the baked scale unsaid
+     * (forecast-axis.js scaleUnsaid), which only a record carries.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Array<{style: number, length: string}>} graphs graphsShown's.
@@ -756,7 +757,7 @@
         return graphs.some(function (g) {
             var Sk = pairSettings(S, g);
             return g.style > 0 || forecastAxis.gridDrawn(Sk, env) || spanHours.storedDays(Sk, env) > 0
-                || !graphDisplay.sameLook(Sk, S);
+                || forecastAxis.scaleUnsaid(Sk, env) || !graphDisplay.sameLook(Sk, S);
         });
     }
 
