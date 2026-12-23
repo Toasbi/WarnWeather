@@ -417,9 +417,9 @@ registered through `PConf.blocks.register`; app code cannot plug into the contro
 answer to different scopes (a slot dialog keeps its `Bold` row in one card and its Alert
 highlighting in the next). Each visible subheader opens a card titled by its `text`. Its
 optional `intro` is that card's info text (behind the header's '?' in the '?' mode), and its
-optional `labelAction` sits beside the title. Its optional `toggleKey` names a `toggle` item in
-the same section, which then renders as a switch on the card header instead of as a row of its
-own. The toggle keeps its normal place in `items`, so hydrate, serialize and `onChange` are
+optional `labelAction` sits on the right of the header. Its optional `toggleKey` names a `toggle`
+item in the same section, which then renders as a switch on the card header instead of as a row of
+its own. The toggle keeps its normal place in `items`, so hydrate, serialize and `onChange` are
 unaffected. The hosted toggle's `disabledWhen` still applies there: while it holds, the header's
 switch renders `disabled` (dimmed, showing the held value) and a tap on it changes nothing. A
 card with no row to show drops out. Only sections merged by `groupCard` keep their subheaders as
@@ -475,7 +475,7 @@ Section fields:
 | `titleFrom` | `{resolver, args?}` | Collapsible sections only: a `PConf.displayResolvers` id whose `fn(S, env, args)` result is painted next to the title while the card is collapsed (e.g. the current pick of a select inside), so a closed card still says what is selected. Open cards show the plain `title`. `args` pass through verbatim (no messageKey merge, since sections have none). |
 | `noteFrom` | `{resolver, args?}` | A short note on the right of the card's header (the Your graphs card's "4/5 metrics active"): a `PConf.displayResolvers` id whose `fn(S, env, args)` answers `{text, label?, info?}`, or null for none. `text` shows (escaped), `label` is what a screen reader says instead (else `text`), and `info` (HTML, like `intro`) waits behind a '?' after the note and shows first in the card while that info is on. The '?' is drawn whatever the page's info mode, so the note asks for little attention and its meaning is always a tap away. Not on a collapsible card, whose header is one button. `args` pass through verbatim. |
 | `rename` | `{key, label, placeholder?, placeholderBy?, maxlength?, showWhen?}` | `sheetOnly` only: a pencil beside the dialog's title turns it into a text field for the setting `key` (`label` its accessible name, `placeholder` the name an empty field stands for, `maxlength` 40 unless given), with an OK button in Done's place. OK or Enter stores the text and fires the key's item `onChange`; Escape or × puts the title back. `placeholderBy` (`{resolver, args?}`, a `PConf.displayResolvers` id) answers the placeholder from the settings as `titleBy` answers the title (a graph's default name); `showWhen` gates the pencil (a predicate, as on an item). See [Dialogs](#dialogs). |
-| `labelAction` | `{action, arg?, label?, text?}` | An action at the right of the card's header (a dialog's: beside its title), a dim line of text that dispatches the `PConf.actions` id `action` with `arg`: "Reset" unless `text` says otherwise, `label` naming it for a screen reader (a reset to defaults). A `subheader` and a row take a `labelAction` too. |
+| `labelAction` | `{action, arg?, label?, text?}` | An action at the right of the card's header, a dim line of text that dispatches the `PConf.actions` id `action` with `arg`: "Reset" unless `text` says otherwise, `label` naming it for a screen reader (a reset to defaults). A `subheader` and a row take a `labelAction` too. Not on a `sheetOnly` section, whose header has no place for it: give the card it acts on a `subheader` with the `labelAction`. |
 | `kickerBy` | `{resolver, args?}` | `sheetOnly` only: the dialog's kicker, over its title, follows the settings, as `titleBy` the title (a value's screen names its slot's dialog and its plugin); no answer keeps where the dialog opened from. |
 | `closeKeeps` | boolean | `sheetOnly` only: the dialog keeps what it changed however it closes. It has no Done, and its × closes it as ‹ and Done do, keeping the changes, never putting the settings back. For a dialog where each tap is a change made at once (My presets: Apply, which closes it, Delete with its Undo). See [Dialogs](#dialogs). |
 | `onDone` | string | `sheetOnly` only: a `PConf.actions` id that runs as the dialog closes keeping its changes (Done, ‹, Escape, the phone's Back), never on ×, handed `onDoneArg` (bound to the dialog's argument) and what every action is handed. A dialog whose ticks wait until it closes applies them so (a Plugin value slot's Add values). |
@@ -492,6 +492,7 @@ Item fields:
 | `defaultValue` | any | Default value. Color defaults are ints (e.g. `0xFFFFFF`). |
 | `defaultFrom` | `{ resolver, args?, sticky? }` | A per-watch default from a named [defaults resolver](#defaults-resolver-registry-pconfdefaultsresolvers), used instead of `defaultValue`. Never seeded by `deriveDefaults`. `sticky: false` leaves the key out of the save blob while it holds that default. |
 | `options` | `[label, value][]` | Choices for `select`, `segmented`, `radio` |
+| `disabledWhen` | Predicate | Greys the row out while its condition holds: it still shows what it would offer, and its control is off for a tap, the keyboard and a screen reader. |
 | `optionDisabledWhen` | `{ value: showWhen }` | Renders individual `segmented`/`radio` options inert while their condition holds. Prefer this to gating the list itself with `optionsFrom`: an option that disappears is snapped away, which silently rewrites a stored value the user never touched. |
 | `displayFrom` | `{ resolver, args }` | Paints a derived value from a named [display resolver](#display-resolver-registry-pconfdisplayresolvers) while the stored value stays untouched. Read by `color` only; ignored on an `inline` item. |
 | `description` | string | HTML description rendered below the label |
@@ -578,7 +579,7 @@ A `sheetOnly` section opens as a full-screen dialog on the page ground. The head
 kicker over the title, and Done. × closes the dialog and puts back every setting as it was when
 the dialog opened, including changes made in dialogs opened from it. The kicker says where the
 dialog was opened from (the tapped row's card title, else the tab label), and the dialog's '?'
-and `labelAction` sit beside the title. Done keeps the changes. A dialog opened from inside
+sits beside the title. Done keeps the changes. A dialog opened from inside
 another (a `sheet` row in a dialog) stacks on top with ‹ instead of ×, which steps back to its
 parent and keeps its changes; Escape steps back like Done. The section's `pinBlock` stays pinned
 under the header, and its items render as cards like a tab's. Edits reach the watch only with
@@ -1164,7 +1165,7 @@ as `PConf.ui` in the page (`require('…/config-ui/lib/ui.js')` under Node). War
 | `spinner()`, `waitButton(name)` | A ring that turns while something loads (a fade with reduced motion), silent to a screen reader; and an Edit button that waits: the spinner in its place, which can't be pressed, `name` its accessible name. |
 | `penButton(name, at)`, `renameField(o)` | The pencil after a name that renames it, and the name field with OK beside it. |
 | `header(o)` | A full-screen view's header: the way out (× or ‹), the kicker over the title with its pencil, Done; while renaming, the name field with OK. |
-| `popupHeader(title, closeAt)` | A popup over the page: its title and the × that closes it, in a `.ui-pop` holding a `.ui-pop-card`. |
+| `popupHeader(title, titleId, closeAt)` | A popup over the page: its title, which names the popup by its id, and the × that closes it, in a `<dialog class="ui-win ui-pop">` holding a `.ui-pop-card` (opened with `lib/focus.js`'s `open`). |
 | `note(text)`, `icon(name)`, `attrs(map)` | A note in the page's info look; a line icon (plus, pen, check, x, grip, swap, and prev and next, the presets' switcher's arrows); a tag's attributes, each escaped. |
 
 `at` is always a tag's attributes as a map (what a tap does, `aria-*`), escaped by `attrs`.
@@ -1240,6 +1241,9 @@ file.
    - `lib/html.js`: the escape helper, the shared sheet header, the swatch+hex colour readout
      that the `rgb` control and a `chip` badge both print, and a joined row's no-divider class
      (`PConf.html`)
+   - `lib/focus.js`: where the keyboard is (`PConf.focus`): the focused control kept through a
+     redraw (`mark`, `back`), and an app's own window over the page as a native `<dialog>` that
+     holds the focus and closes on Escape (`open`, `close`)
    - `lib/ui.js`: the [shared parts](#shared-parts-pconfui) (`PConf.ui`), after `html.js`, whose
      escape it reads, and before `engine.js`, which draws its own parts with it
    - `lib/date-picker.js`: the date control's value helpers, wheel renderers and scroll-settle

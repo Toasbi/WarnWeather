@@ -73,6 +73,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var html = (typeof require !== 'undefined') ? require('../../config-ui/lib/html.js') : PConf.html;
     // The page's history entries, one per layer open: the phone's Back closes the editor's top one.
     var backSteps = (typeof require !== 'undefined') ? require('../../config-ui/lib/back-steps.js') : PConf.backSteps;
+    // Opens the editor as a window that holds the focus, and keeps it through a repaint.
+    var focus = (typeof require !== 'undefined') ? require('../../config-ui/lib/focus.js') : PConf.focus;
     var esc = html.esc;
     // The page's shared parts (config-ui/lib/ui.js): the lists' rows, red arrows, New rows and
     // Undo (with the timer that takes a message away: flash), the editor's header, its rows'
@@ -1144,7 +1146,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         + '.sa-lbl{font:700 12.5px/1.3 Inter,system-ui,sans-serif;color:var(--lbl);padding:0 3px}'
         + '.sa-why,.sa-gap{padding:0 3px;font-size:12.5px;line-height:1.45;color:var(--hint)}'
         + '.sa-add{width:100%;min-height:44px;margin-top:2px;border:none;border-radius:12px;'
-        + 'background:linear-gradient(135deg,#FA4A35,#D93A24);color:#FFFFFF;font:700 15px Inter,system-ui,sans-serif;'
+        + 'background:var(--accent-fill);color:#FFFFFF;font:700 15px Inter,system-ui,sans-serif;'
         + 'box-shadow:0 4px 14px rgba(250,74,53,.35);cursor:pointer}'
         + '.sa-add[disabled]{opacity:.4;box-shadow:none;cursor:default}';
 
@@ -1307,8 +1309,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // that picks its forecast graph, kept while it is open) and the roll's scroll (the time a tap's
     // graph has to roll to the middle, the frame asked for).
     // into: the screen Change layout replaces while Add a screen's cards show for it, -1 while they
-    // add one.
-    var ED = { overlay: null, mode: 'edit', i: 0, sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null,
+    // add one. from: what the last tap landed on, where the focus goes back to once the dialog it
+    // opened closes (backInEditor). head: the header as drawn (renderHeader).
+    var ED = { overlay: null, from: null, mode: 'edit', i: 0, head: '', sizeRow: -1, sizeKey: '', toast: { v: null, t: null }, drag: null,
         pick: null, graph: null, drawn: false, drawing: null, frame: null, items: null, roll: { timer: null, settle: null }, into: -1 };
 
     /**
@@ -1510,7 +1513,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         S[DAILY_ED.wd] = dailyOn(b, 'wd');
         S[DAILY_ED.bold] = dailyOn(b, 'bold');
         S[DAILY_ED.stack] = dailyStackShown(b);
-        UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(ED.i), onClose: renderEditor, overlay: true });
+        UI.ctx.openDialog(DAILY_SHEET, { kicker: M.nameOf(ED.i), onClose: backInEditor, overlay: true });
     }
 
     /**
@@ -1726,7 +1729,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!UI.ctx || !UI.ctx.openDialog) { return; }
         var shown = GSP.blockDisplay(S, b);
         Object.keys(GRAPH_ED).forEach(function (key) { S[GRAPH_ED[key]] = shown[key]; });
-        UI.ctx.openDialog(GRAPH_SHEET, { kicker: M.nameOf(ED.i), onClose: renderEditor, overlay: true });
+        UI.ctx.openDialog(GRAPH_SHEET, { kicker: M.nameOf(ED.i), onClose: backInEditor, overlay: true });
     }
 
     /**
@@ -2634,7 +2637,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * The overlay's header, a dialog's (kit.header): ‹ back to the page (the edits stay: the
      * page's Save and Revert decide), the kicker over the title, and Done. The title is the
-     * screen's place (screens.js nameOf), or "Add a screen" (no Done).
+     * screen's place (screens.js nameOf), or "Add a screen" (no Done). One that reads the same is not
+     * drawn again: the focus stays on its ‹, and a screen reader says it once.
      * @returns {void}
      */
     function renderHeader() {
@@ -2642,11 +2646,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // Change layout: Add a screen's cards for screen ED.i, ‹ back to its editor.
         var into = add && ED.into >= 0, what = into ? CHANGE_LAYOUT : 'Add a screen';
         var name = kind ? PRESETS.cardName(kind, ED.pick.cal) : add ? what : M.nameOf(ED.i);
-        ED.overlay.querySelector('[data-se-head]').innerHTML = kit.header({
+        var html = kit.header({
             titleId: 'seTitle', title: name, kicker: kind ? what : into ? M.nameOf(ED.i) : 'Screens',
             way: { glyph: '&#8249;', label: 'Back', at: { 'data-se': kind ? 'addback' : into ? 'relayoutback' : 'close' } },
             done: add ? null : { 'data-se': 'close' }
         });
+        if (html === ED.head) { return; }
+        ED.head = html;
+        ED.overlay.querySelector('[data-se-head]').innerHTML = html;
     }
 
     /**
@@ -2656,6 +2663,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function renderEditor() {
         if (!ED.overlay || !UI.ctx) { return; }
         var ctx = UI.ctx, body = ED.overlay.querySelector('[data-se-body]');
+        var held = focus.focused(), inside = Boolean(held && held !== ED.overlay && ED.overlay.contains(held));
+        var was = focus.mark(held, [ED.overlay]);
         renderHeader();
         if (ED.mode === 'add') {
             renderAdd(ctx.S, ctx.ENV, ctx.USERDATA);
@@ -2669,7 +2678,27 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var t = ED.overlay.querySelector('[data-se-toast]');
         t.textContent = ED.toast.v || '';
         t.className = ED.toast.v ? 'toast show' : 'toast';
+        if (inside) { focusAgain(was); }
         backSteps.sync();
+    }
+
+    /**
+     * Focus the editor's control drawn in the place of the one that had the focus, or its header's
+     * way back where there is none any more (a row taken out, a step to other cards).
+     * @param {?Object} was The control, noted before the repaint (focus.js mark).
+     * @returns {void}
+     */
+    function focusAgain(was) {
+        if (!focus.back(was)) { focus.quiet(ED.overlay.querySelector('.dlg-x')); }
+    }
+
+    /**
+     * Repaint the editor once a dialog over it closed, with the focus back on what opened it.
+     * @returns {void}
+     */
+    function backInEditor() {
+        renderEditor();
+        if (ED.overlay) { focusAgain(ED.from); }
     }
 
     /**
@@ -2703,16 +2732,24 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function closeEditor() {
         if (!ED.overlay) { return; }
-        if (ED.overlay.parentNode) { ED.overlay.parentNode.removeChild(ED.overlay); }
-        document.body.classList.remove('se-open');
+        var overlay = ED.overlay, i = ED.i;
         // Add a screen closed without adding one changed nothing: the page stays as drawn.
         var changed = ED.mode !== 'add' || ED.into >= 0;
         ED.overlay = null;
+        ED.from = null;
         ED.drawn = false;
         ED.drag = null;
         document.removeEventListener('keydown', onKeydown);
-        if (UI.ctx && changed) { UI.ctx.render(); }
-        backSteps.sync();
+        focus.close(overlay, function () {
+            if (overlay.parentNode) { overlay.parentNode.removeChild(overlay); }
+            document.body.classList.remove('se-open');
+            if (UI.ctx && changed) { UI.ctx.render(); }
+            backSteps.sync();
+        });
+        // The last screen there can be takes Add a screen away: on to the screen's row.
+        if (!focus.focused()) {
+            focus.quiet(document.querySelector('.scr-row [data-action="openScreen"][data-action-arg="' + i + '"]'));
+        }
     }
 
     /**
@@ -2753,7 +2790,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The editor's keys (not under a dialog): Escape closes its top layer (editorBack); ArrowUp /
+     * The editor's keys (not under a dialog; Escape is focus.js open's): ArrowUp /
      * ArrowDown on a focused ≡ move its row a place (editorMove), the ≡ keeping the focus.
      * @param {KeyboardEvent} e The key.
      * @returns {void}
@@ -2762,7 +2799,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!UI.ctx) { return; }
         var modal = document.getElementById('modal');
         if (modal && modal.open) { return; }
-        if (e.key === 'Escape') { editorBack(); return; }
         // ArrowLeft / ArrowRight on a graph in Add a screen's roll pick the one beside it, rolled
         // to the middle, the focus going along.
         var r = e.target && e.target.closest ? e.target.closest('[data-sa-g]') : null;
@@ -2836,7 +2872,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var made = makeBar(S, env);
         if (!made) { return; }
         commit(M.add(list, M.KIND_OF_BAR[made]));
-        openBar(made, true, M.nameOf(ED.i), renderEditor);
+        openBar(made, true, M.nameOf(ED.i), backInEditor);
     }
 
     /**
@@ -2948,6 +2984,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         var ctx = UI.ctx, S = ctx.S, env = ctx.ENV;
         var act = t.getAttribute('data-se'), j = Number(t.getAttribute('data-j'));
         var list = M.screensOf(S, env)[ED.i] || [];
+        // Where the focus goes once a dialog this tap opens closes (backInEditor).
+        ED.from = focus.mark(t, [ED.overlay]);
         if (act === 'close') { closeEditor(); return; }
         // Add a screen's card: Blank goes in at once; another shows its screen big, on its card's
         // calendar (Rain radar's from none, Health's from its card's), with the graph picked last
@@ -2990,7 +3028,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (act === 'editgraph') {
             if (!list[j] || list[j].k !== 'fc') { return; }
             if (env && env.graphStyles) { openGraphSheet(S, list[j]); return; }
-            GSP.openGraph(S, 0, false, { kicker: M.nameOf(ED.i), onClose: renderEditor, length: lengthNow(S, list[j]) });
+            GSP.openGraph(S, 0, false, { kicker: M.nameOf(ED.i), onClose: backInEditor, length: lengthNow(S, list[j]) });
             return;
         }
         // Daily summary's Edit: its editor over the editor, which repaints as it closes.
@@ -3001,7 +3039,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // A status bar's Edit: the bar's dialog over the editor, which repaints as it closes.
         if (act === 'editbar') {
             var bar = M.barOfBlock(list[j]);
-            if (bar) { openBar(bar, false, M.nameOf(ED.i), renderEditor); }
+            if (bar) { openBar(bar, false, M.nameOf(ED.i), backInEditor); }
             return;
         }
         // A row's Rows or Size, or the forecast graph's Forecast length: its picker opens over the
@@ -3013,7 +3051,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             ED.sizeRow = j;
             ED.sizeKey = size.key;
             S[SCREEN_SIZE] = act === 'len' ? lengthNow(S, list[j]) : list[j][size.key];
-            ctx.openSheet(SCREEN_SIZE, function () { renderEditor(); });
+            ctx.openSheet(SCREEN_SIZE, backInEditor);
             return;
         }
         if (act === 'delscreen') {
@@ -3021,6 +3059,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             closeEditor();
             deleteWithUndo(S, i, env);
             ctx.render();
+            // The screen's row went with it: on to the Undo.
+            focus.quiet(document.querySelector('#scroll .ui-undo'));
         }
     }
 
@@ -3160,6 +3200,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ED.sizeRow = -1;
         ED.sizeKey = '';
         ED.toast.v = null;
+        ED.head = '';
         ED.pick = null;
         ED.graph = null;
         ED.drawn = false;
@@ -3168,11 +3209,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         clearTimeout(ED.roll.timer);
         clearTimeout(ED.roll.settle);
         ED.roll.timer = ED.roll.settle = null;
-        var overlay = document.createElement('div');
+        var overlay = document.createElement('dialog');
         overlay.id = 'screenEditor';
-        overlay.setAttribute('role', 'dialog');
-        overlay.setAttribute('aria-modal', 'true');
-        overlay.setAttribute('aria-labelledby', 'seTitle');
+        overlay.className = 'ui-win';
         overlay.innerHTML = '<div data-se-head></div><div class="se-body" data-se-body></div>'
             + '<div class="toast" role="status" data-se-toast></div>';
         document.body.appendChild(overlay);
@@ -3184,6 +3223,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         overlay.addEventListener('pointerup', onPointerUp);
         overlay.addEventListener('pointercancel', onPointerUp);
         document.addEventListener('keydown', onKeydown);
+        // The header first, which takes the focus; the rest once the window shows, so that the browser
+        // lays it out once.
+        renderHeader();
+        focus.open(overlay, 'seTitle', editorBack);
         renderEditor();
     }
 

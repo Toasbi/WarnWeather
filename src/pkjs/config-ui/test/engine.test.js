@@ -444,7 +444,7 @@ test('renderBody: in a standalone section each subheader opens a card of its own
   const off = render({ grpOn: false });
   assert.equal((off.match(/<div class="card[ "]/g) || []).length, 3, 'S, Grp and Next are three cards');
   assert.equal(off.indexOf('subhdr'), -1, 'no in-card sub-header');
-  assert.match(off, /<div class="cardHdr"><span class="ttlwrap"><span class="ttl">Grp<\/span><\/span><button class="sw" data-k="grpOn" data-toggle="1" aria-label="Grp">/,
+  assert.match(off, /<div class="cardHdr"><span class="ttlwrap"><span class="ttl">Grp<\/span><\/span><button class="sw" data-k="grpOn" data-toggle="1" role="switch" aria-checked="false" aria-label="Grp">/,
     'the hosted switch rides the Grp card header, even with every row of that card hidden');
   assert.match(off, /<span class="ttl">S<\/span>[\s\S]*?data-k="lead"[\s\S]*?<span class="ttl">Grp<\/span>[\s\S]*?<span class="ttl">Next<\/span>[\s\S]*?data-k="tail"/,
     'the cards keep the item order');
@@ -628,11 +628,9 @@ test('shell.html defines the info amber for both themes', () => {
   const dark = /\n  body \{([^}]*)\}/.exec(shell);
   const light = /\n  body\.light \{([^}]*)\}/.exec(shell);
   assert.ok(dark && light, 'the body and body.light variable blocks');
-  // Measured against --card: dark rule 6.1:1 (text 6.0:1); light rule 3.65:1, over the
-  // 3:1 non-text minimum (text ~8.6:1).
   assert.match(dark[1], /--info-rule: #FFB02E;/);
   assert.match(dark[1], /--info-tint: rgba\(255,176,46,0\.12\);/);
-  assert.match(light[1], /--info-rule: #B86E00;/);
+  assert.match(light[1], /--info-rule: #945800;/);
   assert.match(light[1], /--info-tint: rgba\(217,142,4,0\.12\);/);
   assert.equal(/5A8CFF|90,140,255/i.test(shell), false, 'no info blue is left');
 });
@@ -660,7 +658,7 @@ test('shell.html: an info box keeps the row standoff on both sides, whatever joi
 
 test('shell.html: a toggle\'s switch is its cell\'s whole line (no strut under it)', () => {
   const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
-  assert.match(shell, /\.row \.rgt > \.sw\s*\{\s*vertical-align:\s*top;\s*\}/);
+  assert.match(shell, /\.row \.rgt \.sw\s*\{\s*vertical-align:\s*top;\s*\}/);
 });
 
 test('shell.html: a picture tile\'s name spans the tile\'s side padding, so Temperature keeps to one line', () => {
@@ -885,7 +883,7 @@ test('renderBody: button and sheet rows share ONE chevron, coloured by class not
     'both rows emit the same class-based chevron');
   assert.equal((html.match(/<div class="row nav" data-(action|edit-sheet)="/g) || []).length, 2,
     'both render as the same nav-row shape');
-  // A literal here is the light-theme bug: --link is #FF6A52 dark / #D93A24 light, and
+  // A literal here is the light-theme bug: --link differs by theme, and
   // only the .chev rule in shell.html follows the flip.
   assert.equal(html.indexOf('#FF6A52'), -1, 'no hard-coded link colour survives');
   assert.ok(html.indexOf('Runs it.') >= 0, 'the button row keeps its hint');
@@ -1443,6 +1441,43 @@ function bootWithCapturedListeners(schema, env, opts) {
 }
 
 /**
+ * A control a render draws, as focus.js finds and focuses one: it notes how it was focused.
+ * @param {Object} attrs Its attributes.
+ * @returns {Object} The stub; focused: the options of each focus() call.
+ */
+function drawn(attrs) {
+  const node = { tagName: 'BUTTON', attributes: Object.keys(attrs).map((name) => ({ name, value: attrs[name] })),
+    focused: [], focus(o) { node.focused.push(o); } };
+  return node;
+}
+
+test('a render keeps the focus on the control it drew anew, in the tab bar, the tab body and a dialog; a picked color goes back to its row', () => {
+  const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [{ id: 's', items: [
+    { type: 'toggle', messageKey: 'on', label: 'On', defaultValue: false },
+    { type: 'color', messageKey: 'tint', label: 'Tint', defaultValue: '#FF0055' }
+  ] }] }] };
+  const r = bootWithCapturedListeners(SCH, {}, { prelude: 'module.exports.document = document;' });
+  const tap = (attrs) => ({ target: { closest: (sel) => (Object.keys(attrs).some((a) => sel === '[' + a + ']')
+    ? { getAttribute: (n) => (n in attrs ? attrs[n] : null) } : null) } });
+  [r.tabs, r.scroll, r.modal].forEach((host) => {
+    const attrs = { 'data-k': 'on', 'data-toggle': '1' }, old = drawn(attrs), fresh = drawn(attrs), asked = [];
+    host.contains = (node) => node === old;
+    // The one that has the focus, then, once drawn anew, the one in its place.
+    host.querySelectorAll = (sel) => { asked.push(sel); return asked.length === 1 ? [old] : [fresh]; };
+    r.page.document.activeElement = old;
+    r.listeners.click(tap(attrs));
+    assert.deepEqual([asked[0], fresh.focused], ['button[data-k="on"][data-toggle="1"]', [{ preventScroll: true }]]);
+    host.contains = () => false;
+    host.querySelectorAll = () => [];
+  });
+  const row = drawn({ 'data-color': 'tint' });
+  r.scroll.querySelector = (sel) => (sel === '[data-color="tint"]' ? row : null);
+  r.listeners.click(tap({ 'data-color-pick': '#00FF00', 'data-k': 'tint' }));
+  assert.equal(r.getValue('tint'), '#00FF00');
+  assert.deepEqual(row.focused, [{ preventScroll: true }], 'the palette went with the pick');
+});
+
+/**
  * A tap on one option of a segmented control in the tab body (the engine's [data-v] path).
  * @param {Object} result A bootWithCapturedListeners result.
  * @param {string} key The control's key.
@@ -1580,10 +1615,47 @@ test('renderRow: a full segmented control spans its row, the picked option\'s hi
   const item = { type: 'segmented', full: true, messageKey: 'm', label: 'Mode',
     options: [['Off', 'off'], ['Rain alert only', 'countdown']], hintByValue: { countdown: 'Fetches for the alert.' } };
   const html = E.renderRow(item, { value: 'countdown' });
-  assert.match(html, /^<div class="row stack segfull"><div class="lbl">Mode<\/div><div><div class="seg full">/);
+  assert.match(html, /^<div class="row stack segfull"><div class="lbl">Mode<\/div><div><div class="seg full" role="group" aria-label="Mode">/);
   assert.match(html, /<\/div><\/div><div class="hint">Fetches for the alert\.<\/div><\/div>$/, 'the hint follows the control');
   assert.doesNotMatch(E.renderRow(Object.assign({}, item, { full: false, options: item.options.concat([['A', 'a'], ['B', 'b']]) }),
     { value: 'off' }), /segfull/, 'without full a long one stays the wide inline row');
+});
+
+test('a switch, a segmented control, a radio list and a color say their name and state', () => {
+  const row = (item, view) => E.renderRow(Object.assign({ messageKey: 'k', label: 'My "row"' }, item), view);
+  const name = 'aria-label="My &quot;row&quot;"';
+  assert.match(row({ type: 'toggle' }, { value: true }), new RegExp('<button class="sw on"[^>]* role="switch" aria-checked="true" ' + name));
+  assert.match(row({ type: 'toggle' }, { value: false }), /<button class="sw"[^>]* aria-checked="false"/);
+  ['segmented', 'radio'].forEach((type) => {
+    const html = row({ type, options: [['A', 'a'], ['B', 'b']] }, { value: 'b' });
+    assert.ok(html.indexOf(' role="group" ' + name + '>') !== -1, type + ': the box of its options is named');
+    assert.match(html, /aria-pressed="false" class="" data-k="k" data-v="a"/, type);
+    assert.match(html, /aria-pressed="true" class="on" data-k="k" data-v="b"/, type);
+  });
+  const shut = row({ type: 'color' }, { value: '#ff0055', openColor: null });
+  assert.match(shut, /<button type="button" aria-label="My &quot;row&quot; #FF0055" aria-expanded="false" class="sw-wrap" data-color="k">/,
+    'the color is a button, which the keyboard reaches');
+  const open = row({ type: 'color' }, { value: '#ff0055', openColor: 'k' });
+  assert.match(open, /aria-expanded="true" class="sw-wrap"/);
+  const swatches = open.match(/<button aria-label="#[0-9A-F]{6}" aria-pressed="(?:true|false)"[^>]*data-color-pick="[^"]*"/g);
+  assert.equal(swatches.length, 64, 'each swatch says its color');
+  assert.deepEqual(swatches.filter((s) => s.indexOf('aria-pressed="true"') !== -1).map((s) => s.slice(8, 28)),
+    ['aria-label="#FF0055"']);
+});
+
+test('a muted row\'s control is off for the keyboard and a screen reader too, whatever its type', () => {
+  const item = { messageKey: 'k', label: 'L', options: [['A', 'a'], ['B', 'b']] };
+  const values = { toggle: true, segmented: 'a', radio: 'a', select: 'a', searchSelect: 'a', color: '#FF0055', text: 'a',
+    date: '2026-12-24' };
+  Object.keys(values).forEach((type) => {
+    const draw = (disabled) => E.renderControl(Object.assign({ type }, item), { value: values[type], disabled });
+    assert.ok(draw(false).length > 0, type);
+    assert.equal(draw(true), '<fieldset class="off" disabled>' + draw(false) + '</fieldset>', type);
+  });
+  assert.equal(E.renderControl({ type: 'readout' }, { disabled: true }), '', 'no control, no box');
+  const shell = fs.readFileSync(path.resolve(__dirname, '..', 'lib', 'shell.html'), 'utf8');
+  assert.match(shell, /fieldset\.off \{ display: contents; min-width: 0; margin: 0; padding: 0; border: 0; \}/,
+    'the box draws nothing, in a WebView without display: contents either');
 });
 
 test('date helpers use local YYYY-MM-DD and clamp invalid days', () => {

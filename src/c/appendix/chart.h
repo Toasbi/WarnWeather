@@ -180,6 +180,16 @@ typedef struct {
 typedef enum { CHART_LINE_SOLID = 0, CHART_LINE_DOTS = 1, CHART_LINE_X = 2,
                CHART_LINE_STRIPE = 3 } ChartLineStyle;
 
+#if defined(PBL_COLOR)
+// The steps of color of a standing SOLID line (the forecast's temperature: hot, normal, below
+// freezing): under the row under_h[i] rows over the plot's bottom it draws in under[i], the later
+// step over the earlier; on that row and over it in the color before. 0: no such step.
+typedef struct {
+    uint8_t under_h[2];
+    GColor  under[2];
+} ChartLineSteps;
+#endif
+
 typedef struct {
     const int16_t *values;            // the points are computed from these
     GPoint        *points;            // a SOLID line's vertices, count of them: the caller's
@@ -188,10 +198,16 @@ typedef struct {
                                       // another may share one, since each computes its points
                                       // before it uses them; a contour HATCH reads the buffer
                                       // of the AREA drawn before it. The mark styles need none.
-    uint16_t       count;
+    uint8_t        count;             // a byte holds every graph's (at most FORECAST_MAX_ENTRIES)
+#if defined(PBL_PLATFORM_EMERY)
+    uint8_t        ends;              // emery: CHART_CURVE_BEFORE / CHART_CURVE_AFTER
+                                      // (chart_corner.h), the samples past the layer's ends
+                                      // that give its end vertices their corners: a line
+                                      // drawn in two parts (a days graph's temperature).
+#endif
     int16_t        lo, hi;
-    uint16_t       inset_top;         // top margin px: value==hi lands at plot_top + inset_top
-    uint16_t       inset_bottom;      // bottom margin px: value==lo lands at plot_bottom -
+    uint8_t        inset_top;         // top margin px: value==hi lands at plot_top + inset_top
+    uint8_t        inset_bottom;      // bottom margin px: value==lo lands at plot_bottom -
                                       // inset_bottom. Set larger than inset_top to lift the
                                       // baseline clear of a bottom band (e.g. the health
                                       // sleep stripe). Equal top/bottom = a symmetric inset.
@@ -213,11 +229,8 @@ typedef struct {
                                       // (forecast-series.js metricBytes); the temperature
                                       // curve and the HR line leave it DATA (0) — their
                                       // floor is real data.
-#if defined(PBL_PLATFORM_EMERY)
-    uint8_t        ends;              // emery: CHART_CURVE_BEFORE / CHART_CURVE_AFTER
-                                      // (chart_corner.h), the samples past the layer's ends
-                                      // that give its end vertices their corners: a line
-                                      // drawn in two parts (a days graph's temperature).
+#if defined(PBL_COLOR)
+    ChartLineSteps steps;             // the colors under `color`, by row; {0}: one color
 #endif
 } ChartLineLayer;
 

@@ -34,8 +34,10 @@ var FLAG_SECONDARY_FILL = 0x01;
 // Bit 1: Bold values, so the forecast graph's high and low print bold (forecast-axis.js
 // numbersBold). Never for aplite, whose watch reads bit 0 alone.
 var FLAG_BOLD_NUMBERS = 0x02;
-// The flag byte's place in the fourteen bytes (buildLineStyleBytes).
+// The flag byte's place in the line styling (buildLineStyleBytes), and the temperature's three
+// colours', its last ones.
 var FLAGS_AT = 3;
+var TEMP_COLORS_AT = 14;
 // persist.h LINE_STYLE_FROM_TOP: bit 5 of a non-stripe line's style byte.
 var LINE_BIT = 0x20;
 // persist.h LINE_STYLE_FLOATING: bit 6 of a non-stripe line's style byte.
@@ -110,7 +112,7 @@ function buildPaletteTuples(settings, watchInfo) {
 }
 
 /**
- * Pack the line styling for the Clay wire — FOURTEEN bytes:
+ * Pack the line styling for the Clay wire — SEVENTEEN bytes:
  *
  *   [0] main-metric line colour    (GColor8 argb)
  *   [1] area fill colour           (GColor8 argb)
@@ -126,6 +128,10 @@ function buildPaletteTuples(settings, watchInfo) {
  *   [11] third-metric line style   ┘ see line-style.js LINE_STYLE_KINDS; persist.h).
  *   [12] fourth-metric line colour (GColor8 argb)  ┐ the third tail block:
  *   [13] fourth-metric line style  (kind | field)  ┘ FIFTH_LINE_COLOR / _STYLE.
+ *   [14] temperature line below freezing (GColor8 argb)  ┐ the fourth: byte-for-byte the
+ *   [15] temperature line                (GColor8 argb)  │ watch's TEMP_COLORS persist blob.
+ *   [16] temperature line from 30 °C up  (GColor8 argb)  ┘ One colour, thrice, with Color by
+ *                                                          temperature off.
  *
  * Each style byte [9], [10], [11], [13] also carries its line's Draw from: Top in
  * bit 5 (LINE_BIT) and in bit 6 whether the drawn line floats, anchoring no edge of the
@@ -148,14 +154,14 @@ function buildPaletteTuples(settings, watchInfo) {
  * watch treats everything past byte [3] as OPTIONAL tail blocks (its length checks are
  * minimums, one per block), so a shorter tuple still applies in full — which is the
  * rule for growing this: append a block plus its own length check,
- * never widen the minimum. ADR-0003 §7. Bytes [8..13] ship to every watch — aplite has
+ * never widen the minimum. ADR-0003 §7. Bytes [8..16] ship to every watch — aplite has
  * no parse arm for them and simply ignores the tail, exactly as pre-feature watches
  * ignore bytes they postdate.
  *
  * @param {Object} settings Clay settings blob.
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result, or null (an unknown
  *   watch reads capable, as computeEnv does).
- * @returns {number[]} The fourteen bytes above.
+ * @returns {number[]} The seventeen bytes above.
  */
 function buildLineStyleBytes(settings, watchInfo) {
     var env = platforms.computeEnv(watchInfo);
@@ -186,23 +192,28 @@ function buildLineStyleBytes(settings, watchInfo) {
         styleWithFrom('thirdLine'),
         styleWithFrom('fourthLine'),
         rainTier.rgbToGColor8(s.fifth),
-        styleWithFrom('fifthLine')
+        styleWithFrom('fifthLine'),
+        rainTier.rgbToGColor8(s.temp.cold),
+        rainTier.rgbToGColor8(s.temp.line),
+        rainTier.rgbToGColor8(s.temp.hot)
     ];
 }
 
 /**
- * The line styling a graph style's record carries (graph-style-wire.js packRecord): the
- * fourteen bytes without Bold values' bit (FLAG_BOLD_NUMBERS). Bold values is one setting for
- * every graph, not a style's own: the flat CLAY_LINE_STYLE_UINT8 alone carries it, so a flip of
- * the switch leaves every record as it was, on the watch's flash too.
+ * The line styling a graph style's record carries (graph-style-wire.js packRecord), in its two
+ * places. The lines' bytes go without Bold values' bit (FLAG_BOLD_NUMBERS): Bold values is one
+ * setting for every graph, not a style's own, and the flat CLAY_LINE_STYLE_UINT8 alone carries
+ * it, so a flip of the switch leaves every record as it was, on the watch's flash too. The fill's
+ * flag is the style's own and stays.
  * @param {Object} settings A graph style's settings (graph-styles.js settingsFor).
  * @param {Object|null} watchInfo Pebble.getActiveWatchInfo() result, or null.
- * @returns {number[]} The fourteen bytes, bit 1 of the flag byte clear.
+ * @returns {{lines: number[], temp: number[]}} The bytes up to the temperature's colours, bit 1
+ *   of the flag byte clear, and those three (TEMP_COLORS_AT).
  */
 function recordLineStyleBytes(settings, watchInfo) {
     var bytes = buildLineStyleBytes(settings, watchInfo);
     bytes[FLAGS_AT] = bytes[FLAGS_AT] & ~FLAG_BOLD_NUMBERS;
-    return bytes;
+    return { lines: bytes.slice(0, TEMP_COLORS_AT), temp: bytes.slice(TEMP_COLORS_AT) };
 }
 
 /**
@@ -264,6 +275,7 @@ module.exports = {
     FLAG_SECONDARY_FILL: FLAG_SECONDARY_FILL,
     FLAG_BOLD_NUMBERS: FLAG_BOLD_NUMBERS,
     FLAGS_AT: FLAGS_AT,
+    TEMP_COLORS_AT: TEMP_COLORS_AT,
     LINE_BIT: LINE_BIT,
     FLOAT_BIT: FLOAT_BIT,
     PALETTE_BIT: PALETTE_BIT,

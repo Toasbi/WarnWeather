@@ -49,7 +49,7 @@ test('coffee icon is hidden from screen readers behind a text label', () => {
 // --- renderSupportModalHtml ---
 
 test('support modal is titled "Support me"', () => {
-  assert.match(support.renderSupportModalHtml(), /<h2>Support me<\/h2>/);
+  assert.match(support.renderSupportModalHtml(), /<h2 id="bmcTitle">Support me<\/h2>/);
 });
 
 test('support modal opens Buy Me a Coffee in the same window', () => {
@@ -84,5 +84,5 @@ test('support modal closes with the personal sign-off', () => {
 
 test('support modal offers a close control: the popup header News has too', () => {
   assert.ok(support.renderSupportModalHtml().startsWith(
-    require('../../../src/pkjs/config-ui/lib/ui.js').popupHeader('Support me', { 'data-bmc-close': '1' })));
+    require('../../../src/pkjs/config-ui/lib/ui.js').popupHeader('Support me', 'bmcTitle', { 'data-bmc-close': '1' })));
 });

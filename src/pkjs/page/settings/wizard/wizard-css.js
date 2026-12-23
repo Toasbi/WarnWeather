@@ -1,7 +1,7 @@
 // src/pkjs/page/settings/wizard/wizard-css.js — ES5, WebView. The setup wizard's styles and line icons
 // (wizard.js injects CSS once, as <style id="wiz-style">). The app's CSS custom properties, so
-// the wizard follows body.light; the brand red #FA4A35 and its gradient are hardcoded to match
-// .hdr h1 / .saveBtn / .tab.on. Reads nothing.
+// the wizard follows body.light; the brand red #FA4A35 is hardcoded to match .hdr h1. Reads
+// nothing.
 //
 // Dual-context: a CommonJS module in the tests, a plain concatenated <script> in the settings-page
 // webview (scripts/build-config-page.js' APP_FILES, ahead of wizard.js), which has no require().
@@ -18,7 +18,6 @@
         + 'stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 
     // Overlay styles.
-    var ACCENT_FILL = 'linear-gradient(135deg,#FA4A35,#D93A24)';
     var FONT = 'Inter,-apple-system,system-ui,sans-serif';
     var WIZ_CSS =
         '#wizard{position:fixed;top:0;left:0;right:0;bottom:0;z-index:1000;display:flex;flex-direction:column;'
@@ -71,7 +70,7 @@
         + 'font:600 13.5px/1.25 ' + FONT + ';text-align:center;cursor:pointer;'
         + 'transition:background .15s,color .15s,box-shadow .15s}'
         + '#wizard .wiz-opt+.wiz-opt{margin-left:4px}'
-        + '#wizard .wiz-opt.on{background:' + ACCENT_FILL + ';color:#FFFFFF;box-shadow:0 3px 10px rgba(250,74,53,.35)}'
+        + '#wizard .wiz-opt.on{background:var(--accent-fill);color:#FFFFFF;box-shadow:0 3px 10px rgba(250,74,53,.35)}'
         + '#wizard .wiz-desc{min-height:3.1em;margin:12px 0 0;text-align:center;font-size:14.5px;line-height:1.5;'
         + 'color:var(--fg)}'
         // the forecast step: the settings page's own graph preview, drawn live from sample weather, as a
@@ -82,7 +81,7 @@
         + '#wizard .wiz-graph{width:100%;max-width:380px;border-radius:18px;overflow:hidden;'
         + 'box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.08)}'
         + 'body.light #wizard .wiz-graph{box-shadow:0 12px 28px rgba(0,0,0,.24),0 0 0 1px rgba(0,0,0,.08)}'
-        + '#wizard .wiz-graph svg,#wizard .wiz-look svg{animation:wiz-fade .22s ease both}'
+        + '#wizard .wiz-graph>svg,#wizard .wiz-look>svg{animation:wiz-fade .22s ease both}'
         + '#wizard .wiz-sub{margin:26px 0 0;text-align:center}'
         + '#wizard .wiz-sub+.wiz-opts{margin-top:10px}'
         + '#wizard button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}'
@@ -124,8 +123,8 @@
         + '#wizard .wiz-watch.sm .wiz-scr{width:100%}'
         + '#wizard .wiz-scr-it.off .wiz-watch{opacity:.38}'
         + '#wizard .wiz-scr-plus{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);display:flex;'
-        + 'align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;background:'
-        + ACCENT_FILL + ';color:#FFFFFF;font:800 24px/1 ' + FONT + ';box-shadow:0 4px 12px rgba(250,74,53,.45)}'
+        + 'align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;'
+        + 'background:var(--accent-fill);color:#FFFFFF;font:800 24px/1 ' + FONT + ';box-shadow:0 4px 12px rgba(250,74,53,.45)}'
         + '#wizard .wiz-scr-x{position:absolute;top:-10px;right:-10px;display:flex;align-items:center;'
         + 'justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--ctl-line);border-radius:50%;'
         + 'background:var(--ctl);color:var(--fg);cursor:pointer}'
@@ -134,7 +133,7 @@
         // the last step
         + '#wizard .wiz-step.last .wiz-title,#wizard .wiz-step.last .wiz-lead{text-align:center}'
         + '#wizard .wiz-badge{display:flex;align-items:center;justify-content:center;width:68px;height:68px;'
-        + 'margin:20px auto 14px;border-radius:50%;background:' + ACCENT_FILL + ';'
+        + 'margin:20px auto 14px;border-radius:50%;background:var(--accent-fill);'
         + 'box-shadow:0 10px 26px rgba(250,74,53,.4);animation:wiz-pop .5s cubic-bezier(.2,.9,.3,1.25) both}'
         + '#wizard .wiz-badge svg{width:34px;height:34px}'
         + '#wizard .wiz-sum{margin-top:20px;padding:0;list-style:none}'
@@ -161,7 +160,7 @@
         + '#wizard .wiz-foot{flex:none;display:flex;flex-direction:column;padding:12px 20px 14px;'
         + 'padding-bottom:calc(14px + env(safe-area-inset-bottom));border-top:1px solid var(--card-line);'
         + 'background:var(--bg)}'
-        + '#wizard .wiz-cta{width:100%;min-height:50px;border:none;border-radius:14px;background:' + ACCENT_FILL + ';'
+        + '#wizard .wiz-cta{width:100%;min-height:50px;border:none;border-radius:14px;background:var(--accent-fill);'
         + 'color:#FFFFFF;font:700 16px ' + FONT + ';cursor:pointer;box-shadow:0 6px 18px rgba(250,74,53,.35)}'
         + '#wizard .wiz-cta:active{transform:translateY(1px)}'
         + '#wizard .wiz-link{min-height:40px;margin-top:6px;border:none;border-radius:10px;background:none;'
@@ -178,7 +177,7 @@
         + '#wizard .wiz-flick .wiz-stage.big .wiz-scr{width:162px}#wizard.w200 .wiz-stage.big .wiz-scr{width:224px}'
         + '#wizard .wiz-graph{max-width:290px}#wizard .wiz-title{font-size:22px}}'
         + '@media (prefers-reduced-motion:reduce){#wizard .wiz-step,#wizard .wiz-badge,#wizard .wiz-flick-watch.tilt,'
-        + '#wizard .wiz-graph svg,#wizard .wiz-look svg{animation:none}#wizard [data-wiz-watch] .wiz-scr,#wizard .wiz-seg{transition:none}}';
+        + '#wizard .wiz-graph>svg,#wizard .wiz-look>svg{animation:none}#wizard [data-wiz-watch] .wiz-scr,#wizard .wiz-seg{transition:none}}';
 
     var api = { CSS: WIZ_CSS, ICON_BACK: ICON_BACK, ICON_DONE: ICON_DONE, ICON_FLICK: ICON_FLICK, ICON_X: ICON_X };
 

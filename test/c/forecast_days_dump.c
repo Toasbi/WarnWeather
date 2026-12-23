@@ -13,9 +13,10 @@
 //   M <i> <hour> <new_day> = <mark>                          forecast_days_mark
 //   W <d> <pitch> <w> = <0|1>                                forecast_days_whole
 //   T <now - start> <n> = <past>                             forecast_days_past
-// and a last line `END <c> <s> <m> <w> <t>`, the cases' counts, so a shrunken loop fails.
+//   P <argb> = <argb>                                        forecast_days_past_argb
+// and a last line `END <c> <s> <m> <w> <t> <p>`, the cases' counts, so a shrunken loop fails.
 
-static int s_c, s_s, s_m, s_w, s_t;
+static int s_c, s_s, s_m, s_w, s_t, s_p;
 
 int main(void) {
     printf("CONST %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d\n", FORECAST_DAYS_STEP_H,
@@ -68,6 +69,11 @@ int main(void) {
             ++s_t;
         }
     }
-    printf("END %d %d %d %d %d\n", s_c, s_s, s_m, s_w, s_t);
+    // Every opaque color.
+    for (int argb = 0xC0; argb <= 0xFF; ++argb) {
+        printf("P %d = %d\n", argb, forecast_days_past_argb((uint8_t) argb));
+        ++s_p;
+    }
+    printf("END %d %d %d %d %d %d\n", s_c, s_s, s_m, s_w, s_t, s_p);
     return 0;
 }

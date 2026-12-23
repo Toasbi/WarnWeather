@@ -161,8 +161,10 @@ function boolDefaultOn(value) {
  * and has no 'default' sentinel, so an untouched one cannot be told from a picked one.
  *
  * @param {Object} settings Clay settings blob (the gc* keys, plus rainBarColor for gust).
- * @param {string} scope A metric id (line-style's GRAPH_METRICS), or 'night' for the band.
- * @param {string} role 'Line'|'Fill'|'Night' for a metric; 'Hatch'|'Boundary' for 'night'.
+ * @param {string} scope A metric id (line-style's GRAPH_METRICS), 'night' for the band or 'temp'
+ *   for the temperature's line.
+ * @param {string} role 'Line'|'Fill'|'Night' for a metric; 'Hatch'|'Boundary' for 'night';
+ *   'Line'|'Cold'|'Hot' for 'temp'.
  * @param {string} suffix Polarity to read, 'Dark' or 'Light' (renderContextFor's `suffix`).
  * @returns {string} '#RRGGBB' for a colour moved off the built-in, else 'default'.
  */
@@ -908,6 +910,10 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         btIcons: safe.btIcons,
         secondaryLine: safe.secondaryLine,
         secondaryLineFill: Boolean(safe.secondaryLineFill),
+        // Color by temperature, the first graph's as chosen (line-style.js colorByTemp: on unless
+        // switched off), on the color watches, the ones with the switch; the colors are below.
+        // Lockstep with handler.ts -- deploy it first.
+        colorByTemp: env.color ? lineStyle.colorByTemp(safe) : undefined,
         windScale: safe.windScale,
         // The wind, gust and UV lines' Show, 'all' or 'alert' (line-alert.js showOf:
         // absent or junk reads 'all'), as chosen: whether that metric is on a line at
@@ -1026,6 +1032,14 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         ? graphColorReport(safe, 'night', 'Hatch', cx.suffix) : undefined;
     snapshot.nightDayLineColor = cx.isColor
         ? graphColorReport(safe, 'night', 'Boundary', cx.suffix) : undefined;
+    // The temperature line's: its own, and the two it takes while Color by temperature is on.
+    var tempSteps = cx.isColor && lineStyle.colorByTemp(safe);
+    snapshot.tempLineColor = cx.isColor
+        ? graphColorReport(safe, 'temp', 'Line', cx.suffix) : undefined;
+    snapshot.tempColdColor = tempSteps
+        ? graphColorReport(safe, 'temp', 'Cold', cx.suffix) : undefined;
+    snapshot.tempHotColor = tempSteps
+        ? graphColorReport(safe, 'temp', 'Hot', cx.suffix) : undefined;
     return fitHeader(snapshot);
 }
 

@@ -552,6 +552,16 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/forecast_numb
    src/c/appendix/persist.c src/c/appendix/persist_store.c \
    -o build/host/forecast_numbers_bold_persist_test_emery
 build/host/forecast_numbers_bold_persist_test_emery
+# The temperature line's three colors through a relaunch (PBL_COLOR): slot 74, the defaults of an
+# absent or short one in each theme, change gating. Built as basalt is and as emery is.
+cc $CFLAGS -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE test/c/temp_colors_persist_test.c \
+   src/c/appendix/persist.c src/c/appendix/persist_store.c src/c/appendix/theme.c \
+   -o build/host/temp_colors_persist_test
+build/host/temp_colors_persist_test
+cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE \
+   test/c/temp_colors_persist_test.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
+   src/c/appendix/theme.c -o build/host/temp_colors_persist_test_emery
+build/host/temp_colors_persist_test_emery
 # Daily summary's days through a relaunch (emery, docs/adr/0015): slot 73, read back at the first
 # ask, change gating, and absent while there are none.
 cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/daily_summary_persist_test.c \

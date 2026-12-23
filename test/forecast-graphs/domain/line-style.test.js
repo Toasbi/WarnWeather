@@ -1,6 +1,6 @@
 // test/forecast-graphs/domain/line-style.test.js — the graph colours' and line styles' reading (src/pkjs/
 // line-style.js): the built-ins, the picks, the night area, the cascade, the stripe rules
-// and the style-byte encoding. The fourteen wire bytes it resolves into are pinned in
+// and the style-byte encoding. The seventeen wire bytes it resolves into are pinned in
 // graph-wire.test.js (src/pkjs/forecast-graphs/domain/graph-wire.js packs them).
 const test = require('node:test');
 const assert = require('node:assert');
@@ -10,6 +10,7 @@ const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const COLORS = require('../../../src/pkjs/theme/domain/pebble-colors.js');
 const { resolveInk } = require('../../../src/pkjs/theme/domain/resolve-ink.js');
 const rainTier = require('../../../src/pkjs/forecast-graphs/domain/rain-tier.js');
+const { readC, cDefine, cEnum } = require('../../helpers/c-source.js');
 
 const emery = { platform: 'emery' };
 // The graph colours one watch resolves to: resolveGraphColors over that watch's
@@ -232,10 +233,10 @@ test('gust/Line/Dark counts as untouched on either built-in, so white bars never
     false, 'the exemption is gust/Line/Dark alone');
 });
 
-test('graphColorKeys lists 44 unique, well-formed keys and covers every role each scope owns', () => {
+test('graphColorKeys lists 50 unique, well-formed keys and covers every role each scope owns', () => {
   const keys = lineStyle.graphColorKeys();
-  assert.equal(keys.length, 44);
-  assert.equal(new Set(keys).size, 44, 'no duplicates');
+  assert.equal(keys.length, 50);
+  assert.equal(new Set(keys).size, 50, 'no duplicates');
   keys.forEach((key) => assert.match(key, /^gc[A-Z][A-Za-z]+(Dark|Light)$/, key));
   // feels never fills, so it has no Fill or night-tint row; the night band has only its
   // own two. Both are the graphColorRoles exception the schema builds its rows from.
@@ -243,10 +244,13 @@ test('graphColorKeys lists 44 unique, well-formed keys and covers every role eac
   assert.deepEqual(lineStyle.graphColorRoles('dew'), ['Line']);
   assert.deepEqual(lineStyle.graphColorRoles('wind'), ['Line', 'Fill', 'Night']);
   assert.deepEqual(lineStyle.graphColorRoles('night'), ['Hatch', 'Boundary']);
+  assert.deepEqual(lineStyle.graphColorRoles('temp'), ['Line', 'Cold', 'Hot']);
   assert.equal(keys.indexOf('gcFeelsFillDark'), -1);
   assert.equal(keys.indexOf('gcFeelsNightDark'), -1);
-  assert.deepEqual(keys.slice(-4),
-    ['gcNightHatchDark', 'gcNightHatchLight', 'gcNightBoundaryDark', 'gcNightBoundaryLight']);
+  // The temperature's joined last, so the keys before them keep their order.
+  assert.deepEqual(keys.slice(-10),
+    ['gcNightHatchDark', 'gcNightHatchLight', 'gcNightBoundaryDark', 'gcNightBoundaryLight', 'gcTempLineDark',
+      'gcTempLineLight', 'gcTempColdDark', 'gcTempColdLight', 'gcTempHotDark', 'gcTempHotLight']);
 });
 
 // feels gets no Fill/Night KEY but resolveGraphColors still resolves a fill byte and a
@@ -270,35 +274,20 @@ test('graphColorDefault is total over the roles feels has no key for', () => {
 // date-format-contract.test.js idiom) and drive the JS packer through the
 // SAME arithmetic, so a unilateral renumber or field move on either end fails
 // here mechanically instead of leaning on comment-mirrored literals.
-const fs = require('node:fs');
-const path = require('node:path');
-const chartHeader = fs.readFileSync(
-  path.join(__dirname, '..', '..', '..', 'src', 'c', 'appendix', 'chart.h'), 'utf8');
-const persistHeader = fs.readFileSync(
-  path.join(__dirname, '..', '..', '..', 'src', 'c', 'appendix', 'persist.h'), 'utf8');
-
-function cEnum(header, name, file) {
-  const m = header.match(new RegExp(name + '\\s*=\\s*(\\d+)'));
-  assert.ok(m, name + ' missing from ' + file);
-  return Number(m[1]);
-}
-function cDefine(header, name, file) {   // hex-tolerant (LINE_STYLE_KIND_MASK is 0x03)
-  const m = header.match(new RegExp('#define\\s+' + name + '\\s+(0x[0-9a-fA-F]+|\\d+)'));
-  assert.ok(m, name + ' missing from ' + file);
-  return Number(m[1]);
-}
+const chartHeader = readC('src/c/appendix/chart.h');
+const persistHeader = readC('src/c/appendix/persist.h');
 
 test('the style-byte encoding matches the C headers, decoded with their own constants', () => {
   const KIND = {
-    solid: cEnum(chartHeader, 'CHART_LINE_SOLID', 'chart.h'),
-    dots: cEnum(chartHeader, 'CHART_LINE_DOTS', 'chart.h'),
-    x: cEnum(chartHeader, 'CHART_LINE_X', 'chart.h'),
-    stripe: cEnum(chartHeader, 'CHART_LINE_STRIPE', 'chart.h')
+    solid: cEnum(chartHeader, 'CHART_LINE_SOLID'),
+    dots: cEnum(chartHeader, 'CHART_LINE_DOTS'),
+    x: cEnum(chartHeader, 'CHART_LINE_X'),
+    stripe: cEnum(chartHeader, 'CHART_LINE_STRIPE')
   };
-  const KIND_MASK = cDefine(persistHeader, 'LINE_STYLE_KIND_MASK', 'persist.h');
-  const WIDTH_SHIFT = cDefine(persistHeader, 'LINE_STYLE_WIDTH_SHIFT', 'persist.h');
-  const WIDTH_MAX = cDefine(persistHeader, 'LINE_STYLE_WIDTH_MAX', 'persist.h');
-  const STYLE_BYTES = cDefine(persistHeader, 'LINE_STYLE_STYLE_BYTES', 'persist.h');
+  const KIND_MASK = cDefine(persistHeader, 'LINE_STYLE_KIND_MASK');
+  const WIDTH_SHIFT = cDefine(persistHeader, 'LINE_STYLE_WIDTH_SHIFT');
+  const WIDTH_MAX = cDefine(persistHeader, 'LINE_STYLE_WIDTH_MAX');
+  const STYLE_BYTES = cDefine(persistHeader, 'LINE_STYLE_STYLE_BYTES');
   // persist.h's decode inlines, replicated from the parsed constants.
   const decodeKind = (b) => b & KIND_MASK;
   const decodeStripeTop = (b) => ((b >> WIDTH_SHIFT) & 0x01) !== 0;
@@ -323,11 +312,14 @@ test('the style-byte encoding matches the C headers, decoded with their own cons
   assert.equal(byteFor('stripeTop'), 0x07);
   // The wire's style block is exactly the persist blob the watch stores.
   const bytes = graphWire.buildLineStyleBytes({ secondaryLine: 'wind', thirdLine: 'gust', fifthLine: 'cloud', theme: 'dark' }, { platform: 'emery' });
-  assert.equal(bytes.length - 9 - 2, STYLE_BYTES, 'bytes [9..11] are LINE_STYLE_STYLE_BYTES');
+  assert.equal(graphWire.TEMP_COLORS_AT - 9 - 2, STYLE_BYTES, 'bytes [9..11] are LINE_STYLE_STYLE_BYTES');
+  assert.deepEqual([graphWire.TEMP_COLORS_AT, bytes.length - graphWire.TEMP_COLORS_AT],
+    [cDefine(readC('src/c/appendix/app_message.c'), 'LINE_STYLE_TEMP_OFFSET'), cDefine(persistHeader, 'TEMP_COLOR_BYTES')],
+    'bytes [14..16] are the temperature line\'s colours, where the watch reads them');
   // The fourth metric's style byte ([13]) rides its own persist slot, same layout —
   // x marks by default, the kind persist.c's unset-slot default returns too.
   assert.equal(decodeKind(bytes[13]), KIND.x);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', '..', '..', 'src', 'c', 'appendix', 'persist.c'), 'utf8'),
+  assert.match(readC('src/c/appendix/persist.c'),
     /FIFTH_LINE_STYLE\)\) \{[^}]*return \(uint8_t\) CHART_LINE_X;/,
     "persist.c's unset fourth-line style mirrors LINE_STYLE_DEFAULTS.fifthLineStyle ('x')");
   assert.equal(byteFor('x'), KIND.x, "and 'x' packs to exactly that byte");
@@ -479,6 +471,33 @@ test('effectiveLineMetric: every forecast line may carry a temperature-axis metr
   assert.equal(lineStyle.effectiveLineMetric(s, 'fifthLine'), 'dew');
   assert.equal(lineStyle.effectiveLineMetric({ fourthLine: 'off' }, 'fourthLine'), null, 'off is off');
   assert.equal(lineStyle.effectiveLineMetric({}, 'fifthLine'), null, 'unset is off');
+});
+
+// Color by temperature: on unless it was switched off, so a graph stored before the switch
+// existed, and a value no page writes, draw the three colours.
+test('colorByTemp: on unless it is stored off', () => {
+  assert.equal(lineStyle.COLOR_BY_TEMP_KEY, 'colorByTemp');
+  assert.equal(lineStyle.colorByTemp({}), true, 'never stored');
+  assert.equal(lineStyle.colorByTemp({ colorByTemp: true }), true);
+  assert.equal(lineStyle.colorByTemp({ colorByTemp: false }), false);
+  [undefined, null, 0, '', 'false'].forEach((v) =>
+    assert.equal(lineStyle.colorByTemp({ colorByTemp: v }), true, JSON.stringify(v)));
+});
+
+test('the temperature\'s colours: each theme\'s own, white and black below freezing, one with the switch off', () => {
+  const temp = (S, over) => lineStyle.resolveGraphColors(S, Object.assign({ color: true, themePolarity: true }, over)).temp;
+  assert.deepEqual(temp({}), { cold: COLORS.GColorWhite, line: COLORS.GColorRed, hot: COLORS.GColorFashionMagenta });
+  assert.deepEqual(temp({ theme: 'light' }), { cold: COLORS.GColorBlack, line: COLORS.GColorRed, hot: COLORS.GColorFashionMagenta });
+  const picks = { gcTempColdDark: '#00AAFF', gcTempLineDark: '#00FF00', gcTempHotDark: '#FF5500' };
+  assert.deepEqual(temp(picks), { cold: 0x00AAFF, line: 0x00FF00, hot: 0xFF5500 });
+  assert.deepEqual(temp(Object.assign({ theme: 'light' }, picks)), temp({ theme: 'light' }), 'the dark theme\'s picks');
+  assert.deepEqual(temp(Object.assign({ colorByTemp: false }, picks)), { cold: 0x00FF00, line: 0x00FF00, hot: 0x00FF00 });
+});
+
+test('the temperature\'s steps: the watch\'s, the same two in both units', () => {
+  const header = readC('src/c/appendix/temp_axis_pad.h'), { c, f } = lineStyle.TEMP_STEPS;
+  assert.deepEqual(f, { cold: cDefine(header, 'TEMP_AXIS_FREEZING_F'), hot: cDefine(header, 'TEMP_AXIS_HOT_F') });
+  ['cold', 'hot'].forEach((at) => assert.equal(c[at] * 9 / 5 + 32, f[at], at));
 });
 
 // THE one walk for "which forecast line draws metric X": forecast-axis.js' feels-like /

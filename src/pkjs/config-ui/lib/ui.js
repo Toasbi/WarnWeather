@@ -21,6 +21,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   : (typeof global !== 'undefined') ? (global.PConf = global.PConf || {}) : {};
 (function () {
   var esc = ((typeof require !== 'undefined') ? require('./html.js') : PConf.html).esc;
+  // The windows a page module opened over the page (layer).
+  var focus = (typeof require !== 'undefined') ? require('./focus.js') : PConf.focus;
 
   // The line icons, 24-unit paths stroked in the text colour (.ui-ic).
   var ICONS = {
@@ -245,12 +247,12 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * A full-screen view's header (an engine dialog's, the screen editor's): the way out on the
-   * left, the kicker over the title with the pencil after it and what else rides it, Done on
-   * the right. While renamed the title is a name field with OK in Done's place, the title
-   * kept for assistive tech as the view's label. The title carries ssel-modal-ttl, so a
-   * dialog's aria-labelledby finds it like every sheet's.
+   * left, the kicker over the title with the pencil after it, Done on the right. While renamed the
+   * title is a name field with OK in Done's place, the title kept for assistive tech as the view's
+   * label. The title carries ssel-modal-ttl, so a dialog's aria-labelledby finds it like every
+   * sheet's.
    * @param {{titleId: string, title: string, titleHtml: string, kicker: string,
-   *   way: {glyph: string, label: string, at: Object}, pen: ?Object, afterTitle: string,
+   *   way: {glyph: string, label: string, at: Object}, pen: ?Object,
    *   done: ?Object, rename: ?Object}} o titleHtml the title as markup (its '?' glued on;
    *   the escaped title when absent); way the way out (× closes and discards, ‹ goes back
    *   keeping the changes); pen the pencil's attributes (null: no rename); done Done's
@@ -269,20 +271,21 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       + (o.kicker ? '<span class="dlg-kick">' + esc(o.kicker) + '</span>' : '')
       + '<span class="dlg-ttlline"><span class="ssel-modal-ttl dlg-ttl" id="' + esc(o.titleId) + '">'
       + (o.titleHtml !== undefined ? o.titleHtml : esc(o.title)) + '</span>'
-      + (o.pen ? penButton(o.title, o.pen) : '') + (o.afterTitle || '') + '</span></div>'
+      + (o.pen ? penButton(o.title, o.pen) : '') + '</span></div>'
       + (o.done ? '<button type="button" class="dlg-done"' + attrs(o.done) + '>Done</button>' : '') + '</div>';
   }
 
   /**
-   * A popup's header (the News and Support popups): its title, the × that closes it on the
+   * A popup's header (the News and Support popups): its title, which names the popup by its id, the × that closes it on the
    * right. The popup is a .ui-pop over the page holding a .ui-pop-card; it closes on a tap on
    * the × or on the dimmed page (each popup wires its own close attribute).
    * @param {string} title Plain text.
+   * @param {string} titleId The title's id (focus.js open).
    * @param {Object} closeAt The ×'s attributes (what a tap does).
    * @returns {string} Markup
    */
-  function popupHeader(title, closeAt) {
-    return '<div class="ui-pop-hdr"><h2>' + esc(title) + '</h2><button type="button" class="ui-pop-x"' + attrs(closeAt)
+  function popupHeader(title, titleId, closeAt) {
+    return '<div class="ui-pop-hdr"><h2 id="' + esc(titleId) + '">' + esc(title) + '</h2><button type="button" class="ui-pop-x"' + attrs(closeAt)
       + ' aria-label="Close">&#10005;</button></div>';
   }
 
@@ -358,15 +361,15 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * The part of the page that can be read and reached now: the open dialog (#modal), which
-   * showModal() leaves the only one (everything outside it is inert), else the body. Where the page
-   * puts what must be: a textarea to copy from (engine.js legacyCopy), the live region (announce).
+   * showModal() leaves the only one (everything outside it is inert), else a page module's window
+   * (focus.js open), else the body. Where the page puts what must be: a textarea to copy from (engine.js legacyCopy), the live region (announce).
    * @returns {?Object} The element, null without a document.
    */
   function layer() {
     var dlg;
     if (typeof document === 'undefined' || !document.getElementById) { return null; }
     dlg = document.getElementById('modal');
-    return dlg && dlg.open ? dlg : document.body || null;
+    return dlg && dlg.open ? dlg : focus.top() || document.body || null;
   }
 
   /** How long the live region waits once put in a layer before it speaks (announce), in ms. */

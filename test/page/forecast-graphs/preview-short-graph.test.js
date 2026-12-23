@@ -21,9 +21,11 @@ require('../../../src/pkjs/page/settings/blocks.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
+const FS = require('../../../src/pkjs/page/forecast-graphs/forecast-sample.js');
 const PA = require('../../../src/pkjs/page/forecast-graphs/preview-axis.js');
 const { readC, cDefine } = require('../../helpers/c-source.js');
 const { lineVertices } = require('../../helpers/line-path.js');
+const { tempStrokes } = require('../../helpers/temp-curve.js');
 
 const HEADER = readC('src/c/appendix/temp_axis_pad.h');
 const EMERY = platform.computeEnv({ platform: 'emery' });
@@ -82,9 +84,9 @@ const graphNumbers = (svg) => (svg.match(/stroke-width="2" stroke-linejoin="roun
  * @returns {{top: number, bottom: number, first: number}}
  */
 function curve(svg) {
-  const m = /<path d="([^"]+)" fill="none" stroke="[^"]+" stroke-width="3" stroke-linecap="round">/.exec(svg);
-  assert.ok(m, 'premise: the curve draws');
-  const ys = lineVertices(m[1]).map((p) => p[1]);
+  const drawn = tempStrokes(svg)[0];
+  assert.ok(drawn, 'premise: the curve draws');
+  const ys = lineVertices(drawn.d).map((p) => p[1]);
   return { top: Math.min.apply(null, ys), bottom: Math.max.apply(null, ys), first: ys[0] };
 }
 
@@ -185,4 +187,23 @@ test('On graph, a plot too short for a number\'s ink shows none', () => {
   assert.equal(graphNumbers(draw(Object.assign({}, graph, TWO_TOP), ROWS_2)), 0);
   // At 3 rows under two stripes both show.
   assert.ok(graphNumbers(draw(Object.assign({}, graph, TWO_TOP), ROWS_3, large)) >= 1);
+});
+
+// The temperature's colours (GitHub issue #167): a step's row is where the curve's own scale puts it,
+// in the plot or out of it, never held inside it as the curve's points are (yT).
+test('a curve that takes every row of its plot is one colour where it crosses neither step', () => {
+  const stripes = {};
+  [['secondaryLine', 'cloud'], ['thirdLine', 'uv'], ['fourthLine', 'precip_prob'], ['fifthLine', 'wind']].forEach(([key, metric]) => {
+    stripes[key] = metric;
+    stripes[key + 'Style'] = 'stripeBottom';
+  });
+  const day = FS.sample(25);
+  [[-30, '#FFFFFF', 'a frozen day'], [0, '#FF0000', 'a warm one'], [30, '#FF00AA', 'a hot one']].forEach(([by, color, what]) => {
+    const svg = FC.forecastPreview(Object.assign({}, S0, stripes), EMERY, {}, { bare: true, axisY: ROWS_2, bleed: false,
+      watch: WATCH, sample: Object.assign({}, day, { temps: day.temps.map((t) => t + by) }) });
+    const { top, bottom } = curve(svg);
+    // The plot over four stripes: rows 0 to 3, the curve's points held to them.
+    assert.deepEqual([top, bottom], [0, 3], what + ': premise: no margin left');
+    assert.deepEqual(tempStrokes(svg).map((s) => [s.color, s.band]), [[color, null]], what);
+  });
 });

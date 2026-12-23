@@ -45,16 +45,18 @@ function layout(views, over) {
   return Object.assign(S, over || {});
 }
 
-test('the governed keys: setup\'s look keys, the shading, the length, Visible values and every graph colour', () => {
+test('the governed keys: setup\'s look keys, the shading, the length, Visible values, every graph colour and Color '
+  + 'by temperature', () => {
   wizardForecast.KEYS.forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   ['dayNightShading', 'forecastHours', 'windLineShow', 'gustLineShow', 'uvLineShow'].forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   lineStyle.graphColorKeys().forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   // Setup's looks set every governed key but the length (its own picker), the grid lines (ADR
-  // 0013), the lines' Visible values (each graph its own, the owner's, 2026-11-10) and the
-  // colours: a look leaves them.
+  // 0013), the lines' Visible values (each graph its own, the owner's, 2026-11-10), the colours
+  // and Color by temperature: a look leaves them.
   const shows = ['windLineShow', 'gustLineShow', 'uvLineShow'];
   assert.deepEqual(GS.GOVERNED.filter((k) => !wizardForecast.KEYS.includes(k)),
-    ['forecastHours', 'gridLines', 'gridValues'].concat(shows, lineStyle.graphColorKeys()));
+    ['forecastHours', 'gridLines', 'gridValues'].concat(shows, lineStyle.graphColorKeys(), 'colorByTemp'));
+  assert.equal(GS.GOVERNED[GS.GOVERNED.length - 1], lineStyle.COLOR_BY_TEMP_KEY, 'the last: the keys before it keep their order');
   // Grid lines and their values: each graph its own (ADR 0013).
   ['forecastAxisNumbers', 'gridLines', 'gridValues'].forEach((k) => assert.ok(GS.GOVERNED.includes(k), k));
   assert.ok(wizardForecast.KEYS.includes('dayNightShading'), 'the looks set the night shading');
@@ -138,6 +140,15 @@ test('settingsFor: the style\'s governed values over the flat keys; the first st
   assert.equal(two.windScale, 'low', 'a shared key stays one setting');
   assert.equal(two.theme, 'dark', 'and so does everything off the graph');
   assert.equal(S.forecastHours, '24', 'S is not touched');
+});
+
+test('settingsFor: Color by temperature is each graph\'s own; a graph stored before the switch reads the first graph\'s', () => {
+  const steps = (S) => [0, 1, 2].map((k) => lineStyle.colorByTemp(GS.settingsFor(S, k)));
+  // Graph 2 holds no value of the key, graph 3 its own.
+  assert.deepEqual(steps({ graphStyles: stylesItem({ thirdLine: 'cloud' }, { colorByTemp: false }) }),
+    [true, true, false], 'settings stored before the switch: on');
+  assert.deepEqual(steps({ colorByTemp: false, graphStyles: stylesItem({ thirdLine: 'cloud' }, { colorByTemp: true }) }),
+    [false, false, true]);
 });
 
 test('wireCycle: a view keeps its style only on a watch with styles, where the style exists', () => {
@@ -341,6 +352,12 @@ test('a screen\'s graph display (ADR 0017): laid over its graph\'s, the graphs s
   assert.deepEqual(GS.recordsSent(solo({ viewGridValues0: 'right' }), EMERY), [], 'grid line values without the lines draw nothing');
   assert.deepEqual(GS.recordsSent(solo({ viewHighLow0: 'graph', viewShading0: true }), EMERY), [], 'alike: nothing rides');
   assert.deepEqual(GS.recordsSent(solo({}), EMERY), []);
+  // High and low Off over a baked scale: no option bit names it, so the record rides to say so.
+  const off = { forecastAxisNumbers: 'off', forecastAxisScale: true, secondaryLine: 'feels' };
+  assert.deepEqual(GS.recordsSent(solo(off), EMERY), [0]);
+  assert.deepEqual(GS.recordsSent(solo(Object.assign({}, off, { forecastAxisNumbers: 'graph' })), EMERY), []);
+  assert.deepEqual(GS.recordsSent(solo(Object.assign({}, off, { secondaryLine: 'wind' })), EMERY), []);
+  assert.deepEqual(GS.recordsSent(solo(off), BASALT), []);
   // Off emery the watch draws the flat keys' on every screen: no display on the views.
   const basalt = GS.drawnCycle(S, BASALT, VC.resolveViewCycle(S, BASALT));
   assert.ok(basalt.every((v) => !('graphDisplay' in v)));

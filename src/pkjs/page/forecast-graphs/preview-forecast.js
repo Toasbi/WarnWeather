@@ -140,9 +140,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     // BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H rows down).
     var DAYS_LABEL_CH = 18;
     var DAYS_LABEL_DY = 2;
-    // The past colour a days graph draws the temperature before now in (forecast_layer.c:
-    // GColorRoseVale on a colour theme, the foreground on a black-and-white one), a pixel thinner.
-    var DAYS_PAST_COLOR = '#AA5555';
     var PX0_NO_AXIS = 0;
     var LEGEND_X0_NO_AXIS = 8;
     // The frame's edges (preview-svg.js svgFrame's viewBox is 200 units wide).
@@ -279,6 +276,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     };
 
     /**
+     * A sample with the series of its temperature axis (temperature, feels like, dew point) changed.
+     * @param {Object} sample A sample in NOON's shape.
+     * @param {function(number): number} fn A temperature's new value, rounded here.
+     * @returns {Object} A copy, those three series its own.
+     */
+    function mapTemps(sample, fn) {
+        var out = Object.assign({}, sample);
+        ['temps', 'feels', 'dew'].forEach(function (series) {
+            out[series] = sample[series].map(function (t) { return Math.round(fn(t)); });
+        });
+        return out;
+    }
+
+    /**
      * NOON in the watch's temperature unit: on a Fahrenheit watch its temperature-axis series
      * (temperature, feels like, dew point) in whole °F, as forecast-sample.js sample() converts
      * the setup's sample; the other series and the hours as they are.
@@ -286,13 +297,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      * @returns {Object} NOON, or a °F copy of it.
      */
     function noonIn(units) {
-        if (units !== 'f') { return NOON; }
-        var out = {}, k;
-        for (k in NOON) { if (Object.prototype.hasOwnProperty.call(NOON, k)) { out[k] = NOON[k]; } }
-        ['temps', 'feels', 'dew'].forEach(function (series) {
-            out[series] = NOON[series].map(function (c) { return Math.round(c * 9 / 5 + 32); });
-        });
-        return out;
+        return units === 'f' ? mapTemps(NOON, function (c) { return c * 9 / 5 + 32; }) : NOON;
+    }
+
+    /**
+     * A sample whose temperature runs from frost to heat, -10 to 40 °C or 14 to 104 °F, in its own
+     * shape, so the curve takes each of its colours (temperaturePreview). Feels-like and dew point
+     * stretch with it: the three share a scale.
+     * @param {Object} sample A sample in NOON's shape, in the watch's temperature unit.
+     * @param {string} [units] That unit, 'c' or 'f'.
+     * @returns {Object} The sample, those three series its own.
+     */
+    function frostToHeat(sample, units) {
+        var lo = units === 'f' ? 14 : -10, hi = units === 'f' ? 104 : 40;
+        var min = Math.min.apply(null, sample.temps), k = (hi - lo) / (Math.max.apply(null, sample.temps) - min);
+        return mapTemps(sample, function (t) { return lo + (t - min) * k; });
     }
 
     /**
@@ -311,6 +330,22 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     }
 
     /**
+     * The weather a forecast preview draws: a days graph's days; else the caller's sample (the setup
+     * wizard's spans), else on a watch with a Forecast length the hours its graph shows (spanSample),
+     * else the noon scenario in the watch's temperature unit.
+     * @param {Object} state Live settings.
+     * @param {?Object} env Config-UI environment facts.
+     * @param {{sample: Object, now: Date}} [opts] forecastPreview's.
+     * @returns {Object} A sample in NOON's shape.
+     */
+    function weatherOf(state, env, opts) {
+        var sample = opts && opts.sample, units = state && state.temperatureUnits;
+        var daysN = spanHours.storedDays(state, env);
+        if (!daysN) { return sample || spanSample(state, env) || noonIn(units); }
+        return sample && sample.stepHours ? sample : forecastSample.days(daysN, units, opts && opts.now);
+    }
+
+    /**
      * How a forecast graph draws, read off its settings once for the draw pass and every legend
      * (forecastPreview, graphLegend): its colours (line-style.js resolveGraphColors, the resolver the
      * watch's wire packs with), the effective colour flag, the ink, the palette, the rain bars'
@@ -319,7 +354,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
      * @param {?Object} env Config-UI environment facts.
      * @param {Object} [userData] Page userData; `palette` is the page-open snapshot.
      * @returns {{cx: Object, gc: Object, isColor: boolean, ink: Object, P: Object, barFg: string,
-     *     barEdge: ?string, stylesFrozen: boolean, lines: Array<Object>, tempColor: string}}
+     *     barEdge: ?string, stylesFrozen: boolean, lines: Array<Object>,
+     *     temp: {cold: string, line: string, hot: string}}} temp: the temperature's colours, one and
+     *     the same while it draws in one.
      */
     function graphKey(state, env, userData) {
         // The graph's colours, resolved by the SAME function whose answer the watch's Clay
@@ -394,29 +431,33 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
               style: styleFor('fifthLineStyle'), color: hexColor(gc.fifth) }
         ];
         return { cx: cx, gc: gc, isColor: isColor, ink: ink, P: P, barFg: barFg, barEdge: barEdge,
-            stylesFrozen: stylesFrozen, lines: LINES, tempColor: isColor ? P.temp : ink.fg };
+            stylesFrozen: stylesFrozen, lines: LINES,
+            temp: isColor ? { cold: hexColor(gc.temp.cold), line: hexColor(gc.temp.line), hot: hexColor(gc.temp.hot) }
+                : { cold: ink.fg, line: ink.fg, hot: ink.fg } };
     }
 
     /**
      * What a forecast graph draws, as a legend lists it, top to bottom: the temperature (a thick
-     * line), each metric line the graph draws in its style and colour (graphKey's lines, the
-     * draw pass's own: a filled main line `fill`, with its area's colour on a colour display
-     * `fillColor`, a stripe `top` or along the bottom), then the rain bars (`tiers`: the
-     * palette's tier colours, else one `color`, outlined on a black-and-white display; `top`:
-     * hung from the top). The graph's own legend (drawLegend) and Add a screen's
-     * (screen-legend.js) read it.
+     * line, `colors` each colour it can take, the coldest first), each metric line the
+     * graph draws in its style and colour (graphKey's lines, the draw pass's own: a filled main
+     * line `fill`, with its area's colour on a colour display `fillColor`, a stripe `top` or
+     * along the bottom), then the rain bars (`tiers`: the palette's tier colours, else one
+     * `color`, outlined on a black-and-white display; `top`: hung from the top). The graph's own
+     * legend (drawLegend) and Add a screen's (screen-legend.js) read it.
      * @param {Object} state Live settings.
      * @param {?Object} env Config-UI environment facts.
      * @param {Object} [userData] Page userData (the palette).
      * @param {Object} [key] graphKey(state, env, userData), when the caller has it.
-     * @returns {Array<{metric: string, kind: string, color: string, bold: boolean, fill: boolean,
-     *     fillColor: ?string, top: boolean, tiers: ?Array<string>, outline: boolean}>} kind:
-     *     'line' | 'dots' | 'x' | 'stripe' | 'bars'; metric: 'temp', a line's metric, or 'rain'.
+     * @returns {Array<{metric: string, kind: string, color: string, colors: (string[]|undefined),
+     *     bold: boolean, fill: boolean, fillColor: ?string, top: boolean, tiers: ?Array<string>,
+     *     outline: boolean}>} kind: 'line' | 'dots' | 'x' | 'stripe' | 'bars'; metric: 'temp', a line's
+     *     metric, or 'rain'; `colors` on the temperature alone.
      */
     function graphLegend(state, env, userData, key) {
         var k = key || graphKey(state, env, userData);
-        var out = [{ metric: 'temp', kind: 'line', color: k.tempColor, bold: true, fill: false, top: false,
-            tiers: null, outline: false }];
+        var temps = [k.temp.cold, k.temp.line, k.temp.hot].filter(function (c, i, all) { return all.indexOf(c) === i; });
+        var out = [{ metric: 'temp', kind: 'line', color: k.temp.line, colors: temps, bold: true, fill: false,
+            top: false, tiers: null, outline: false }];
         k.lines.forEach(function (l) {
             if (!l.on) { return; }
             var fills = l.key === 'secondaryLine' && Boolean(k.gc.fillOn);
@@ -480,16 +521,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // screen's right one (the 3-day graph runs on into the 4th day), a rain bar a step with
         // every bar and gap alike, a big tick at each midnight and a small one every 6 hours under
         // the zero row, each whole day's weekday under them, the nights hatched, and the steps
-        // before now drawing only the temperature, in the past colour. It has no axis strip: High
+        // before now drawing only the temperature, in its past colours. It has no axis strip: High
         // and low On axis draws On graph (forecast-span-hours.js axisDrawn).
         var daysN = spanHours.storedDays(state, env);
-        // The weather drawn: a days graph's days; else the caller's sample (the setup wizard's
-        // spans), else on a watch with a Forecast length the hours its graph shows (spanSample),
-        // else the noon scenario above in the watch's temperature unit. Its nights are [from, to]
-        // slot positions.
-        var sample = daysN ? ((opts && opts.sample && opts.sample.stepHours) ? opts.sample
-            : forecastSample.days(daysN, state && state.temperatureUnits, opts && opts.now))
-            : (opts && opts.sample) || spanSample(state, env) || noonIn(state && state.temperatureUnits);
+        // Its nights are [from, to] slot positions.
+        var sample = weatherOf(state, env, opts);
         var temps = sample.temps, precip = sample.precip, wind = sample.wind, rain = sample.rain,
             gust = sample.gust, uv = sample.uv, feels = sample.feels, dew = sample.dew,
             pressure = sample.pressure, cloud = sample.cloud;
@@ -701,7 +737,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
             ? function (i) { return tickX(i) + (daysSpan.tickW + daysSpan.pad + daysSpan.bar / 2) * pxU; }
             : function (i) { return PX0 + (i + 0.5) * pitch; };
         // A days graph's steps before now (days-graph.js past, from the sample's now): they draw
-        // the temperature alone, in the past colour; the fill, the bars and the metric lines start
+        // the temperature alone, in its past colours; the fill, the bars and the metric lines start
         // at the step that holds now. 0 on an hourly graph.
         var from = daysN ? daysGraph.past((sample.nowHour - startHour) * 3600, 0, n) : 0;
         // Configurable curve offset: the temp axis (temp + feels/dew via isTempAxisMetric
@@ -775,7 +811,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // the rain bars and the B&W arm's exactly-white→black readability flip — lives in
         // line-style.js and reaches the preview through `gc`.
         var mainFill = hexColor(gc.fill);
-        var tempColor = isColor ? P.temp : ink.fg;
         var tempW = isColor ? 2.2 : 3;               // B&W: thick temp vs thin main line
         var mainW = isColor ? 1.6 : 1;
         var boldW = isColor ? 2.8 : 3;               // the 'bold' (3 px) line style
@@ -853,16 +888,61 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         function linePath(pts, i0, i1) {
             return chartCurve.path(pts, i0, i1, cornerSize);
         }
+        /**
+         * The temperature curve, in its colours (graphKey temp). It changes colour where the watch's
+         * does (chart.c chart_line_piece): at the rows 30 °C and 0 °C (line-style.js TEMP_STEPS) take
+         * on its own scale, a grid line's there (gridScale). On such a row and over it it has the
+         * warmer colour, under it the colder: the whole curve in each colour it takes, each in the
+         * band of its rows, as one under the other would show along its edges.
+         * @returns {string} SVG markup.
+         */
         function drawTempCurve() {
             var pts = temps.map(function (t, i) { return [tickX(i), yT(t)]; });
-            // A days graph's steps before now: the curve up to the step that holds now, in the past
-            // colour and a pixel thinner, under the rest (forecast_layer.c). Both parts read the
-            // whole curve's vertices, so they meet on now's corner (chart_corner.h THE NEIGHBOURS).
-            var past = from ? '<path class="past" d="' + linePath(pts, 0, from) + '" fill="none" stroke="'
-                + (isColor ? DAYS_PAST_COLOR : ink.fg) + '" stroke-width="' + (tempW - pxU)
-                + '" stroke-linecap="round"></path>' : '';
-            return past + '<path d="' + linePath(pts, from)
-                + '" fill="none" stroke="' + tempColor + '" stroke-width="' + tempW + '" stroke-linecap="round"></path>';
+            /**
+             * The curve whole, in one colour. A days graph's steps before now, up to the step that holds
+             * now, are muted and a pixel thinner, under the rest (forecast_layer.c). Both parts read
+             * the whole curve's vertices, so they meet on now's corner (chart_corner.h THE NEIGHBOURS).
+             * @param {string} color Its colour from now on.
+             * @returns {string} SVG markup.
+             */
+            function curve(color) {
+                var past = from ? '<path class="past" d="' + linePath(pts, 0, from) + '" fill="none" stroke="'
+                    + (isColor ? daysGraph.pastColor(color) : color) + '" stroke-width="' + (tempW - pxU)
+                    + '" stroke-linecap="round"></path>' : '';
+                return past + '<path d="' + linePath(pts, from) + '" fill="none" stroke="' + color
+                    + '" stroke-width="' + tempW + '" stroke-linecap="round"></path>';
+            }
+            /**
+             * What a band of the frame shows of a drawing: an <svg> of its own, which clips to its
+             * box, its viewBox that box, so the drawing keeps the frame's coordinates. A clipPath
+             * would need an id, and the page looks an id up in its first picture that has it: with
+             * that one hidden, the others' curves would draw unclipped, or not at all.
+             * @param {number} y The band's top.
+             * @param {number} foot Its foot.
+             * @param {string} markup The drawing.
+             * @returns {string} SVG markup.
+             */
+            function band(y, foot, markup) {
+                var h = Math.round((foot - y) * 1000) / 1000;
+                return '<svg x="0" y="' + y + '" width="' + FRAME_W + '" height="' + h + '" viewBox="0 ' + y + ' '
+                    + FRAME_W + ' ' + h + '">' + markup + '</svg>';
+            }
+            var at = lineStyle.TEMP_STEPS[state.temperatureUnits === 'f' ? 'f' : 'c'];
+            var lo = Math.min.apply(null, temps), hi = Math.max.apply(null, temps), scale = gridScale();
+            var out = '', top = 0, ink = key.temp.hot;
+            // Each step, the warmer first, as the watch takes it (temp_axis_pad.h temp_axis_under_h): the
+            // whole curve is under it, or nothing is, by its row (a flat range has none), or the colour
+            // changes at that row's foot. A step into the colour drawn anyway cuts nothing.
+            [[at.hot, key.temp.line], [at.cold, key.temp.cold]].forEach(function (step) {
+                var under = step[1];
+                if (hi < step[0]) { ink = under; return; }
+                if (under === ink || !scale || tempGrid.row(scale, lo) <= tempGrid.row(scale, step[0])) { return; }
+                var foot = Math.round((tempGrid.row(scale, step[0]) + 1) * gu * 1000) / 1000;
+                out += band(top, foot, curve(ink));
+                top = foot;
+                ink = under;
+            });
+            return top ? out + band(top, frameH, curve(ink)) : curve(ink);
         }
         function drawAxis() {
             // The watch's hour axis (forecast_grid.c forecast_grid_fill_axis_span, mirrored):
@@ -1505,7 +1585,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         }
         /**
          * Legend strip below the chart. Lists only the shown series (Temp always; the metric
-         * lines that are on; Rain if bars on), each with a glyph in the line's own style.
+         * lines that are on; Rain if bars on), each with a glyph in the line's own style, Temp's
+         * in each of its colours.
          * Color watch: hued glyph + label, with a 5-band gradient for Rain. B&W: white style
          * glyphs (thick line / thin line / dots / x / outline box).
          *
@@ -1520,8 +1601,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 pressure: 'Pressure', feels: 'Feels', dew: 'Dew', rain: 'Rain' };
             // What the graph draws (legend), each glyph at this frame's line widths.
             var entries = graphLegend(state, env, userData, key).map(function (en) {
-                return { kind: en.kind === 'bars' ? 'rain' : en.kind, color: en.color, label: LABEL[en.metric] || '',
-                    w: en.metric === 'temp' ? tempW : en.bold ? boldW : mainW };
+                return { kind: en.kind === 'bars' ? 'rain' : en.kind, color: en.color, colors: en.colors || [en.color],
+                    label: LABEL[en.metric] || '', w: en.metric === 'temp' ? tempW : en.bold ? boldW : mainW };
             });
 
             // Pass 1 — layout. Same width model the draw pass uses: glyph gw, 3-unit
@@ -1549,7 +1630,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
                 en = entries[i];
                 var ex = en.x, gy = en.gy;
                 if (en.kind === 'line') {
-                    out += '<line x1="' + ex + '" y1="' + gy + '" x2="' + (ex + 12) + '" y2="' + gy + '" stroke="' + en.color + '" stroke-width="' + en.w + '" stroke-linecap="round"></line>';
+                    out += svg.lineGlyph(ex, ex + 12, gy, en.w, en.colors);
                 } else if (en.kind === 'dots') {
                     out += rect(ex + 1, gy - 1.6, 3.2, 3.2, en.color) + rect(ex + 8, gy - 1.6, 3.2, 3.2, en.color);
                 } else if (en.kind === 'x') {
@@ -1740,6 +1821,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     }
 
     PConf.blocks.register('forecastPreview', forecastPreview);
+    // The Temperature colors dialog's: the same graph on weather that shows every colour picked there.
+    PConf.blocks.register('temperaturePreview', function (state, env, userData, opts) {
+        var weather = frostToHeat(weatherOf(state, env, opts), state && state.temperatureUnits);
+        return forecastPreview(state, env, userData, Object.assign({}, opts, { sample: weather }));
+    });
 
     var api = {
         forecastPreview: forecastPreview,

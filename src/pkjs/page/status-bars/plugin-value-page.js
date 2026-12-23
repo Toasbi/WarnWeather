@@ -80,6 +80,7 @@
     var catalog = node ? require('../../status-bars/domain/status-line-catalog.js') : window.StatusLineCatalog;
     var batteryDays = node ? require('../../status-bars/domain/battery-days.js') : window.BatteryDays;
     var html = node ? require('../../config-ui/lib/html.js') : PConf.html;
+    var focus = node ? require('../../config-ui/lib/focus.js') : PConf.focus;
     var slotIcons = node ? require('./status-slot-icons.js') : window.StatusSlotIcons;
     // The status slots' Icon picks: the None this Icon row offers too (NO_ICON).
     var iconPicks = node ? require('../../status-bars/domain/slot-icons.js') : window.SlotIcons;
@@ -858,26 +859,15 @@
     var held = heldAnew(null, null, null, null);
 
     /**
-     * @param {?Object} el The element with the focus (document.activeElement).
-     * @returns {boolean} Whether the user types in it: a text field, a search box or a text card's
-     *   field, whose caret and keyboard a render would take away.
-     */
-    function typesIn(el) {
-        var type = el && el.tagName === 'INPUT' ? String(el.type || 'text').toLowerCase() : '';
-        return Boolean(el) && (el.isContentEditable === true || el.tagName === 'TEXTAREA'
-            || /^(text|search|number|email|url|tel|password)$/.test(type));
-    }
-
-    /**
      * Draw the page again for an answer that came later (loadPlugins, readItem), unless the user
-     * types in a field (typesIn): a render would take it, its caret and the phone's keyboard away.
+     * types in a field (focus.js typesIn): a render would take it and its caret away.
      * Then the page owes the render (owed): the next render pays it, else the field's leaving
      * (wireOwed).
      * @returns {void}
      */
     function drawAgain() {
         if (!redraw) { return; }
-        if (typeof document !== 'undefined' && typesIn(document.activeElement)) {
+        if (typeof document !== 'undefined' && focus.typesIn(document.activeElement)) {
             owed = true;
             return;
         }
@@ -897,7 +887,7 @@
         function pay() {
             if (timer !== null) { clearTimeout(timer); }
             timer = null;
-            if (owed && redraw && !typesIn(doc.activeElement)) {
+            if (owed && redraw && !focus.typesIn(doc.activeElement)) {
                 owed = false;
                 redraw();
             }

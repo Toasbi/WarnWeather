@@ -153,10 +153,10 @@ README.md.
     mask) belong in `sendClaySettings` (`outbox.sendClay`). The weather payload carries only
     forecast, status, sun, radar and sleep data. Before spending weather-message bytes, check
     whether the value is settings-derived; if it is, it belongs on the Clay message.
-  - The rain-bar/radar palette and the forecast line styling (`CLAY_LINE_STYLE_UINT8`, 14 B:
+  - The rain-bar/radar palette and the forecast line styling (`CLAY_LINE_STYLE_UINT8`, 17 B:
     line colours, the flag byte (fill, and Bold values for the graph's high and low), the four
-    night colours, the third- and fourth-metric line colours and the four per-line
-    marker-style bytes) are on the Clay message:
+    night colours, the third- and fourth-metric line colours, the four per-line marker-style
+    bytes and the temperature line's three colours) are on the Clay message:
     `forecast-graphs/domain/graph-wire.js` packs both from the readings of `rain-tier.js`, `line-style.js`
     and `draw-from.js`, and `clay-payload.js` sends them with the other settings.
   - Colours pack as single `GColor8` argb bytes, not int32 hex. An array tuple costs 7 B + N

@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 // Lockstep between the watch's days graph columns and the settings page's mirror. Reads the lines
 // test/c/forecast_days_dump.c prints (src/c/appendix/forecast_days.h's results: the days an hours
-// byte names, every pitch, bar and gap over the plot widths, the axis marks, the whole days and the
-// steps before now) and recomputes each with src/pkjs/forecast-graphs/domain/days-graph.js: the
+// byte names, every pitch, bar and gap over the plot widths, the axis marks, the whole days, the
+// steps before now and their colors) and recomputes each with src/pkjs/forecast-graphs/domain/days-graph.js: the
 // constants, every line's text and the cases' counts must agree, so a shrunken loop cannot pass
 // either.
 // Run by scripts/test-c.sh; any disagreement fails the build.
 'use strict';
 const fs = require('fs');
 const days = require('../src/pkjs/forecast-graphs/domain/days-graph.js');
+const { rgbToGColor8 } = require('../src/pkjs/forecast-graphs/domain/rain-tier.js');
 
 const lines = fs.readFileSync(process.argv[2] || 0, 'utf8').trim().split('\n');
 let bad = 0;
@@ -52,10 +53,14 @@ function lineOf(kind, a) {
     const start = 1765062000;
     return out + ' ' + days.past(start + a[0], start, a[1]);
   }
+  if (kind === 'P') {   // the byte's color as the page writes one, muted, and its byte again
+    const hex = [4, 2, 0].map((at) => '05AF'[(a[0] >> at) & 3].repeat(2)).join('');
+    return out + ' ' + rgbToGColor8(parseInt(days.pastColor('#' + hex).slice(1), 16));
+  }
   return null;
 }
 
-const counts = { C: 0, S: 0, M: 0, W: 0, T: 0 };
+const counts = { C: 0, S: 0, M: 0, W: 0, T: 0, P: 0 };
 let end = null;
 lines.forEach((line, k) => {
   const words = line.split(' ');
@@ -72,14 +77,15 @@ lines.forEach((line, k) => {
   counts[kind]++;
   if (want !== line) { fail('MISMATCH\n  watch  ' + line + '\n  mirror ' + want); }
 });
-const read = [counts.C, counts.S, counts.M, counts.W, counts.T];
+const read = [counts.C, counts.S, counts.M, counts.W, counts.T, counts.P];
 if (!end || end.join(' ') !== read.join(' ')) {
   fail('the dump ends ' + JSON.stringify(end) + ', read ' + JSON.stringify(read));
 }
 if (counts.S < 10000 || counts.T < 1000) { fail('only ' + counts.S + ' spans and ' + counts.T + ' times'); }
+if (counts.P !== 64) { fail(counts.P + ' colors, not 64'); }
 if (bad) {
   console.log(bad + ' days graph case(s) disagree');
   process.exit(1);
 }
 console.log('days graph lockstep OK (' + counts.C + ' hours, ' + counts.S + ' spans, ' + counts.M + ' marks, '
-  + counts.W + ' whole days, ' + counts.T + ' times)');
+  + counts.W + ' whole days, ' + counts.T + ' times, ' + counts.P + ' colors)');

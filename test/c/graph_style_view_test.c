@@ -8,8 +8,8 @@
 //      screen out again before the forecast layer refreshes, so a load that kept the record of
 //      the same style read the days before the change (the Pebble Time 2 showed the weekdays
 //      twice, under the graph and in Daily summary, until the next flick);
-//   2. it reports a change only when the style or its record changed, so the forecast layer
-//      repaints for nothing else;
+//   2. it reports a change only when the style or its record changed, the temperature line's
+//      colors at the record's end among it, so the forecast layer repaints for nothing else;
 //   3. a style with no record, or a record that isn't whole, holds none: 0 days.
 // Build & run via scripts/test-c.sh (-DPBL_PLATFORM_EMERY).
 #include <stdint.h>
@@ -81,6 +81,47 @@ static void same_style_new_record(void) {
     expect("look.reads_it", v.rec[GS_FLAGS], 0);
 }
 
+// The temperature line's colors at a record's end: a record stored before them loads as it is, and
+// a new color alone is a change.
+static void colors_at_the_end(void) {
+    flash_reset();
+    GraphStyleView v;
+    memset(&v, 0, sizeof(v));
+    phone_sends(0, 24);   // stored before the colors
+    graph_style_view_load(&v, 0);
+    expect("colors.old_len", v.len, GRAPH_STYLE_MIN_BYTES);
+    expect("colors.old_none", graph_style_temp_colors(v.rec, v.len) == NULL, 1);
+
+    uint8_t rec[GRAPH_STYLE_MAX_BYTES];
+    const int len = record(rec, 24) + GS_TEMP_COLOR_BYTES;
+    rec[GS_GRID] = GS_GRID_TEMP_COLORS;
+    memset(&rec[len - GS_TEMP_COLOR_BYTES], 0xF0, GS_TEMP_COLOR_BYTES);
+    persist_set_graph_style(0, rec, (size_t) len);
+    expect("colors.load_changed", graph_style_view_load(&v, 0), 1);
+    expect("colors.len", v.len, GRAPH_STYLE_MIN_BYTES + GS_TEMP_COLOR_BYTES);
+    expect("colors.no_change", graph_style_view_load(&v, 0), 0);
+    rec[len - 1] = 0xF2;   // the last byte: the hot color
+    persist_set_graph_style(0, rec, (size_t) len);
+    expect("colors.new_color_changed", graph_style_view_load(&v, 0), 1);
+    expect("colors.reads_it", graph_style_temp_colors(v.rec, v.len)[2], 0xF2);
+}
+
+// The longest record there is (five palette stops and the colors) through the store.
+static void longest_record(void) {
+    flash_reset();
+    GraphStyleView v;
+    memset(&v, 0, sizeof(v));
+    uint8_t rec[GRAPH_STYLE_MAX_BYTES];
+    record(rec, 24);
+    rec[GS_GRID] = GS_GRID_TEMP_COLORS;
+    for (int i = GS_PALETTE; i < GRAPH_STYLE_MAX_BYTES; ++i) { rec[i] = (uint8_t) i; }
+    expect("longest.stored", persist_set_graph_style(2, rec, sizeof(rec)), 1);
+    expect("longest.same_no_change", persist_set_graph_style(2, rec, sizeof(rec)), 0);
+    expect("longest.load_changed", graph_style_view_load(&v, 2), 1);
+    expect("longest.len", v.len, GRAPH_STYLE_MAX_BYTES);
+    expect("longest.whole", memcmp(v.rec, rec, sizeof(rec)), 0);
+}
+
 // A fresh install: the forecast layer loads the first style before the first settings message,
 // which stores its record and lays the view out.
 static void first_record_after_none(void) {
@@ -121,6 +162,8 @@ static void other_style_and_no_record(void) {
 
 int main(void) {
     same_style_new_record();
+    colors_at_the_end();
+    longest_record();
     first_record_after_none();
     other_style_and_no_record();
     if (s_failures) {

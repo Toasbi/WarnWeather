@@ -254,6 +254,8 @@ status_t persist_delete(const uint32_t key);
 #define GColorGreen ((GColor){ .argb = 0xCC })
 #define GColorElectricBlue ((GColor){ .argb = 0xDF })
 #define GColorLightGray ((GColor){ .argb = 0xEA })
+#define GColorRed ((GColor){ .argb = 0xF0 })
+#define GColorFashionMagenta ((GColor){ .argb = 0xF2 })
 #define GColorSunsetOrange ((GColor){ .argb = 0xF5 })
 #define GColorYellow ((GColor){ .argb = 0xFC })
 

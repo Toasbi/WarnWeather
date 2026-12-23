@@ -1,8 +1,8 @@
 // src/pkjs/page/settings/preview-svg.js — ES5, WebView. The SVG primitives every
-// settings preview draws with: two element emitters (rect/txt), the 200-wide
-// frame they are wrapped in, and the theme ink they are coloured from. Every
-// member here has more than one caller across preview-forecast.js,
-// preview-radar.js, preview-health.js and preview-watch.js — a helper used by
+// settings preview draws with: two element emitters (rect/txt), a legend's line glyph
+// (lineGlyph), the 200-wide frame they are wrapped in, and the theme ink they are coloured
+// from. Every member here has more than one caller across preview-forecast.js,
+// preview-radar.js, preview-health.js, preview-watch.js and screen-legend.js — a helper used by
 // exactly one of them lives in that file instead. Registers nothing; it is a library, not a block.
 (function () {
     // Dual-context pattern (see line-style.js): a CommonJS module under Node, a
@@ -75,6 +75,24 @@
     }
 
     /**
+     * A legend's line glyph: a short stroke with round ends, cut into as many equal parts as the
+     * line has colours (the temperature's three).
+     * @param {number} x0 Its left end.
+     * @param {number} x1 Its right end.
+     * @param {number} y Its middle's y.
+     * @param {number} w Its stroke's width.
+     * @param {string[]} colors Its colours, from the left.
+     * @returns {string} SVG markup.
+     */
+    function lineGlyph(x0, x1, y, w, colors) {
+        var step = (x1 - x0) / colors.length;
+        return colors.map(function (color, i) {
+            return '<line x1="' + (x0 + i * step) + '" y1="' + y + '" x2="' + (x0 + (i + 1) * step) + '" y2="' + y
+                + '" stroke="' + color + '" stroke-width="' + w + '" stroke-linecap="round"></line>';
+        }).join('');
+    }
+
+    /**
      * Theme-aware ink for preview canvases: white-on-black in dark/bw, black-on-white
      * in light/bw-light. Structural chrome only (backgrounds, dividers, axis lines) —
      * hued data colors and the muted gray label/legend palette are untouched (known v1
@@ -141,6 +159,7 @@
     var api = {
         rect: rect,
         txt: txt,
+        lineGlyph: lineGlyph,
         displayColors: displayColors,
         previewInk: previewInk,
         svgFrame: svgFrame,

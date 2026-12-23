@@ -1,7 +1,7 @@
 // test/forecast-graphs/domain/graph-wire.test.js — the graph's three Clay tuples (src/pkjs/forecast-graphs/domain/graph-wire.js):
 // the forecast's and the radar's bar palettes, each with its Bars from flag, and the
-// fourteen bytes of line styling: colours, the fill flag, the style bytes and their
-// Draw from and float bits. The readings they encode are pinned in line-style.test.js and
+// seventeen bytes of line styling: colours, the fill flag, the style bytes with their
+// Draw from and float bits, and the temperature's three colours. The readings they encode are pinned in line-style.test.js and
 // draw-from.test.js.
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -147,14 +147,14 @@ test('Bars from: never on aplite, which ignores incoming palettes anyway', () =>
   assert.deepEqual(top, plain);
 });
 
-// --- The line styling: CLAY_LINE_STYLE_UINT8, fourteen bytes ----------------------------
+// --- The line styling: CLAY_LINE_STYLE_UINT8, seventeen bytes ----------------------------
 
-test('packs fourteen bytes: five line colours, a line flag byte, five night colours, a night flag byte, four style bytes', () => {
+test('packs seventeen bytes: four line colours, a fill, a line flag byte, four night colours, four style bytes, three temperature colours', () => {
   const bytes = graphWire.buildLineStyleBytes(
     { secondaryLine: 'wind', thirdLine: 'gust', fifthLine: 'cloud', secondaryLineFill: false, theme: 'dark' }, emery);
-  assert.equal(bytes.length, 14);
+  assert.equal(bytes.length, 17);
   assert.equal(bytes[13], 0x02, 'the fourth metric debuts as x marks');
-  [0, 1, 2, 4, 5, 6, 7, 8, 12].forEach(
+  [0, 1, 2, 4, 5, 6, 7, 8, 12, 14, 15, 16].forEach(
     (i) => assert.ok(bytes[i] >= 0xC0 && bytes[i] <= 0xFF, `byte ${i} (${bytes[i]}) is not a GColor8`));
   assert.equal(bytes[3], 0, 'fill off');
 });
@@ -181,7 +181,7 @@ test('the night block is a contiguous four-byte block at [4..7]', () => {
     secondaryLine: 'wind', thirdLine: 'off', secondaryLineFill: true, theme: 'dark',
     gcWindNightDark: '#550055'
   }, emery);
-  assert.equal(bytes.length, 14, 'night block [4..7] + ext block [8..11] + fifth block [12..13]');
+  assert.equal(bytes.length, 17, 'night block [4..7] + ext block [8..11] + fifth block [12..13] + temperature [14..16]');
   assert.equal(bytes[3], graphWire.FLAG_SECONDARY_FILL, 'the line flag byte carries the fill bit and nothing else');
 });
 
@@ -238,7 +238,7 @@ test('Bold values sets bit 1 of the flag byte on every watch whose page offers i
     const on = graphWire.buildLineStyleBytes(Object.assign({ statusBoldAll: true }, S), w);
     assert.equal(off[3] & graphWire.FLAG_BOLD_NUMBERS, 0, at + ': off, no bit');
     assert.equal(on[3], off[3] | graphWire.FLAG_BOLD_NUMBERS, at + ': on, bit 1 beside the fill');
-    // Nothing else moves: the other thirteen bytes are the ones sent with the switch off.
+    // Nothing else moves: the other bytes are the ones sent with the switch off.
     assert.deepEqual(on.filter((b, i) => i !== 3), off.filter((b, i) => i !== 3), at);
   });
   // With the fill off the flag byte is bit 1 alone.
@@ -246,7 +246,7 @@ test('Bold values sets bit 1 of the flag byte on every watch whose page offers i
   assert.equal(graphWire.buildLineStyleBytes(plain, emery)[3], graphWire.FLAG_BOLD_NUMBERS);
 });
 
-test('Bold values off, absent or junk: the fourteen bytes sent before it', () => {
+test('Bold values off, absent or junk: the bytes sent before it', () => {
   const S = { secondaryLine: 'precip_prob', thirdLine: 'uv', secondaryLineFill: true, theme: 'dark' };
   const before = graphWire.buildLineStyleBytes(S, emery);
   assert.equal(before[3], graphWire.FLAG_SECONDARY_FILL);
@@ -268,8 +268,9 @@ test('a graph style\'s record carries the line styling without Bold values\' bit
   const flat = graphWire.buildLineStyleBytes(S, emery);
   const rec = graphWire.recordLineStyleBytes(S, emery);
   assert.equal(flat[3] & graphWire.FLAG_BOLD_NUMBERS, graphWire.FLAG_BOLD_NUMBERS, 'the flat tuple carries it');
-  assert.equal(rec[3], graphWire.FLAG_SECONDARY_FILL, 'the record keeps the fill alone');
-  assert.deepEqual(rec, graphWire.buildLineStyleBytes(Object.assign({}, S, { statusBoldAll: false }), emery),
+  assert.equal(rec.lines[3], graphWire.FLAG_SECONDARY_FILL, 'the record keeps the fill alone');
+  assert.deepEqual([rec.lines.length, rec.temp.length], [graphWire.TEMP_COLORS_AT, 3], 'in its two places');
+  assert.deepEqual(rec.lines.concat(rec.temp), graphWire.buildLineStyleBytes(Object.assign({}, S, { statusBoldAll: false }), emery),
     'the bytes with the switch off: a flip leaves a record as it was');
 });
 
@@ -384,20 +385,18 @@ test('a pick stored as an int reads the same as the hex string the page writes',
   assert.deepEqual(asInt, asHex);
 });
 
-// THE appearance contract. seedDefaults writes every one of the 42 keys into a fresh
+// THE appearance contract. seedDefaults writes every one of the 50 keys into a fresh
 // blob, so "a blob carrying all the defaults" is what a real install looks like — and it
 // has to pack exactly what a blob with no graph keys at all (a 1.14.1 install) packs.
-test('a blob seeded with every default packs the same fourteen bytes as a blob with no graph keys', () => {
-  const keys = lineStyle.graphColorKeys();
+test('a blob seeded with every default packs the same bytes as a blob with no graph keys', () => {
   ['dark', 'light'].forEach((theme) => {
     ['precip_prob', 'cloud', 'wind', 'uv', 'gust', 'pressure', 'feels'].forEach((metric) => {
       const base = { secondaryLine: metric, thirdLine: 'uv', secondaryLineFill: true, theme };
       const seeded = Object.assign({}, base);
-      keys.forEach((key) => {
-        const m = /^gc([A-Z][a-z]+)([A-Z][a-z]+)(Dark|Light)$/.exec(key);
-        const scope = { Precip: 'precip_prob', Cloud: 'cloud', Wind: 'wind', Uv: 'uv', Gust: 'gust',
-          Pressure: 'pressure', Feels: 'feels', Dew: 'dew', Night: 'night' }[m[1]];
-        seeded[key] = lineStyle.graphColorDefault(scope, m[2], m[3], base);
+      lineStyle.GRAPH_METRICS.concat(['night', 'temp']).forEach((scope) => {
+        lineStyle.graphColorRoles(scope).forEach((role) => ['Dark', 'Light'].forEach((suffix) => {
+          seeded[lineStyle.graphColorKey(scope, role, suffix)] = lineStyle.graphColorDefault(scope, role, suffix, base);
+        }));
       });
       assert.deepEqual(graphWire.buildLineStyleBytes(seeded, emery),
         graphWire.buildLineStyleBytes(base, emery), `${metric} / ${theme}`);
@@ -595,26 +594,29 @@ test('a B&W theme takes the B&W line arms; its night tail is discarded, not spec
 // --- Draw from: Top in bit 5 of each line's style byte (LINE_BIT) ---------------
 // Bytes [9], [10], [11], [13] carry their line's flag (persist.h LINE_STYLE_FROM_TOP,
 // 0x20). Every other byte is untouched, and with every key on Bottom (or absent, or
-// junk) the fourteen bytes are the ones pinned per platform below: what the build before
+// junk) the first fourteen bytes are the ones pinned per platform below: what the build before
 // Draw from sent, but for the shipped look's colours, today's built-ins (Chance of rain's
 // Cyan line over a Duke blue fill on the dark theme, Oxford blue at night, where that build
 // sent Picton blue, Cobalt blue and Duke blue), and for [7], the filled area's night hatch,
 // which the phone decides now: the night base's own colour where the area has none
-// (line-style.js nightAreaHatch).
+// (line-style.js nightAreaHatch). The temperature's three (DARK_TEMPS, LIGHT_TEMPS) follow.
 const DRAW_FROM_PLATFORMS = ['aplite', 'basalt', 'diorite', 'emery', 'flint'];
 const DRAW_FROM_KEYS = ['precipLineFrom', 'cloudLineFrom', 'windLineFrom', 'uvLineFrom', 'rainBarFrom', 'radarBarFrom'];
 const STYLE_BYTE_OF = { secondaryLine: 9, thirdLine: 10, fourthLine: 11, fifthLine: 13 };
+// The temperature's built-in colours: White below freezing on the dark theme and Black on the light
+// one, Red, and Fashion magenta from 30 °C up.
+const DARK_TEMPS = [0xFF, 0xF0, 0xF2], LIGHT_TEMPS = [0xC0, 0xF0, 0xF2];
 // The shipped look (rain chance filled, UV dots) and four amount lines in four styles.
 const PRE_DRAW_FROM = {
   look: {
     settings: { secondaryLine: 'precip_prob', thirdLine: 'uv', fourthLine: 'off', fifthLine: 'off',
       secondaryLineFill: true, theme: 'dark', rainBarColor: 'multicolor' },
     bytes: {
-      aplite: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
-      basalt: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
-      diorite: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
-      emery: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2],
-      flint: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2]
+      aplite: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2, ...DARK_TEMPS],
+      basalt: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2, ...DARK_TEMPS],
+      diorite: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2, ...DARK_TEMPS],
+      emery: [207, 194, 243, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2, ...DARK_TEMPS],
+      flint: [255, 234, 255, 1, 213, 213, 193, 193, 255, 4, 1, 2, 255, 2, ...DARK_TEMPS]
     }
   },
   amounts: {
@@ -622,16 +624,16 @@ const PRE_DRAW_FROM = {
       secondaryLineStyle: 'bold', thirdLineStyle: 'dots', fourthLineStyle: 'x', fifthLineStyle: 'line',
       secondaryLineFill: true, theme: 'light', rainBarColor: 'white' },
     bytes: {
-      aplite: [255, 234, 255, 1, 213, 213, 212, 232, 255, 12, 1, 2, 255, 4],
-      basalt: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4],
-      diorite: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4],
-      emery: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4],
-      flint: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4]
+      aplite: [255, 234, 255, 1, 213, 213, 212, 232, 255, 12, 1, 2, 255, 4, ...DARK_TEMPS],
+      basalt: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4, ...LIGHT_TEMPS],
+      diorite: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4, ...LIGHT_TEMPS],
+      emery: [248, 252, 192, 1, 213, 213, 249, 249, 214, 12, 1, 2, 226, 4, ...LIGHT_TEMPS],
+      flint: [192, 234, 192, 1, 213, 213, 249, 249, 192, 12, 1, 2, 192, 4, ...LIGHT_TEMPS]
     }
   }
 };
 
-test('Draw from on Bottom, absent or junk: the fourteen bytes the build before it sent', () => {
+test('Draw from on Bottom, absent or junk: the bytes the build before it sent', () => {
   Object.keys(PRE_DRAW_FROM).forEach((name) => {
     const { settings, bytes } = PRE_DRAW_FROM[name];
     DRAW_FROM_PLATFORMS.forEach((platform) => {
@@ -736,6 +738,40 @@ test('the float bit: never on an amount line, a stripe, a line not drawn, or on 
   [9, 10, 11, 13].forEach((i) => assert.equal(ap[i] & 0x40, 0, 'aplite byte ' + i));
 });
 
+// --- The temperature's colours: the last three bytes (TEMP_COLORS_AT) --------------------
+// The temperature line draws below freezing in [14], in [15] from there up to 30 °C and in [16]
+// from 30 °C up (line-style.js resolveTempColors). With Color by temperature off all three are the
+// line's own, so the watch has no switch to know of.
+const tempBytes = (settings, watchInfo) => graphWire.buildLineStyleBytes(settings, watchInfo).slice(graphWire.TEMP_COLORS_AT);
+
+test('the temperature\'s colours: below freezing, its own and from 30 °C up, each theme\'s own picks', () => {
+  const picks = { gcTempColdDark: '#00AAFF', gcTempLineDark: '#00FF00', gcTempHotDark: '#FF5500',
+    gcTempColdLight: '#0055FF', gcTempLineLight: '#AA0000', gcTempHotLight: '#AA00AA' };
+  const dark = [0x00AAFF, 0x00FF00, 0xFF5500].map(rainTier.rgbToGColor8);
+  const light = [0x0055FF, 0xAA0000, 0xAA00AA].map(rainTier.rgbToGColor8);
+  ['basalt', 'emery'].forEach((platform) => {
+    assert.deepEqual(tempBytes({ theme: 'dark' }, { platform }), DARK_TEMPS, platform + ': the built-ins');
+    assert.deepEqual(tempBytes({ theme: 'light' }, { platform }), LIGHT_TEMPS, platform + ': on the light theme');
+    assert.deepEqual(tempBytes(Object.assign({ theme: 'dark' }, picks), { platform }), dark, platform);
+    assert.deepEqual(tempBytes(Object.assign({ theme: 'light' }, picks), { platform }), light, platform);
+  });
+  // The picks are per role: one moves its own byte alone.
+  ['Cold', 'Line', 'Hot'].forEach((role, i) => assert.deepEqual(
+    tempBytes({ theme: 'dark', ['gcTemp' + role + 'Dark']: '#00FF00' }, emery),
+    DARK_TEMPS.map((b, at) => (at === i ? rainTier.rgbToGColor8(0x00FF00) : b)), role));
+});
+
+test('Color by temperature off sends the line\'s own colour three times', () => {
+  DRAW_FROM_PLATFORMS.forEach((platform) => Object.keys(PRE_DRAW_FROM).forEach((name) => {
+    const { settings, bytes } = PRE_DRAW_FROM[name];
+    const off = graphWire.buildLineStyleBytes(Object.assign({ colorByTemp: false }, settings), { platform });
+    assert.deepEqual(off, bytes[platform].slice(0, 14).concat([0xF0, 0xF0, 0xF0]),
+      name + ' ' + platform + ': red, and nothing else moves');
+  }));
+  assert.deepEqual(tempBytes({ theme: 'dark', colorByTemp: false, gcTempLineDark: '#00FF00', gcTempColdDark: '#0000FF' }, emery),
+    [0x00FF00, 0x00FF00, 0x00FF00].map(rainTier.rgbToGColor8), 'the picked one, the others dormant');
+});
+
 // --- One packer: the Clay send and the fixture send ------------------------------------
 // Both ship the three graph tuples, so both take them from buildGraphTuples: two call
 // sites that each built a palette and a style tuple once drifted apart in their comments,
@@ -747,7 +783,8 @@ const GRAPH_SETTINGS = [
   { secondaryLine: 'precip_prob', thirdLine: 'uv', secondaryLineFill: true, theme: 'dark', rainBarColor: 'multicolor' },
   { secondaryLine: 'wind', thirdLine: 'gust', fourthLine: 'cloud', fifthLine: 'pressure', secondaryLineStyle: 'bold',
     windLineFrom: 'top', cloudLineFrom: 'top', rainBarFrom: 'top', radarBarFrom: 'top', theme: 'light',
-    rainBarColor: 'white', radarColor: 'multicolor', gcWindLineLight: '#FF0000', statusBoldAll: true },
+    rainBarColor: 'white', radarColor: 'multicolor', gcWindLineLight: '#FF0000', statusBoldAll: true,
+    colorByTemp: false },
   { secondaryLine: 'uv', secondaryLineStyle: 'stripeTop', thirdLine: 'feels', fourthLine: 'dew', theme: 'bw',
     uvLineFrom: 'top' }
 ];
@@ -775,9 +812,9 @@ test('an unknown watch packs the basalt bytes', () => {
   const hung = graphWire.buildGraphTuples(GRAPH_SETTINGS[1], null);
   assert.equal(hung.CLAY_LINE_STYLE_UINT8[9] & graphWire.LINE_BIT, graphWire.LINE_BIT);
   assert.equal(hung.BAR_PALETTE_UINT8[1] & graphWire.PALETTE_BIT, graphWire.PALETTE_BIT);
-  assert.equal(hung.CLAY_LINE_STYLE_UINT8[3] & graphWire.FLAG_BOLD_NUMBERS, graphWire.FLAG_BOLD_NUMBERS);
-  assert.equal(graphWire.buildGraphTuples(GRAPH_SETTINGS[1], { platform: 'aplite' }).CLAY_LINE_STYLE_UINT8[3]
-    & graphWire.FLAG_BOLD_NUMBERS, 0);
+  const bold = (at) => graphWire.buildGraphTuples(GRAPH_SETTINGS[1], at).CLAY_LINE_STYLE_UINT8[3] & graphWire.FLAG_BOLD_NUMBERS;
+  assert.equal(bold(null), graphWire.FLAG_BOLD_NUMBERS);
+  assert.equal(bold({ platform: 'aplite' }), 0);
 });
 
 test('the Clay payload and the fixture send carry the same three graph tuples', () => {

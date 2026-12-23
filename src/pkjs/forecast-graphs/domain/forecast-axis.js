@@ -30,7 +30,9 @@
 // DORMANT VALUES. The scale only matters while numbers are drawn and a feels-like or dew
 // point line is (tempAxisLineDrawn). A dormant value is kept, but read as its default here, so
 // the wire bits stay canonical (all zero exactly when the graph is today's) and a dormant flip
-// resends nothing.
+// resends nothing. The bake alone doesn't (bakesScale): with High and low Off it still puts the
+// scale's ends in TEMP_MIN / TEMP_MAX, which the watch places its grid lines and the rows its
+// temperature line changes color at by, so that graph's record rides to say so (scaleUnsaid).
 //
 // THE WATCH. emery only. The wire bits ride the CLAY_LARGE_GRAPH_FONT int (bit 0 Larger graph
 // fonts, bits 2, 3 and 5 these; src/c/appendix/config.h GRAPH_OPT_*), which only emery's C
@@ -238,6 +240,18 @@
     }
 
     /**
+     * Whether the bake puts the scale's ends in TEMP_MIN / TEMP_MAX (bakesScale) with none of the
+     * graph's wire bits saying so, as High and low is Off: only its record does then (graph_style.h
+     * GS_SCALE), which rides for it (graph-styles.js recordsRide).
+     * @param {?Object} s Clay settings (a graph's).
+     * @param {?Object} env computeEnv() result.
+     * @returns {boolean}
+     */
+    function scaleUnsaid(s, env) {
+        return bakesScale(s, env) && tempAxisLineDrawn(s, env) && !resolved(s, env).scale;
+    }
+
+    /**
      * The render signature's part (render-signature.js): 'scale' while the option changes
      * what TEMP_MIN / TEMP_MAX hold, else ''. Platform-free (every line counted), like the
      * stripe metrics: at most one redundant fetch on a watch that ignores it.
@@ -359,6 +373,7 @@
         resolved: resolved,
         wireBits: wireBits,
         bakesScale: bakesScale,
+        scaleUnsaid: scaleUnsaid,
         signature: signature,
         numbersBold: numbersBold,
         gridLines: gridLines,

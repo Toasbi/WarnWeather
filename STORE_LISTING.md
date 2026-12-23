@@ -11,6 +11,7 @@ FORECAST
 - Rain, clouds, UV, wind, gusts, pressure, feels-like, dew point
 - 12, 24 or 66 hours ahead, or 3 or 5 days*, with day/night shading
 - Fully customizable lines and colors*
+- Temperature line with its own colors below freezing and in the heat*
 - Grid lines for the temperature*
 - Daily summary: each day's weather and high and low, side by side or stacked, lined up with the graph*
 - Multiple weather providers and models, regional and worldwide

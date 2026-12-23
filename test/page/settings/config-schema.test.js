@@ -94,7 +94,7 @@ const EXPECTED_KEYS = [
   // stores it apart from the settings (settings/adapter/saved-presets-store.js).
   'presets',
   'backlightDim','backlightDimStartHour','backlightDimEndHour','backlightDimColor',
-  'temperatureUnits','aqiSource','aqiScale','windUnits','distanceUnits','feelsFormula','dayNightShading','healthMode','hrScale','secondaryLine','secondaryLineFill','secondaryLineStyle','windScale','pressureScale','thirdLine','thirdLineStyle','fourthLine','fourthLineStyle','fifthLine','fifthLineStyle','tempSlotDisplay',
+  'temperatureUnits','aqiSource','aqiScale','windUnits','distanceUnits','feelsFormula','dayNightShading','colorByTemp','healthMode','hrScale','secondaryLine','secondaryLineFill','secondaryLineStyle','windScale','pressureScale','thirdLine','thirdLineStyle','fourthLine','fourthLineStyle','fifthLine','fifthLineStyle','tempSlotDisplay',
   'windLineShow','gustLineShow','uvLineShow',
   'precipLineFrom','cloudLineFrom','windLineFrom','uvLineFrom','rainBarFrom','radarBarFrom',
   'tempSlotSeparator','tempSlotSeparatorCustom','tempSlotSeparatorSpaced','tempSlotOrder',
@@ -2200,7 +2200,7 @@ const colorGatedWithSection = () => {
 const COLOR_ROW_CTX = {
   env: { color: true, health: true, hr: true, thresholds: true, onDemand: true, radar: true, lineStyles: true },
   healthMode: 'all', radarMode: 'graph', barSource: 'rain', radarProvider: 'dwd', holidaysEnabled: true,
-  secondaryLine: 'precip_prob', thirdLine: 'uv', fourthLine: 'cloud', fifthLine: 'wind',
+  secondaryLine: 'precip_prob', thirdLine: 'uv', fourthLine: 'cloud', fifthLine: 'wind', colorByTemp: true,
 };
 const colorRowVisible = (item, when, theme) => showWhen.isVisible(Object.assign({}, item, { showWhen: when }),
   Object.assign({}, COLOR_ROW_CTX, { theme }));
@@ -3148,6 +3148,15 @@ test('resetStatusSlots restores the Moon phase slot\'s Look, Shows and Name', ()
   assert.deepEqual([S.moonSlotLook, S.moonSlotShows, S.moonSlotName], ['both', 'phase', 'short']);
 });
 
+test('a segmented control too wide for the narrowest phone spans its row, each option wrapping in its segment', () => {
+  // A 320 px phone leaves a row 254 px; an option takes its text (6 px a character at
+  // least, in the 13 px bold Inter) and 26 px, 2 px apart, in a 6 px frame. Four options and more
+  // are a row of their own.
+  const wide = items.filter((it) => it.type === 'segmented' && !it.full && it.options && it.options.length <= 3
+    && it.options.reduce((sum, o) => sum + o[0].length * 6 + 28, 4) > 254);
+  assert.deepEqual([...new Set(wide.map((it) => it.messageKey))], []);
+});
+
 // The sun and moon slots' dialogs: the Sun's, which Sunrise/sunset and Day length open, each slot
 // for itself, says what the two show and holds Sunrise/sunset's Shows, the slot's own; the Moon
 // phase's leads with its Look, and Shows and Name show only where they print something.
@@ -3549,8 +3558,8 @@ test('pressureScale hint copy quotes the curve core (no drift)', () => {
 });
 
 // --- Graph colors (Graphs tab, Forecast pane) -----------------------------------
-// One card on the pane with one row that opens the Graph colors dialog; the dialog holds
-// one row per graph metric plus the night band, each opening its own sheet. Every colour
+// One card on the pane with one row that opens the Graph colors dialog; the dialog holds one row
+// for the temperature, one per graph metric and the night band, each opening its own sheet. Every colour
 // is a CONCRETE per-polarity value defaulting to the built-in line-style.js resolves
 // today, so a picker opens with the colour the graph already draws highlighted — no Auto
 // sentinel, no curated palette.
@@ -3558,15 +3567,15 @@ const graphCard = () => dialogCard(schema, '');
 const graphColorsDialog = () => graphsTab().sections.find((s) => s.sheetId === 'graphColors');
 const graphSheets = () => graphsTab().sections.filter((s) => s.sheetOnly && /^gc/.test(s.sheetId));
 const gcSheetById = (id) => graphSheets().find((s) => s.sheetId === id);
-// The ten rows in card order: the eight metrics as the metric pickers list them, then
-// the full-height night band.
-const GRAPH_ROW_SHEETS = ['gcPrecip', 'gcCloud', 'gcWind', 'gcGust', 'gcUv', 'gcPressure', 'gcFeels', 'gcDew', 'gcNight'];
-const GRAPH_ROW_SCOPES = ['precip_prob', 'cloud', 'wind', 'gust', 'uv', 'pressure', 'feels', 'dew', 'night'];
+// The ten rows in card order: the temperature, which every graph draws, the eight metrics as
+// the metric pickers list them, then the full-height night band.
+const GRAPH_ROW_SHEETS = ['gcTemp', 'gcPrecip', 'gcCloud', 'gcWind', 'gcGust', 'gcUv', 'gcPressure', 'gcFeels', 'gcDew', 'gcNight'];
+const GRAPH_ROW_SCOPES = ['temp', 'precip_prob', 'cloud', 'wind', 'gust', 'uv', 'pressure', 'feels', 'dew', 'night'];
 // Everything a live gate could read, so only the polarity gate is left to vary — the
 // point being that no graph-colour row reads any of them.
 const graphState = (over) => Object.assign({
   theme: 'dark', env: { color: true },
-  secondaryLine: 'wind', secondaryLineFill: true, thirdLine: 'uv', dayNightShading: true
+  secondaryLine: 'wind', secondaryLineFill: true, thirdLine: 'uv', dayNightShading: true, colorByTemp: true
 }, over || {});
 
 test('a graph\'s dialog carries ONE Graph colors card, a row with no title above it', () => {
@@ -3578,7 +3587,7 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
   // the theme gate, and a card with no row to show drops out (engine buildCards), so a B&W theme
   // leaves no empty card under the plain subheader.
   assert.deepEqual(card.items, [{ type: 'sheet', sheetId: 'graphColors', label: 'Graph colors',
-    hint: 'Pick the colors of each metric and of the night shading.', navNote: '9', capabilities: ['COLOR'],
+    hint: 'Pick the colors of the temperature, each metric, and the night shading.', navNote: '10', capabilities: ['COLOR'],
     showWhen: { key: 'theme', nin: ['bw', 'bw-light'] } }]);
   const dialog = graphColorsDialog();
   assert.equal(dialog.sheetOnly, true);
@@ -3600,20 +3609,48 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
   });
 });
 
-test('the Graph colors dialog is nine sheet rows in metric-picker order, each identified by its badge args', () => {
+test('Color by temperature: a switch atop the Temperature colors sheet, on by default, the two steps\' pickers under it', () => {
+  const sheet = gcSheetById('gcTemp');
+  assert.equal(sheet.title, 'Temperature colors');
+  const [, row, ...pickers] = sheet.items;   // under the card's header
+  assert.deepEqual(row, { type: 'toggle', messageKey: lineStyle.COLOR_BY_TEMP_KEY, label: 'Color by temperature',
+    defaultValue: true, hint: 'The temperature line changes its color below freezing and when it\'s hot.' });
+  assert.equal(items.filter((it) => it.messageKey === 'colorByTemp').length, 1, 'one row');
+  assert.equal(settings.getDefaults().colorByTemp, true, 'the default an install is seeded with');
+  assert.deepEqual(pickers.map((it) => [it.messageKey, it.label, it.hint]), [
+    ['gcTempLineDark', 'Line', null], ['gcTempLineLight', 'Line', null],
+    ['gcTempColdDark', 'Below freezing', 'Below 0\u00a0°C (32\u00a0°F).'],
+    ['gcTempColdLight', 'Below freezing', 'Below 0\u00a0°C (32\u00a0°F).'],
+    ['gcTempHotDark', 'Hot', '30\u00a0°C (86\u00a0°F) and above.'],
+    ['gcTempHotLight', 'Hot', '30\u00a0°C (86\u00a0°F) and above.'],
+  ]);
+  // The hints say line-style.js' own steps.
+  const { c, f } = lineStyle.TEMP_STEPS;
+  [['gcTempColdDark', 'cold'], ['gcTempHotDark', 'hot']].forEach(([key, at]) =>
+    assert.ok(byKey(key).hint.indexOf(c[at] + '\u00a0°C (' + f[at] + '\u00a0°F)') !== -1, key));
+  // Off, the line has its one colour: the two others' pickers are gone, whatever the theme.
+  const shown = (over) => pickers.filter((it) => showWhen.isVisible(it, graphState(over))).map((it) => it.messageKey);
+  assert.deepEqual(shown({}), ['gcTempLineDark', 'gcTempColdDark', 'gcTempHotDark']);
+  assert.deepEqual(shown({ theme: 'light' }), ['gcTempLineLight', 'gcTempColdLight', 'gcTempHotLight']);
+  assert.deepEqual(shown({ colorByTemp: false }), ['gcTempLineDark']);
+  assert.deepEqual(shown({ theme: 'light', colorByTemp: false }), ['gcTempLineLight']);
+});
+
+test('the Graph colors dialog is ten sheet rows, the temperature over the metric pickers\' order, each identified by its '
+  + 'badge args', () => {
   const all = graphColorsDialog().items;
-  // The nine rows, then one reset-all link — nothing else in the dialog.
-  assert.equal(all.length, 10);
-  assert.deepEqual(all[9], { type: 'button', style: 'link', action: 'resetAllGraphColors',
-    label: 'Reset graph colors to defaults' });
-  const rows = all.slice(0, 9);
+  // The card's header with the reset of them all, then the ten rows — nothing else in the dialog.
+  assert.equal(all.length, 11);
+  assert.deepEqual(all[0], { type: 'subheader', text: 'Colors',
+    labelAction: { action: 'resetAllGraphColors', label: 'Reset graph colors to defaults' } });
+  const rows = all.slice(1);
   rows.forEach((row) => assert.equal(row.type, 'sheet'));
   assert.deepEqual(rows.map((r) => r.sheetId), GRAPH_ROW_SHEETS);
   // The eight metric rows carry the metric picker's own labels, in its own order, so the
   // two lists read as one vocabulary instead of drifting apart.
-  assert.deepEqual(rows.slice(0, 8).map((r) => [r.label, r.editBadgeFrom.args.scope]),
+  assert.deepEqual(rows.slice(1, 9).map((r) => [r.label, r.editBadgeFrom.args.scope]),
     metricOptions({}, { platform: 'basalt' }, {}));
-  assert.equal(rows[8].label, 'Night shading');
+  assert.deepEqual([rows[0].label, rows[9].label], ['Temperature', 'Night shading']);
   rows.forEach((row, i) => {
     assert.equal(row.messageKey, undefined, row.sheetId + ' stores nothing of its own');
     // resolveEditBadge merges the item's messageKey UNDER editBadgeFrom.args, and a
@@ -3626,7 +3663,7 @@ test('the Graph colors dialog is nine sheet rows in metric-picker order, each id
 });
 
 test('each row has a sheetOnly section carrying BOTH gates, the forecast preview pinned, no inline block', () => {
-  assert.equal(graphSheets().length, 9, 'nine sheets on the tab, one per row');
+  assert.equal(graphSheets().length, 10, 'ten sheets on the tab, one per row');
   GRAPH_ROW_SHEETS.forEach((id) => {
     const sec = gcSheetById(id);
     assert.ok(sec, 'missing sheet: ' + id);
@@ -3640,8 +3677,10 @@ test('each row has a sheetOnly section carrying BOTH gates, the forecast preview
     // pinned header (the dialog's pinBlock), like every forecast dialog's. That header lets
     // go while the 64-swatch palette is open, so on a narrow phone it never sits over the
     // grid (engine pinClass; src/pkjs/config-ui/test/disclosure.test.js).
+    // The temperature's is the forecast preview on weather that shows each of its colours
+    // (preview-forecast.js temperaturePreview).
     assert.equal(sec.block, undefined);
-    assert.equal(sec.pinBlock, 'forecastPreview');
+    assert.equal(sec.pinBlock, id === 'gcTemp' ? 'temperaturePreview' : 'forecastPreview');
     const eng = require('../../../src/pkjs/config-ui/lib/engine.js');
     const S = eng.hydrate(schema, {}, emeryEnv);
     const colorKey = sec.items.filter((i) => i.type === 'color')[0].messageKey;
@@ -3726,30 +3765,31 @@ test('no graph colour row writes a sibling key; exactly the Night rows paint a d
   });
 });
 
-test('each sheet resets exactly its own keys, and the lists partition the key set', () => {
+test('no dialog has an action beside its title: a reset sits in the header of the card it resets', () => {
+  const dialogs = schema.tabs.reduce((all, t) => all.concat(t.sections.filter((s) => s.sheetOnly)), []);
+  assert.ok(dialogs.length > 30, 'the page\'s dialogs');
+  assert.deepEqual(dialogs.filter((s) => s.labelAction).map((s) => s.sheetId), []);
+});
+
+test('each sheet resets exactly its own keys, in its card\'s header, and the lists partition the key set', () => {
   let all = [];
   GRAPH_ROW_SHEETS.forEach((id) => {
-    const sec = gcSheetById(id);
-    const keys = sec.items.filter((i) => i.type === 'color').map((i) => i.messageKey);
-    // The reset rides the SHEET, not a row inside it — renderEditModal seats a
-    // section-level labelAction beside the title text. blocks.js takes the key list from
-    // HERE through data-action-arg, so it keeps no copy that could drift. BOTH polarities
-    // ride it: leaving the hidden one tuned would resurrect old picks on the next theme
-    // switch.
-    assert.deepEqual(sec.labelAction,
-      { action: 'resetGraphColors', arg: keys.join(','), label: 'Reset to default' });
-    // Pickers and nothing else — the sheet carries no chrome row of its own now that the
-    // reset lives in the header (a 'Colors' sub-header under a "<Metric> colors" title
-    // said the same word twice).
-    assert.equal(sec.items.length, keys.length, id + ' holds its pickers and nothing else');
-    assert.equal(sec.items.filter((i) => i.labelAction).length, 0,
-      'no row carries a reset of its own');
+    const [head, ...rows] = gcSheetById(id).items;
+    // The temperature's switch goes back on with its colours.
+    const keys = rows.map((i) => i.messageKey);
+    assert.deepEqual(rows.filter((i) => i.type !== 'color').map((i) => i.messageKey),
+      id === 'gcTemp' ? [lineStyle.COLOR_BY_TEMP_KEY] : [], id + ' holds its pickers and nothing else');
+    // One card, its header like the alert levels'. blocks.js takes the key list from HERE through
+    // data-action-arg, so it keeps no copy that could drift. BOTH polarities ride it: leaving the
+    // hidden one tuned would resurrect old picks on the next theme switch.
+    assert.deepEqual(head, { type: 'subheader', text: 'Colors',
+      labelAction: { action: 'resetGraphColors', arg: keys.join(','), label: 'Reset to defaults' } });
     all = all.concat(keys);
   });
   // A partition of the renderer's key list: every key is resettable from exactly one
   // sheet, and no key is stranded without a reset.
   assert.equal(new Set(all).size, all.length, 'no key resets from two sheets');
-  assert.deepEqual(all.slice().sort(), GRAPH_COLOR_KEYS.slice().sort());
+  assert.deepEqual(all.slice().sort(), GRAPH_COLOR_KEYS.concat(lineStyle.COLOR_BY_TEMP_KEY).sort());
 });
 
 test('the Weather tab is display-only: its own keys, blocks, and no watch coupling', () => {

@@ -15,6 +15,7 @@ const { commands, lineVertices, near: pathNear, pathY } = require('../../helpers
 const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const DG = require('../../../src/pkjs/page/telemetry/preview-diagnostics.js');
 const RAIN = require('../../../src/pkjs/page/forecast-graphs/preview-rain.js');
+const SVG = require('../../../src/pkjs/page/settings/preview-svg.js');
 // The graph-colour key vocabulary and its built-in table — the preview resolves through
 // it, so the graph-colour cases below derive their keys and defaults from it too.
 const lineStyle = require('../../../src/pkjs/forecast-graphs/domain/line-style.js');
@@ -754,6 +755,34 @@ test('legend lists the shown series with palette colors (color watch)', () => {
   assert.ok(svg.indexOf('>Rain<') >= 0, 'Rain entry (bars on)');
 });
 
+// The hourly sample is a June day between the two steps, so in an hourly graph's dialog the legend is
+// where the pinned preview shows the temperature's colours (GitHub issue #167).
+test('Temp\'s glyph is in each of its line\'s colours, the coldest first, and nothing else changes', () => {
+  const S = { barSource: 'rain', rainBarColor: 'multicolor', secondaryLine: 'precip_prob', thirdLine: 'wind', windScale: 'mid',
+    dayNightShading: true };
+  const one = SVG.lineGlyph(20, 32, 112, 2.2, ['#FF0000']);
+  [['dark', '#FFFFFF'], ['light', '#000000']].forEach(([theme, cold]) => {
+    const T = Object.assign({ theme }, S), off = Object.assign({ colorByTemp: false }, T);
+    const colors = [cold, '#FF0000', '#FF00AA'], three = SVG.lineGlyph(20, 32, 112, 2.2, colors);
+    const on = FC.forecastPreview(T, { color: true }), plain = FC.forecastPreview(off, { color: true });
+    assert.equal(on.split(three).length, 2, theme + ': the glyph in the three colours');
+    assert.equal(plain.split(one).length, 2, theme + ': the glyph in red with the switch off');
+    assert.equal(on.replace(three, one), plain, theme + ': the same picture otherwise');
+    assert.deepEqual(FC.legend(T, { color: true })[0].colors, colors, theme);
+    assert.deepEqual(FC.legend(off, { color: true })[0].colors, ['#FF0000'], theme + ', the switch off');
+  });
+  // A colour picked twice is one part of the glyph.
+  assert.deepEqual(FC.legend(Object.assign({ theme: 'dark', gcTempHotDark: '#FF0000' }, S), { color: true })[0].colors,
+    ['#FFFFFF', '#FF0000']);
+  // The other lines have one colour; and one ink on a Black & White theme or watch, whatever is stored.
+  assert.ok(FC.legend(S, { color: true }).slice(1).every((row) => !row.colors), 'the temperature alone');
+  [['bw', true], ['bw-light', true], ['dark', false], ['light', false]].forEach(([theme, color]) => {
+    const T = Object.assign({ theme }, S);
+    assert.equal(FC.legend(T, { color })[0].colors.length, 1, theme + (color ? '' : ', a black-and-white watch'));
+    assert.equal(FC.forecastPreview(T, { color }), FC.forecastPreview(Object.assign({ colorByTemp: false }, T), { color }));
+  });
+});
+
 test('legend wraps onto a second row when three metrics + Rain outgrow the frame', () => {
   // Five entries with the longest labels (Pressure + Precip %) overflow the
   // 200-unit width; the legend must wrap instead of running off the right
@@ -1023,7 +1052,7 @@ const gcAll = (value) => GC_KEYS.reduce((acc, k) => { acc[k] = value; return acc
 // from the same table the resolver falls back to, so this can never drift from it.
 const gcSeededDefaults = (state) => {
   const blob = {};
-  ['precip_prob', 'wind', 'uv', 'gust', 'pressure', 'feels', 'night'].forEach((scope) => {
+  lineStyle.GRAPH_METRICS.concat(['night', 'temp']).forEach((scope) => {
     lineStyle.graphColorRoles(scope).forEach((role) => {
       ['Dark', 'Light'].forEach((suffix) => {
         blob[lineStyle.graphColorKey(scope, role, suffix)] = '#'
@@ -1098,9 +1127,10 @@ test('forecastPreview: bw / bw-light and B&W displays ignore every graph colour'
 test('forecastPreview: the exactly-white→black flip survives in the B&W arm only', () => {
   // On colour the built-ins are concrete per polarity (gust's Light line IS Black), and a
   // colour the user tuned FOR the light polarity is what they want there — nothing flips.
-  // The flip lives on in line-style's B&W arm, whose constant really is white.
+  // The flip lives on in line-style's B&W arm, whose constant really is white. (The
+  // temperature in one colour: its own below freezing is black here too.)
   const base = Object.assign({}, GC_BASE, { theme: 'light', secondaryLine: 'gust',
-    thirdLine: 'off', rainBarColor: 'multicolor' });
+    thirdLine: 'off', rainBarColor: 'multicolor', colorByTemp: false });
   const builtIn = FC.forecastPreview(base, { color: true });
   assert.ok(builtIn.indexOf('stroke="#000000"') >= 0, 'the built-in gust line is Black on the light theme');
   const white = FC.forecastPreview(Object.assign({}, base, { gcGustLineLight: '#FFFFFF' }), { color: true });
@@ -1247,6 +1277,16 @@ test('the Night badge dot shows the tint the graph actually paints, not the stor
   const dots = badge({ [fillKey]: '#AA00AA' }, { color: true }, { scope: 'wind' }).dots;
   assert.equal(dots[0].color, gcBuiltIn('wind', 'Line', 'Dark'), 'the line dot is untouched');
   assert.equal(dots[1].color, '#AA00AA', 'the fill dot is the pick itself');
+});
+
+test('the Temperature row\'s dots: one per picker in its sheet, the line\'s alone with Color by temperature off', () => {
+  const badge = PConf.badgeResolvers.get('graphColorSwatch');
+  const dots = (S) => badge(S, { color: true }, { scope: 'temp' }).dots.map((d) => d.color);
+  assert.deepEqual(dots({}), ['#FF0000', '#FFFFFF', '#FF00AA'], 'its own, below freezing, hot');
+  assert.deepEqual(dots({ theme: 'light' }), ['#FF0000', '#000000', '#FF00AA']);
+  const picks = { gcTempLineDark: '#00FF00', gcTempColdDark: '#00AAFF', gcTempHotLight: '#FF5500' };
+  assert.deepEqual(dots(picks), ['#00FF00', '#00AAFF', '#FF00AA'], 'the theme\'s own picks');
+  assert.deepEqual(dots(Object.assign({ colorByTemp: false }, picks)), ['#00FF00']);
 });
 
 test('the sheet swatch derives the same cascaded tint through the display hook', () => {
@@ -1694,7 +1734,7 @@ test('rainbowBudget block states the monthly plan, the projected month and the v
   // step of the ladder does any more, so an interval off it (4 min) stands in.
   const over = block(rainbowState({ fetchIntervalMin: '4', rainbowFitBudget: false }), {});   // 11160
   assert.ok(over.indexOf('every 4 min, no night pause → '
-    + '<b style="color:#FF6A52">~11,160 calls/month ✗ over budget</b>') !== -1, over);
+    + '<b style="color:var(--link)">~11,160 calls/month ✗ over budget</b>') !== -1, over);
 });
 
 test('rainbowBudget block writes its numbers with thousands commas, like the hints around it', () => {
@@ -1877,6 +1917,17 @@ test('resetGraphColors is a no-op without a key list, a state or a resolver', ()
   assert.equal(global.PConf.actions.resetGraphColors('graphMainColorDark', null, {}, graphDefaultOf), false, 'no state');
   assert.equal(global.PConf.actions.resetGraphColors('graphMainColorDark', S, {}, null), false, 'no resolver');
   assert.equal(S.graphMainColorDark, '#FF0000', 'nothing was written');
+});
+
+// The Graph colors dialog's link: every graph colour there is, and the temperature's switch.
+test('resetAllGraphColors puts every graph colour and Color by temperature back on its default', () => {
+  const S = { secondaryLine: 'wind', colorTime: 0xFFFFFF, colorByTemp: false };
+  GC_KEYS.forEach((key) => { S[key] = '#00FF55'; });
+  const defaultOf = (key) => (key === 'colorByTemp' ? true : 'default of ' + key);
+  assert.equal(global.PConf.actions.resetAllGraphColors('', S, { color: true }, defaultOf), true);
+  GC_KEYS.forEach((key) => assert.equal(S[key], 'default of ' + key));
+  assert.equal(S.colorByTemp, true, 'the switch goes back on');
+  assert.deepEqual([S.secondaryLine, S.colorTime], ['wind', 0xFFFFFF], 'nothing else');
 });
 
 // The stripe line style, mirrored against chart.c's chart_render_stripe. The

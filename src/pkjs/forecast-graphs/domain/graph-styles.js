@@ -27,10 +27,10 @@
 // the graph — the four lines' metric and style, the Draw from keys, the Main metric's fill, the
 // rain bars (on/off, colour, Bars from), Day / night shading, High and low, Grid lines and Grid
 // line values (ADR 0013),
-// the lines' Show: All | Alert (the owner's, 2026-11-10: each graph its own Visible values) and
-// the graph colours. What shapes the data the phone bakes stays ONE setting for every style
-// (SHARED): the wind and pressure scales, the left axis's scale option (it decides TEMP_MIN /
-// TEMP_MAX) and Larger graph fonts, a watch-wide tier.
+// the lines' Show: All | Alert (the owner's, 2026-11-10: each graph its own Visible values),
+// the graph colours and Color by temperature. What shapes the data the phone bakes stays ONE
+// setting for every style (SHARED): the wind and pressure scales, the left axis's scale option
+// (it decides TEMP_MIN / TEMP_MAX) and Larger graph fonts, a watch-wide tier.
 //
 // THE UNION. The weather message carries five metric rows (ROWS): the trends SECOND..FIFTH,
 // one per line, and a spare row no graph's own line is (line-style.js SPARE_LINE). So the
@@ -81,9 +81,9 @@
 // views the watch runs) are the ones sent. While no screen shows a style other than the first,
 // nothing changes on the wire: no records, today's bake (stylesSent is empty). The exceptions
 // are what only a record carries: Grid lines (ADR 0013), a days graph (ADR 0014), a second
-// length of the first style (THE LENGTH) and a screen's own display (THE DISPLAY): while a shown
-// graph draws one, the records ride
-// (recordsSent) for the first style alone too, and the bake stays the first style's own
+// length of the first style (THE LENGTH), a screen's own display (THE DISPLAY) and the scale's ends
+// under a High and low that is Off (forecast-axis.js scaleUnsaid): while a shown graph has one, the
+// records ride (recordsSent) for the first style alone too, and the bake stays the first style's own
 // (stylesSent stays empty), which a lone style's record maps one to one. The phone side of the
 // wire (the records, the bake's settings) is forecast-graphs/domain/graph-style-wire.js.
 //
@@ -120,7 +120,7 @@
     // style keys, the Main metric's fill, the rain bars, the Draw from keys, the shading, the
     // length (a screen's fallback alone: THE LENGTH), High and low, Grid lines and Grid line
     // values (forecast-axis.js; with the shading, a screen's fallback alone: THE DISPLAY), the
-    // lines' Show: All | Alert and every graph colour.
+    // lines' Show: All | Alert, every graph colour and Color by temperature.
     var GOVERNED = [];
     lineStyle.FORECAST_LINES.forEach(function (line) { GOVERNED.push(line.key, line.styleKey); });
     GOVERNED = GOVERNED.concat(['secondaryLineFill', 'barSource', 'rainBarColor', drawFrom.BAR_KEYS.rain],
@@ -128,7 +128,7 @@
         ['dayNightShading', 'forecastHours', forecastAxis.KEYS.numbers, forecastAxis.KEYS.gridLines,
             forecastAxis.KEYS.gridValues],
         lineAlert.METRIC_IDS.map(lineAlert.settingKey),
-        lineStyle.graphColorKeys());
+        lineStyle.graphColorSettings());
 
     // The keys every style shares, because the phone bakes them into the weather data (or, for
     // Larger graph fonts, because every graph on the watch reads it).
@@ -745,7 +745,8 @@
      * Whether the graphs the screens show need their records (ONLY WHAT IS SHOWN COUNTS): a style
      * other than the first, the first style at two lengths or with two displays, or a graph that
      * draws grid lines (ADR 0013), the days (ADR 0014) or another display than the flat keys' (THE
-     * DISPLAY: a screen's own), which only a record carries.
+     * DISPLAY: a screen's own), or whose High and low, Off, leaves the baked scale unsaid
+     * (forecast-axis.js scaleUnsaid), which only a record carries.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {Array<{style: number, length: string}>} graphs graphsShown's.
@@ -756,7 +757,7 @@
         return graphs.some(function (g) {
             var Sk = pairSettings(S, g);
             return g.style > 0 || forecastAxis.gridDrawn(Sk, env) || spanHours.storedDays(Sk, env) > 0
-                || !graphDisplay.sameLook(Sk, S);
+                || forecastAxis.scaleUnsaid(Sk, env) || !graphDisplay.sameLook(Sk, S);
         });
     }
 

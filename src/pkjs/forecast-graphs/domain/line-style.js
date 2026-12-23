@@ -149,11 +149,12 @@
     // (page/forecast-graphs/forecast-metrics.js, the same eight: test/forecast-graphs/domain/line-style.test.js); no reader
     // depends on this order.
     var GRAPH_METRICS = ['precip_prob', 'cloud', 'wind', 'uv', 'gust', 'pressure', 'feels', 'dew'];
-    // Metric id -> the CamelCase key fragment. The ids are snake_case wire values and
-    // would make unreadable key names ('gcPrecip_probLineDark').
+    // Metric id -> the CamelCase key fragment, and the two scopes that are no metric. The ids
+    // are snake_case wire values and would make unreadable key names ('gcPrecip_probLineDark').
     var METRIC_SLUG = {
         precip_prob: 'Precip', cloud: 'Cloud', wind: 'Wind', uv: 'Uv',
-        gust: 'Gust', pressure: 'Pressure', feels: 'Feels', dew: 'Dew'
+        gust: 'Gust', pressure: 'Pressure', feels: 'Feels', dew: 'Dew',
+        night: 'Night', temp: 'Temp'
     };
     // The metrics drawn on the TEMPERATURE axis: scaled against the joint band they
     // share with the temp curve (forecast-series.js) and at its curve inset
@@ -180,6 +181,19 @@
     // What the full-height band owns, under the pseudo-scope 'night'. 'Boundary' is the day
     // line: the name its stored gcNightBoundary* keys keep from the dusk/dawn lines before it.
     var NIGHT_ROLES = ['Hatch', 'Boundary'];
+    // What the temperature's line owns, under the pseudo-scope 'temp': its own colour, the one below
+    // freezing and the one from 30 °C up (TEMP_STEPS).
+    var TEMP_ROLES = ['Line', 'Cold', 'Hot'];
+    // Where the line changes colour, in each unit; a step's own row has the warmer colour. The watch
+    // has the same two (temp_axis_pad.h).
+    var TEMP_STEPS = { c: { cold: 0, hot: 30 }, f: { cold: 32, hot: 86 } };
+    // The temperature's built-ins (why these: ADR-0003 §10). The watch draws the same three until
+    // the phone has sent its own (persist.c persist_get_temp_colors).
+    var TEMP_COLORS = {
+        Line: { color: COLORS.GColorRed,            light: COLORS.GColorRed },
+        Cold: { color: COLORS.GColorWhite,          light: COLORS.GColorBlack },
+        Hot:  { color: COLORS.GColorFashionMagenta, light: COLORS.GColorFashionMagenta }
+    };
 
     // Metric-id membership set. Built from GRAPH_METRICS so a new metric is a one-line
     // change there and nowhere else.
@@ -202,13 +216,15 @@
 
     /**
      * The storage key one graph colour lives under.
-     * @param {string} scope A metric id from GRAPH_METRICS, or 'night' for the full-height band.
-     * @param {string} role 'Line'|'Fill'|'Night' for a metric; 'Hatch'|'Boundary' for 'night'.
+     * @param {string} scope A metric id from GRAPH_METRICS, 'night' for the full-height band or
+     *   'temp' for the temperature's line.
+     * @param {string} role 'Line'|'Fill'|'Night' for a metric; 'Hatch'|'Boundary' for 'night';
+     *   'Line'|'Cold'|'Hot' for 'temp'.
      * @param {string} suffix Polarity, 'Dark' or 'Light' (renderContextFor's `suffix`).
-     * @returns {string} e.g. 'gcPrecipLineDark', 'gcNightHatchLight'.
+     * @returns {string} e.g. 'gcPrecipLineDark', 'gcNightHatchLight', 'gcTempColdDark'.
      */
     function graphColorKey(scope, role, suffix) {
-        return 'gc' + (scope === 'night' ? 'Night' : (METRIC_SLUG[scope] || scope)) + role + suffix;
+        return 'gc' + (METRIC_SLUG[scope] || scope) + role + suffix;
     }
 
     /**
@@ -216,27 +232,26 @@
      * The temperature-axis metrics (feels, dew) are Line-only: they never fill
      * (resolveGraphColors pins fillOn false for them), so a Fill or a night-tint row would
      * offer a colour nothing can paint.
-     * @param {string} scope A metric id from GRAPH_METRICS, or 'night'.
+     * @param {string} scope A metric id from GRAPH_METRICS, 'night' or 'temp'.
      * @returns {string[]} The roles, in row order.
      */
     function graphColorRoles(scope) {
         if (scope === 'night') { return NIGHT_ROLES; }
+        if (scope === 'temp') { return TEMP_ROLES; }
         return isTempAxisMetric(scope) ? ['Line'] : METRIC_ROLES;
     }
 
     /**
-     * Every graph-colour key, in row order. 44 keys: six metrics x three roles x two
-     * polarities, the Line pairs of feels and dew, and the night band's two pairs.
+     * Every graph-colour key. 50 keys: six metrics x three roles x two polarities, the Line
+     * pairs of feels and dew, the night band's two pairs and the temperature's three.
      *
-     * Nothing in the app enumerates these — the schema builds its rows from graphColorRoles
-     * per scope, and the reset action takes its key list from the sheet. This exists as the
-     * completeness oracle the tests check that coverage against, so a new metric or role
-     * cannot be added without something failing.
+     * The schema builds its rows from graphColorRoles per scope; the tests check them against
+     * this list, so a new metric or role cannot be added without something failing.
      * @returns {string[]} The keys.
      */
     function graphColorKeys() {
         var keys = [];
-        var scopes = GRAPH_METRICS.concat(['night']);
+        var scopes = GRAPH_METRICS.concat(['night', 'temp']);
         var i, j, roles;
         for (i = 0; i < scopes.length; i++) {
             roles = graphColorRoles(scopes[i]);
@@ -246,6 +261,16 @@
             }
         }
         return keys;
+    }
+
+    /**
+     * Every setting of the Graph colors dialog: the colours and Color by temperature. A graph style
+     * holds them (graph-styles.js GOVERNED), the dialog's reset puts them back and setup's looks
+     * leave them as they are.
+     * @returns {string[]} The keys.
+     */
+    function graphColorSettings() {
+        return graphColorKeys().concat([COLOR_BY_TEMP_KEY]);
     }
 
     /**
@@ -263,7 +288,7 @@
      * TOTAL over scopes and roles — an unknown scope falls through to lineColorFor, which
      * is itself total. Callers must NOT add a `||` fallback: GColorBlack is 0x000000.
      *
-     * @param {string} scope A metric id from GRAPH_METRICS, or 'night'.
+     * @param {string} scope A metric id from GRAPH_METRICS, 'night' or 'temp'.
      * @param {string} role See graphColorKey.
      * @param {string} suffix 'Dark' or 'Light'.
      * @param {Object} [settings] Clay settings blob; only rainBarColor is read (gust).
@@ -271,6 +296,9 @@
      */
     function graphColorDefault(scope, role, suffix, settings) {
         var theme = suffix === 'Light' ? 'light' : 'dark';
+        if (scope === 'temp') {
+            return (TEMP_COLORS[role] || TEMP_COLORS.Line)[theme === 'light' ? 'light' : 'color'];
+        }
         if (scope === 'night' && (role === 'Hatch' || role === 'Boundary')) {
             return role === 'Hatch' ? NIGHT_HATCH_DEFAULT : NIGHT_DAY_LINE_DEFAULT;
         }
@@ -288,7 +316,7 @@
      * resolving through rainBarColor instead of painting white on white — ADR-0003 §6.
      *
      * @param {Object} settings Clay settings blob.
-     * @param {string} scope A metric id from GRAPH_METRICS, or 'night'.
+     * @param {string} scope A metric id from GRAPH_METRICS, 'night' or 'temp'.
      * @param {string} role See graphColorKey.
      * @param {string} suffix 'Dark' or 'Light'.
      * @returns {boolean} True when the user has not moved this colour off its built-in.
@@ -308,7 +336,7 @@
      * redundant with "just return the stored value" — gust/Line/Dark resolves through
      * rainBarColor rather than through whatever White/LightGray the blob happens to hold.
      * @param {Object} settings Clay settings blob.
-     * @param {string} scope A metric id from GRAPH_METRICS, or 'night'.
+     * @param {string} scope A metric id from GRAPH_METRICS, 'night' or 'temp'.
      * @param {string} role See graphColorKey.
      * @param {string} suffix 'Dark' or 'Light'.
      * @returns {number} 0xRRGGBB colour on the Pebble-64 grid.
@@ -357,7 +385,7 @@
      * someone picked it (ADR-0003 §4).
      *
      * @param {Object} settings Clay settings blob.
-     * @param {string} scope A metric id from GRAPH_METRICS, or 'night'.
+     * @param {string} scope A metric id from GRAPH_METRICS, 'night' or 'temp'.
      * @param {string} role See graphColorKey.
      * @param {string} suffix 'Dark' or 'Light'.
      * @returns {boolean} True when the stored colour is the user's own pick.
@@ -785,16 +813,17 @@
      * downstream has to quantize again.
      *
      * @param {Object} settings Clay settings blob (theme, secondaryLine, thirdLine,
-     *   fourthLine, fifthLine, secondaryLineFill, secondaryLineStyle, rainBarColor, and the
-     *   gc* graph-colour keys).
+     *   fourthLine, fifthLine, secondaryLineFill, secondaryLineStyle, rainBarColor,
+     *   colorByTemp and the gc* graph-colour keys).
      * @param {{color: boolean, themePolarity: boolean, lineStyles: boolean}} caps config-ui
      *   computeEnv() facts, or any object carrying these three; see renderContextFor.
      *   `lineStyles` is the WW_LINE_STYLE mirror: only an explicit false (aplite) ignores
      *   the stored styles, so a stripe picked on a colour watch paired to the same phone
      *   cannot switch an aplite fill off.
      * @returns {{secondary: number, fill: number, third: number, fourth: number,
-     *   fifth: number, fillOn: boolean, night: Object}} Four 0xRRGGBB line colours, the
-     *   fill colour, the resolved fill flag, and the night colours (see resolveNightColors).
+     *   fifth: number, fillOn: boolean, night: Object, temp: Object}} Four 0xRRGGBB line
+     *   colours, the fill colour, the resolved fill flag, the night colours (see
+     *   resolveNightColors) and the temperature's (see resolveTempColors).
      */
     function resolveGraphColors(settings, caps) {
         var cx = renderContextFor(settings, caps);
@@ -827,6 +856,7 @@
             fourth: resolved(settings.fourthLine, 'Line'),
             fifth: resolved(settings.fifthLine, 'Line'),
             night: resolveNightColors(settings, cx, secMetric),
+            temp: resolveTempColors(settings, cx.suffix),
             fillOn: mainLineFills(settings, caps)
         };
     }
@@ -851,10 +881,45 @@
             && !(styled && isStripeStyle(settings, 'secondaryLineStyle'));
     }
 
+    // The graph's switch Color by temperature.
+    var COLOR_BY_TEMP_KEY = 'colorByTemp';
+
+    /**
+     * Whether a graph's temperature line has colours of its own below freezing and from 30 °C
+     * (86 °F) up: on unless it was switched off, so a graph stored before the switch has them too.
+     * @param {Object} settings Clay settings (colorByTemp).
+     * @returns {boolean}
+     */
+    function colorByTemp(settings) {
+        return settings[COLOR_BY_TEMP_KEY] !== false;
+    }
+
+    /**
+     * The colours the temperature's line draws in, by its value (TEMP_STEPS): the picked ones, or
+     * the line's own at every temperature while Color by temperature is off, which is all the watch
+     * needs to know of the switch. No B&W arm, as for the night colours (resolveNightColors): a
+     * Black & White render draws the line in its one ink and reads none of the three.
+     * @param {Object} settings Clay settings blob (colorByTemp and the gcTemp* keys).
+     * @param {string} suffix 'Dark' or 'Light' (renderContextFor's `suffix`).
+     * @returns {{cold: number, line: number, hot: number}} Three 0xRRGGBB colours.
+     */
+    function resolveTempColors(settings, suffix) {
+        var line = graphColorResolve(settings, 'temp', 'Line', suffix);
+        var steps = colorByTemp(settings);
+        return {
+            cold: steps ? graphColorResolve(settings, 'temp', 'Cold', suffix) : line,
+            line: line,
+            hot: steps ? graphColorResolve(settings, 'temp', 'Hot', suffix) : line
+        };
+    }
+
     var api = {
         renderContextFor: renderContextFor,
         resolveGraphColors: resolveGraphColors,
         mainLineFills: mainLineFills,
+        COLOR_BY_TEMP_KEY: COLOR_BY_TEMP_KEY,
+        colorByTemp: colorByTemp,
+        TEMP_STEPS: TEMP_STEPS,
         GRAPH_METRICS: GRAPH_METRICS,
         METRIC_SLUG: METRIC_SLUG,
         METRIC_ROLES: METRIC_ROLES,
@@ -862,6 +927,7 @@
         graphColorKey: graphColorKey,
         graphColorRoles: graphColorRoles,
         graphColorKeys: graphColorKeys,
+        graphColorSettings: graphColorSettings,
         graphColorDefault: graphColorDefault,
         graphColorIsDefault: graphColorIsDefault,
         graphNightTint: graphNightTint,

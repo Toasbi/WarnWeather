@@ -44,7 +44,8 @@ axis values is renamed High and low, and works beside every Grid line values.
   - bit 0: Grid lines on.
   - bits 1-2: Grid line values: 0 Left, 1 Right, 2 Both, 3 Off.
   - bits 3-5: the metric: 0 the temperature. Wind and pressure take 1 and 2 later.
-  - bits 6-7: 0. The watch refuses a record that sets them.
+  - bits 6-7: 0. The watch refuses a record that sets them. (Bit 6 says since December 2026 that the
+    record ends on the temperature line's three colors, up to 45 B: ADR 0003 §10.)
 - The phone sends the records while a screen shows a style other than the first, or while a
   shown style draws grid lines or is a days graph (ADR 0014). Without records the watch draws no
   grid lines, as today.

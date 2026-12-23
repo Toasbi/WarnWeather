@@ -39,7 +39,7 @@
         light: {
             temp: '#eb6834', water: '#2a78d6', dew: '#1baf7a', gust: '#e34948',
             pressure: '#e87ba4', sun: '#eda100',
-            ink: '#1C1E22', muted: '#5A5F6A', faint: '#8A8F99',
+            ink: '#1C1E22', muted: '#5A5F6A',
             grid: 'rgba(0,0,0,0.09)', axis: 'rgba(0,0,0,0.22)',
             past: 'rgba(0,0,0,0.045)', night: 'rgba(30,40,80,0.09)',
             surface: '#F4F5F7',
@@ -62,18 +62,19 @@
             // text — as text on the surface it lands under 4.5:1. This is
             // the same hue darkened (light) / lightened (dark) past AA.
             probHi: '#1D5FB8',
-            // The page's own accent (shell.html's --link for this theme).
+            // The page's own accent (shell.html's --link for this theme; linkOn its
+            // --link-on, for the selected day's name on the tile).
             // The day tiles' highlight interpolates TO it frame by frame
             // while a swipe is in flight, so it is needed as a value, not
             // only as a CSS var — test/page/weather/weather-tab/weather-tab-charts.test.js pins both
             // steps against shell.html so they cannot drift apart.
-            link: '#D93A24',
+            link: '#C42F1B', linkOn: '#C42F1B',
             hiBox: '#1B2536', hiText: '#FFFFFF'
         },
         dark: {
             temp: '#d95926', water: '#3987e5', dew: '#199e70', gust: '#e66767',
             pressure: '#d55181', sun: '#c98500',
-            ink: '#F0F2F6', muted: '#B6BAC2', faint: '#8A92A0',
+            ink: '#F0F2F6', muted: '#B6BAC2',
             grid: 'rgba(255,255,255,0.09)', axis: 'rgba(255,255,255,0.25)',
             past: 'rgba(255,255,255,0.05)', night: 'rgba(0,0,0,0.24)',
             surface: '#3A3B3F',
@@ -82,15 +83,15 @@
             sunText: '#E9A62E',
             moonDisc: '#2C313A', moonLit: '#F2F4F8',
             probHi: '#85B4F0',
-            link: '#FF6A52',
+            link: '#FF8A76', linkOn: '#ECEEF3',
             // The selected-hour box (the app's dark chip): deliberately the
             // same dark-on-dark-blue pair on BOTH surfaces, like the app.
             hiBox: '#1B2536', hiText: '#FFFFFF'
         }
     };
-    // The Black theme: the dark palette on the Black card (shell.html body.black --card).
-    // Only the panel surface differs, the knock-out ring of a marker.
-    PALETTES.black = Object.assign({}, PALETTES.dark, { surface: '#141414' });
+    // The Black theme: the dark palette on the Black card (shell.html body.black: --card, --link, --link-on).
+    // Only the panel surface differs, the knock-out ring of a marker, and the accent.
+    PALETTES.black = Object.assign({}, PALETTES.dark, { surface: '#141414', link: '#FF6A52', linkOn: '#FF8A76' });
 
     var DAY_W = 360;            // viewBox units per day (= one viewport width)
     var HOUR_W = DAY_W / 24;    // 15 units per hour
@@ -741,7 +742,7 @@
             s += '<line x1="' + (DAY_W - 12) + '" y1="' + yTop.toFixed(1) + '" x2="' + DAY_W + '" y2="' + yTop.toFixed(1)
                 + '" stroke="' + pal.grid + '" stroke-width="1"/>';
             s += '<text x="' + (DAY_W - 4) + '" y="' + ((yTop + yBot) / 2 + 2.5).toFixed(1)
-                + '" text-anchor="end" font-size="8.5" fill="' + pal.faint + '">'
+                + '" text-anchor="end" font-size="8.5" fill="' + pal.muted + '">'
                 + esc(model.RAIN_TIER_LABELS[k - 1]) + '</text>';
         }
         return s;
@@ -1087,10 +1088,9 @@
                 + '" stroke="none" stroke-width="1" opacity="0.45"/>';
         }
         // Precip probability row every 3 h; past hours show the app's dash.
-        // Ink steps up with the chance — the wetter the hour, the more it
-        // wears the water color. Each figure is centred over the bar of the
-        // hour it is the chance for, not on the tick at that bar's left edge,
-        // where it read as half the hour before's.
+        // From 60 % a figure wears the water color, bold. Each is centred over
+        // the bar of the hour it is the chance for, not on the tick at that
+        // bar's left edge, where it read as half the hour before's.
         var over = '';
         for (i = 0; i < view.prob.length; i += 3) {
             // A midnight figure would start on a viewport seam, clipped by
@@ -1100,14 +1100,14 @@
             var px = xAt(view, i) + HOUR_W / 2;
             if (i < view.nowIndex) {
                 over += '<text x="' + px + '" y="' + probY + '" text-anchor="middle" font-size="' + probSize
-                    + '" font-weight="600" fill="' + pal.faint + '">–</text>';
+                    + '" font-weight="600" fill="' + pal.muted + '">–</text>';
                 continue;
             }
             var p = view.prob[i];
             if (p === null || p === undefined) { continue; }
-            var ink = p >= 60 ? pal.probHi : (p >= 30 ? pal.muted : pal.faint);
+            var likely = p >= 60;
             over += '<text x="' + px + '" y="' + probY + '" text-anchor="middle" font-size="' + probSize
-                + '" font-weight="' + (p >= 60 ? 700 : 600) + '" fill="' + ink + '">'
+                + '" font-weight="' + (likely ? 700 : 600) + '" fill="' + (likely ? pal.probHi : pal.muted) + '">'
                 + Math.round(p) + '%</text>';
         }
         return assemblePanel('temp', view, pal, {

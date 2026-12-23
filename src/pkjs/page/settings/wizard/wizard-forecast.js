@@ -39,11 +39,11 @@
 // feels-like line, the owner's, 2026-11-09).
 //
 // THE KEYS are the graph styles' (graph-styles.js GOVERNED, one list) less the length, which the
-// step's own picker sets, and the lines' Visible values, the grid lines (ADR 0013) and the graph
-// colours, which a look leaves as they are; a look marked `grid` (Days) turns the grid lines on
-// (withGrid), and a graph reads as it only with them on. Setup lays grid lines of its own on the
-// step's screen (SETUP'S GRID LINES), which no look reads by. Add a screen offers a days look its
-// days for a length (lookSpanOptions), every other look the hourly lengths.
+// step's own picker sets, and the lines' Visible values, the grid lines (ADR 0013), the graph
+// colours and Color by temperature, which a look leaves as they are; a look marked `grid` (Days)
+// turns the grid lines on (withGrid), and a graph reads as it only with them on. Setup lays grid
+// lines of its own on the step's screen (SETUP'S GRID LINES), which no look reads by. Add a screen
+// offers a days look its days for a length (lookSpanOptions), every other look the hourly lengths.
 //
 // HOW A GRAPH READS. Through the readings the watch's own modules give (reading): a line's style
 // only while the line draws, a Draw from key only while a drawn line reads it (draw-from.js
@@ -88,8 +88,8 @@
     var LINE_OF_STYLE = {};
     lineStyle.FORECAST_LINES.forEach(function (line) { LINE_OF_STYLE[line.styleKey] = line.key; });
     // The graph styles' governed keys (THE KEYS above) less the length, the Visible values, the
-    // grid lines and the colours.
-    var LEFT_AS_THEY_ARE = lineStyle.graphColorKeys().concat(lineAlert.METRIC_IDS.map(lineAlert.settingKey),
+    // grid lines, the colours and Color by temperature.
+    var LEFT_AS_THEY_ARE = lineStyle.graphColorSettings().concat(lineAlert.METRIC_IDS.map(lineAlert.settingKey),
         [forecastAxis.KEYS.gridLines, forecastAxis.KEYS.gridValues]);
     var KEYS = graphStyles.GOVERNED.filter(function (k) {
         return k !== 'forecastHours' && LEFT_AS_THEY_ARE.indexOf(k) === -1;

@@ -301,7 +301,7 @@ var graphSection = {
         // re-fetches (render-signature.js). Shown while the screen's High and low is drawn and its
         // graph draws a feels-like or dew point line (screens-page.js screenGraphTempLine): without
         // one the scale is the air temperature's own. A dormant scale (the numbers off, or no such
-        // line) is kept and sent as the default, so it never costs a resend.
+        // line) is kept, its option bit sent as the default's (forecast-axis.js DORMANT VALUES).
         type: 'toggle',
         messageKey: forecastAxis.KEYS.scale,
         label: 'High/low includes feels-like & dew point',

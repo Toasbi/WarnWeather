@@ -20,6 +20,7 @@ const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
 const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { tempInks } = require('../../helpers/temp-curve.js');
 const ui = require('../../../src/pkjs/config-ui/lib/ui.js');
 const { editorRows, editorRow, editorAddChips } = require('../../helpers/page-rows.js');
 
@@ -657,6 +658,61 @@ test('the page: the one graph\'s dialog on a watch without graphs of its own', (
   ['data-dlg-rename', 'deleteGraphStyle', 'graphOnScreen'].forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
 });
 
+test('the page: the temperature\'s colors are each graph\'s own; a graph stored before them starts on the defaults', async () => {
+  const p = bootGeneratedPage(TWO, 'emery');
+  p.clickTab('graphs');
+  // A graph's Temperature colors, two dialogs in from its own.
+  const openTemp = (page, n) => {
+    if (n) { page.tapAction('openGraph', n); }
+    ['graphColors', 'gcTemp'].forEach((id) => page.openNestedSheet(id));
+  };
+  // Out of the three dialogs again, one at a time.
+  const done = (page) => [0, 1, 2].forEach(() => page.doneDialog());
+  // The switch's row in the open dialog: whether it reads on, null without the row.
+  const reads = (page) => {
+    const m = /<button class="sw( on)?" data-k="colorByTemp"/.exec(page.modal.innerHTML);
+    return m ? Boolean(m[1]) : null;
+  };
+  // The pickers in it, by their keys.
+  const pickers = () => [...p.modal.innerHTML.matchAll(/data-color="(\w+)"/g)].map((m) => m[1]);
+  // The preview pinned at the dialog's top: how many colors its curve takes.
+  const inks = () => tempInks(p.modal.innerHTML.split('<div class="pin dlg-pin">')[1].split('<div class="card')[0]);
+  openTemp(p, 2);
+  assert.equal(reads(p), true, 'Long holds no value of the key: on');
+  assert.deepEqual(pickers(), ['gcTempLineDark', 'gcTempColdDark', 'gcTempHotDark']);
+  assert.deepEqual(inks().map((band) => band.pop()), ['#FF00AA', '#FF0000', '#FFFFFF'], 'every color on the pinned preview');
+  p.tapLink({ 'data-color-pick': '#00AAFF', 'data-k': 'gcTempColdDark' }, 'modal');
+  assert.deepEqual(inks().map((band) => band.pop()), ['#FF00AA', '#FF0000', '#00AAFF'], 'a pick shows at once');
+  p.clickModalToggle('colorByTemp');
+  assert.equal(reads(p), false);
+  assert.deepEqual(pickers(), ['gcTempLineDark'], 'off: the line\'s own color alone');
+  assert.deepEqual(inks().length, 1);
+  done(p);
+  assert.deepEqual([p.S.colorByTemp, p.S.gcTempColdDark], [true, '#FFFFFF'], 'the first graph keeps its own');
+  openTemp(p, 1);
+  assert.equal(reads(p), true);
+  done(p);
+  openTemp(p, 2);
+  assert.equal(reads(p), false, 'Long as it was left');
+  done(p);
+  // A copy of a graph has its colors; a graph from a template starts on the built-in ones, whatever
+  // the first graph's.
+  p.tapAction('newGraph');
+  p.pickOption('graphStyleNewFrom', 'copy2');
+  openTemp(p);
+  assert.equal(reads(p), false, 'a copy of Long');
+  done(p);
+  const blob = await p.save();
+  assert.deepEqual([blob].concat(GS.parse(blob).styles.filter(Boolean)).map((s) => [s.colorByTemp, s.gcTempColdDark]),
+    [[true, '#FFFFFF'], [false, '#00AAFF'], [false, '#00AAFF']], 'stored by graph');
+  const q = bootGeneratedPage(Object.assign({}, TWO, { colorByTemp: false }), 'emery');
+  q.clickTab('graphs');
+  q.tapAction('newGraph');
+  q.pickOption('graphStyleNewFrom', 'clean');
+  openTemp(q);
+  assert.equal(reads(q), true, 'from a template');
+});
+
 test('the page: Revert puts every graph back, the pick too', () => {
   const p = bootGeneratedPage(TWO, 'emery');
   // As the page opened: each graph whole (graph-style-forms.js healItem), drawing what TWO's does.
@@ -714,7 +770,8 @@ test('the page: New graph from a template opens the new graph\'s dialog, its nam
   // Each template's picture draws it at its own length (the Days template's a days graph: each day
   // named under its axis); a copy's at 24 hours, as the Your graphs card draws the graphs, though
   // Long stores the long span.
-  const daysPic = /id="nh-gs-days"[\s\S]*?<\/svg>/.exec(sheet)[0];
+  // The picture to its end: it holds pictures of its own (the temperature's two colors).
+  const daysPic = /id="nh-gs-days"[\s\S]*?<\/svg><\/span>/.exec(sheet)[0];
   assert.match(daysPic, /<g class="days-labels"/);
   const svg = require('../../../src/pkjs/page/settings/preview-svg.js');
   const longAt = (len) => svg.tagIds(WF.previewSvg(GS.atLength(GS.settingsFor(TWO, 1), len), EMERY, {}), 'gs-copy2');

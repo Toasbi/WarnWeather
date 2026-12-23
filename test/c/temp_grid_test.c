@@ -141,6 +141,43 @@ static void test_scale(void) {
     expect("ceil_div.pos", temp_grid_ceil_div(7, 2), 4);
 }
 
+// The temperature curve changes color on the 0° and the 30° lines' own rows (temp_axis_pad.h
+// temp_axis_under_h): over plots, bands and fits, the air's bytes on the whole scale or inside a
+// wider one.
+static void test_color_rows(void) {
+    static const TempAxisRange AIRS[] = { { 0, 250 }, { 40, 250 }, { 0, 180 }, { 60, 200 } };
+    static const TempAxisRange FITS[] = { { 0, 250 }, { 0, 90 }, { 110, 250 }, { 30, 170 } };
+    static const struct { const char *name; int limit, celsius; } ROWS[] = {
+        { "color.freezing_row", TEMP_AXIS_FREEZING_F, 0 }, { "color.hot_row", TEMP_AXIS_HOT_F, 30 },
+    };
+    for (int r = 0; r < 2; ++r) {
+        const int limit = ROWS[r].limit;
+        int cases = 0;
+        for (int base = 20; base <= 130; base += 11) {
+            for (int lo = limit - 72; lo < limit; lo += 5) {
+                for (int hi = limit; hi <= limit + 78; hi += 6) {
+                    for (int k = 0; k < 16; ++k) {
+                        const TempAxisRange air = AIRS[k / 4];
+                        const TempMargin m = { MARGIN, MARGIN };
+                        const TempAxisFit f = temp_axis_fit_range(FITS[k % 4], m, base, 250);
+                        TempGridScale s;
+                        if (!temp_grid_scale(base, f.off, f.d, f.span, air.lo, air.hi, lo, hi, true,
+                                             &s)) {
+                            continue;
+                        }
+                        const int rows = base - temp_grid_row(&s, ROWS[r].celsius);
+                        expect(ROWS[r].name, temp_axis_under_h(f, air, lo, hi, limit),
+                               rows < 0 ? 0 : rows > TEMP_AXIS_ALL_UNDER ? TEMP_AXIS_ALL_UNDER
+                                                                         : rows);
+                        ++cases;
+                    }
+                }
+            }
+        }
+        expect("color.cases", cases > 20000, 1);
+    }
+}
+
 static void test_lines(void) {
     TempGridScale s;
     TempGridLine l[TEMP_GRID_MAX_LINES];
@@ -1337,6 +1374,7 @@ static void test_give_way(void) {
 
 int main(void) {
     test_scale();
+    test_color_rows();
     test_lines();
     test_past_the_range();
     test_one_line();

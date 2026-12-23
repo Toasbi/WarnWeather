@@ -108,7 +108,9 @@ record it sends, so the watch doesn't change. This amends ADR 0013 and 0016.
   values, and `packRecord` packs it.
 - The records ride while a shown graph's display differs from the flat keys' as well
   (`recordsRide`), since only a record carries a screen's own. Otherwise none rides, and the
-  watch draws the flat look, as before.
+  watch draws the flat look, as before. (Since December 2026 one also rides for a graph whose High
+  and low is Off with High/low includes feels-like & dew point on: only its scale byte tells the
+  watch which bytes `TEMP_MIN` and `TEMP_MAX` stand on, `forecast-axis.js` `scaleUnsaid`.)
 - Emery's heaviest Clay bundle stays 697 B: three records, as before
   (`test/repo/inbox-size.test.js`).
 

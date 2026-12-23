@@ -169,6 +169,13 @@ test('a glyph: a tile of the watch\'s ground with the row drawn on it, in the co
   assert.ok(tile({ kind: 'bolt', color: '#FFFF00' }, 'radar').indexOf(shade('#FFFF00')) !== -1);
 });
 
+test('the temperature\'s glyph is in each of its line\'s colours, the coldest first (its row\'s `colors`)', () => {
+  const temp = legendOf('forecast', EMERY)[0].rows[0];
+  assert.deepEqual([temp.color, temp.colors], ['#FF0000', ['#FFFFFF', '#FF0000', '#FF00AA']]);
+  const glyph = svgLib.displayColors(svgLib.lineGlyph(4, 20, 7, 2.6, temp.colors));
+  assert.ok(L.glyph(temp, 'forecast', '#000000').indexOf(glyph) !== -1);
+});
+
 test('a screen\'s legend: each row its glyph and name; a screen of two graphs gives the upper one a row', () => {
   const one = L.rowsHtml(legendOf('outdoor', EMERY), '#000000');
   assert.deepEqual([...one.matchAll(/<span class="sl-n">([^<]*)<\/span>/g)].map((m) => m[1]),

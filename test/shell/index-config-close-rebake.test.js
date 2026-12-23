@@ -227,6 +227,29 @@ test('upgrade: a Clay-only highlight switch re-bakes a level word an older build
   assert.equal(uvLevel(after[0].STATUS_LEVELS_UINT8), 2, 'the watch gets UV\'s danger level at once');
 });
 
+test('Color by temperature: a flip sends the settings once, each way, and fetches nothing', (t) => {
+  // The line styling's last three bytes, one colour thrice while the switch is off (graph-wire.js).
+  const { h } = bootBaked(t, { secondaryLine: 'precip_prob', secondaryLineFill: true });
+  const fetches = h.count(FETCHING);
+  /**
+   * Save the switch and return the settings messages that followed.
+   * @param {boolean} on Color by temperature.
+   * @returns {Array.<number[]>} Each one's three colours.
+   */
+  const colorsSent = (on) => {
+    const before = h.sends.length;
+    h.saveSettings({ colorByTemp: on });
+    h.advance(5 * 1000);
+    return h.sends.slice(before).filter((d) => !isWeatherMessage(d)).map((d) => d.CLAY_LINE_STYLE_UINT8.slice(-3));
+  };
+  assert.deepEqual(colorsSent(true), [], 'on, the default: what the boot sent already says it');
+  assert.deepEqual(colorsSent(false), [[0xF0, 0xF0, 0xF0]], 'off: one message, red throughout');
+  assert.deepEqual(colorsSent(false), [], 'saved again as it is: nothing to send');
+  assert.deepEqual(colorsSent(true), [[0xFF, 0xF0, 0xF2]], 'on again: one message, the three');
+  assert.equal(h.count(FETCHING), fetches, 'no fetch');
+  assert.equal(h.uncaught.length, 0);
+});
+
 test('Clay, re-bake and fetch never share the channel: each waits for the one before', (t) => {
   let hold = false;
   const { h } = bootBaked(t, UV_ONLY, {

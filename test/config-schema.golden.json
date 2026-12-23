@@ -8044,6 +8044,7 @@
             "items": [
               {
                 "type": "segmented",
+                "full": true,
                 "messageKey": "@SunShows",
                 "label": "Shows",
                 "showWhen": {
@@ -15024,8 +15025,8 @@
                 "type": "sheet",
                 "sheetId": "graphColors",
                 "label": "Graph colors",
-                "hint": "Pick the colors of each metric and of the night shading.",
-                "navNote": "9",
+                "hint": "Pick the colors of the temperature, each metric, and the night shading.",
+                "navNote": "10",
                 "capabilities": [
                   "COLOR"
                 ],
@@ -15069,9 +15070,28 @@
                 "bw-light"
               ]
             },
-            "intro": "There is a row for each metric and one for the night shading. Each row keeps separate colors for the Dark and the Light theme.",
+            "intro": "There is a row for the temperature, one for each metric, and one for the night shading. Each row keeps separate colors for the Dark and the Light theme.",
             "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetAllGraphColors",
+                  "label": "Reset graph colors to defaults"
+                }
+              },
+              {
+                "type": "sheet",
+                "sheetId": "gcTemp",
+                "label": "Temperature",
+                "editBadgeFrom": {
+                  "resolver": "graphColorSwatch",
+                  "args": {
+                    "scope": "temp"
+                  }
+                }
+              },
               {
                 "type": "sheet",
                 "sheetId": "gcPrecip",
@@ -15170,12 +15190,6 @@
                     "scope": "night"
                   }
                 }
-              },
-              {
-                "type": "button",
-                "style": "link",
-                "action": "resetAllGraphColors",
-                "label": "Reset graph colors to defaults"
               }
             ]
           },
@@ -15239,6 +15253,180 @@
           },
           {
             "sheetOnly": true,
+            "sheetId": "gcTemp",
+            "title": "Temperature colors",
+            "capabilities": [
+              "COLOR"
+            ],
+            "showWhen": {
+              "key": "theme",
+              "nin": [
+                "bw",
+                "bw-light"
+              ]
+            },
+            "pinBlock": "temperaturePreview",
+            "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "colorByTemp,gcTempLineDark,gcTempLineLight,gcTempColdDark,gcTempColdLight,gcTempHotDark,gcTempHotLight",
+                  "label": "Reset to defaults"
+                }
+              },
+              {
+                "type": "toggle",
+                "messageKey": "colorByTemp",
+                "label": "Color by temperature",
+                "defaultValue": true,
+                "hint": "The temperature line changes its color below freezing and when it's hot."
+              },
+              {
+                "type": "color",
+                "messageKey": "gcTempLineDark",
+                "label": "Line",
+                "hint": null,
+                "defaultValue": 16711680,
+                "capabilities": [
+                  "COLOR"
+                ],
+                "showWhen": {
+                  "all": [
+                    {
+                      "key": "theme",
+                      "eq": "dark"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "color",
+                "messageKey": "gcTempLineLight",
+                "label": "Line",
+                "hint": null,
+                "defaultValue": 16711680,
+                "capabilities": [
+                  "COLOR"
+                ],
+                "showWhen": {
+                  "all": [
+                    {
+                      "key": "theme",
+                      "eq": "light"
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "color",
+                "messageKey": "gcTempColdDark",
+                "label": "Below freezing",
+                "hint": "Below 0 °C (32 °F).",
+                "defaultValue": 16777215,
+                "capabilities": [
+                  "COLOR"
+                ],
+                "showWhen": {
+                  "all": [
+                    {
+                      "key": "colorByTemp",
+                      "eq": true
+                    },
+                    {
+                      "all": [
+                        {
+                          "key": "theme",
+                          "eq": "dark"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "color",
+                "messageKey": "gcTempColdLight",
+                "label": "Below freezing",
+                "hint": "Below 0 °C (32 °F).",
+                "defaultValue": 0,
+                "capabilities": [
+                  "COLOR"
+                ],
+                "showWhen": {
+                  "all": [
+                    {
+                      "key": "colorByTemp",
+                      "eq": true
+                    },
+                    {
+                      "all": [
+                        {
+                          "key": "theme",
+                          "eq": "light"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "color",
+                "messageKey": "gcTempHotDark",
+                "label": "Hot",
+                "hint": "30 °C (86 °F) and above.",
+                "defaultValue": 16711850,
+                "capabilities": [
+                  "COLOR"
+                ],
+                "showWhen": {
+                  "all": [
+                    {
+                      "key": "colorByTemp",
+                      "eq": true
+                    },
+                    {
+                      "all": [
+                        {
+                          "key": "theme",
+                          "eq": "dark"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "color",
+                "messageKey": "gcTempHotLight",
+                "label": "Hot",
+                "hint": "30 °C (86 °F) and above.",
+                "defaultValue": 16711850,
+                "capabilities": [
+                  "COLOR"
+                ],
+                "showWhen": {
+                  "all": [
+                    {
+                      "key": "colorByTemp",
+                      "eq": true
+                    },
+                    {
+                      "all": [
+                        {
+                          "key": "theme",
+                          "eq": "light"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "sheetOnly": true,
             "sheetId": "gcPrecip",
             "title": "Precipitation % colors",
             "capabilities": [
@@ -15251,12 +15439,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcPrecipLineDark,gcPrecipLineLight,gcPrecipFillDark,gcPrecipFillLight,gcPrecipNightDark,gcPrecipNightLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcPrecipLineDark,gcPrecipLineLight,gcPrecipFillDark,gcPrecipFillLight,gcPrecipNightDark,gcPrecipNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcPrecipLineDark",
@@ -15379,8 +15572,7 @@
                   }
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -15396,12 +15588,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcCloudLineDark,gcCloudLineLight,gcCloudFillDark,gcCloudFillLight,gcCloudNightDark,gcCloudNightLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcCloudLineDark,gcCloudLineLight,gcCloudFillDark,gcCloudFillLight,gcCloudNightDark,gcCloudNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcCloudLineDark",
@@ -15524,8 +15721,7 @@
                   }
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -15541,12 +15737,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcWindLineDark,gcWindLineLight,gcWindFillDark,gcWindFillLight,gcWindNightDark,gcWindNightLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcWindLineDark,gcWindLineLight,gcWindFillDark,gcWindFillLight,gcWindNightDark,gcWindNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcWindLineDark",
@@ -15669,8 +15870,7 @@
                   }
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -15686,12 +15886,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcGustLineDark,gcGustLineLight,gcGustFillDark,gcGustFillLight,gcGustNightDark,gcGustNightLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcGustLineDark,gcGustLineLight,gcGustFillDark,gcGustFillLight,gcGustNightDark,gcGustNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcGustLineDark",
@@ -15814,8 +16019,7 @@
                   }
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -15831,12 +16035,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcUvLineDark,gcUvLineLight,gcUvFillDark,gcUvFillLight,gcUvNightDark,gcUvNightLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcUvLineDark,gcUvLineLight,gcUvFillDark,gcUvFillLight,gcUvNightDark,gcUvNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcUvLineDark",
@@ -15959,8 +16168,7 @@
                   }
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -15976,12 +16184,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcPressureLineDark,gcPressureLineLight,gcPressureFillDark,gcPressureFillLight,gcPressureNightDark,gcPressureNightLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcPressureLineDark,gcPressureLineLight,gcPressureFillDark,gcPressureFillLight,gcPressureNightDark,gcPressureNightLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcPressureLineDark",
@@ -16104,8 +16317,7 @@
                   }
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -16121,12 +16333,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcFeelsLineDark,gcFeelsLineLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcFeelsLineDark,gcFeelsLineLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcFeelsLineDark",
@@ -16163,8 +16380,7 @@
                   ]
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -16180,12 +16396,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcDewLineDark,gcDewLineLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcDewLineDark,gcDewLineLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcDewLineDark",
@@ -16222,8 +16443,7 @@
                   ]
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -16239,12 +16459,17 @@
                 "bw-light"
               ]
             },
-            "labelAction": {
-              "action": "resetGraphColors",
-              "arg": "gcNightHatchDark,gcNightHatchLight,gcNightBoundaryDark,gcNightBoundaryLight",
-              "label": "Reset to default"
-            },
+            "pinBlock": "forecastPreview",
             "items": [
+              {
+                "type": "subheader",
+                "text": "Colors",
+                "labelAction": {
+                  "action": "resetGraphColors",
+                  "arg": "gcNightHatchDark,gcNightHatchLight,gcNightBoundaryDark,gcNightBoundaryLight",
+                  "label": "Reset to defaults"
+                }
+              },
               {
                 "type": "color",
                 "messageKey": "gcNightHatchDark",
@@ -16317,8 +16542,7 @@
                   ]
                 }
               }
-            ],
-            "pinBlock": "forecastPreview"
+            ]
           },
           {
             "sheetOnly": true,
@@ -16852,6 +17076,10 @@
                   "args": {
                     "messageKey": "secondaryLine",
                     "sheets": {
+                      "temp": {
+                        "sheetId": "gcTemp",
+                        "label": "Temperature"
+                      },
                       "precip_prob": {
                         "sheetId": "gcPrecip",
                         "label": "Precipitation %"
@@ -16896,6 +17124,10 @@
                   "args": {
                     "lineKey": "secondaryLine",
                     "sheets": {
+                      "temp": {
+                        "sheetId": "gcTemp",
+                        "label": "Temperature"
+                      },
                       "precip_prob": {
                         "sheetId": "gcPrecip",
                         "label": "Precipitation %"
@@ -17459,6 +17691,10 @@
                   "args": {
                     "messageKey": "thirdLine",
                     "sheets": {
+                      "temp": {
+                        "sheetId": "gcTemp",
+                        "label": "Temperature"
+                      },
                       "precip_prob": {
                         "sheetId": "gcPrecip",
                         "label": "Precipitation %"
@@ -17503,6 +17739,10 @@
                   "args": {
                     "lineKey": "thirdLine",
                     "sheets": {
+                      "temp": {
+                        "sheetId": "gcTemp",
+                        "label": "Temperature"
+                      },
                       "precip_prob": {
                         "sheetId": "gcPrecip",
                         "label": "Precipitation %"
@@ -18070,6 +18310,10 @@
                   "args": {
                     "messageKey": "fourthLine",
                     "sheets": {
+                      "temp": {
+                        "sheetId": "gcTemp",
+                        "label": "Temperature"
+                      },
                       "precip_prob": {
                         "sheetId": "gcPrecip",
                         "label": "Precipitation %"
@@ -18114,6 +18358,10 @@
                   "args": {
                     "lineKey": "fourthLine",
                     "sheets": {
+                      "temp": {
+                        "sheetId": "gcTemp",
+                        "label": "Temperature"
+                      },
                       "precip_prob": {
                         "sheetId": "gcPrecip",
                         "label": "Precipitation %"
@@ -18685,6 +18933,10 @@
                   "args": {
                     "messageKey": "fifthLine",
                     "sheets": {
+                      "temp": {
+                        "sheetId": "gcTemp",
+                        "label": "Temperature"
+                      },
                       "precip_prob": {
                         "sheetId": "gcPrecip",
                         "label": "Precipitation %"
@@ -18729,6 +18981,10 @@
                   "args": {
                     "lineKey": "fifthLine",
                     "sheets": {
+                      "temp": {
+                        "sheetId": "gcTemp",
+                        "label": "Temperature"
+                      },
                       "precip_prob": {
                         "sheetId": "gcPrecip",
                         "label": "Precipitation %"

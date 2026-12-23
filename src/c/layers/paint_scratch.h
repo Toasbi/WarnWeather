@@ -45,6 +45,10 @@ typedef struct {
     int32_t step_s;              // emery: a slot's seconds: an hour, or a days graph's 3 hours
     uint8_t days;                // emery: a days graph's days (forecast_days.h), 0: hourly
 #endif
+#if defined(PBL_COLOR)
+    ChartLineSteps temp_steps;   // the temperature line's colors under its hot one: normal and
+                                 // below freezing (load_dataset), and their rows (fit_temp_axis)
+#endif
     time_t forecast_start;
     Series series[SERIES_COUNT];
 } ForecastDataset;
@@ -59,20 +63,19 @@ typedef struct {
 #define FORECAST_STEP_S(ds) BOTTOM_VIEW_STEP_SECONDS
 #endif
 
-// forecast_update_proc: the dataset, the chart layer it builds and draws in turn (the
-// plot's, then each stripe band's), the lines' vertices and the area fill's contour (one
+// forecast_update_proc: the chart layer it builds and draws in turn (the plot's, then each
+// stripe band's), the dataset, the lines' vertices and the area fill's contour (one
 // buffer: chart.h ChartLineLayer.points), the hour axis, the night bands and the rain
 // bars' palette rescaled to the wire range.
 typedef struct {
+    ChartLayer      layer;   // first: its fields are stored one by one, in the short encodings
     ForecastDataset ds;
-    ChartLayer      layer;
     GPoint          area_pts[FORECAST_MAX_ENTRIES + 2];
     ChartAxisSlot   axis_slots[FORECAST_MAX_ENTRIES];
     ChartBand       night_bands[FORECAST_NIGHTS_MAX];   // forecast_night.h NightSegments' cap
     ChartColorStop  scaled_bar_stops[PALETTE_MAX_STOPS];
 #if defined(PBL_PLATFORM_EMERY)
     ChartColorStop  style_bar_stops[PALETTE_MAX_STOPS];   // emery: a graph style's own palette
-    int16_t         scale_trend[FORECAST_MAX_ENTRIES];    // emery: an undrawn scale trend's bytes
     TempGridLine    grid_lines[TEMP_GRID_MAX_LINES];      // emery: the grid lines (temp_grid.h;
                                                           // temp_grid_fit's scratch before them)
     TempGridInkBox  hilo_ink[2];                          // emery: the high's and low's ink On graph

@@ -850,6 +850,7 @@ const HEAVIEST_SETTINGS = {
   // Grid lines on (one digit whatever the values say).
   gridLines: true, gridValues: 'right',
   doubleFlick: false,  // false: the longer JSON value
+  colorByTemp: true,  // on: the colors below freezing and from 30 °C up report too
   secondaryLine: 'precip_prob', secondaryLineFill: true, windScale: 'high',
   pressureScale: 'high', thirdLine: 'wind', barSource: 'precip_prob',
   // The third and fourth metric lines on their longest realistic options (the UI
@@ -1265,6 +1266,24 @@ test('snapshot reports largeGraphFont as a real boolean, on emery only', () => {
   });
 });
 
+test('snapshot reports colorByTemp as a real boolean, on unless switched off, on the color watches alone', () => {
+  // An unknown watch reads as a color one (platform.js), as for the graph colors.
+  [{ platform: 'basalt' }, EMERY, undefined].forEach((watchInfo) => {
+    [[{}, true], [{ colorByTemp: true }, true], [{ colorByTemp: false }, false]].forEach(([settings, want]) => {
+      assert.strictEqual(buildSettingsSnapshot(settings, watchInfo).colorByTemp, want,
+        JSON.stringify([watchInfo, settings]));
+    });
+  });
+  // A black and white watch has no such switch, so a leftover says nothing; the key stays (the lockstep).
+  ['diorite', 'flint', 'aplite'].forEach((platform) => {
+    [{}, { colorByTemp: true }, { colorByTemp: false }].forEach((settings) => {
+      const snap = buildSettingsSnapshot(settings, { platform });
+      assert.strictEqual(snap.colorByTemp, undefined, platform + ' ' + JSON.stringify(settings));
+      assert.ok(Object.prototype.hasOwnProperty.call(snap, 'colorByTemp'), platform);
+    });
+  });
+});
+
 test('snapshot includes doubleFlick as a real boolean', () => {
   assert.strictEqual(buildSettingsSnapshot({ doubleFlick: true }).doubleFlick, true);
   assert.strictEqual(buildSettingsSnapshot({}).doubleFlick, false);
@@ -1415,6 +1434,28 @@ test('graph colours report as #RRGGBB, and default while still on the built-in',
   GRAPH_COLOR_FIELDS.forEach((field) => {
     assert.strictEqual(typeof snap[field], 'string', field + ' must serialize as a string');
   });
+});
+
+// The temperature line's colors, whatever the metrics on the lines are: its own always, and the
+// two it takes at the steps while Color by temperature is on.
+test('the temperature line\'s colours report, below freezing and from 30 °C up only with Color by temperature on', () => {
+  const report = (settings, watchInfo) => {
+    const snap = buildSettingsSnapshot(settings, watchInfo || EMERY);
+    return ['tempLineColor', 'tempColdColor', 'tempHotColor'].map((field) => {
+      assert.ok(Object.prototype.hasOwnProperty.call(snap, field), field + ' is always a key');
+      return snap[field];
+    });
+  };
+  const PICKS = { gcTempLineDark: 0x00FF00, gcTempColdDark: '#00AAFF', gcTempHotLight: 0xFF5500 };
+  assert.deepEqual(report({ theme: 'dark' }), ['default', 'default', 'default']);
+  assert.deepEqual(report(Object.assign({ theme: 'dark' }, PICKS)), ['#00FF00', '#00AAFF', 'default'], 'the dark picks');
+  assert.deepEqual(report(Object.assign({ theme: 'light' }, PICKS)), ['default', 'default', '#FF5500'], 'the light ones');
+  assert.deepEqual(report(Object.assign({ theme: 'dark', colorByTemp: false }, PICKS)), ['#00FF00', undefined, undefined],
+    'off: the line\'s own alone');
+  // Nothing painted in color, nothing reported.
+  assert.deepEqual(report(Object.assign({ theme: 'bw' }, PICKS)), [undefined, undefined, undefined]);
+  ['diorite', 'aplite'].forEach((platform) =>
+    assert.deepEqual(report(PICKS, { platform }), [undefined, undefined, undefined], platform));
 });
 
 // The whole point of the 'default' encoding: with concrete defaults there is no sentinel
@@ -1643,6 +1684,8 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // without the graph) in the place of the first graph's forecastAxisNumbers and grid, and on emery
 // dayNightShading, made it 4145 of 4608, headroom 463. Each screen's Stack high and low in its code
 // (100000 with it: 6 digits, as the fixture's three are) made it 4148 of 4608, headroom 460.
+// Color by temperature (colorByTemp) with the temperature line's three colors made it 4244 of 4608,
+// headroom 364.
 const { fitHeader, MAX_SETTINGS_BYTES } = require('../../../src/pkjs/telemetry/application/telemetry-settings.js');
 
 // A header past the cap would be refused whole (a 413 that nothing retries, and the fetches the

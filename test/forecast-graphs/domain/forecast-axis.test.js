@@ -124,6 +124,19 @@ test('bakesScale: a known emery with the option stored on, blind to numbers and 
     assert.equal(forecastAxis.bakesScale({ forecastAxisScale: true }, env(p)), false, String(p)));
 });
 
+test('scaleUnsaid: the scale baked with a line on it, under a High and low that is Off', () => {
+  const S = { forecastAxisScale: true, forecastAxisNumbers: 'off', secondaryLine: 'feels' };
+  const unsaid = (over, p) => forecastAxis.scaleUnsaid(Object.assign({}, S, over), env(p || 'emery'));
+  assert.equal(unsaid({}), true);
+  assert.equal(unsaid({ secondaryLine: 'wind', fifthLine: 'dew' }), true, 'a dew point line on the Fourth metric');
+  assert.equal(unsaid({ forecastAxisNumbers: 'graph' }), false, 'On graph names it: the option bit says so');
+  assert.equal(unsaid({ forecastAxisNumbers: 'axis' }), false, 'On axis too');
+  assert.equal(unsaid({ secondaryLine: 'wind' }), false, 'no line on it: the ends are the air\'s');
+  assert.equal(unsaid({ forecastAxisScale: false }), false, 'the option off: the air\'s');
+  NON_EMERY.concat([null]).forEach((p) =>
+    assert.equal(forecastAxis.scaleUnsaid(S, env(p)), false, String(p) + ' bakes none'));
+});
+
 test('signature: \'scale\' only while the option and a temperature-axis line are on', () => {
   assert.equal(forecastAxis.signature({}), '');
   assert.equal(forecastAxis.signature({ forecastAxisScale: false, secondaryLine: 'dew' }), '');

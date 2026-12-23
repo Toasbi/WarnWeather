@@ -51,18 +51,13 @@ function placeAttrs(place) {
  * same closeModal anyway).
  * @param {string} titleId DOM id for the title span (aria-labelledby target).
  * @param {string} titleHtml Escaped/HTML title content.
- * @param {string} [afterTitleHtml] Optional markup seated directly after the title text
- *   (the edit sheet's reset button). It sits BESIDE the title rather than out at the
- *   right edge — the close button is the only thing that owns that corner, so the header
- *   packs from the left and the close pushes itself over with margin-left:auto.
  * @param {string} [closeAttr] The close button's data attribute: data-select-close (the
  *   shared dialog's), or data-psheet-close for a sheet over a dialog (engine.js renderPickSheet).
  * @returns {string} Header markup.
  */
-function sheetHeader(titleId, titleHtml, afterTitleHtml, closeAttr) {
+function sheetHeader(titleId, titleHtml, closeAttr) {
   return '<div class="ssel-modal-hdr"><span class="ssel-modal-ttl" id="' + titleId + '">'
-    + titleHtml + '</span>' + (afterTitleHtml || '')
-    + '<button type="button" class="ssel-modal-close" ' + (closeAttr || 'data-select-close')
+    + titleHtml + '</span><button type="button" class="ssel-modal-close" ' + (closeAttr || 'data-select-close')
     + ' aria-label="Close">×</button></div>';
 }
 

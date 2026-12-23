@@ -1059,6 +1059,18 @@ test('every look has the night shading on, and the looks are the graph styles\' 
   assert.equal(ctx.S.dayNightShading, true);
 });
 
+test('a look leaves Color by temperature as it is, as it does the graph\'s colors: a graph with it off still reads as '
+  + 'its look', () => {
+  FORECAST.LOOKS.forEach((look) => assert.equal(
+    'colorByTemp' in FORECAST.valuesAt(look.id, {}, null, { colorByTemp: true }), false, look.id));
+  const { ctx, dom } = openSetup({ saved: { colorByTemp: false } });
+  walkTo(dom, 'forecastLook');
+  assert.equal(dom.picker().selected, 'classic', 'not "Your own"');
+  dom.pick('forecastLook', 'stripes');
+  assert.equal(ctx.S.secondaryLine, 'cloud', 'the look is laid on');
+  assert.equal(ctx.S.colorByTemp, false, 'the switch as it was');
+});
+
 test('each look\'s copy: the high and low on the graph only where the watch draws them there', () => {
   const desc = (p, look) => {
     const { dom } = openSetup({ platform: p });

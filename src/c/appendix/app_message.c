@@ -521,6 +521,10 @@ _Static_assert(LINE_STYLE_EXT_OFFSET == LINE_STYLE_NIGHT_OFFSET + NIGHT_COLOR_BY
 // growth contract; WW_LINE_STYLE-guarded like the block above.
 #define LINE_STYLE_FIFTH_OFFSET 12
 #define LINE_STYLE_FIFTH_BYTES 2
+// Fourth appended tail block: bytes [14..16] ARE the TEMP_COLORS persist blob (the
+// temperature line's colors), byte for byte — layout in persist.h. Own length check, per
+// the growth contract; its consumption is colour-only like the night block's.
+#define LINE_STYLE_TEMP_OFFSET 14
 
 static bool handle_line_style(DictionaryIterator *iterator, bool *forecast_dirty) {
     Tuple *tuple = dict_find(iterator, MESSAGE_KEY_CLAY_LINE_STYLE_UINT8);
@@ -534,14 +538,21 @@ static bool handle_line_style(DictionaryIterator *iterator, bool *forecast_dirty
     // the bar/radar palettes and the threshold blob already use), so build the
     // GColor directly — GColorFromHEX takes 0xRRGGBB and would mangle these.
     const uint8_t *b = tuple->value->data;
+#if defined(PBL_COLOR)
+    // The fourth tail block, first and straight into the dirty flag: among the others it costs
+    // basalt's image 28 bytes more.
+    if (tuple->length >= LINE_STYLE_TEMP_OFFSET + TEMP_COLOR_BYTES) {
+        *forecast_dirty |= persist_set_temp_colors(&b[LINE_STYLE_TEMP_OFFSET]);
+    }
+#endif
     bool changed = false;
     changed |= persist_series_set_color(SERIES_SECOND, (GColor){ .argb = b[0] });
     changed |= persist_set_fill_color((GColor){ .argb = b[1] });
     changed |= persist_series_set_color(SERIES_THIRD, (GColor){ .argb = b[2] });
     changed |= persist_set_line_fill((b[3] & LINE_STYLE_FLAG_SECONDARY_FILL) != 0);
 #if defined(PBL_COLOR)
-    // Optional tail: store it straight through, so forecast_layer.c reads the
-    // wire's own bytes back in a single persist hit.
+    // Optional tails: store them straight through, so forecast_layer.c reads the
+    // wire's own bytes back in a single persist hit each.
     if (tuple->length >= LINE_STYLE_NIGHT_OFFSET + NIGHT_COLOR_BYTES) {
         changed |= persist_set_night_colors(&b[LINE_STYLE_NIGHT_OFFSET]);
     }

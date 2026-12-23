@@ -288,6 +288,18 @@ bool persist_set_forecast_numbers_bold(bool bold);
 #define NIGHT_COLOR_BYTES 4
 bool persist_set_night_colors(const uint8_t colors[NIGHT_COLOR_BYTES]);
 void persist_get_night_colors(uint8_t out[NIGHT_COLOR_BYTES]);
+
+// CANONICAL layout of the TEMP_COLORS blob: the forecast's temperature line's colors (GitHub
+// issue #167), copied verbatim off the end of CLAY_LINE_STYLE_UINT8 (bytes 14..16; app_message.c).
+// Three packed GColor8 argb bytes:
+//   [0] below freezing (under 32 °F)   [1] in between   [2] hot (from 86 °F, 30 °C, up)
+// forecast_layer.c names these indices in its `enum temp_ink`. With Color by temperature off the
+// phone sends the middle one three times. Get always fills out[], defaulting to the phone's own
+// defaults when unset/short (a watch that updated before the phone sent its settings again): the
+// theme's foreground, red and fashion magenta.
+#define TEMP_COLOR_BYTES 3
+bool persist_set_temp_colors(const uint8_t colors[TEMP_COLOR_BYTES]);
+void persist_get_temp_colors(uint8_t out[TEMP_COLOR_BYTES]);
 #endif
 
 // The night-light tint is hardware, not style: only a watch with an RGB backlight

@@ -2,7 +2,7 @@
 // A heavy look on Pebble Time 2, shaped like the heaviest presets users save: three screens of its
 // own, each with its own graph display and Daily summary, two more status bars, and five graphs
 // beside the first, a few of each graph's values picked. The page stores each graph whole: every
-// value the page keeps of a graph (graph-styles.js GOVERNED, 68 of them), most at their default. A
+// value the page keeps of a graph (graph-styles.js GOVERNED), most at their default. A
 // preset that held that store's text held about four times what the look holds, and 4 of them once
 // filled the list's room (test/page/settings/saved-presets-page.test.js). The app's presets are looks
 // like this one too: test/settings/adapter/settings-url-budget.test.js stands 5 of them in for the
@@ -51,6 +51,25 @@ const GRAPH_PICKS = Object.freeze([
   { rainBarColor: 'white', forecastHours: '24', gustLineShow: 'alert' }
 ]);
 
+/** The temperature's colours and their switch, which joined after 3.7: settings and presets stored
+ * by an app before them hold none, in the first graph or in another (withoutTempColors). */
+const TEMP_COLOR_KEYS = Object.freeze(['colorByTemp', 'gcTempLineDark', 'gcTempLineLight', 'gcTempColdDark',
+  'gcTempColdLight', 'gcTempHotDark', 'gcTempHotLight']);
+
+/**
+ * Settings, or a preset's values, as an app before the temperature's colours stored them.
+ * @param {Object} S Settings with their graphs' text.
+ * @returns {Object} A copy.
+ */
+function withoutTempColors(S) {
+  const GS = require(path.join(SRC, 'forecast-graphs/domain/graph-styles.js'));
+  const drop = (o) => { TEMP_COLOR_KEYS.forEach((k) => { delete o[k]; }); return true; };
+  const out = Object.assign({}, S);
+  drop(out);
+  GS.rewriteStoredStyles(out, drop);
+  return out;
+}
+
 /** The graphs' names: graph 2's and graph 5's. */
 const GRAPH_NAMES = Object.freeze({ 1: 'Week', 4: 'Clean' });
 
@@ -97,4 +116,4 @@ function heavyEntries() {
   return [1, 2, 3, 4, 5].map((n) => ({ id: 'heavy-look-' + n, text: heavyText('Heavy look ' + n) }));
 }
 
-module.exports = { GRAPH_PICKS, heavySettings, heavyEntries };
+module.exports = { GRAPH_PICKS, TEMP_COLOR_KEYS, heavySettings, heavyEntries, withoutTempColors };

@@ -297,6 +297,26 @@ static inline void temp_axis_rows(int16_t *values, int n, TempAxisFit f, bool ga
     }
 }
 
+// COLOR BY TEMPERATURE (GitHub issue #167). The rows over the plot's zero row under which the
+// temperature is below `limit` °F: where the curve changes color (chart.h ChartLineSteps), at
+// TEMP_AXIS_FREEZING_F and TEMP_AXIS_HOT_F. `air` are the bytes of the curve's lowest and
+// highest temperature, `lo` and `hi` °F, and `f` its fit, so the row is the one a value of exactly
+// `limit` lands on: the 0° and 30° grid lines' (temp_grid.h THE SCALE). Held to 0 (nothing of the
+// curve is lower) and TEMP_AXIS_ALL_UNDER (all of it is, whatever the plot's height): emery's fit
+// covers only the hours on screen, whose rows can all lie on one side of it.
+#define TEMP_AXIS_FREEZING_F 32
+#define TEMP_AXIS_HOT_F      86
+#define TEMP_AXIS_ALL_UNDER  255
+static inline int temp_axis_under_h(TempAxisFit f, TempAxisRange air, int lo, int hi, int limit) {
+    if (lo >= limit) { return 0; }
+    if (hi < limit) { return TEMP_AXIS_ALL_UNDER; }
+    const int degrees = hi - lo;   // at least 1: lo < limit <= hi
+    const int h = f.off + (air.lo * degrees + (limit - lo) * (air.hi - air.lo))
+                          * f.d / (degrees * f.span);
+    if (h < 0) { return 0; }
+    return h < TEMP_AXIS_ALL_UNDER ? h : TEMP_AXIS_ALL_UNDER;
+}
+
 // THE LABELS (owner, 2026-10-02). The hi/lo temperature labels left of the graph line up with
 // the temperature curve's highest and lowest rows when there is space: each label's INK (its
 // digit cap, status_metrics.h) is centred on its row. Each label only ever moves inward from

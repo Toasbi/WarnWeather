@@ -19,7 +19,7 @@ const look = require('../../../src/pkjs/page/settings/saved-presets-look.js');
 const { PRESETS_KEY } = require('../../../src/pkjs/settings/domain/private-settings.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
-const { heavySettings } = require('../../helpers/heavy-look.js');
+const { TEMP_COLOR_KEYS, heavySettings, withoutTempColors } = require('../../helpers/heavy-look.js');
 const { page, switcher } = require('../../helpers/presets-page.js');
 
 const engine = global.PConf.engine;
@@ -260,6 +260,23 @@ test('a preset of the page\'s own look reads on, five graphs and all, in whateve
   const older = Object.assign({}, stored, { graphStyles: JSON.stringify(turned(JSON.parse(stored.graphStyles))) });
   assert.notEqual(older.graphStyles, stored.graphStyles, 'premise: another text');
   assert.equal(switcher(page(t, { cfg: older, userData: { presets: list } })).name, 'Heavy');
+});
+
+test('a preset on before an update reads on after it: neither it nor the graphs stored then name the temperature\'s '
+  + 'colours', (t) => {
+  const { stored, schema: heavySchema, env } = heavySettings();
+  const list = [look.makePreset(heavySchema, stored, env, 'Heavy', '3.7.0')];
+  const before = withoutTempColors(stored);
+  TEMP_COLOR_KEYS.forEach((k) => [list, before].forEach((v) =>
+    assert.equal(JSON.stringify(v).indexOf(k), -1, 'premise: no word of ' + k)));
+  const h = page(t, { cfg: before, userData: { presets: list } });
+  assert.equal(switcher(h).name, 'Heavy');
+  assert.deepEqual([h.S.colorByTemp].concat(JSON.parse(h.S.graphStyles).styles.filter(Boolean).map((st) => st.colorByTemp)),
+    [true, true, true, true, true, true], 'on, in each graph as in the first');
+  // They are the look's: with the switch off, or another colour, the settings are no longer that preset's.
+  [{ colorByTemp: false }, { gcTempHotLight: '#FF5500' }].forEach((pick) => assert.equal(
+    switcher(page(t, { cfg: Object.assign({}, stored, pick), userData: { presets: list } })).name, 'Your settings',
+    JSON.stringify(pick)));
 });
 
 test('the check answers as the Apply worked out and settled does, over the app\'s presets and a heavy look\'s, with the '

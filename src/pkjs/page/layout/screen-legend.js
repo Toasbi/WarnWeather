@@ -117,8 +117,7 @@
         if (row.fill) { e += row.fillColor ? rect(4, 7, 16, 5, row.fillColor) : rect(4, 7, 16, 5, fg, 'fill-opacity="0.5"'); }
         switch (row.kind) {
         case 'line':
-            e += '<line x1="4" y1="7" x2="20" y2="7" stroke="' + c + '" stroke-width="' + (row.bold ? 2.6 : 1.4)
-                + '" stroke-linecap="round"></line>';
+            e += svgLib.lineGlyph(4, 20, 7, row.bold ? 2.6 : 1.4, row.colors || [c]);
             break;
         case 'dots':
             [5, 10.8, 16.6].forEach(function (x) { e += rect(x, 5.8, 2.4, 2.4, c); });

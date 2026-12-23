@@ -492,8 +492,8 @@ if (typeof require !== 'undefined') {
         return thresholdDisplayColor(S, args.keyStem, args.which, env);
     });
 
-    // Reset-to-defaults for one threshold kind (the small button beside the slider's
-    // label). Returns true so the engine re-renders.
+    // Reset-to-defaults for one threshold kind (the Reset in its levels card's header).
+    // Returns true so the engine re-renders.
     PConf.actions = PConf.actions || {};
     PConf.actions.resetThresholds = function (stem, S, env, defaultOf) {
         if (!stem || !S || !THRESHOLD_RANGES[stem] || !defaultOf) { return false; }
@@ -585,10 +585,11 @@ if (typeof require !== 'undefined') {
     //
     // ONE DOT PER PICKER in that row's sheet — three for a metric (line, fill, night
     // tint), one for feels (which never fills, so line-style hands it no fill or tint
-    // key) and two for the night band — so the badge is the row's whole colour state
-    // rather than a sample of it, and the dot count also says how many pickers are
-    // behind the row. The threshold badge shows two dots for the same reason: a threshold
-    // kind owns exactly two colours.
+    // key), two for the night band and three for the temperature, one while Color by
+    // temperature is off (its sheet shows one picker then) — so the badge is the row's whole
+    // colour state rather than a sample of it, and the dot count also says how many pickers
+    // are behind the row. The threshold badge shows two dots for the same reason: a
+    // threshold kind owns exactly two colours.
     //
     // The last dot of a multi-dot row is drawn as a ring purely so several chips read
     // as several colours instead of one bar; unlike the threshold badge's ring — the
@@ -610,7 +611,7 @@ if (typeof require !== 'undefined') {
         if (!lineStyle || !env || !env.color || !args || !args.scope) { return null; }
         var scope = args.scope;
         var sfx = lineStyle.renderContextFor(S, {color: true, themePolarity: true}).suffix;
-        var roles = lineStyle.graphColorRoles(scope);
+        var roles = scope === 'temp' && !lineStyle.colorByTemp(S) ? ['Line'] : lineStyle.graphColorRoles(scope);
         var dots = [], i;
         for (i = 0; i < roles.length; i++) {
             dots.push({
@@ -990,7 +991,7 @@ if (typeof require !== 'undefined') {
             + (radarOn ? ', incl. radar' : '');
         var verdict = ok
             ? '<b>~' + daily + ' calls/day ✓</b>'
-            : '<b style="color:#FF6A52">~' + daily + ' calls/day ✗ over budget</b>';
+            : '<b style="color:var(--link)">~' + daily + ' calls/day ✗ over budget</b>';
         var html = '<b>Free plan: ' + B.LIMIT_DAY + ' calls/day, ' + B.LIMIT_HOUR + '/hour.</b> '
             + 'Your settings: ' + settingsBits + ' → ' + verdict + '.';
         html += unlockRuleHtml(B, state, sleep, radarOn ? ' with radar' : '');
@@ -1045,7 +1046,7 @@ if (typeof require !== 'undefined') {
         // "10,000" like the hints around this read-out (RAINBOW_KEY_HINT, RAINBOW_BUDGET_HINT).
         var verdict = B.fits(state, interval)
             ? '<b>~' + withThousands(monthly) + ' calls/month ✓</b>'
-            : '<b style="color:#FF6A52">~' + withThousands(monthly) + ' calls/month ✗ over budget</b>';
+            : '<b style="color:var(--link)">~' + withThousands(monthly) + ' calls/month ✗ over budget</b>';
         // Bare content, no .static wrapper: same .blockrow rule as tomorrowioBudgetBlock.
         return '<b>Free plan: ' + withThousands(B.LIMIT_MONTH) + ' calls/month.</b> '
             + 'Your settings: ' + settingsBits + ' → ' + verdict + '.'
@@ -1347,7 +1348,7 @@ if (typeof require !== 'undefined') {
     }
     PConf.hintResolvers.register('radarColorHint', radarColorHint);
 
-    // Reset-to-defaults for EVERY graph colour (the Graph colors dialog's link): each
+    // Reset-to-defaults for EVERY graph colour (the Graph colors dialog's Reset): each
     // metric's sheet keeps its own reset (resetGraphColors, its key list in the button's
     // arg); this one walks the full key set line-style.js hands out, so it cannot miss a
     // row the schema adds. Each key lands on its schema default through the engine.
@@ -1359,18 +1360,8 @@ if (typeof require !== 'undefined') {
      * @returns {boolean} true so the engine re-renders.
      */
     PConf.actions.resetAllGraphColors = function (arg, S, env, defaultOf) {
-        if (!S || !defaultOf || !lineStyle) { return false; }
-        var scopes = forecastMetrics.METRICS.map(function (m) { return m.id; }).concat(['night']);
-        scopes.forEach(function (scope) {
-            lineStyle.graphColorRoles(scope).forEach(function (role) {
-                ['Dark', 'Light'].forEach(function (sfx) {
-                    var key = lineStyle.graphColorKey(scope, role, sfx);
-                    var d = defaultOf(key);
-                    if (typeof d !== 'undefined') { S[key] = d; }
-                });
-            });
-        });
-        return true;
+        if (!lineStyle) { return false; }
+        return PConf.actions.resetGraphColors(lineStyle.graphColorSettings().join(','), S, env, defaultOf);
     };
 
     if (typeof module !== 'undefined' && module.exports) {

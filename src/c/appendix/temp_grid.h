@@ -10,9 +10,10 @@
 //
 // THE SCALE. The lines follow the curve's own temperature scale. The phone sends TEMP_MIN and
 // TEMP_MAX as whole °F, and the curve's bytes on a band through them: the air's lowest and
-// highest byte over every hour sent are TEMP_MIN and TEMP_MAX, or, with the high and low
-// naming the scale (config.h GRAPH_OPT_SCALE_NUMS), bytes 0 and 250 are (forecast-series.js
-// applyForecastSeries, jointTempAxisBand). fit_temp_axis then puts byte b on row
+// highest byte over every hour sent are TEMP_MIN and TEMP_MAX, or, where the two name the scale of
+// every feels-like and dew point line shown (graph_style.h GS_SCALE), bytes 0 and 250 are
+// (forecast-series.js applyForecastSeries, jointTempAxisBand; forecast_layer.c
+// forecast_temp_ends). fit_temp_axis then puts byte b on row
 // off + b * d / span above the plot's zero row (temp_axis_pad.h TempAxisFit), which the curve
 // takes floored. So a temperature t in the display unit stands on screen row
 //     y(t) = y0 - floor((p * t + q) / r)

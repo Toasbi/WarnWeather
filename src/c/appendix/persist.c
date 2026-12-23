@@ -176,7 +176,10 @@ enum key {
     // Appended: Daily summary's days (DAILY_SUMMARY_UINT8, layout in daily_summary.h;
     // docs/adr/0015), stored as sent so the summary shows after a restart. emery only, listed
     // everywhere (append-only).
-    DAILY_SUMMARY                 // 73 — <= DAILY_SUMMARY_MAX_BYTES, absent = none
+    DAILY_SUMMARY,                // 73 — <= DAILY_SUMMARY_MAX_BYTES, absent = none
+    // Appended: the temperature line's colors (bytes [14..16] of CLAY_LINE_STYLE_UINT8, layout
+    // in persist.h). Color watches only (PBL_COLOR), listed everywhere (append-only).
+    TEMP_COLORS                   // 74 — TEMP_COLOR_BYTES, absent = the defaults
 };
 
 // Setters report whether the stored value actually changed so callers can
@@ -1029,6 +1032,20 @@ void persist_get_night_colors(uint8_t out[NIGHT_COLOR_BYTES]) {
         return;  // short/corrupt — keep the defaults
     }
     memcpy(out, stored, sizeof(stored));
+}
+
+bool persist_set_temp_colors(const uint8_t colors[TEMP_COLOR_BYTES]) {
+    return write_data_if_changed(TEMP_COLORS, colors, TEMP_COLOR_BYTES);
+}
+
+void persist_get_temp_colors(uint8_t out[TEMP_COLOR_BYTES]) {
+    // The defaults write every byte, so nothing a short read left stays. A missing slot reads
+    // short too.
+    if (store_read_data(TEMP_COLORS, out, TEMP_COLOR_BYTES) < TEMP_COLOR_BYTES) {
+        out[0] = theme_fg().argb;
+        out[1] = GColorRed.argb;
+        out[2] = GColorFashionMagenta.argb;
+    }
 }
 #endif  // PBL_COLOR
 
