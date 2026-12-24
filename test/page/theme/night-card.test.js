@@ -87,8 +87,7 @@ function outlineOf(state, env) {
   return [...card.matchAll(ROW_RE)].map((m) => {
     const own = card.slice(m.index + 1).split(/<(?:div|button)(?: type="button")? class="row/)[0];
     const title = OPENER_RE.test(own) && /class="lbl">([^<]*)</.exec(own);
-    // ` wrap` only says the hint is long enough to wrap under the label.
-    return m[1].replace(/ wrap\b/, '') + (title ? ':' + title[1] : '');
+    return m[1] + (title ? ':' + title[1] : '');
   });
 }
 

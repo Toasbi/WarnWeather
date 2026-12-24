@@ -32,8 +32,7 @@ var PROVIDER_OPTIONS = [
 var TOMORROWIO_CREDIT = 'Powered by <a target=\'_blank\' href=\'https://www.tomorrow.io\'>Tomorrow.io</a>.';
 
 // Per-provider "why it's best" note: the Provider's hintByValue, so only the picked provider's
-// rationale renders. The hinted-row wrap layout flows it around the trigger and gives it the full
-// row width below. The short tags are the options' descs (PROVIDER_OPTIONS).
+// rationale renders. The short tags are the options' descs (PROVIDER_OPTIONS).
 var PROVIDER_WHY = {
     dwd: 'Germany\'s national weather service, with the most accurate forecasts in Germany and decent ones across Central Europe (ICON model). No API key needed.',
     metno: 'The service behind yr.no. Best in the Nordics, with a 2.5 km model, and solid worldwide. No API key needed.',

@@ -260,7 +260,7 @@
   .subhdr.grp .lbl-act + .sw { margin-left: 12px; }
   /* A group's button (a text card's Add value) at the head's right end, as its switch would be. */
   .subhdr.grp .thr-btn { margin-left: auto; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 14px 16px; border-bottom: 1px solid var(--row-line); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 14px 16px; border-bottom: 1px solid var(--row-line); }
   /* stacked rows are a column, so the .row flex `gap` would space label/hint/control far apart;
      zero it and let the hint's own margin-top own the label→hint gap (matching non-stacked rows).
      nowrap: a column never needs to wrap, and .row's wrap made Chrome size the row before an
@@ -304,10 +304,6 @@
   /* a From–To row (an inline group with a groupLabel): the two pickers joined by a dash */
   .row.hours .rgt.hrs { display: inline-flex; align-items: center; gap: 6px; }
   .hrs-dash { color: var(--muted); font-weight: 600; }
-  /* its hint runs full width under the label and pickers (as .segwide's does); the
-     pickers drop under the label on a phone too narrow for both (the .row rule below) */
-  .row.hours { column-gap: 14px; }
-  .row.hours > .hint { flex-basis: 100%; margin-top: 0; }
   /* the switcher of a tab's panes (engine renderPanes): its segments share the width by their
      labels' length, so the longest still fits a 320 px phone, each tall enough for a thumb */
   .pane-seg { display: flex; width: 100%; margin-bottom: 14px; padding: 4px; border-radius: 12px; }
@@ -332,13 +328,15 @@
   .row.inline .icell .lbl { white-space: nowrap; }
   .row .lbl { font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--lbl); }
   .row .hint { font-size: 12.5px; color: var(--hint); line-height: 1.55; margin-top: 4px; }
+  /* a hint that isn't beside its control runs across the row, under the label and the control
+     (engine renderRow, a From–To row's too) */
+  .row:not(.stack) > div.hint { flex-basis: 100%; margin-top: 0; }
   .row .hint a { color: var(--link); }
-  .row .lft { min-width: 0; flex: 1; }
+  .row .lft { min-width: 0; flex: 1 1 88px; }
   .row .rgt { flex: none; }
-  /* A label + control row (.row wraps): when the control leaves the label less room than
-     its longest word (and the '?' riding it), the control drops onto a line of its own,
-     right-aligned under the label, instead of sliding over the text — a narrow phone, or
-     a full-screen dialog's inset card. Wide enough, nothing changes. */
+  /* A label + control row (.row wraps): when the control leaves the label less than 88px, or
+     less than its longest word (and the '?' riding it), the control drops onto a line of its
+     own, right-aligned under the label: on a narrow phone, or in a full-screen dialog's card. */
   .row > .lft { min-width: -webkit-min-content; min-width: min-content; }
   .row > .rgt { margin-left: auto; }
   /* A switch is an inline box on its cell's text baseline, so the line's descent (the
@@ -346,17 +344,6 @@
      a 28px switch, centred 2px high, and anything under it sat 4px further off. Top-
      aligned, the switch IS the line, so the cell is exactly the switch. */
   .row .rgt .sw { vertical-align: top; }
-  .row.wrap { display: block; }
-  .row.wrap::after { content: ''; display: block; clear: both; }
-  .row.wrap .rgt { float: right; margin: 2px 0 8px 14px; }
-  /* wide segmented control: control keeps the label's line, the label wraps into the
-     leftover width, and the (long) hint drops to its own full-width line below. The label
-     needs flex-basis 0 (`flex: 1`, not `1 1 auto`) so its intrinsic text width doesn't
-     count toward line-breaking and push the control onto its own line below the label. */
-  .row.segwide { flex-wrap: wrap; column-gap: 14px; row-gap: 8px; }
-  .row.segwide .lft { flex: 1; min-width: 0; min-width: -webkit-min-content; min-width: min-content; }
-  .row.segwide > .rgt { margin-left: auto; }
-  .row.segwide .hint { flex-basis: 100%; margin-top: 0; }
   /* free-form text rendered verbatim from a staticText schema item */
   .static { padding: 14px 16px; font-size: 13.5px; color: var(--static); line-height: 1.5; border-bottom: 1px solid var(--row-line); }
   .static a { color: var(--link); }

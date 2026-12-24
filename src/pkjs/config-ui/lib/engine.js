@@ -1857,12 +1857,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       && Boolean(shownLabelText);
     var infoBtn = infoTip ? infoButtonHtml(infoIdOf(item), Boolean(view.infoOpen), shownLabelText) : '';
     if (infoTip && !view.infoOpen) { hint = ''; }
-    // A segmented control with many options is a wide pill row that can't float beside the
-    // label without stranding it above (2-3-option segmenteds stay narrow and keep the
-    // inline/float layouts). It gets its own flex row (.segwide): the control keeps the
-    // label's line and the label wraps into the width the control leaves, then the hint
-    // drops to a full-width line below.
-    var wideSegmented = item.type === 'segmented' && item.options && item.options.length > 3 && !item.full;
     var stacked = item.type === 'text' || item.type === 'radio' || item.type === 'range'
       || item.type === 'rgb' || item.type === 'checklist'
       || (item.type === 'color' && view.openColor === item.messageKey);
@@ -1901,7 +1895,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var isCompact = isStatusSlot || item.compact === true;
     // A checklist's grid carries its own header and rows: its row is only their frame.
     var rowCls = 'row' + (stacked ? ' stack' : '') + (item.type === 'checklist' ? ' chk-row' : '')
-      + (wideSegmented ? ' segwide' : '') + nbClass(noDivider) + (item.indent ? ' indent' : '')
+      + nbClass(noDivider) + (item.indent ? ' indent' : '')
       + ((item.type === 'searchSelect' || isCompact) && !stacked ? ' slot' : '')
       // A disabled row (item.disabledWhen) stays visible — showing what WOULD be
       // configurable — but muted and inert (CSS pointer-events, and renderControl's fieldset
@@ -1926,26 +1920,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // colour swatch leads, the Edit button trails. The control cell is right-aligned and
     // the button is one fixed width, so every row's Edit lands on the same right edge
     // however wide its dropdown's current value happens to be — which is the whole point
-    // of the arrangement. rgtClose is what closes .rgt, so all three row shapes below
-    // pick the button up without repeating it.
-    var rgtOpen = view.editSheet
-      ? '<div class="rgt has-pen">' + editSwatchHtml(view) : '<div class="rgt">';
-    var rgtClose = (view.editSheet ? editPenHtml(item, view) : '') + '</div>';
-    // Wide segmented (.segwide): control on the label's line, label wraps into the leftover
-    // width (.lft flex), hint on its own full-width line below (.segwide .hint flex-basis).
-    if (wideSegmented) {
-      return '<div class="' + rowCls + '"><div class="lft">' + label + '</div>' + rgtOpen + renderControl(item, view) + rgtClose + hintHtml + '</div>';
+    // of the arrangement.
+    var control = renderControl(item, view);
+    if (view.editSheet) {
+      control = '<div class="rgt has-pen">' + editSwatchHtml(view) + control + editPenHtml(item, view) + '</div>';
+    } else if (control) {
+      control = '<div class="rgt">' + control + '</div>';
     }
-    // Rows with a multi-line hint float the control right (.wrap layout) so the
-    // hint flows around it and reclaims the full width below the control instead
-    // of staying confined to a narrow left column; the float sits between label
-    // and hint so the control's top aligns with the hint's first line. Line count
-    // isn't measurable at render time, so "multi-line" is a plain-text length
-    // heuristic — short one-liners keep the centered two-column row.
-    if (hintHtml && String(hint).replace(/<[^>]*>/g, '').length > 64) {
-      return '<div class="' + rowCls + ' wrap">' + label + rgtOpen + renderControl(item, view) + rgtClose + hintHtml + '</div>';
-    }
-    return '<div class="' + rowCls + '"><div class="lft">' + label + hintHtml + '</div>' + rgtOpen + renderControl(item, view) + rgtClose + '</div>';
+    // A switch leaves the hint enough room beside it. Any wider control would squeeze it into a
+    // narrow column, so there it runs across the whole row, under the label and the control.
+    var beside = item.type === 'toggle' || !control;
+    return '<div class="' + rowCls + '"><div class="lft">' + label + (beside ? hintHtml : '') + '</div>' + control
+      + (beside ? '' : hintHtml) + '</div>';
   }
 
   // Render a registered block by id, wrapped in .blockrow ('.blockrow sticky' when sticky).

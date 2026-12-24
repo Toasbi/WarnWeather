@@ -1072,7 +1072,7 @@ test('the Rain dialog holds the one rain window', () => {
   page.clickTab('alerts');
   page.openEditSheet('alertRain');
   assert.match(rowOf(page.modal.innerHTML, 'data-k="rainCountdownHorizon"'),
-    /^<div class="row wrap"><div class="lbl">Time window<\/div><div class="rgt">[\s\S]*<div class="hint">Rain due later than this/,
+    /^<div class="row"><div class="lft"><div class="lbl">Time window<\/div><\/div><div class="rgt">[\s\S]*<div class="hint">Rain due later than this/,
     'the Rain dialog\'s Time window, its hint in view');
   assert.equal((page.modal.innerHTML.match(/data-k="rainCountdownHorizon" data-v=/g) || []).length,
     3, 'its three windows');

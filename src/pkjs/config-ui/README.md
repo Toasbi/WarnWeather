@@ -895,7 +895,7 @@ node. No WarnWeather hint uses this: the hints that quote a slider's value (the 
 `alertLevelsHint`, the Battery row's `onDemandBatteryText`) sit on keyless rows outside the
 sheet and refresh on the render that closes it. The library keeps it for a hint that reads a
 slider in its own sheet (`test/hint-resolver.test.js` pins it). A hint that rendered empty (no
-element) and the row's wrap layout wait for the next full render.
+element) waits for the next full render.
 
 ### Picture-resolver registry (PConf.pictureResolvers)
 

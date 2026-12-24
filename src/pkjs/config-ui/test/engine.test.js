@@ -214,29 +214,23 @@ test('renderControl color: every picker offers all 64', () => {
   assert.equal(full.split('data-color-pick=').length - 1, 64, 'the shared PALETTE is untouched');
 });
 
-test('renderRow: stacked for text/radio/open-color, wrap when multi-line hinted, inline otherwise; hintByValue wins', () => {
-  // Rows with a multi-line (long) hint use the wrap layout (control floated right,
-  // hint flows around it).
-  const longHint = 'A hint long enough to span more than one row of text in the settings page.';
-  const wrapped = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag', hint: longHint }, { value: false });
-  assert.ok(wrapped.indexOf('class="row wrap"') >= 0 && wrapped.indexOf('lft') === -1);
-  // Short one-line hints and un-hinted rows keep the two-column flex layout.
-  const shortHinted = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag', hint: 'h' }, { value: false });
-  assert.ok(shortHinted.indexOf('class="row"') >= 0 && shortHinted.indexOf('lft') >= 0);
-  const inline = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag' }, { value: false });
-  assert.ok(inline.indexOf('class="row"') >= 0 && inline.indexOf('lft') >= 0);
+test('renderRow: a hint beside a switch, across the row under a wider control, stacked for a text field; hintByValue wins', () => {
+  const hint = 'A hint long enough to span more than one row of text in the settings page.';
+  const beside = /^<div class="row"><div class="lft"><div class="lbl">Flag<\/div><div class="hint">[^<]*<\/div><\/div><div class="rgt">/;
+  assert.match(E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag', hint }, { value: false }), beside);
+  assert.match(E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag', hint: 'h' }, { value: false }), beside,
+    'a short one too');
+  const under = /^<div class="row"><div class="lft"><div class="lbl">M<\/div><\/div><div class="rgt">.*<\/div><div class="hint">[^<]*<\/div><\/div>$/;
+  const options = [['A', 'a'], ['B', 'b']];
+  [{ type: 'segmented', options }, { type: 'select', options }, { type: 'color' }].forEach((it) => {
+    const item = Object.assign({ messageKey: 'm', label: 'M', hint }, it);
+    assert.match(E.renderRow(item, { value: 'a' }), under, it.type);
+    assert.match(E.renderRow(Object.assign({}, item, { hint: 'h' }), { value: 'a' }), under, it.type + ', a short one');
+  });
+  const plain = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag' }, { value: false });
+  assert.ok(plain.indexOf('class="row"') >= 0 && plain.indexOf('hint') === -1);
   const stacked = E.renderRow({ type: 'text', messageKey: 'q', label: 'Q' }, { value: '' });
   assert.ok(stacked.indexOf('class="row stack"') >= 0);
-  // A wide segmented control (4+ options) uses the .segwide layout: control stays on the
-  // label's line (label in .lft wraps into the leftover width), hint on its own line below.
-  const wideSeg = E.renderRow({ type: 'segmented', messageKey: 'reset', label: 'Reset',
-    hint: longHint, options: [['Never', '0'], ['1m', '1'], ['2m', '2'], ['5m', '5'], ['10m', '10']] }, { value: '2' });
-  assert.ok(wideSeg.indexOf('class="row segwide"') >= 0 && wideSeg.indexOf('wrap') === -1);
-  assert.ok(wideSeg.indexOf('<div class="lft">') >= 0 && wideSeg.indexOf('class="hint"') >= 0);
-  // A narrow segmented control (2-3 options) keeps the float/inline layouts.
-  const narrowSeg = E.renderRow({ type: 'segmented', messageKey: 'm', label: 'M',
-    hint: longHint, options: [['A', 'a'], ['B', 'b']] }, { value: 'a' });
-  assert.ok(narrowSeg.indexOf('class="row wrap"') >= 0 && narrowSeg.indexOf('segwide') === -1);
   const byVal = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'F', hint: 'base', hintByValue: { 'on': 'special' } }, { value: 'on' });
   assert.ok(byVal.indexOf('special') >= 0 && byVal.indexOf('base') === -1);
   const odd = E.renderRow({ type: 'select', messageKey: 'm', label: 'M', hint: 'base', hintByValue: { a: 'special' },

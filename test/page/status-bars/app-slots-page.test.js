@@ -441,7 +441,7 @@ test('the Weather station slot\'s dialog: Look, then Reading, Show and Decimals 
   assert.deepEqual(asked, [{ type: 'pluginRead', plugin: NETATMO, category: 'weather', item: 'netatmo' }]);
   const html = stationDialog(S);
   inOrder(html, ['data-k="' + KEYS.look + '" data-v="text">Text<', '<span class="ttl">Weather station</span>',
-    '<div class="lbl">Reading</div>', 'From your station\'s indoor module.', 'aria-label="Reading: CO₂"',
+    '<div class="lbl">Reading</div>', 'aria-label="Reading: CO₂"', 'From your station\'s indoor module.',
     '<div class="lbl">Show</div><div class="hint">Each choice as your watch shows it.</div>',
     'data-action-arg="' + SLOT + '/co2Unit" aria-pressed="false">CO2 1240 ppm<',
     'data-action-arg="' + SLOT + '/co2Bare" aria-pressed="false">CO2 1240<',
@@ -450,8 +450,8 @@ test('the Weather station slot\'s dialog: Look, then Reading, Show and Decimals 
     'aria-pressed="false">1k<', 'aria-pressed="true">1.2k<', 'aria-pressed="false">1.24k<',
     '<div class="static hinted">From 1,000 up a number can show short, the way the Steps slot writes 7.2k: <b>1.2k</b>, '
       + '<b>12.3k</b>, <b>5k</b>. Air pressure reads better whole, like 1013 hPa, so it starts whole.',
-    'How often WarnWeather reads Netatmo Weather on your phone.',
-    'data-select="' + SLOT + 'AppSlotUpdates"', 'Every 15 minutes']);
+    'data-select="' + SLOT + 'AppSlotUpdates"', 'Every 15 minutes',
+    'How often WarnWeather reads Netatmo Weather on your phone.']);
   assert.equal(html.indexOf('More options'), -1, 'nothing to fold: Bold is one setting, Bold values');
   assert.equal(html.indexOf('appSlotPickBy'), -1, 'no Select by: each reading comes from the first module that has it');
   assert.equal(html.indexOf('data-select="' + KEYS.icon + '"'), -1, 'no Icon row in the Text look');
@@ -560,8 +560,8 @@ test('the Smart home slot\'s dialog: Look and Icon, then Show; Any light on, one
   assert.deepEqual(asked, [{ type: 'pluginRead', plugin: HUE, category: 'home', item: 'home_lights' }]);
   const html = homeDialog(S);
   inOrder(html, ['data-k="' + KEYS.look + '" data-v="icon">Icon<', 'data-select="' + KEYS.icon + '"',
-    '<span class="ttl">Smart home</span>', '<div class="lbl">Show</div>', 'From Hue.', 'aria-label="Show: Any light on"',
-    'How often WarnWeather reads Hue on your phone.', 'Every 15 minutes']);
+    '<span class="ttl">Smart home</span>', '<div class="lbl">Show</div>', 'aria-label="Show: Any light on"', 'From Hue.',
+    'Every 15 minutes', 'How often WarnWeather reads Hue on your phone.']);
   ['appSlotPickBy', 'role="radio"', 'data-action="appSlotShow"', 'class="static hinted"']
     .forEach((part) => assert.equal(html.indexOf(part), -1, part + ': none for the whole home'));
   assert.deepEqual(page.leadOptions(S, BASALT, { slotKey: SLOT }).map((option) => option[0]), ['Any light on',
@@ -643,7 +643,7 @@ test('Show picks a value of Google Home\'s: its Look, its device read as the pho
   await answered();
   assert.deepEqual(asked.map((message) => message.item), ['device']);
   const html = homeDialog(S);
-  inOrder(html, ['From Google Home.', 'aria-label="Show: Room temperature"', '3 devices, read on your phone just now',
+  inOrder(html, ['aria-label="Show: Room temperature"', 'From Google Home.', '3 devices, read on your phone just now',
     '<span class="vpl">1st<span class="vnow">now Thermostat</span></span><span class="vpv">21.5°C</span>',
     'How often WarnWeather reads Google Home on your phone.']);
   assert.ok(html.indexOf('<span class="sbp-v sbp-mid">21.5°C</span>') !== -1,
