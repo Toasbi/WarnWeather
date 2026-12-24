@@ -347,4 +347,4 @@ function openSetup(over) {
   return { ctx, dom, calls };
 }
 
-module.exports = { fakeWizardDom, openSetup, elementsOf, matches };
+module.exports = { openSetup, elementsOf, matches };

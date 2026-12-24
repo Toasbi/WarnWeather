@@ -202,5 +202,5 @@ function rows(h) {
 /** @param {Object} h The harness. @returns {string[]} The window's rows' names, in its order. */
 const namesIn = (h) => rows(h).map((r) => r.name);
 
-module.exports = { PHONE, SAVED, envOf, page, type, switcher, said, presetsCard, openWindow, openMine, openDiscover,
+module.exports = { PHONE, SAVED, envOf, page, type, switcher, said, presetsCard, openMine, openDiscover,
   rows, namesIn, savedList };

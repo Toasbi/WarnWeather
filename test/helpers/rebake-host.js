@@ -18,4 +18,4 @@ function withHost(opts) {
   return Object.assign({ storage: liveStorage, now: () => Date.now() }, opts || {});
 }
 
-module.exports = { liveStorage, withHost };
+module.exports = { withHost };
