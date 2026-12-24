@@ -101,22 +101,6 @@ description = "Take a screenshot from emulator (default: basalt)"
 alias = "screenshot"
 run = "scripts/screenshot-emulator.sh"
 
-[tasks.composite-screenshot]
-description = "Composite a screenshot PNG into an SVG Pebble frame"
-run = "screenshot/composite_svg.sh"
-
-[tasks.composite]
-description = "Composite the README hero shots from a version's store captures"
-run = "scripts/composite-version.sh"
-
-[tasks.gif]
-description = "Assemble a time-lapse GIF from captured frames (args: version platform [fps])"
-run = "scripts/assemble-gif.sh"
-
-[tasks.capture-timelapse]
-description = "Capture two-phase (forecast + radar/wind) time-lapse frames on all five platforms (args: version)"
-run = "scripts/capture-timelapse.sh"
-
 [tasks.defaults]
 description = "Print the settings-defaults overview: the situational rules (defaults-policy.js), what each watch ends up with fresh vs after the wizard, and the keys nothing seeds"
 run = "node scripts/print-defaults.js"

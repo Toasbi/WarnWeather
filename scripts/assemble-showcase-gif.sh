@@ -5,7 +5,7 @@ set -euo pipefail
 # Assemble a platform's captured showcase scenes (scene_N.png) into one optimized,
 # infinitely-looping GIF that shows each scene briefly and cross-fades between them,
 # using ffmpeg's xfade filter followed by the two-pass palette workflow (for a clean,
-# small GIF). Duplicated in spirit from assemble-gif.sh.
+# small GIF).
 #
 #   <platform>-showcase.gif    scene_1..N, each held `hold`s, `fade`s crossfade between
 #

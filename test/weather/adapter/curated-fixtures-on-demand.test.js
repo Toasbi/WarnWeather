@@ -1,16 +1,14 @@
 'use strict';
 
-// The store screenshots, the showcase GIF, the promo reel and the time-lapse are curated
-// scenes. The default On demand ticks on the Watch Status Bar's right
-// side (Wind gusts, UV index, Air quality and Wind speed beside the battery) would give
-// most of them alert icons, and which icons bake depends on the wall-clock time of the
-// capture: a day peak counts only while it is still ahead. So every fixture those
-// captures read pins that side to Battery alone, and the left keeps its defaults (the
-// rain alert among them): the look the scenes had before the metric alerts existed,
-// with the rain alert where the defaults put it, whatever the capture time. The generated
-// scenes inherit the pin from their base fixture (berlin.json, berlin-timelapse.json)
-// or carry it in their own (miami-*.json). A scene that wants to show an alert ticks it
-// in its own claySettings on purpose, and updates this test.
+// The store screenshots and the showcase GIF are curated scenes. The default On demand
+// ticks on the Watch Status Bar's right side (Wind gusts, UV index, Air quality and Wind
+// speed beside the battery) would give most of them alert icons, and which icons bake
+// depends on the wall-clock time of the capture: a day peak counts only while it is still
+// ahead. So every fixture those captures read pins that side to Battery alone, and the left
+// keeps its defaults (the rain alert among them), whatever the capture time. The generated
+// scenes inherit the pin from their base fixture (berlin.json) or carry it in their own
+// (miami-*.json). A scene that wants to show an alert ticks it in its own claySettings on
+// purpose, and updates this test.
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
@@ -117,15 +115,4 @@ test('every showcase frame (variants included) pins its On demand ticks and bake
       assert.deepEqual(bakedAlertEntries(fx, platform), [], label + ' on ' + platform);
     });
   });
-});
-
-test('every reel and time-lapse frame pins its On demand ticks', () => {
-  const { generateReelFixtures } = require('../../../scripts/gen-reel-fixtures');
-  const { generateFrames } = require('../../../scripts/gen-timelapse-fixtures');
-  const timelapse = generateFrames({ outDir: tmpDir('timelapse') });
-  const files = [].concat(
-    generateReelFixtures({ outDir: tmpDir('reel') }),
-    timelapse.a, timelapse.b);
-  assert.ok(files.length > 0, 'the frames were generated');
-  files.forEach((file) => assertPinned(readFixture(file), path.basename(file)));
 });

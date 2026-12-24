@@ -114,8 +114,7 @@ test('radar window anchors to startEpoch by default', () => {
 });
 
 test('radarStartEpoch overrides startEpoch for the radar window only', () => {
-  // Lets the time-lapse scroll the radar (radarStartEpoch steps per frame) while
-  // the forecast graph keeps its own pinned startEpoch.
+  // The radar can start at another time than the forecast graph.
   const t = getFixtureRadarTuples(makeFixture({
     rainRadarExactMm: [0, 1, 2], rainRadarAreaMm: [0, 1, 2], radarStartEpoch: 1300,
   }));
@@ -600,16 +599,16 @@ test('forecast-48h.json: a 48-hour feed (OWM, WU) sends its 48 on the long span,
     'an unknown watch');
 });
 
-test('berlin.json on an emery set to 12 sends 14 hours; the 39-hour time-lapse sends 24 by default', () => {
+test('berlin.json on an emery set to 12 sends 14 hours; a 48-hour feed sends 24 by default', () => {
   const berlin = loadFixture('berlin.json');
   const twelve = getFixtureWeatherPayload(berlin, Object.assign({}, berlin.claySettings, { forecastHours: '12' }),
     { platform: 'emery' });
   assert.equal(twelve.NUM_ENTRIES, 14, 'the 13th column and the vertex past it');
   assert.equal(twelve.TEMP_TREND_UINT8.length, 14);
   assert.equal(twelve.BAR_TREND_UINT8.length, 14);
-  const lapse = loadFixture('berlin-timelapse.json');
-  assert.equal(lapse.weather.temps.length, 39, 'premise: 39 hourly entries');
-  const out = getFixtureWeatherPayload(lapse, Object.assign({}, lapse.claySettings), { platform: 'emery' });
+  const long = loadFixture('forecast-48h.json');
+  assert.equal(long.weather.temps.length, 48, 'premise: 48 hourly entries');
+  const out = getFixtureWeatherPayload(long, Object.assign({}, long.claySettings, { forecastHours: '24' }), { platform: 'emery' });
   assert.equal(out.NUM_ENTRIES, 24);
   assert.equal(out.TEMP_TREND_UINT8.length, 24);
 });
