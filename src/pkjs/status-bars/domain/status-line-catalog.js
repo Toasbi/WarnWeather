@@ -605,25 +605,6 @@
   }
 
   /**
-   * Whether another slot of slotKey's own line already shows `code`. Non-slot
-   * keys belong to no line and always answer false. THE row-sibling scan: the
-   * wizard's policy guard, the availability resets and the pick-dedupe hook
-   * all ask this instead of re-walking LINES themselves.
-   * @param {Object} S Live settings state.
-   * @param {string} slotKey Slot messageKey.
-   * @param {*} code Candidate item code.
-   * @returns {boolean} True when a same-line sibling holds it.
-   */
-  function siblingHolds(S, slotKey, code) {
-    var line = lineOf(slotKey);
-    if (!line) { return false; }
-    for (var s = 0; s < line.slots.length; s++) {
-      if (line.slots[s] !== slotKey && S[line.slots[s]] === code) { return true; }
-    }
-    return false;
-  }
-
-  /**
    * The slots of a line that hold a health item, an absent slot read as its default (as
    * the bake reads it): the 2.6 modes' 'slot' rule (screens.js deriveModes) and the
    * migration's emptied slots (settings/domain/migrations/screens.js) ask this.
@@ -952,7 +933,7 @@
     byCode: byCode, holdsValues: holdsValues, itemAvailable: itemAvailable, slotOptions: slotOptions,
     selectedCodes: selectedCodes, resolveSelection: resolveSelection,
     everySlotKey: everySlotKey, slotDefault: slotDefault,
-    lineOf: lineOf, textCapAt: textCapAt, textCapOf: textCapOf, siblingHolds: siblingHolds, healthSlots: healthSlots,
+    lineOf: lineOf, textCapAt: textCapAt, textCapOf: textCapOf, healthSlots: healthSlots,
     UNIT_TOGGLES: UNIT_TOGGLES, unitToggleDefault: unitToggleDefault,
     unitToggleAbsent: unitToggleAbsent,
     DAY_MAX_KINDS: DAY_MAX_KINDS, dayMaxSettingKeys: dayMaxSettingKeys, dayMaxInUse: dayMaxInUse,

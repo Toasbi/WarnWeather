@@ -345,10 +345,6 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/page/alerts/countdown-page.js'),
   // The Watchface tab's shared Night hours (its resolvers, onChange hooks and onSubmit).
   path.join(ROOT, 'src/pkjs/page/theme/night-hours.js'),
-  // defaults-policy.js assigns window.DefaultsPolicy, which wizard-finish.js binds while its
-  // own body runs, so it comes first. test/page/settings/config-page-bundle.test.js pins every rule id into
-  // the generated page: a Node test takes the require() branch and would not notice it missing.
-  path.join(ROOT, 'src/pkjs/page/settings/defaults-policy.js'),
   // The Watchface tab's screens (the Screens card, the screen editor overlay, Setup's Rain
   // radar picker, the modes worked out on Save). After screens.js and preview-watch.js
   // (reads window.Screens and window.PreviewWatch at load), and ahead of the wizard, which
@@ -359,9 +355,8 @@ var APP_FILES = [
   // The setup wizard's parts, each publishing a window global that wizard.js binds while its own
   // body runs (test/page/settings/config-page-bundle.test.js pins them ahead of it): its styles, the Screens
   // step's data (reads window.Screens), the forecast step (reads the line, Draw from, axis, ink,
-  // theme-flip, span and sample modules and preview-forecast.js, all above), the finishing
-  // defaults (reads DefaultsPolicy and StatusLineCatalog) and the Tomorrow.io card (reads
-  // COUNTRY_DEFAULTS).
+  // theme-flip, span and sample modules and preview-forecast.js, all above), what finishing
+  // sets and the Tomorrow.io card (reads COUNTRY_DEFAULTS).
   path.join(ROOT, 'src/pkjs/page/settings/wizard/wizard-css.js'),
   path.join(ROOT, 'src/pkjs/page/settings/wizard/wizard-screens.js'),
   path.join(ROOT, 'src/pkjs/page/settings/wizard/wizard-forecast.js'),

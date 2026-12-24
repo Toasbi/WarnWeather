@@ -61,13 +61,13 @@ function readInt32LE(bytes, off) {
  * Null for the polar day/night pair too: its two events only tell the watch
  * how to shade the chart, and neither is a real sunrise or sunset time.
  * @param {number[]} sunEvents packed SUN_EVENTS wire bytes
- * @returns {{startType: number, epoch: number}|null} the next sun event
+ * @returns {number|null} the next sun event's epoch
  */
-function decodeFirstSunEvent(sunEvents) {
+function nextSunEpoch(sunEvents) {
   if (!sunEvents || sunEvents.length < 5) { return null; }
   var epoch = readInt32LE(sunEvents, 1);
   if (sunEvents.length >= 9 && isPolarSunPair(epoch, readInt32LE(sunEvents, 5))) { return null; }
-  return { startType: sunEvents[0], epoch: epoch };
+  return epoch;
 }
 
 /**
@@ -284,8 +284,8 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   var sky = skySlots.codeOf(code, settings, slotKey, env);
   if (sky) { return skySlots.textOf(sky, bake.sky, settings, cap, bake.now); }
   if (code === 'sun') {
-    var ev = decodeFirstSunEvent(payload.SUN_EVENTS);
-    return ev ? formatSunTime(ev.epoch, settings) : '--';
+    var epoch = nextSunEpoch(payload.SUN_EVENTS);
+    return epoch === null ? '--' : formatSunTime(epoch, settings);
   }
   if (wireUnits.isDayMaxKind(code)) {
     // The day-max kinds' global per-kind display mode (each kind's Edit sheet),

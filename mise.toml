@@ -102,7 +102,7 @@ alias = "screenshot"
 run = "scripts/screenshot-emulator.sh"
 
 [tasks.defaults]
-description = "Print the settings-defaults overview: the situational rules (defaults-policy.js), what each watch ends up with fresh vs after the wizard, and the keys nothing seeds"
+description = "Print the settings-defaults overview: what each watch ends up with, fresh and once setup is finished, and the keys nothing seeds"
 run = "node scripts/print-defaults.js"
 
 [tasks.test]

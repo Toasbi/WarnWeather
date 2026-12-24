@@ -514,10 +514,6 @@ if (typeof require !== 'undefined') {
         for (var d = 0; d < keys.length; d++) {
             S['thresh' + stem + keys[d]] = defaultOf('thresh' + stem + keys[d]);
         }
-        // The first-run wizard's defaults-policy table has no row for any of these
-        // keys (its one threshold row is a weather kind's highlight switch, outside
-        // this group), so the schema defaults ARE the
-        // out-of-box state and nothing else lands here.
         return true;
     };
 

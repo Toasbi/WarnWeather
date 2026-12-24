@@ -132,25 +132,6 @@ var WeatherProvider = function() {
 };
 
 /**
- * Switch the provider back to GPS-based location (clears any override).
- *
- * @returns {void}
- */
-WeatherProvider.prototype.gpsEnable = function() {
-    this.location = null;
-};
-
-/**
- * Override the provider's location with a manual query (coordinates or address).
- *
- * @param {string} location Location override query.
- * @returns {void}
- */
-WeatherProvider.prototype.gpsOverride = function(location) {
-    this.location = location;
-};
-
-/**
  * Drop any armed geocode backoff — the rate-limit/key-refusal cooldown and the
  * remembered "not found" address. Called for a user-initiated refresh
  * (Force-fetch toggle, provider/key/location change) — the same contract

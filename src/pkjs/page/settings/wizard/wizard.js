@@ -1246,9 +1246,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function onNav(nav) {
         // The finishing defaults are applied BEFORE the exit, so they ride the save (or show on the
         // settings page the user is dropped onto); applyWizardDefaults decides which navs finish
-        // setup. Their health rule reads the health mode the screens gave (a Health screen added
-        // turns it on, screens-page.js applyModes).
-        FINISH.applyWizardDefaults(run.ctx, nav);
+        // setup.
+        FINISH.applyWizardDefaults(run.ctx.S, nav);
         if (nav === 'back') { run.idx = Math.max(0, run.idx - 1); renderStep('back'); }
         else if (nav === 'next') { run.idx = Math.min(run.steps.length - 1, run.idx + 1); renderStep('next'); }
         // Picks commit as they are made, so returning straight to the summary is safe.

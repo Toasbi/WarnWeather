@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 'use strict';
 // scripts/print-defaults.js — `mise defaults`. One readable overview of every settings
-// default that is NOT simply "the same everywhere": the ones that depend on the watch,
-// on a capability, or on what the user picked in the first-run wizard.
+// default that is NOT simply "the same everywhere": the ones that depend on the watch or on
+// a capability, and what finishing the setup turns on.
 //
 // Everything printed here is RENDERED FROM THE CODE THAT DECIDES IT — nothing is
 // retyped, so the page cannot drift from behaviour:
 //
-//   · situational rules  src/pkjs/page/settings/defaults-policy.js  RULES + resolveDefaults()
+//   · what setup sets    src/pkjs/page/settings/wizard/wizard-finish.js  SETUP_SETS
 //   · static defaults    src/pkjs/page/settings/schema.js           defaultValue, read through
 //                                                              config-ui/lib/defaults.js
 //   · per-watch defaults src/pkjs/page/settings/schema.js           defaultFrom, resolved through
@@ -16,9 +16,7 @@
 //                                                              that knows what a watch can do
 //   · platform list      package.template.json                 pebble.targetPlatforms
 //
-// To CHANGE a default: a rule row goes in defaults-policy.js, a flat default in schema.js.
-// Never here — this file only reports. test/scripts/print-defaults.test.js pins the report against
-// the real wizard, so a rule that stops being printed (or starts lying) fails the suite.
+// To CHANGE a default, change it there, never here: this file only reports.
 //
 // Node-only (scripts/ may use ES6); the modules it reads are the ES5 watch/webview ones.
 
@@ -35,7 +33,7 @@ const eng = require('../src/pkjs/config-ui/lib/engine.js');
 const { eachItem } = require('../src/pkjs/config-ui/lib/schema-walk.js');
 const { deriveDefaults } = require('../src/pkjs/config-ui/lib/defaults.js');
 const platformLib = require('../src/pkjs/config-ui/lib/platform.js');
-const policy = require('../src/pkjs/page/settings/defaults-policy.js');
+const { SETUP_SETS } = require('../src/pkjs/page/settings/wizard/wizard-finish.js');
 
 /**
  * Load the settings schema, explaining the one failure mode that isn't obvious: schema.js
@@ -57,14 +55,11 @@ const schema = loadSchema();
 // The shipped watch platforms, from the manifest template rather than a list typed here.
 const PLATFORMS = require('../package.template.json').pebble.targetPlatforms;
 
-// The three situations a default can come out of. `healthMode` is the AXIS of this table,
-// not one of its answers, so it is set as an input and excluded from the printed rows.
+// The two states a default can come out of: a fresh install, and one whose setup was finished.
 const SCENARIOS = [
-  { id: 'fresh', label: 'fresh install', wizard: false, healthMode: null },
-  { id: 'wizard-health-off', label: 'wizard, no health', wizard: true, healthMode: 'off' },
-  { id: 'wizard-health-on', label: 'wizard, health on', wizard: true, healthMode: 'all' }
+  { id: 'fresh', label: 'fresh install', sets: {} },
+  { id: 'setup', label: 'setup finished', sets: SETUP_SETS }
 ];
-const SCENARIO_INPUT_KEYS = ['healthMode'];
 
 const WIDTH = 92;
 
@@ -99,7 +94,7 @@ function unseededItems() {
 
 /**
  * A fresh install's settings on one watch: the flat schema defaults plus every per-watch
- * default resolved for it. No wizard, no situational rules.
+ * default resolved for it.
  * @param {string} platform Pebble platform name.
  * @returns {Object} messageKey -> value.
  */
@@ -111,28 +106,13 @@ function baseState(platform) {
 }
 
 /**
- * The situational overrides one scenario earns on one watch — the policy table's answer,
- * which is what the wizard writes onto an untouched config.
- * @param {string} platform Pebble platform name.
- * @param {Object} scenario A SCENARIOS row.
- * @returns {Object} messageKey -> value, empty when no rule applies.
- */
-function policyOverrides(platform, scenario) {
-  const choices = baseState(platform);
-  if (scenario.healthMode) { choices.healthMode = scenario.healthMode; }
-  return policy.resolveDefaults({ wizard: scenario.wizard, env: envFor(platform), choices: choices });
-}
-
-/**
- * The settings a watch ends up with in one scenario: fresh install, then the overrides.
+ * The settings a watch ends up with in one scenario.
  * @param {string} platform Pebble platform name.
  * @param {Object} scenario A SCENARIOS row.
  * @returns {Object} messageKey -> value.
  */
 function resolveScenario(platform, scenario) {
-  const S = baseState(platform);
-  if (scenario.healthMode) { S.healthMode = scenario.healthMode; }
-  return Object.assign(S, policyOverrides(platform, scenario));
+  return Object.assign(baseState(platform), scenario.sets);
 }
 
 // --- formatting helpers -------------------------------------------------------------
@@ -192,86 +172,12 @@ function wrap(text, width, indent) {
 }
 
 /**
- * A labelled paragraph with a hanging indent, so continuation lines line up under the text
- * rather than under the label.
- * @param {string} indent Prefix for the whole block.
- * @param {string} label Field name, e.g. 'why'.
- * @param {string} text The prose.
- * @returns {string[]} The rendered lines.
- */
-function field(indent, label, text) {
-  const head = indent + label.padEnd(7);
-  const hang = ' '.repeat(head.length);
-  return wrap(text, WIDTH, hang).map((l, i) => (i === 0 ? head + l.trimStart() : l));
-}
-
-/**
  * @param {string} title Section title.
  * @returns {string[]} Title plus its rule line.
  */
 function heading(title) { return ['', title, '─'.repeat(Math.min(WIDTH, title.length + 2))]; }
 
-// --- section 1: the situational rules -------------------------------------------------
-
-// Readable phrasing for the `when` vocabulary defaults-policy.js defines. Anything the
-// policy adds later still prints (as `key = value`), so a new condition can never go
-// missing from this page — it just reads more tersely until it gets a sentence here.
-const CONDITION_PROSE = {
-  wizard: (v) => (v ? 'the first-run wizard is finishing' : 'outside the first-run wizard'),
-  health: (v) => (v ? 'the watch has health AND the user has not switched it off'
-    : 'no health on this watch, or it is switched off'),
-  hr: (v) => (v ? 'the watch has a heart-rate sensor' : 'no heart-rate sensor'),
-  radar: (v) => (v ? 'the watch ships the rain radar' : 'no rain radar on this watch'),
-  thresholds: (v) => (v ? 'the watch can draw threshold highlighting' : 'no threshold highlighting'),
-  color: (v) => (v ? 'colour display' : 'black-and-white display'),
-  round: (v) => (v ? 'round screen' : 'rectangular screen'),
-  themePolarity: (v) => (v ? 'the watch ships the light theme' : 'no light theme on this watch'),
-  colorBacklight: (v) => (v ? 'the watch has a color backlight LED'
-    : 'no color backlight LED — a white backlight, or none')
-};
-
-/**
- * @param {string} key Condition name from the rule's `when`.
- * @param {*} value The wanted value.
- * @returns {string} A sentence a reader can disagree with.
- */
-function describeCondition(key, value) {
-  if (CONDITION_PROSE[key]) { return CONDITION_PROSE[key](value); }
-  if (key === 'platform') { return 'watch is ' + [].concat(value).join(' or '); }
-  if (key === 'platformNot') { return 'watch is NOT ' + [].concat(value).join(' or '); }
-  if (key === 'choice') {
-    return Object.keys(value).map((k) => k + ' is ' + [].concat(value[k]).map(fmt).join(' or ')).join(', ');
-  }
-  return key + ' = ' + JSON.stringify(value);
-}
-
-/**
- * @returns {string[]} Section 1: every rule, its conditions, its reason and its keys.
- */
-function renderRules() {
-  const out = heading('1 · SITUATIONAL RULES — defaults that depend on the moment');
-  out.push(...wrap('Each row below applies only when its conditions hold, and later rows win. '
-    + 'Add or change one in the RULES table of src/pkjs/page/settings/defaults-policy.js; nothing '
-    + 'applies them on its own — the wizard resolves the table on its finish button.',
-    WIDTH, '  '));
-  policy.RULES.forEach((rule, i) => {
-    out.push('');
-    out.push('  [' + (i + 1) + '] ' + rule.id);
-    const conds = Object.keys(rule.when || {});
-    out.push(...field('      ', 'when', conds.length
-      ? conds.map((k) => describeCondition(k, rule.when[k])).join('  AND  ')
-      : 'always (no conditions)'));
-    out.push(...field('      ', 'why', rule.why));
-    const set = rule.set || {};
-    Object.keys(set).forEach((key, n) => {
-      out.push('      ' + (n === 0 ? 'sets   ' : '       ') + key.padEnd(24) + ' '
-        + fmt(set[key]));
-    });
-  });
-  return out.map((l) => l.trimEnd());
-}
-
-// --- section 2: the resolved comparison ------------------------------------------------
+// --- section 1: the resolved comparison ------------------------------------------------
 
 /**
  * @returns {string[]} The capability matrix, straight out of computeEnv().
@@ -291,19 +197,18 @@ function renderCapabilities() {
 
 /**
  * The keys worth a column comparison: those that are not identical in every
- * platform x scenario state (the axis keys never qualify — they are inputs).
+ * platform x scenario state.
  * @param {Object} states platform -> scenario id -> state.
  * @returns {{keys: string[], omitted: number, total: number}} Differing keys and the count hidden.
  */
 function differingKeys(states) {
   const all = Object.keys(states[PLATFORMS[0]][SCENARIOS[0].id]).sort();
   const keys = all.filter((key) => {
-    if (SCENARIO_INPUT_KEYS.indexOf(key) !== -1) { return false; }
     const seen = {};
     PLATFORMS.forEach((p) => SCENARIOS.forEach((sc) => { seen[fmt(states[p][sc.id][key])] = true; }));
     return Object.keys(seen).length > 1;
   });
-  return { keys: keys, omitted: all.length - keys.length - SCENARIO_INPUT_KEYS.length, total: all.length };
+  return { keys: keys, omitted: all.length - keys.length, total: all.length };
 }
 
 /**
@@ -324,7 +229,7 @@ function groupPlatforms(states, keys) {
 }
 
 /**
- * @returns {string[]} Section 2: what the settings actually hold, per watch and scenario.
+ * @returns {string[]} Section 1: what the settings actually hold, per watch and scenario.
  */
 function renderComparison() {
   const states = {};
@@ -336,13 +241,12 @@ function renderComparison() {
   const unseeded = {};
   unseededItems().forEach((row) => { unseeded[row.key] = true; });
 
-  const out = heading('2 · WHAT A WATCH ENDS UP WITH — by platform and by scenario');
+  const out = heading('1 · WHAT A WATCH ENDS UP WITH — a fresh install, and once setup is finished');
   out.push(...wrap('Only the ' + diff.keys.length + ' settings that differ somewhere are listed. The other '
     + diff.omitted + ' of ' + diff.total + ' read the same in all ' + (PLATFORMS.length * SCENARIOS.length)
-    + ' cases: they are plain `defaultValue` entries in src/pkjs/page/settings/schema.js, which is '
-    + 'where you change one (e.g. swapClockStatus). healthMode is the axis of the wizard '
-    + 'columns, not a result, so it is not a row. A key marked * is not seeded into the '
-    + 'settings blob at all — see section 3.', WIDTH, '  '));
+    + ' cases: they are plain `defaultValue` entries of the settings schema, which is where you '
+    + 'change one (e.g. swapClockStatus). A key marked * is not seeded into the settings blob at '
+    + 'all — see section 2.', WIDTH, '  '));
   out.push('');
   out.push('  capabilities per watch (config-ui/lib/platform.js computeEnv):');
   out.push(...renderCapabilities());
@@ -361,7 +265,7 @@ function renderComparison() {
   return out;
 }
 
-// --- section 3: the keys nothing seeds --------------------------------------------------
+// --- section 2: the keys nothing seeds --------------------------------------------------
 
 // One line per defaults-resolver explaining what it reads. A resolver added later simply
 // prints without a note — it can never be hidden from the list, only under-explained.
@@ -372,11 +276,11 @@ const RESOLVER_PROSE = {
 };
 
 /**
- * @returns {string[]} Section 3: the defaultFrom keys, which no seeded blob contains.
+ * @returns {string[]} Section 2: the defaultFrom keys, which no seeded blob contains.
  */
 function renderUnseeded() {
   const rows = unseededItems();
-  const out = heading('3 · NOT SEEDED INTO THE SETTINGS BLOB — resolved per watch instead');
+  const out = heading('2 · NOT SEEDED INTO THE SETTINGS BLOB — resolved per watch instead');
   out.push(...wrap('deriveDefaults() deliberately skips every `defaultFrom` item, so these '
     + rows.length + ' keys DO NOT EXIST in stored settings until the user saves the settings '
     + 'page (a `sticky: false` one, the warn looks and the Plugin value\'s, not even then '
@@ -426,11 +330,10 @@ function render() {
   out.push('='.repeat(WIDTH));
   out.push(' WarnWeather settings defaults — where each one comes from');
   out.push('='.repeat(WIDTH));
-  out.push(...wrap('Rendered from the code that decides them, so this page cannot drift: the rules '
-    + 'come from defaults-policy.js, the flat defaults from schema.js via deriveDefaults(), the '
-    + 'per-watch ones from engine.resolveDefaultFrom(), and the capabilities from computeEnv(). '
-    + 'Change a default there, not here, then re-run `mise defaults`.', WIDTH, ' '));
-  out.push(...renderRules());
+  out.push(...wrap('Rendered from the code that decides them, so this page cannot drift: the flat '
+    + 'defaults come from the settings schema via deriveDefaults(), the per-watch ones from '
+    + 'engine.resolveDefaultFrom(), what setup turns on from wizard-finish.js, and the capabilities '
+    + 'from computeEnv(). Change a default there, not here, then re-run `mise defaults`.', WIDTH, ' '));
   out.push(...renderComparison());
   out.push(...renderUnseeded());
   out.push('');
@@ -443,7 +346,6 @@ module.exports = {
   envFor: envFor,
   unseededItems: unseededItems,
   baseState: baseState,
-  policyOverrides: policyOverrides,
   resolveScenario: resolveScenario,
   render: render
 };

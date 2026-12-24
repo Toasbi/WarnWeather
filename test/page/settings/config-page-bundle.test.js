@@ -110,24 +110,6 @@ test('every name the schema looks up is registered in the generated page', () =>
   assert.deepEqual(missing, [], 'its file is missing from APP_FILES in scripts/build-config-page.js');
 });
 
-test('every defaults-policy rule id reaches the generated settings page', () => {
-  const policy = require('../../../src/pkjs/page/settings/defaults-policy.js');
-  const src = page();
-  assert.ok(policy.RULES.length > 0, 'the rule table is empty — nothing to pin');
-  policy.RULES.forEach((rule) => {
-    assert.ok(src.indexOf(rule.id) !== -1,
-      'rule "' + rule.id + '" is not in page.generated.js: defaults-policy.js is probably ' +
-      'missing from APP_FILES in scripts/build-config-page.js, which makes the wizard\'s ' +
-      'defaults a silent no-op on a real phone');
-  });
-});
-
-test('the generated page installs the DefaultsPolicy global the wizard reads', () => {
-  const src = page();
-  assert.ok(src.indexOf('window.DefaultsPolicy') !== -1,
-    'nothing assigns window.DefaultsPolicy — the wizard would resolve undefined and apply nothing');
-});
-
 // on-demand.js reads window.VIEW_CYCLE while its own body runs and status-thresholds.js
 // binds window.OnDemand while ITS body runs: out of order, the first status-bar summary,
 // checklist or bake that reads the contract throws on a real phone, while every Node test
@@ -145,17 +127,6 @@ test('the On demand contract is bundled after view-cycle and before status-thres
     'on-demand.js must precede status-thresholds.js');
   assert.ok(assignedAt(page(), 'window.OnDemand') !== -1,
     'nothing assigns window.OnDemand in the generated page');
-});
-
-test('defaults-policy is bundled BEFORE the wizard part that binds it', () => {
-  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
-  const idx = (suffix) => appFiles.findIndex((f) => f.endsWith('/' + suffix));
-  const policyAt = idx('page/settings/defaults-policy.js');
-  const finishAt = idx('page/settings/wizard/wizard-finish.js');
-  assert.notEqual(policyAt, -1, 'defaults-policy.js is not in APP_FILES at all');
-  assert.notEqual(finishAt, -1, 'wizard-finish.js is not in APP_FILES at all');
-  assert.ok(policyAt < finishAt,
-    'defaults-policy.js must be concatenated before wizard-finish.js, which binds it while its body runs');
 });
 
 // The wizard's parts are the same silent shape: wizard.js binds each one's window global while its
