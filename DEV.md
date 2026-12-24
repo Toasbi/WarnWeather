@@ -561,6 +561,20 @@ time and battery state are compiled into the app through `watch.now` and `watch.
 `scripts/install-emulator.sh` does not call Pebble's emulator setting controls. While a
 fixture is active, put Clay values that change the rendering in its `claySettings`.
 
+What each one shows:
+
+| Fixture | Shows |
+| --- | --- |
+| `berlin` | The base: the defaults over a rainy June afternoon in Berlin. The showcase scenes build on it |
+| `rainy`, `windy`, `stripes`, `precip-uv`, `feels-curve`, `graph-colors` | The forecast graph's rain bars, wind and gusts, stripe markers, second metric line, feels-like line and own colors |
+| `forecast-48h`, `forecast-long` | The Pebble Time 2's long forecast from a 48-hour and a 68-hour feed |
+| `custom-two-graphs`, `miami-radar-flick`, `miami-stripes`, `miami-stripes-cal` | Screens of your own, and three layouts over a hot evening in Miami |
+| `radar-sky`, `radar-limited`, `radar-limited-rain`, `radar-limited-nowindow` | The rain radar's cloud, sun and lightning rows, and its notes while Rainbow's shared calls are used up |
+| `rain-countdown`, `uv-alert-tomorrow`, `snooze`, `condition` | The rain alert, a UV alert for tomorrow, the sleeping icon, and the weather condition in a slot |
+| `store-calendar`, `store-wind-radar` | Two of the store screenshots (`berlin`, `windy` and `precip-uv` are the others) |
+| `ampm-*`, `clock-cal-*` | The clock in each font with AM/PM, and in 24 hours, for the pixel checks in `src/c/layers/time_layer.c` and `clock_ink.h` |
+| `berlin-health-all`, `heap-heaviest` | The heaviest screens, for heap measurements (`docs/adr/0009-status-icons-as-pixel-grids.md`) |
+
 Fields supported in `fixtures/<name>.json`:
 - `watch.now`: date and time for the C-rendered time and date UI
 - `watch.battery.percent` / `watch.battery.charging`
