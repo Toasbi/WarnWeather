@@ -219,8 +219,8 @@
   // 1.24.0 moved gust warn kph 60 -> 65 and kn 30 -> 35, and wind danger kn 30 -> 35;
   // the pairs the page pinned before then are frozen in migrations/seed-pairs.js.
   // Each weather alert's dialog explains its pair in a note per unit or scale
-  // (page/alerts/alerts-schema.js ALERT_LEVEL_CARDS), which quotes these numbers next to the references
-  // they sit on; test/page/alerts/config-alert-level-cards.test.js holds the two equal.
+  // (page/alerts/level-notes-schema.js), which quotes these numbers next to the references they sit
+  // on; test/page/alerts/level-notes.test.js holds the two equal.
   var SEEDS = {
     Uv: {'': {warn: 6, danger: 8}},
     Pollen: {'': {warn: 2, danger: 3}},
@@ -637,7 +637,7 @@
    * 12'" the strip always drew; the window (rainCountdownHorizon) is the stored
    * minutes, else RAIN_HORIZON_DEFAULT_MIN; whether it takes the place of the status
    * slot on its side while it shows (rainAlertReplacesSlot, the Rain alert dialog's
-   * "Replaces the slot") is on unless stored off (the owner's, 2026-11-14: the rain
+   * "Replace slot text") is on unless stored off (the owner's, 2026-11-14: the rain
    * alert replaces by default, and it is the only alert that can — the metric alerts
    * always sit beside their slot). Whether the rain alert shows at all is its On demand
    * tick (on-demand.js placedAnywhere(settings, 'rain', env)), and radar mode 'off'
@@ -664,7 +664,7 @@
   /**
    * Whether two flicks in a row (three with Double flick to switch) dismiss a big alert until its
    * next one, the rain alert's and every countdown's alike: Double flick to dismiss
-   * (alertFlickDismiss, the switch on the About alerts card, Pebble Time 2), on unless stored
+   * (alertFlickDismiss, the switch on the Your alerts card, Pebble Time 2), on unless stored
    * false, as before the switch was there (docs/adr/0012-big-alerts-answer-a-flick.md, the
    * amendment of 2026-12-06). Off, a flick only shrinks a big alert whose After a flick is Icon. A
    * toggle stores booleans; anything else reads as the default, as the extra cells pack it

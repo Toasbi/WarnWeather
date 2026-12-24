@@ -161,17 +161,6 @@ function alsoWhen(items, gate) {
     return items;
 }
 /**
- * A link row (a `button` drawn as a line of link text, engine.js chevronRow): a reset,
- * e.g. the About alerts card's.
- * @param {string} action A registered PConf.actions id, e.g. 'resetOnDemand'.
- * @param {string} label The link's text.
- * @returns {Object} Schema item.
- */
-function linkRow(action, label) {
-    return {type: 'button', style: 'link', action: action, label: label};
-}
-
-/**
  * A note above a dialog's rows: its own card in the info look (a title and its text), shown
  * while `when` holds, then the start of the rows' card, plain and untitled (the dialog's
  * title says it). The Watch battery and Plugin value dialogs open with their Muninn note so.
@@ -291,6 +280,5 @@ module.exports = {
     DATA_SOURCES_LINK: DATA_SOURCES_LINK,
     SCREENS_LINK: SCREENS_LINK,
     sharedByScreens: sharedByScreens,
-    linkRow: linkRow,
     noteCards: noteCards
 };

@@ -755,7 +755,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // bars in the onDemand code's letters (on-demand.js telemetryMoreCode). Absent while none
         // of them is ticked, and where onDemand is. Lockstep with handler.ts -- deploy it first.
         onDemandMore: onDemand.telemetryMoreCode(safe, env),
-        // The Rain alert dialog's "Replaces the slot" (true, the default, takes the place of
+        // The Rain alert dialog's "Replace slot text" (true, the default, takes the place of
         // the slot on its side; false sits beside it), read like the thresholds blob packs it
         // (status-thresholds.js rainAlert). Absent where onDemand is: aplite has no On
         // demand. Lockstep with handler.ts -- deploy it first.
@@ -844,7 +844,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // whose big alerts answer a flick (platform.js env.alertFlick: emery); absent while none is
         // one (countdownFlick above). Lockstep with handler.ts -- deploy it first.
         countdownFlicks: countdownFlick,
-        // Double flick to dismiss, the About alerts card's switch (on as it ships): false while it
+        // Double flick to dismiss, the Your alerts card's switch (on as it ships): false while it
         // is off and the watch is sent a big alert (dismissOff above), absent otherwise. Lockstep
         // with handler.ts -- deploy it first.
         alertFlickDismiss: dismissOff ? false : undefined,

@@ -663,7 +663,7 @@ _Avoid_: hide, snooze (the Battery saver's word: its On demand item is `snooze`,
 snoozes in its hours).
 
 **Double flick to dismiss**:
-The switch, on the Alerts tab's About alerts card, by which flicks in a row dismiss a big alert
+The switch, on the Alerts tab's Your alerts card, by which flicks in a row dismiss a big alert
 (*After a flick*): one for every big alert, on by default. Its label says how many flicks it
 takes, two, or three while *Double flick* is on, when the page calls it Triple flick to dismiss
 (`alerts-page.js` alertFlickDismissLabel). Off, no flick dismisses one, a flick still shrinks

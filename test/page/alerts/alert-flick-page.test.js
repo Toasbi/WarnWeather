@@ -1,12 +1,12 @@
 // test/page/alerts/alert-flick-page.test.js — After a flick on the settings page
 // (docs/adr/0012-big-alerts-answer-a-flick.md): the rain alert's row in its dialog, right after
-// Replaces the slot, while its Text look makes it a big alert, and a countdown's in its dialog's
+// Replace slot text, while its Text look makes it a big alert, and a countdown's in its dialog's
 // Show when card, for a big alert whose card prints its text. Both only on the Pebble Time 2
 // (platform.js env.alertFlick, in lockstep with wscript's WW_ALERT_FLICK), with Keep and Icon and
-// one hint by Double flick to switch. The rain alert's is a setting of its own, which Reset alert
-// settings puts back; a countdown's is a field of its packed setting (countdown-settings.js flick),
+// one hint by Double flick to switch. The rain alert's is a setting of its own, which the alerts'
+// Reset puts back; a countdown's is a field of its packed setting (countdown-settings.js flick),
 // which its page-only row mirrors. Double flick to dismiss, one switch for every big alert on the
-// About alerts card (the ADR's amendments of 2026-12-06), takes the dismissal out of their hints
+// Your alerts card (the ADR's amendments of 2026-12-06), takes the dismissal out of their hints
 // while it is off.
 'use strict';
 const test = require('node:test');
@@ -65,7 +65,7 @@ const NO_DISMISS = { alertFlickDismiss: false };
 function undismissed(hint) {
   return hint.replace(DISMISS, '').replace(DOUBLE_DISMISS, '');
 }
-// Double flick to dismiss, on the About alerts card: its label says how many flicks in a row
+// Double flick to dismiss, on the Your alerts card: its label says how many flicks in a row
 // dismiss a big alert, three with Double flick to switch, and its hint what it dismisses, whether
 // it is on or off (the owner, 6 Dec: keep it short).
 const SWITCH_LABELS = { flicks2: 'Double flick to dismiss', flicks3: 'Triple flick to dismiss' };
@@ -92,11 +92,11 @@ function itemOf(key) {
   return found;
 }
 
-test('the rain alert\'s After a flick follows Replaces the slot, Keep by default, on the Pebble Time 2', () => {
+test('the rain alert\'s After a flick follows Replace slot text, Keep by default, on the Pebble Time 2', () => {
   const html = rainDialog(SCREENS, 'emery').modal.innerHTML;
   assert.ok(html.includes('data-k="rainAlertFlick" data-v="keep"') && html.includes('data-k="rainAlertFlick" data-v="icon"'));
   assert.ok(html.indexOf('data-k="rainAlertReplacesSlot"') < html.indexOf('data-k="rainAlertFlick"'),
-    'after Replaces the slot');
+    'after Replace slot text');
   assert.ok(html.includes('>After a flick<'));
   assert.ok(html.includes(HINTS.keep), 'the Keep hint under it');
   const row = itemOf('rainAlertFlick');
@@ -117,7 +117,7 @@ test('the rain alert\'s After a flick shows only while its Text look makes it a 
   assert.ok(p.modal.innerHTML.includes('data-k="rainAlertFlick"'), 'Text brings it back');
 });
 
-test('Icon is stored and says what a flick does; Reset alert settings puts Keep back', () => {
+test('Icon is stored and says what a flick does; the Alerts tab\'s reset puts Keep back', () => {
   const p = rainDialog(SCREENS, 'emery');
   p.tapSegment('rainAlertFlick', 'icon', 'modal');
   assert.equal(p.stored().rainAlertFlick, 'icon');
@@ -126,7 +126,7 @@ test('Icon is stored and says what a flick does; Reset alert settings puts Keep 
   assert.notEqual(p.stored().rainAlertFlick, 'icon');
   const S = { rainAlertFlick: 'icon' };
   PConf.actions.resetOnDemand(null, S, EMERY, (k) => (k === 'rainAlertFlick' ? 'keep' : undefined));
-  assert.equal(S.rainAlertFlick, 'keep', 'Reset alert settings puts it back');
+  assert.equal(S.rainAlertFlick, 'keep', 'the reset puts it back');
 });
 
 test('the hint: the owner\'s words with a flick to switch screens, and with Double flick', () => {
@@ -234,12 +234,12 @@ test('Icon is greyed out while the card draws no icon, the row shows the Keep th
   assert.ok(html.includes('<button aria-pressed="false" class="" data-k="countdownCalendarFlick" data-v="icon" disabled>'), 'Icon greyed out');
 });
 
-test('Double flick to dismiss: a switch on the About alerts card, before its reset, on the Pebble Time 2 alone', () => {
+test('Double flick to dismiss: a switch on the Your alerts card, on the Pebble Time 2 alone', () => {
   const html = alertsTab(SCREENS).scroll.innerHTML;
   const row = html.indexOf('data-k="alertFlickDismiss" data-toggle="1"');
   assert.ok(row !== -1, 'a switch');
-  assert.ok(html.indexOf('<span class="ttl">About alerts</span>') < row, 'on the About alerts card');
-  assert.ok(row < html.indexOf('data-action="resetOnDemand"'), 'before its reset');
+  const card = html.indexOf('<span class="ttl">Your alerts</span>');
+  assert.ok(card !== -1 && card < row && row < html.indexOf('<div class="card">', card), 'on the Your alerts card');
   assert.ok(html.includes('>' + SWITCH_LABELS.flicks2 + '<'), 'named for the 2 flicks in a row it takes');
   assert.ok(html.includes(SWITCH_HINT), 'and its hint under it');
   assert.equal(itemOf('alertFlickDismiss').defaultValue, thresholds.flickDismisses(null), 'the default is the contract\'s');
@@ -255,7 +255,7 @@ test('Double flick to dismiss: a switch on the About alerts card, before its res
   });
 });
 
-test('Double flick to dismiss off is stored, keeps its name and hint, and Reset alert settings puts it back on', () => {
+test('Double flick to dismiss off is stored, keeps its name and hint, and the Alerts tab\'s reset puts it back on', () => {
   const p = alertsTab(SCREENS);
   p.clickToggle('alertFlickDismiss');
   assert.strictEqual(p.stored().alertFlickDismiss, false);
@@ -264,7 +264,7 @@ test('Double flick to dismiss off is stored, keeps its name and hint, and Reset 
   assert.strictEqual(p.stored().alertFlickDismiss, true, 'on again');
   p.clickToggle('alertFlickDismiss');
   p.tapAction('resetOnDemand');
-  assert.strictEqual(p.S.alertFlickDismiss, true, 'Reset alert settings puts it back on');
+  assert.strictEqual(p.S.alertFlickDismiss, true, 'the reset puts it back on');
   assert.ok(p.scroll.innerHTML.includes(SWITCH_HINT));
 });
 

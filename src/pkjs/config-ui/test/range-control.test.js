@@ -50,9 +50,9 @@ test('renderRange falls back to the default for a missing/broken value', () => {
   assert.match(render('nope'), /40 &ndash; 180 BPM/);
 });
 
-test('a range row is stacked (full width), like text and radio', () => {
-  const row = E.renderRow(ITEM, { value: '50-100' });
-  assert.match(row, /class="row stack"/);
+test('a range row is stacked (full width), like text and radio, its hint under the slider', () => {
+  const row = E.renderRow(Object.assign({}, ITEM, { hint: 'What the numbers mean.' }), { value: '50-100' });
+  assert.match(row, /^<div class="row stack under"><div class="lbl">[\s\S]*data-range="hrScale"[\s\S]*<div class="hint">What the numbers mean\.<\/div><\/div>$/);
 });
 
 // --- threshold slider: the drag repaint must keep the kind's own vocabulary ---

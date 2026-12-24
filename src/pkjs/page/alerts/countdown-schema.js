@@ -156,7 +156,7 @@ function cardRow(kind) {
 }
 
 /**
- * The Countdowns card, after About alerts: a row for each countdown kept, in the list's order
+ * The Countdowns card, after Your alerts: a row for each countdown kept, in the list's order
  * (the catalog's: countdown-page.js keeps the list in it), Add a plugin countdown, the line that
  * countdowns come from plugins, and the list itself (hidden; not set: the kinds a new install
  * starts with).
@@ -347,7 +347,7 @@ function pickerSections() {
 }
 
 /**
- * @returns {Object[]} The Countdowns card's section (alerts-schema.js puts it after About alerts).
+ * @returns {Object[]} The Countdowns card's section (alerts-schema.js puts it after Your alerts).
  */
 function cardSections() {
     return [cardSection()];

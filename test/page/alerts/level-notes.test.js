@@ -1,13 +1,11 @@
 'use strict';
-// test/page/alerts/config-alert-level-cards.test.js — each weather alert's cards on its default
-// levels (page/alerts/alerts-schema.js ALERT_LEVEL_CARDS). They stand as notes under the
-// alert<Stem> dialog's intro, in its intro card (the section's introNotes; engine.js
-// dialogIntroHtml shows each note whose showWhen holds — owner, 2026-10-04: the notes used
-// to ride the levels slider's info text). The cards write the seed numbers out next to the published levels
-// they sit on, so nothing derives them: this holds every card to its unit's or scale's
-// seed pair (status-thresholds.js seedPair), and its gate to the contract's
+// test/page/alerts/level-notes.test.js — the notes on each weather alert's default levels
+// (page/alerts/level-notes-schema.js), under the levels slider of its dialog, the numbers they
+// explain (alerts-page.js levelNote picks the one that shows). They write the seed numbers out
+// next to the published levels they sit on, so nothing derives them: this holds every note to its
+// unit's or scale's seed pair (status-thresholds.js seedPair), and its gate to the contract's
 // scaleVariant and, for pollen, to the pollen source the Provider reads (pollen-days.js
-// sourceOf), so that exactly one card shows for every combination of the pickers.
+// sourceOf), so that exactly one note shows for every combination of the pickers.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -40,19 +38,19 @@ function sliderOf(stem) {
 
 /**
  * @param {string} stem Alert kind key stem.
- * @returns {Object[]} The cards the kind's dialog shows under its intro (introNotes).
+ * @returns {Object[]} The notes the kind's levels slider picks its hint from.
  */
-function cardsOf(stem) {
-  const sheet = allSections().find((s) => s.sheetId === 'alert' + stem);
-  assert.ok(sheet && Array.isArray(sheet.introNotes) && sheet.introNotes.length,
-    stem + ': the dialog carries its cards as introNotes');
-  return sheet.introNotes;
+function notesOf(stem) {
+  const from = sliderOf(stem).hintFrom;
+  assert.equal(from && from.resolver, 'levelNote', stem + ': the slider says where its defaults come from');
+  assert.ok(Array.isArray(from.args.notes) && from.args.notes.length, stem + ': from its notes');
+  return from.args.notes;
 }
 
 /**
  * Whether the copy states a number on its own: not part of a longer number or a
  * decimal, and followed by the unit when it has one.
- * @param {string} text Card text, tags stripped.
+ * @param {string} text Note text, tags stripped.
  * @param {number} n The number.
  * @param {string} unit Its label ('' for none).
  * @returns {boolean}
@@ -66,7 +64,7 @@ const plain = (html) => html.replace(/<[^>]*>/g, '');
 
 // Every combination of the pickers the variants hang on, absent values included (an
 // install that never stored a unit reads the fallbacks): the units, the AQI's source and
-// scale, and the Provider, whose pollen source the pollen cards follow.
+// scale, and the Provider, whose pollen source the pollen notes follow.
 const COMBOS = [];
 [undefined, 'kph', 'mph', 'knots'].forEach((windUnits) =>
   [undefined, 'auto', 'waqi', 'openmeteo'].forEach((aqiSource) =>
@@ -80,44 +78,39 @@ const COMBOS = [];
         COMBOS.push(S);
       }))));
 
-test('exactly one card shows per alert for every unit and AQI scale, and it states that variant\'s seed pair', () => {
+test('exactly one note holds per alert for every unit and AQI scale, and it states that variant\'s seed pair', () => {
+  const levelNote = global.PConf.hintResolvers.get('levelNote');
   ALERT_STEMS.forEach((stem) => {
-    const cards = cardsOf(stem);
+    const notes = notesOf(stem);
     COMBOS.forEach((S) => {
-      const shown = cards.filter((c) => showWhen.isVisible(c, Object.assign({ env: {} }, S)));
+      const shown = notes.filter((c) => showWhen.isVisible(c, Object.assign({ env: {} }, S)));
       const what = stem + ' ' + JSON.stringify(S);
-      assert.equal(shown.length, 1, what + ': one card');
+      assert.equal(shown.length, 1, what + ': one note');
+      assert.equal(levelNote(S, {}, { notes }), shown[0].text, what + ': the slider\'s hint');
       const seed = thresholds.seedPair(stem, S);
       const unit = UNIT_LABEL[thresholds.scaleVariant(stem, S)];
       const text = plain(shown[0].text);
       assert.ok(states(text, seed.warn, unit), what + ': states warn ' + seed.warn + ' ' + unit + ' in "' + text + '"');
       assert.ok(states(text, seed.danger, unit),
         what + ': states danger ' + seed.danger + ' ' + unit + ' in "' + text + '"');
-      assert.match(text, /By default/, what + ': speaks of the defaults');
+      assert.match(text, /^(?:The defaults|By default)/, what + ': speaks of the defaults');
     });
   });
 });
 
-test('one card per unit or scale a kind\'s seed varies by, and pollen\'s per pollen source, under the dialog\'s intro, not on the slider', () => {
+test('one note per unit or scale a kind\'s seed varies by, and pollen\'s per pollen source', () => {
   const variants = (stem) => new Set(COMBOS.map((S) => thresholds.scaleVariant(stem, S)
     + (stem === 'Pollen' ? ' ' + pollenDays.sourceOf(S.provider) : ''))).size;
   ALERT_STEMS.forEach((stem) => {
-    const cards = cardsOf(stem);
-    assert.equal(cards.length, variants(stem), stem);
+    assert.equal(notesOf(stem).length, variants(stem), stem);
     const range = sliderOf(stem);
     assert.equal(range.label, 'Warn · danger', stem + ': the slider names its two values');
     assert.equal(range.joinPrevious, undefined, stem + ': the slider stands off, not joined');
-    // The slider's info text is its own scale hint alone: the cards moved to the intro.
-    assert.equal(range.hintFrom, undefined, stem + ': the slider resolves no cards');
-    // The cards are intro notes, not rows of the sheet: no info box doubles them.
-    const sheet = allSections().find((s) => s.sheetId === 'alert' + stem);
-    assert.ok(!sheet.items.some((it) => it.type === 'staticText' && it.style === 'info'
-      && cards.some((c) => c.text === it.text)), stem + ': no card stands as its own row');
   });
 });
 
-test('each card carries one reference link, opening outside the page', () => {
-  ALERT_STEMS.forEach((stem) => cardsOf(stem).forEach((c) => {
+test('each note carries one reference link, opening outside the page', () => {
+  ALERT_STEMS.forEach((stem) => notesOf(stem).forEach((c) => {
     const links = c.text.match(/<a [^>]*>/g) || [];
     assert.equal(links.length, 1, stem + ': one link');
     assert.match(links[0], /^<a target='_blank' href='https:\/\/[^'\s()]+'>$/, stem + ': ' + links[0]);
@@ -126,30 +119,28 @@ test('each card carries one reference link, opening outside the page', () => {
 });
 
 test('the copy follows the page\'s words: warn and danger, kph, no "threshold", no "your level"', () => {
-  ALERT_STEMS.forEach((stem) => cardsOf(stem).forEach((c) => {
+  ALERT_STEMS.forEach((stem) => notesOf(stem).forEach((c) => {
     const text = plain(c.text);
     assert.doesNotMatch(text, /threshold|your level|km\/h/i, stem + ': ' + text);
     assert.doesNotMatch(text, /'/, stem + ': typographic apostrophes');
+    assert.ok(text.split(/\s+/).length <= 40, stem + ': a hint, not an article: ' + text);
   }));
 });
 
-test('the goal kinds\' levels get no cards', () => {
+test('the goal kinds\' levels get no notes', () => {
   const all = schema.tabs.reduce((acc, t) => acc.concat(t.sections), []);
   ['Steps', 'Sleep', 'Distance'].forEach((stem) => {
     const sheet = all.find((s) => s.sheetId === 'thresh' + stem);
     assert.ok(sheet, stem);
-    assert.ok(!sheet.items.some((it) => it.type === 'staticText' && it.style === 'info'), stem);
     const range = sheet.items.find((it) => it.type === 'range');
     assert.ok(range, stem + ': the goal sheet carries its levels slider');
-    assert.equal(range.hintFrom, undefined, stem + ': its slider carries no cards');
-    assert.ok(!sheet.introNotes || !sheet.introNotes.length, stem + ': nor its dialog');
+    assert.equal(range.hintFrom, undefined, stem + ': its slider says its unit alone');
   });
 });
 
-// Rendered: the card the pickers select reads under the intro, in the dialog's intro card
-// above the Shows on card, as the dialog opens. The page's Hide info text mode (Setup ›
-// Misc) folds the intro and its card behind the title's '?', like every dialog's intro.
-test('the dialog shows the pickers\' card under its intro, in the intro card; Hide info text folds both behind the title\'s \'?\'', () => {
+// Rendered: the note stands right under the slider it explains. The page's Hide info text mode folds
+// it behind the slider's '?', like every hint.
+test('the dialog shows the pickers\' note under its slider; Hide info text folds it behind the slider\'s \'?\'', () => {
   const { bootGeneratedPage } = require('../../helpers/page-harness.js');
   const open = (cfg) => {
     const page = bootGeneratedPage(Object.assign({ provider: 'dwd' }, cfg));
@@ -157,44 +148,35 @@ test('the dialog shows the pickers\' card under its intro, in the intro card; Hi
     page.openEditSheet('alertWind');
     return page;
   };
-  // The default wind unit is kph: exactly that card shows.
-  const kph = cardsOf('Wind').filter((c) => showWhen.isVisible(c, { windUnits: 'kph' }));
-  assert.equal(kph.length, 1, 'one kph card');
-  const introCard = '<div class="card nohdr dlg-intro"><div class="intro">Shows the wind icon';
+  // The default wind unit is kph: exactly that note shows.
+  const kph = notesOf('Wind').filter((c) => showWhen.isVisible(c, { windUnits: 'kph' }));
+  assert.equal(kph.length, 1, 'one kph note');
   const html = open({}).modal.innerHTML;
-  const at = html.indexOf(introCard);
-  assert.ok(at !== -1, 'the intro opens the dialog, in a card');
-  const note = html.indexOf('<p class="intro-more">' + kph[0].text + '</p>');
-  assert.ok(note > at && note < html.indexOf('<span class="ttl">Shows on</span>'),
-    'the kph card follows the intro in that card, above the Shows on card');
+  const slider = html.indexOf('data-range="threshWindWarn"');
+  const note = html.indexOf('<div class="hint" data-hint-for="threshWindWarn">' + kph[0].text + '</div>');
+  assert.ok(slider !== -1 && note > slider && note < html.indexOf('data-k="alertWindDisplay"'),
+    'under the slider, before the Look');
   assert.equal(html.split(kph[0].text).length - 1, 1, 'once');
-  cardsOf('Wind').filter((c) => c !== kph[0])
-    .forEach((c) => assert.equal(html.indexOf(c.text), -1, 'and no other unit\'s card'));
-  assert.equal(html.indexOf('data-hint-for="threshWindWarn"'), -1, 'the slider carries no info text of its own');
+  notesOf('Wind').filter((c) => c !== kph[0])
+    .forEach((c) => assert.equal(html.indexOf(c.text), -1, 'and no other unit\'s note'));
 
   const page = open({ hideInfoText: true });
-  assert.ok(page.modal.innerHTML.indexOf('data-info="d:alertWind"') !== -1, 'the title\'s \'?\'');
-  assert.equal(page.modal.innerHTML.indexOf(kph[0].text), -1, 'the card waits behind it with the intro');
-  page.toggleInfo('d:alertWind', 'modal');
-  assert.ok(page.modal.innerHTML.indexOf(introCard) !== -1 && page.modal.innerHTML.indexOf(kph[0].text) !== -1,
-    'and both show once the \'?\' is opened');
+  assert.equal(page.modal.innerHTML.indexOf(kph[0].text), -1, 'the note waits behind the \'?\'');
+  page.toggleInfo('k:threshWindWarn', 'modal');
+  assert.ok(page.modal.innerHTML.indexOf(kph[0].text) !== -1, 'and shows once it is opened');
 });
 
-test('the pollen cards name only the source the Provider reads', () => {
-  // One card shows for each Provider (the COMBOS test above): the one it reads.
-  const shown = (provider) => plain(cardsOf('Pollen').find((c) => showWhen.isVisible(c, { env: {}, provider })).text);
+test('the pollen notes name only the source the Provider reads', () => {
+  // One note shows for each Provider (the COMBOS test above): the one it reads.
+  const shown = (provider) => plain(notesOf('Pollen').find((c) => showWhen.isVisible(c, { env: {}, provider })).text);
   const dwd = shown('dwd');
   assert.match(dwd, /DWD/, 'the DWD\'s index with the DWD');
   assert.match(dwd, /half level/, 'its half levels');
   assert.doesNotMatch(dwd, /CAMS|Open-Meteo/);
-  // The CAMS card's example is the classes the levels come from (pollen-days.js CAMS_TYPES).
-  const mediumMax = (field) => pollenDays.CAMS_TYPES.find((type) => type.field === field).mediumMax;
-  const example = 'more than ' + mediumMax('birch_pollen') + ' birch or ' + mediumMax('grass_pollen') + ' grass';
   ['openmeteo', 'metno', undefined].forEach((provider) => {
     const cams = shown(provider);
     assert.match(cams, /CAMS forecast \(Open-Meteo\)/, 'the CAMS forecast with every other Provider');
     assert.match(cams, /whole levels/);
-    assert.ok(cams.indexOf(example) !== -1, example);
     assert.doesNotMatch(cams, /DWD|German/, 'no word of the DWD');
   });
 });

@@ -52,6 +52,10 @@ stored value. Where ADR 0015 to 0018 name a tab, the Status bars and the Graphs 
 - **More options hides three rows or more.** One or two rows show in place.
 - **A counter shows only at its limit** ("All 5 metrics in use"), when it explains why nothing can
   be added.
+- **An explanation stands once, where it is needed.** Which alerts make room first is on the
+  Alerts tab's first card, not in 12 dialogs. The note on an alert's default levels stands under
+  its slider.
+- **A reset sits in its card's header and asks first**, naming what changes and what doesn't.
 
 ## Considered options
 

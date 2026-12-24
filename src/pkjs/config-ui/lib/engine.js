@@ -1907,6 +1907,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       return '<div class="' + rowCls + ' picks">' + label + '<div>' + renderControl(item, view) + '</div>'
         + hintHtml + '</div>';
     }
+    // A slider's hint says what its numbers mean, so it stands under them; a field's comes before
+    // it, where the phone's keyboard can't cover it.
+    if (item.type === 'range') {
+      return '<div class="' + rowCls + ' under">' + label + '<div>' + renderControl(item, view) + '</div>' + hintHtml + '</div>';
+    }
     if (stacked) {
       return '<div class="' + rowCls + '">' + label + hintHtml + '<div>' + renderControl(item, view) + '</div></div>';
     }
@@ -2141,13 +2146,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var faint = item.summaryFaintFrom && cx
       && PConf.showWhen.evaluate(item.summaryFaintFrom, cx.evalCtx);
     var sub = summary ? '<div class="hint' + (faint ? ' faint' : '') + '">' + summary + '</div>' : '';
-    // A link row (style: 'link'): the action as a line of link-coloured text, no chevron —
-    // a reset or an outside link, which leads nowhere inside the page.
-    if (item.style === 'link') {
-      return '<div class="row linkrow' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '">'
-        + '<button type="button" class="txt-link" ' + attrs + '>' + esc(label) + '</button>'
-        + '</div>';
-    }
     return '<div class="row nav' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '" ' + attrs
       + ' role="button" tabindex="0" style="cursor:pointer">'
       + '<div class="lft"><div class="lbl">' + labelIconHtml(item) + esc(label) + '</div>' + sub
@@ -2773,9 +2771,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       var hasRows = mainR.controlCount + mainR.staticCount + moreCount > 0 || blockHtml !== '';
       // A card with no row to show drops out — its title and its '?' would say nothing on
-      // their own. Two stay: an untitled card whose intro IS its content, and one whose
-      // header hosts a master switch (a goal's Goals card with every row gated off).
-      var keeps = (!head.title && head.intro && gi === 0) || Boolean(g.head && g.head.toggleKey && head.toggle);
+      // their own. Three stay: an untitled card whose intro IS its content, one whose header
+      // acts on what its intro is about (the Alerts tab's Reset), and one whose header hosts a
+      // master switch (a goal's Goals card with every row gated off).
+      var keeps = Boolean(head.intro && (head.labelAction || (!head.title && gi === 0)))
+        || Boolean(g.head && g.head.toggleKey && head.toggle);
       if (!hasRows && !keeps) { cards.push({ html: '', isEmpty: true }); continue; }
       // The card's intro is info text: in view, unless the page's '?' buttons are on and
       // the card has a title to hang one on — then behind the header's '?'.

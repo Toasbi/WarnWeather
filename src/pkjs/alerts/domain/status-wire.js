@@ -70,7 +70,7 @@ var ALERTS_OFFSET = 34;
 var CONDITION_BOLD_SHIFT = 3;
 var PLUGIN_VALUE_BOLD_SHIFT = 5;
 // Bit 2 of the alerts byte: the rain alert takes the place of the slot on its side while
-// it shows (the Rain alert dialog's "Replaces the slot", rainAlert().replacesSlot, on by
+// it shows (the Rain alert dialog's "Replace slot text", rainAlert().replacesSlot, on by
 // default; status_threshold.h THRESH_RAIN_REPLACE_BIT). Clear leaves the slot to the
 // watch's make-room ladder. 3.2.0 set this bit for every weather alert (its All status
 // bars option); the metric alerts now always sit beside their slot.

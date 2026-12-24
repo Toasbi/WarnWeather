@@ -18,7 +18,7 @@
 //  - what isn't the look (NOT_LOOK): the warnings' and tips' answers, which ride a Save once;
 //    where the user lives and how they read the time (the holidays' Country and Region, the
 //    week's first day, the graphs' 12h or 24h); the radar's source (radarEnabled,
-//    radarProvider), a data source; how the watch behaves (Vibrate on bluetooth disconnect,
+//    radarProvider), a data source; how the watch behaves (Vibrate on Bluetooth disconnect,
 //    Double flick to switch, Back to Default after, the battery saver and the dim backlight with
 //    their hours, and the night theme's hours: the night theme itself is the look); and the
 //    user's own values: each slot's Countdown date, which says when the user's own event is, as

@@ -326,8 +326,7 @@ found by); the dialog the nudge happens in re-renders the page when it closes.
 
 A `button` item is the same nav row. It dispatches `action`, or, with `gotoTab` a place
 (`{section: '<section id>'}` or `{tab: '<tab id>'}`, written by `html.js` `placeAttrs`), leads there
-like a section link or a tab link. With `style: 'link'` it is a single line of
-link-coloured text instead (a reset). With `style: 'delete'` it is Delete
+like a section link or a tab link. With `style: 'delete'` it is Delete
 ([`ui.deleteButton`](#shared-parts-pconfui)): drawn under its card, outside it, centred in the
 accent, the last thing under what it deletes (a status bar's *Delete status bar* under its
 dialog's last card, Graphs' *Delete Graph 2* under Your graphs). `labelFrom` names it and
@@ -422,7 +421,8 @@ item in the same section, which then renders as a switch on the card header inst
 its own. The toggle keeps its normal place in `items`, so hydrate, serialize and `onChange` are
 unaffected. The hosted toggle's `disabledWhen` still applies there: while it holds, the header's
 switch renders `disabled` (dimmed, showing the held value) and a tap on it changes nothing. A
-card with no row to show drops out. Only sections merged by `groupCard` keep their subheaders as
+card with no row to show drops out, unless its header hosts a switch or has both an `intro` and a
+`labelAction` (a reset with the words on what it resets). Only sections merged by `groupCard` keep their subheaders as
 in-card headers. A subheader's `style: 'info'` or `'error'` makes its card a note: the card
 itself takes the note's look (the tint, a thin line round the card and its title in the note's
 colour: `.card.info`, `.card.error` in `shell.html`), so a note that must not be missed needs no
@@ -496,7 +496,7 @@ Item fields:
 | `optionDisabledWhen` | `{ value: showWhen }` | Renders individual `segmented`/`radio` options inert while their condition holds. Prefer this to gating the list itself with `optionsFrom`: an option that disappears is snapped away, which silently rewrites a stored value the user never touched. |
 | `displayFrom` | `{ resolver, args }` | Paints a derived value from a named [display resolver](#display-resolver-registry-pconfdisplayresolvers) while the stored value stays untouched. Read by `color` only; ignored on an `inline` item. |
 | `description` | string | HTML description rendered below the label |
-| `hint` | string | HTML hint rendered below the control |
+| `hint` | string | HTML hint across the row, under the label and the control: under a slider too, beside a switch, and above a text field, where the phone's keyboard can't cover it |
 | `hintByValue` | `{ value: string }` | Per-value hints; overrides `hint` for the current value |
 | `attentionFrom` | `{ resolver, args }` | The row needs fixing before a save, per a named [attention resolver](#attention-resolver-registry-pconfattentionresolvers): its tab's label gets a dot, and Save asks first. |
 | `hintFrom` | `{ resolver, args }` | A derived hint from a named [hint resolver](#hint-resolver-registry-pconfhintresolvers), for a hint that depends on keys other than the row's own value; overrides `hintByValue`/`hint` unless the resolver answers `null`/`undefined`. Value rows and badged `sheet` rows (`editBadgeFrom`, see above); not `button`/chevron `sheet` rows or `inline` cells. On value rows it is also re-resolved in place after a keyboard nudge on a range thumb. |
@@ -523,7 +523,7 @@ Item fields:
 | `initFrom` | `{resolver, args?}` | `uiOnly` only: a display resolver `fn(S, env, args)` giving the value the page opens on (else `defaultValue`). |
 | `groupLabel` | string | On the first member of an `inline` group: renders the group as one labelled row, the members side by side joined by a dash (a From/To row). |
 | `gotoTab` | object | `button` only: the place the row leads to, `{section: '<section id>'}` (its card comes into view, as a section link brings it) or `{tab: '<tab id>'}`. |
-| `style` | `'link'` \| `'delete'` | `button` only: a line of link text instead of a nav row (`'link'`), or Delete under its card (`'delete'`, see the `button` type above). |
+| `style` | `'delete'` | `button` only: Delete under its card instead of a nav row (see the `button` type above). |
 | `navNote`, `navNoteFrom`, `summaryFaintFrom` | | `sheet`/`button` nav rows only (see the `sheet` type above). |
 | `labelFrom` | `{ resolver, args }` | Any row: its label from a named hint resolver, read off the settings (see the `sheet` type above); none from it keeps `label`. |
 | `searchNames` | boolean | `searchSelect` only: its search finds an option by its name alone, where the values mean nothing to the user (a plugin's uuid, which nearly any letter from a to f would find). |
@@ -545,7 +545,7 @@ are the page's info text. By default all of it shows in place. The schema's top-
 `infoIconsKey` names a page-only toggle (WarnWeather: `hideInfoText`, *Hide info text* in
 Setup › Misc). While that toggle is on, each piece renders only while its info is open: the
 label carries a small '?' button (`.info-q`, `data-info="<id>"`, `aria-expanded`), and a tap
-shows the hint under the label or hides it again. A row with no label, a `readout`, a nav row
+shows the hint in its place or hides it again. A row with no label, a `readout`, a nav row
 and a row with `hintShown: true` keep theirs in view. A titled card's `intro` (a section's or a
 subheader's) goes behind a '?' beside the card title (`data-info="c:<cardId>"`, where cardId is
 `<tabId>:<section id or index>/<card index>`); an untitled card's intro stays in view. A

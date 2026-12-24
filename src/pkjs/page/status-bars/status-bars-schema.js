@@ -934,18 +934,18 @@ var SECTIONS = [{
             },
             {type: 'toggle', messageKey: 'showQt', label: 'Show quiet time icon', defaultValue: true},
             {
-                // ON out of the box (2.2.0): a lost phone link is the moment the
-                // watch stops updating, and the buzz is the only way to notice it
-                // without looking. Mirrors the Alerts › Bluetooth sheet's copy.
-                type: 'toggle', messageKey: 'vibe', label: 'Vibrate on bluetooth disconnect',
+                // On out of the box: a lost phone link is the moment the watch stops updating, and
+                // the buzz is the only way to notice it without looking. Mirrors the Alerts ›
+                // Bluetooth dialog's copy.
+                type: 'toggle', messageKey: 'vibe', label: 'Vibrate on Bluetooth disconnect',
                 defaultValue: true
             },
             {
-                // joinPrevious groups the bluetooth icon select with the vibrate-on-disconnect
-                // toggle above it (no divider between the two bluetooth settings).
+                // joinPrevious groups the Bluetooth icon's select with the vibrate-on-disconnect
+                // toggle above it (no divider between the two Bluetooth settings).
                 type: 'select',
                 messageKey: 'btIcons',
-                label: 'Show icon for bluetooth',
+                label: 'Show Bluetooth icon when',
                 defaultValue: 'disconnected',
                 joinPrevious: 'loose',
                 options: BT_ICON_OPTIONS

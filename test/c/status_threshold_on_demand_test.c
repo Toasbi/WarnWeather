@@ -168,7 +168,7 @@ static void battery_byte_tests(void) {
     expect("battery.low_empty", status_threshold_battery_low(0, 5), 1);
 }
 
-// The alerts byte [34]: bits 0-1 the rain look, bit 2 the Rain alert's "Replaces the slot",
+// The alerts byte [34]: bits 0-1 the rain look, bit 2 the Rain alert's "Replace slot text",
 // bits 3-6 two kinds' bold cells, bit 7 the rain text's bold. Neither reads the other's
 // bits, and a blob from before the bit (0 there) keeps the make-room ladder.
 static void rain_replaces_tests(void) {

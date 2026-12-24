@@ -170,7 +170,7 @@ const settingsSchema = z
     // later item lengthens it by four. DEPLOY-ORDERING: ship this function before the app
     // release that sends it.
     onDemandMore: z.string().optional(),
-    // The Rain alert dialog's "Replaces the slot": true (the default) when the rain alert
+    // The Rain alert dialog's "Replace slot text": true (the default) when the rain alert
     // takes the place of the status slot on its side, false when it sits beside it. Absent
     // on aplite, like onDemand. DEPLOY-ORDERING: ship this function before the app release
     // that sends it, or the strip step drops it silently.
@@ -258,7 +258,7 @@ const settingsSchema = z
     // on emery; absent while none is one. z.string() per threshPhoneBatteryBoldMode's rule above.
     // DEPLOY-ORDERING: ship this function before the app release that sends it.
     countdownFlicks: z.string().optional(),
-    // Double flick to dismiss, the About alerts card's switch (on as it ships; the ADR's amendment
+    // Double flick to dismiss, the Your alerts card's switch (on as it ships; the ADR's amendment
     // of 2026-12-06): false while it is off and the watch is sent a big alert, the rain alert's or
     // a countdown's (rainAlertFlick or countdownFlicks is there); absent otherwise. DEPLOY-ORDERING:
     // ship this function before the app release that sends it, or the strip step drops it silently.

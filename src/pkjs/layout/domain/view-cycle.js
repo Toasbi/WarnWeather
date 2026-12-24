@@ -1433,7 +1433,7 @@ function resolvePresetKey(state) {
 /**
  * The view cycle a watch runs for a settings state: THE one reading, for the Clay payload
  * (clay-payload.js), the settings page's watch preview (page/layout/preview-watch.js) and the Alerts tab's
- * About alerts Default-view note (page/settings/when-resolvers.js). layoutPreset 'custom' compiles the
+ * Default-view note (page/settings/when-resolvers.js). layoutPreset 'custom' compiles the
  * per-view keys (buildCustomCycle), except on an APLITE watch, which folds custom to the
  * explicit compactCal preset: aplite is frozen-lean, its settings screen never offers
  * Custom, and resolvePresetKey pins the fold so a legacy topViewMode value can't redirect

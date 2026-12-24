@@ -89,9 +89,10 @@ test('a link in the page\'s copy names the card its words name, and the card sho
   assert.deepEqual(cards, {
     'Setup › Data sources': ['dataSources'],
     'Watchface › Screens': ['screens'],
+    'Watchface › Style': ['night'],
     'Watchface › Graphs': ['graphStyle']
   }, 'each link, wherever it shows, leads to one card: the Data sources card, the Screens card (to add something '
-    + 'to a screen), and the list of graphs');
+    + 'to a screen), the night settings, and the list of graphs');
   let checked = 0;
   ['aplite', 'basalt', 'chalk', 'diorite', 'emery', 'flint', ''].forEach((platform) => {
     [true, false, undefined].forEach((plugins) => {

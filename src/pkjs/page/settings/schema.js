@@ -97,11 +97,8 @@ module.exports = {
         // edge shows it. Every row opens its alert's dialog, which leads with its Shows on
         // card (per bar, Left or Right). aplite has no Alerts (ON_DEMAND_WHEN), so the
         // whole tab is env-hidden there.
-        // The tab's cards and the dialogs behind them (alerts-schema.js): About alerts
-        // with its reset, System info and Weather alerts, then every bar's side lists' hidden
-        // items and the alert dialogs, in the tab's order — Battery, Bluetooth, Quiet time,
-        // Sleep, rain, then one per metric alert kind holding its Shows on grid, levels,
-        // Look and Days (the levels' one home). Two of their keys have an earlier copy
+        // The tab's cards and the dialogs behind them (alerts-schema.js), in the tab's order.
+        // Two of their keys have an earlier copy
         // in the bars' dialogs: vibe and btIcons in aplite's Watch bar.
         // For a key with two items the engine's findItem answers the LAST one in schema order:
         // its onChange (setValue, a text field's commit), its default for a reset

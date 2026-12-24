@@ -265,7 +265,7 @@ test('snapshot reports onDemand, batteryLowLevel and batteryLowDisplay', () => {
   assert.equal(battery.batteryLowDisplay, 'value');
 });
 
-// The Rain alert dialog's "Replaces the slot": read like the thresholds blob packs it
+// The Rain alert dialog's "Replace slot text": read like the thresholds blob packs it
 // (status-thresholds.js rainAlert), absent where onDemand is. 3.2.0's alertsReplaceSlot
 // is no longer sent.
 test('snapshot reports rainReplacesSlot where On demand exists', () => {
@@ -1636,7 +1636,7 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // and adding the Weather tab's three, made it 2745 of 4096, headroom 1351. The graph
 // styles (graphStyleCount, graphStyle2Hours, graphStyle3Hours; 3.0.0, emery only, the
 // custom fixture's flick screens on styles 2 and 3) made it 2810 of 4096, headroom 1286.
-// The rain alert's Replaces the slot and the weather condition's Look and Bold made it
+// The rain alert's Replace slot text and the weather condition's Look and Bold made it
 // 2896 of 4096, headroom 1200. Later fields made it 3394. The Plugin value slots' count and
 // icons (seven slots, one with each icon, in place of one icon) made it 3438 of 4096,
 // headroom 658. Their Looks made it 3469 of 4096, headroom 627. Their Label's field and the

@@ -24,7 +24,7 @@ test('buildSettingsBlob: byte 34 carries the rain alert look in bits 0-1', () =>
   assert.equal(look({ rainAlertDisplay: 'icon' }), 1);
   assert.equal(look({ rainAlertDisplay: 'minutes' }), 2);
   assert.equal(look({ rainAlertDisplay: 'bogus' }), 0, 'unknown = text');
-  // Bit 2 is the rain alert's Replaces the slot (on by default), bits 3-4 the weather
+  // Bit 2 is the rain alert's Replace slot text (on by default), bits 3-4 the weather
   // condition's bold cell and bits 5-6 the Plugin value's, bit 7 the rain text's bold: Bold
   // values reaches all three.
   const busy = wire.buildSettingsBlob(placedOnly(['uv'], { rainAlertDisplay: 'minutes', statusBoldAll: true,
@@ -88,7 +88,7 @@ test('buildSettingsBlob: bit 7 of bytes 34 and 35 bolds the rain text and the Ba
   assert.deepEqual(bold, expected);
 });
 
-test('buildSettingsBlob: bit 2 of byte 34 is the Rain alert\'s "Replaces the slot", on by default', () => {
+test('buildSettingsBlob: bit 2 of byte 34 is the Rain alert\'s "Replace slot text", on by default', () => {
   const A = wire.ALERTS_OFFSET;
   assert.equal(wire.RAIN_REPLACE_BIT, 4);
   assert.equal(wire.buildSettingsBlob({})[A] & wire.RAIN_REPLACE_BIT, wire.RAIN_REPLACE_BIT, 'absent: on');
@@ -282,7 +282,7 @@ test('rainAlert: owns the rain defaults — the text look, a 60 min window, repl
     assert.equal(th.rainAlert({ rainAlertFlick: 'icon', rainAlertDisplay: look }).flick, null, look));
   assert.equal(th.rainAlert({ rainAlertFlick: 'icon', rainAlertDisplay: 'bogus' }).flick, 'icon',
     'a look not well-formed reads as Text');
-  // Replaces the slot: on unless stored false (a toggle stores booleans; anything else is
+  // Replace slot text: on unless stored false (a toggle stores booleans; anything else is
   // the default, as the blob packs it).
   assert.equal(th.rainAlert({ rainAlertReplacesSlot: false }).replacesSlot, false);
   [true, 'false', 0, null, 'x'].forEach(v =>

@@ -1145,7 +1145,7 @@
               {
                 "type": "toggle",
                 "messageKey": "vibe",
-                "label": "Vibrate on bluetooth disconnect",
+                "label": "Vibrate on Bluetooth disconnect",
                 "defaultValue": true,
                 "showWhen": {
                   "not": {
@@ -1156,7 +1156,7 @@
               {
                 "type": "select",
                 "messageKey": "btIcons",
-                "label": "Show icon for bluetooth",
+                "label": "Show Bluetooth icon when",
                 "defaultValue": "disconnected",
                 "joinPrevious": "loose",
                 "options": [
@@ -1169,11 +1169,11 @@
                     "connected"
                   ],
                   [
-                    "Both",
+                    "Always",
                     "both"
                   ],
                   [
-                    "None",
+                    "Never",
                     "none"
                   ]
                 ],
@@ -3903,7 +3903,6 @@
                 "maxKey": "threshStepsMax",
                 "label": "Close · goal",
                 "defaultValue": "",
-                "hint": "Steps per day.",
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -3914,6 +3913,7 @@
                     }
                   }
                 },
+                "hint": "Steps per day.",
                 "showWhen": {
                   "all": [
                     {
@@ -4203,7 +4203,6 @@
                 "maxKey": "threshSleepMax",
                 "label": "Close · goal",
                 "defaultValue": "",
-                "hint": "Hours of sleep, e.g. 7.5.",
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -4214,6 +4213,7 @@
                     }
                   }
                 },
+                "hint": "Hours of sleep, e.g. 7.5.",
                 "showWhen": {
                   "all": [
                     {
@@ -4503,7 +4503,6 @@
                 "maxKey": "threshDistanceMax",
                 "label": "Close · goal",
                 "defaultValue": "",
-                "hint": "Distance walked per day.",
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -4514,6 +4513,7 @@
                     }
                   }
                 },
+                "hint": "Distance walked per day.",
                 "showWhen": {
                   "all": [
                     {
@@ -15548,11 +15548,15 @@
         "sections": [
           {
             "id": "onDemand",
-            "title": "About alerts",
+            "title": "Your alerts",
             "showWhen": {
               "env": "onDemand"
             },
-            "intro": "An alert shows at the edge of a status bar only when it reaches its warn level or is active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose which status bars show it, on the left or the right.<p class=\"intro-more\">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV line to Alert (<button type=\"button\" class=\"txt-link\" data-goto-section=\"graphStyle\">Watchface › Graphs</button>), and the line shows only in the hours that reach the warn level.</p>",
+            "intro": "Alerts show at the edges of your status bars, and only while they matter. Tap one to choose where and when it shows. When a bar is full, its slots shorten or hide first, then the alerts lower on this page.",
+            "labelAction": {
+              "action": "resetOnDemand",
+              "label": "Reset alerts to defaults"
+            },
             "items": [
               {
                 "type": "toggle",
@@ -15568,15 +15572,9 @@
                 }
               },
               {
-                "type": "button",
-                "style": "link",
-                "action": "resetOnDemand",
-                "label": "Reset alert settings to defaults"
-              },
-              {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so Alerts won’t show there. Open an alert and, under Shows on, pick another status bar that screen shows.",
+                "text": "Alerts don’t show on your Default screen, which has no Watch bar. Open an alert and select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -16353,12 +16351,12 @@
               "env": "onDemand"
             },
             "title": "Battery",
-            "intro": "Shows the battery icon at the edge of a status bar while the watch battery is at or below the warn level. If a bar already shows the battery in a status slot (Watch battery or Watch battery percentage), the icon stays off that bar until that slot is hidden to make room.",
+            "intro": "Shows the battery icon while your watch’s battery is at or below the warn level. On a bar whose battery slot shows the charge, the icon stays hidden.",
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first."
+                "intro": "Select where it shows, one side per bar."
               },
               {
                 "type": "checklist",
@@ -16384,7 +16382,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -16403,7 +16401,6 @@
                 "step": 5,
                 "unit": "%",
                 "defaultValue": "10",
-                "hint": "Shows the battery icon when the battery is at or below this level.",
                 "showWhen": {
                   "env": "fineBattery"
                 }
@@ -16418,7 +16415,6 @@
                 "step": 10,
                 "unit": "%",
                 "defaultValue": "10",
-                "hint": "Shows the battery icon when the battery is at or below this level.",
                 "showWhen": {
                   "not": {
                     "env": "fineBattery"
@@ -16439,10 +16435,7 @@
                     "Icon + value",
                     "value"
                   ]
-                ],
-                "hintByValue": {
-                  "value": "Adds the charge after the icon, like 8%. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does it drop to the icon alone."
-                }
+                ]
               }
             ]
           },
@@ -16453,12 +16446,12 @@
               "env": "onDemand"
             },
             "title": "Bluetooth",
-            "intro": "Shows the Bluetooth icon at the edge of a status bar.",
+            "intro": "Shows whether your watch is connected to your phone.",
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first."
+                "intro": "Select where it shows, one side per bar."
               },
               {
                 "type": "checklist",
@@ -16484,7 +16477,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -16496,7 +16489,7 @@
               {
                 "type": "select",
                 "messageKey": "btIcons",
-                "label": "Show",
+                "label": "Show when",
                 "defaultValue": "disconnected",
                 "options": [
                   [
@@ -16508,17 +16501,17 @@
                     "connected"
                   ],
                   [
-                    "Both",
+                    "Always",
                     "both"
                   ],
                   [
-                    "None",
+                    "Never",
                     "none"
                   ]
                 ],
                 "hintByValue": {
-                  "both": "Shows the icon while connected and a crossed-out icon while disconnected.",
-                  "none": "The icon never shows. Vibrate on disconnect still works."
+                  "both": "The icon is crossed out while disconnected.",
+                  "none": "Vibrate on disconnect still works."
                 },
                 "showWhen": {
                   "env": "onDemand"
@@ -16544,12 +16537,12 @@
               "env": "onDemand"
             },
             "title": "Quiet time",
-            "intro": "Shows the quiet time icon at the edge of a status bar while Quiet Time is on.",
+            "intro": "Shows the quiet time icon while Quiet Time is on.",
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first."
+                "intro": "Select where it shows, one side per bar."
               },
               {
                 "type": "checklist",
@@ -16575,7 +16568,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -16589,12 +16582,12 @@
               "env": "onDemand"
             },
             "title": "Battery saver",
-            "intro": "Shows the sleep icon at the edge of a status bar during the Battery saver hours (Watchface › Style).",
+            "intro": "Shows the sleep icon during the Battery saver hours, which you set in <button type=\"button\" class=\"txt-link\" data-goto-section=\"night\">Watchface › Style</button>.",
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first."
+                "intro": "Select where it shows, one side per bar."
               },
               {
                 "type": "checklist",
@@ -16620,7 +16613,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -16634,12 +16627,12 @@
               "env": "onDemand"
             },
             "title": "Rain alert",
-            "intro": "Shows the rain icon at the edge of a status bar while it rains at your location or when rain is due within the time window. The icon is hidden during the Battery saver hours.",
+            "intro": "Shows when rain is due at your location, and while it rains. It stays hidden during the Battery saver hours.",
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first."
+                "intro": "Select where it shows, one side per bar."
               },
               {
                 "type": "staticText",
@@ -16653,7 +16646,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Rain isn’t on any status bar yet, so the rain icon won’t show. Tick a side below.",
+                "text": "The rain alert isn’t on any status bar yet. To show it, select a side below.",
                 "showWhen": {
                   "all": [
                     {
@@ -16695,7 +16688,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -16723,7 +16716,7 @@
                     "120"
                   ]
                 ],
-                "hint": "Rain due later than this doesn’t show the icon. Radar forecasts change often, so a shorter window gives fewer false alarms."
+                "hint": "How far ahead to look for rain. Radar forecasts change often, so a shorter window gives fewer false alarms."
               },
               {
                 "type": "segmented",
@@ -16745,18 +16738,18 @@
                   ]
                 ],
                 "hintByValue": {
-                  "minutes": "Shows the rain icon and the minutes until the rain starts. While it rains, it shows + and the minutes until it stops. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does it drop to the icon alone.",
-                  "text": "When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the text shorten to the minutes, and then to the rain icon alone."
+                  "minutes": "For example, <b>12'</b> until the rain starts, or <b>+20'</b> until it stops.",
+                  "text": "For example, <b>Rain in 12'</b>, or <b>Rain for 20'</b> while it rains."
                 }
               },
               {
                 "type": "toggle",
                 "messageKey": "rainAlertReplacesSlot",
-                "label": "Replaces the slot",
+                "label": "Replace slot text",
                 "defaultValue": true,
                 "hintByValue": {
-                  "true": "The rain alert takes the place of the status slot on its side while it shows.",
-                  "false": "The rain alert sits beside the status slot on its side, which makes room only when the bar is full."
+                  "true": "While it shows, it covers the slot on its side.",
+                  "false": "It sits beside the slot on its side."
                 }
               },
               {
@@ -16798,43 +16791,13 @@
               "env": "onDemand"
             },
             "title": "Wind gusts alert",
-            "intro": "Shows the gust icon at the edge of a status bar when the gust speed reaches your warn level at any time in the rest of today, so an afternoon peak already shows in the morning.",
-            "introNotes": [
-              {
-                "showWhen": {
-                  "all": [
-                    {
-                      "key": "windUnits",
-                      "ne": "mph"
-                    },
-                    {
-                      "key": "windUnits",
-                      "ne": "knots"
-                    }
-                  ]
-                },
-                "text": "The <a target='_blank' href='https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterien/warnkriterien.html'>German Weather Service (DWD)</a> warns of storm gusts from 65 kph and of severe storm gusts from 90 kph. By default, warn and danger are set to these two levels."
-              },
-              {
-                "showWhen": {
-                  "key": "windUnits",
-                  "eq": "mph"
-                },
-                "text": "The <a target='_blank' href='https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterien/warnkriterien.html'>German Weather Service (DWD)</a> warns of storm gusts from 65 kph (about 40 mph) and of severe storm gusts from 90 kph (about 56 mph). By default, warn is at 40 mph and danger at 55 mph, the nearest slider steps."
-              },
-              {
-                "showWhen": {
-                  "key": "windUnits",
-                  "eq": "knots"
-                },
-                "text": "The <a target='_blank' href='https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterien/warnkriterien.html'>German Weather Service (DWD)</a> warns of storm gusts from 34 kn and of severe storm gusts from 48 kn. By default, warn is at 35 kn and danger at 50 kn, the nearest slider steps."
-              }
-            ],
+            "intro": "Shows the gust icon when the gust speed reaches your warn level now or later today.",
+            "introNotes": [],
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first. If the status slot on the same side shows the gust speed, the alert shows in that slot, in the alert’s colors, instead of adding its icon."
+                "intro": "Select where it shows, one side per bar. If the slot on that side already shows the gust speed, the alert colors that slot instead."
               },
               {
                 "type": "checklist",
@@ -16860,7 +16823,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -16868,7 +16831,7 @@
               {
                 "type": "subheader",
                 "text": "Alert levels",
-                "intro": "Set the warn and danger levels for this value. From the warn level, the alert icon gets the Warn look below, and from the danger level it is filled. A status slot showing this value does the same while its Alert highlighting is on.",
+                "intro": "The alert shows from the warn level and stands out more from the danger level. A status slot with Alert highlighting uses the same levels. So does a graph’s gust line with Visible values set to Alert, in <button type=\"button\" class=\"txt-link\" data-goto-section=\"graphStyle\">Watchface › Graphs</button>.",
                 "labelAction": {
                   "action": "resetThresholds",
                   "arg": "Gust",
@@ -16882,7 +16845,6 @@
                 "maxKey": "threshGustMax",
                 "label": "Warn · danger",
                 "defaultValue": "",
-                "hint": "",
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -16891,6 +16853,42 @@
                       "warn": "Warn",
                       "danger": "Danger"
                     }
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "levelNote",
+                  "args": {
+                    "notes": [
+                      {
+                        "showWhen": {
+                          "all": [
+                            {
+                              "key": "windUnits",
+                              "ne": "mph"
+                            },
+                            {
+                              "key": "windUnits",
+                              "ne": "knots"
+                            }
+                          ]
+                        },
+                        "text": "The defaults are the <a target='_blank' href='https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterien/warnkriterien.html'>warning levels of the German Weather Service</a>: storm gusts from 65 kph, severe storm gusts from 90 kph."
+                      },
+                      {
+                        "showWhen": {
+                          "key": "windUnits",
+                          "eq": "mph"
+                        },
+                        "text": "The defaults are the steps nearest to the <a target='_blank' href='https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterien/warnkriterien.html'>warning levels of the German Weather Service</a>: 40 mph for storm gusts, 55 mph for severe storm gusts."
+                      },
+                      {
+                        "showWhen": {
+                          "key": "windUnits",
+                          "eq": "knots"
+                        },
+                        "text": "The defaults are the steps nearest to the <a target='_blank' href='https://www.dwd.de/DE/wetter/warnungen_aktuell/kriterien/warnkriterien.html'>warning levels of the German Weather Service</a>: 35 kn for storm gusts, 50 kn for severe storm gusts."
+                      }
+                    ]
                   }
                 }
               },
@@ -16918,10 +16916,7 @@
                     "Icon + value",
                     "value"
                   ]
-                ],
-                "hintByValue": {
-                  "value": "Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone."
-                }
+                ]
               },
               {
                 "type": "segmented",
@@ -16940,7 +16935,7 @@
                 ],
                 "more": true,
                 "hintByValue": {
-                  "tomorrow": "If nothing in the rest of today reaches your warn level but tomorrow does, the alert shows for tomorrow, with the mark set in Tomorrow’s mark."
+                  "tomorrow": "If today stays below your warn level but tomorrow reaches it, the alert shows for tomorrow, with the mark below."
                 }
               },
               {
@@ -17102,17 +17097,13 @@
               "env": "onDemand"
             },
             "title": "UV index alert",
-            "intro": "Shows the UV icon at the edge of a status bar when the UV index reaches your warn level at any time in the rest of today, so an afternoon peak already shows in the morning.",
-            "introNotes": [
-              {
-                "text": "By default, warn is at 6 and danger at 8. On the <a target='_blank' href='https://www.who.int/news-room/questions-and-answers/item/radiation-the-ultraviolet-%28uv%29-index'>WHO’s UV index scale</a>, High starts at 6 and Very high at 8, where the WHO advises staying out of the midday sun. The WHO advises sun protection from UV 3 on."
-              }
-            ],
+            "intro": "Shows the UV icon when the UV index reaches your warn level now or later today.",
+            "introNotes": [],
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first. If the status slot on the same side shows the UV index, the alert shows in that slot, in the alert’s colors, instead of adding its icon."
+                "intro": "Select where it shows, one side per bar. If the slot on that side already shows the UV index, the alert colors that slot instead."
               },
               {
                 "type": "checklist",
@@ -17138,7 +17129,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -17146,7 +17137,7 @@
               {
                 "type": "subheader",
                 "text": "Alert levels",
-                "intro": "Set the warn and danger levels for this value. From the warn level, the alert icon gets the Warn look below, and from the danger level it is filled. A status slot showing this value does the same while its Alert highlighting is on.",
+                "intro": "The alert shows from the warn level and stands out more from the danger level. A status slot with Alert highlighting uses the same levels. So does a graph’s UV line with Visible values set to Alert, in <button type=\"button\" class=\"txt-link\" data-goto-section=\"graphStyle\">Watchface › Graphs</button>.",
                 "labelAction": {
                   "action": "resetThresholds",
                   "arg": "Uv",
@@ -17160,7 +17151,6 @@
                 "maxKey": "threshUvMax",
                 "label": "Warn · danger",
                 "defaultValue": "",
-                "hint": "",
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -17169,6 +17159,16 @@
                       "warn": "Warn",
                       "danger": "Danger"
                     }
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "levelNote",
+                  "args": {
+                    "notes": [
+                      {
+                        "text": "The defaults follow the <a target='_blank' href='https://www.who.int/news-room/questions-and-answers/item/radiation-the-ultraviolet-%28uv%29-index'>WHO’s UV index scale</a>: High starts at 6, Very high at 8. The WHO advises sun protection from 3 on."
+                      }
+                    ]
                   }
                 }
               },
@@ -17196,10 +17196,7 @@
                     "Icon + value",
                     "value"
                   ]
-                ],
-                "hintByValue": {
-                  "value": "Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone."
-                }
+                ]
               },
               {
                 "type": "segmented",
@@ -17218,7 +17215,7 @@
                 ],
                 "more": true,
                 "hintByValue": {
-                  "tomorrow": "If nothing in the rest of today reaches your warn level but tomorrow does, the alert shows for tomorrow, with the mark set in Tomorrow’s mark."
+                  "tomorrow": "If today stays below your warn level but tomorrow reaches it, the alert shows for tomorrow, with the mark below."
                 }
               },
               {
@@ -17380,46 +17377,21 @@
               "env": "onDemand"
             },
             "title": "Air quality (AQI) alert",
-            "intro": "Shows the air quality icon at the edge of a status bar when the air quality index reaches your warn level at any time in the rest of today, so an afternoon peak already shows in the morning. To look ahead to later today and tomorrow, pick Open-Meteo for Air quality (Setup › Data sources). WAQI, which Auto mostly reads, has no forecast, so with it the alert uses the current reading.",
+            "intro": "Shows the air quality icon when the air quality index reaches your warn level now or later today.",
             "introNotes": [
               {
                 "showWhen": {
-                  "not": {
-                    "all": [
-                      {
-                        "key": "aqiSource",
-                        "eq": "openmeteo"
-                      },
-                      {
-                        "key": "aqiScale",
-                        "ne": "us"
-                      }
-                    ]
-                  }
+                  "key": "aqiSource",
+                  "ne": "openmeteo"
                 },
-                "text": "By default, warn is at 100, the level of the <a target='_blank' href='https://www.airnow.gov/aqi/aqi-basics/'>US health standard for short-term exposure</a>. Above it, the US EPA rates the air unhealthy for sensitive groups, such as children, older adults, and people with heart or lung disease. Danger is at 150. Above it, the air is rated unhealthy and the general public can be affected too."
-              },
-              {
-                "showWhen": {
-                  "all": [
-                    {
-                      "key": "aqiSource",
-                      "eq": "openmeteo"
-                    },
-                    {
-                      "key": "aqiScale",
-                      "ne": "us"
-                    }
-                  ]
-                },
-                "text": "By default, warn is at 60, where the <a target='_blank' href='https://airindex.eea.europa.eu/AQI/index.html'>European Air Quality Index</a> rates the air Poor, and danger at 80, where it rates the air Very poor. At Poor, the European Environment Agency advises cutting back on intense outdoor activity if you get sore eyes or a cough. At Very poor, sensitive people should reduce outdoor activity."
+                "text": "WAQI, which Auto mostly reads, has no forecast, so with it only the current reading counts. To look ahead, select Open-Meteo for Air quality in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>."
               }
             ],
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first. If the status slot on the same side shows the air quality index, the alert shows in that slot, in the alert’s colors, instead of adding its icon."
+                "intro": "Select where it shows, one side per bar. If the slot on that side already shows the air quality index, the alert colors that slot instead."
               },
               {
                 "type": "checklist",
@@ -17445,7 +17417,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -17453,7 +17425,7 @@
               {
                 "type": "subheader",
                 "text": "Alert levels",
-                "intro": "Set the warn and danger levels for this value. From the warn level, the alert icon gets the Warn look below, and from the danger level it is filled. A status slot showing this value does the same while its Alert highlighting is on.",
+                "intro": "The alert shows from the warn level and stands out more from the danger level. A status slot with Alert highlighting uses the same levels.",
                 "labelAction": {
                   "action": "resetThresholds",
                   "arg": "Aqi",
@@ -17467,7 +17439,6 @@
                 "maxKey": "threshAqiMax",
                 "label": "Warn · danger",
                 "defaultValue": "",
-                "hint": "",
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -17476,6 +17447,45 @@
                       "warn": "Warn",
                       "danger": "Danger"
                     }
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "levelNote",
+                  "args": {
+                    "notes": [
+                      {
+                        "showWhen": {
+                          "not": {
+                            "all": [
+                              {
+                                "key": "aqiSource",
+                                "eq": "openmeteo"
+                              },
+                              {
+                                "key": "aqiScale",
+                                "ne": "us"
+                              }
+                            ]
+                          }
+                        },
+                        "text": "The defaults follow the <a target='_blank' href='https://www.airnow.gov/aqi/aqi-basics/'>US EPA scale</a>: above 100, the air is unhealthy for sensitive groups. Above 150, other people can be affected too."
+                      },
+                      {
+                        "showWhen": {
+                          "all": [
+                            {
+                              "key": "aqiSource",
+                              "eq": "openmeteo"
+                            },
+                            {
+                              "key": "aqiScale",
+                              "ne": "us"
+                            }
+                          ]
+                        },
+                        "text": "The defaults follow the <a target='_blank' href='https://airindex.eea.europa.eu/AQI/index.html'>European Air Quality Index</a>: Poor starts at 60, Very poor at 80."
+                      }
+                    ]
                   }
                 }
               },
@@ -17503,10 +17513,7 @@
                     "Icon + value",
                     "value"
                   ]
-                ],
-                "hintByValue": {
-                  "value": "Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone."
-                }
+                ]
               },
               {
                 "type": "segmented",
@@ -17525,7 +17532,7 @@
                 ],
                 "more": true,
                 "hintByValue": {
-                  "tomorrow": "If nothing in the rest of today reaches your warn level but tomorrow does, the alert shows for tomorrow, with the mark set in Tomorrow’s mark."
+                  "tomorrow": "If today stays below your warn level but tomorrow reaches it, the alert shows for tomorrow, with the mark below."
                 }
               },
               {
@@ -17687,28 +17694,13 @@
               "env": "onDemand"
             },
             "title": "Pollen alert",
-            "intro": "Shows the pollen icon at the edge of a status bar when today’s pollen level reaches your warn level.",
-            "introNotes": [
-              {
-                "showWhen": {
-                  "when": "pollenSource",
-                  "args": "dwd"
-                },
-                "text": "By default, warn is at 2 (medium load) and danger at 3 (high load) on the <a target='_blank' href='https://www.dwd.de/DE/leistungen/gefahrenindizespollen/erklaerungen.html'>German Weather Service’s (DWD) pollen index</a>, where a half level like 2-3 counts as 2.5. High means, for example, more than 50 birch or 30 grass pollen grains per cubic meter of air. The DWD notes that very sensitive people can react strongly at low levels too."
-              },
-              {
-                "showWhen": {
-                  "when": "pollenSource",
-                  "args": "cams"
-                },
-                "text": "By default, warn is at 2 (medium) and danger at 3 (high). The level is the highest of the pollen types, each rated in whole levels by its mean over the day in the <a target='_blank' href='https://open-meteo.com/en/docs/air-quality-api'>CAMS forecast (Open-Meteo)</a>. High means, for example, more than 50 birch or 30 grass pollen grains per cubic meter of air."
-              }
-            ],
+            "intro": "Shows the pollen icon when today’s pollen level reaches your warn level.",
+            "introNotes": [],
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first. If the status slot on the same side shows the pollen level, the alert shows in that slot, in the alert’s colors, instead of adding its icon."
+                "intro": "Select where it shows, one side per bar. If the slot on that side already shows the pollen level, the alert colors that slot instead."
               },
               {
                 "type": "checklist",
@@ -17734,7 +17726,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -17742,7 +17734,7 @@
               {
                 "type": "subheader",
                 "text": "Alert levels",
-                "intro": "Set the warn and danger levels for this value. From the warn level, the alert icon gets the Warn look below, and from the danger level it is filled. A status slot showing this value does the same while its Alert highlighting is on.",
+                "intro": "The alert shows from the warn level and stands out more from the danger level. A status slot with Alert highlighting uses the same levels.",
                 "labelAction": {
                   "action": "resetThresholds",
                   "arg": "Pollen",
@@ -17756,7 +17748,6 @@
                 "maxKey": "threshPollenMax",
                 "label": "Warn · danger",
                 "defaultValue": "",
-                "hint": "",
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -17765,6 +17756,27 @@
                       "warn": "Warn",
                       "danger": "Danger"
                     }
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "levelNote",
+                  "args": {
+                    "notes": [
+                      {
+                        "showWhen": {
+                          "when": "pollenSource",
+                          "args": "dwd"
+                        },
+                        "text": "The defaults follow the <a target='_blank' href='https://www.dwd.de/DE/leistungen/gefahrenindizespollen/erklaerungen.html'>pollen index of the German Weather Service (DWD)</a>: 2 is medium, 3 is high. A half level like 2-3 counts as 2.5. Very sensitive people can react at lower levels too."
+                      },
+                      {
+                        "showWhen": {
+                          "when": "pollenSource",
+                          "args": "cams"
+                        },
+                        "text": "By default, warn is at 2 (medium) and danger at 3 (high). The level is the highest of all pollen types in the <a target='_blank' href='https://open-meteo.com/en/docs/air-quality-api'>CAMS forecast (Open-Meteo)</a>, in whole levels."
+                      }
+                    ]
                   }
                 }
               },
@@ -17792,10 +17804,7 @@
                     "Icon + value",
                     "value"
                   ]
-                ],
-                "hintByValue": {
-                  "value": "Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone."
-                }
+                ]
               },
               {
                 "type": "segmented",
@@ -17814,7 +17823,7 @@
                 ],
                 "more": true,
                 "hintByValue": {
-                  "tomorrow": "If today’s level stays below your warn level but tomorrow’s reaches it, the alert shows for tomorrow, with the mark set in Tomorrow’s mark."
+                  "tomorrow": "If today stays below your warn level but tomorrow reaches it, the alert shows for tomorrow, with the mark below."
                 }
               },
               {
@@ -17976,43 +17985,13 @@
               "env": "onDemand"
             },
             "title": "Wind speed alert",
-            "intro": "Shows the wind icon at the edge of a status bar when the wind speed reaches your warn level at any time in the rest of today, so an afternoon peak already shows in the morning.",
-            "introNotes": [
-              {
-                "showWhen": {
-                  "all": [
-                    {
-                      "key": "windUnits",
-                      "ne": "mph"
-                    },
-                    {
-                      "key": "windUnits",
-                      "ne": "knots"
-                    }
-                  ]
-                },
-                "text": "By default, warn is at 40 kph, Beaufort 6 on the <a target='_blank' href='https://www.dwd.de/DE/service/lexikon/Functions/glossar.html?lv2=100310&amp;lv3=100390'>wind scale</a>: large branches sway and umbrellas are hard to hold. Danger is at 60 kph, the top of Beaufort 7 and just below gale force: whole trees move and walking against the wind is hard."
-              },
-              {
-                "showWhen": {
-                  "key": "windUnits",
-                  "eq": "mph"
-                },
-                "text": "By default, warn is at 25 mph, where Beaufort 6 starts on the wind scale: large branches sway and umbrellas are hard to hold. Danger is at 40 mph, gale force (Beaufort 8). This is also the <a target='_blank' href='https://www.weather.gov/lwx/WarningsDefined'>US National Weather Service’s High Wind Warning</a> level for wind that blows that hard for an hour or more."
-              },
-              {
-                "showWhen": {
-                  "key": "windUnits",
-                  "eq": "knots"
-                },
-                "text": "By default, warn is at 20 kn, just below a strong breeze (Beaufort 6, from 22 kn) on the <a target='_blank' href='https://weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale'>Beaufort scale</a>. Danger is at 35 kn, gale force (Beaufort 8): twigs break off trees and walking is hard."
-              }
-            ],
+            "intro": "Shows the wind icon when the wind speed reaches your warn level now or later today.",
+            "introNotes": [],
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the alert can show on the left or the right, not both. When a bar runs out of room, the alerts lower in the Alerts tab’s list are hidden first. If the status slot on the same side shows the wind speed, the alert shows in that slot, in the alert’s colors, instead of adding its icon."
+                "intro": "Select where it shows, one side per bar. If the slot on that side already shows the wind speed, the alert colors that slot instead."
               },
               {
                 "type": "checklist",
@@ -18038,7 +18017,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -18046,7 +18025,7 @@
               {
                 "type": "subheader",
                 "text": "Alert levels",
-                "intro": "Set the warn and danger levels for this value. From the warn level, the alert icon gets the Warn look below, and from the danger level it is filled. A status slot showing this value does the same while its Alert highlighting is on.",
+                "intro": "The alert shows from the warn level and stands out more from the danger level. A status slot with Alert highlighting uses the same levels. So does a graph’s wind line with Visible values set to Alert, in <button type=\"button\" class=\"txt-link\" data-goto-section=\"graphStyle\">Watchface › Graphs</button>.",
                 "labelAction": {
                   "action": "resetThresholds",
                   "arg": "Wind",
@@ -18060,7 +18039,6 @@
                 "maxKey": "threshWindMax",
                 "label": "Warn · danger",
                 "defaultValue": "",
-                "hint": "",
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -18069,6 +18047,42 @@
                       "warn": "Warn",
                       "danger": "Danger"
                     }
+                  }
+                },
+                "hintFrom": {
+                  "resolver": "levelNote",
+                  "args": {
+                    "notes": [
+                      {
+                        "showWhen": {
+                          "all": [
+                            {
+                              "key": "windUnits",
+                              "ne": "mph"
+                            },
+                            {
+                              "key": "windUnits",
+                              "ne": "knots"
+                            }
+                          ]
+                        },
+                        "text": "The defaults follow the <a target='_blank' href='https://www.dwd.de/DE/service/lexikon/Functions/glossar.html?lv2=100310&amp;lv3=100390'>Beaufort scale</a>: at 40 kph, large branches sway. At 60 kph, whole trees move and walking against the wind is hard."
+                      },
+                      {
+                        "showWhen": {
+                          "key": "windUnits",
+                          "eq": "mph"
+                        },
+                        "text": "The defaults follow the Beaufort scale: at 25 mph, large branches sway. 40 mph is a gale, and the <a target='_blank' href='https://www.weather.gov/lwx/WarningsDefined'>US National Weather Service’s High Wind Warning</a> level."
+                      },
+                      {
+                        "showWhen": {
+                          "key": "windUnits",
+                          "eq": "knots"
+                        },
+                        "text": "The defaults follow the <a target='_blank' href='https://weather.metoffice.gov.uk/guides/coast-and-sea/beaufort-scale'>Beaufort scale</a>: 20 kn is just below a strong breeze, and 35 kn is a gale."
+                      }
+                    ]
                   }
                 }
               },
@@ -18096,10 +18110,7 @@
                     "Icon + value",
                     "value"
                   ]
-                ],
-                "hintByValue": {
-                  "value": "Adds the value that set off the alert after the icon. When the bar runs out of room, the status slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop to the icon alone."
-                }
+                ]
               },
               {
                 "type": "segmented",
@@ -18118,7 +18129,7 @@
                 ],
                 "more": true,
                 "hintByValue": {
-                  "tomorrow": "If nothing in the rest of today reaches your warn level but tomorrow does, the alert shows for tomorrow, with the mark set in Tomorrow’s mark."
+                  "tomorrow": "If today stays below your warn level but tomorrow reaches it, the alert shows for tomorrow, with the mark below."
                 }
               },
               {
@@ -18280,12 +18291,12 @@
               "env": "onDemand"
             },
             "title": "Moon phase",
-            "intro": "Shows tonight’s moon phase at the edge of a status bar.",
+            "intro": "Shows tonight’s moon phase.",
             "items": [
               {
                 "type": "subheader",
                 "text": "Shows on",
-                "intro": "On each bar, the icon can show on the left or the right, not both. When a bar runs out of room, the icons lower in the Alerts tab’s list are hidden first."
+                "intro": "Select where it shows, one side per bar."
               },
               {
                 "type": "checklist",
@@ -18311,7 +18322,7 @@
               {
                 "type": "staticText",
                 "style": "info",
-                "text": "Your Default screen has no Watch bar, so this icon won’t show there. Tick a bar that screen shows.",
+                "text": "This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.",
                 "showWhen": {
                   "when": "defaultViewLacksOnDemand"
                 }
@@ -18342,10 +18353,7 @@
                     "At new and full moon",
                     "both"
                   ]
-                ],
-                "hintByValue": {
-                  "always": "Shows tonight’s moon phase every day."
-                }
+                ]
               },
               {
                 "type": "segmented",
@@ -18363,7 +18371,7 @@
                   ]
                 ],
                 "hintByValue": {
-                  "tomorrow": "On the day before a full or new moon, the icon shows that moon instead, with the mark set in Tomorrow’s mark on its left."
+                  "tomorrow": "On the day before a full or new moon, the icon shows that moon, with the mark below."
                 }
               },
               {

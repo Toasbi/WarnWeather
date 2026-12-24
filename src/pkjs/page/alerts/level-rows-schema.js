@@ -27,8 +27,8 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 // also sets when the alert icon shows, highlighting or not), so the intro must not read
 // as if the numbers were the highlight's alone. The weather group has NO switch of its own
 // — it sits in the kind's Alert sheet, whose 'Alert' switch shows the icon, while the
-// slot's 'Alert highlighting' switch lives in the slot sheet — so its intro says the look
-// applies to the alert icon always and to the slot only while that switch is on. The
+// slot's 'Alert highlighting' switch lives in the slot sheet — so its intro says what the
+// levels do to the alert, then who else uses them. The
 // goal group keeps its switch (goal kinds have no alert). Neither speaks of bold: a value at a
 // warn or danger level prints in bold whatever the Bold values switch (Watchface › Style)
 // says, which only the warn look's None hint tells (the owner, 6 Dec: the switch's hint leaves
@@ -57,9 +57,8 @@ var ALERT_VOICE = {
     // 'Alert highlighting' row (status-bars-schema.js highlightToggle), and its alert's switch heads the
     // Alert sheet.
     switchLabel: null,
-    intro: 'Set the warn and danger levels for this value. From the warn level, the alert icon ' +
-        'gets the Warn look below, and from the danger level it is filled. A status slot ' +
-        'showing this value does the same while its Alert highlighting is on.',
+    intro: 'The alert shows from the warn level and stands out more from the danger level. A status ' +
+        'slot with Alert highlighting uses the same levels.',
     lookLabel: 'Warn look',
     colorLabels: {warn: 'Warn color', danger: 'Danger color'},
     // Unset = AUTO: the theme fg for warn, the contract's red for danger (see the
@@ -157,17 +156,17 @@ function nextDayMarkOptions(sample) {
 // renders in exactly one place.
 // It is built in two halves: levelLead (the header, the slider and the hidden companions)
 // and levelLook (the warn look and the two colours). A goal sheet runs them back to back
-// (levelRows); an alert sheet puts its Look, Days and mark between them (the owner's
-// order, 2026-10-01: the levels, the Look row, then the rest). An alert's notes on its
-// default levels sit in its dialog's intro card (alerts-schema.js alertSheet introNotes).
+// (levelRows); an alert sheet puts its Look, Days and mark between them: the levels, the Look
+// row, then the rest.
 /**
  * The levels half of a kind's group: sub-header, (a voice with a switch) the switch, the
  * slider, then the slider's two hidden companions.
  * @param {string} keyStem Kind key stem, e.g. 'Steps' (thresh<Stem>Warn/...).
  * @param {Object} voice GOAL_VOICE or ALERT_VOICE: every word the group says, and
  *     whether it carries a switch of its own.
- * @param {string} hint Per-kind unit/scale hint under the slider (HTML allowed; '' for
- *     none).
+ * @param {(string|{resolver: string, args: Object})} hint What stands under the slider: a goal
+ *     kind's unit ('Steps per day.'), or the resolver that writes it (an alert kind's note on its
+ *     default levels).
  * @param {?Object} gate Extra showWhen for the whole group, or null.
  * @returns {Object[]} Those items, in order.
  */
@@ -214,11 +213,11 @@ function levelLead(keyStem, voice, hint, gate) {
         // disabledWhen: see the top of this function.
         label: voice.rangeLabel,
         defaultValue: '',
-        hint: hint,
         // The chips' words ride the args: the resolver owns the numbers, the voice
         // the wording.
         rangeFrom: {resolver: 'thresholdRange', args: {keyStem: keyStem, chips: voice.chips}}
     };
+    range[typeof hint === 'string' ? 'hint' : 'hintFrom'] = hint;
     lead.push(range);
     // Every plain item in the group carries the same gate; applying it in one pass
     // (gateAll) means an item added above cannot forget its gate line. (The warn

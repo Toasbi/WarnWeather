@@ -587,7 +587,7 @@ test('the sheets: the levels and look stay live whatever the slot Highlight, whi
     'the warn look is live while the slot highlight is off');
   assert.ok(page.modal.innerHTML.indexOf('Warn 100') !== -1,
     'the slider shows the seed values');
-  assert.ok(page.modal.innerHTML.indexOf('Set the warn and danger levels') !== -1,
+  assert.ok(page.modal.innerHTML.indexOf('The alert shows from the warn level') !== -1,
     'the sheet carries the Alert levels intro');
   const sheet = page.modal.innerHTML;
   assert.ok(sheet.indexOf('data-zone="warn"') !== -1 && sheet.indexOf('data-zone="danger"') !== -1,
@@ -665,23 +665,20 @@ test('the page renders an alert sheet: its Shows on grid, the levels, then the L
   assert.ok(sheet.indexOf('UV index alert') !== -1, 'the sheet carries its title');
   assert.equal(sheet.indexOf('data-k="alertUv"'), -1, 'no switch: its Shows on grid places the alert');
   assert.equal(sheet.indexOf(cardTitle('Alert')), -1, 'and no Alert card');
-  assert.ok(sheet.indexOf('<div class="card nohdr dlg-intro"><div class="intro">Shows the UV icon at the edge of a status bar when the UV index reaches your warn level at any time in the rest of today, so an afternoon peak already shows in the morning.<p class="intro-more">') !== -1,
-    'with its intro, in view');
+  assert.ok(sheet.indexOf('<div class="card nohdr dlg-intro"><div class="intro">Shows the UV icon when the UV index'
+    + ' reaches your warn level now or later today.</div></div>') !== -1, 'with its intro, in view');
   const at = (frag) => {
     const i = sheet.indexOf(frag);
     assert.ok(i !== -1, frag + ' renders');
     return i;
   };
-  // The card on the default levels is a note under the intro, in the intro card
-  // (owner, 2026-10-04), above the Shows on card; the slider has no info text of its own.
-  const card = '<p class="intro-more">By default, warn is at 6';
-  assert.ok(at(card) < at(cardTitle('Shows on')), 'the default-levels note, in the intro card');
   assert.ok(at(cardTitle('Shows on')) < at('aria-label="Shows on"'), 'the Shows on card');
   assert.ok(at('aria-label="Shows on"') < at(cardTitle('Alert levels')), 'the grid first');
   assert.ok(at(cardTitle('Alert levels')) < at('<div class="lbl">Warn · danger</div>'), 'the levels card');
-  assert.equal(sheet.indexOf('data-hint-for="threshUvWarn"'), -1, 'no info text under the slider\'s label');
   assert.ok(at('<div class="lbl">Warn · danger</div>') < at('data-range="threshUvWarn"'), 'the slider\'s label');
-  assert.ok(at('data-range="threshUvWarn"') < at('data-k="alertUvDisplay"'), 'the slider');
+  // The note on the default levels explains the slider's numbers, so it stands right under them.
+  assert.ok(at('data-range="threshUvWarn"') < at('data-hint-for="threshUvWarn">The defaults follow the '), 'the slider');
+  assert.ok(at('data-hint-for="threshUvWarn"') < at('data-k="alertUvDisplay"'), 'its note');
   assert.ok(at('data-k="alertUvDisplay"') < at('data-k="alertUvDays"'), 'then the Look');
   assert.ok(at('data-k="alertUvDays"') < at('data-k="threshUvWarnLook"'), 'then the Days');
   assert.equal(sheet.indexOf('BoldMode'), -1, 'no Bold row: Bold values, on the Watchface tab, sets it');
@@ -1609,7 +1606,7 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
   assert.deepEqual(sheets.map(s => s.sheetId), ALERT_STEMS.map(stem => 'alert' + stem));
   const SUBJECT = { Uv: 'the UV index', Wind: 'the wind speed', Gust: 'the gust speed',
     Aqi: 'the air quality index', Pollen: 'the pollen level' };
-  // Each intro names the kind's alert icon and where it shows (the owner's glossary).
+  // Each intro names the kind's alert icon (the owner's glossary) and when it shows.
   const ICON = { Uv: 'UV', Wind: 'wind', Gust: 'gust', Aqi: 'air quality', Pollen: 'pollen' };
   // The slot's "Tomorrow's peak mark" choices, the same list (schema nextDayMarkOptions).
   const MARKS = [['»6', 'raquo'], ['>6', 'gt'], ['+6', 'plus'], ['6*', 'star'], ['No mark', 'none']];
@@ -1617,35 +1614,31 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
     const stem = s.sheetId.slice('alert'.length);
     const key = 'alert' + stem;
     assert.deepEqual(s.showWhen, { env: 'onDemand' }, s.sheetId + ': gated to a watch with On demand');
-    // AQI's look-ahead — later today and tomorrow — depends on its source (WAQI has no
-    // forecast): its intro closes on the note the slot sheet carries too (settings
-    // audit #10), naming where the air quality source is picked (Setup › Data sources).
-    const coda = stem === 'Aqi' ? ' To look ahead to later today and tomorrow, pick Open-Meteo for Air'
-      + ' quality (Setup › Data sources). WAQI, which Auto mostly reads, has no forecast, so with it the alert'
-      + ' uses the current reading.' : '';
-    // Pollen has one level a day (status-wire alertReading reads today's band): its intro and
-    // its Days hint speak of that level, not of the rest of today's peak.
-    const daily = stem === 'Pollen';
-    assert.equal(s.intro, 'Shows the ' + ICON[stem] + ' icon at the edge of a status bar when '
-      + (daily ? 'today’s pollen level reaches your warn level.'
-        : SUBJECT[stem] + ' reaches your warn level at any time in the rest of today, so an afternoon peak'
-          + ' already shows in the morning.') + coda, s.sheetId + ' intro');
+    // AQI's look-ahead — later today and tomorrow — depends on its source: a note says so while the
+    // picked source has none, naming where it is picked (Setup › Data sources).
+    if (stem === 'Aqi') {
+      assert.equal(s.introNotes.length, 1);
+      assert.match(s.introNotes[0].text, /^WAQI, which Auto mostly reads, has no forecast, so with it only the current reading counts\./);
+      assert.match(s.introNotes[0].text, /data-goto-section="dataSources">Setup › Data sources<\/button>\.$/);
+      [[undefined, true], ['auto', true], ['waqi', true], ['openmeteo', false]].forEach(([aqiSource, shown]) =>
+        assert.equal(PC.showWhen.isVisible(s.introNotes[0], { aqiSource }), shown, String(aqiSource)));
+    } else {
+      assert.deepEqual(s.introNotes, [], s.sheetId + ': the intro alone');
+    }
+    // Pollen has one level a day (status-wire alertReading reads today's band): its intro
+    // speaks of that level, not of the rest of today's peak.
+    assert.equal(s.intro, 'Shows the ' + ICON[stem] + ' icon when '
+      + (stem === 'Pollen' ? 'today’s pollen level reaches your warn level.'
+        : SUBJECT[stem] + ' reaches your warn level now or later today.'), s.sheetId + ' intro');
     const lookAt = s.items.findIndex(it => it.messageKey === key + 'Display');
     // The alert's value prints bold where every value does (Bold values, on the Watchface
     // tab): the dialog has no Bold row.
     assert.deepEqual(s.items.slice(lookAt, lookAt + 3), [{
       // Icon + value by default since 2.0.1 (status-thresholds.js enabledAlerts reads an
       // absent Look the same way).
+      // The options say it all, and the tab's first card says what gives way on a full bar.
       type: 'segmented', messageKey: key + 'Display', label: 'Look', defaultValue: 'value',
-      options: [['Icon', 'icon'], ['Icon + value', 'value']],
-      // Only the value look explains itself — and when it gives way (after the status
-      // slot on its side and the middle slot, the owner's order of 2026-09-30); the
-      // icon look has no hint.
-      hintByValue: {
-        value: 'Adds the value that set off the alert after the icon. When the bar runs out of room, the status'
-          + ' slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop'
-          + ' to the icon alone.'
-      }
+      options: [['Icon', 'icon'], ['Icon + value', 'value']]
     }, {
       // Days: "Today + tomorrow" by default (the contract's alertDays on an absent
       // key); only it explains itself — Today is what the intro already says.
@@ -1654,9 +1647,8 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
       options: [['Today', 'today'], ['Today + tomorrow', 'tomorrow']],
       more: true,
       hintByValue: {
-        tomorrow: (daily ? 'If today’s level stays below your warn level but tomorrow’s reaches it'
-          : 'If nothing in the rest of today reaches your warn level but tomorrow does')
-          + ', the alert shows for tomorrow, with the mark set in Tomorrow’s mark.'
+        tomorrow: 'If today stays below your warn level but tomorrow reaches it, the alert shows for tomorrow, with'
+          + ' the mark below.'
       }
     }, {
       // The tomorrow mark: the slot's choices, the » by default, shown only while the
@@ -1669,19 +1661,17 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
       showWhen: { key: key + 'Days', ne: 'today' }
     }], s.sheetId + ': the Look, the Days and the mark, never inert');
     assert.ok(!s.items.some(it => it.messageKey === key), s.sheetId + ': no switch (its Shows on grid places it)');
-    // The owner's order (2026-10-01): the Shows on grid and its note first, then the alert
-    // levels, the info card, the Look, then everything else. The grid opens its own
-    // 'Shows on' card, the note its intro (where items drop first, and how the alert
-    // merges into a slot showing the same value), and the Default view's warning follows it.
+    // The order: the Shows on grid and its note first, then the alert levels, the Look, then
+    // everything else. The grid opens its own 'Shows on' card, the note its intro (one side per
+    // bar, and how the alert merges into a slot showing the same value), and the Default view's
+    // warning follows it.
     assert.deepEqual(s.items[0], { type: 'subheader', text: 'Shows on',
-      intro: 'On each bar, the alert can show on the left or the right, not both. When a bar runs out of'
-        + ' room, the alerts lower in the Alerts tab’s list are hidden first.'
-        + ' If the status slot on the same side shows ' + SUBJECT[stem] + ', the alert shows in that slot,'
-        + ' in the alert’s colors, instead of adding its icon.' }, s.sheetId + ': the Shows on card, its note as intro');
+      intro: 'Select where it shows, one side per bar. If the slot on that side already shows ' + SUBJECT[stem]
+        + ', the alert colors that slot instead.' }, s.sheetId + ': the Shows on card, its note as intro');
     assert.equal(s.items[1].check, stem.toLowerCase(), s.sheetId + ': the Shows on grid first');
     assert.equal(s.items[1].captionsOnly, true, s.sheetId + ': its header row shows the column captions only');
     assert.equal(s.items[2].type, 'staticText', s.sheetId + ': then the Default view note');
-    assert.equal(s.items[2].text, 'Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.');
+    assert.equal(s.items[2].text, 'This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.');
     assert.ok(s.items[2].showWhen, s.sheetId + ': only while that view has no On demand bar');
     const head = s.items[3];
     assert.equal(head.type, 'subheader', s.sheetId + ': the levels group follows');
@@ -1700,15 +1690,11 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
     });
     assert.ok(!s.items.some(it => it.messageKey === 'thresh' + stem + 'On'),
       s.sheetId + ': the slot Highlight is not in this sheet');
-    // The cards on the default levels are notes under the dialog's intro, one per unit, AQI
-    // scale or pollen source (test/page/alerts/config-alert-level-cards.test.js holds their
-    // numbers and gates).
-    const CARDS = { Gust: 3, Wind: 3, Aqi: 2, Uv: 1, Pollen: 2 };
+    // The notes on the default levels are the slider's hint, one per unit, AQI scale or pollen
+    // source (test/page/alerts/level-notes.test.js holds their numbers and gates).
+    const NOTES = { Gust: 3, Wind: 3, Aqi: 2, Uv: 1, Pollen: 2 };
     const at = s.items.indexOf(range);
-    assert.equal(range.hintFrom, undefined, s.sheetId + ': the slider carries no cards');
-    assert.equal(s.introNotes.length, CARDS[stem], s.sheetId + ': one intro note per unit or scale');
-    assert.ok(!s.items.some(it => it.type === 'staticText' && it.style === 'info'
-      && s.introNotes.some(c => c.text === it.text)), s.sheetId + ': no card stands as a row of its own');
+    assert.equal(range.hintFrom.args.notes.length, NOTES[stem], s.sheetId + ': one note per unit or scale');
     assert.equal(at, 4, s.sheetId + ': the slider right under the levels header');
     assert.equal(s.items[at + 1].type, 'hidden', s.sheetId + ': then the hidden companions');
     assert.equal(s.items[at + 2].type, 'hidden');
@@ -1723,12 +1709,9 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
     assert.equal(s.items.length, 3 + 1 + 1 + 2 + 3 + 3,
       s.sheetId + ': Shows on header + grid + note, levels header, slider, two companions, Look/Days/mark, the look rows');
   });
-  // No slider carries a scale note: pollen's half levels are its DWD card's, so the slider
-  // names no source.
-  ALERT_STEMS.forEach((stem) => assert.equal(itemsByKey()['thresh' + stem + 'Warn'][0].hint, '', stem));
 });
 
-test('the rain alert sheet: the Shows on card (note, radar-off and not-placed boxes, grid), then the time window, the look, Replaces the slot and After a flick', () => {
+test('the rain alert sheet: the Shows on card (note, radar-off and not-placed boxes, grid), then the time window, the look, Replace slot text and After a flick', () => {
   const s = alertSheets().find(x => x.sheetId === 'alertRain');
   assert.ok(s, 'the rain sheet exists');
   assert.equal(s.title, 'Rain alert');
@@ -1736,20 +1719,19 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
   // When the watch shows it: raining now or due within the window, never in the
   // Battery saver hours (rain_countdown.c; settings audit #14). No word on a colour: the
   // icon draws in the foreground like every other (status_icon_size.h status_rain_glyph).
-  assert.equal(s.intro, 'Shows the rain icon at the edge of a status bar while it rains at your location'
-    + ' or when rain is due within the time window. The icon is hidden during the Battery saver hours.');
+  assert.equal(s.intro, 'Shows when rain is due at your location, and while it rains. It stays hidden during the'
+    + ' Battery saver hours.');
   assert.ok(!s.items.some(it => it.messageKey === 'alertRain'), 'no on/off switch: its Shows on grid places Rain');
   // The Shows on card: its note as the card's intro (rain never merges into a slot, so no
   // merge sentence), then the boxes — the radar is off (a link to where it is turned on),
   // or Rain sits on no bar — then the grid they point at, then the Default view's warning.
   assert.deepEqual(s.items[0], { type: 'subheader', text: 'Shows on',
-    intro: 'On each bar, the alert can show on the left or the right, not both. When a bar runs out of'
-      + ' room, the alerts lower in the Alerts tab’s list are hidden first.' });
+    intro: 'Select where it shows, one side per bar.' });
   assert.deepEqual(s.items[1], { type: 'staticText', style: 'info',
     text: 'The rain alert needs the rain radar. Turn it on in <button type="button" class="txt-link"'
       + ' data-goto-section="dataSources">Setup › Data sources</button>.',
     showWhen: { key: 'radarEnabled', eq: false } });
-  assert.equal(s.items[2].text, 'Rain isn’t on any status bar yet, so the rain icon won’t show. Tick a side below.');
+  assert.equal(s.items[2].text, 'The rain alert isn’t on any status bar yet. To show it, select a side below.');
   const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
   const odEnv = { onDemand: true, radar: true, health: true };
   const notPlaced = (od) => PC.showWhen.evaluate(s.items[2].showWhen,
@@ -1761,30 +1743,24 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
     'never doubled with the radar-off box');
   assert.equal(s.items[3].check, 'rain', 'then the grid');
   assert.equal(s.items[3].captionsOnly, true);
-  assert.equal(s.items[4].text, 'Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.');
+  assert.equal(s.items[4].text, 'This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.');
   // Then the Alert card: rain's own row first, then its Look (the owner's order since
   // the restructure; it was the Look first).
   assert.deepEqual(s.items[5], { type: 'subheader', text: 'Alert' });
   assert.deepEqual(s.items[6], {
     type: 'segmented', messageKey: 'rainCountdownHorizon', label: 'Time window', defaultValue: '60',
     options: [['30 min', '30'], ['60 min', '60'], ['2 hours', '120']],
-    hint: 'Rain due later than this doesn’t show the icon. Radar forecasts change often, so a shorter window'
-      + ' gives fewer false alarms.'
+    hint: 'How far ahead to look for rain. Radar forecasts change often, so a shorter window gives fewer false'
+      + ' alarms.'
   });
   assert.deepEqual(s.items[7], {
     type: 'segmented', messageKey: 'rainAlertDisplay', label: 'Look', defaultValue: 'text',
     options: [['Icon', 'icon'], ['Icon + minutes', 'minutes'], ['Text', 'text']],
-    // The icon alone describes itself; the two longer looks say what they print and
-    // when they shrink on a crowded bar (settings audit #7/#13; only after the status
-    // slot on its side and the middle slot, the owner's order of 2026-09-30) — the
-    // default Text look too, because its name does not carry that. While it rains the
-    // '+' number is the minutes until the rain stops (review set-7).
+    // The icon alone describes itself; the two longer looks show what they print. While it rains
+    // the '+' number is the minutes until the rain stops.
     hintByValue: {
-      minutes: 'Shows the rain icon and the minutes until the rain starts. While it rains, it shows + and the'
-        + ' minutes until it stops. When the bar runs out of room, the status slot on the alert’s side and the'
-        + ' middle slot first shorten, then hide. Only then does it drop to the icon alone.',
-      text: 'When the bar runs out of room, the status slot on the alert’s side and the middle slot first'
-        + ' shorten, then hide. Only then does the text shorten to the minutes, and then to the rain icon alone.'
+      minutes: 'For example, <b>12\'</b> until the rain starts, or <b>+20\'</b> until it stops.',
+      text: 'For example, <b>Rain in 12\'</b>, or <b>Rain for 20\'</b> while it rains.'
     }
   });
   // Then whether it takes the place of the slot on its side (the owner's, 2026-11-14).

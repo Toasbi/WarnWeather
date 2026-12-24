@@ -304,8 +304,7 @@ test('a value\'s screen: Select by, the read with Refresh, a row for each place,
 
 // The owner, 6 Dec, on a picture of the Stock slot: "The refresh button seems to have the wrong
 // styles". Refresh took the row's 16 px beside the line's 12.5 px text, off its baseline. It is a
-// link at the line's own size, in the link rows' font ("Reset alert settings to defaults"), on
-// the line's baseline.
+// link at the line's own size, on its baseline.
 test('the read line\'s Refresh is a link at the line\'s size and on its baseline', () => {
   const shell = require('fs').readFileSync(require('path').join(__dirname, '..', '..', '..', 'src', 'pkjs',
     'config-ui', 'lib', 'shell.html'), 'utf8');

@@ -64,7 +64,7 @@ const THRESH_KEYS = threshKeys(['On', 'WarnLook', 'Warn', 'Danger', 'Max'])
 // battery %) would need the flag on the wire and are deliberately absent.
 const UNIT_KEYS = ['tempSlotUnit', 'pressureSlotUnit', 'countdownSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
 // The weather alerts' own keys: each alert kind's Look, Days and tomorrow mark and the
-// rain alert's look, Replaces the slot and After a flick, with Double flick to dismiss for every
+// rain alert's look, Replace slot text and After a flick, with Double flick to dismiss for every
 // big alert — and On demand's: each bar's two sides with their ticked items (the
 // side lists every alert sheet's Shows on grid writes, on the Alerts tab) and the Battery
 // item's warn level and Look (on-demand.js DEFAULTS, the one list of them).
@@ -582,10 +582,10 @@ test('the Alerts tab: hidden on aplite, holding the alerts\' cards and their she
   assert.equal(showWhen.isVisible(tab, { env: platform.computeEnv(null) }), true, 'an unknown watch reads as capable');
   const cards = tab.sections.filter((s) => !s.sheetOnly);
   assert.deepEqual(cards.map((s) => s.id), ['onDemand', 'countdowns', 'onDemandItems'],
-    'the About alerts card, the Countdowns card and the alert items\' card, and no other card');
-  assert.equal(cards[0].title, 'About alerts');
+    'the Your alerts card, the Countdowns card and the alert items\' card, and no other card');
+  assert.equal(cards[0].title, 'Your alerts');
   assert.equal(cards[1].title, 'Countdowns');
-  // About alerts holds Double flick to dismiss (one switch for every big alert) and the Countdowns
+  // Your alerts holds Double flick to dismiss (one switch for every big alert) and the Countdowns
   // card the list of the countdowns kept, hidden; the others store nothing.
   const STORES = { onDemand: ['alertFlickDismiss'], countdowns: [COUNTDOWN_SETTINGS.LIST_KEY] };
   cards.forEach((c) => assert.deepEqual(c.items.filter((i) => i.messageKey).map((i) => i.messageKey),
@@ -1777,7 +1777,7 @@ test('the Status bars pane: Your status bars, then each bar\'s dialog in watch/f
 const ON_DEMAND_WHEN = { env: 'onDemand' };
 const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
 const alertsTab = () => schema.tabs.find((t) => t.id === 'alerts');
-// The Alerts tab's first card, About alerts (the old Alert settings card's intro and reset).
+// The Alerts tab's first card, Your alerts.
 const onDemandSection = () => alertsTab().sections.find((s) => s.id === 'onDemand');
 // The Alerts tab's untitled card of rows, one per item, each opening its sheet.
 const onDemandItemsSection = () => alertsTab().sections.find((s) => s.id === 'onDemandItems');
@@ -1815,20 +1815,19 @@ test('the eight side lists: one plain hidden item each, ahead of the Alerts tab\
 const ALERT_CODES = ['battery', 'bt', 'qt', 'snooze', 'rain', 'gust', 'uv', 'aqi', 'pollen', 'wind'];
 const ITEM_SHEET = { battery: 'odBattery', bt: 'odBluetooth', qt: 'odQuiet', snooze: 'odSleep', rain: 'alertRain',
   gust: 'alertGust', uv: 'alertUv', aqi: 'alertAqi', pollen: 'alertPollen', wind: 'alertWind' };
-const SHOWS_ON_NOTE = 'On each bar, the alert can show on the left or the right, not both. When a bar runs out of'
-  + ' room, the alerts lower in the Alerts tab’s list are hidden first.';
+const SHOWS_ON_NOTE = 'Select where it shows, one side per bar.';
 const SUBJECT = { gust: 'the gust speed', uv: 'the UV index', aqi: 'the air quality index', pollen: 'the pollen level',
   wind: 'the wind speed' };
-const DEFAULT_VIEW_NOTE_TEXT = 'Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.';
+const DEFAULT_VIEW_NOTE_TEXT = 'This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.';
 
 test('every item sheet opens on its Shows on card: the note, the grid, the Default view note; the grid stores nothing', () => {
   ALERT_CODES.forEach((code) => {
     const sheet = alertSheet(ITEM_SHEET[code]);
     assert.ok(sheet, code + ': its sheet');
-    // The Shows on card: its sub-header carries the side rules as its intro.
+    // The Shows on card: its sub-header carries the note as its intro.
     assert.deepEqual(sheet.items[0], { type: 'subheader', text: 'Shows on', intro: SHOWS_ON_NOTE
-      + (SUBJECT[code] ? ' If the status slot on the same side shows ' + SUBJECT[code] + ', the alert shows in'
-        + ' that slot, in the alert’s colors, instead of adding its icon.' : '') }, code + ': the card and its note');
+      + (SUBJECT[code] ? ' If the slot on that side already shows ' + SUBJECT[code] + ', the alert colors that slot'
+        + ' instead.' : '') }, code + ': the card and its note');
     // Rain's two notes on why it may not show sit between the header and the grid.
     const at = sheet.items.findIndex((i) => i.type === 'checklist');
     assert.equal(at, code === 'rain' ? 3 : 1, code + ': the grid follows the header (and Rain\'s notes)');
@@ -1838,7 +1837,7 @@ test('every item sheet opens on its Shows on card: the note, the grid, the Defau
       optionsFrom: { resolver: 'onDemandBars', args: { code } }
     }, code + ': the grid');
     // Under the grid: where the fix is while the Default view shows no bar with Alerts —
-    // the same predicate as the About alerts card's own note.
+    // the same predicate as the Your alerts card's own note.
     const note = sheet.items[at + 1];
     assert.equal(note.type, 'staticText');
     assert.equal(note.style, 'info');
@@ -1857,9 +1856,10 @@ test('every item sheet opens on its Shows on card: the note, the grid, the Defau
 });
 
 test('the Quiet time and Sleep sheets: the Shows on card, nothing else', () => {
-  [['odQuiet', 'Quiet time', 'qt', 'Shows the quiet time icon at the edge of a status bar while Quiet Time is on.'],
-    ['odSleep', 'Battery saver', 'snooze', 'Shows the sleep icon at the edge of a status bar during the Battery saver hours'
-      + ' (Watchface › Style).']].forEach(([id, title, code, intro]) => {
+  [['odQuiet', 'Quiet time', 'qt', 'Shows the quiet time icon while Quiet Time is on.'],
+    ['odSleep', 'Battery saver', 'snooze', 'Shows the sleep icon during the Battery saver hours, which you set in '
+      + '<button type="button" class="txt-link" data-goto-section="night">Watchface › Style</button>.']
+  ].forEach(([id, title, code, intro]) => {
     const sheet = alertSheet(id);
     assert.equal(sheet.sheetOnly, true);
     assert.deepEqual(sheet.showWhen, ON_DEMAND_WHEN);
@@ -1871,25 +1871,17 @@ test('the Quiet time and Sleep sheets: the Shows on card, nothing else', () => {
   });
 });
 
-test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' intro and reset, then the rows in order', () => {
+test('the Alerts tab\'s cards: gated to a watch with On demand; Your alerts\' intro and reset, then the rows in order', () => {
   const sec = onDemandSection();
-  assert.equal(sec.title, 'About alerts');
+  assert.equal(sec.title, 'Your alerts');
   assert.equal(sec.groupCard, undefined, 'a card of its own');
   assert.deepEqual(sec.showWhen, ON_DEMAND_WHEN);
-  // The owner's wording, 2026-10-01: when an alert shows, then examples; its last sentence
-  // the owner's of 2026-10-02 (each item's sheet opens on its Shows on grid). Its reset
-  // left the copy for a link row of its own.
-  // Its second paragraph (the owner, 2026-10-04) carries the warn level onto the graph
-  // lines, linking Watchface › Graphs.
-  assert.equal(sec.intro, 'An alert shows at the edge of a status bar only when it reaches its warn level or is'
-    + ' active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is'
-    + ' disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose'
-    + ' which status bars show it, on the left or the right.'
-    + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV'
-    + ' line to Alert (<button type="button" class="txt-link"'
-    + ' data-goto-section="graphStyle">Watchface › Graphs</button>), and the line shows only in the hours'
-    + ' that reach the warn level.</p>');
-  assert.equal(sec.intro.indexOf('data-action'), -1, 'no inline reset in the intro any more');
+  // What holds for every alert, said here once: when one shows, where to set it, and what gives way
+  // on a full bar (the watch's make-room order, on_demand.c). The reset sits beside the title.
+  assert.equal(sec.intro, 'Alerts show at the edges of your status bars, and only while they matter. Tap one to choose'
+    + ' where and when it shows. When a bar is full, its slots shorten or hide first, then the alerts lower on this'
+    + ' page.');
+  assert.deepEqual(sec.labelAction, { action: 'resetOnDemand', label: 'Reset alerts to defaults' });
   const ctx = (p) => ({ env: platform.computeEnv({ platform: p }) });
   const rowsSec = onDemandItemsSection();
   [sec, rowsSec].forEach((s) => {
@@ -1899,18 +1891,16 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
   });
   // Double flick to dismiss first, one switch for every big alert, on the watches whose big alerts
   // answer a flick (the After a flick rows' gate), its label from the settings (Triple flick to
-  // dismiss with Double flick to switch); then the reset and the Default view note.
+  // dismiss with Double flick to switch); then the Default view note.
   assert.deepEqual(sec.items[0], { type: 'toggle', messageKey: 'alertFlickDismiss', label: 'Double flick to dismiss',
     labelFrom: { resolver: 'alertFlickDismissLabel' }, defaultValue: true,
     hint: 'Dismisses a countdown or the rain alert until its next one.', showWhen: { env: 'alertFlick' } },
   'Double flick to dismiss, a switch');
-  assert.deepEqual(sec.items[1], { type: 'button', style: 'link', action: 'resetOnDemand',
-    label: 'Reset alert settings to defaults' }, 'the reset, a link row');
-  assert.equal(sec.items.length, 3);
-  assert.equal(sec.items[2].type, 'staticText');
-  assert.equal(sec.items[2].style, 'info');
-  assert.equal(sec.items[2].text, 'Your Default screen has no Watch bar, so Alerts won’t show there.'
-    + ' Open an alert and, under Shows on, pick another status bar that screen shows.');
+  assert.equal(sec.items.length, 2);
+  assert.equal(sec.items[1].type, 'staticText');
+  assert.equal(sec.items[1].style, 'info');
+  assert.equal(sec.items[1].text, 'Alerts don’t show on your Default screen, which has no Watch bar.'
+    + ' Open an alert and select a bar that screen shows.');
   assert.equal(rowsSec.title, undefined, 'the rows\' card is untitled: its sub-headers name its groups');
   assert.deepEqual(rowsSec.showWhen, ON_DEMAND_WHEN);
   const it = rowsSec.items;
@@ -1991,23 +1981,18 @@ test('the Battery sheet: the warn level in the watch\'s charge steps and the Loo
   const sheet = alertSheet('odBattery');
   assert.equal(sheet.title, 'Battery');
   assert.deepEqual(sheet.showWhen, ON_DEMAND_WHEN);
-  assert.equal(sheet.intro, 'Shows the battery icon at the edge of a status bar while the watch battery is'
-    + ' at or below the warn level. If a bar already shows the battery in a status slot (Watch battery or Watch'
-    + ' battery percentage), the icon stays off that bar until that slot is hidden to make room.');
+  assert.equal(sheet.intro, 'Shows the battery icon while your watch’s battery is at or below the warn level. On a bar'
+    + ' whose battery slot shows the charge, the icon stays hidden.');
   // The Shows on card (header, grid, Default view note), then the Alert card.
   assert.deepEqual(sheet.items.slice(0, 3).map((i) => i.type), ['subheader', 'checklist', 'staticText']);
   assert.deepEqual(sheet.items[3], { type: 'subheader', text: 'Alert' });
   const row = (step, gate) => ({ type: 'range', single: true, messageKey: 'batteryLowLevel', label: 'Warn level',
-    min: step, max: 30, step, unit: '%', defaultValue: '10',
-    hint: 'Shows the battery icon when the battery is at or below this level.',
-    showWhen: gate });
+    min: step, max: 30, step, unit: '%', defaultValue: '10', showWhen: gate });
   assert.deepEqual(sheet.items[4], row(5, { env: 'fineBattery' }), 'emery: 5..30 in 5s');
   assert.deepEqual(sheet.items[5], row(10, { not: { env: 'fineBattery' } }), 'every other watch: 10..30 in 10s');
   assert.deepEqual(sheet.items[6], {
     type: 'segmented', messageKey: 'batteryLowDisplay', label: 'Look', defaultValue: 'icon',
-    options: [['Icon', 'icon'], ['Icon + value', 'value']],
-    hintByValue: { value: 'Adds the charge after the icon, like 8%. When the bar runs out of room, the status slot'
-      + ' on the alert’s side and the middle slot first shorten, then hide. Only then does it drop to the icon alone.' }
+    options: [['Icon', 'icon'], ['Icon + value', 'value']]
   });
   // The Look is last: the value prints bold where every value does (Bold values, on the
   // Watchface tab).
@@ -2097,8 +2082,7 @@ test('the Days and tomorrow-mark rows agree with the contract, each alert\'s and
 test('the reset-status-bars button sits beside the Your status bars title, ungated', () => {
   const watch = placeOf(schema, 'watchface:bars');
   const list = watch.sections.find((s) => s.id === 'yourBars');
-  // The rotate-ccw button beside the card's title (engine cardHeaderHtml), in view: it was a
-  // text-link row under the All status bars card's More options (owner, 2026-10-04). It
+  // The Reset button beside the card's title (engine cardHeaderHtml), in view. It
   // dispatches blocks.js resetStatusSlots through the engine's [data-action] handler, which
   // asks first. Its label covers the slots and stays truthful on aplite.
   assert.deepEqual(list.labelAction, { action: 'resetStatusSlots', label: 'Reset status bars to defaults' });
@@ -2109,12 +2093,12 @@ test('the reset-status-bars button sits beside the Your status bars title, ungat
   assert.ok(!watch.sections.some((s) => s.id === 'statusAll'), 'the All status bars card is gone');
 });
 
-// The Rain alert's "Replaces the slot" (the owner's, 2026-11-14: one switch, in the Rain alert
+// The Rain alert's "Replace slot text" (the owner's, 2026-11-14: one switch, in the Rain alert
 // dialog, on by default; the metric alerts always sit beside their slot): the toggle follows
 // the Look in the Rain sheet's Alert card, reads its default from the contract, says what
-// each value does, and Reset alert settings puts it back. 3.2.0's All status bars row for
+// each value does, and the Alerts tab's reset puts it back. 3.2.0's All status bars row for
 // every weather alert is gone.
-test('Replaces the slot: the Rain alert\'s own switch, on by default, reset with the alert settings', () => {
+test('Replace slot text: the Rain alert\'s own switch, on by default, reset with the alerts', () => {
   const rows = items.filter((i) => i.messageKey === 'rainAlertReplacesSlot');
   assert.equal(rows.length, 1, 'one row for the key');
   const row = rows[0];
@@ -2123,13 +2107,13 @@ test('Replaces the slot: the Rain alert\'s own switch, on by default, reset with
   assert.ok(at !== -1, 'it lives in the Rain sheet');
   assert.equal(sheet.items[at - 1].messageKey, 'rainAlertDisplay', 'it follows the Look');
   assert.equal(row.type, 'toggle');
-  assert.equal(row.label, 'Replaces the slot');
+  assert.equal(row.label, 'Replace slot text');
   assert.equal(row.defaultValue, true);
   assert.equal(row.defaultValue, require('../../../src/pkjs/alerts/domain/status-thresholds.js').rainAlert(null).replacesSlot,
     'the default is the contract\'s');
   assert.equal(row.showWhen, undefined, 'ungated in its sheet: the sheet\'s own gate is enough');
-  assert.ok(/takes the place of the status slot/.test(row.hintByValue['true']), 'on: takes its place');
-  assert.ok(/beside the status slot/.test(row.hintByValue['false']), 'off: beside it');
+  assert.ok(/covers the slot on its side/.test(row.hintByValue['true']), 'on: takes its place');
+  assert.ok(/beside the slot on its side/.test(row.hintByValue['false']), 'off: beside it');
   assert.equal(items.filter((i) => i.messageKey === 'alertsReplaceSlot').length, 0, 'the shared row is gone');
   ['alertUv', 'alertWind', 'alertGust', 'alertAqi', 'alertPollen'].forEach((id) => {
     assert.ok(!alertSheet(id).items.some((i) => /Replace/i.test(i.messageKey || '')), id + ' has no switch');
@@ -2137,7 +2121,7 @@ test('Replaces the slot: the Rain alert\'s own switch, on by default, reset with
   const S = { rainAlertReplacesSlot: false };
   global.PConf.actions.resetOnDemand(null, S, { platform: 'basalt', onDemand: true },
     (k) => (k === 'rainAlertReplacesSlot' ? true : undefined));
-  assert.equal(S.rainAlertReplacesSlot, true, 'Reset alert settings puts it back');
+  assert.equal(S.rainAlertReplacesSlot, true, 'the reset puts it back');
 });
 
 test('every threshold sheet is sheetOnly and gated off on aplite (which compiles the highlight out)', () => {
@@ -2288,7 +2272,7 @@ test('threshold config lives in per-slot edit sheets: pencils + sheet on basalt,
     const who = i === 0 ? 'aplite' : 'basalt';
     THRESH_KEYS.forEach((k) => assert.equal(body.indexOf('data-k="' + k + '"'), -1,
       k + ' has no in-body control on ' + who + ' (sheet-only now)'));
-    assert.equal(body.indexOf('Set the warn and danger levels for this value'), -1,
+    assert.equal(body.indexOf('The alert shows from the warn level'), -1,
       who + ' body has no Alert levels intro (it lives in the sheets)');
   });
   // The pencil, in the Watch bar's dialog (a tap on its name in Your status bars opens it):
@@ -2314,7 +2298,7 @@ test('threshold config lives in per-slot edit sheets: pencils + sheet on basalt,
   assert.equal(basaltSheet.indexOf('Alert levels and colors are set in the'), -1, 'the old pointer box is gone');
   assert.equal(basaltSheet.indexOf('data-range="threshAqiWarn"'), -1, 'no levels in the slot sheet');
   const alertSheet = eng.renderEditModal(schema, watchCx('basalt', 'alertAqi'));
-  ['data-k="alertAqiDisplay"', 'Set the warn and danger levels', 'Alert levels', 'Air quality (AQI) alert',
+  ['data-k="alertAqiDisplay"', 'The alert shows from the warn level', 'Alert levels', 'Air quality (AQI) alert',
     'data-range="threshAqiWarn"'].forEach((frag) =>
     assert.ok(alertSheet.indexOf(frag) !== -1, 'basalt alert sheet carries ' + frag));
   assert.equal(alertSheet.indexOf('data-k="threshAqiOn"'), -1, 'no highlight switch in the alert sheet');

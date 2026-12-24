@@ -52,13 +52,13 @@ test('the Countdowns card is there only where the watch shows countdowns and the
   assert.throws(() => aplite.clickTab('alerts'), /the tab alerts is offered/, 'no Alerts tab on aplite');
 });
 
-test('the card: a row for each countdown kept, after About alerts, with Add a plugin countdown and the foot', () => {
+test('the card: a row for each countdown kept, after Your alerts, with Add a plugin countdown and the foot', () => {
   const html = alertsTab().scroll.innerHTML;
   const rows = plugins.KINDS.filter((kind) => html.includes('data-edit-sheet="countdown:' + settings.keyOf(kind.id) + '"'))
     .map((kind) => kind.id);
   assert.deepEqual(rows, plugins.startingIds());
   const at = (text) => html.indexOf(text);
-  assert.ok(at('Reset alert settings to defaults') < at('>Countdowns<'), 'after About alerts');
+  assert.ok(at('>Your alerts<') !== -1 && at('>Your alerts<') < at('>Countdowns<'), 'after Your alerts');
   assert.ok(at('>Countdowns<') < at('countdown:countdownCalendar'));
   assert.ok(at('countdown:countdownCalendar') < at('Add a plugin countdown'));
   assert.ok(at('Add a plugin countdown') < at('Countdowns come from plugins on your phone.'));

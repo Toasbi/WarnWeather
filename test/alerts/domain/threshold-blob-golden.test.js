@@ -22,7 +22,7 @@
 // rather than by radarMode / healthMode: only the 477 blobs that store no radarMode moved,
 // and only in the cells (bytes 38-47), since their compact calendar cycle seats the Radar
 // bar the watch is sent; fed the old mode rule, every combo equals the previous digest.
-// Re-recorded when the rain alert's "Replaces the slot" became a switch of its own, on by
+// Re-recorded when the rain alert's "Replace slot text" became a switch of its own, on by
 // default (bit 2 of byte 34, which 3.2.0's shared option left 0 unless set): every one of
 // the 4000 blobs now has that bit, and with it cleared they equal the previous digest.
 // Re-recorded when the weather condition got its Bold (kind 20, bits 3-4 of byte 34): the
@@ -159,7 +159,7 @@ test('CLAY_THRESHOLDS_UINT8 is byte-identical to the recorded packer over 4000 g
 });
 
 // The kinds past the full bold area keep their cells in the alerts byte, beside the rain look
-// and Replaces the slot: the weather condition's (kind 20) and right above it the Plugin
+// and Replace slot text: the weather condition's (kind 20) and right above it the Plugin
 // value's (kind 21, one mode for every Plugin value slot). Each takes the one mode, as every
 // kind's cell, and moves nothing else in the byte.
 test('the condition\'s and the Plugin value\'s cells in the alerts byte take the one mode, beside the rain look', () => {
@@ -173,7 +173,7 @@ test('the condition\'s and the Plugin value\'s cells in the alerts byte take the
   const plain = wire.buildSettingsBlob(base);
   const bold = wire.buildSettingsBlob(Object.assign({ statusBoldAll: true }, base));
   assert.equal(plain[wire.ALERTS_OFFSET], 2 | wire.RAIN_REPLACE_BIT,
-    'warn (0) in both cells: the rain look keeps bits 0-1, Replaces the slot bit 2, its text not bold');
+    'warn (0) in both cells: the rain look keeps bits 0-1, Replace slot text bit 2, its text not bold');
   assert.equal(bold[wire.ALERTS_OFFSET], plain[wire.ALERTS_OFFSET]
     | (th.BOLD_MODES.always << wire.CONDITION_BOLD_SHIFT)
     | (th.BOLD_MODES.always << wire.PLUGIN_VALUE_BOLD_SHIFT) | wire.RAIN_BOLD_BIT);

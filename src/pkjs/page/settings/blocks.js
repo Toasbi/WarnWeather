@@ -691,10 +691,9 @@ if (typeof require !== 'undefined') {
     // (vibe) and icon (btIcons) — elsewhere those keys belong to the Alerts tab.
     // Deliberately untouched: thresholds, colors, warn looks and scale maxes (every sheet
     // has its own reset button), Bold values (a Watchface setting), the On demand items' own
-    // settings (the About alerts
-    // card's reset, resetOnDemand below), and the countdown companion dates (inert once a
-    // slot leaves 'countdown'). Silent beyond the re-render, like resetThresholds above —
-    // the engine has no shared toast for [data-action] buttons.
+    // settings (the Alerts tab's reset, resetOnDemand below), and the countdown companion dates
+    // (inert once a slot leaves 'countdown'). Silent beyond the re-render, like resetThresholds
+    // above — the engine has no shared toast for [data-action] buttons.
     /**
      * @param {*} arg Unused (the engine passes the button's data-action-arg).
      * @param {Object} S Live settings state (mutated in place).
@@ -799,13 +798,13 @@ if (typeof require !== 'undefined') {
         return keys;
     }
 
-    // Reset-to-defaults for the Alerts tab (the link row under the About alerts card's
-    // intro — schema-gates.js linkRow, alerts-schema.js cardSections): the items' own settings back to their
+    // Reset-to-defaults for the Alerts tab (beside the Your alerts card's title, which asks
+    // first: .ask below): the items' own settings back to their
     // schema defaults, via the engine's resolver like resetStatusSlots above — on-demand.js
     // DEFAULTS (the Battery item's warn level and Look, the Moon phase's Show, Days and
     // tomorrow mark, and where each item shows: every bar's side lists, which its sheets' Shows on
-    // grids write), the Bluetooth item's Show and vibration, the rain alert's window, look,
-    // Replaces the slot and After a flick, Double flick to dismiss (the card's own switch), and
+    // grids write), the Bluetooth item's Show when and vibration, the rain alert's window, look,
+    // Replace slot text and After a flick, Double flick to dismiss (the card's own switch), and
     // each metric alert's Look, Days and tomorrow mark (the contract's ALERT_KINDS, the five the
     // tab lists). The Status bars reset restores the side lists too: the same settings, shown on
     // both tabs. Deliberately untouched: the levels,
@@ -831,6 +830,20 @@ if (typeof require !== 'undefined') {
             S[keys[n]] = defaultOf(keys[n]);
         }
         return true;
+    };
+    /**
+     * @param {Object} env Platform env.
+     * @returns {{title: string, body: string, actionLabel: string, confirmLabel: string}} The dialog.
+     */
+    PConf.actions.resetOnDemand.ask = function (env) {
+        return {
+            title: 'Reset alerts to defaults?',
+            body: 'Every alert goes back to its default place and settings. '
+                + (env && env.countdowns ? 'Alert levels, colors, and your countdowns don’t change.'
+                    : 'Alert levels and colors don’t change.'),
+            actionLabel: 'Reset',
+            confirmLabel: 'Cancel'
+        };
     };
 
     /**

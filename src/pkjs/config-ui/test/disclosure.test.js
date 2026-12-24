@@ -1,7 +1,7 @@
 // src/pkjs/config-ui/test/disclosure.test.js — the page's progressive disclosure: info
 // text in view by default, or (the '?' mode, schema.infoIconsKey) a row's info text behind
 // its '?' and a card's intro behind its header's '?'; subheaders
-// splitting a section into cards, "More options", nav and link rows, From–To rows,
+// splitting a section into cards, "More options", nav rows, From–To rows,
 // panes with a pinned header, page-only (uiOnly) items, and the full-screen dialog's
 // header. Pure renders only; the boot-time wiring (taps, the dialog stack and its
 // revert) is driven through the real page in test/page/settings/settings-restructure.test.js.
@@ -140,6 +140,20 @@ const MORE = { tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', i
   { type: 'toggle', messageKey: 'z', label: 'Z', defaultValue: false, more: true, showWhen: { key: 'main', eq: true } }
 ] }] }] };
 
+test('a card with no row to show drops out, unless its header acts on what its intro is about', () => {
+  const RESET = { action: 'resetAll', label: 'Reset to defaults' };
+  const card = (sec) => {
+    const schema = { tabs: [{ id: 't', label: 'T', sections: [Object.assign({ id: 'sec', title: 'One', items: [
+      { type: 'toggle', messageKey: 'q', label: 'Q', showWhen: { key: 'never', eq: true } }] }, sec)] }] };
+    return E.renderBody(schema, 't', cxFor(E.hydrate(schema, {})));
+  };
+  assert.equal(card({ intro: 'About one.' }).indexOf('One'), -1, 'an intro alone says nothing on its own');
+  assert.equal(card({ labelAction: RESET }).indexOf('One'), -1, 'nor does a reset alone');
+  const both = card({ intro: 'About one.', labelAction: RESET });
+  assert.ok(both.indexOf('<span class="ttl">One</span>') !== -1 && both.indexOf('data-action="resetAll"') !== -1
+    && both.indexOf('<div class="intro">About one.</div>') !== -1, both);
+});
+
 test('more items wait behind a More options row that counts the ones it would show', () => {
   const S = E.hydrate(MORE, {});
   const moreOpen = {};
@@ -193,7 +207,7 @@ test('a page-only more item counts against its own default', () => {
   assert.equal(moreOpen['t:s/0#more'], true);
 });
 
-// ── nav, link and From–To rows ──────────────────────────────────────────────
+// ── nav and From–To rows ────────────────────────────────────────────────────
 
 test('sheet rows are nav rows: summary in view, swatch and note before the chevron', () => {
   global.PConf.hintResolvers.register('discSummary', () => 'Warn 6 · Danger 8');
@@ -201,8 +215,7 @@ test('sheet rows are nav rows: summary in view, swatch and note before the chevr
   const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'sheet', sheetId: 'dlg', label: 'Levels', navNote: 'Alerts', hintFrom: { resolver: 'discSummary' },
       editBadgeFrom: { resolver: 'discBadge' }, summaryFaintFrom: { key: 'off', eq: true } },
-    { type: 'button', label: 'Go', gotoTab: { tab: 'other' }, hint: 'To the other tab.' },
-    { type: 'button', label: 'Reset all', action: 'resetAll', style: 'link', indent: true }] },
+    { type: 'button', label: 'Go', gotoTab: { tab: 'other' }, hint: 'To the other tab.' }] },
     { sheetOnly: true, sheetId: 'dlg', title: 'Dlg', items: [{ type: 'toggle', messageKey: 'q', label: 'Q' }] }] }] };
   const S = { off: false };
   const body = E.renderBody(schema, 't', cxFor(S));
@@ -213,7 +226,6 @@ test('sheet rows are nav rows: summary in view, swatch and note before the chevr
   assert.equal(body.indexOf('thr-btn'), -1, 'no Edit button on a nav row');
   assert.ok(body.indexOf('data-goto-tab="other" role="button"') !== -1, 'gotoTab: a nav row to a tab');
   assert.ok(body.indexOf('<div class="hint">To the other tab.</div>') !== -1, 'its static hint is the summary');
-  assert.ok(body.indexOf('<div class="row linkrow indent"><button type="button" class="txt-link" data-action="resetAll">Reset all</button></div>') !== -1);
   const faint = E.renderBody(schema, 't', cxFor({ off: true }));
   assert.ok(faint.indexOf('<div class="hint faint">Warn 6 · Danger 8</div>') !== -1, 'summaryFaintFrom dims it');
 });
