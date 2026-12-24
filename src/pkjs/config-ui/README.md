@@ -282,7 +282,7 @@ by its text, so one section can hold a card per group (see the `subheader` notes
 
 | `type` | UI element | Wire format | Clay equivalent |
 |--------|-----------|-------------|-----------------|
-| `toggle` | Switch | `true`/`false` | `toggle` |
+| `toggle` | Switch | `true`/`false`, or a string with `values: [on, off]` | `toggle` |
 | `select` | Dropdown | string | `select` |
 | `segmented` | Pill row (new) | string | `select` (visual variant) |
 | `radio` | Stacked radio buttons, or picture cards with `pictureFrom` | string | `radiogroup` |
@@ -1191,7 +1191,7 @@ or again (a dialog's render draws its markup anew, the region with it).
 `acceptsValue(item, value, S, env)` (`lib/accepts-value.js`) says whether a row takes a value
 that came from somewhere other than its control, such as a look an app saved or a text the user
 pasted, by the rules its control reads a stored value by: its default always; a toggle a
-boolean; a color one of its picker's swatches; a row of choices one of its options over the
+boolean, or one of its `values`; a color one of its picker's swatches; a row of choices one of its options over the
 settings `S` the value lands in, or one of its `dormantValues`; a range what its slider reads
 as stored, inside the bounds the row resolves to (`rangeFrom`) and `minSpan` apart; an `rgb`
 "r,g,b"; a date a day the calendar has; a text no longer than `attributes.maxlength`. A hidden

@@ -100,9 +100,8 @@ var EXTRA_BARS_WHEN = {env: 'extraBars'};
 function extraBarWhen(prefix) {
     return {all: [EXTRA_BARS_WHEN, {key: prefix + 'Made', eq: true}]};
 }
-// "The theme actually renders color choices" — inlined ~10 times before it had
-// a name. (The compound "effectively B&W" check is the BW_LEGEND rows' showWhen in
-// schema.js.)
+// "The theme draws colors". The opposite, "drawn in black and white" (a B&W theme or watch), is the
+// showWhen of the radar's own scale note (radar-schema.js).
 var COLOR_THEME_WHEN = {key: 'theme', nin: ['bw', 'bw-light']};
 // "This watch draws the third metric line and selectable styles at all" — the
 // WW_LINE_STYLE mirror (platform.js), one gate for the Third- and Fourth-metric rows

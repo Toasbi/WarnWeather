@@ -41,11 +41,11 @@ var RADAR = {
     }, {
         type: 'segmented',
         messageKey: 'radarColor',
-        label: 'Radar color',
+        label: 'Bar color',
         // Dark-polarity default; light starts on Solid (resolve-ink.js's
         // barColorDefault). See rainBarColor (graphs-schema.js).
         defaultValue: 'multicolor',
-        hintByValue: {multicolor: rainBarHints.MULTICOLOR_HINT, white: rainBarHints.WHITE_HINT},
+        hintByValue: {multicolor: rainBarHints.MULTICOLOR_HINT},
         // The bar-scale note follows the color's own words (the engine hands the
         // resolver the hintByValue entry as args.staticHint).
         hintFrom: {resolver: 'radarColorHint', args: {note: rainBarHints.SCALE_NOTE}},
@@ -55,9 +55,9 @@ var RADAR = {
         options: [['Multicolor', 'multicolor'], ['Solid', 'white']],
         showWhen: {all: [RADAR_ON, gates.COLOR_THEME_WHEN]}
     }, {
-        // B&W watches and themes have no Radar color row: the legend stands alone.
+        // B&W watches and themes have no Bar color row: the note stands alone.
         type: 'staticText',
-        text: rainBarHints.BW_LEGEND,
+        text: rainBarHints.SCALE_NOTE,
         hinted: true,
         showWhen: {all: [{not: {all: [{env: 'color'}, gates.COLOR_THEME_WHEN]}}, RADAR_ON]}
     }, {
@@ -82,9 +82,8 @@ var RADAR = {
         messageKey: 'radarSky',
         label: 'Clouds, sun, and lightning',
         defaultValue: true,
-        hint: 'Two stripes under the time axis show the next 2 hours: clouds on top, sun below. A full stripe '
-            + 'means overcast, or full sun for that time of day. A bolt marks expected thunderstorms. '
-            + 'The data comes from Open-Meteo, whatever the radar source.',
+        hint: 'Adds two stripes above the bars: clouds on top, sun below. The fuller a stripe, the more clouds '
+            + 'or sun. A bolt marks thunderstorms. The data comes from Open-Meteo.',
         showWhen: RADAR_ON
     }, {
         // The quiet-state text the radar GRAPH draws (rain_radar_layer.c) when the nowcast finds no
@@ -96,7 +95,7 @@ var RADAR = {
         label: 'No-rain message',
         defaultValue: "You're good :)",
         attributes: {maxlength: 24},
-        hint: 'Shows in the graph when no rain is coming. Up to 24 characters. To show nothing, leave it empty.',
+        hint: 'Shows when no rain is coming, up to 24 characters. To show nothing, leave it empty.',
         showWhen: RADAR_ON
     }]
 };

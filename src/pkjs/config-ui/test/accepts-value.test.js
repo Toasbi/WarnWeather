@@ -27,6 +27,11 @@ test('a toggle takes a boolean', () => {
   ['true', 1, null, undefined].forEach((v) => assert.equal(takes(item, v), false, String(v)));
 });
 
+test('a toggle stored as text takes its own two values', () => {
+  const item = { type: 'toggle', messageKey: 'k', values: ['rain', 'off'], defaultValue: 'rain' };
+  assert.deepEqual(['rain', 'off', true, false, 'on'].map((v) => takes(item, v)), [true, true, false, false, false]);
+});
+
 test('a color takes a swatch its picker offers, as the picker stores it', () => {
   const item = { type: 'color', messageKey: 'k', defaultValue: '#FFFFFF', excludeColors: ['#000000'] };
   assert.equal(takes(item, '#FF5500'), true);

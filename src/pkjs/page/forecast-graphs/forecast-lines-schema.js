@@ -97,10 +97,8 @@ function windScaleHints(windUnits, unitLabel) {
     }
     return {
         low: tops('low', ', so light winds show more clearly.'),
-        mid: tops('mid', '. This suits everyday use: gusts stay visible and typical winds sit mid-graph.'),
-        // "At full height", not "against the top": a line drawn from the top reaches
-        // full height at the graph's bottom.
-        high: tops('high', ', so strong gusts don’t flatten out at full height.')
+        mid: tops('mid', ', which suits most days.'),
+        high: tops('high', ', so strong gusts aren\'t cut off.')
     };
 }
 var WIND_SCALE_HINTS_KPH = windScaleHints('kph', 'kph');
@@ -220,18 +218,18 @@ function lineFromCopies(pickerKey) {
 /**
  * Build one pressureScale hint line from the shared curve table.
  * @param {string} scale 'low'|'mid'|'high'.
- * @param {string} tail Descriptive text appended after the core lead-in.
+ * @param {string} tail What the range is good for, after "in full detail, ".
  * @returns {string} Full hint string.
  */
 function pressureHint(scale, tail) {
     var pts = PRESSURE_SCALE_CURVE_HPA[scale];
-    return 'Shows ' + pts[1][0] + '\u2013' + pts[2][0] + ' hPa in full detail and compresses readings outside '
-        + 'that range instead of cutting them off. ' + tail;
+    return 'Shows ' + pts[1][0] + '\u2013' + pts[2][0] + ' hPa in full detail, ' + tail
+        + '. Readings outside that are compressed.';
 }
 var PRESSURE_SCALE_HINTS = {
-    low:  pressureHint('low', 'Even small changes are easy to see.'),
-    mid:  pressureHint('mid', 'A typical day\'s swing is easy to read.'),
-    high: pressureHint('high', 'Even the deep swings of a storm stay in the detailed range.')
+    low:  pressureHint('low', 'so even small changes are easy to see'),
+    mid:  pressureHint('mid', 'which suits most days'),
+    high: pressureHint('high', 'so even a storm\'s deep swings stay readable')
 };
 /**
  * One pressureScale control under one picker, shown while that picker's line draws

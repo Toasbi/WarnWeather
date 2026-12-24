@@ -38,7 +38,7 @@ const LINE_SHEETS = { secondaryLine: 'lineMain', thirdLine: 'lineSecond', fourth
 const lineSheet = (picker) => graphsPane.sections.find((s) => s.sheetOnly && s.sheetId === LINE_SHEETS[picker]);
 // Every line dialog's rows, in line order: a picker, its own rows, then the next picker.
 const forecastItems = PICKERS.reduce((all, picker) => all.concat(lineSheet(picker).items), []);
-const barItems = require('../../helpers/graph-dialog.js').dialogCard(schema, 'Rain bars').items;
+const barItems = require('../../helpers/graph-dialog.js').dialogCard(schema, 'barSource').items;
 const radarItems = graphsPane.sections.find((s) => s.sheetId === 'radarGraph').items;
 const fromItems = forecastItems.filter((i) => i.label === 'Draw from');
 
@@ -237,8 +237,8 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
   const forecastHtml = body('forecast', { barSource: 'rain' }, BASALT);
   assert.ok(forecastHtml.indexOf('>Bar color<') < forecastHtml.indexOf('>Bars from<'), 'Bars from follows Bar color');
   const radarHtml = body('radar', { radarMode: 'graph' }, BASALT);
-  assert.ok(radarHtml.indexOf('>Radar color<') !== -1
-    && radarHtml.indexOf('>Radar color<') < radarHtml.indexOf('>Bars from<'), 'Bars from follows Radar color');
+  assert.ok(radarHtml.indexOf('>Bar color<') !== -1
+    && radarHtml.indexOf('>Bar color<') < radarHtml.indexOf('>Bars from<'), 'so does the radar\'s');
   [['forecast', { barSource: 'rain' }], ['radar', {}]].forEach(([graph, S]) =>
     assert.equal(count(body(graph, S, BASALT, true), '>Bars from<'), 1, graph + ': shows as its dialog opens'));
   const shown = (it, S, env) => showWhen.isVisible(it, Object.assign({ env }, S));
@@ -312,10 +312,10 @@ test('the copy a hanging line made wrong: Area fill, and the Wind graph scale\'s
   assert.equal(fillRows.length, 12, 'six metrics x two polarities');
   fillRows.forEach((i) => {
     assert.equal(i.label, 'Area fill', i.messageKey);
-    assert.equal(i.hint, 'Only drawn while this is the Main metric and “Area fill” is on.', i.messageKey);
+    assert.equal(i.hint, 'Shows while this is the Main metric and its Area fill is on.', i.messageKey);
   });
   forecastItems.filter((i) => i.messageKey === 'windScale').forEach((i) => {
-    assert.match(i.hintByValue.high, /strong gusts don’t flatten out at full height\.$/);
+    assert.match(i.hintByValue.high, /, so strong gusts aren't cut off\.$/);
   });
   // No copy anywhere on the page still says where the fill or the top is.
   const json = JSON.stringify(schema);

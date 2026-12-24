@@ -291,8 +291,7 @@ var graphSection = {
         defaultValue: true,
         hint: 'Hatches the hours between sunset and sunrise and draws a line at midnight.',
         hintFrom: {resolver: 'colorNoteHint', args: {
-            colorNote: 'Set their colors under Edit graph › Graph colors › Night shading. '
-                + 'A color that matches the background hides it.'
+            colorNote: 'Set the colors in Edit graph › Graph colors › Night shading.'
         }},
         onChange: 'screenGraphPicked',
         onChangeArgs: {key: 'dayNightShading'}

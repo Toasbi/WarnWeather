@@ -1503,7 +1503,7 @@ test('the editor on a Pebble Time 2: the sheet\'s Edit graph opens the screen\'s
     'every row of it reads the screen\'s 5 days and display');
   ['forecastAxisNumbers', 'gridLines', 'gridValues', 'dayNightShading', 'forecastHours'].forEach((key) =>
     assert.equal(dlg.indexOf('data-k="' + key + '"'), -1, 'no ' + key + ' row'));
-  e.tapSegment('barSource', 'off', 'modal');
+  e.clickModalToggle('barSource');
   e.backDialog();
   assert.ok(e.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '"') !== -1, 'back on the sheet');
   assert.deepEqual([e.S.forecastHours, e.S[GSP.SWAP]], ['24', undefined], 'the first graph back in the flat keys');
@@ -1521,7 +1521,7 @@ test('the editor on a Pebble Time 2: the sheet\'s Edit graph opens the screen\'s
   e.tapEditor({ se: 'edit', j: j });
   e.clickModalToggle('screenGraphShading');
   e.tapAction('screenGraphEditGraph', undefined, 'modal');
-  e.tapSegment('barSource', 'rain', 'modal');
+  e.clickModalToggle('barSource');
   e.cancelDialog();
   assert.equal(e.modal.innerHTML, '', 'both closed');
   assert.ok(e.editor(), 'back in the editor');

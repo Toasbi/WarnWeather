@@ -875,7 +875,7 @@
                 "hintFrom": {
                   "resolver": "colorNoteHint",
                   "args": {
-                    "colorNote": "Set their colors under Edit graph › Graph colors › Night shading. A color that matches the background hides it."
+                    "colorNote": "Set the colors in Edit graph › Graph colors › Night shading."
                   }
                 },
                 "onChange": "screenGraphPicked",
@@ -7881,21 +7881,22 @@
               },
               {
                 "type": "subheader",
-                "text": "Rain bars"
+                "text": ""
               },
               {
-                "type": "segmented",
+                "type": "toggle",
                 "messageKey": "barSource",
-                "label": "Bars",
+                "values": [
+                  "rain",
+                  "off"
+                ],
+                "label": "Rain bars",
                 "defaultValue": "rain",
-                "hintByValue": {
-                  "rain": "Adds bars that show how much rain falls in each hour."
-                },
+                "hint": "Adds bars that show how much rain falls in each hour.",
                 "hintFrom": {
-                  "resolver": "colorNoteHint",
+                  "resolver": "rainBarsHint",
                   "args": {
-                    "colorNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow.",
-                    "bwNote": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h.",
+                    "scaleNote": "The height has 5 parts, split at 0.1, 0.5, 2, and 10 mm/h, so light rain stays visible.",
                     "daysHint": "Adds bars that show how much rain falls in each 3-hour period."
                   }
                 },
@@ -7904,17 +7905,7 @@
                   "args": {
                     "link": "<button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button>"
                   }
-                },
-                "options": [
-                  [
-                    "Rain",
-                    "rain"
-                  ],
-                  [
-                    "Off",
-                    "off"
-                  ]
-                ]
+                }
               },
               {
                 "type": "segmented",
@@ -7922,8 +7913,7 @@
                 "label": "Bar color",
                 "defaultValue": "multicolor",
                 "hintByValue": {
-                  "multicolor": "Colors each part of a bar by how heavy the rain is:<span style=\"display:inline-flex;gap:7px;margin-top:6px;align-items:flex-end;\"><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#AAAAAA;margin-bottom:3px;\"></span>0.1</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#55FFFF;margin-bottom:3px;\"></span>0.5</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#00FF00;margin-bottom:3px;\"></span>2</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#FFFF00;margin-bottom:3px;\"></span>10</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#FF5555;margin-bottom:3px;\"></span>40</span></span>",
-                  "white": "Shows every bar in a single color."
+                  "multicolor": "The color shows how heavy the rain is, in mm/h:<span style=\"display:inline-flex;gap:7px;margin-top:6px;align-items:flex-end;\"><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#AAAAAA;margin-bottom:3px;\"></span>0.1</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#55FFFF;margin-bottom:3px;\"></span>0.5</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#00FF00;margin-bottom:3px;\"></span>2</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#FFFF00;margin-bottom:3px;\"></span>10</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#FF5555;margin-bottom:3px;\"></span>&gt;10</span></span>"
                 },
                 "capabilities": [
                   "COLOR"
@@ -7986,12 +7976,7 @@
               },
               {
                 "type": "subheader",
-                "text": "Other",
-                "showWhen": {
-                  "not": {
-                    "env": "graphStyles"
-                  }
-                }
+                "text": ""
               },
               {
                 "type": "toggle",
@@ -7999,12 +7984,6 @@
                 "label": "Day / night shading",
                 "defaultValue": true,
                 "hint": "Hatches the hours between sunset and sunrise and draws a line at midnight.",
-                "hintFrom": {
-                  "resolver": "colorNoteHint",
-                  "args": {
-                    "colorNote": "Set their colors under Graph colors › Night shading. A color that matches the background hides it."
-                  }
-                },
                 "showWhen": {
                   "not": {
                     "env": "graphStyles"
@@ -8012,14 +7991,10 @@
                 }
               },
               {
-                "type": "subheader",
-                "text": ""
-              },
-              {
                 "type": "sheet",
                 "sheetId": "graphColors",
                 "label": "Graph colors",
-                "hint": "Pick the colors of the temperature, each metric, and the night shading.",
+                "hint": "For the temperature, each metric, and the night shading.",
                 "capabilities": [
                   "COLOR"
                 ],
@@ -8033,7 +8008,7 @@
               },
               {
                 "type": "staticText",
-                "text": "Each screen sets its own forecast length, grid lines, and shading. To change them, edit the screen in Watchface › Screens.",
+                "text": "Each screen has its own forecast length, grid lines, and shading. To change them, edit the screen in <button type=\"button\" class=\"txt-link\" data-goto-section=\"screens\">Watchface › Screens</button>.",
                 "showWhen": {
                   "env": "graphStyles"
                 }
@@ -8071,7 +8046,7 @@
                 "bw-light"
               ]
             },
-            "intro": "There is a row for the temperature, one for each metric, and one for the night shading. Each row keeps separate colors for the Dark and the Light theme.",
+            "intro": "The Dark and Light themes each keep their own colors. Here you change those of the theme you use now.",
             "pinBlock": "forecastPreview",
             "items": [
               {
@@ -8238,7 +8213,7 @@
                 "uiOnly": true,
                 "label": "New graph",
                 "sheetTitle": "New graph",
-                "sheetLead": "Start from a template. You get your own copy, and the template stays as it is.",
+                "sheetLead": "Select a template to start from. You can change everything later.",
                 "defaultValue": "",
                 "dormantValues": [
                   ""
@@ -8494,7 +8469,7 @@
                 "type": "color",
                 "messageKey": "gcPrecipFillDark",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 170,
                 "capabilities": [
                   "COLOR"
@@ -8512,7 +8487,7 @@
                 "type": "color",
                 "messageKey": "gcPrecipFillLight",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 5636095,
                 "capabilities": [
                   "COLOR"
@@ -8529,8 +8504,8 @@
               {
                 "type": "color",
                 "messageKey": "gcPrecipNightDark",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 85,
                 "capabilities": [
                   "COLOR"
@@ -8554,8 +8529,8 @@
               {
                 "type": "color",
                 "messageKey": "gcPrecipNightLight",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 65535,
                 "capabilities": [
                   "COLOR"
@@ -8644,7 +8619,7 @@
                 "type": "color",
                 "messageKey": "gcCloudFillDark",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 5592490,
                 "capabilities": [
                   "COLOR"
@@ -8662,7 +8637,7 @@
                 "type": "color",
                 "messageKey": "gcCloudFillLight",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 11184895,
                 "capabilities": [
                   "COLOR"
@@ -8679,8 +8654,8 @@
               {
                 "type": "color",
                 "messageKey": "gcCloudNightDark",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 85,
                 "capabilities": [
                   "COLOR"
@@ -8704,8 +8679,8 @@
               {
                 "type": "color",
                 "messageKey": "gcCloudNightLight",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 11184895,
                 "capabilities": [
                   "COLOR"
@@ -8794,7 +8769,7 @@
                 "type": "color",
                 "messageKey": "gcWindFillDark",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 5592320,
                 "capabilities": [
                   "COLOR"
@@ -8812,7 +8787,7 @@
                 "type": "color",
                 "messageKey": "gcWindFillLight",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 16776960,
                 "capabilities": [
                   "COLOR"
@@ -8829,8 +8804,8 @@
               {
                 "type": "color",
                 "messageKey": "gcWindNightDark",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 5592320,
                 "capabilities": [
                   "COLOR"
@@ -8854,8 +8829,8 @@
               {
                 "type": "color",
                 "messageKey": "gcWindNightLight",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 16755285,
                 "capabilities": [
                   "COLOR"
@@ -8944,7 +8919,7 @@
                 "type": "color",
                 "messageKey": "gcGustFillDark",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 5592405,
                 "capabilities": [
                   "COLOR"
@@ -8962,7 +8937,7 @@
                 "type": "color",
                 "messageKey": "gcGustFillLight",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 11184810,
                 "capabilities": [
                   "COLOR"
@@ -8979,8 +8954,8 @@
               {
                 "type": "color",
                 "messageKey": "gcGustNightDark",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 5592405,
                 "capabilities": [
                   "COLOR"
@@ -9004,8 +8979,8 @@
               {
                 "type": "color",
                 "messageKey": "gcGustNightLight",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 11184810,
                 "capabilities": [
                   "COLOR"
@@ -9094,7 +9069,7 @@
                 "type": "color",
                 "messageKey": "gcUvFillDark",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 11141290,
                 "capabilities": [
                   "COLOR"
@@ -9112,7 +9087,7 @@
                 "type": "color",
                 "messageKey": "gcUvFillLight",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 16733695,
                 "capabilities": [
                   "COLOR"
@@ -9129,8 +9104,8 @@
               {
                 "type": "color",
                 "messageKey": "gcUvNightDark",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 5570645,
                 "capabilities": [
                   "COLOR"
@@ -9154,8 +9129,8 @@
               {
                 "type": "color",
                 "messageKey": "gcUvNightLight",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 16733695,
                 "capabilities": [
                   "COLOR"
@@ -9244,7 +9219,7 @@
                 "type": "color",
                 "messageKey": "gcPressureFillDark",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 11162880,
                 "capabilities": [
                   "COLOR"
@@ -9262,7 +9237,7 @@
                 "type": "color",
                 "messageKey": "gcPressureFillLight",
                 "label": "Area fill",
-                "hint": "Only drawn while this is the Main metric and “Area fill” is on.",
+                "hint": "Shows while this is the Main metric and its Area fill is on.",
                 "defaultValue": 16755285,
                 "capabilities": [
                   "COLOR"
@@ -9279,8 +9254,8 @@
               {
                 "type": "color",
                 "messageKey": "gcPressureNightDark",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 11162880,
                 "capabilities": [
                   "COLOR"
@@ -9304,8 +9279,8 @@
               {
                 "type": "color",
                 "messageKey": "gcPressureNightLight",
-                "label": "Night fill tint",
-                "hint": "Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.",
+                "label": "Area fill at night",
+                "hint": "Until you select a color, it follows Area fill.",
                 "defaultValue": 16755285,
                 "capabilities": [
                   "COLOR"
@@ -9485,8 +9460,8 @@
               {
                 "type": "color",
                 "messageKey": "gcNightHatchDark",
-                "label": "Night hatch",
-                "hint": "Only drawn while “Day / night shading” is on.",
+                "label": "Shading",
+                "hint": "The hours between sunset and sunrise.",
                 "defaultValue": 5592405,
                 "capabilities": [
                   "COLOR"
@@ -9503,8 +9478,8 @@
               {
                 "type": "color",
                 "messageKey": "gcNightHatchLight",
-                "label": "Night hatch",
-                "hint": "Only drawn while “Day / night shading” is on.",
+                "label": "Shading",
+                "hint": "The hours between sunset and sunrise.",
                 "defaultValue": 5592405,
                 "capabilities": [
                   "COLOR"
@@ -9521,8 +9496,8 @@
               {
                 "type": "color",
                 "messageKey": "gcNightBoundaryDark",
-                "label": "Day line",
-                "hint": "The line at midnight. Only drawn while “Day / night shading” is on.",
+                "label": "Midnight line",
+                "hint": null,
                 "defaultValue": 5592405,
                 "capabilities": [
                   "COLOR"
@@ -9539,8 +9514,8 @@
               {
                 "type": "color",
                 "messageKey": "gcNightBoundaryLight",
-                "label": "Day line",
-                "hint": "The line at midnight. Only drawn while “Day / night shading” is on.",
+                "label": "Midnight line",
+                "hint": null,
                 "defaultValue": 5592405,
                 "capabilities": [
                   "COLOR"
@@ -9554,7 +9529,8 @@
                   ]
                 }
               }
-            ]
+            ],
+            "intro": "These show while Day / night shading is on. To hide one, select the background's color."
           },
           {
             "pane": "graphs",
@@ -9781,8 +9757,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 30 kph, so light winds show more clearly.",
-                  "mid": "The scale goes up to 50 kph. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 70 kph, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 50 kph, which suits most days.",
+                  "high": "The scale goes up to 70 kph, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -9830,8 +9806,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 19 mph, so light winds show more clearly.",
-                  "mid": "The scale goes up to 31 mph. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 43 mph, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 31 mph, which suits most days.",
+                  "high": "The scale goes up to 43 mph, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -9879,8 +9855,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 16 kn, so light winds show more clearly.",
-                  "mid": "The scale goes up to 27 kn. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 38 kn, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 27 kn, which suits most days.",
+                  "high": "The scale goes up to 38 kn, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -9927,9 +9903,9 @@
                 "label": "Pressure graph scale",
                 "defaultValue": "mid",
                 "hintByValue": {
-                  "low": "Shows 1010–1020 hPa in full detail and compresses readings outside that range instead of cutting them off. Even small changes are easy to see.",
-                  "mid": "Shows 1005–1025 hPa in full detail and compresses readings outside that range instead of cutting them off. A typical day's swing is easy to read.",
-                  "high": "Shows 995–1035 hPa in full detail and compresses readings outside that range instead of cutting them off. Even the deep swings of a storm stay in the detailed range."
+                  "low": "Shows 1010–1020 hPa in full detail, so even small changes are easy to see. Readings outside that are compressed.",
+                  "mid": "Shows 1005–1025 hPa in full detail, which suits most days. Readings outside that are compressed.",
+                  "high": "Shows 995–1035 hPa in full detail, so even a storm's deep swings stay readable. Readings outside that are compressed."
                 },
                 "hintTailFrom": {
                   "resolver": "graphStyleShared"
@@ -10397,8 +10373,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 30 kph, so light winds show more clearly.",
-                  "mid": "The scale goes up to 50 kph. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 70 kph, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 50 kph, which suits most days.",
+                  "high": "The scale goes up to 70 kph, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -10446,8 +10422,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 19 mph, so light winds show more clearly.",
-                  "mid": "The scale goes up to 31 mph. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 43 mph, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 31 mph, which suits most days.",
+                  "high": "The scale goes up to 43 mph, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -10495,8 +10471,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 16 kn, so light winds show more clearly.",
-                  "mid": "The scale goes up to 27 kn. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 38 kn, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 27 kn, which suits most days.",
+                  "high": "The scale goes up to 38 kn, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -10543,9 +10519,9 @@
                 "label": "Pressure graph scale",
                 "defaultValue": "mid",
                 "hintByValue": {
-                  "low": "Shows 1010–1020 hPa in full detail and compresses readings outside that range instead of cutting them off. Even small changes are easy to see.",
-                  "mid": "Shows 1005–1025 hPa in full detail and compresses readings outside that range instead of cutting them off. A typical day's swing is easy to read.",
-                  "high": "Shows 995–1035 hPa in full detail and compresses readings outside that range instead of cutting them off. Even the deep swings of a storm stay in the detailed range."
+                  "low": "Shows 1010–1020 hPa in full detail, so even small changes are easy to see. Readings outside that are compressed.",
+                  "mid": "Shows 1005–1025 hPa in full detail, which suits most days. Readings outside that are compressed.",
+                  "high": "Shows 995–1035 hPa in full detail, so even a storm's deep swings stay readable. Readings outside that are compressed."
                 },
                 "hintTailFrom": {
                   "resolver": "graphStyleShared"
@@ -11017,8 +10993,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 30 kph, so light winds show more clearly.",
-                  "mid": "The scale goes up to 50 kph. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 70 kph, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 50 kph, which suits most days.",
+                  "high": "The scale goes up to 70 kph, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -11066,8 +11042,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 19 mph, so light winds show more clearly.",
-                  "mid": "The scale goes up to 31 mph. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 43 mph, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 31 mph, which suits most days.",
+                  "high": "The scale goes up to 43 mph, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -11115,8 +11091,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 16 kn, so light winds show more clearly.",
-                  "mid": "The scale goes up to 27 kn. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 38 kn, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 27 kn, which suits most days.",
+                  "high": "The scale goes up to 38 kn, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -11163,9 +11139,9 @@
                 "label": "Pressure graph scale",
                 "defaultValue": "mid",
                 "hintByValue": {
-                  "low": "Shows 1010–1020 hPa in full detail and compresses readings outside that range instead of cutting them off. Even small changes are easy to see.",
-                  "mid": "Shows 1005–1025 hPa in full detail and compresses readings outside that range instead of cutting them off. A typical day's swing is easy to read.",
-                  "high": "Shows 995–1035 hPa in full detail and compresses readings outside that range instead of cutting them off. Even the deep swings of a storm stay in the detailed range."
+                  "low": "Shows 1010–1020 hPa in full detail, so even small changes are easy to see. Readings outside that are compressed.",
+                  "mid": "Shows 1005–1025 hPa in full detail, which suits most days. Readings outside that are compressed.",
+                  "high": "Shows 995–1035 hPa in full detail, so even a storm's deep swings stay readable. Readings outside that are compressed."
                 },
                 "hintTailFrom": {
                   "resolver": "graphStyleShared"
@@ -11641,8 +11617,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 30 kph, so light winds show more clearly.",
-                  "mid": "The scale goes up to 50 kph. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 70 kph, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 50 kph, which suits most days.",
+                  "high": "The scale goes up to 70 kph, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -11690,8 +11666,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 19 mph, so light winds show more clearly.",
-                  "mid": "The scale goes up to 31 mph. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 43 mph, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 31 mph, which suits most days.",
+                  "high": "The scale goes up to 43 mph, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -11739,8 +11715,8 @@
                 "defaultValue": "mid",
                 "hintByValue": {
                   "low": "The scale goes up to 16 kn, so light winds show more clearly.",
-                  "mid": "The scale goes up to 27 kn. This suits everyday use: gusts stay visible and typical winds sit mid-graph.",
-                  "high": "The scale goes up to 38 kn, so strong gusts don’t flatten out at full height."
+                  "mid": "The scale goes up to 27 kn, which suits most days.",
+                  "high": "The scale goes up to 38 kn, so strong gusts aren't cut off."
                 },
                 "hintFrom": {
                   "resolver": "windScaleHint"
@@ -11787,9 +11763,9 @@
                 "label": "Pressure graph scale",
                 "defaultValue": "mid",
                 "hintByValue": {
-                  "low": "Shows 1010–1020 hPa in full detail and compresses readings outside that range instead of cutting them off. Even small changes are easy to see.",
-                  "mid": "Shows 1005–1025 hPa in full detail and compresses readings outside that range instead of cutting them off. A typical day's swing is easy to read.",
-                  "high": "Shows 995–1035 hPa in full detail and compresses readings outside that range instead of cutting them off. Even the deep swings of a storm stay in the detailed range."
+                  "low": "Shows 1010–1020 hPa in full detail, so even small changes are easy to see. Readings outside that are compressed.",
+                  "mid": "Shows 1005–1025 hPa in full detail, which suits most days. Readings outside that are compressed.",
+                  "high": "Shows 995–1035 hPa in full detail, so even a storm's deep swings stay readable. Readings outside that are compressed."
                 },
                 "hintTailFrom": {
                   "resolver": "graphStyleShared"
@@ -12127,16 +12103,15 @@
               {
                 "type": "segmented",
                 "messageKey": "radarColor",
-                "label": "Radar color",
+                "label": "Bar color",
                 "defaultValue": "multicolor",
                 "hintByValue": {
-                  "multicolor": "Colors each part of a bar by how heavy the rain is:<span style=\"display:inline-flex;gap:7px;margin-top:6px;align-items:flex-end;\"><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#AAAAAA;margin-bottom:3px;\"></span>0.1</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#55FFFF;margin-bottom:3px;\"></span>0.5</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#00FF00;margin-bottom:3px;\"></span>2</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#FFFF00;margin-bottom:3px;\"></span>10</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#FF5555;margin-bottom:3px;\"></span>40</span></span>",
-                  "white": "Shows every bar in a single color."
+                  "multicolor": "The color shows how heavy the rain is, in mm/h:<span style=\"display:inline-flex;gap:7px;margin-top:6px;align-items:flex-end;\"><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#AAAAAA;margin-bottom:3px;\"></span>0.1</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#55FFFF;margin-bottom:3px;\"></span>0.5</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#00FF00;margin-bottom:3px;\"></span>2</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#FFFF00;margin-bottom:3px;\"></span>10</span><span style=\"text-align:center;font-size:10px;\"><span style=\"display:block;width:17px;height:8px;border-radius:2px;background:#FF5555;margin-bottom:3px;\"></span>&gt;10</span></span>"
                 },
                 "hintFrom": {
                   "resolver": "radarColorHint",
                   "args": {
-                    "note": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h, so light drizzle stays visible and heavy rain still has room to grow."
+                    "note": "The height has 5 parts, split at 0.1, 0.5, 2, and 10 mm/h, so light rain stays visible."
                   }
                 },
                 "capabilities": [
@@ -12170,7 +12145,7 @@
               },
               {
                 "type": "staticText",
-                "text": "The bars don't scale linearly. Their height is split into 5 parts, for rain up to 0.1, 0.5, 2, 10, and 40 mm/h.",
+                "text": "The height has 5 parts, split at 0.1, 0.5, 2, and 10 mm/h, so light rain stays visible.",
                 "hinted": true,
                 "showWhen": {
                   "all": [
@@ -12232,7 +12207,7 @@
                 "messageKey": "radarSky",
                 "label": "Clouds, sun, and lightning",
                 "defaultValue": true,
-                "hint": "Two stripes under the time axis show the next 2 hours: clouds on top, sun below. A full stripe means overcast, or full sun for that time of day. A bolt marks expected thunderstorms. The data comes from Open-Meteo, whatever the radar source.",
+                "hint": "Adds two stripes above the bars: clouds on top, sun below. The fuller a stripe, the more clouds or sun. A bolt marks thunderstorms. The data comes from Open-Meteo.",
                 "showWhen": {
                   "key": "radarEnabled",
                   "ne": false
@@ -12246,7 +12221,7 @@
                 "attributes": {
                   "maxlength": 24
                 },
-                "hint": "Shows in the graph when no rain is coming. Up to 24 characters. To show nothing, leave it empty.",
+                "hint": "Shows when no rain is coming, up to 24 characters. To show nothing, leave it empty.",
                 "showWhen": {
                   "key": "radarEnabled",
                   "ne": false
@@ -12290,7 +12265,7 @@
                 "step": 5,
                 "minSpan": 50,
                 "unit": "BPM",
-                "hint": "The top and bottom of the heart-rate line. A narrower range makes small changes visible. Hours outside it show as dots on the edge."
+                "hint": "A narrower range makes small changes visible. Hours outside it show as dots at the edge."
               }
             ]
           },

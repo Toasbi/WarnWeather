@@ -28,8 +28,7 @@ var HEALTH_GRAPH = {
         // floor, and anything above it still shows as edge dots.
         defaultValue: '40-150',
         min: 30, max: 220, step: 5, minSpan: 50, unit: 'BPM',
-        hint: 'The top and bottom of the heart-rate line. A narrower range makes small changes visible. '
-            + 'Hours outside it show as dots on the edge.'
+        hint: 'A narrower range makes small changes visible. Hours outside it show as dots at the edge.'
     }]
 };
 

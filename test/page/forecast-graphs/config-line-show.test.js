@@ -269,7 +269,7 @@ test('the hint resolver is registered and re-reads the live settings', () => {
 test('on Alert, the style hint gives the line\'s band instead of the 0-based scale', () => {
   const env = { lineStyles: true };
   const S = { secondaryLine: 'wind', thirdLine: 'gust', windScale: 'mid' };
-  assert.equal(FH.lineStyleHint('wind', 'line', S, env), 'The height follows the Wind graph scale setting.',
+  assert.equal(FH.lineStyleHint('wind', 'line', S, env), 'The height follows the Wind graph scale.',
     'All: unchanged');
   // Wind 40/60 over the mid scale: the danger level tops it.
   assert.equal(FH.lineStyleHint('wind', 'line', Object.assign({ windLineShow: 'alert' }, S), env),
@@ -299,7 +299,7 @@ test('aplite: the metric picker\'s height scale stays the 0-based one, Alert sto
   assert.equal(FH.forecastMetricHint('uv', APLITE, { secondaryLine: 'uv', uvLineShow: 'alert' }),
     'Half height is UV 5.5, full height is UV 11 (extreme).');
   assert.equal(FH.forecastMetricHint('wind', APLITE, { secondaryLine: 'wind', windLineShow: 'alert' }),
-    'The height follows the Wind graph scale setting.');
+    'The height follows the Wind graph scale.');
   // A watch without style pickers that has Alert settings (an env with lineStyles false
   // only) gives the band there, a gust line on the hidden Third metric line sharing nothing.
   const noStyles = { lineStyles: false };

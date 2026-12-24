@@ -586,10 +586,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return out;
   }
   /**
+   * What a switch stores: true and false, or a setting's own two words (item.values).
+   * @param {Object} item Toggle schema item.
+   * @returns {Array} [on, off].
+   */
+  function switchValues(item) { return item.values || [true, false]; }
+  /**
+   * @param {Object} item Toggle schema item.
+   * @param {*} v Its value.
+   * @returns {boolean} Whether the switch is on.
+   */
+  function switchOn(item, v) { return item.values ? v === item.values[0] : Boolean(v); }
+  /**
    * The .sw switch control — the ONLY producer of the switch markup; row toggles
    * and subheader-hosted toggles both render through here, named after their label.
    * @param {Object} item Toggle schema item.
-   * @param {*} v Current value (truthy renders the switch on).
+   * @param {*} v Current value (switchOn).
    * @param {boolean} [disabled] Render the switch inert (a subheader-hosted toggle
    *   whose item.disabledWhen holds — a row toggle mutes with its row instead:
    *   renderControl). The `disabled` attribute is what controlClick checks, so a switch
@@ -597,8 +609,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @returns {string} Switch button HTML.
    */
   function renderToggle(item, v, disabled) {
-    return '<button class="sw' + (v ? ' on' : '') + '" data-k="' + esc(item.messageKey)
-      + '" data-toggle="1" role="switch" aria-checked="' + (v ? 'true' : 'false')
+    var on = switchOn(item, v);
+    return '<button class="sw' + (on ? ' on' : '') + '" data-k="' + esc(item.messageKey)
+      + '" data-toggle="1" role="switch" aria-checked="' + (on ? 'true' : 'false')
       + '" aria-label="' + esc(item.label || 'Enable') + '"'
       + (disabled ? ' disabled' : '') + '><i></i></button>';
   }
@@ -4086,8 +4099,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         if (t.getAttribute('disabled') != null) { return true; }
         // Toggles fire their onChange like any other control (e.g. themeAutoPreset
         // seeding the night theme when the automatic switch comes on).
-        var tgK = t.getAttribute('data-k');
-        setValue(tgK, !S[tgK]);
+        var tgK = t.getAttribute('data-k'), tgItem = findItem(tgK);
+        setValue(tgK, switchValues(tgItem)[switchOn(tgItem, S[tgK]) ? 1 : 0]);
         render(); return true;
       }
       if ((t = e.target.closest('[data-color-pick]'))) {

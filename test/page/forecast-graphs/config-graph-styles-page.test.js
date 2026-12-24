@@ -598,19 +598,19 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   assert.ok(dlg.indexOf('<span class="dlg-kick">Your graphs</span>') !== -1, 'the list it came from, over the title');
   assert.ok(dlg.indexOf('id="esheet-ttl-graph">Long</span>') !== -1, 'the graph\'s name as the title');
   assert.ok(dlg.indexOf('<div class="pin dlg-pin">') !== -1, 'its preview pinned at the top');
-  assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Show on'],
-    'no Other card, no Axis values and no Shading and colors: the length and the display are each screen\'s');
+  assert.deepEqual(cardTitles(dlg), ['Lines', 'Show on'],
+    'no Axis values: the length and the display are each screen\'s');
   assert.equal(dlg.indexOf('data-k="forecastHours"'), -1, 'no Forecast length row');
   ['forecastAxisNumbers', 'gridLines', 'gridValues', 'dayNightShading', 'forecastAxisScale', 'largeGraphFont'].forEach((key) =>
     assert.equal(dlg.indexOf('data-k="' + key + '"'), -1, 'no ' + key + ' row: the screen\'s (docs/adr/0017)'));
-  assert.ok(cardsOf(dlg).some((c) => c[0] === '' && c[1].indexOf('data-edit-sheet="graphColors"') !== -1),
-    'Graph colors, a card of its own');
+  assert.deepEqual(cardsOf(dlg).map((c) => c[0]), ['Lines', '', '', 'Show on'], 'the rain bars\' card and the colors\'');
+  assert.ok(cardsOf(dlg)[1][1].indexOf('>Rain bars<') !== -1 && cardsOf(dlg)[2][1].indexOf('data-edit-sheet="graphColors"') !== -1);
   assert.ok(dlg.endsWith('</div></div></div></div><button type="button" class="ui-del" data-action="deleteGraphStyle">Delete Long'
     + '</button></div>'), 'Delete under the last card, by the graph\'s name');
   assert.equal(revert.hidden, true, 'opening a graph is no change');
   const listBefore = rows(p.scroll.innerHTML), picBefore = pic();
   assert.equal(listBefore.length, 2);
-  p.tapSegment('barSource', 'off', 'modal');
+  p.clickModalToggle('barSource');
   assert.equal(p.S.barSource, 'off');
   assert.equal(revert.hidden, false, 'an edit is');
   assert.equal(pic(), picBefore,
@@ -628,7 +628,7 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   // × puts back what the dialog changed.
   p.tapAction('openGraph', 2);
   assert.equal(p.S.barSource, 'off', 'Long with its edit, in the flat keys while its dialog is open');
-  p.tapSegment('barSource', 'rain', 'modal');
+  p.clickModalToggle('barSource');
   p.cancelDialog();
   assert.equal(p.S.barSource, 'rain', 'the first graph\'s');
   assert.equal(GS.parse(p.S).styles[1].barSource, 'off', 'Long keeps the edit Done stored');
@@ -642,6 +642,18 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   assert.equal(blob[GSP.AT], undefined, 'the dialog\'s length is the page\'s own too');
 });
 
+test('the page: a graph\'s dialog links to the screens, which leaves it with its edits kept', () => {
+  const p = bootGeneratedPage(TWO, 'emery');
+  p.clickTab('watchface:graphs');
+  p.tapAction('openGraph', 2);
+  p.clickModalToggle('barSource');
+  p.tapLink({ 'data-goto-section': 'screens' }, 'modal');
+  assert.equal(p.modal.innerHTML, '', 'the dialog closed');
+  assert.match(p.scroll.innerHTML, /aria-selected="true" data-pane="watchface:screens"/, 'on Screens');
+  assert.deepEqual([p.S.barSource, p.S[GSP.SWAP]], ['rain', undefined], 'the first graph back in the flat keys');
+  assert.equal(GS.parse(p.S).styles[1].barSource, 'off', 'Long keeps its edit');
+});
+
 /**
  * The cards of an open dialog's HTML, each split at its title: [title, its HTML] ('' for an
  * untitled card).
@@ -649,7 +661,7 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
  * @returns {Array<Array<string>>}
  */
 function cardsOf(html) {
-  return html.split('<div class="card').slice(1).map((card) => {
+  return html.split(/<div class="card(?!Hdr)/).slice(1).map((card) => {
     const m = /<span class="ttl">([^<]*)<\/span>/.exec(card.split('<div class="row')[0]);
     return [m ? m[1] : '', card];
   });
@@ -662,13 +674,10 @@ test('the page: the one graph\'s dialog on a watch without graphs of its own', (
   const dlg = b.modal.innerHTML;
   assert.ok(dlg.indexOf('<span class="dlg-kick">Your graphs</span>') !== -1, 'the list it came from, over the title');
   assert.ok(dlg.indexOf('id="esheet-ttl-graph">Forecast graph</span>') !== -1);
-  assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Other']);
-  // As before grid lines: the shading in Other, Graph colors in an untitled card of its own.
-  const other = cardsOf(dlg).find((c) => c[0] === 'Other')[1];
-  assert.ok(other.indexOf('Day / night shading') !== -1, 'the shading in Other');
-  assert.equal(other.indexOf('graphColors'), -1);
-  assert.ok(cardsOf(dlg).some((c) => c[0] === '' && c[1].indexOf('data-edit-sheet="graphColors"') !== -1),
-    'Graph colors, a card of its own');
+  assert.deepEqual(cardsOf(dlg).map((c) => c[0]), ['Lines', '', '']);
+  const look = cardsOf(dlg)[2][1];
+  assert.ok(look.indexOf('Day / night shading') !== -1
+    && look.indexOf('Day / night shading') < look.indexOf('data-edit-sheet="graphColors"'), 'the shading over the colors');
   ['data-k="gridLines"', 'data-k="gridValues"', 'data-k="forecastAxisNumbers"', 'data-k="largeGraphFont"', 'Axis values']
     .forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
   ['data-dlg-rename', 'deleteGraphStyle', 'graphOnScreen'].forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
@@ -737,7 +746,7 @@ test('the page: Revert puts every graph back, the pick too', () => {
     'premise: Long draws as stored');
   p.clickTab('watchface:graphs');
   p.tapAction('openGraph', 2);
-  p.tapSegment('barSource', 'off', 'modal');
+  p.clickModalToggle('barSource');
   p.doneDialog();
   assert.notEqual(p.S.graphStyles, TWO.graphStyles, 'premise: Long edited');
   p.window.document.getElementById('revert').dispatch('click', { target: {} });
@@ -756,7 +765,7 @@ test('the page: New graph from a template opens the new graph\'s dialog, its nam
   p.tapAction('newGraph');
   const sheet = p.modal.innerHTML;
   assert.match(sheet, /New graph/);
-  assert.ok(sheet.indexOf('<div class="ssel-lead">Start from a template. You get your own copy, and the template stays as it is.</div>') !== -1);
+  assert.ok(sheet.indexOf('<div class="ssel-lead">Select a template to start from. You can change everything later.</div>') !== -1);
   assert.equal(sheet.indexOf('ssel-chk'), -1, 'nothing ticked');
   assert.deepEqual([...sheet.matchAll(/data-select-pick="([a-z0-9]+)"/g)].map((m) => m[1]),
     WF.LOOKS.map((look) => look.id).concat(['copy1', 'copy2']), 'the templates in their order, then a copy of each graph');

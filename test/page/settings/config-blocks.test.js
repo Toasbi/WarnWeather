@@ -330,33 +330,29 @@ test('thresholdPenState badges no B: Bold values, on the Watchface tab, says how
     'aplite (no thresholds env) badges nothing');
 });
 
-test('colorNoteHint adds the note for how the page draws to the row\'s hint', () => {
+test('colorNoteHint adds the note on the colors to the row\'s hint, on a color theme', () => {
   const hint = PConf.hintResolvers.get('colorNoteHint');
-  const args = { staticHint: 'What it does.', colorNote: 'In color.', bwNote: 'In B&W.' };
+  const args = { staticHint: 'What it does.', colorNote: 'In color.' };
   assert.equal(hint({ theme: 'dark' }, { color: true }, args), 'What it does. In color.');
-  assert.equal(hint({ theme: 'bw' }, { color: true }, args), 'What it does. In B&W.', 'a B&W theme');
-  assert.equal(hint({ theme: 'dark' }, { color: false }, args), 'What it does. In B&W.', 'a B&W watch');
-  assert.equal(hint({ theme: 'bw' }, { color: true }, { staticHint: 'What it does.', colorNote: 'In color.' }),
-    null, 'no B&W note: the row\'s own hint');
-  assert.equal(hint({ theme: 'dark' }, { color: true }, { colorNote: 'In color.' }), null, 'a value with no hint');
+  assert.equal(hint({ theme: 'bw' }, { color: true }, args), null, 'a B&W theme: the row\'s own hint');
+  assert.equal(hint({ theme: 'dark' }, { color: false }, args), null, 'a B&W watch: the same');
 });
 
-test('colorNoteHint: on a days graph a row\'s days hint stands in for its own (the Rain bars\' 3-hour sums)', () => {
-  const hint = PConf.hintResolvers.get('colorNoteHint');
-  const schema = require('../../../src/pkjs/page/settings/schema.js');
-  let bars = null;
-  require('../../../src/pkjs/config-ui/lib/schema-walk.js');
-  JSON.stringify(schema, (k, v) => { if (v && v.messageKey === 'barSource') { bars = v; } return v; });
-  const args = Object.assign({ staticHint: bars.hintByValue.rain }, bars.hintFrom.args);
-  const emery = require('../../../src/pkjs/config-ui/lib/platform.js').computeEnv({ platform: 'emery' });
-  assert.match(hint({ theme: 'dark', forecastHours: '48' }, emery, args), /^Adds bars that show how much rain falls in each hour\. /);
-  ['72', '120'].forEach((h) => assert.match(hint({ theme: 'dark', forecastHours: h }, emery, args),
-    /^Adds bars that show how much rain falls in each 3-hour period\. /, h));
-  // Off emery a stored 120 is no days graph.
-  const basalt = require('../../../src/pkjs/config-ui/lib/platform.js').computeEnv({ platform: 'basalt' });
-  assert.match(hint({ theme: 'dark', forecastHours: '120' }, basalt, args), /in each hour\. /);
-  // Bars off: no hint, days or not.
-  assert.equal(hint({ theme: 'dark', forecastHours: '120' }, emery, Object.assign({}, bars.hintFrom.args)), null);
+test('the Rain bars hint: what a bar stands for, 3 hours of rain on a days graph, and how to read it while the bars are on', () => {
+  const hint = PConf.hintResolvers.get('rainBarsHint');
+  const { graphDialog } = require('../../helpers/graph-dialog.js');
+  const { SCALE_NOTE } = require('../../../src/pkjs/page/forecast-graphs/rain-bar-hints.js');
+  const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+  const bars = graphDialog(require('../../../src/pkjs/page/settings/schema.js')).items.find((i) => i.messageKey === 'barSource');
+  assert.equal(bars.hintFrom.resolver, 'rainBarsHint');
+  const said = (hours, name, value) => hint({ forecastHours: hours }, platform.computeEnv({ platform: name }),
+    Object.assign({ value: value || 'rain', staticHint: bars.hint }, bars.hintFrom.args));
+  const HOUR = 'Adds bars that show how much rain falls in each hour.';
+  const DAYS = 'Adds bars that show how much rain falls in each 3-hour period.';
+  assert.equal(said('48', 'emery'), HOUR + ' ' + SCALE_NOTE);
+  ['72', '120'].forEach((h) => assert.equal(said(h, 'emery'), DAYS + ' ' + SCALE_NOTE, h));
+  assert.equal(said('120', 'basalt'), HOUR + ' ' + SCALE_NOTE, 'off emery a stored 120 is no days graph');
+  assert.deepEqual([said('48', 'emery', 'off'), said('120', 'emery', 'off')], [HOUR, DAYS], 'off: no height to read');
 });
 
 test('lineSummary names a line\'s metric by the one metric table, its style by its picker', () => {

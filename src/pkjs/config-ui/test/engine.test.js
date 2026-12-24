@@ -2211,6 +2211,19 @@ test('boot(): on a toggle row the switch flips in place and the Edit button open
   assert.equal(r.getValue('alertUv'), true, 'opening the sheet left the switch alone');
 });
 
+test('boot(): a switch whose setting is stored as text shows and stores its two values', () => {
+  const r = bootWithCapturedListeners({ tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
+    { type: 'toggle', messageKey: 'bars', label: 'Bars', values: ['rain', 'off'], defaultValue: 'rain' }
+  ] }] }] }, {});
+  const tap = () => clickMatching(r.listeners.click, '[data-toggle]', { 'data-k': 'bars', 'data-toggle': '1' });
+  const shown = () => /data-k="bars" data-toggle="1" role="switch" aria-checked="(true|false)"/.exec(r.scroll.innerHTML)[1];
+  assert.deepEqual([r.getValue('bars'), shown()], ['rain', 'true']);
+  tap();
+  assert.deepEqual([r.getValue('bars'), shown()], ['off', 'false'], 'its own word for off, which reads as off');
+  tap();
+  assert.deepEqual([r.getValue('bars'), shown()], ['rain', 'true']);
+});
+
 // A `select` row inside a dialog opens its options in a sheet that rises over the dialog
 // (renderPickSheet), which stays drawn behind it. The dialog reveals a row on the picked
 // value, so a test can see the pick reached the re-rendered dialog; it holds a color row

@@ -42,7 +42,7 @@ if (typeof require !== 'undefined') {
     var radarCoverage = (typeof require !== 'undefined')
         ? require('../../weather/domain/radar/radar-coverage.js') : window.RadarCoverage;
     // Whether the graph a dialog edits is a days graph (Forecast length 3 days or 5 days): the
-    // Rain bars hint names its 3-hour bars (colorNoteHint's daysHint).
+    // Rain bars hint names its 3-hour bars (rainBarsHint).
     var spanHours = (typeof require !== 'undefined')
         ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
     // The update-interval ladder under every active budget guard, shared with onbuild.js's
@@ -1325,25 +1325,34 @@ if (typeof require !== 'undefined') {
     }
 
     /**
-     * A row's static hint plus the sentence for how the page draws: colorNote on a colour
-     * theme, bwNote otherwise. A note can be left out, and a value with no static hint
-     * gets none (null). On a days graph (forecast-span-hours.js storedDays) a row's daysHint,
-     * where it has one, stands in for its static hint: the Rain bars' bars are 3-hour sums there.
+     * A row's static hint plus, on a colour theme, the note on its colours.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
-     * @param {{staticHint: string, colorNote: string, bwNote: string, daysHint: (string|undefined)}}
-     *     args The row's hint, its notes and its days graph's hint.
-     * @returns {?string} The hint, or null.
+     * @param {{staticHint: string, colorNote: string}} args The row's hint and its note.
+     * @returns {?string} The hint, or null for the row's own.
      */
     function colorNoteHint(S, env, args) {
-        var note = colorThemeOn(S, env) ? args.colorNote : args.bwNote;
-        var hint = args.staticHint && args.daysHint && spanHours.storedDays(S, env) ? args.daysHint : args.staticHint;
-        return hint && note ? hint + ' ' + note : null;
+        return colorThemeOn(S, env) ? args.staticHint + ' ' + args.colorNote : null;
     }
     PConf.hintResolvers.register('colorNoteHint', colorNoteHint);
 
     /**
-     * The Radar color row's info text: the colour's own words (args.staticHint, the row's
+     * The Rain bars switch's hint: what a bar stands for, 3 hours of rain on a days graph
+     * (forecast-span-hours.js storedDays), and while the bars are on, how their height reads.
+     * @param {Object} S Live settings state.
+     * @param {Object} env Platform env.
+     * @param {{value: string, staticHint: string, daysHint: string, scaleNote: string}} args The
+     *     stored value, the row's hint, a days graph's and the scale note.
+     * @returns {string} The hint.
+     */
+    function rainBarsHint(S, env, args) {
+        var what = spanHours.storedDays(S, env) ? args.daysHint : args.staticHint;
+        return args.value === 'rain' ? what + ' ' + args.scaleNote : what;
+    }
+    PConf.hintResolvers.register('rainBarsHint', rainBarsHint);
+
+    /**
+     * The radar's Bar color row's info text: the colour's own words (args.staticHint, the row's
      * hintByValue entry the engine hands every hint resolver), then the bar scale note.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env (unused).

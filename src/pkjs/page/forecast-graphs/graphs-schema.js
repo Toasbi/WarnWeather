@@ -16,11 +16,6 @@ var DRAW_FROM = require('../../forecast-graphs/domain/draw-from.js');
 var FORECAST_AXIS = require('../../forecast-graphs/domain/forecast-axis.js');
 var NAME_MAX = require('../../layout/domain/screens.js').NAME_MAX;
 var rainBarHints = require('./rain-bar-hints.js');
-var BARS_TOP_HINT = rainBarHints.BARS_TOP_HINT;
-var MULTICOLOR_HINT = rainBarHints.MULTICOLOR_HINT;
-var WHITE_HINT = rainBarHints.WHITE_HINT;
-var SCALE_NOTE = rainBarHints.SCALE_NOTE;
-var BW_LEGEND = rainBarHints.BW_LEGEND;
 // The gates and copy links the schema's modules share.
 var gates = require('../settings/schema-gates.js');
 var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
@@ -59,7 +54,8 @@ var FORECAST_METRICS = require('./forecast-metrics.js');
 var GRAPH_COLOR_ROWS = [{scope: 'temp', sheetId: 'gcTemp', label: 'Temperature'}]
     .concat(FORECAST_METRICS.METRICS.map(function (m) {
         return {scope: m.id, sheetId: 'gc' + lineStyle.METRIC_SLUG[m.id], label: m.label};
-    }), [{scope: 'night', sheetId: 'gcNight', label: 'Night shading'}]);
+    }), [{scope: 'night', sheetId: 'gcNight', label: 'Night shading',
+        intro: 'These show while Day / night shading is on. To hide one, select the background\'s color.'}]);
 // What each role is called and explained as inside a sheet. Keyed by line-style.js'
 // role names, so a role it stops handing out simply stops being rendered.
 var GRAPH_ROLE_LABELS = {
@@ -67,17 +63,16 @@ var GRAPH_ROLE_LABELS = {
     // One term for the Main metric's toggle and its colour (direction-neutral: with
     // Draw from on Top the fill hangs with its line).
     Fill: 'Area fill',
-    Night: 'Night fill tint',
-    Hatch: 'Night hatch',
-    Boundary: 'Day line',
+    Night: 'Area fill at night',
+    Hatch: 'Shading',
+    Boundary: 'Midnight line',
     Cold: 'Below freezing',
     Hot: 'Hot'
 };
 var GRAPH_ROLE_HINTS = {
-    Fill: 'Only drawn while this is the Main metric and “Area fill” is on.',
-    Night: 'Colors the filled area during the night hours. Until you pick a color here, it uses the fill color.',
-    Hatch: 'Only drawn while “Day / night shading” is on.',
-    Boundary: 'The line at midnight. Only drawn while “Day / night shading” is on.',
+    Fill: 'Shows while this is the Main metric and its Area fill is on.',
+    Night: 'Until you select a color, it follows Area fill.',
+    Hatch: 'The hours between sunset and sunrise.',
     // The two temperatures are line-style.js TEMP_STEPS'.
     Cold: 'Below 0\u00a0°C (32\u00a0°F).',
     Hot: '30\u00a0°C (86\u00a0°F) and above.'
@@ -174,7 +169,7 @@ function graphColorSheet(row) {
         items = items.concat(pair);
     });
     var keys = items.map(function (item) { return item.messageKey; });
-    return {
+    var sheet = {
         sheetOnly: true,
         sheetId: row.sheetId,
         title: row.label + ' colors',
@@ -185,6 +180,8 @@ function graphColorSheet(row) {
         items: [colorsHead({action: 'resetGraphColors', arg: keys.join(','), label: 'Reset to defaults'})]
             .concat(items)
     };
+    if (row.intro) { sheet.intro = row.intro; }
+    return sheet;
 }
 
 /**
@@ -206,8 +203,8 @@ function graphColorRow(row, joins) {
     if (joins) { item.joinPrevious = true; }
     return item;
 }
-var GRAPH_COLORS_INTRO = 'There is a row for the temperature, one for each metric, and one for the night '
-    + 'shading. Each row keeps separate colors for the Dark and the Light theme.';
+var GRAPH_COLORS_INTRO = 'The Dark and Light themes each keep their own colors. Here you change those of the '
+    + 'theme you use now.';
 
 // The forecast graph's four lines: each a nav row in the graph's dialog (its metric and
 // style as the summary, its line colour as the swatch) opening the line's own dialog.
@@ -296,9 +293,9 @@ function lineSheet(line, rows) {
  * graph's settings behind a tap). The Your graphs list opens it on the graph a row picks
  * (graph-styles-page.js openGraph), whose values the page holds in the flat keys while it shows
  * (THE SWAP there), so every row edits that graph; so does a screen's forecast graph sheet's Edit
- * graph, over that sheet. Its preview pinned, then its cards: Lines, Rain bars, Other (every watch
- * but the Pebble Time 2: Day / night shading), Graph colors (colour themes) and, with several
- * graphs, the screens it shows on (block 'graphShowOn') with Delete under them. What the graph
+ * graph, over that sheet. Its preview pinned, then its cards: Lines; the rain bars; its look, with
+ * Day / night shading (every watch but the Pebble Time 2) and Graph colors (colour themes); and, with
+ * several graphs, the screens it shows on (block 'graphShowOn') with Delete under them. What the graph
  * draws stays here, its lines and their styles, the rain bars and the colors; how a screen shows
  * it (High and low, Grid lines, Grid line values, Day / night shading) is each screen's on the
  * Pebble Time 2 (docs/adr/0017: custom-layout-schema.js graphSection). Its title is the graph's
@@ -308,19 +305,18 @@ function lineSheet(line, rows) {
  */
 function graphDialog() {
     var bars = [{
-        type: 'segmented',
+        type: 'toggle',
         messageKey: 'barSource',
-        label: 'Bars',
+        values: ['rain', 'off'],
+        label: 'Rain bars',
         defaultValue: 'rain',
-        hintByValue: {rain: 'Adds bars that show how much rain falls in each hour.'},
-        // With the bars on, the scale note (colour) or the B&W legend joins the
-        // hint (blocks.js colorNoteHint). A days graph's bars are 3-hour sums (ADR 0014).
-        hintFrom: {resolver: 'colorNoteHint', args: {colorNote: SCALE_NOTE, bwNote: BW_LEGEND,
+        hint: 'Adds bars that show how much rain falls in each hour.',
+        // A days graph's bars are 3-hour sums (ADR 0014); with the bars on, how to read them.
+        hintFrom: {resolver: 'rainBarsHint', args: {scaleNote: rainBarHints.SCALE_NOTE,
             daysHint: 'Adds bars that show how much rain falls in each 3-hour period.'}},
         // Open-Meteo's weather model may bring no precipitation amount: then the bars stay empty
         // until a source of it is picked (weather-sources-page.js weatherAmountBarsTail).
-        hintTailFrom: {resolver: 'weatherAmountBarsTail', args: {link: DATA_SOURCES_LINK}},
-        options: [['Rain', 'rain'], ['Off', 'off']]
+        hintTailFrom: {resolver: 'weatherAmountBarsTail', args: {link: DATA_SOURCES_LINK}}
     }, {
         type: 'segmented',
         messageKey: 'rainBarColor',
@@ -331,7 +327,7 @@ function graphDialog() {
         // polarity. This cannot become a defaultFrom — a defaults-resolver is
         // handed only `env` (platform facts), and the theme is a settings key.
         defaultValue: 'multicolor',
-        hintByValue: {multicolor: MULTICOLOR_HINT, white: WHITE_HINT},
+        hintByValue: {multicolor: rainBarHints.MULTICOLOR_HINT},
         capabilities: ['COLOR'],
         // VALUE stays 'white' for wire compatibility (the watch resolves it to the
         // right polarity color itself — see rain-tier.js); only the label changes.
@@ -345,7 +341,7 @@ function graphDialog() {
         messageKey: 'rainBarFrom',
         label: 'Bars from',
         defaultValue: DRAW_FROM.BOTTOM,
-        hintByValue: {top: BARS_TOP_HINT},
+        hintByValue: {top: rainBarHints.BARS_TOP_HINT},
         options: [['Bottom', DRAW_FROM.BOTTOM], ['Top', DRAW_FROM.TOP]],
         showWhen: {all: [{key: 'barSource', eq: 'rain'}, LINE_STYLES_WHEN]}
     }];
@@ -358,11 +354,6 @@ function graphDialog() {
         label: 'Day / night shading',
         defaultValue: true,
         hint: 'Hatches the hours between sunset and sunrise and draws a line at midnight.',
-        // On a colour theme the hint also says where the colours are set.
-        hintFrom: {resolver: 'colorNoteHint', args: {
-            colorNote: 'Set their colors under Graph colors › Night shading. '
-                + 'A color that matches the background hides it.'
-        }},
         showWhen: NO_GRAPH_STYLES_WHEN
     }];
     // One dialog holds a row for the temperature, one per graph metric and one for the night band, each
@@ -371,7 +362,7 @@ function graphDialog() {
         type: 'sheet',
         sheetId: 'graphColors',
         label: 'Graph colors',
-        hint: 'Pick the colors of the temperature, each metric, and the night shading.',
+        hint: 'For the temperature, each metric, and the night shading.',
         capabilities: ['COLOR'],
         showWhen: COLOR_THEME_WHEN
     }];
@@ -391,12 +382,11 @@ function graphDialog() {
         // buildCards), so the subheaders need none.
         block: 'graphShowOn',
         items: [{type: 'subheader', text: 'Lines', intro: 'Temperature always shows. Each metric you select adds a line.'}].concat(GRAPH_LINES.map(lineRow),
-            [{type: 'subheader', text: 'Rain bars'}], bars,
-            [{type: 'subheader', text: 'Other', showWhen: NO_GRAPH_STYLES_WHEN}], shading,
-            [{type: 'subheader', text: ''}], colors, [{
+            [{type: 'subheader', text: ''}], bars,
+            [{type: 'subheader', text: ''}], shading, colors, [{
                 type: 'staticText',
-                text: 'Each screen sets its own forecast length, grid lines, and shading. To change them, edit the screen '
-                    + 'in Watchface › Screens.',
+                text: 'Each screen has its own forecast length, grid lines, and shading. To change them, edit the screen '
+                    + 'in ' + gates.SCREENS_LINK + '.',
                 showWhen: GRAPH_STYLES_WHEN
             }],
             [{type: 'subheader', text: 'Show on'}, {
@@ -487,7 +477,7 @@ var SECTIONS = [{
         uiOnly: true,
         label: 'New graph',
         sheetTitle: 'New graph',
-        sheetLead: 'Start from a template. You get your own copy, and the template stays as it is.',
+        sheetLead: 'Select a template to start from. You can change everything later.',
         defaultValue: '',
         dormantValues: [''],
         optionsFrom: {resolver: 'graphStyleStarts'},

@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const { andList } = require('../../../src/pkjs/config-ui/lib/html.js');
 const { placeOf, renderPlace } = require('../../helpers/schema-places.js');
 const { graphDialog, dialogCards, dialogCard } = require('../../helpers/graph-dialog.js');
 // The status slots: every bar's slot keys and each slot's Phone battery dialog.
@@ -297,48 +298,33 @@ test('defaults match Clay/clay-settings (not the prototype drift)', () => {
   assert.equal(byKey('fetchIntervalMin').defaultValue, '15');
 });
 
-test('B/W bar-scale hints: the radar legend is a gated staticText, the forecast one rides the Bars hint', () => {
-  const hints = items.filter((i) => i.type === 'staticText' && i.showWhen && i.showWhen.all);
-  // Effective color: real B&W hardware OR the Black & White theme (bw/bw-light) on a color watch.
-  const isBwGated = (h, cond) =>
-    JSON.stringify(h.showWhen.all) === JSON.stringify([{ not: { all: [{ env: 'color' }, { key: 'theme', nin: ['bw', 'bw-light'] }] } }, cond]);
-  assert.ok(hints.some((h) => isBwGated(h, { key: 'radarEnabled', ne: false })), 'radar B/W hint missing');
-  // The forecast's scale note and B/W legend are in the Bars row's own info text: the
-  // resolver picks the note per effective colour.
-  assert.equal(hints.some((h) => isBwGated(h, { key: 'barSource', eq: 'rain' })), false,
-    'no standalone forecast B/W hint: it rides the Bars row\'s hint');
-  const bars = byKey('barSource');
-  assert.equal(bars.hintFrom.resolver, 'colorNoteHint');
-  assert.match(bars.hintFrom.args.colorNote, /don't scale linearly/);
-  assert.match(bars.hintFrom.args.bwNote, /don't scale linearly/);
-  assert.notEqual(bars.hintFrom.args.colorNote, bars.hintFrom.args.bwNote, 'a colour note and a B/W legend');
-  // No messageKey, so they never serialize into the settings blob.
-  hints.forEach((h) => assert.equal(h.messageKey, undefined));
+test('the bars\' scale note and swatches name the steps the bars are drawn in, the last one open', () => {
+  const { buildPalette, rainPermille } = require('../../../src/pkjs/forecast-graphs/domain/rain-tier.js');
+  const { SCALE_NOTE, MULTICOLOR_HINT } = require('../../../src/pkjs/page/forecast-graphs/rain-bar-hints.js');
+  // The least rain (in tenths of mm/h) whose bar reaches the height each color after the first starts at.
+  const steps = buildPalette('emery').from.slice(1).map((from) => {
+    let tenths = 1;
+    while (rainPermille(tenths) < from) { tenths += 1; }
+    return String(tenths / 10);
+  });
+  assert.ok(SCALE_NOTE.indexOf((steps.length + 1) + ' parts, split at ' + andList(steps) + ' mm/h') !== -1, SCALE_NOTE);
+  assert.deepEqual([...MULTICOLOR_HINT.matchAll(/<\/span>([^<]+)<\/span>/g)].map((m) => m[1]),
+    steps.concat('&gt;' + steps[steps.length - 1]));
 });
 
-test('B/W bar-scale hints actually show for bw-light (not just bw) via the show-when evaluator', () => {
-  const radarHint = pieceSheet('radarGraph').items.find((i) => i.type === 'staticText' && i.hinted);
-  assert.ok(radarHint, 'radar B/W hint item found');
-  assert.equal(showWhen.isVisible(radarHint, { env: { color: true }, theme: 'bw-light' }), true,
-    'B/W legend shows for bw-light on a color env');
-  assert.equal(showWhen.isVisible(radarHint, { env: { color: true }, theme: 'dark' }), false,
-    'B/W legend hidden for dark on a color env');
-  // The Bars row's hint answers the same split: the B/W legend for bw-light, the colour
-  // note for dark, and nothing of its own while the bars are off.
-  const bars = byKey('barSource');
-  const resolve = global.PConf.hintResolvers.get(bars.hintFrom.resolver);
-  const args = (value) => Object.assign({ value, staticHint: bars.hintByValue[value] }, bars.hintFrom.args);
-  const bwLightHint = resolve({ theme: 'bw-light' }, { color: true }, args('rain'));
-  const darkHint = resolve({ theme: 'dark' }, { color: true }, args('rain'));
-  assert.ok(bwLightHint.indexOf(bars.hintFrom.args.bwNote) >= 0,
-    'B/W legend in the Bars hint for bw-light on a color env');
-  assert.equal(bwLightHint.indexOf(bars.hintFrom.args.colorNote), -1,
-    'no colour note in the Bars hint for bw-light on a color env');
-  assert.ok(darkHint.indexOf(bars.hintFrom.args.colorNote) >= 0,
-    'colour note in the Bars hint for dark on a color env');
-  assert.equal(darkHint.indexOf(bars.hintFrom.args.bwNote), -1,
-    'B/W legend hidden from the Bars hint for dark on a color env');
-  assert.equal(resolve({ theme: 'dark' }, { color: true }, args('off')), null, 'no scale note with the bars off');
+test('the radar\'s scale note: under its Bar color, or alone where it has none (a B&W watch or theme)', () => {
+  const radarItems = pieceSheet('radarGraph').items;
+  const { SCALE_NOTE } = require('../../../src/pkjs/page/forecast-graphs/rain-bar-hints.js');
+  const color = radarItems.find((i) => i.messageKey === 'radarColor');
+  const alone = radarItems.find((i) => i.type === 'staticText' && i.hinted);
+  assert.equal(color.label, 'Bar color', 'as the forecast graph\'s');
+  assert.deepEqual(color.hintFrom, { resolver: 'radarColorHint', args: { note: SCALE_NOTE } });
+  assert.equal(alone.text, SCALE_NOTE);
+  [['emery', 'dark'], ['emery', 'light'], ['emery', 'bw'], ['emery', 'bw-light'], ['diorite', 'dark']].forEach(([name, theme]) => {
+    const ctx = { env: platform.computeEnv({ platform: name }), theme };
+    const inColor = name === 'emery' && theme.indexOf('bw') !== 0;
+    assert.deepEqual([showWhen.isVisible(color, ctx), showWhen.isVisible(alone, ctx)], [inColor, !inColor], name + ' ' + theme);
+  });
 });
 
 test('COLOR-capability + showWhen wiring', () => {
@@ -633,8 +619,8 @@ const hintOf = (key, S, env) => engineLib.resolveHint(byKey(key), S, env, S[key]
 const HEIGHT = {
   precip_prob: 'Half height is a 50% chance of rain, full height is 100%.',
   cloud: 'Half height is half the sky covered, full height is overcast.',
-  wind: 'The height follows the Wind graph scale setting.',
-  gust: 'The height follows the Wind graph scale setting.',
+  wind: 'The height follows the Wind graph scale.',
+  gust: 'The height follows the Wind graph scale.',
   uv: 'Half height is UV 5.5, full height is UV 11 (extreme).',
   pressure: 'Shows sea-level pressure. The height follows the Pressure graph scale below.',
   feels: 'Uses the same scale as the temperature curve.',
@@ -646,8 +632,8 @@ const HEIGHT = {
 const STRIPE = {
   precip_prob: 'The color gets stronger in four steps: 1–10%, 11–30%, 31–60%, and 61–100% chance of rain.',
   cloud: 'The color gets stronger in four steps: 10–29%, 30–59%, 60–89%, and 90–100% of the sky covered.',
-  wind: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
-  gust: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
+  wind: 'The color gets stronger with the wind and is full from 90% of the Wind graph scale.',
+  gust: 'The color gets stronger with the wind and is full from 90% of the Wind graph scale.',
   uv: 'The color steps up at UV 3.3 and 6.6, with full color from UV 9.9.'
 };
 
@@ -681,8 +667,8 @@ test('without style pickers (aplite) the metric picker keeps the height scale af
   const expected = {
     precip_prob: 'Half height is a 50% chance of rain, full height is 100%.',
     cloud: 'Half height is half the sky covered, full height is overcast.',
-    wind: 'The height follows the Wind graph scale setting.',
-    gust: 'Shows the hourly peak. The height follows the Wind graph scale setting.',
+    wind: 'The height follows the Wind graph scale.',
+    gust: 'Shows the hourly peak. The height follows the Wind graph scale.',
     uv: 'Half height is UV 5.5, full height is UV 11 (extreme).',
     pressure: 'Shows sea-level pressure. The height follows the Pressure graph scale below.',
     feels: 'Uses the same scale as the temperature curve.',
@@ -1002,24 +988,23 @@ test('the Graphs pane is the Your graphs card; a graph\'s cards are its dialog\'
   // The dialog: the graph's preview pinned, its cards in order.
   const dlg = graphDialog(schema);
   assert.equal(dlg.pinBlock, 'forecastPreview');
-  assert.deepEqual(dialogCards(schema).map((c) => c.head.text), ['Lines', 'Rain bars', 'Other', '', 'Show on']);
-  assert.deepEqual(dialogCard(schema, 'Rain bars').items.map((it) => it.messageKey), ['barSource', 'rainBarColor', 'rainBarFrom'],
-    'only about the bars: the shading left');
-  // Other holds Day / night shading on every watch without graphs of its own. On the Pebble Time 2
-  // the shading is each screen's (docs/adr/0017), as the Forecast length is (docs/adr/0016), so the
-  // card hides there; the card and its row fail closed (a watch the page can't name keeps them).
-  const NO_STYLES = { not: { env: 'graphStyles' } };
-  const other = dialogCard(schema, 'Other');
-  assert.deepEqual(other.head.showWhen, NO_STYLES);
-  assert.deepEqual(other.items.map((it) => it.messageKey), ['dayNightShading']);
-  assert.deepEqual(other.items[0].showWhen, NO_STYLES);
+  assert.deepEqual(dialogCards(schema).map((c) => c.head.text), ['Lines', '', '', 'Show on']);
+  const bars = dialogCard(schema, 'barSource').items;
+  assert.deepEqual(bars.map((it) => it.messageKey), ['barSource', 'rainBarColor', 'rainBarFrom'], 'only about the bars');
+  // On or off, so a switch, whose label titles its card; the setting keeps its two words.
+  assert.deepEqual([bars[0].type, bars[0].label, bars[0].values, bars[0].defaultValue], ['toggle', 'Rain bars', ['rain', 'off'], 'rain']);
+  // The last card holds Day / night shading on every watch without graphs of its own, over Graph
+  // colors, which sets its colors. On the Pebble Time 2 the shading is each screen's (docs/adr/0017),
+  // as the Forecast length is (docs/adr/0016); the row fails closed (a watch the page can't name keeps it).
+  const look = dialogCard(schema, 'graphColors');
+  assert.deepEqual(look.items.map((it) => it.messageKey || it.sheetId || it.type), ['dayNightShading', 'graphColors', 'staticText']);
   const vis = (it, p) => showWhen.isVisible(it, { env: platform.computeEnv(p ? { platform: p } : null) });
-  assert.deepEqual(['emery', 'basalt', 'diorite', 'chalk', 'aplite', null].map((p) => vis(other.head, p)),
+  assert.deepEqual(['emery', 'basalt', 'diorite', 'chalk', 'aplite', null].map((p) => vis(look.items[0], p)),
     [false, true, true, true, true, true]);
   // No Axis values and no Shading and colors: their rows are each screen's, in the screen
   // editor's forecast graph sheet. Graph colors keeps its untitled card on every watch.
   ['Axis values', 'Shading and colors'].forEach((t) => assert.equal(dialogCards(schema).some((c) => c.head.text === t), false, t));
-  assert.equal(dialogCard(schema, '').head.showWhen, undefined);
+  assert.equal(look.head.showWhen, undefined);
   const keys = [].concat(...dialogCards(schema).map((c) => c.items.map((it) => it.messageKey)));
   ['forecastAxisNumbers', 'gridLines', 'gridValues', 'forecastAxisScale', 'largeGraphFont'].forEach((key) =>
     assert.equal(keys.indexOf(key), -1, key + ': no row in the graph\'s dialog'));
@@ -1067,8 +1052,8 @@ test('forecastHours: no row of its own (docs/adr/0016); the length each graph st
   assert.equal(SP.LENGTH_DESC['120'], 'Today and the next 4 days, in 3-hour steps, each day named under it.');
   // The graph's dialog sends the reader to the screen, for its length and for its display (docs/adr/0017).
   const pointer = graphDialog(schema).items.find((i) => i.type === 'staticText');
-  assert.equal(pointer.text, 'Each screen sets its own forecast length, grid lines, and shading. To change them, '
-    + 'edit the screen in Watchface › Screens.');
+  assert.equal(pointer.text, 'Each screen has its own forecast length, grid lines, and shading. To change them, '
+    + 'edit the screen in <button type="button" class="txt-link" data-goto-section="screens">Watchface › Screens</button>.');
   assert.deepEqual(pointer.showWhen, { env: 'graphStyles' });
 });
 
@@ -1180,7 +1165,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   // The shading's colors are the graph's: its hint sends there through Edit graph.
   assert.equal(shading.hint, 'Hatches the hours between sunset and sunrise and draws a line at midnight.');
   assert.deepEqual(shading.hintFrom, { resolver: 'colorNoteHint', args: {
-    colorNote: 'Set their colors under Edit graph › Graph colors › Night shading. A color that matches the background hides it.' } });
+    colorNote: 'Set the colors in Edit graph › Graph colors › Night shading.' } });
   // The scale every graph shares (graph-styles.js SHARED) is every screen's too, and says so.
   assert.equal(scale.defaultValue, false);
   assert.deepEqual(scale.hintTailFrom, { resolver: 'screenGraphShared' });
@@ -1390,10 +1375,6 @@ test('the radar picker and its key row read ONE key table for the row, its label
     assert.deepEqual(a, { picker: 'radarProvider' }, 'the picker, whose key-sources.js table the resolvers read'));
   assert.deepEqual(keyRow.showWhen, RADAR_ON_WHEN, 'while the radar runs');
   assert.equal(section.items[at + 3].messageKey, 'aqiSource', 'Air quality follows the key row');
-  // The scale note rides the Radar color row's info text, in the radar graph's dialog.
-  const colorHint = byKey('radarColor').hintFrom;
-  assert.equal(colorHint.resolver, 'radarColorHint');
-  assert.match(colorHint.args.note, /don't scale linearly/, 'the SCALE_NOTE');
 });
 
 test('"Rainbow (own key)"\'s key sheet: the key field and the budget guard, only while it drives a running radar', () => {
@@ -2779,7 +2760,7 @@ test('the Third metric row and every line-style row hide behind the lineStyles c
   assert.equal(thirdSheet.title, 'Third metric');
   assert.ok(thirdSheet.items.indexOf(byKey('fourthLine')) !== -1, 'the picker lives in the Third metric dialog');
   assert.deepEqual(thirdSheet.showWhen, LINE_STYLES_GATE);
-  const linesCard = dialogCard(schema, 'Lines');
+  const linesCard = dialogCard(schema, 'lineMain');
   assert.deepEqual(linesCard.items.find((i) => i.sheetId === 'lineThird').showWhen, LINE_STYLES_GATE);
   assert.equal(linesCard.items.find((i) => i.sheetId === 'lineThird').label, 'Third metric');
   assert.deepEqual(byKey('secondaryLineStyle').showWhen, { all: [LINE_STYLES_GATE] });
@@ -2919,7 +2900,7 @@ test('pressureScale hint copy quotes the curve core (no drift)', () => {
 // is a CONCRETE per-polarity value defaulting to the built-in line-style.js resolves
 // today, so a picker opens with the colour the graph already draws highlighted — no Auto
 // sentinel, no curated palette.
-const graphCard = () => dialogCard(schema, '');
+const graphCard = () => dialogCard(schema, 'graphColors');
 const graphColorsDialog = () => graphsTab().sections.find((s) => s.sheetId === 'graphColors');
 const graphSheets = () => graphsTab().sections.filter((s) => s.sheetOnly && /^gc/.test(s.sheetId));
 const gcSheetById = (id) => graphSheets().find((s) => s.sheetId === id);
@@ -2941,18 +2922,18 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
   assert.equal(graphDialog(schema).collapsible, undefined);
   // One nav row, labelled for what it opens: the Graph colors dialog; it carries the theme gate, and a card with no row to show drops out (engine buildCards), so a B&W theme
   // leaves no empty card under the plain subheader.
-  assert.deepEqual(card.items.filter((it) => it.type !== 'staticText'), [{ type: 'sheet', sheetId: 'graphColors',
-    label: 'Graph colors', hint: 'Pick the colors of the temperature, each metric, and the night shading.',
-    capabilities: ['COLOR'], showWhen: { key: 'theme', nin: ['bw', 'bw-light'] } }]);
+  const row = card.items.find((it) => it.sheetId === 'graphColors');
+  assert.deepEqual(row, { type: 'sheet', sheetId: 'graphColors',
+    label: 'Graph colors', hint: 'For the temperature, each metric, and the night shading.',
+    capabilities: ['COLOR'], showWhen: { key: 'theme', nin: ['bw', 'bw-light'] } });
   const dialog = graphColorsDialog();
   assert.equal(dialog.sheetOnly, true);
   assert.equal(dialog.title, 'Graph colors');
   assert.ok(dialog.intro, 'the dialog says what its rows are');
   assert.equal(dialog.pinBlock, 'forecastPreview', 'the forecast preview pinned atop it');
   assert.deepEqual(dialog.capabilities, ['COLOR']);
-  assert.deepEqual(card.head, { type: 'subheader', text: '' },
-    'its own card on every watch, the Pebble Time 2 too since its Shading and colors card went to the screens (docs/adr/0017)');
-  [card.items[0], dialog].forEach((sec) => {
+  assert.deepEqual(card.head, { type: 'subheader', text: '' }, 'a card without a title on every watch');
+  [row, dialog].forEach((sec) => {
     assert.deepEqual(sec.capabilities, ['COLOR']);
     assert.deepEqual(sec.showWhen, { key: 'theme', nin: ['bw', 'bw-light'] });
     // Both gates, evaluated: a B&W theme or a B&W watch hides the whole card, header

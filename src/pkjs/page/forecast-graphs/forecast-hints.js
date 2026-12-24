@@ -157,8 +157,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var HEIGHT_SCALE = {
         precip_prob: 'Half height is a 50% chance of rain, full height is 100%.',
         cloud: 'Half height is half the sky covered, full height is overcast.',
-        wind: 'The height follows the Wind graph scale setting.',
-        gust: 'The height follows the Wind graph scale setting.',
+        wind: 'The height follows the Wind graph scale.',
+        gust: 'The height follows the Wind graph scale.',
         uv: 'Half height is UV 5.5, full height is UV 11 (extreme).',
         pressure: 'Shows sea-level pressure. The height follows the Pressure graph scale below.',
         feels: 'Uses the same scale as the temperature curve.',
@@ -201,8 +201,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var STRIPE_SCALE = {
         precip_prob: 'The color gets stronger in four steps: ' + stripeStepsText('rain') + ' chance of rain.',
         cloud: 'The color gets stronger in four steps: ' + stripeStepsText('cloud') + ' of the sky covered.',
-        wind: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
-        gust: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
+        wind: 'The color gets stronger with the wind and is full from 90% of the Wind graph scale.',
+        gust: 'The color gets stronger with the wind and is full from 90% of the Wind graph scale.',
         uv: 'The color steps up at ' + lineAlert.levelText({}, 'uv', stripeStepValue(2, 0, UV_TOP))
             + ' and ' + stripeStepValue(3, 0, UV_TOP) / 10 + ', with full color from '
             + lineAlert.levelText({}, 'uv', stripeStepValue(4, 0, UV_TOP)) + '.'
