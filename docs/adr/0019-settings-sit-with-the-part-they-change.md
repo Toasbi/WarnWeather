@@ -34,6 +34,8 @@ stored value. Where ADR 0015 to 0018 name a tab, the Status bars and the Graphs 
 | Under a row that opens a screen, show its status, not an explanation | Android Open Source Project, Settings guidelines |
 | Hide options behind an Advanced fold only when there are at least 3 of them | Android Open Source Project, Settings guidelines |
 | Show the few options that matter first and the rest on request, two levels at most | NN/g, "Progressive Disclosure" |
+| Text contrasts 4.5:1 or more with its ground, a target is 24 by 24 px or more, and a control's spoken name holds its visible text | WCAG 2.2, 1.4.3, 2.5.8 and 2.5.3 |
+| A row of tabs is one stop for the keyboard, and the arrow keys move in it | WAI-ARIA, Tabs pattern |
 
 ## Decision
 
@@ -58,6 +60,12 @@ stored value. Where ADR 0015 to 0018 name a tab, the Status bars and the Graphs 
   Alerts tab's first card, not in 12 dialogs. The note on an alert's default levels stands under
   its slider.
 - **A reset sits in its card's header and asks first**, naming what changes and what doesn't.
+- **A switch greys every row it turns off**, a slider too. A row that still does something without
+  it stays live: a weather alert's levels, with the slot's Alert highlighting off.
+- **Everyone can read and reach it.** A button drawn smaller than 24 px takes a tap beside it. Text
+  on a color the user picks is black or white, whichever contrasts more. The pane switcher works
+  with the arrow keys. Pinch zoom stays off: allowing it would make an iPhone zoom into each text
+  field, whose text is under 16 px.
 - **Setup's cards** are Location, Data sources, Units, Settings page and Help & support, then Privacy
   & credits and Advanced, folded. There is no Misc: how this page looks and behaves is a card of
   its own. A setting that depends on another stands under it: the Air quality scale under its

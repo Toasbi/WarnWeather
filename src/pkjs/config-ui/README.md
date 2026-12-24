@@ -573,7 +573,9 @@ A tab with `panes` shows a segmented switcher, first in the tab on every pane. A
 `pane` renders only while that pane is picked (the first shown pane by default). The switcher
 scrolls away with the page; the active pane's `pinBlock` stays as a sticky header (`.pin`) the
 cards scroll under, up to the end of its `pinThrough` section where it names one. Each pane sets
-its own; a tab without panes sets them on the tab.
+its own; a tab without panes sets them on the tab. The switcher is one stop for the keyboard (the
+WAI-ARIA tabs pattern): the arrow keys, Home and End show another pane (`paneKey`), and Tab goes on
+into the pane.
 
 ### Dialogs
 
