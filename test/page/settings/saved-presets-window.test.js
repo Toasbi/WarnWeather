@@ -615,7 +615,7 @@ test('Discover presets shows the app\'s presets under From WarnWeather, each wit
     ['Rain test', false, 'Pebble Time 2 · 2 screens', true, false], ['Calm test', false, 'Pebble Time', true, false]]);
   ['presetRename', 'presetDelete', 'presetCopy', 'presetSave', 'presetImport']
     .forEach((a) => assert.equal(html.indexOf('data-action="' + a + '"'), -1, 'no ' + a));
-  assert.match(html, /<div class="pr-acts"><div class="ui-chips"><button type="button" class="ui-chip" data-action="presetTry" data-action-arg="app\/0" aria-label="Apply Rain test">Apply<\/button><button type="button" class="ui-chip" data-action="presetAdd" data-action-arg="app\/0" aria-label="Add Rain test to My presets"><svg class="ui-ic"[^>]*><path d="M12 5v14M5 12h14"\/><\/svg>Add to My presets<\/button><\/div><\/div>/,
+  assert.match(html, /<div class="pr-acts"><div class="ui-chips"><button type="button" class="ui-chip" data-action="presetTry" data-action-arg="app\/0" aria-label="Apply Rain test">Apply<\/button><button type="button" class="ui-chip" data-action="presetAdd" data-action-arg="app\/0" aria-label="Add to My presets: Rain test"><svg class="ui-ic"[^>]*><path d="M12 5v14M5 12h14"\/><\/svg>Add to My presets<\/button><\/div><\/div>/,
     'Apply, and Add to My presets as an Add chip');
   assert.match(html, /<div class="pr-pics" data-action="presetTry" data-action-arg="app\/1" data-pr-pics="pr\d+" aria-hidden="true">/,
     'a tap on the pictures tries it too');

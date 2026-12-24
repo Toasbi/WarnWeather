@@ -3017,8 +3017,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         }
       }
       if (scoped) { body += '</div>'; }
-      h += renderPanes(t, pane, cx) + lead + (place.pinThrough ? '<div class="pin-scope">' : '')
-        + renderPin(place, cx) + body;
+      body = lead + (place.pinThrough ? '<div class="pin-scope">' : '') + renderPin(place, cx) + body;
+      var switcher = renderPanes(t, pane, cx);
+      h += switcher ? switcher + '<div role="tabpanel" id="panePanel" aria-labelledby="paneTab">' + body + '</div>' : body;
     }
     return h + '<div class="version">' + (schema.versionLabel || '') + '</div>';
   }
@@ -3055,7 +3056,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * The switcher of a tab's panes: a segment for each pane shown, '' for fewer than two.
+   * The switcher of a tab's panes: a segment for each pane shown, '' for fewer than two. The ARIA
+   * tabs pattern: Tab reaches the shown pane's segment, the arrow keys the others (paneKey).
    * @param {Object} tab Schema tab.
    * @param {?Object} pane The active pane (activePaneOf).
    * @param {Object} cx Render context.
@@ -3067,7 +3069,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return '<div class="seg pane-seg" role="tablist" aria-label="' + esc(tab.label) + '">' + shown.map(function (p) {
       var on = Boolean(pane) && pane.id === p.id;
       return '<button type="button" role="tab" class="' + (on ? 'on' : '') + '" aria-selected="' + on + '" data-pane="'
-        + esc(tab.id + ':' + p.id) + '">' + esc(p.label) + '</button>';
+        + esc(tab.id + ':' + p.id) + '"' + (on ? ' id="paneTab" aria-controls="panePanel"' : ' tabindex="-1"') + '>'
+        + esc(p.label) + '</button>';
     }).join('') + '</div>';
   }
 
@@ -4303,6 +4306,21 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       e.preventDefault();
       t.click();
     }
+    /**
+     * The keys of a tab's pane switcher (renderPanes): the arrow keys show the pane beside the focused
+     * one, round the ends, Home the first and End the last.
+     * @param {KeyboardEvent} e The keydown.
+     * @returns {void}
+     */
+    function paneKey(e) {
+      var at = e.target && e.target.closest ? e.target.closest('[data-pane]') : null;
+      if (!at) { return; }
+      var all = Array.prototype.slice.call(at.parentNode.querySelectorAll('[data-pane]')), i = all.indexOf(at);
+      var to = { ArrowLeft: i + all.length - 1, ArrowRight: i + 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to === undefined) { return; }
+      e.preventDefault();
+      all[to % all.length].click();
+    }
     // Scroll body: click (control interactions incl. opening a select/searchSelect,
     // handled by #modal once open) and input (text fields).
     function wireInputs() {
@@ -4348,6 +4366,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         controlClick(e);
       });
       scroll.addEventListener('keydown', navRowKey);
+      scroll.addEventListener('keydown', paneKey);
       scroll.addEventListener('input', liveTextInput);
       scroll.addEventListener('focusin', captureTextPreEdit);
       scroll.addEventListener('change', commitTextChange);

@@ -270,7 +270,7 @@ test('a tab with panes shows its switcher first, then the active pane\'s pinned 
   const body = E.renderBody(schema, 'g', cxFor(S, { activePane: activePane }));
   // The switcher scrolls away above the sticky header; only the preview is pinned.
   assert.ok(body.indexOf('<div class="seg pane-seg" role="tablist" aria-label="G">') === 0, body);
-  assert.ok(body.indexOf('</div><div class="pin"><div class="pin-blk"><i>preview A</i></div></div>') !== -1, body);
+  assert.ok(body.indexOf('<div role="tabpanel" id="panePanel" aria-labelledby="paneTab"><div class="pin"><div class="pin-blk"><i>preview A</i></div></div>') !== -1, body);
   assert.ok(body.indexOf('data-pane="g:a"') !== -1 && body.indexOf('data-pane="g:b"') !== -1);
   assert.equal(body.indexOf('data-pane="g:c"'), -1, 'a gated pane is not offered');
   assert.ok(body.indexOf('<div class="pin-blk"><i>preview A</i></div>') !== -1);
@@ -278,6 +278,16 @@ test('a tab with panes shows its switcher first, then the active pane\'s pinned 
   assert.equal(activePane.g, 'a', 'the first shown pane is remembered');
   const b = E.renderBody(schema, 'g', cxFor(S, { activePane: { g: 'b' } }));
   assert.ok(b.indexOf('preview B') !== -1 && b.indexOf('data-k="kb"') !== -1 && b.indexOf('data-k="ka"') === -1);
+});
+
+test('Tab reaches the shown pane\'s segment alone, which names the panel under the switcher', () => {
+  const card = (id, pane) => ({ id: id, pane: pane, items: [{ type: 'toggle', messageKey: 'k' + id, label: 'K' }] });
+  const schema = { tabs: [{ id: 'g', label: 'G', panes: [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }],
+    sections: [card('one', 'a'), card('two', 'b')] }] };
+  const segments = (body) => body.match(/<button type="button" role="tab"[^>]*>/g);
+  const [a, b] = segments(E.renderBody(schema, 'g', cxFor({}, { activePane: { g: 'b' } })));
+  assert.match(a, /aria-selected="false" data-pane="g:a" tabindex="-1">/);
+  assert.match(b, /aria-selected="true" data-pane="g:b" id="paneTab" aria-controls="panePanel">/);
 });
 
 test('each pane has a pin of its own: how it is drawn and how far it stays; its beforePin card under the switcher', () => {
@@ -337,6 +347,7 @@ test('a tab pinBlock pins without a switcher; one shown pane has none either', (
   const body = E.renderBody(schema, 't', cxFor({}));
   assert.ok(body.indexOf('<div class="pin"><div class="pin-blk"><b>tab preview</b></div></div>') === 0, body);
   assert.equal(body.indexOf('pane-seg'), -1);
+  assert.equal(body.indexOf('tabpanel'), -1, 'no switcher, no panel of one');
 });
 
 test('tab.pinThrough scopes the pinned header to the cards up to that section, then it scrolls away', () => {

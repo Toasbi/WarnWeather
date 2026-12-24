@@ -89,8 +89,8 @@ var THEME = {
         hintByValue: {
             dark: 'White on black (the default).',
             light: 'Black on white, with graph and rain colors made for it.',
-            bw: 'Looks like a black and white watch: white on black, with patterns instead of colors.',
-            'bw-light': 'Looks like a black and white watch: black on white, with patterns instead of colors.'
+            bw: 'Looks like a black-and-white watch: white on black, with patterns instead of colors.',
+            'bw-light': 'Looks like a black-and-white watch: black on white, with patterns instead of colors.'
         },
         options: [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']],
         showWhen: {env: 'color'},

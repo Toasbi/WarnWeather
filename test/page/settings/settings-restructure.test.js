@@ -29,6 +29,23 @@ test('the four tabs, in order; Watchface opens, on its first pane', () => {
   assert.equal(E.initialTab(schema, { startOnWeatherTab: true }), 'weather');
 });
 
+test('the arrow keys go from pane to pane, round the ends; Home and End to the first and the last', () => {
+  const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  /** Press a key on the shown pane's segment: the pane shown then, and whether the page took the key. */
+  const press = (key) => {
+    const ids = [...page.scroll.innerHTML.matchAll(/data-pane="([^"]+)"/g)].map((m) => m[1]);
+    const all = ids.map((id) => ({ click: () => page.clickPane(...id.split(':')) }));
+    const on = all[ids.indexOf(activePane(page))];
+    let taken = false;
+    on.parentNode = { querySelectorAll: () => all };
+    on.closest = (sel) => (sel === '[data-pane]' ? on : null);
+    page.scroll.dispatch('keydown', { key, target: on, preventDefault() { taken = true; } });
+    return [activePane(page).split(':')[1], taken];
+  };
+  assert.deepEqual(['ArrowRight', 'End', 'ArrowRight', 'ArrowLeft', 'Home', 'x'].map(press),
+    [['bars', true], ['style', true], ['screens', true], ['style', true], ['screens', true], ['screens', false]]);
+});
+
 test('page-only keys are never stored: the Night hours, Separate hours and the Rain radar picker', () => {
   const uiOnly = [];
   schema.tabs.forEach(t => t.sections.forEach(s => s.items.forEach(it => { if (it.uiOnly) { uiOnly.push(it.messageKey); } })));

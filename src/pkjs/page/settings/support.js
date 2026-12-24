@@ -93,7 +93,7 @@
                 + '.bmc-hdr-left { display: flex; align-items: center; }'
                 // 0.65 is news.js's #newsHint.muted — the mug has no unread state
                 // to announce, so it holds the bell's resting grey permanently.
-                + '#bmcHint { box-sizing: border-box; width: 23px; height: 23px; margin: 0 0 0 10px;'
+                + '#bmcHint { position: relative; box-sizing: border-box; width: 23px; height: 23px; margin: 0 0 0 10px;'
                 +   ' padding: 0; border: none; background: none; color: var(--fg);'
                 +   ' line-height: 1; cursor: pointer; opacity: 0.65; }'
                 // All three numbers follow from the 23px width (a 23/24 scale on

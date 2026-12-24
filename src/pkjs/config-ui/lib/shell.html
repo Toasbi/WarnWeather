@@ -102,6 +102,10 @@
      showing. */
   .news-hdr-left, .bmc-hdr-left { min-width: 0; }
   .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { flex: none; }
+  /* The small buttons take a tap beside them too: the header's icons as tall as the header, the
+     others as far as their neighbors leave room. 24 px is WCAG's least (2.2, 2.5.8). */
+  .hdr #newsHint::after, .hdr #bmcHint::after, .hdr #warnHint::after, .ssel-modal-close::after,
+  .rng-max-edit::after, .vchip .vx::after { content: ''; position: absolute; top: -10px; right: -5px; bottom: -10px; left: -5px; }
   /* Save is quiet (.idle) while it would send nothing new, and the accent once a setting
      has changed; Revert shows only then. An inset ring, not a border, so the two looks
      are the same size. */
@@ -469,7 +473,8 @@
   /* inline scale-max editor on unbounded kinds (steps, distance …): a tiny pencil
      beside the max bound label, swapped for a numeric field while editing */
   .rng-max { display: inline-flex; align-items: center; gap: 5px; }
-  .rng-max-edit { border: none; background: none; padding: 2px; margin: -2px 0; color: var(--link); cursor: pointer; line-height: 0; }
+  .rng-max-edit { position: relative; border: none; background: none; padding: 2px; margin: -2px 0; color: var(--link); cursor: pointer; line-height: 0; }
+  .rng-max-edit::after { top: -6px; right: -16px; bottom: -14px; left: -10px; }
   .rng-max-edit svg { width: 12px; height: 12px; }
   .rng-max-input { width: 78px; background: var(--ctl); border: 1px solid var(--ctl-line); border-radius: 7px; padding: 3px 8px; color: var(--lbl); font: 600 12px 'Inter', sans-serif; outline: none; }
   .rng-max-input:focus { border-color: #FA4A35; }
@@ -535,7 +540,8 @@
   .value-field:focus { border-color: #FA4A35; }
   .vchip { display: inline-flex; align-items: center; gap: 5px; padding: 0 2px 0 8px; border-radius: 999px; white-space: nowrap; background: rgba(250,74,53,0.14); border: 1px solid rgba(250,74,53,0.5); color: var(--lbl); font: 600 12.5px/1.7 'Inter', sans-serif; }
   .vchip .vp { color: var(--muted); font-weight: 600; }
-  .vchip .vx { border: none; background: none; color: var(--muted); font: 700 14px/1 'Inter', sans-serif; padding: 0 5px; cursor: pointer; }
+  .vchip .vx { position: relative; border: none; background: none; color: var(--muted); font: 700 14px/1 'Inter', sans-serif; padding: 0 5px; cursor: pointer; }
+  .vchip .vx::after { top: -7px; right: -5px; bottom: -7px; left: -2px; }
   /* A value's row, and its chip's name, open the value's screen: Select by, the line about the
      plugin's read with Refresh, a row for each place (its name, the entry there now, what the
      value shows of it), then Format and Decimals as chips. Refresh is a link at the line's own
@@ -699,7 +705,8 @@
   @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
   .ssel-modal-hdr { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
   .ssel-modal-ttl { font: 800 15px 'Inter', sans-serif; color: var(--fg); }
-  .ssel-modal-close { flex: none; border: none; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px 2px; }
+  .ssel-modal-close { position: relative; flex: none; border: none; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px 2px; }
+  .ssel-modal-close::after { right: -14px; left: -14px; }
   /* The spacing is the WRAPPER's padding, never a margin on the input: a child's margin
      leaves the dialog's own box showing, and a tap there hits the <dialog> itself — the
      same target a ::backdrop tap has — so it light-dismissed the sheet. */

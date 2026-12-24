@@ -252,13 +252,18 @@ if (typeof require !== 'undefined') {
     }
 
     /**
-     * Readable text color on a chip filled with the given color.
+     * The text color on a chip filled with the given color: black or white, the one with the higher
+     * contrast. That is 4.5:1 or more on every color (WCAG 2.2, 1.4.3).
      * @param {string} hex '#RRGGBB'.
-     * @returns {string} Dark ink on light fills, white on dark fills.
+     * @returns {string} '#000000' or '#FFFFFF'.
      */
     function chipTextOn(hex) {
         var c = hexRgb(hex);
-        return (c.r * 299 + c.g * 587 + c.b * 114) / 1000 > 150 ? '#20232A' : '#FFFFFF';
+        var lit = [c.r, c.g, c.b].map(function (v) {
+            return v / 255 <= 0.04045 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4);
+        });
+        var ground = 0.2126 * lit[0] + 0.7152 * lit[1] + 0.0722 * lit[2] + 0.05;
+        return ground / 0.05 > 1.05 / ground ? '#000000' : '#FFFFFF';
     }
 
     /**

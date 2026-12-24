@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const { eachItem } = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+const { contrast } = require('../../../src/pkjs/config-ui/test/contrast.js');
 // The two color defaults are owned by the contract module (status-thresholds.js),
 // which also reads these settings back at pack time — assert against the exported
 // constants rather than re-inlining the hex a third time.
@@ -328,6 +329,14 @@ test('scale max: override honored, garbage ignored, always grows to fit stored v
   assert.equal(sleep.max, 12);
 });
 
+test('the Danger chip\'s text has a contrast of 4.5:1 or more on every color the watch draws', () => {
+  const steps = ['00', '55', 'AA', 'FF'];
+  steps.forEach((r) => steps.forEach((g) => steps.forEach((b) => {
+    const cfg = B.thresholdRangeCfg({ threshWindDangerColor: '#' + r + g + b }, ENV, { keyStem: 'Wind' });
+    assert.ok(contrast(cfg.dangerText, cfg.dangerColor) >= 4.5, cfg.dangerText + ' on ' + cfg.dangerColor);
+  })));
+});
+
 test('resolver colors: auto tracks the theme fg, picks stick, garbage sanitized', () => {
   // Warn look 'none' = no box: the slider draws its warn pieces in the neutral gray
   // (the zone still shows where warn spans). An unset warn colour = auto theme fg;
@@ -337,7 +346,7 @@ test('resolver colors: auto tracks the theme fg, picks stick, garbage sanitized'
   assert.equal(dflt.dangerColor, '#FF0000', 'unset danger colour = red');
   const whiteDanger = B.thresholdRangeCfg({ threshWindDangerColor: '#FFFFFF' }, ENV, { keyStem: 'Wind' });
   assert.equal(whiteDanger.dangerColor, '#FFFFFF', 'a white danger pick = the theme fg');
-  assert.equal(whiteDanger.dangerText, '#20232A', 'white fill takes dark ink');
+  assert.equal(whiteDanger.dangerText, '#000000', 'white fill takes black ink');
   const bwDay = B.thresholdRangeCfg({ theme: 'bw', threshWindWarnColor: '#00AAFF' }, ENV,
     { keyStem: 'Wind' });
   assert.deepEqual([bwDay.warnColor, bwDay.dangerColor], ['#FFFFFF', '#FFFFFF'],
@@ -356,7 +365,7 @@ test('resolver colors: auto tracks the theme fg, picks stick, garbage sanitized'
     { threshWindWarnColor: '#00aaff', threshWindDangerColor: '#FFFF00' }, ENV, { keyStem: 'Wind' });
   assert.equal(picked.warnColor, '#00AAFF');
   assert.equal(picked.warnGlow, 'rgba(0,170,255,0.35)');
-  assert.equal(picked.dangerText, '#20232A', 'light fill takes dark ink');
+  assert.equal(picked.dangerText, '#000000', 'light fill takes black ink');
   const orange = B.thresholdRangeCfg({ threshWindWarnColor: '#FFAA00' }, ENV, { keyStem: 'Wind' });
   assert.equal(orange.warnColor, '#FFAA00', 'orange is a pick, not auto');
   // A hostile stored string must never reach the inline styles (normalizes to auto
@@ -2089,8 +2098,7 @@ test('Bold values is a row of the Theme & text card, on the page, and nowhere el
   assert.ok(at !== -1, 'the switch renders on the Style pane');
   const card = html.lastIndexOf(cardTitle('Theme &amp; text'), at);
   assert.ok(card !== -1 && html.slice(card + 1, at).indexOf('<span class="ttl">') === -1, 'in the Theme & text card');
-  assert.ok(html.indexOf('Show the values in status bars, alerts, and the forecast graph\'s high and low in bold.')
-    !== -1, 'with its hint');
+  assert.ok(html.indexOf('In status bars, alerts, and the forecast graph\'s high and low.') !== -1, 'with its hint');
   assert.strictEqual(page.S.statusBoldAll, true, 'on by default');
   page.clickToggle('statusBoldAll');
   assert.strictEqual(page.S.statusBoldAll, false, 'a tap turns it off');

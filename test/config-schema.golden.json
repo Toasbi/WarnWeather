@@ -12280,8 +12280,8 @@
                 "hintByValue": {
                   "dark": "White on black (the default).",
                   "light": "Black on white, with graph and rain colors made for it.",
-                  "bw": "Looks like a black and white watch: white on black, with patterns instead of colors.",
-                  "bw-light": "Looks like a black and white watch: black on white, with patterns instead of colors."
+                  "bw": "Looks like a black-and-white watch: white on black, with patterns instead of colors.",
+                  "bw-light": "Looks like a black-and-white watch: black on white, with patterns instead of colors."
                 },
                 "options": [
                   [
@@ -20431,7 +20431,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -20476,7 +20476,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -20521,7 +20521,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -20566,7 +20566,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -20611,7 +20611,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -20656,7 +20656,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -20701,7 +20701,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -20746,7 +20746,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -20793,7 +20793,7 @@
         "dangerColor": "#55FF00",
         "warnGlow": "rgba(85,255,0,0.35)",
         "dangerGlow": "rgba(85,255,0,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -20838,7 +20838,7 @@
         "dangerColor": "#55FF00",
         "warnGlow": "rgba(85,255,0,0.35)",
         "dangerGlow": "rgba(85,255,0,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -20883,7 +20883,7 @@
         "dangerColor": "#55FF00",
         "warnGlow": "rgba(85,255,0,0.35)",
         "dangerGlow": "rgba(85,255,0,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -20928,7 +20928,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -20973,7 +20973,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21018,7 +21018,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21063,7 +21063,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21108,7 +21108,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21155,7 +21155,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -21200,7 +21200,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -21245,7 +21245,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -21290,7 +21290,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21335,7 +21335,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21380,7 +21380,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21425,7 +21425,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21470,7 +21470,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21517,7 +21517,7 @@
         "dangerColor": "#55FF00",
         "warnGlow": "rgba(85,255,0,0.35)",
         "dangerGlow": "rgba(85,255,0,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -21562,7 +21562,7 @@
         "dangerColor": "#55FF00",
         "warnGlow": "rgba(85,255,0,0.35)",
         "dangerGlow": "rgba(85,255,0,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -21607,7 +21607,7 @@
         "dangerColor": "#55FF00",
         "warnGlow": "rgba(85,255,0,0.35)",
         "dangerGlow": "rgba(85,255,0,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -21652,7 +21652,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21697,7 +21697,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21742,7 +21742,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21787,7 +21787,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21832,7 +21832,7 @@
         "dangerColor": "#FF0000",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,0,0,0.35)",
-        "dangerText": "#FFFFFF",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -21879,7 +21879,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -21924,7 +21924,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -21969,7 +21969,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Close",
         "dangerLabel": "Goal"
       },
@@ -22014,7 +22014,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -22059,7 +22059,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -22104,7 +22104,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -22149,7 +22149,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
@@ -22194,7 +22194,7 @@
         "dangerColor": "#FFFFFF",
         "warnGlow": "rgba(255,255,255,0.35)",
         "dangerGlow": "rgba(255,255,255,0.35)",
-        "dangerText": "#20232A",
+        "dangerText": "#000000",
         "warnLabel": "Warn",
         "dangerLabel": "Danger"
       },
