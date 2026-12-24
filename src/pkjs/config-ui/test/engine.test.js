@@ -2067,8 +2067,8 @@ test('boot(): a tab switch closing an openSheet() sheet runs its onClose; no lat
 });
 
 // One `expanded` variable serves palettes on BOTH surfaces — the tab body and an edit
-// sheet — so this card deliberately mixes a color row with a select row (the shipped
-// Layout tab does exactly that) and adds a sheet holding a color row of its own.
+// sheet — so this card deliberately mixes a color row with a select row (as the shipped
+// page's cards do) and adds a sheet holding a color row of its own.
 const COLOR_SURFACE_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
   tabs: [{ id: 't', label: 'T', sections: [

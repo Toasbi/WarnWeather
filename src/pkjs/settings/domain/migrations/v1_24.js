@@ -168,7 +168,7 @@ function migrateWarnLook(blob) {
 }
 
 /**
- * Move the rain window's retired Off option. Until 132b577a the Radar tab's rain
+ * Move the rain window's retired Off option. Until 132b577a the old Radar tab's rain
  * countdown offered 'Off' (rainCountdownHorizon '0'), and a stored '0' was never moved:
  * the page's Rain row read "Within 60 min" through its fallback while the phone sent
  * horizon 0 and the watch showed no rain. A stored '0' becomes the window's default,

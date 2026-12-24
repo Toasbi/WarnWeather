@@ -76,7 +76,7 @@ test('control: a failing forecast does not forward a real radar window, only the
 });
 
 // The radar's sky rows (radar-sky.js) ride the same merged answer, so their CLEAR
-// died with a failed forecast too: turn 'Clouds, sun & lightning' off, let the
+// died with a failed forecast too: turn Clouds, sun, and lightning off, let the
 // forced fetch's forecast fail, and the watch kept drawing the rows.
 
 /**

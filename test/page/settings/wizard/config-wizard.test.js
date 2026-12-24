@@ -312,10 +312,9 @@ test('finishing setup without a Health screen leaves the slots to the screens: a
 
 // --- the tomorrow.io upsell on the "All set" step -----------------------------------------
 // It renders the settings page's own tomorrow.io key row. Both copies of that row sit in key
-// sheets titled "Tomorrow.io" (the weather provider's on the General tab, the radar-only one on
-// the Radar tab) and read just "API key"; the upsell has no sheet title above it, so it names
-// the provider itself. The field is pinned to the exact markup it had while the Radar tab's
-// copy was a page row labelled "Tomorrow.io API key".
+// sheets titled "Tomorrow.io" (the weather provider's and the radar-only one, both opened from the
+// Setup tab) and read just "API key"; the upsell has no sheet title above it, so it names the
+// provider itself. The field is pinned to its exact markup, labelled "Tomorrow.io API key".
 
 /**
  * Re-run setup for `saved` and walk to the last step ("All set").

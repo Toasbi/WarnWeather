@@ -242,7 +242,7 @@ test('aplite draws a single Default view; emery its own 200×228 screen', () => 
   assert.match(pw.watchPreview(S, plat.computeEnv({ platform: 'emery' }), {}), /viewBox="-12 -12 224 252"/);
 });
 
-test('the calendar: its week as Start week on says, today in its cell, Auto taking the weekday\'s colour', () => {
+test('the calendar: its week as Week starts on says, today in its cell, Auto taking the weekday\'s colour', () => {
   const env = plat.computeEnv({ platform: 'basalt' });
   const c = cycle(settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off' }), 'basalt');
   const friday = new Date(2026, 10, 6), sunday = new Date(2026, 10, 8);
@@ -420,7 +420,7 @@ test('the calendar marks the holidays the phone holds for the picked country, in
   assert.deepEqual(day(cal({}), 11), ['#FFFFFF', '400'], 'a regional one is not the whole country\'s');
   assert.deepEqual(day(cal({ holidayRegion: 'DE-BY' }), 11), ['#007DCE', '700'], 'but is its region\'s');
   assert.deepEqual(day(cal({ holidayCountry: 'AT' }), 3), ['#FFFFFF', '400'], 'another country: nothing held');
-  assert.deepEqual(day(cal({ holidaysEnabled: false }), 3), ['#FFFFFF', '400'], 'Holiday highlight off');
+  assert.deepEqual(day(cal({ holidaysEnabled: false }), 3), ['#FFFFFF', '400'], 'Holidays off');
   assert.deepEqual(day(cal({}, {}), 3), ['#FFFFFF', '400'], 'nothing cached');
   assert.deepEqual(day(cal({ theme: 'bw' }), 3), ['#FFFFFF', '700'], 'a B/W theme: the ink, still bold');
 });

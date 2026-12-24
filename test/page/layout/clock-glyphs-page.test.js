@@ -144,7 +144,7 @@ test('LECO everywhere, and every face on a B/W watch, is the watch\'s system fon
   uses({ timeFont: 'bitham' }, { platform: 'diorite', color: false }, 'BITHAM_42_MEDIUM_NUMBERS');
 });
 
-test('the Clock font picker draws the time in each face, as the watch would', () => {
+test('the clock\'s Font picker draws the time in each face, as the watch would', () => {
   const pic = (value, env) => global.PConf.pictureResolvers.get('timeFontPicture')(
     { timeFont: 'roboto', colorTime: '#FFAA00' }, env, { messageKey: 'timeFont', value: value }, {});
   const basalt = { platform: 'basalt', color: true };

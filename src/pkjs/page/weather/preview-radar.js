@@ -181,7 +181,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     }
 
     /**
-     * Whether the radar draws its sky rows (Radar tab -> Clouds, sun & lightning): on, as a
+     * Whether the radar draws its sky rows (its dialog's Clouds, sun, and lightning): on, as a
      * graph, and never on aplite.
      * @param {Object} state Settings.
      * @param {?Object} env Platform env.
@@ -243,7 +243,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var local = [0, 0, 0, 0.2, 0.6, 1.5, 3, 7, 14, 10, 5, 2, 0.8, 0.3, 0.1, 0, 0.3, 1, 3, 8, 12, 6, 2, 0.5];
         var add = [0.4, 0.5, 0.7, 1, 1.5, 2, 3, 4, 3, 2, 1.5, 1, 0.8, 0.5, 0.4, 0.3, 0.5, 1.5, 3, 4, 3, 2, 1, 0.5];
         var isAplite = Boolean(env && env.platform === 'aplite');
-        // The sky rows (Radar tab -> Clouds, sun & lightning) take a band under the
+        // The sky rows (the dialog's Clouds, sun, and lightning) take a band under the
         // axis ticks, and the bars keep the rest — rain_radar_layer.c's sky band. The
         // sample is a received radar window with a received sky over it, so the
         // watch's gates (a sky blob, a radar start, the two overlapping —

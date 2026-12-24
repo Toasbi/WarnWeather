@@ -195,7 +195,7 @@
     }
 
     /**
-     * A time of day in the user's clock format (the Axis time format: 12h or 24h).
+     * A time of day in the user's clock format (the clock's Time format: 12h or 24h).
      * @param {number} h 0..23. @param {number} m 0..59. @param {?Object} S Settings.
      * @returns {string} '08:10', or '8:10 AM'.
      */

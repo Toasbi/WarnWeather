@@ -4,7 +4,7 @@
 // the popup it opens. Same shape as news.js: pure render helpers exported for
 // unit tests, webview wiring at the bottom guarded on PConf + document.
 //
-// The More → Links tab keeps the official BMC button badge; this file does NOT
+// Setup › Help & support keeps the official BMC button badge; this file does NOT
 // reuse bmc-badge.js, which setup-schema.js bakes into the injected schema JSON and
 // which is absent from the flat concatenated page.
 (function () {

@@ -786,10 +786,10 @@ WeatherProvider.prototype.adoptMapped = function(mapped) {
 };
 
 /**
- * Compute the geolocation maximumAge (ms) from the GPS-cache and update-interval settings.
+ * Compute the geolocation maximumAge (ms) from the GPS interval and Update interval settings.
  * The reuse window never drops below the interval — re-acquiring GPS more often than we fetch
  * wastes battery. Missing/garbage values parse to 0 so the caller's `|| 10000` floor applies.
- * @param {string|number} gpsCacheMin GPS cache, minutes.
+ * @param {string|number} gpsCacheMin GPS interval, minutes.
  * @param {string|number} fetchIntervalMin Update interval, minutes.
  * @returns {number} maximumAge in milliseconds.
  */

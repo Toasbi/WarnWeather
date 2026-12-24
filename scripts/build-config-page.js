@@ -321,7 +321,7 @@ var APP_FILES = [
   // Node test passed through blocks.js' require() — test/page/settings/config-page-bundle.test.js pins
   // its register() calls into the page.
   path.join(ROOT, 'src/pkjs/page/settings/when-resolvers.js'),
-  // The Forecast tab's line resolvers (the metric and style pickers' options, and the
+  // The graphs' line resolvers (the metric and style pickers' options, and the
   // hints of the scale, Visible values, Wind graph scale and Draw from rows). They bind
   // window.LineStyle, window.LineAlert, window.DrawFrom and window.StripeLevels while
   // their own body runs (the stripe hints are written at load), so they follow all four;

@@ -1262,11 +1262,11 @@ test('async completions repaint only while the Weather tab is showing', () => {
     let rendered = 0;
     tab._setCtx({ S: state, USERDATA: SEED, activeTab: () => shown, render: () => { rendered += 1; } });
 
-    // The fetch starts on the Weather tab; the user moves to General before it lands.
+    // The fetch starts on the Weather tab; the user moves to another tab before it lands.
     assert.match(tab.weatherGraphsBlock(state, {}, SEED), /Loading Berlin/);
     shown = 'general';
     respond(fixture(), null);
-    assert.equal(rendered, 0, 'the fetch completion does not rebuild the General tab');
+    assert.equal(rendered, 0, 'the fetch completion does not rebuild the other tab');
     // Back on Weather, the tab-switch render shows what landed — without a second fetch.
     shown = 'weather';
     const html = tab.weatherGraphsBlock(state, {}, SEED);

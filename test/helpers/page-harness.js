@@ -13,7 +13,7 @@
 // field, its Test button and a hint's copy button inside the dialog), by
 // test/page/weather/config-key-status.test.js and test/page/weather/config-radar-key-status.test.js (the key's
 // status: the tab bar's dot and the Save button's confirm dialog, which needs `dialog`
-// below), and by test/page/weather/config-radar-rainbow-options.test.js (the Radar tab's two Rainbow
+// below), and by test/page/weather/config-radar-rainbow-options.test.js (the Rain radar's two Rainbow
 // options, opened on and saved as radarProvider). The trigger stubs
 // below also report the engine's in-place relabel after a text commit (`relabels`).
 'use strict';

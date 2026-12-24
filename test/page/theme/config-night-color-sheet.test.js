@@ -1,5 +1,5 @@
 // test/page/theme/config-night-color-sheet.test.js — the dim-backlight COLOUR surface: one
-// compact nav row in the Style pane's Night card ('Dim backlight color') showing the colour
+// compact nav row in the Style pane's Night card ('Backlight color') showing the colour
 // that is set, and the three channel sliders behind it in a full-screen dialog.
 //
 // The row shows the SHEET's own preview — the 24px chip plus the hex, not a 9px pip —
@@ -133,7 +133,7 @@ test('the Night card shows one Backlight color row — the readout and a chevron
   const body = stylePane();
   assert.equal(body.indexOf('data-range="' + KEY + '"'), -1,
     'the rgb control renders nowhere in the tab body');
-  // 'Dim backlight color' is the row's label now, so look for the dialog's own pieces.
+  // 'Backlight color' is the row's label too, so look for the dialog's own pieces.
   assert.equal(body.indexOf('esheet-ttl-' + SHEET_ID), -1, 'nor does the sheet title');
   assert.equal(body.indexOf('Lower values dim it further.'), -1, 'nor its intro');
 });

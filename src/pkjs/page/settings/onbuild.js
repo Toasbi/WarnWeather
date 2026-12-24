@@ -150,10 +150,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * interval to rate limit" guard is on — tomorrow.io's (500 calls/day, 25/hour) and
      * own-key Rainbow's (10,000 calls/month). The page enforces it by snapping
      * fetchIntervalMin into its fetchIntervalBudget option list (blocks.js), but only when
-     * that row RENDERS — and the row lives on the General tab while what it depends on
-     * (the radar provider and the mode) is edited on the Radar tab. Picking a keyed radar
-     * (Tomorrow.io, "Rainbow (own key)") and saving without revisiting General used to
-     * store an interval the added calls no longer afford, and the free tier ran out
+     * that row RENDERS — and the row lives on the Setup tab while the screens, which decide
+     * whether the radar is fetched, are edited on the Watchface tab. Adding a radar screen with
+     * a keyed radar (Tomorrow.io, "Rainbow (own key)") and saving without a look at Setup would
+     * store an interval the added calls no longer afford, and the free plan would run out
      * every evening.
      * Same list as that snap and the same rule (interval-budget.js fitInterval, shared
      * with the resolver and the budget read-outs): keep a value the list still offers,
@@ -209,7 +209,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         ) {
             ctx.set('fetch', true);
         }
-        // GPS cache must never be shorter than the update interval: re-acquiring GPS more often
+        // The GPS interval must never be shorter than the update interval: re-acquiring GPS more often
         // than we fetch wastes battery for no benefit. Raise a stale-low (or missing) value up.
         var cacheMin = parseInt(ctx.get('gpsCacheMin'), 10);
         var intervalMin = parseInt(ctx.get('fetchIntervalMin'), 10);

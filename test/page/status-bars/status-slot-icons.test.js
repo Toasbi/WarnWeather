@@ -11,7 +11,7 @@ const E = require('../../../src/pkjs/config-ui/lib/engine.js');
 const ICONS = require('../../../src/pkjs/page/status-bars/status-slot-icons.js').ICONS;
 
 // The six weather glyphs, the Alert settings card's four System info glyphs and the Sky
-// card's moon (also the Status slots tab's read-only Alerts rows, by on-demand.js ITEMS
+// card's moon (also a bar's Alerts row, by on-demand.js ITEMS
 // icon), and the rest of the slot items the watch draws a glyph for.
 const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetooth', 'quiet', 'snooze', 'moon',
   'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'dusk', 'dayLength'];

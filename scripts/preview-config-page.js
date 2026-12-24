@@ -110,7 +110,7 @@ function previewTips(env) {
 }
 
 // PREVIEW_NOTICES=1: the fetch-error notices as the header's warnings (warnings-panel.js) and
-// the Advanced tab's last-attempt line as a failing install sees them. The notices come from
+// Setup › Advanced's last-attempt line as a failing install sees them. The notices come from
 // notices.js's own noticeForFailure and become warnings through warnings.js, so the copy is
 // the phone's and the page's, not a mock-up. The three location readings share one key, as on a
 // phone: the list shows the first.

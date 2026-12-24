@@ -545,7 +545,7 @@ test('Off: no numbers and no left axis, the graph from the left edge', () => {
   assert.equal(tempVertices(svg)[0][0], FC.PX0_NO_AXIS);
 });
 
-test('High/low includes feels-like & dew point: the numbers name the scale\'s ends, beside or on the graph', () => {
+test('High and low from all lines: the numbers name the scale\'s ends, beside or on the graph', () => {
   const dew = [13, 14, 17, 18, 16, 14, 13, 12, 12, 12, 13, 13];   // preview-forecast.js' sample
   const beside = preview({ secondaryLine: 'dew', forecastAxisScale: true }, EMERY);
   const strip = [...beside.matchAll(/<text x="3" y="([\d.]+)"[^>]*>(-?\d+)°<\/text>/g)].map((m) => m[2]);

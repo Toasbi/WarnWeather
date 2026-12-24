@@ -251,7 +251,7 @@ function getDefaults(colors) {
     d.colorTime = colors.white;
     d.colorSunday = colors.folly;
     d.colorSaturday = colors.folly;
-    // Holiday highlight is intentionally decoupled from the weekend accent:
+    // The holidays' color is intentionally decoupled from the weekend accent:
     // weekends stay Folly (red), holidays default to Blue Moon.
     d.colorUSFederal = colors.holiday;
     return d;

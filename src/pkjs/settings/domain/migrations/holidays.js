@@ -39,7 +39,7 @@ function migrateWeekendHolidayColors(blob, ctx) {
 
 /**
  * Migrate installs that used white as the holiday "off" flag onto the
- * Holiday highlight toggle. White was the old way to disable holiday
+ * Holidays switch. White was the old way to disable holiday
  * highlighting; the toggle now owns on/off and white is no longer a
  * selectable holiday color, so a stored white means "user wanted off".
  * Preserve that intent (holidaysEnabled = false) and reset the color to a
@@ -55,7 +55,7 @@ function migrateHolidayWhiteToToggle(blob, ctx) {
     }
     blob.holidaysEnabled = false;
     blob.colorUSFederal = ctx.colors.holiday;
-    console.log('Migrated white holiday color to Holiday highlight toggle off');
+    console.log('Migrated white holiday color to the Holidays switch off');
     return { changed: true, send: true };
 }
 

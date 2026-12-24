@@ -3,7 +3,7 @@
 // The update-interval ladder under EVERY active free-tier budget guard (tomorrow.io,
 // Rainbow own key): the intersection of what each one affords, and the interval Save
 // stores from it (fitInterval). Every consumer reads them from here — the
-// fetchIntervalBudget options resolver in blocks.js (what the General tab's Update
+// fetchIntervalBudget options resolver in blocks.js (what the Setup tab's Update
 // interval row offers), onbuild.js's save-time fit (fitIntervalToBudget) and the budget
 // read-outs in blocks.js (the interval they compute with) — so the page, the save clamp
 // and the read-outs can't drift apart. No DOM, no watch-runtime use.

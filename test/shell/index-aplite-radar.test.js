@@ -1,7 +1,7 @@
 // test/shell/index-aplite-radar.test.js
 //
 // aplite (Pebble Classic/Steel) compiles the rain radar out (no WW_RAIN_RADAR)
-// and drops every RAIN_RADAR_* tuple, and its settings page hides the Radar tab.
+// and drops every RAIN_RADAR_* tuple, and its settings page hides the radar.
 // An install whose settings were never saved still holds the seeded defaults
 // (radarMode 'graph', radarProvider 'rainbow'), so the phone used to spend a
 // Rainbow proxy request — and the shared monthly budget — on every fetch cycle

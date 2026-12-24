@@ -491,7 +491,7 @@ test('the when resolvers are bundled after the modules they ask', () => {
       'nothing registers the ' + id + ' when resolver in the generated page'));
 });
 
-// forecast-hints.js holds the Forecast tab's line resolvers: the metric and style pickers'
+// forecast-hints.js holds the graphs' line resolvers: the metric and style pickers'
 // options and the hints of the rows under them. It binds window.LineStyle, window.LineAlert,
 // window.DrawFrom and window.StripeLevels while its own body runs (the stripe hints are
 // written at load), so it follows all four. Out of the page, nothing throws: the pickers

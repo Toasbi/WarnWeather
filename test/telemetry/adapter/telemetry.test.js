@@ -1192,7 +1192,7 @@ test('snapshot reports each screen\'s length option on emery only, as an int: 12
   });
 });
 
-// High/low includes feels-like & dew point: emery only, as chosen (forecast-axis.js scale: absent or
+// High and low from all lines: emery only, as chosen (forecast-axis.js scale: absent or
 // junk reads the default), the Draw from precedent; every other watch, and an unknown one, reports
 // nothing. The High and low it qualifies is each screen's (graphDisplay0..2, below).
 test('snapshot reports the high and low\'s scale on emery only, as chosen, and the first graph\'s High and low no more', () => {

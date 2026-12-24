@@ -24,7 +24,7 @@ function allItems(s) { const out = []; require('../../../src/pkjs/config-ui/lib/
 const items = allItems(schema);
 const byKey = (k) => items.filter((i) => i.messageKey === k)[0];
 // The forecast lines' rows: each line's own dialog (a graph's dialog opens them),
-// in line order — the rows the old Forecast tab stacked under each metric picker.
+// in line order.
 const LINE_SHEETS = ['lineMain', 'lineSecond', 'lineThird', 'lineFourth'];
 const graphsTab = (s) => placeOf(s || schema, 'watchface:graphs');
 const lineSheetById = (id, s) => graphsTab(s).sections.find((sec) => sec.sheetId === id);
@@ -213,7 +213,7 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   // Bar rows, gated apart. themeAutoMode: the Night theme's Hours row in the shared Night
   // hours mode vs. with Separate hours (same stored values, relabelled options), gated
   // apart. rainCountdownHorizon is NOT here: the Rain sheet's Time window is its one row
-  // (the Radar tab's copy went, the owner's of 2026-10-02).
+  // (the owner's, 2026-10-02).
   // windLineShow/gustLineShow/uvLineShow: one per metric picker, like
   // pressureScale — the row follows its metric to whichever picker shows it. The four
   // Draw from keys the same way (rainBarFrom/radarBarFrom are one row each).

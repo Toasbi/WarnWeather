@@ -29,7 +29,7 @@ var DEFAULT_NORAIN_TEXT = "You're good :)";
 
 var DEFAULT_COLOR_WHITE = pebbleColors.GColorWhite;
 var DEFAULT_COLOR_FOLLY = pebbleColors.GColorFolly;
-// Holiday highlight defaults to Blue Moon (weekends stay Folly/red).
+// Holidays default to Blue Moon (weekends stay Folly/red).
 var DEFAULT_COLOR_BLUE_MOON = pebbleColors.GColorBlueMoon;
 
 /**
@@ -326,7 +326,7 @@ function buildClayPayload(settings, watchInfo, now, isHoliday) {
     payload.CLAY_VIEW_2 = viewCycle.packWire(cycle[2] || null);
     payload.CLAY_VIEW_RESET_MIN = packViewReset(settings, env);
 
-    // emery's graph-options word (graphOptionsWord): the axis-font step-up (Layout tab) in
+    // emery's graph-options word (graphOptionsWord): the axis-font step-up (Larger graph fonts) in
     // bit 0, the forecast's left axis options above it. The simple Boolean() on
     // largeGraphFont is provably safe: engine.js seeds toggles from defaultValue and flips
     // them with !S[key], so a stored value is a strict boolean or absent -- and absent
