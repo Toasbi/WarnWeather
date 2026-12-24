@@ -1420,10 +1420,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             graphsProviderOptions: graphsProviderOptions,
             graphsProviderHeader: graphsProviderHeader,
             firstFreeSlot: firstFreeSlot,
-            // The pan mechanics live in weather-tab-interact.js; re-exported
-            // for the existing tests.
-            snapTargetDay: interact.snapTargetDay,
-            panPct: interact.panPct,
             refreshWeather: refreshWeather,
             // Test seams.
             _scrubTo: scrubTo,

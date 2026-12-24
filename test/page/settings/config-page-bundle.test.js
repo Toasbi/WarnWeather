@@ -466,11 +466,11 @@ test('the when resolvers are bundled after the modules they ask', () => {
     assert.notEqual(at, -1, suffix + ' is not in APP_FILES at all');
     return at;
   };
-  ['forecast-graphs/domain/line-style.js', 'forecast-graphs/domain/draw-from.js', 'status-bars/domain/on-demand.js', 'layout/domain/view-cycle.js',
-    'forecast-graphs/domain/forecast-axis.js', 'weather/domain/pollen-days.js'].forEach((dep) =>
+  ['forecast-graphs/domain/line-style.js', 'forecast-graphs/domain/draw-from.js', 'status-bars/domain/on-demand.js',
+    'layout/domain/view-cycle.js', 'weather/domain/pollen-days.js'].forEach((dep) =>
     assert.ok(idx(dep) < idx('page/settings/when-resolvers.js'), dep + ' must precede when-resolvers.js'));
   const src = page();
-  ['lineRow', 'onDemandPlaced', 'defaultViewLacksOnDemand', 'tempAxisLineDrawn', 'pollenSource'].forEach((id) =>
+  ['lineRow', 'onDemandPlaced', 'defaultViewLacksOnDemand', 'pollenSource'].forEach((id) =>
     assert.ok(src.indexOf(".whenResolvers.register('" + id + "'") !== -1,
       'nothing registers the ' + id + ' when resolver in the generated page'));
 });

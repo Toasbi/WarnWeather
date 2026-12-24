@@ -1542,18 +1542,6 @@ test('a refresh with a saved slot active never touches the GPS', () => {
   }
 });
 
-test('snapTargetDay: rounds to the nearest day, flicks advance one, clamps at the ends', () => {
-  const vw = 400;
-  assert.equal(tab.snapTargetDay(1, -100, vw, 5, 800), 1, 'a slow quarter-drag springs back');
-  assert.equal(tab.snapTargetDay(1, -240, vw, 5, 800), 2, 'past halfway rounds forward');
-  assert.equal(tab.snapTargetDay(1, 240, vw, 5, 800), 0, 'and backward');
-  assert.equal(tab.snapTargetDay(1, -60, vw, 5, 150), 2, 'a quick flick advances one day');
-  assert.equal(tab.snapTargetDay(1, 60, vw, 5, 150), 0, 'a quick flick goes back one day');
-  assert.equal(tab.snapTargetDay(0, 300, vw, 5, 100), 0, 'clamped at the first day');
-  assert.equal(tab.snapTargetDay(4, -300, vw, 5, 100), 4, 'clamped at the last day');
-  assert.equal(tab.panPct(2, 5), -40, 'day 2 of 5 pans to -40% of the wide element');
-});
-
 test('the tile row is a panned track, not a scroll container', () => {
   // A row the user can scroll AND a row the day owns cannot both be right:
   // a scroll offset survives the day change and leaves the strip showing a

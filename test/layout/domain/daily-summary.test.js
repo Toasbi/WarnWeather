@@ -5,6 +5,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const dailySummary = require('../../../src/pkjs/layout/domain/daily-summary.js');
+const VC = require('../../../src/pkjs/layout/domain/view-cycle.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 
 const EMERY = platform.computeEnv({ platform: 'emery' });
@@ -28,37 +29,37 @@ test('the days baked: the most a screen that shows it draws, 0 while none does',
 });
 
 test('a screen\'s Weather icons: on unless stored false, the first builds\' setting for every screen while it has none', () => {
-  assert.equal(dailySummary.icons({}, 0), true);
-  assert.equal(dailySummary.icons({ viewDailyIcons0: false }, 0), false);
-  assert.equal(dailySummary.icons({ viewDailyIcons0: false }, 1), true, 'each screen its own');
+  assert.equal(VC.dailyIconsOf({}, 0), true);
+  assert.equal(VC.dailyIconsOf({ viewDailyIcons0: false }, 0), false);
+  assert.equal(VC.dailyIconsOf({ viewDailyIcons0: false }, 1), true, 'each screen its own');
   // The old Weather icons, one for every screen, is each screen's until the screen stores its own.
-  assert.equal(dailySummary.icons({ dailySummaryIcons: false }, 2), false);
-  assert.equal(dailySummary.icons({ dailySummaryIcons: false, viewDailyIcons2: true }, 2), true);
-  assert.equal(dailySummary.icons({ dailySummaryIcons: true, viewDailyIcons2: false }, 2), false);
+  assert.equal(VC.dailyIconsOf({ dailySummaryIcons: false }, 2), false);
+  assert.equal(VC.dailyIconsOf({ dailySummaryIcons: false, viewDailyIcons2: true }, 2), true);
+  assert.equal(VC.dailyIconsOf({ dailySummaryIcons: true, viewDailyIcons2: false }, 2), false);
 });
 
 test('a screen\'s Weekdays: on unless stored false', () => {
-  assert.equal(dailySummary.weekdays({}, 0), true);
-  assert.equal(dailySummary.weekdays({ viewDailyWeekdays1: false }, 1), false);
-  assert.equal(dailySummary.weekdays({ viewDailyWeekdays1: false }, 0), true);
+  assert.equal(VC.dailyLookOf({}, 0) & VC.DAILY_LOOK_NO_WD, 0);
+  assert.equal(VC.dailyLookOf({ viewDailyWeekdays1: false }, 1) & VC.DAILY_LOOK_NO_WD, VC.DAILY_LOOK_NO_WD);
+  assert.equal(VC.dailyLookOf({ viewDailyWeekdays1: false }, 0) & VC.DAILY_LOOK_NO_WD, 0);
 });
 
 test('a screen\'s Bold values: its own where stored, else at first read the Bold values switch', () => {
-  assert.equal(dailySummary.bold({}, 0), false);
-  assert.equal(dailySummary.bold({ statusBoldAll: true }, 0), true, 'a summary bold before it had a switch stays bold');
-  assert.equal(dailySummary.bold({ statusBoldAll: 'all' }, 0), false, 'the switch is on only when stored true');
-  assert.equal(dailySummary.bold({ statusBoldAll: true, viewDailyBold0: false }, 0), false, 'its own wins');
-  assert.equal(dailySummary.bold({ statusBoldAll: false, viewDailyBold1: true }, 1), true);
-  assert.equal(dailySummary.bold({ viewDailyBold1: true }, 0), false, 'each screen its own');
+  assert.equal(VC.dailyBoldOf({}, 0), false);
+  assert.equal(VC.dailyBoldOf({ statusBoldAll: true }, 0), true, 'a summary bold before it had a switch stays bold');
+  assert.equal(VC.dailyBoldOf({ statusBoldAll: 'all' }, 0), false, 'the switch is on only when stored true');
+  assert.equal(VC.dailyBoldOf({ statusBoldAll: true, viewDailyBold0: false }, 0), false, 'its own wins');
+  assert.equal(VC.dailyBoldOf({ statusBoldAll: false, viewDailyBold1: true }, 1), true);
+  assert.equal(VC.dailyBoldOf({ viewDailyBold1: true }, 0), false, 'each screen its own');
 });
 
 test('a screen\'s Stack high and low: off unless stored true, each screen its own', () => {
-  assert.equal(dailySummary.stack({}, 0), false, 'off on a new install and for every summary stored before it');
-  assert.equal(dailySummary.stack(null, 0), false);
-  assert.equal(dailySummary.stack({ viewDailyStack1: true }, 1), true);
-  assert.equal(dailySummary.stack({ viewDailyStack1: true }, 0), false, 'each screen its own');
-  assert.equal(dailySummary.stack({ viewDailyStack0: 'true' }, 0), false, 'on only when stored true');
-  assert.equal(dailySummary.stack({ statusBoldAll: true }, 0), false, 'no switch turns it on');
+  assert.equal(VC.dailyStackOf({}, 0), false, 'off on a new install and for every summary stored before it');
+  assert.equal(VC.dailyStackOf(null, 0), false);
+  assert.equal(VC.dailyStackOf({ viewDailyStack1: true }, 1), true);
+  assert.equal(VC.dailyStackOf({ viewDailyStack1: true }, 0), false, 'each screen its own');
+  assert.equal(VC.dailyStackOf({ viewDailyStack0: 'true' }, 0), false, 'on only when stored true');
+  assert.equal(VC.dailyStackOf({ statusBoldAll: true }, 0), false, 'no switch turns it on');
 });
 
 test('a screen\'s place: 1 + the rows above it, anywhere among them, none by default', () => {

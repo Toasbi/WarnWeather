@@ -369,8 +369,6 @@ function applyDevConfig(devConfig) {
         clearPkjsStorageOnBoot: true,
         forceShowReleaseNotificationOnBoot: true,
         maxNotifiedVersion: true,
-        resetV134WeekendHolidayColorMigration: true,
-        resetV140HolidayRegionKeyMigration: true,
         // index.js's update-check runner (boot/tick only):
         resetUpdateNotifiedVersion: true,
         forceUpdateCheckOnBoot: true,

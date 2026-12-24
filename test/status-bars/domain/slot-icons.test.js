@@ -45,13 +45,16 @@ test('env.slotIcons holds exactly where wscript defines WW_SLOT_ICONS', () => {
   assert.equal(platform.computeEnv(null).slotIcons, false, 'an unknown watch is sent none');
 });
 
+/** @returns {boolean} Whether an item's dialog has an Icon row. */
+const takesPick = (code) => Boolean((catalog.byCode(code) || {}).iconPick);
+
 test('the items with one fixed drawing take a pick, each under its own key; no other does', () => {
   // Every item the Pebble Time 2's slot lists offer (it has every one but aplite's own).
   const S = { healthMode: 'slot', radarProvider: 'rainbow', radarMode: 'graph' };
   const offered = catalog.slotOptions(S, Object.assign(env('emery'), { plugins: true, phoneBattery: true }),
     { slotKey: 'statusTopMid', position: 'mid' }).filter((o) => o[2] === undefined || !o[2].groupHeader)
     .map((o) => o[1]);
-  const takes = offered.filter((code) => slotIcons.takesPick(code));
+  const takes = offered.filter((code) => takesPick(code));
   assert.deepEqual(takes.slice().sort(), PICKABLE.slice().sort());
   assert.deepEqual(catalog.slotIconKeys().slice().sort(), takes.map((code) => code + 'SlotIcon').sort(),
     'one key per item');
@@ -59,7 +62,7 @@ test('the items with one fixed drawing take a pick, each under its own key; no o
   // Not the items whose drawing shows the reading, those without an icon, the batteries, the
   // countdown, and the slots that hold values, which have an Icon row of their own.
   ['condition', 'moon', 'sun', 'city', 'date', 'week', 'battery', 'phoneBattery', 'countdown', 'pluginValue',
-    'empty', 'nope'].forEach((code) => assert.equal(slotIcons.takesPick(code), false, code));
+    'empty', 'nope'].forEach((code) => assert.equal(takesPick(code), false, code));
   PICKABLE.forEach((code) => assert.notEqual(catalog.byCode(code).kind, K.EMPTY, code));
 });
 

@@ -42,16 +42,6 @@
     }
 
     /**
-     * Whether an item's dialog has an Icon row (status-line-catalog.js iconPick).
-     * @param {*} code An item's code.
-     * @returns {boolean}
-     */
-    function takesPick(code) {
-        var item = catalog.byCode(code);
-        return Boolean(item && item.iconPick === true);
-    }
-
-    /**
      * The drawing every slot of an item draws in place of the item's own on this watch: its Icon
      * pick. The one rule of what Default draws too, which the Icon row's pictures ask with no pick
      * (slot-icon-page.js pickPicture).
@@ -89,7 +79,7 @@
             : {kind: kind, icon: pick};
     }
 
-    var api = {DEFAULT: DEFAULT, NONE: NONE, names: names, takesPick: takesPick, pickOf: pickOf, packed: packed};
+    var api = {DEFAULT: DEFAULT, NONE: NONE, names: names, pickOf: pickOf, packed: packed};
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.SlotIcons = api; }
 })();

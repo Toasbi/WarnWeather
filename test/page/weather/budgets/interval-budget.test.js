@@ -30,9 +30,8 @@ test('no guard active: the full ladder', () => {
   assert.deepEqual(values(ib.fittingOptions(null)), FULL);
 });
 
-test('tomorrow.io only: exactly tomorrow.io\'s own list', () => {
+test('tomorrow.io only: the intervals its limits fit', () => {
   const s = S({ provider: 'tomorrowio', radarProvider: 'tomorrowio' });
-  assert.deepEqual(ib.fittingOptions(s), tio.fittingOptions(s));
   assert.deepEqual(values(ib.fittingOptions(s)), ['10', '15', '30', '60']);
   assert.deepEqual(ib.activeGuards(s).map((g) => g.toggleKey), ['tomorrowioFitBudget']);
 });
@@ -40,7 +39,6 @@ test('tomorrow.io only: exactly tomorrow.io\'s own list', () => {
 test('Rainbow on the user\'s own key only, no pause: 10,000 calls a month fit every step', () => {
   const s = S(OWN_KEY);
   assert.deepEqual(values(ib.fittingOptions(s)), FULL);
-  assert.deepEqual(ib.fittingOptions(s), rb.fittingOptions(s));
   assert.deepEqual(ib.activeGuards(s).map((g) => g.toggleKey), ['rainbowFitBudget']);
 });
 
@@ -56,11 +54,9 @@ test('the two toggles are independent', () => {
   const both = { provider: 'tomorrowio', radarProvider: 'rainbowkey' };
   // tomorrow.io's guard off: Rainbow's list alone.
   const tioOff = S(Object.assign({ tomorrowioFitBudget: false }, both));
-  assert.deepEqual(values(ib.fittingOptions(tioOff)), values(rb.fittingOptions(tioOff)));
   assert.deepEqual(values(ib.fittingOptions(tioOff)), FULL);
   // Rainbow's guard off: tomorrow.io's list alone (weather only fits every step).
   const rbOff = S(Object.assign({ rainbowFitBudget: false }, both));
-  assert.deepEqual(values(ib.fittingOptions(rbOff)), values(tio.fittingOptions(rbOff)));
   assert.deepEqual(values(ib.fittingOptions(rbOff)), FULL);
   // Both off: the full ladder, and no guard is active.
   const bothOff = S(Object.assign({ tomorrowioFitBudget: false, rainbowFitBudget: false }, both));

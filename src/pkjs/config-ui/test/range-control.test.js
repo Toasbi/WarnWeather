@@ -5,6 +5,7 @@ require('../lib/schema-walk.js');
 require('../../lib/color.js');
 require('../lib/show-when.js');
 const E = require('../lib/engine.js');
+const RC = require('../lib/range-control.js');
 
 const ITEM = { type: 'range', messageKey: 'hrScale', label: 'Heart-rate scale',
   defaultValue: '40-180', min: 30, max: 220, step: 5, minSpan: 50, unit: 'BPM' };
@@ -88,7 +89,7 @@ function fakeRangeRoot() {
 
 test('the drag repaint keeps the goal kind\'s Close/Goal chip wording', () => {
   const root = fakeRangeRoot();
-  E.paintThresholdRange(root, GOAL_ITEM, { lo: 8000, hi: 10000 });
+  RC.paintThresholdRange(root, GOAL_ITEM, { lo: 8000, hi: 10000 });
   assert.equal(root.chips[0].textContent, 'Close 8000');
   assert.equal(root.chips[1].textContent, 'Goal 10000');
 });
@@ -98,7 +99,7 @@ test('the drag repaint keeps Warn/Danger for the weather kinds, with the unit', 
   const windItem = Object.assign({}, GOAL_ITEM, {
     unit: 'kph', warnLabel: 'Warn', dangerLabel: 'Danger'
   });
-  E.paintThresholdRange(root, windItem, { lo: 40, hi: 60 });
+  RC.paintThresholdRange(root, windItem, { lo: 40, hi: 60 });
   assert.equal(root.chips[0].textContent, 'Warn 40 kph');
   assert.equal(root.chips[1].textContent, 'Danger 60 kph');
 });
@@ -106,7 +107,7 @@ test('the drag repaint keeps Warn/Danger for the weather kinds, with the unit', 
 test('the drag repaint agrees with the initial render, chip for chip', () => {
   // The bug was a second, drifting copy of the chip wording — pin them together.
   const root = fakeRangeRoot();
-  E.paintThresholdRange(root, GOAL_ITEM, { lo: 8000, hi: 10000 });
+  RC.paintThresholdRange(root, GOAL_ITEM, { lo: 8000, hi: 10000 });
   const html = E.renderControl(GOAL_ITEM, { value: '8000', dangerValue: '10000' });
   assert.match(html, new RegExp('>' + root.chips[0].textContent + '<'));
   assert.match(html, new RegExp('>' + root.chips[1].textContent + '<'));
@@ -119,7 +120,6 @@ test('the drag repaint agrees with the initial render, chip for chip', () => {
 // the warn knob hidden under the danger knob, which can move neither way: every press
 // grabbed the immovable thumb and the stack could never be pulled apart. pickThumb
 // hands such a press to the sibling.
-const RC = require('../lib/range-control.js');
 const STEPS = { min: 0, max: 20000, step: 250, minSpan: 250 };
 
 test('pickThumb: a thumb pinned at its track end hands the press to its sibling', () => {

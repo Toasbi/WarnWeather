@@ -42,10 +42,8 @@
     }
 
     /**
-     * LADDER entries that fit EVERY active guard. Tested with each guard's fits(), NOT its
-     * fittingOptions(): those fall back to the full ladder when nothing fits, which would
-     * poison an intersection. No active guard, or an empty intersection -> LADDER.slice()
-     * (the select is never empty).
+     * LADDER entries that fit EVERY active guard. No active guard, or an empty intersection ->
+     * LADDER.slice() (the select is never empty).
      *
      * @param {Array.<Object>} guards Guard entries ({budget, toggleKey}).
      * @param {Object} S Settings state.

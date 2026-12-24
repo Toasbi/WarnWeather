@@ -599,7 +599,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      *   and whether it is a screen.
      */
     function forecastPicture() {
-        var at = forecastScreen(), list = at.list, i = at.i;
+        var at = forecastScreen(), i = at.i;
         return {
             svg: i >= 0 ? screenPic(run.ctx.S, i, 'wf' + i + '-', at.cycle).svg
                 : FORECAST.previewSvg(run.ctx.S, run.env, run.ctx.USERDATA),

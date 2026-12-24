@@ -83,15 +83,9 @@ test('monthlyCalls matches every row of the worked budget table', () => {
   assert.equal(budget.monthlyCalls(S(), 15), 96 * 31);
 });
 
-test('fittingOptions: the whole ladder fits the free 10,000 calls, with or without a pause, and when not in play', () => {
-  assert.deepEqual(budget.fittingOptions(S()).map((o) => o[1]), ['5', '10', '15', '30', '60']);
-  assert.deepEqual(budget.fittingOptions(paused(20)).map((o) => o[1]), ['5', '10', '15', '30', '60']);
-  assert.deepEqual(budget.fittingOptions(S({ radarProvider: 'rainbow' })).map((o) => o[1]),
-    ['5', '10', '15', '30', '60']);
-  assert.deepEqual(budget.fittingOptions(S({ radarMode: 'off' })).map((o) => o[1]),
-    ['5', '10', '15', '30', '60']);
-  // The default interval survives the guard.
-  assert.ok(budget.fittingOptions(S()).some((o) => o[1] === '15'));
+test('every interval fits the free 10,000 calls, with or without a pause, and when not in play', () => {
+  [S(), paused(20), S({ radarProvider: 'rainbow' }), S({ radarMode: 'off' })].forEach((s) =>
+    budget.INTERVAL_LADDER.forEach((o) => assert.equal(budget.fits(s, Number(o[1])), true, o[1])));
 });
 
 test('minSleepHoursFor derives the unlock rule (5 min needs none; 4 min, off the ladder, needs >= 3 h)', () => {
@@ -118,7 +112,6 @@ test('STATE_KEYS lists every settings key the budget math reads', () => {
   const spy = new Proxy(S({ sleepNightEnabled: true }), {
     get: (target, k) => { if (typeof k === 'string') { read.add(k); } return target[k]; }
   });
-  budget.fittingOptions(spy);
   budget.fits(spy, 5);
   budget.minSleepHoursFor(spy, 5);
   budget.monthlyCalls(spy, 5);

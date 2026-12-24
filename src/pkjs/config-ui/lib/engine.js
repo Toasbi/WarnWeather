@@ -31,22 +31,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // The range/threshold slider (numeric rules + renderers + drag wiring) lives
   // in lib/range-control.js; same alias discipline as the date picker above.
   var rangeControl = (typeof require !== 'undefined') ? require('./range-control.js') : PConf.rangeControl;
-  var snapToStep = rangeControl.snapToStep;
-  var formatRange = rangeControl.formatRange;
-  var parseRange = rangeControl.parseRange;
-  var moveThumb = rangeControl.moveThumb;
-  var thresholdValues = rangeControl.thresholdValues;
-  var paintThresholdRange = rangeControl.paintThresholdRange;
   var renderRange = rangeControl.renderRange;
   // The three-channel colour control (type: 'rgb') lives in lib/rgb-control.js: the
   // slider's single-thumb track, composed three times. Same alias discipline.
   var rgbControl = (typeof require !== 'undefined') ? require('./rgb-control.js') : PConf.rgbControl;
-  var parseRgb = rgbControl.parseRgb;
-  var formatRgb = rgbControl.formatRgb;
-  var rgbHex = rgbControl.rgbHex;
-  var setRgbChannel = rgbControl.setRgbChannel;
   var renderRgb = rgbControl.renderRgb;
-  var paintRgb = rgbControl.paintRgb;
   // The checklist control (type: 'checklist', a grid of ticks for one code) renders in
   // lib/checklist.js; its tap stays here (controlClick's [data-check] case). Same alias
   // discipline.
@@ -5005,12 +4994,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     renderEditModal: renderEditModal,
     formatDateValue: formatDateValue, parseDateParts: parseDateParts,
     dateValueFromParts: dateValueFromParts,
-    parseRange: parseRange, formatRange: formatRange,
-    snapToStep: snapToStep, moveThumb: moveThumb, renderRange: renderRange,
-    thresholdValues: thresholdValues, resolveRangeItem: resolveRangeItem,
-    paintThresholdRange: paintThresholdRange,
-    parseRgb: parseRgb, formatRgb: formatRgb, rgbHex: rgbHex,
-    setRgbChannel: setRgbChannel, renderRgb: renderRgb, paintRgb: paintRgb,
+    renderRange: renderRange, resolveRangeItem: resolveRangeItem, renderRgb: renderRgb,
     renderTabBar: renderTabBar, renderBody: renderBody, resolveOptionsFrom: resolveOptionsFrom,
     selectTriggerLabel: selectTriggerLabel, findShownItem: findShownItem,
     resolveDefaultFrom: resolveDefaultFrom, resolveHint: resolveHint,
@@ -5045,15 +5029,8 @@ if (typeof module !== 'undefined' && module.exports) {
     formatDateValue: PConf.engine.formatDateValue,
     parseDateParts: PConf.engine.parseDateParts,
     dateValueFromParts: PConf.engine.dateValueFromParts,
-    parseRange: PConf.engine.parseRange, formatRange: PConf.engine.formatRange,
-    snapToStep: PConf.engine.snapToStep, moveThumb: PConf.engine.moveThumb,
-    renderRange: PConf.engine.renderRange,
-    thresholdValues: PConf.engine.thresholdValues,
-    resolveRangeItem: PConf.engine.resolveRangeItem,
-    paintThresholdRange: PConf.engine.paintThresholdRange,
-    parseRgb: PConf.engine.parseRgb, formatRgb: PConf.engine.formatRgb,
-    rgbHex: PConf.engine.rgbHex, setRgbChannel: PConf.engine.setRgbChannel,
-    renderRgb: PConf.engine.renderRgb, paintRgb: PConf.engine.paintRgb,
+    renderRange: PConf.engine.renderRange, resolveRangeItem: PConf.engine.resolveRangeItem,
+    renderRgb: PConf.engine.renderRgb,
     rangeResolvers: PConf.rangeResolvers, badgeResolvers: PConf.badgeResolvers,
     displayResolvers: PConf.displayResolvers, hintResolvers: PConf.hintResolvers,
     pictureResolvers: PConf.pictureResolvers,

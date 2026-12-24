@@ -559,8 +559,6 @@ test('boot-only dev-config keys never persist into the settings blob', () => {
     clearPkjsStorageOnBoot: true,
     forceShowReleaseNotificationOnBoot: '1.0.0',
     maxNotifiedVersion: '1.0.0',
-    resetV134WeekendHolidayColorMigration: true,
-    resetV140HolidayRegionKeyMigration: true,
     resetUpdateNotifiedVersion: true,
     forceUpdateCheckOnBoot: true,
     overrideLatestStoreVersions: ['9.9.9'],
@@ -570,9 +568,8 @@ test('boot-only dev-config keys never persist into the settings blob', () => {
   const blob = claySettings.read();
   assert.equal(blob.provider, 'dwd');
   ['clearPkjsStorageOnBoot', 'forceShowReleaseNotificationOnBoot', 'maxNotifiedVersion',
-    'resetV134WeekendHolidayColorMigration', 'resetV140HolidayRegionKeyMigration',
-    'resetUpdateNotifiedVersion', 'forceUpdateCheckOnBoot',
-    'overrideLatestStoreVersions', 'devPhoneBattery'].forEach((k) => {
+    'resetUpdateNotifiedVersion', 'forceUpdateCheckOnBoot', 'overrideLatestStoreVersions',
+    'devPhoneBattery'].forEach((k) => {
     assert.ok(!(k in blob), k + ' must stay boot-only, never persisted');
   });
 });

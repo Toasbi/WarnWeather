@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const charts = require('../../../../src/pkjs/page/weather/weather-tab/weather-tab-charts.js');
 const model = require('../../../../src/pkjs/weather/domain/weather-tab-model.js');
 const icons = require('../../../../src/pkjs/page/weather/weather-tab/weather-tab-icons.js');
+const readouts = require('../../../../src/pkjs/page/weather/weather-tab/weather-tab-readouts.js');
 const data = require('../../../../src/pkjs/weather/adapter/weather-tab-data.js');
 const { contrast } = require('../../../../src/pkjs/config-ui/test/contrast.js');
 
@@ -262,7 +263,7 @@ test('the value tip renders title-over-value columns (tipHtml)', () => {
     && wind.indexOf('<b>Direction</b>') !== -1, 'titles above values');
   assert.match(wind, /<b>Wind<\/b><i>\d+ km\/h<\/i>/, 'value carries its unit');
   assert.match(wind, /<b>Direction<\/b><i>[a-z ]+<\/i>/, 'direction as spoken words');
-  assert.equal(charts.compassWord(315), 'north west');
+  assert.equal(readouts.compassWord(315), 'north west');
   const temp = charts.tipHtml('temp', view, i, s);
   assert.ok(temp.indexOf('<b>Temp</b>') !== -1 && temp.indexOf('<b>Rain</b>') !== -1
     && temp.indexOf('<b>Chance</b>') !== -1);
@@ -288,10 +289,10 @@ test('tipText carries bare values: no weekday, no timestamp (the floating tip co
   const view = charts.prepareView(fixtureData(), NOON);
   const s = { temperatureUnits: 'c', windUnits: 'kph' };
   const i = view.nowIndex;
-  assert.match(charts.tipText('temp', view, i, s), /^.*° · .* mm/);
-  assert.doesNotMatch(charts.tipText('temp', view, i, s), /Sun|Mon/, 'no weekday in the tip');
-  assert.doesNotMatch(charts.tipText('temp', view, i, s), /\d\d:\d\d/, 'no hour timestamp in the tip');
-  assert.equal(charts.tipText('temp', view, 9999, s), '');
+  assert.match(readouts.tipText('temp', view, i, s), /^.*° · .* mm/);
+  assert.doesNotMatch(readouts.tipText('temp', view, i, s), /Sun|Mon/, 'no weekday in the tip');
+  assert.doesNotMatch(readouts.tipText('temp', view, i, s), /\d\d:\d\d/, 'no hour timestamp in the tip');
+  assert.equal(readouts.tipText('temp', view, 9999, s), '');
 });
 
 test('agoText climbs the ladder: just now → minutes → hours → a stamp', () => {
@@ -866,8 +867,8 @@ test('the strip wears moons at night: sun-bearing glyphs swap below the horizon'
   const raw = charts.stripIconIds(view, LOC, null);
   assert.equal(raw[3], 'partly', 'no SunCalc → raw day ids, like the unshaded strip');
   ['nclear', 'npartly', 'nshowers'].forEach((id) => {
-    assert.ok(charts.iconSvg(id, 24, pal).length > 60, id + ' draws (dark)');
-    assert.ok(charts.iconSvg(id, 24, charts.palette('light')).length > 60, id + ' draws (light)');
+    assert.ok(icons.iconSvg(id, 24, pal).length > 60, id + ' draws (dark)');
+    assert.ok(icons.iconSvg(id, 24, charts.palette('light')).length > 60, id + ' draws (light)');
   });
 });
 
@@ -1258,16 +1259,16 @@ test('the moon disc lights the limb the local sky shows, mirrored in the souther
 test('tipText carries every series at the index, per panel (the crosshair contract)', () => {
   const view = charts.prepareView(fixtureData(), NOON);
   const s = { temperatureUnits: 'c', windUnits: 'kph' };
-  assert.match(charts.tipText('temp', view, view.nowIndex, s), /° · .* mm/);
-  assert.match(charts.tipText('wind', view, view.nowIndex, s), /km\/h/);
-  assert.match(charts.tipText('hum', view, view.nowIndex, s), /% · .*° · dew/);
-  assert.match(charts.tipText('press', view, view.nowIndex, s), /hPa/);
+  assert.match(readouts.tipText('temp', view, view.nowIndex, s), /° · .* mm/);
+  assert.match(readouts.tipText('wind', view, view.nowIndex, s), /km\/h/);
+  assert.match(readouts.tipText('hum', view, view.nowIndex, s), /% · .*° · dew/);
+  assert.match(readouts.tipText('press', view, view.nowIndex, s), /hPa/);
 });
 
 test('compass and tick helpers', () => {
-  assert.equal(charts.compass(0), 'N');
-  assert.equal(charts.compass(225), 'SW');
-  assert.equal(charts.compass(359), 'N');
+  assert.equal(readouts.compass(0), 'N');
+  assert.equal(readouts.compass(225), 'SW');
+  assert.equal(readouts.compass(359), 'N');
   const ticks = charts.niceTicks(3, 27, 4);
   assert.ok(ticks.length >= 3 && ticks.length <= 7);
   ticks.forEach((t) => assert.equal(t % 5, 0, 'clean steps'));
@@ -1277,7 +1278,7 @@ test('every icon id in the vocabulary draws a glyph, in both palettes', () => {
   [true, false].forEach((isLight) => {
     const pal = charts.palette(isLight ? 'light' : 'dark');
     model.ICONS.forEach((id) => {
-      const svg = charts.iconSvg(id, 24, pal);
+      const svg = icons.iconSvg(id, 24, pal);
       assert.ok(svg.indexOf('<svg') === 0, id);
       assert.ok(svg.length > 60, id + ' has a body');
     });
@@ -1309,7 +1310,7 @@ test('prepareView settles past hours: a chance is only ever about hours to come'
     'the running hour still carries its Chance column');
   assert.equal(charts.tipHtml('temp', view, view.nowIndex - 1, s).indexOf('Chance'), -1,
     'and the hour that just ended does not');
-  assert.equal(charts.tipText('temp', view, 5, s).indexOf('%'), -1,
+  assert.equal(readouts.tipText('temp', view, 5, s).indexOf('%'), -1,
     'the plain-text tip drops it too');
   // The % row keeps printing the app's dash for them — the row is a ruler,
   // so its 3-hourly cadence must not go blank.

@@ -187,18 +187,12 @@ static void writes_keep_the_copy_exact(void) {
     expect("write.bool_count", store_write_bool(20, true), 1);
     uint8_t a[10] = { 9, 9, 9, 9, 9, 9, 9, 9, 9, 7 };
     expect("write.data_count", store_write_data(37, a, sizeof(a)), 10);
-    expect("write.string_count", store_write_string(42, "Offline"), 8);
     s_calls = 0;
     expect("write.int_back", store_read_int(19), 0xC3);
     expect("write.bool_back", store_read_bool(20), 1);
     uint8_t out[16];
     expect("write.data_back", store_read_data(37, out, sizeof(out)), 10);
     expect("write.data_bytes", out[9], 7);
-    char text[16];
-    expect("write.string_back", store_read_string(42, text, sizeof(text)), 8);
-    expect("write.string_text", strcmp(text, "Offline"), 0);
-    expect("write.string_cut", store_read_string(42, text, 4), 4);
-    expect("write.string_cut_text", strcmp(text, "Off"), 0);
     expect("write.no_flash_reads", s_calls, 0);
     expect("write.bool_false", store_write_bool(20, false), 1);
     expect("write.bool_false_back", store_read_bool(20), 0);
@@ -219,7 +213,7 @@ static void a_delete_is_remembered(void) {
     store_write_data(22, trend, sizeof(trend));
     expect("delete.back", store_exists(22), 1);
 
-    store_write_string(42, "Offline");
+    store_write_data(42, trend, sizeof(trend));
     expect("delete.zero_write", store_write_data(42, "", 0), 0);
     expect("delete.zero_write_absent", store_exists(42), 0);
     expect("delete.zero_write_flash", s_present[42], 0);

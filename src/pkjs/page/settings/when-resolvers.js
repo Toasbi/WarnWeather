@@ -8,8 +8,6 @@
 //  - onDemandPlaced: an Alerts item shows on a status bar (on-demand.js).
 //  - defaultViewLacksOnDemand: the Default view shows no Alerts item at all (view-cycle.js
 //    and on-demand.js).
-//  - tempAxisLineDrawn: a feels-like or dew point line is drawn, the Left axis card's
-//    'High/low includes feels-like & dew point' gate: forecast-axis.js' own function, registered as is.
 //  - pollenSource: the Provider reads the pollen source args names (pollen-days.js sourceOf),
 //    so the pollen slot's and alert's dialogs describe only the source in use.
 // Each gets (S, env, args): S is the showWhen context, the settings plus their env.
@@ -32,8 +30,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.whenR
     var onDemand = (typeof require !== 'undefined') ? require('../../status-bars/domain/on-demand.js') : window.OnDemand;
     // view-cycle.js exposes its API as one top-level VIEW_CYCLE object in the webview.
     var VC = (typeof require !== 'undefined') ? require('../../layout/domain/view-cycle.js') : VIEW_CYCLE;
-    var forecastAxis = (typeof require !== 'undefined')
-        ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
     var pollenDays = (typeof require !== 'undefined')
         ? require('../../weather/domain/pollen-days.js') : window.PollenDays;
 
@@ -121,7 +117,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.whenR
     PConf.whenResolvers.register('lineRow', lineRow);
     PConf.whenResolvers.register('onDemandPlaced', onDemandPlaced);
     PConf.whenResolvers.register('defaultViewLacksOnDemand', defaultViewLacksOnDemand);
-    PConf.whenResolvers.register('tempAxisLineDrawn', forecastAxis.tempAxisLineDrawn);
     PConf.whenResolvers.register('pollenSource', pollenSource);
 
     if (typeof module !== 'undefined' && module.exports) {

@@ -8,6 +8,7 @@ require('../lib/schema-walk.js');
 require('../../lib/color.js');
 require('../lib/show-when.js');
 const E = require('../lib/engine.js');
+const RGB = require('../lib/rgb-control.js');
 
 const ITEM = { type: 'rgb', messageKey: 'backlightColor', label: 'Backlight colour',
   defaultValue: '96,0,0' };
@@ -18,76 +19,76 @@ function render(v) { return E.renderControl(ITEM, { value: v }); }
 // --- value helpers: parse / serialize "r,g,b" -------------------------------
 
 test('parseRgb reads an r,g,b string', () => {
-  assert.deepEqual(E.parseRgb('96,0,0', ITEM), { r: 96, g: 0, b: 0 });
-  assert.deepEqual(E.parseRgb('255,128,7', ITEM), { r: 255, g: 128, b: 7 });
+  assert.deepEqual(RGB.parseRgb('96,0,0', ITEM), { r: 96, g: 0, b: 0 });
+  assert.deepEqual(RGB.parseRgb('255,128,7', ITEM), { r: 255, g: 128, b: 7 });
 });
 
 test('parseRgb tolerates whitespace around the channels', () => {
-  assert.deepEqual(E.parseRgb(' 12 , 34 ,56 ', ITEM), { r: 12, g: 34, b: 56 });
+  assert.deepEqual(RGB.parseRgb(' 12 , 34 ,56 ', ITEM), { r: 12, g: 34, b: 56 });
 });
 
 test('parseRgb clamps an out-of-range channel instead of rejecting the value', () => {
   // 0-255 is fixed by the hardware byte, so an out-of-range channel is a bruised
   // value, not a stale one — keep the user's intent (bright red) rather than
   // dropping the whole colour back to the default.
-  assert.deepEqual(E.parseRgb('300,-5,20', ITEM), { r: 255, g: 0, b: 20 });
+  assert.deepEqual(RGB.parseRgb('300,-5,20', ITEM), { r: 255, g: 0, b: 20 });
 });
 
 test('parseRgb rejects garbage and falls back to the item default', () => {
-  assert.deepEqual(E.parseRgb(undefined, ITEM), { r: 96, g: 0, b: 0 });
-  assert.deepEqual(E.parseRgb('', ITEM), { r: 96, g: 0, b: 0 });
-  assert.deepEqual(E.parseRgb('nope', ITEM), { r: 96, g: 0, b: 0 });
-  assert.deepEqual(E.parseRgb('#FF0000', ITEM), { r: 96, g: 0, b: 0 }, 'a hex string is not r,g,b');
-  assert.deepEqual(E.parseRgb('12,34', ITEM), { r: 96, g: 0, b: 0 }, 'two channels is not a colour');
-  assert.deepEqual(E.parseRgb('1,2,3,4', ITEM), { r: 96, g: 0, b: 0 }, 'four channels is not a colour');
-  assert.deepEqual(E.parseRgb('1,2,x', ITEM), { r: 96, g: 0, b: 0 }, 'one bad channel rejects the value');
-  assert.deepEqual(E.parseRgb('1.5,2,3', ITEM), { r: 96, g: 0, b: 0 }, 'channels are integers');
+  assert.deepEqual(RGB.parseRgb(undefined, ITEM), { r: 96, g: 0, b: 0 });
+  assert.deepEqual(RGB.parseRgb('', ITEM), { r: 96, g: 0, b: 0 });
+  assert.deepEqual(RGB.parseRgb('nope', ITEM), { r: 96, g: 0, b: 0 });
+  assert.deepEqual(RGB.parseRgb('#FF0000', ITEM), { r: 96, g: 0, b: 0 }, 'a hex string is not r,g,b');
+  assert.deepEqual(RGB.parseRgb('12,34', ITEM), { r: 96, g: 0, b: 0 }, 'two channels is not a colour');
+  assert.deepEqual(RGB.parseRgb('1,2,3,4', ITEM), { r: 96, g: 0, b: 0 }, 'four channels is not a colour');
+  assert.deepEqual(RGB.parseRgb('1,2,x', ITEM), { r: 96, g: 0, b: 0 }, 'one bad channel rejects the value');
+  assert.deepEqual(RGB.parseRgb('1.5,2,3', ITEM), { r: 96, g: 0, b: 0 }, 'channels are integers');
 });
 
 test('parseRgb falls back to black when the default is broken or absent', () => {
   // One level of fallback only (parseRange's rule) — a broken default must not recurse.
-  assert.deepEqual(E.parseRgb('nope', { type: 'rgb', defaultValue: 'also nope' }), { r: 0, g: 0, b: 0 });
-  assert.deepEqual(E.parseRgb('nope', { type: 'rgb' }), { r: 0, g: 0, b: 0 });
-  assert.deepEqual(E.parseRgb('nope'), { r: 0, g: 0, b: 0 }, 'no item at all');
+  assert.deepEqual(RGB.parseRgb('nope', { type: 'rgb', defaultValue: 'also nope' }), { r: 0, g: 0, b: 0 });
+  assert.deepEqual(RGB.parseRgb('nope', { type: 'rgb' }), { r: 0, g: 0, b: 0 });
+  assert.deepEqual(RGB.parseRgb('nope'), { r: 0, g: 0, b: 0 }, 'no item at all');
 });
 
 test('formatRgb round-trips parseRgb', () => {
-  assert.equal(E.formatRgb({ r: 96, g: 0, b: 0 }), '96,0,0');
-  assert.deepEqual(E.parseRgb(E.formatRgb({ r: 7, g: 200, b: 255 }), ITEM), { r: 7, g: 200, b: 255 });
+  assert.equal(RGB.formatRgb({ r: 96, g: 0, b: 0 }), '96,0,0');
+  assert.deepEqual(RGB.parseRgb(RGB.formatRgb({ r: 7, g: 200, b: 255 }), ITEM), { r: 7, g: 200, b: 255 });
 });
 
 test('rgbHex resolves the colour, zero-padded and uppercase', () => {
-  assert.equal(E.rgbHex({ r: 96, g: 0, b: 0 }), '#600000');
-  assert.equal(E.rgbHex({ r: 255, g: 255, b: 255 }), '#FFFFFF');
-  assert.equal(E.rgbHex({ r: 0, g: 0, b: 0 }), '#000000');
-  assert.equal(E.rgbHex({ r: 1, g: 10, b: 171 }), '#010AAB', 'single hex digits pad to two');
+  assert.equal(RGB.rgbHex({ r: 96, g: 0, b: 0 }), '#600000');
+  assert.equal(RGB.rgbHex({ r: 255, g: 255, b: 255 }), '#FFFFFF');
+  assert.equal(RGB.rgbHex({ r: 0, g: 0, b: 0 }), '#000000');
+  assert.equal(RGB.rgbHex({ r: 1, g: 10, b: 171 }), '#010AAB', 'single hex digits pad to two');
 });
 
 // --- moving one channel -----------------------------------------------------
 
 test('setRgbChannel moves one channel and leaves the others alone', () => {
-  assert.deepEqual(E.setRgbChannel({ r: 96, g: 0, b: 0 }, 'g', 128, ITEM), { r: 96, g: 128, b: 0 });
-  assert.deepEqual(E.setRgbChannel({ r: 96, g: 0, b: 0 }, 'b', 12, ITEM), { r: 96, g: 0, b: 12 });
+  assert.deepEqual(RGB.setRgbChannel({ r: 96, g: 0, b: 0 }, 'g', 128, ITEM), { r: 96, g: 128, b: 0 });
+  assert.deepEqual(RGB.setRgbChannel({ r: 96, g: 0, b: 0 }, 'b', 12, ITEM), { r: 96, g: 0, b: 12 });
 });
 
 test('setRgbChannel clamps to 0-255 and rounds to whole channels', () => {
-  assert.deepEqual(E.setRgbChannel({ r: 96, g: 0, b: 0 }, 'r', 999, ITEM), { r: 255, g: 0, b: 0 });
-  assert.deepEqual(E.setRgbChannel({ r: 96, g: 0, b: 0 }, 'r', -40, ITEM), { r: 0, g: 0, b: 0 });
-  assert.deepEqual(E.setRgbChannel({ r: 96, g: 0, b: 0 }, 'r', 128.6, ITEM), { r: 129, g: 0, b: 0 });
+  assert.deepEqual(RGB.setRgbChannel({ r: 96, g: 0, b: 0 }, 'r', 999, ITEM), { r: 255, g: 0, b: 0 });
+  assert.deepEqual(RGB.setRgbChannel({ r: 96, g: 0, b: 0 }, 'r', -40, ITEM), { r: 0, g: 0, b: 0 });
+  assert.deepEqual(RGB.setRgbChannel({ r: 96, g: 0, b: 0 }, 'r', 128.6, ITEM), { r: 129, g: 0, b: 0 });
 });
 
 test('setRgbChannel honours an item step, and ignores an unknown channel', () => {
   const stepped = { type: 'rgb', messageKey: 'k', step: 16 };
-  assert.deepEqual(E.setRgbChannel({ r: 0, g: 0, b: 0 }, 'r', 40, stepped), { r: 48, g: 0, b: 0 });
-  assert.deepEqual(E.setRgbChannel({ r: 96, g: 0, b: 0 }, 'lo', 200, ITEM), { r: 96, g: 0, b: 0 },
+  assert.deepEqual(RGB.setRgbChannel({ r: 0, g: 0, b: 0 }, 'r', 40, stepped), { r: 48, g: 0, b: 0 });
+  assert.deepEqual(RGB.setRgbChannel({ r: 96, g: 0, b: 0 }, 'lo', 200, ITEM), { r: 96, g: 0, b: 0 },
     'a slider thumb name is not a channel');
-  assert.deepEqual(E.setRgbChannel({ r: 96, g: 0, b: 0 }, 'constructor', 200, ITEM),
+  assert.deepEqual(RGB.setRgbChannel({ r: 96, g: 0, b: 0 }, 'constructor', 200, ITEM),
     { r: 96, g: 0, b: 0 }, 'an inherited property name is not a channel either');
 });
 
 test('setRgbChannel does not mutate its input', () => {
   const before = { r: 96, g: 0, b: 0 };
-  E.setRgbChannel(before, 'g', 200, ITEM);
+  RGB.setRgbChannel(before, 'g', 200, ITEM);
   assert.deepEqual(before, { r: 96, g: 0, b: 0 });
 });
 
@@ -207,7 +208,7 @@ function fakeRgbRoot() {
 
 test('paintRgb repaints the swatch, the readout and every channel in place', () => {
   const root = fakeRgbRoot();
-  E.paintRgb(root, ITEM, { r: 96, g: 255, b: 0 });
+  RGB.paintRgb(root, ITEM, { r: 96, g: 255, b: 0 });
   assert.equal(root.nodes['[data-rgb-swatch]'].style.background, '#60FF00');
   assert.equal(root.nodes['[data-rgb-hex]'].textContent, '#60FF00');
   assert.equal(root.nodes['[data-range-thumb=r]'].style.left, '37.6%');
@@ -219,7 +220,7 @@ test('paintRgb repaints the swatch, the readout and every channel in place', () 
 
 test('paintRgb writes back the data-r/g/b state the pointer handler reads', () => {
   const root = fakeRgbRoot();
-  E.paintRgb(root, ITEM, { r: 1, g: 2, b: 3 });
+  RGB.paintRgb(root, ITEM, { r: 1, g: 2, b: 3 });
   assert.equal(root.attrs['data-r'], 1);
   assert.equal(root.attrs['data-g'], 2);
   assert.equal(root.attrs['data-b'], 3);
@@ -229,7 +230,7 @@ test('the drag repaint agrees with the initial render, swatch and thumb alike', 
   // The threshold slider grew a second, drifting copy of its chip wording exactly
   // this way — pin the two paths together.
   const root = fakeRgbRoot();
-  E.paintRgb(root, ITEM, { r: 96, g: 12, b: 34 });
+  RGB.paintRgb(root, ITEM, { r: 96, g: 12, b: 34 });
   const html = E.renderControl(ITEM, { value: '96,12,34' });
   assert.match(html, new RegExp('background:' + root.nodes['[data-rgb-swatch]'].style.background));
   assert.match(html, new RegExp('>' + root.nodes['[data-rgb-hex]'].textContent + '<'));

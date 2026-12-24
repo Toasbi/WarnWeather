@@ -19,7 +19,6 @@
     var countUnread = protocol.countUnread;
     var maxId = protocol.maxId;
     var parseNewsCache = protocol.parseNewsCache;
-    var buildListPayload = protocol.buildListPayload;
     var buildSeenPayload = protocol.buildSeenPayload;
     var buildVotePayload = protocol.buildVotePayload;
     // The page's shared parts (config-ui/lib/ui.js): the popup's frame and header, the look

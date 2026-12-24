@@ -5,9 +5,7 @@
 // The conversion rules themselves live in the side-effect-free leaf
 // theme-flip.js (the resolve-ink.js pattern), because the phone runtime needs
 // the same conversion for the auto theme switch's send-time scratch copy
-// (theme-schedule.js) — and requiring THIS file registers a hook, so it cannot
-// be the shared home. This file is only the page-side registration; it
-// re-exports the leaf's functions under Node so the tests keep one entry point.
+// (theme-schedule.js), and requiring THIS file registers a hook.
 /* global PConf */
 var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     : (typeof window !== 'undefined' && window.PConf) ? window.PConf
@@ -33,11 +31,4 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     onChange.register('themeAutoPreset', function (S, oldValue, newValue) {
         themeFlip.applyThemeAutoPreset(S, oldValue, newValue);
     });
-
-    if (typeof module !== 'undefined' && module.exports) {
-        module.exports = {
-            applyThemeConvert: themeFlip.applyThemeConvert,
-            applyThemeAutoPreset: themeFlip.applyThemeAutoPreset
-        };
-    }
 })();

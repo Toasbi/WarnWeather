@@ -64,8 +64,7 @@
     // needs makes the settle open at the finger's own speed wherever the
     // clamp binds, and where it does not bind the answer is CARRY_SLOPE
     // again, i.e. the curve below, unchanged.
-    var EASE_CARRY = 'cubic-bezier(0.16, 1, 0.3, 1)';
-    var CARRY_SLOPE = 6.14;            // its speed at t=0, x the average
+    var CARRY_SLOPE = 6.14;            // cubic-bezier(0.16, 1, 0.3, 1)'s speed at t=0, x the average
     var CARRY_MIN_MS = 160;
     var CARRY_MAX_MS = 700;
     var CARRY_MIN_V = 0.2;             // px/ms — 200 px a second

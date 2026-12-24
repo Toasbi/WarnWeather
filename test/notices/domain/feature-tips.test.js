@@ -429,14 +429,14 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.deepEqual([icon.label, icon.more, inView.label, inView.more], ['Icon', true, 'Icon', undefined]);
   assert.ok(tip.html.indexOf(' and tap Edit, and to pick the ' + icon.label.toLowerCase()
     + ' of many slots, tap Edit too.') !== -1, tip.html);
-  const slotIcons = require('../../../src/pkjs/status-bars/domain/slot-icons.js');
-  assert.deepEqual(['humidity', 'rainAmount', 'dayLength', 'moon', 'sun'].map(slotIcons.takesPick),
+  const takesPick = (code) => catalog.byCode(code).iconPick === true;
+  assert.deepEqual(['humidity', 'rainAmount', 'dayLength', 'moon', 'sun'].map(takesPick),
     [true, true, true, false, false], 'the slots the tip names: an Icon row in three dialogs, none in two');
   [{ platform: 'basalt' }, { platform: 'emery', highLow: true, plugins: true }].forEach((env) => {
     const codes = catalog.slotOptions({}, env, { slotKey: 'statusTopMid', position: 'mid' })
       .filter((option) => !(option[2] && option[2].disabled) && option[1] && option[1] !== 'empty')
       .map((option) => option[1]);
-    const picks = codes.filter(slotIcons.takesPick).length;
+    const picks = codes.filter(takesPick).length;
     assert.ok(picks >= 10 && picks < codes.length, env.platform + ': many slots have an Icon row, not every one ('
       + picks + ' of ' + codes.length + ')');
   });

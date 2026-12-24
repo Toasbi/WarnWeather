@@ -601,8 +601,6 @@ Fields supported in `fixtures/<name>.json`:
 | `forceShowReleaseNotificationOnBoot` | `'1.26.0'` | Shows the release notification for that version key on every boot, whatever the upgrade state. The string must match a key in `release-notifications.json` exactly. Use it to work on the next entry's copy while `package.json` is still on an older version; remove it (or comment it out) when testing normal upgrade behavior |
 | `owmApiKey` | `'abc123'` | Preloads OpenWeatherMap API key |
 | `maxNotifiedVersion` | `'1.26.0'` | Seeds the release-notification "max notified version" marker (simulate skipped-version upgrades) |
-| `resetV134WeekendHolidayColorMigration` | `true/false` | Clears the v1.34.0 weekend/holiday color migration marker so it re-runs on next boot |
-| `resetV140HolidayRegionKeyMigration` | `true/false` | Clears the v1.4.0 holiday-region-key migration marker so it re-runs on next boot |
 | `resetUpdateNotifiedVersion` | `true/false` | Clears the update-notification "already notified" version marker and the last-check timestamp, so the daily update check re-runs on next boot |
 
 These flags are local only: they are not committed or written to Clay settings. Set one as

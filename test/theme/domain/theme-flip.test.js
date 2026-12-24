@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { applyThemeConvert } = require('../../../src/pkjs/page/theme/theme-convert.js');
+const { applyThemeConvert } = require('../../../src/pkjs/theme/domain/theme-flip.js');
 
 test('dark -> light: white picks convert to black', () => {
   const S = { colorTime: '#FFFFFF', colorSunday: '#FFFFFF', colorSaturday: '#FF0055', colorUSFederal: '#FFFFFF' };
@@ -130,7 +130,7 @@ test('an absent bar mode is not invented by a polarity flip', () => {
 });
 
 // --- applyThemeAutoPreset: the themeAuto toggle's first-enable seeding -------
-const { applyThemeAutoPreset } = require('../../../src/pkjs/page/theme/theme-convert.js');
+const { applyThemeAutoPreset } = require('../../../src/pkjs/theme/domain/theme-flip.js');
 
 // The preset writes themeNight and NOTHING ELSE. It used to also flip S.theme to
 // 'light' and run applyThemeConvert over the stored colours, on the reasoning that

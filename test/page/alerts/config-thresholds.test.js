@@ -520,18 +520,18 @@ test('a goal kind\'s white pick previews the goal green the watch draws (not whi
 test('thresholdValues maps roles to track order by direction and clamps strays', () => {
   const E = PC.engine;
   const below = { min: 0, max: 20000, dir: 'below', seedWarn: 5000, seedDanger: 2500 };
-  assert.deepEqual(E.thresholdValues(below, '5000', '2500'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(below, '5000', '2500'),
     { lo: 2500, hi: 5000, warn: 5000, danger: 2500 });
   const above = { min: 0, max: 120, dir: 'above', seedWarn: 40, seedDanger: 60 };
-  assert.deepEqual(E.thresholdValues(above, '40', '60'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(above, '40', '60'),
     { lo: 40, hi: 60, warn: 40, danger: 60 });
   // Blanks fall back to the seeds; decimals and comma decimals both parse.
-  assert.deepEqual(E.thresholdValues(above, '', ''),
+  assert.deepEqual(PC.rangeControl.thresholdValues(above, '', ''),
     { lo: 40, hi: 60, warn: 40, danger: 60 });
   const sleep = { min: 0, max: 12, dir: 'below', seedWarn: 7, seedDanger: 6 };
-  assert.equal(E.thresholdValues(sleep, '7,5', '6').warn, 7.5);
+  assert.equal(PC.rangeControl.thresholdValues(sleep, '7,5', '6').warn, 7.5);
   // A stored value beyond the track pins to the bound instead of stranding a thumb.
-  assert.equal(E.thresholdValues(above, '40', '500').danger, 120);
+  assert.equal(PC.rangeControl.thresholdValues(above, '40', '500').danger, 120);
 });
 
 // --- end-to-end: the real generated page against a fake DOM ------------------
@@ -923,14 +923,14 @@ test('hidden Danger/Max companions survive hydrate → serialize', () => {
 test('an equal legacy pair renders separated, even pinned at a track end', () => {
   const E = PC.engine;
   const above = { min: 0, max: 300, dir: 'above', step: 10, minSpan: 10, seedWarn: 100, seedDanger: 150 };
-  assert.deepEqual(E.thresholdValues(above, '300', '300'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(above, '300', '300'),
     { lo: 290, hi: 300, warn: 290, danger: 300 }, 'above-kind at max: warn pushed down');
-  assert.deepEqual(E.thresholdValues(above, '0', '0'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(above, '0', '0'),
     { lo: 0, hi: 10, warn: 0, danger: 10 }, 'above-kind at min: danger pushed up');
   const below = { min: 0, max: 20000, dir: 'below', step: 250, minSpan: 250, seedWarn: 5000, seedDanger: 2500 };
-  assert.deepEqual(E.thresholdValues(below, '20000', '20000'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(below, '20000', '20000'),
     { lo: 19750, hi: 20000, warn: 20000, danger: 19750 }, 'below-kind at max: danger pushed down');
-  assert.deepEqual(E.thresholdValues(below, '0', '0'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(below, '0', '0'),
     { lo: 0, hi: 250, warn: 250, danger: 0 }, 'below-kind at min: warn pushed up');
 });
 

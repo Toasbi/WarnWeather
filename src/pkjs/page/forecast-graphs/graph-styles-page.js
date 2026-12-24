@@ -1616,8 +1616,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         setScreenGraph: setScreenGraph,
         toggleScreen: toggleScreen,
         deletable: deletable,
-        deleteLabel: deleteLabel,
-        _test: { UI: UI }
+        deleteLabel: deleteLabel
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.GraphStylesPage = api; }

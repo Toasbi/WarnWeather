@@ -699,7 +699,6 @@
         setupLooks: setupLooks,
         valuesAt: valuesAt,
         spanOf: spanOf,
-        spanOptions: spanHours.spanOptions,
         setupSpanOptions: setupSpanOptions,
         lengthLabel: lengthLabel,
         lookSpanOptions: lookSpanOptions,
