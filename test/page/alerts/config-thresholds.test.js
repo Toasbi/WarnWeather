@@ -1542,7 +1542,7 @@ const BOLD_CODES = {
 // The Sun's dialog, which each slot opens for itself, leads with Sunrise/sunset's Shows, the first
 // slot's as walked (sheetFor), and its note that it is the slot's own (a text, no key).
 // Temperature, Air pressure and Day length (the Sun's dialog, while a Day length slot opens it) end
-// on their Icon row (schema.js slotIconRow).
+// on their Icon row (status-bars-schema.js slotIconRow).
 const BOLD_SHEET_ROWS = {
   Temp: ['tempSlotDisplay', 'tempSlotOrder', 'tempSlotSeparator', 'tempSlotSeparatorCustom',
     'tempSlotSeparatorSpaced', 'tempSlotUnit', 'tempSlotIcon'],

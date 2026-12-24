@@ -142,7 +142,7 @@ if (typeof require !== 'undefined') {
     /**
      * The AQI slot's Day max / Both hint while its source note applies: the row's own
      * by-value hint for the shown mode (args.staticHint, which the engine hands every hint
-     * resolver: its hintByValue entry, the schema.js dayMaxHints copy, so the two cannot
+     * resolver: its hintByValue entry, the status-bars-schema.js dayMaxHints copy, so the two cannot
      * drift) closed on the source's note — WAQI and Auto have no forecast to take a peak
      * from (args.notes). A non-null answer REPLACES hintByValue (engine renderRow), so
      * this returns the whole text; null for Now and whenever no note applies, so
@@ -580,7 +580,7 @@ if (typeof require !== 'undefined') {
         return graphNightTintHex(S, args.scope, args.suffix);
     });
 
-    // Row badge for the Graph colors dialog (schema.js' GRAPH_COLOR_ROWS): the preview
+    // Row badge for the Graph colors dialog (graphs-schema.js GRAPH_COLOR_ROWS): the preview
     // between a row's label and its chevron.
     //
     // ONE DOT PER PICKER in that row's sheet — three for a metric (line, fill, night
@@ -1276,7 +1276,7 @@ if (typeof require !== 'undefined') {
 
     /**
      * The colours row in a line's dialog opens the Graph colors sheet of the metric the
-     * line draws (args.sheets: schema.js GRAPH_COLOR_SHEETS); none for a line that is off.
+     * line draws (args.sheets: graphs-schema.js GRAPH_COLOR_SHEETS); none for a line that is off.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env (unused).
      * @param {{messageKey: string, sheets: Object}} args The line's picker key and the

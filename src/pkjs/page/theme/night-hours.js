@@ -1,5 +1,5 @@
 // src/pkjs/page/theme/night-hours.js — ES5, WebView (+ Node for tests). The Watchface tab's
-// shared Night hours (schema.js, Theme & night card).
+// shared Night hours (theme-schema.js, Theme & night card).
 //
 // Three night features keep hours of their own — Dim backlight (backlightDimStart/
 // EndHour, emery), the Night theme's custom hours (themeAutoStart/EndHour) and the Battery

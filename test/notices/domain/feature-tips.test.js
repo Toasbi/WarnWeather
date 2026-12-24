@@ -418,7 +418,7 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.ok(dialog, 'the Moon phase dialog is on the Alerts tab');
   assert.ok(tip.html.indexOf('For the moon at a bar\'s edge, open ' + dialog.title + ' on the ' + alertsTab.label
     + ' tab.') !== -1, tip.html);
-  // A slot's Icon row, in the dialog its Edit button opens (schema.js slotIconRow): under its card's
+  // A slot's Icon row, in the dialog its Edit button opens (status-bars-schema.js slotIconRow): under its card's
   // More options in some dialogs (Temperature's), in view in others (Humidity's), so the step stops at
   // the Edit button. Many slots have one, but not every slot: not the tip's own Moon phase and
   // Sunrise/sunset, and with the app slots in the lists, fewer than half do. So the step says many

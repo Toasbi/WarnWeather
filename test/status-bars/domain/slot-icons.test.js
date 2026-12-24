@@ -1,6 +1,6 @@
 'use strict';
 // The status slots' Icon picks (slot-icons.js): the drawing every slot of an item draws in place of
-// the item's own, picked in the Icon row of the item's dialog (schema.js slotIconRow), and how the
+// the item's own, picked in the Icon row of the item's dialog (status-bars-schema.js slotIconRow), and how the
 // bake packs it at no wire byte (status-lines.js packLine, status_line.h STATUS_KIND_DRAWN): a text
 // slot's in its kind byte with the drawn bit, its icon byte its item's own, which says whose slot it
 // is; a live slot's in its icon byte. Every watch but aplite draws picks (platform.js

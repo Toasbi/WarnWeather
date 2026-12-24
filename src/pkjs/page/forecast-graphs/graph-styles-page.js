@@ -2,7 +2,7 @@
 // settings page (src/pkjs/forecast-graphs/domain/graph-styles.js is the model, which calls a graph a graph style): the
 // Your graphs card on Graphs › Forecast (the owner's ask, 2026-11-09: a list of the graphs, each
 // with its picture, name, length and screens, the metrics it draws and the room left; a tap opens
-// the graph's dialog, schema.js graphDialog, with its settings; New graph and the Undo of a Delete
+// the graph's dialog, graphs-schema.js graphDialog, with its settings; New graph and the Undo of a Delete
 // under the rows; on a watch without graph styles the one graph), the dialog's title (the graph's
 // name, renamed there) and its Show on card with Delete under it (the page's shared parts,
 // config-ui/lib/ui.js), the swap that lets every row of the dialog edit the graph it shows, and
@@ -30,7 +30,7 @@
 // keys, so opening a graph never lights Save and Save stores the edits. The swap state lives in
 // S itself: whatever puts S back (Revert, a dialog's ×) puts the swap back with the values it
 // describes. A dialog whose graph is gone (its Delete) shows nothing, so the engine closes it
-// (graphShown, schema.js graphDialog's gate).
+// (graphShown, graphs-schema.js graphDialog's gate).
 //
 // THE LENGTH (docs/adr/0016, the owner's, 2026-12-07). A graph has no Forecast length of its own:
 // each screen draws its graph at the screen's (the screen editor's dropdown, screens-page.js). So
@@ -121,7 +121,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // The page-only items (schema.js): the card's pick and New graph's picker.
     var PICK = 'graphStylePick';
     var NEW_FROM = 'graphStyleNewFrom';
-    // A graph's dialog (schema.js graphDialog).
+    // A graph's dialog (graphs-schema.js graphDialog).
     var SHEET = 'graph';
     // A line picker's option over the limit (limitOptions): one change adds one series at most.
     // It is taken, and the line's dialog then asks which line to turn off (limitBlock).
@@ -597,7 +597,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * A pick on a line's dialog (onChange 'graphLimitPicked' on a line's metric and style and a
-     * metric's Visible values; schema.js lineSheet runs it first): while it makes the screens
+     * metric's Visible values; graphs-schema.js lineSheet runs it first): while it makes the screens
      * show more metrics than the watch can, what the row held is kept for the dialog's Undo
      * (limitBlock); else nothing is.
      * @param {Object} S Settings (the pick in them).
@@ -1141,7 +1141,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * A name typed for the picked graph (onChange 'graphStyleRenamed': the graph dialog's title,
-     * schema.js graphDialog rename): its name, '' for the default one. Written into the item as
+     * graphs-schema.js graphDialog rename): its name, '' for the default one. Written into the item as
      * stored, so the swap keeps it.
      * @param {Object} S Settings.
      * @param {*} oldValue The name before.
@@ -1368,7 +1368,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return UI.list;
     }
 
-    // ── A graph's dialog (schema.js graphDialog) ────────────────────────────
+    // ── A graph's dialog (graphs-schema.js graphDialog) ────────────────────────────
 
     /**
      * The Show on card of a graph's dialog (block 'graphShowOn'; two graphs or more): a chip per

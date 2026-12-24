@@ -474,7 +474,7 @@
     /** How a slot's warning says what the watch shows, in the slot's own dialog (present: here). */
     var THIS_SLOT = 'This slot shows <b>--</b> on your watch';
 
-    // Setup's Location card, where the place is entered (page/settings/schema.js 'location').
+    // Setup's Location card, where the place is entered (page/settings/setup-schema.js LOCATION).
     var PLACE_FIX = { label: 'Enter a place', section: 'location' };
     var PROVIDER_FIX = { label: 'Select another provider', sheet: 'weatherSources' };
 

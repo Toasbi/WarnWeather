@@ -1,5 +1,5 @@
 // test/page/status-bars/slot-icon-page.test.js — the status slots' Icon rows on the settings page
-// (schema.js slotIconRow, slot-icon-page.js): which dialogs have one and where it sits, the list
+// (status-bars-schema.js slotIconRow, slot-icon-page.js): which dialogs have one and where it sits, the list
 // (Default, None, then the Plugin value's icons with one form, in its groups), the pictures and the
 // grid they open in, and the pictures of the bars and of the watch drawing the pick
 // (preview-status-bars.js, preview-watch.js), None as no icon.

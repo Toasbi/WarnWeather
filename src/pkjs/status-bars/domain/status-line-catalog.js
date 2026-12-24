@@ -643,7 +643,7 @@
   /**
    * The per-kind "Show unit" toggles: settings key + shipped default, in ONE
    * table. Four consumers used to restate these pairs independently — the
-   * baker's formatValue arms, schema.js's unitRow calls, resetStatusSlots'
+   * baker's formatValue arms, status-bars-schema.js unitRow calls, resetStatusSlots'
    * key list, and renderSignature's — with nothing pinning the schema default
    * to the baker default. The seven kinds are exactly the ones whose slot text
    * the PHONE bakes and that print a unit (the watch-formatted kinds would need
@@ -705,7 +705,7 @@
   /**
    * The slot kinds with a day max (the Now / Day max / Both pills), and the settings
    * each owns on its Edit sheet: kind + suffix, e.g. 'windSlotOrder'. ONE table
-   * for the keys schema.js' dayMaxRows builds, resetStatusSlots clears and
+   * for the keys status-bars-schema.js dayMaxRows builds, resetStatusSlots clears and
    * renderSignature watches, so a new kind or pair setting cannot be left out of
    * one of them.
    */
@@ -852,7 +852,7 @@
   }
 
   // The phone battery's Look in a slot that has none set: the phone's icon before its charge
-  // (the Look row's default, schema.js phoneBatterySlotSheet; slot-text.js phoneBatteryLook
+  // (the Look row's default, status-bars-schema.js phoneBatterySlotSheet; slot-text.js phoneBatteryLook
   // reads anything but 'text' as it too).
   var PHONE_BATTERY_LOOK_DEFAULT = 'both';
 

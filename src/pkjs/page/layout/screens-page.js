@@ -19,7 +19,7 @@
 // Status bars tab's Your status bars card (each bar's
 // name, the screens that show it, the alerts placed on it and its picture, whose slots a tap
 // changes, the red arrow in the middle of the row; a tap on the name opens the bar's dialog,
-// schema.js barDialog, which pins the bar's picture; New status bar makes an empty bar and opens
+// status-bars-schema.js barDialog, which pins the bar's picture; New status bar makes an empty bar and opens
 // it), Setup's Rain radar picker (Off keeps the source) and the modes the page works out from
 // the screens. Every arrow, dropdown, Edit, Delete, Undo, chip and header is the page's shared part
 // (config-ui/lib/ui.js).
@@ -368,7 +368,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Open a bar's dialog (schema.js barDialog) over whatever shows: the Status bars tab, or the
+     * Open a bar's dialog (status-bars-schema.js barDialog) over whatever shows: the Status bars tab, or the
      * screen editor, which repaints as it closes. A bar New status bar just made opens with its name
      * field ready.
      * @param {string} bar An on-demand.js BARS bar.
@@ -909,7 +909,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * placed on it (barAlerts; the owner's ask, 2026-11-09: seen without opening the bar); under
      * it the bar's picture, dimmed while no screen shows it; and the red arrow of a row that
      * opens a screen of its own, in the middle of the whole row. The whole row is one button that
-     * opens the bar's dialog (schema.js barDialog; the owner's, 2026-11-14: a tap on a slot of
+     * opens the bar's dialog (status-bars-schema.js barDialog; the owner's, 2026-11-14: a tap on a slot of
      * the picture used to open that slot's picker, which hid the bar's other settings). Then New
      * status bar with how many bars
      * there are (Pebble Time 2), or with six why there is none, and the Undo after a Delete status bar.
@@ -1178,7 +1178,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * own (the editor); with two screens or more a ≡ that drags it (the arrow keys move it too)
      * and the line that says so; a ✕ on each flick
      * screen; Add screen while there are fewer than three; why a move snapped back; the Undo
-     * after a delete. The card draws it in its rows' place, above Bold values (schema.js), so it
+     * after a delete. The card draws it in its rows' place, above Bold values (screens-schema.js), so it
      * comes in a .blockrow of its own, the padding its list's rows reach over (shell.html .ui-list),
      * as the engine wraps a section's block.
      * @param {Object} S Live settings.

@@ -211,7 +211,7 @@ var dailySection = {
 // screen shares (graph-styles.js SHARED: it left the graph's dialog with High and low), saying so;
 // then Edit graph, which opens the graph's dialog over this one (its lines, rain bars and colors).
 // Larger graph fonts, the other row that left with them, sets every graph's labels, the rain
-// radar's and the health graph's too, so it went to the Watchface tab's Screens card (schema.js),
+// radar's and the health graph's too, so it went to the Watchface tab's Screens card (screens-schema.js),
 // which shows whether a screen has a forecast graph or not. schema.js gates the sheet to the
 // watches with graph styles; every other watch keeps Day / night shading in the graph's dialog.
 var graphSection = {
@@ -313,7 +313,7 @@ var graphSection = {
         showWhen: {all: [{env: 'platform', eq: 'emery'}, {key: 'screenGraphHighLow', ne: forecastAxis.OFF},
             {when: 'screenGraphTempLine'}]}
     }, {type: 'subheader', text: ''}, {
-        // The graph's own dialog (schema.js graphDialog) over this one, drawing the graph as this
+        // The graph's own dialog (graphs-schema.js graphDialog) over this one, drawing the graph as this
         // screen shows it (screens-page.js editGraphHere); a template's graph becomes one of yours.
         type: 'button',
         action: 'screenGraphEditGraph',

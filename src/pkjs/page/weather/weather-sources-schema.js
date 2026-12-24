@@ -142,7 +142,7 @@ var CALLS_LINE = {
  * Then the pickers' own section (SOURCE_PICKERS), which has no rows: the list opens them over
  * the dialog. Never opened as a dialog itself (sheetOnly): the values hydrate and serialize with
  * the blob, as graphStyleKeys does for New graph.
- * @param {function(string, ?Object): Object} keyRow schema.js keyRow: the row under a picker
+ * @param {function(string, ?Object): Object} keyRow data-sources-schema.js keyRow: the row under a picker
  *   that opens its key's dialog.
  * @returns {Object[]} Schema sections (sheetOnly).
  */

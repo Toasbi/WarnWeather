@@ -452,7 +452,7 @@ var ALERT_LEVEL_CARDS = {
     }]
 };
 // The weather alerts' rows and sheets, in the card's order. `title` names both of a kind's
-// sheets (its alert sheet here, its slot sheet — schema.js alertSlotSheet); `subject` and
+// sheets (its alert sheet here, its slot sheet — status-bars-schema.js alertSlotSheet); `subject` and
 // `iconName` feed the alert sheet's intro; `daySubject`, on a kind with one level a day
 // (pollen: status-wire alertReading reads today's band), names that level, so the intro and
 // the Days hint speak of the day's level, not of the rest of today's peak; `why` is the

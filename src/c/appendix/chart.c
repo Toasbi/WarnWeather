@@ -91,7 +91,7 @@ static GFont chart_axis_font(void) {
 
 static ChartAxisLabel chart_axis_label(void) {
 #ifdef PBL_PLATFORM_EMERY
-    // emery: the only platform offering the toggle (schema.js gates the row on
+    // emery: the only platform offering the toggle (screens-schema.js gates the row on
     // platform == 'emery') and the only one whose strips fit GOTHIC_18. The whole box
     // derives from the tier's content height (== the Gothic nominal size,
     // layers/layer_util.h) via the measured ink model (appendix/status_metrics.h): ink

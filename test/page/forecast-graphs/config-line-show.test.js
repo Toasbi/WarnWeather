@@ -24,7 +24,7 @@ const SHOW_KEYS = { wind: 'windLineShow', gust: 'gustLineShow', uv: 'uvLineShow'
 const BASALT = platform.computeEnv({ platform: 'basalt' });
 const APLITE = platform.computeEnv({ platform: 'aplite' });
 const graphsTab = schema.tabs.find((t) => t.id === 'graphs');
-// Each forecast line's dialog (schema.js GRAPH_LINES), opened from the Lines card: its
+// Each forecast line's dialog (graphs-schema.js GRAPH_LINES), opened from the Lines card: its
 // picker first, then the rows the old Forecast tab stacked under that picker.
 const LINE_SHEETS = { secondaryLine: 'lineMain', thirdLine: 'lineSecond', fourthLine: 'lineThird',
   fifthLine: 'lineFourth' };

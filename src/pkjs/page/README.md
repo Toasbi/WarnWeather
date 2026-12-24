@@ -12,13 +12,19 @@ same contexts as the phone app:
 
 | Folder | What it holds |
 | --- | --- |
-| `settings/` | the page's entry (`index.js`, which calls `createConfig`), the schema (`schema.js`), the custom blocks (`blocks.js`), the build-time hook (`onbuild.js`), the defaults policy, the setup wizard (`wizard/`), the saved presets (what a preset holds, `saved-presets-look.js`; which preset is on, `saved-presets-on.js`; the My presets and Discover presets windows, `saved-presets-window.js`; and the switcher, the list and the taps, `saved-presets-page.js`) and the shared SVG helpers |
+| `settings/` | the page's entry (`index.js`, which calls `createConfig`), the schema's table of contents (`schema.js`: the tabs and what is on each), the presets' and the Setup tab's schema modules, the custom blocks (`blocks.js`), the build-time hook (`onbuild.js`), the defaults policy, the setup wizard (`wizard/`), the saved presets (what a preset holds, `saved-presets-look.js`; which preset is on, `saved-presets-on.js`; the My presets and Discover presets windows, `saved-presets-window.js`; and the switcher, the list and the taps, `saved-presets-page.js`) and the shared SVG helpers |
 | `weather/` | the provider and radar rows, the key status and Test buttons (`keys/`), the request budgets (`budgets/`), the Weather tab (`weather-tab/`), the radar preview, the weather condition icons (`condition-icons.js`) and the watch's own status icon drawings for the pictures of the watch (`pixel-icon.js`) |
 | `forecast-graphs/` | the graph styles page, the line and metric rows, the forecast, axis, rain and stripe previews |
 | `status-bars/` | the status bar preview, the slot icons and the reset to defaults |
 | `alerts/` | the Alerts tab and its level rows |
 | `layout/` | the screens page, the watch preview, the presets, the clock glyphs and the watch's text fonts |
 | `calendar/`, `theme/`, `health/`, `notices/`, `telemetry/` | each context's rows and previews |
+
+Each area's settings are declared in a schema module of its own context, `*-schema.js`
+(`layout/screens-schema.js`, `theme/theme-schema.js`, `status-bars/status-bars-schema.js`, …), and
+`settings/schema.js` puts them on their tabs. The gates several of them share are in
+`settings/schema-gates.js`. To find a setting, start at `schema.js`; to add one, add it to its
+area's module.
 
 A module the page and the phone app both use (a palette, the news protocol, the weather tab's
 model) is domain code of its context and lives in `src/pkjs/<context>/domain/`, not here.

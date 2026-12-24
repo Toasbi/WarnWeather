@@ -109,7 +109,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // screen's 3-day and 5-day cards (the owner's, 11 Dec: "first compact and then daily summary").
     var DAYS_LAYOUT_OPTS = [['Compact', 'compactCal'], ['Daily summary', 'daily'], ['Summary on top', 'dailyTop'],
         ['Full calendar', 'fullCal']];
-    // schema.js' two theme selects: colour watches get four, black-and-white ones dark and light.
+    // theme-schema.js' two theme selects: colour watches get four, black-and-white ones dark and light.
     var THEME_OPTS_COLOR = [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']];
     var THEME_OPTS_BW = [['Dark', 'dark'], ['Light', 'light']];
     var THEME_DESC = {

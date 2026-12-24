@@ -16,7 +16,7 @@
 // once it is there, the chip says so.
 //
 // Apply closes either window, and its × closes it keeping what it changed, as Done does elsewhere
-// (schema.js closeKeeps). What the taps do is saved-presets-page.js's, which preset is on
+// (presets-schema.js closeKeeps). What the taps do is saved-presets-page.js's, which preset is on
 // saved-presets-on.js's.
 //
 // Each part follows the page's own: a row's name with the pencil after it as a dialog's title

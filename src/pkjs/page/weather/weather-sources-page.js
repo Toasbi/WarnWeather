@@ -424,7 +424,7 @@
      * sends none of (fillsOf), or none. The Provider's weather model counts (some of Open-Meteo's
      * bring no precipitation amount), and a reading that is not filled comes only from a pick
      * (that precipitation amount). A status slot that shows a reading from none shows --, so its
-     * dialog says where to pick a source (schema.js sharingSlotSheets, the weatherFeed when
+     * dialog says where to pick a source (status-bars-schema.js sharingSlotSheets, the weatherFeed when
      * resolver).
      * @param {?Object} S Settings.
      * @param {?Object} env Platform env.

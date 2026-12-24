@@ -334,7 +334,7 @@ test('each colour is the one picked for the theme, muted before now', () => {
 // The weather the graph's other previews draw crosses one step at most.
 test('the Temperature colors dialog\'s preview shows every colour picked there, at every length, in both units and themes', () => {
   /**
-   * What the dialog pins over its pickers (schema.js graphColorSheet).
+   * What the dialog pins over its pickers (graphs-schema.js graphColorSheet).
    * @param {Object} over Settings over S0.
    * @param {Object} env Platform env.
    * @returns {string[]} The curve's colours from now on, from the top.

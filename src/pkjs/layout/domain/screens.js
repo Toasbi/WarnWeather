@@ -723,7 +723,7 @@
   // unmakes one, and every screen that showed it drops the row.
   // Every bar but the Watch bar.
   var MAX_BARS = onDemand.BARS.length - 1;
-  // The settings page opens each bar in a dialog of its own (schema.js barDialog): its sheet id
+  // The settings page opens each bar in a dialog of its own (status-bars-schema.js barDialog): its sheet id
   // is BAR_SHEET + the bar ('bar-forecast').
   var BAR_SHEET = 'bar-';
 

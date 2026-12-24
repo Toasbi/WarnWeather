@@ -54,7 +54,7 @@ var ALERT_VOICE = {
     // title says what the pair is for, the label which two values the thumbs set.
     rangeLabel: 'Warn · danger',
     // No switch on the group: a weather kind's highlight switch is the slot sheet's
-    // 'Alert highlighting' row (schema.js highlightToggle), and its alert's switch heads the
+    // 'Alert highlighting' row (status-bars-schema.js highlightToggle), and its alert's switch heads the
     // Alert sheet.
     switchLabel: null,
     intro: 'Set the warn and danger levels for this value. From the warn level, the alert icon ' +
@@ -139,7 +139,7 @@ function nextDayMarkOptions(sample) {
 // reset — and, in the goal voice only, the Goals switch), a zoned
 // dual-thumb slider for the warn/danger pair, and the warn look + two color
 // pickers. A weather kind's group has no switch: its highlight switch is the slot
-// sheet's 'Alert highlighting' row (schema.js highlightToggle), and its warn look + colors style the alert
+// sheet's 'Alert highlighting' row (status-bars-schema.js highlightToggle), and its warn look + colors style the alert
 // icon whether or not that is on, so they are always live. Values live in the kind's
 // DISPLAYED unit (wind unit / km-mi / hours); a blank pair means the kind's seed
 // pair (status-thresholds.js resolvedPair), and toggling off keeps the pair — the
@@ -151,9 +151,9 @@ function nextDayMarkOptions(sample) {
 // on aplite / with health off); color pickers additionally hide on B&W
 // (capability + bw theme).
 // The group has ONE home per kind: the goal kinds' slot sheet
-// (schema.js goalSlotSheet), and for the five alert kinds the
+// (status-bars-schema.js goalSlotSheet), and for the five alert kinds the
 // alert sheet their Alerts-tab row opens (alerts-schema.js alertSheet) — their slot
-// sheets carry a row to it instead (schema.js alertSlotSheet's alertLevelsRow), so every key
+// sheets carry a row to it instead (status-bars-schema.js alertSlotSheet's alertLevelsRow), so every key
 // renders in exactly one place.
 // It is built in two halves: levelLead (the header, the slider and the hidden companions)
 // and levelLook (the warn look and the two colours). A goal sheet runs them back to back

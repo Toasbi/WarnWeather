@@ -877,7 +877,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // Set only when the header outgrew MAX_SETTINGS_BYTES and lost its longest text fields
         // (fitHeader). Lockstep with handler.ts -- deploy it first.
         settingsTrimmed: undefined,
-        // emery only: the one watch with the toggle (schema.js shows the row there alone).
+        // emery only: the one watch with the toggle (screens-schema.js shows the row there alone).
         largeGraphFont: isEmery ? Boolean(safe.largeGraphFont) : undefined,
         // Each screen's Forecast length (docs/adr/0016), the option its forecast graph draws: 12 /
         // 24 / 48 (48 = the long span, whatever its label), or 72 / 120 for 3 days and 5 days, 0 for

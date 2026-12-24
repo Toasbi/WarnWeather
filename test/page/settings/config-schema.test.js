@@ -2318,7 +2318,7 @@ test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in w
   // slot' per slot instead of one per kind, since its Look is each slot's own; each serves
   // BOTH phone-battery kinds (18 and 19, the Icon + text and the Text look), which share
   // key 'PhoneBattery'. The weather condition slot's dialog follows, then the three weather slots
-  // that take another kind, in the slot list's order (schema.js sharingSlotSheets), then
+  // that take another kind, in the slot list's order (status-bars-schema.js sharingSlotSheets), then
   // the Plugin value's: one that each slot opens for itself (sheetArgs), as its source is each
   // slot's own. Its Add values, which opens over it, follows; then the app slots' dialogs, each a
   // Plugin value slot with its app fixed, in the catalog's order (app-slots-schema.js).
@@ -2753,7 +2753,7 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   // gate and the color pickers' COLOR-capability + non-B&W-theme rules.
   const watch = schema.tabs.find((t) => t.id === 'watch');
   // Bars 4 to 6's made flags and the bars' names ride a sheetOnly section of their own, never
-  // opened as a sheet of its own (schema.js barKeysSection), and so do how often each plugin is
+  // opened as a sheet of its own (status-bars-schema.js barKeysSection), and so do how often each plugin is
   // read and Add value's lists, which have no rows (plugin-value-schema.js); a value's screen
   // opens over the Plugin value's dialog and holds no levels either, nor does each bar's dialog,
   // a sheet that holds slots (barDialog).
@@ -2944,7 +2944,7 @@ const slotRowsOf = (sheet) => {
   return hdr === -1 ? sheet.items : sheet.items.slice(0, hdr);
 };
 // The rows a card shows before its More options, which the engine draws after them, behind the
-// fold: the Icon row (schema.js slotIconRow) is under More options in every slot dialog whose card
+// fold: the Icon row (status-bars-schema.js slotIconRow) is under More options in every slot dialog whose card
 // has rows of its own besides it.
 const inView = (rows) => rows.filter((i) => !i.more);
 

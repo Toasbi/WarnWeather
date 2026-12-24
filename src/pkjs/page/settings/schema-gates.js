@@ -1,7 +1,6 @@
 // src/pkjs/page/settings/schema-gates.js — ES5, PKJS-parsed. The gates and copy links the
-// settings schema's modules share, split out of schema.js so the modules that build parts
-// of the schema (schema.js, level-rows-schema.js, alerts-schema.js and
-// forecast-lines-schema.js) can read them without requiring each other: the named
+// settings schema's modules share (page/<context>/*-schema.js), so that they can read them
+// without requiring each other: the named
 // showWhen predicates (the capability gates and the setting gates several rows repeat),
 // the one-pass gateAll and its siblings that combine predicates (bothWhen, alsoWhen), the
 // link that brings a card into view, the link row a reset rides and the After a flick row
@@ -34,7 +33,7 @@ var HEALTH_ITEM_WHEN = {env: 'health'};
 // health-capable watches without a heart-rate sensor). Its dialog's Icon row, the dialog's only
 // row, so the dialog has it wherever the slot's Edit button opens it (blocks.js ICON_ONLY).
 var HR_SLOT_WHEN = {all: [HEALTH_ITEM_WHEN, {env: 'hr'}]};
-// "This watch draws a slot's Icon pick" — every slot dialog's Icon row (schema.js slotIconRow).
+// "This watch draws a slot's Icon pick" — every slot dialog's Icon row (status-bars-schema.js slotIconRow).
 // aplite's lean status row draws each slot's own icon and its line walk refuses a pick
 // (platform.js SLOT_ICON_PLATFORMS, wscript WW_SLOT_ICONS), and a watch that didn't say draws none.
 var SLOT_ICONS_WHEN = {env: 'slotIcons'};
@@ -64,6 +63,8 @@ var ON_DEMAND_WHEN = {env: 'onDemand'};
 function sectionLink(section, label) {
     return '<button type="button" class="txt-link" ' + placeAttrs({section: section}) + '>' + label + '</button>';
 }
+// The link the copy of several modules ends on: where the radar, the air quality and the weather come from.
+var DATA_SOURCES_LINK = sectionLink('dataSources', 'Setup › Data sources');
 // "This watch reports its battery charge in 5 % steps" (emery): the Battery item's warn
 // level steps by 5 there and by 10 everywhere else.
 var FINE_BATTERY_WHEN = {env: 'fineBattery'};
@@ -273,6 +274,7 @@ module.exports = {
     alsoWhen: alsoWhen,
     bothWhen: bothWhen,
     sectionLink: sectionLink,
+    DATA_SOURCES_LINK: DATA_SOURCES_LINK,
     linkRow: linkRow,
     noteCards: noteCards
 };

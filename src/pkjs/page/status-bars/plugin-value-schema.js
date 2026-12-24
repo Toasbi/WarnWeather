@@ -36,7 +36,7 @@ var gates = require('../settings/schema-gates.js');
 /**
  * The Plugin value dialog, which each slot opens for itself: the note while one of the slot's
  * values is Muninn's, then its Look and Icon, the text card, and its Updates.
- * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf: a slot
+ * @param {function(string, string, Object[], string): Object} sheetOf status-bars-schema.js sheetOf: a slot
  *   dialog's envelope (gated where the watch has slot dialogs).
  * @returns {Object} Schema section (sheetOnly) with every slot as its arguments (catalog
  *   everySlotKey; its sheet id catalog editSheet's before the slot).
@@ -246,14 +246,14 @@ function valueSection(keys) {
  * The Plugin value's dialog (slotDialog), the one section every slot opens: the four bars' and
  * bars 4 to 6's, in the catalog's line order, its Add values (addSection) and its values' screens
  * (valueSection).
- * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf.
+ * @param {function(string, string, Object[], string): Object} sheetOf status-bars-schema.js sheetOf.
  * @returns {Object[]} Schema sections (sheetOnly).
  */
 function dialogSections(sheetOf) {
     return [slotDialog(sheetOf), {
         // How often each plugin's values are read, one setting for every slot
         // (plugin-value-slots.js EVERY_KEY), which the slots' Updates rows write: a hidden key of
-        // a section never opened, as the bars' names are (schema.js barKeysSection).
+        // a section never opened, as the bars' names are (status-bars-schema.js barKeysSection).
         sheetOnly: true,
         sheetId: 'pluginValueEvery',
         items: [{type: 'hidden', messageKey: pluginSlots.EVERY_KEY, defaultValue: '', sticky: false}]

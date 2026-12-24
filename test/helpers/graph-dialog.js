@@ -1,4 +1,4 @@
-// test/helpers/graph-dialog.js — the graph dialog as the schema writes it (schema.js graphDialog):
+// test/helpers/graph-dialog.js — the graph dialog as the schema writes it (graphs-schema.js graphDialog):
 // the dialog's section and its cards, each the items between one subheader and the next, so a
 // test reads a card's rows by its title as it read the Forecast pane's sections before they moved
 // into the dialog.

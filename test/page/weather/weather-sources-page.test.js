@@ -561,7 +561,7 @@ test('the Bars row says the bars stay empty while the weather model goes without
 });
 
 // A status slot that shows a reading the weather goes without shows --, so its dialog says where
-// to pick a source (schema.js sharingSlotSheets), by where the reading comes from with the
+// to pick a source (status-bars-schema.js sharingSlotSheets), by where the reading comes from with the
 // settings (readingFeed; the when resolver weatherFeed).
 test('where a reading comes from: its pick, the Provider, Open-Meteo\'s fill, or none', () => {
   const feed = (over, reading) => page.readingFeed(Object.assign({}, NONE, over), BASALT, reading);

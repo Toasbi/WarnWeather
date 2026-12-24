@@ -183,7 +183,7 @@ var TIPS = [
         // the Alerts tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the
         // Alerts tab is, which is where the slots are: every watch but aplite (platform.js
         // isOnDemandPlatform). With them, the Icon row of each slot's dialog with a fixed icon
-        // (status-bars/domain/slot-icons.js), in view or under its More options (schema.js
+        // (status-bars/domain/slot-icons.js), in view or under its More options (status-bars-schema.js
         // slotIconRow), so the step stops at the Edit button, and says many slots: Moon phase and
         // Sunrise/sunset have no Icon row, nor do City, the weather condition and the app slots, and a
         // pick changes every slot set to that item (the row's hint says so). The rows are where the watch draws

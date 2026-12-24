@@ -26,7 +26,7 @@ var pluginValueSchema = require('./plugin-value-schema.js');
 /**
  * An app slot's dialog: Look and Icon, the app's card, and its Updates, unless the app's read is
  * fixed (APPS updates false: the Tide).
- * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf: a slot
+ * @param {function(string, string, Object[], string): Object} sheetOf status-bars-schema.js sheetOf: a slot
  *   dialog's envelope (gated where the watch has slot dialogs).
  * @param {string} code The app slot's item code (status-line-catalog.js), e.g. 'stock'.
  * @returns {Object} Schema section (sheetOnly) with every slot as its arguments (catalog
@@ -95,7 +95,7 @@ function updatesCard(slot, every) {
 
 /**
  * The app slots' dialogs, in the catalog's order.
- * @param {function(string, string, Object[], string): Object} sheetOf schema.js sheetOf.
+ * @param {function(string, string, Object[], string): Object} sheetOf status-bars-schema.js sheetOf.
  * @returns {Object[]} Schema sections (sheetOnly).
  */
 function dialogSections(sheetOf) {
