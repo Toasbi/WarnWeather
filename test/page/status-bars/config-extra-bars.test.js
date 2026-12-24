@@ -16,14 +16,14 @@ const ONE_SCREEN = { provider: 'dwd', layoutPreset: 'custom', viewCount: '1', vi
   viewBody0: 'forecast', viewUpper0: 'weather', viewLower0: 'off', viewOrder0: 'TACB' };
 
 /**
- * Boot the page on the Status bars tab.
+ * Boot the page on Watchface › Status bars.
  * @param {Object} [cfg] stored settings over ONE_SCREEN
  * @param {string} [platformName] Pebble platform (default emery)
  * @returns {Object} the page-harness handle
  */
 function statusTab(cfg, platformName) {
   const page = bootGeneratedPage(Object.assign({}, ONE_SCREEN, cfg || {}), platformName || 'emery');
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   return page;
 }
 
@@ -46,7 +46,6 @@ test('New status bar on the Your status bars card: an empty "Status bar 4" at on
   const page = statusTab();
   let html = page.scroll.innerHTML;
   assert.ok(html.indexOf('<button type="button" class="ui-row ui-new" data-action="newBar">') !== -1, 'the New status bar row');
-  assert.ok(html.indexOf('<span class="ui-n">New status bar</span><span class="ui-d">3 of 6 status bars</span>') !== -1, 'its count');
   assert.equal(barLine(html, 'bar4'), '', 'no bar 4 before New status bar');
   page.tapAction('newBar');
   assert.equal(page.S.statusBar4Made, true, 'bar 4 made');
@@ -64,7 +63,6 @@ test('New status bar on the Your status bars card: an empty "Status bar 4" at on
   // The list shows it at once, on no screen yet.
   html = page.scroll.innerHTML;
   assert.ok(barLine(html, 'bar4').indexOf('<span class="ui-n">Status bar 4</span><span class="ui-d">No screen</span>') !== -1);
-  assert.ok(html.indexOf('<span class="ui-d">4 of 6 status bars</span>') !== -1, 'the count follows');
   // A name typed and OK: the bar is called that.
   page.typeName('[data-dlg-rename-in]', 'Commute');
   page.okRename();
@@ -177,7 +175,7 @@ test('the screen editor: + New status bar puts an empty bar on the screen and op
   ed = editorBody(page);
   // The new bar's row is a bar's row: its name and its Edit.
   assert.ok(ed.indexOf('<div class="se-mid"><span class="se-name">Commute</span><span class="se-ctl">'
-    + '<button type="button" class="thr-btn" data-se="editbar"') !== -1, 'the editor shows the new name');
+    + '<button type="button" class="thr-btn" data-se="edit"') !== -1, 'the editor shows the new name');
   assert.deepEqual(editorAddChips(ed), ['Rain radar', 'Health graph', 'Calendar', 'Daily summary'],
     'two bars on the screen: no third; a second graph still fits, the forecast graph 2 rows tall (docs/adr/0015, '
     + 'its 2026-12-12 amendment), and Daily summary');

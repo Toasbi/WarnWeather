@@ -50,7 +50,7 @@
 // forecast graph draws, as a template graph (graph-styles.js TEMPLATE GRAPHS: none of your six
 // until you edit it, and it goes with the screen): a card that picks its graph next (rolls) one of
 // yours or a template's at the length picked (screens-page.js: your graphs, then the templates,
-// wizard-forecast.js LOOKS, the Graphs tab's); a card of the 3-day and 5-day groups, and Daily
+// wizard-forecast.js LOOKS, the Graphs pane's); a card of the 3-day and 5-day groups, and Daily
 // summary above the clock, its own (CARD GRAPHS). The bars it shows are yours: adding a screen
 // changes no bar's slots (a bar shown for the first time takes its default slots, as every screen
 // edit does), and the Watch bar stays as it is. A watch with one graph keeps that graph on every

@@ -1,4 +1,4 @@
-// src/pkjs/page/forecast-graphs/forecast-hints.js — ES5, WebView. The Forecast tab's line resolvers,
+// src/pkjs/page/forecast-graphs/forecast-hints.js — ES5, WebView. The forecast graph's line resolvers,
 // split out of blocks.js: the metric and line-style pickers' options (forecastMetric,
 // lineStyleOptions) and the hints of every row a forecast line carries — the scale copy
 // under its metric and style pickers (forecastMetricHint, lineStyleHint), its Visible
@@ -566,7 +566,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.displayResolvers.register('gridValuesShown', gridValuesShown);
 
-    // The line styles' picker vocabulary, for the Graphs tab's line summaries (blocks.js
+    // The line styles' picker vocabulary, for the graph dialog's line summaries (blocks.js
     // lineSummary), which load after this file; the metrics' is forecast-metrics.js.
     PConf.forecastLineOptions = {styles: LINE_STYLE_OPTIONS};
 

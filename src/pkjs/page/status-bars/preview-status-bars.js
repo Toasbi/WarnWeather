@@ -1,6 +1,6 @@
 // src/pkjs/page/status-bars/preview-status-bars.js — ES5, WebView (+ Node for tests). The status bars'
 // pictures: one bar's three slots as sample values, left, middle and right (barPicture: the
-// Status bars tab's Your status bars card draws each bar with it inside the row a tap on which
+// Status bars pane's Your status bars card draws each bar with it inside the row a tap on which
 // opens the bar's dialog, and a bar's dialog draws its bar large), and the preview pinned above
 // every slot dialog (block 'statusBarsPreview'): the bar the dialog was opened from, else every
 // bar the watch draws right now, one line each. They are pictures alone: no slot takes a tap of
@@ -15,7 +15,7 @@
 // where it doesn't), and the watch's own shapes for the kinds it renders itself (steps
 // '6.2k', sleep '7h12'). Which item a slot holds is the catalog's own resolution
 // (status-line-catalog.js resolveSelection — defaults and availability included), and
-// which bars exist is on-demand.js barExists, the rule the Status bars tab gates its
+// which bars exist is on-demand.js barExists, the rule the Status bars pane gates its
 // cards by — for the Watch and Forecast bars only where a view of the layout seats
 // them, for the Radar and Health bars wherever a screen shows them. The
 // watch draws an icon beside most items; the preview shows the page's copy of each
@@ -359,7 +359,7 @@
 
     /**
      * The glyph a slot's text follows on this watch: the page's copy of the watch's icon
-     * (status-slot-icons.js), where the watch draws one. The Status bars tab's rows and the
+     * (status-slot-icons.js), where the watch draws one. The Status bars pane's rows and the
      * watch pictures (preview-watch.js) both ask here.
      * @param {string} code The slot's item.
      * @param {Object} [env] Platform env.
@@ -456,7 +456,7 @@
 
     /**
      * One bar's three slots as the watch prints them: the item each holds (barCodes), its
-     * sample text and whether the wind arrow follows it. The Status bars tab's rows and the
+     * sample text and whether the wind arrow follows it. The Status bars pane's rows and the
      * Watchface tab's watch (preview-watch.js) both read their slots here.
      * @param {Object} S Settings.
      * @param {Object} env Platform env.

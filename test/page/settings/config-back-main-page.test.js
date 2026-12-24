@@ -1,13 +1,13 @@
 'use strict';
 // The phone's Back with nothing open on the settings page (engine.js baseBack, the base of
-// src/pkjs/config-ui/lib/back-steps.js): on another tab it brings back the tab the page opened on;
+// src/pkjs/config-ui/lib/back-steps.js): elsewhere it brings back the tab and pane the page opened on;
 // there, with changes not saved, it asks first (Save your changes?: Save, Discard, or Back to keep
 // editing), and with none the page closes itself, as Back always closed it. Driven on the real
 // generated page (page-harness.js) over a history that behaves as the WebView's (fake-history.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
-const { activeTab } = require('../../helpers/page-rows.js');
+const { activeTab, activePane } = require('../../helpers/page-rows.js');
 
 /**
  * Boot the page with a history and a native <dialog>.
@@ -17,6 +17,17 @@ const { activeTab } = require('../../helpers/page-rows.js');
  */
 function boot(cfg, history) {
   return bootGeneratedPage(cfg, 'basalt', { dialog: true, history: history || true });
+}
+
+/**
+ * Change a setting, Night theme on the Style pane, and go back to the pane the page opened on.
+ * @param {Object} page The page handle.
+ * @returns {void}
+ */
+function change(page) {
+  page.clickTab('watchface:style');
+  page.clickToggle('themeAuto');
+  page.clickTab('watchface:screens');
 }
 
 /**
@@ -51,6 +62,21 @@ test('Back with nothing open on another tab brings back the Watchface tab, and t
   assert.equal(page.phone.layers, 1, 'the page went forward to its own entry again');
 });
 
+test('Back on another pane, or on another tab after it, brings back the Screens pane in one step', () => {
+  const page = boot();
+  assert.equal(activePane(page), 'watchface:screens', 'the page opens on Screens');
+  ['watchface', 'setup'].forEach((from) => {
+    page.clickTab('watchface:graphs');
+    page.clickTab(from);
+    page.phone.back();
+    assert.equal(activePane(page), 'watchface:screens', 'from ' + from);
+    assert.equal(page.phone.left, false);
+    page.phone.land();
+  });
+  page.phone.back();
+  assert.ok(page.closed(), 'there, with nothing changed, Back closes the page');
+});
+
 test('Back on the Watchface tab with nothing changed closes the page and saves nothing', () => {
   const page = boot();
   page.clickTab('setup');
@@ -63,7 +89,7 @@ test('Back on the Watchface tab with nothing changed closes the page and saves n
 
 test('changes not saved: Back asks first, and Back on the question keeps editing', () => {
   const page = boot();
-  page.clickToggle('themeAuto');
+  change(page);
   const changed = page.S.themeAuto;
   page.phone.back();
   assert.ok(asks(page), 'Save your changes?');
@@ -82,7 +108,7 @@ test('changes not saved: Back asks first, and Back on the question keeps editing
 
 test('Save on the question saves the changes', async () => {
   const page = boot();
-  page.clickToggle('themeAuto');
+  change(page);
   const changed = page.S.themeAuto;
   page.phone.back();
   tapConfirm(page, 'action');
@@ -93,7 +119,7 @@ test('Save on the question saves the changes', async () => {
 
 test('Discard on the question closes the page and saves nothing', () => {
   const page = boot();
-  page.clickToggle('themeAuto');
+  change(page);
   page.phone.back();
   tapConfirm(page, 'save');
   assert.ok(page.closed());
@@ -101,7 +127,7 @@ test('Discard on the question closes the page and saves nothing', () => {
 
 test('Save on the question still asks about a row that needs attention, as the Save button does', async () => {
   const page = boot({ provider: 'openweathermap', owmApiKey: '' });
-  page.clickToggle('themeAuto');
+  change(page);
   page.phone.back();
   tapConfirm(page, 'action');
   assert.equal(asks(page), false);
@@ -134,7 +160,7 @@ test('a page that opens on the Weather tab: Back brings the Weather tab back', (
 
 test('Back while a save is under way does nothing: the save lands', async () => {
   const page = boot();
-  page.clickToggle('themeAuto');
+  change(page);
   const changed = page.S.themeAuto;
   page.tapSave();
   page.phone.back();
@@ -159,7 +185,7 @@ test('the page gets its entry at the first tap, also one that opens nothing', ()
 
 test('Back on Revert\'s dialog keeps the changes, and the focus goes back to Revert', () => {
   const page = boot();
-  page.clickToggle('themeAuto');
+  change(page);
   const changed = page.S.themeAuto;
   page.window.document.getElementById('revert').dispatch('click', {});
   assert.ok(page.modal.innerHTML.indexOf('Undo your changes?') !== -1, 'Revert asks first');

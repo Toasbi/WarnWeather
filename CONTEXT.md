@@ -211,10 +211,9 @@ URL leaves them, the same on every watch, and apart from them the watch's App's 
 A preset is on while an Apply of it would change none of the page's settings
 (`saved-presets-on.js`); with none on, the page's look is Your
 settings, not saved as a preset. It holds how the watch looks and nothing else (the owner,
-12 Dec: "just the looks"): the settings of the Watchface, Status bars and Graphs tabs and of the
-bars' On demand items that are off their default, but for those that say how the watch behaves
-(screen switching, the battery saver, the dim backlight, the night theme's hours) or hold the
-user's own values (the goals, the heart-rate scale, a slot's countdown date, the week's first day,
+12 Dec: "just the looks"): the settings of the Watchface tab and of the bars' On demand items that
+are off their default, but for those that say how the watch behaves (screen switching, the battery
+saver, the dim backlight, the night theme's hours) or hold the user's own values (the goals, the heart-rate scale, a slot's countdown date, the week's first day,
 12h or 24h) (`saved-presets-look.js` lookKeys, the one place that says which, pinned per watch by
 `test/saved-presets-look.golden.json`). It never holds a private setting
 (`src/pkjs/settings/domain/private-settings.js`: the API keys, the location, the user's own words,
@@ -547,7 +546,7 @@ the condition's short form alone, and it cuts the date.
 _Avoid_: abbreviation.
 
 **Bold values**:
-The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`;
+The one Bold setting, a switch, in Watchface › Style's Theme & text card (`statusBoldAll`;
 the owner, 5 Dec: all bold, or off), on for a new install (the owner, 11 Dec: "its easier to
 read"), while an existing install keeps what it had: off unless it was turned on
 (`clay-settings.js` upgradeBackfill). On, every value the status bars and the alerts
@@ -860,10 +859,10 @@ _Avoid_: Left axis values (the old name), axis values (the graph dialog's card i
 How a screen shows its forecast graph on emery: High and low, Grid lines, Grid line values and
 Day / night shading (`viewHighLow<i>`, `viewGridLines<i>`, `viewGridValues<i>`, `viewShading<i>`;
 `view-cycle.js` `GRAPH_DISPLAY`). The forecast graph row's Edit in the screen editor opens the
-**forecast graph sheet** over it: the screen's picture, the four, then under More options
+**forecast graph sheet** over it: the screen's picture, the four, then
 "High/low includes feels-like & dew point" (one setting for every graph, `graph-styles.js`
 SHARED), then Edit graph, which opens the graph's dialog (its lines, rain bars and colors). Larger
-graph fonts, every graph's labels, sits in the Watchface tab's Screens card. A value the screen
+graph fonts, every graph's labels, sits beside Bold values in Watchface › Style. A value the screen
 has none of is its graph style's stored one, so settings stored before read as they did.
 `src/pkjs/forecast-graphs/domain/graph-display.js` reads and writes them, and the phone lays them
 over the graph's values in the record it sends for the screen: two screens with one graph and two
@@ -1011,7 +1010,7 @@ weather provider: DWD (best radar in Germany, exact spot and nearby area), Met.n
 radar in the Nordics, exact spot), Rainbow (global satellite and radar nowcast, exact spot,
 worldwide) or Tomorrow.io (ML nowcast on the user's own key, exact spot, worldwide). Every
 source answers the same interface, and "off" is itself a source whose tuples clear the radar.
-Rainbow is two sources, and the Radar provider picker (Graphs tab › Rain radar) offers both.
+Rainbow is two sources, and Rain radar in Setup › Data sources offers both.
 "Rainbow (limited)" (id `rainbow`) is shared Rainbow: it goes through the project's proxy
 on the project's key and its monthly allowance, so it refreshes at most every
 30 minutes. That is one request per UTC-aligned half-hour slot, wherever the watch is:

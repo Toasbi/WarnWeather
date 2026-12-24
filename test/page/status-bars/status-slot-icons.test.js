@@ -116,7 +116,7 @@ test('every slot item the watch draws a glyph for has the page copy, and no othe
   assert.equal(slotIcon('phoneBattery', basalt, { statusTopLeftPhoneBatteryLook: 'text' }, 'statusTopMid'),
     ICONS.phoneBattery, 'another slot keeps its own look');
   // The watch battery is its own drawn glyph on the bars (preview-watch.js batteryGlyph);
-  // its registered outline is the Alerts rows' and the Status bars tab's.
+  // its registered outline is the Alerts rows' and the bars'.
   assert.equal(slotIcon('battery', basalt), ICONS.battery);
   // The sun and moon slots: Sunrise/sunset by its Shows, the sun's arrow or the sample's dusk, the
   // Clear sun, and the sample's waning gibbous moon by its Look (slot-text.js moonIcon): the full

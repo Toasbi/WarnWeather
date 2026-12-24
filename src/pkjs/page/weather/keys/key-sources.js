@@ -53,9 +53,9 @@
     // its entry IS that provider's (name, key field, Test, reasons, the daily usage line)
     // with only the sheet changed; the weather updates and the radar requests keep their
     // answers under the one id 'tomorrowio', so the newest of them is the key's verdict on
-    // both pickers. Radar-only, the key lives in the Rain radar pane's own Tomorrow.io sheet;
-    // while Tomorrow.io is the weather provider too, Setup's sheet holds it (sharedSheet), so
-    // the Radar provider's key row and Save dialog open that one, and its summary and tab dot
+    // both pickers. Radar-only, the key lives in the radar source's own Tomorrow.io sheet;
+    // while Tomorrow.io is the weather provider too, that provider's sheet holds it (sharedSheet),
+    // so the radar source's key row and Save dialog open that one, and its summary and tab dot
     // read the Weather provider's state.
     var RADAR_SOURCES = {
         rainbowkey: {name: 'Rainbow', sheetId: 'radarKeyRainbow', keyField: 'rainbowApiKey', test: true,

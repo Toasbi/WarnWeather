@@ -799,19 +799,17 @@
     }
 
     /**
-     * Whether a card of a countdown's dialog opens with its More options out (when resolver
-     * 'countdownOwn'): Values while the text card is none of the kind's presets, its Look or icon
-     * is not the kind's, or it counts down to another time, or shows seconds otherwise than the
-     * kind starts; Show in while Replace slot text is off.
+     * Whether a countdown's Values card opens with its More options out (when resolver
+     * 'countdownOwn'): the text card is none of the kind's presets, its Look or icon is not the
+     * kind's, or it counts down to another time, or shows seconds otherwise than the kind starts.
      * @param {Object} S Settings. @param {Object} env Platform env.
-     * @param {{key: string, card: string}} args The countdown, and the card: 'values' or 'showIn'.
+     * @param {{key: string}} args The countdown.
      * @returns {boolean}
      */
     function own(S, env, args) {
         var countdown = countdownAt(S, args.key);
         var start;
         if (!countdown) { return false; }
-        if (args.card === 'showIn') { return !countdown.replace; }
         start = settings.storedPreset(countdown.kind, 0);
         return presetAt(countdown) === -1 || countdown.text.look !== start.look || countdown.text.icon !== start.icon
             || countdown.to.id !== countdown.kind.to[0].id || countdown.seconds !== settings.SECONDS_DEFAULT;
@@ -1808,7 +1806,7 @@
                 : n === 0 ? 'These hours are all in your Battery saver hours, so your phone checks '
                     + timesText(checks.quietChecks(sleep)) + ' a day at other times, and in these hours only while '
                     + 'the countdown shows. To check in these hours, change your Battery saver hours (Watchface › '
-                    + 'Theme &amp; night).'
+                    + 'Style).'
                 : 'It checks ' + timesText(n) + (countdown.days.every(Boolean) ? ' a day' : ' on each day you set')
                     + ', only in these hours' + (n !== scheduleChecks(countdown, null)
                         ? ' and not in your Battery saver hours unless it shows then.' : '.');

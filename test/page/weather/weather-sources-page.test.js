@@ -553,7 +553,7 @@ test('the Bars row says the bars stay empty while the weather model goes without
     '<button type="button" class="txt-link" data-goto-section="dataSources">Setup › Data sources'
     + '</button>');
   const p = bootGeneratedPage(Object.assign({ barSource: 'rain' }, NONE, ALADIN), 'basalt');
-  p.openTabSheet('graphs', 'graph');
+  p.openTabSheet('watchface:graphs', 'graph');
   assert.ok(p.modal.innerHTML.indexOf('ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Pick a source '
     + 'for it in <button type="button" class="txt-link" data-goto-section="dataSources">Setup › '
     + 'Data sources</button>.') !== -1,
@@ -594,7 +594,7 @@ test('the Precipitation amount dialog says where to pick a source while the weat
   const MODEL_NOTE = 'The Open-Meteo weather model you selected doesn\'t send the precipitation amount, so the slot '
     + 'shows <b>--</b>. To show it, select a source for Precipitation amount in ' + LINK + '.';
   const notes = (over, id) => {
-    const html = bootGeneratedPage(Object.assign({}, NONE, over), 'basalt').openTabSheet('watch', id);
+    const html = bootGeneratedPage(Object.assign({}, NONE, over), 'basalt').openTabSheet('watchface:bars', id);
     return [MODEL_NOTE, LINK].map((note) => html.indexOf(note) !== -1);
   };
   // Humidity has no note: Open-Meteo fills it where the Provider has none, as it fills DWD's UV.

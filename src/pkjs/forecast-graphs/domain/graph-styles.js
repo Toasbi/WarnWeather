@@ -23,7 +23,7 @@
 // wireCycle writes the slots into the views the watch is sent; graph-style-wire.js sends each
 // record in its slot.
 //
-// WHAT A STYLE HOLDS (GOVERNED): everything in a graph's dialog (Graphs › Forecast) that draws
+// WHAT A STYLE HOLDS (GOVERNED): everything in a graph's dialog (Watchface › Graphs) that draws
 // the graph — the four lines' metric and style, the Draw from keys, the Main metric's fill, the
 // rain bars (on/off, colour, Bars from), Day / night shading, High and low, Grid lines and Grid
 // line values (ADR 0013),

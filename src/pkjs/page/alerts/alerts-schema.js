@@ -3,7 +3,7 @@
 // dismiss, its reset link row and the Default view note) and the item rows under it, the sheet
 // behind every row (Battery, Bluetooth, Quiet time, Sleep, Rain, the five metric alerts and the
 // Moon phase, each leading with its Shows on grid), the alert-level cards, every bar's side
-// lists' hidden items, and the pieces the other tabs show: a bar's Alerts row (Status bars tab)
+// lists' hidden items, and the pieces the other tabs show: a bar's Alerts row (Status bars pane)
 // and the Bluetooth icon's choices (aplite's Watch Status Bar). schema.js's alert slot sheets
 // read the kinds from here.
 // It reads the shared gates (schema-gates.js) and the level group (level-rows-schema.js),
@@ -122,7 +122,7 @@ function rainRadarOffNote() {
         type: 'staticText',
         style: 'info',
         text: 'The rain alert needs the rain radar. Turn it on in '
-            + sectionLink('dataSources', 'Setup › Data sources') + '.',
+            + gates.DATA_SOURCES_LINK + '.',
         showWhen: {key: 'radarEnabled', eq: false}
     };
 }
@@ -785,14 +785,14 @@ function onDemandCardItems() {
 // (each item's sheet opens on its Shows on grid), with the card's reset (the items'
 // settings and where each shows; blocks.js resetOnDemand). Its second paragraph (the
 // owner, 2026-10-04) carries the warn level onto the graph: a wind, gust or UV line's
-// Visible values: Alert (forecast-lines-schema.js), set in a graph's metric dialogs (Graphs ›
-// Forecast lists the graphs; a tap opens one). Its link brings that list's card into view.
+// Visible values: Alert (forecast-lines-schema.js), set in a graph's metric dialogs (Watchface ›
+// Graphs lists the graphs; a tap opens one). Its link brings that list's card into view.
 var ON_DEMAND_INTRO = 'An alert shows at the edge of a status bar only when it reaches its warn level or is '
     + 'active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is '
     + 'disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose '
     + 'which status bars show it, on the left or the right.'
     + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV '
-    + 'line to Alert (' + sectionLink('graphStyle', 'Graphs › Forecast › a graph')
+    + 'line to Alert (' + sectionLink('graphStyle', 'Watchface › Graphs')
     + '), and the line shows only in the hours that reach the warn level.</p>';
 /**
  * The Alerts tab's cards: About alerts (the intro behind its '?', Double flick to dismiss on a
@@ -858,7 +858,7 @@ function sheetSections() {
         placementSheet('odQuiet', 'Quiet time', 'qt',
             'Shows the quiet time icon at the edge of a status bar while Quiet Time is on.'),
         placementSheet('odSleep', 'Battery saver', 'snooze',
-            'Shows the sleep icon at the edge of a status bar during the Battery saver hours (Watchface › Theme & night).'),
+            'Shows the sleep icon at the edge of a status bar during the Battery saver hours (Watchface › Style).'),
         rainAlertSheet()].concat(ALERT_KINDS.map(function (k) {
         return alertSheet(k);
     }), [moonSheet()], countdownSchema.sheetSections());

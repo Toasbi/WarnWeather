@@ -38,7 +38,7 @@ var HR_SLOT_WHEN = {all: [HEALTH_ITEM_WHEN, {env: 'hr'}]};
 // (platform.js SLOT_ICON_PLATFORMS, wscript WW_SLOT_ICONS), and a watch that didn't say draws none.
 var SLOT_ICONS_WHEN = {env: 'slotIcons'};
 // "This watch can draw a threshold highlight at all" — a section-level gate on every
-// threshold edit sheet, and the gate of Bold values (Watchface › Screens), since the
+// threshold edit sheet, and the gate of Bold values (Watchface › Style), since the
 // watch bolds a value by the same machinery. aplite compiles the feature out (no
 // WW_THRESHOLD_HIGHLIGHT: its lean status-row twin has no highlight code and its image has
 // no room), so offering the settings there would be a sheet that silently does nothing. The
@@ -51,6 +51,9 @@ var THRESHOLD_WHEN = {env: 'thresholds'};
 // Bluetooth indicators and the low-battery takeover, whose rows its Watch Status Bar
 // keeps under the opposite gate.
 var ON_DEMAND_WHEN = {env: 'onDemand'};
+// "This watch has screens to add, build and flick through": aplite has no flick cycle
+// (WW_VIEW_CYCLE is compiled out), so it keeps one screen and a plain Layout choice.
+var SCREENS_WHEN = {env: 'platform', ne: 'aplite'};
 /**
  * A link in copy that brings the card its words name into view (engine.js [data-goto-section]),
  * on its tab and pane, opened where it folds: from the tab body or from inside a dialog, which
@@ -63,8 +66,18 @@ var ON_DEMAND_WHEN = {env: 'onDemand'};
 function sectionLink(section, label) {
     return '<button type="button" class="txt-link" ' + placeAttrs({section: section}) + '>' + label + '</button>';
 }
-// The link the copy of several modules ends on: where the radar, the air quality and the weather come from.
+// The links the copy of several modules ends on: where the radar, the air quality and the weather
+// come from, and where a piece goes onto a screen.
 var DATA_SOURCES_LINK = sectionLink('dataSources', 'Setup › Data sources');
+var SCREENS_LINK = sectionLink('screens', 'Watchface › Screens');
+/**
+ * The first line of a piece's dialog (the clock's, the calendar's, a graph's), which a screen's own
+ * row opens too: what changes here changes on every screen. A fresh object per call, like every item.
+ * @returns {Object} Schema item.
+ */
+function sharedByScreens() {
+    return {type: 'staticText', text: 'All your screens share these settings.', showWhen: {when: 'manyScreens'}};
+}
 // "This watch reports its battery charge in 5 % steps" (emery): the Battery item's warn
 // level steps by 5 there and by 10 everywhere else.
 var FINE_BATTERY_WHEN = {env: 'fineBattery'};
@@ -72,7 +85,7 @@ var FINE_BATTERY_WHEN = {env: 'fineBattery'};
 // (the THRESHOLD_WHEN precedent) so a bar's visibility rule lives in one
 // constant instead of six inline copies across its slots and countdown rows.
 // Whether the watch draws the bar at all (aplite: neither). Since 3.0 a bar no screen shows
-// keeps its card on the Status bars tab (it says so): any bar can go onto any screen.
+// keeps its card in Watchface › Status bars (it says so): any bar can go onto any screen.
 var RADAR_BAR_WHEN = {env: 'radar'};
 var HEALTH_BAR_WHEN = {env: 'health'};
 // "This watch has bars 4 to 6" (platform.js env.extraBars: the Pebble Time 2): New status bar and the
@@ -259,6 +272,7 @@ module.exports = {
     SLOT_ICONS_WHEN: SLOT_ICONS_WHEN,
     THRESHOLD_WHEN: THRESHOLD_WHEN,
     ON_DEMAND_WHEN: ON_DEMAND_WHEN,
+    SCREENS_WHEN: SCREENS_WHEN,
     FINE_BATTERY_WHEN: FINE_BATTERY_WHEN,
     RADAR_BAR_WHEN: RADAR_BAR_WHEN,
     HEALTH_BAR_WHEN: HEALTH_BAR_WHEN,
@@ -275,6 +289,8 @@ module.exports = {
     bothWhen: bothWhen,
     sectionLink: sectionLink,
     DATA_SOURCES_LINK: DATA_SOURCES_LINK,
+    SCREENS_LINK: SCREENS_LINK,
+    sharedByScreens: sharedByScreens,
     linkRow: linkRow,
     noteCards: noteCards
 };

@@ -210,19 +210,13 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return '';
     }
     /**
-     * A setting's value as the settings page names it (the schema's own option label), so the
-     * summary reads like the tabs it points to: the first of the key's items that names it ('theme'
-     * has two selects, and only the colour one names bw / bw-light).
+     * A setting's value as the settings page names it, so the summary reads like the tabs it points to.
      * @param {string} key Setting messageKey.
      * @param {*} value Stored value.
      * @returns {string} The label, or '' when the schema has none for it.
      */
     function settingLabel(key, value) {
-        var items = FINISH.itemsOf(run.ctx.schema, key), label = '';
-        for (var i = 0; i < items.length && !label; i += 1) {
-            label = labelFor(PConf.engine.resolveOptionsFrom(items[i], run.ctx.S) || [], value);
-        }
-        return label;
+        return PConf.engine.valueLabel(run.ctx.schema, run.ctx.S, key, value);
     }
     /**
      * A picker's value as the picker named it (the summary repeats what was tapped): the option it
@@ -339,7 +333,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Write values of the forecast step's graph the way the settings page does: the first
      * graph's through its own keys, as its controls write them (their hooks run), another
-     * graph's into its record, as the Graphs tab stores it; on the Pebble Time 2 their display
+     * graph's into its record, as the Graphs pane stores it; on the Pebble Time 2 their display
      * onto the step's screen too (writeDisplay). "Your own" shows the display as the step's screen
      * did (lookSettings), which may be the screen's own (docs/adr/0017), so it puts back each as it
      * was when setup opened: the graph's display as the graph stored it, and the screen's own.
@@ -1075,7 +1069,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + '<div class="wiz-flick">' + bigScreenHtml(list, cycle) + '</div>'
             + '<div class="wiz-scrs" role="group" aria-label="Your screens">' + smallScreensHtml(list, cycle) + '</div>'
             + '<p class="wiz-fine">Rain alerts stay on the Watch bar whichever screens you add. '
-            + 'You can change the screens later on the Watchface tab.</p>';
+            + 'You can change the screens later in Watchface › Screens.</p>';
     }
     function stepTheme() {
         return stepHead('theme') + pickerHtml('theme')
@@ -1094,8 +1088,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + esc(pic.label) + '">' + pic.svg + '</div>'
             + '</div>' + optsHtml('forecastLook', 'wiz-title')
             + (spanShown() ? '<h3 class="wiz-sub" id="wiz-span">Forecast length</h3>' + optsHtml('forecastHours', 'wiz-span') : '')
-            + '<p class="wiz-fine">You can change every line of the graph later on the Graphs tab'
-            + (spanShown() ? ', and the forecast length on the Watchface tab.' : '.') + '</p>';
+            + '<p class="wiz-fine">You can change the graph\'s lines later in Watchface › Graphs'
+            + (spanShown() ? ', and its length in Watchface › Screens.' : '.') + '</p>';
     }
     function welcomeRows() {
         var S = run.ctx.S, country = settingLabel('holidayCountry', S.holidayCountry);

@@ -2106,7 +2106,7 @@ test('forecastPreview: a top stripe puts the plot below its band, the temperatur
     'the temperature curve keeps its 12-unit inset below the stripe band (' + striped + ')');
 });
 
-// The radar's sky rows (Graphs › Rain radar -> Clouds, sun & lightning): the preview draws
+// The radar's sky rows (Rain radar's dialog: Clouds, sun, and lightning): the preview draws
 // rain_radar_layer.c's band — the cloud and sun rows as stripe cells, the bolts
 // over them — only when the toggle is on and the radar GRAPH is shown.
 test('radarPreview: the sky rows show with the toggle in graph mode, never on aplite', () => {
@@ -2255,7 +2255,7 @@ test('lineSwatch: one dot (the line colour) on the nav row; the Graph colors row
 });
 
 test('forecastPreview: a Fahrenheit watch reads its noon sample in °F, temperatures and their lines alike', () => {
-  // The bug: the Graphs tab's sample printed 24°/14° whatever the unit. The temperature-axis
+  // The bug: the graphs' sample printed 24°/14° whatever the unit. The temperature-axis
   // series convert as forecast-sample.js sample() converts the setup's: whole °F.
   const c = FC.forecastPreview({ temperatureUnits: 'c' }, { color: true });
   assert.ok(c.indexOf('>24°<') > -1 && c.indexOf('>14°<') > -1, 'Celsius: 24° and 14°');

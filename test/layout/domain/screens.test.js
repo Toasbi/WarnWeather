@@ -281,6 +281,14 @@ test('screensOf: a custom layout as its stored lists, a preset as its cycle', ()
   assert.deepEqual(M.screensOf(S, APLITE).map(kinds), [['strip', 'cal', 'fcbar', 'clock', 'fc']]);
 });
 
+test('screensWith: the screens a kind of row is on, by their names', () => {
+  const S = compileAll([DEFAULT, HEALTH, RADAR]);
+  assert.deepEqual(M.screensWith(S, BASALT, 'clock'), ['Default', 'Flick 1', 'Flick 2']);
+  assert.deepEqual(M.screensWith(S, BASALT, 'health'), ['Flick 1']);
+  assert.deepEqual(M.screensWith(S, BASALT, 'cal'), ['Default']);
+  assert.deepEqual(M.screensWith(compileAll([HEALTH]), BASALT, 'cal'), []);
+});
+
 test('fits: a screen too tall for the watch in some data state is refused', () => {
   assert.equal(M.fits(DEFAULT, 0, 'basalt'), true);
   const tall = [b('strip'), b('radar', { size: '4' }), b('clock'), b('fcbar'), b('healthbar'), b('fc', { size: '4' })];

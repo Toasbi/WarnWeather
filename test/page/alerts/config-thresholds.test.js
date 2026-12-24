@@ -559,7 +559,7 @@ function openAlertSheet(page, stem) {
 
 test('the sheets: the levels and look stay live whatever the slot Highlight, which writes no numbers', () => {
   const page = bootGeneratedPage();
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('bar-top');
   assert.ok(page.modal.innerHTML.indexOf('data-edit-sheet="threshAqi"') !== -1,
     'the default AQI slot renders its pencil, in the Watch bar\'s dialog');
@@ -634,7 +634,7 @@ test('the pollen slot dialog\'s intro names only the pollen source the Provider 
   const CAMS = 'It comes from the CAMS forecast (Open-Meteo). It covers Europe; elsewhere the slot shows --.';
   [['dwd', DWD], ['openmeteo', CAMS], ['metno', CAMS]].forEach(([provider, note]) => {
     const page = bootGeneratedPage({ provider });
-    page.clickTab('watch');
+    page.clickTab('watchface:bars');
     page.openEditSheet('threshPollen');
     const sheet = page.modal.innerHTML;
     assert.ok(sheet.indexOf(INTRO + note + '</p></div></div>') !== -1, provider + ': the intro, then its source\'s note');
@@ -646,7 +646,7 @@ test('the pollen slot dialog\'s intro names only the pollen source the Provider 
 // while it is off.
 test('the goal sheet: the switch rides the Goals header and mutes the warn look while off', () => {
   const page = bootGeneratedPage({ healthMode: 'status', statusHealthLeft: 'steps' });
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('threshSteps');
   // The Goals subheader opens a card of its own; the switch sits in that card's header.
   assert.ok(/<div class="cardHdr"><span class="ttlwrap"><span class="ttl">Goals<\/span>(?:(?!<\/div>)[\s\S])*<button class="sw" data-k="threshStepsOn" data-toggle="1"/
@@ -818,7 +818,7 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
     provider: 'dwd',
     threshAqiOn: true, threshAqiWarn: '50', threshAqiDanger: '100', threshAqiWarnLook: 'outline'
   });
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('bar-top');
   const html = page.modal.innerHTML;
   // Slice the whole control cell rather than a window around the Edit button: the
@@ -845,7 +845,7 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
   const fillCell = (look) => {
     const p = bootGeneratedPage(Object.assign({ provider: 'dwd',
       threshAqiOn: true, threshAqiWarn: '50', threshAqiDanger: '100' }, look));
-    p.clickTab('watch');
+    p.clickTab('watchface:bars');
     p.openEditSheet('bar-top');
     const h = p.modal.innerHTML;
     const a = h.indexOf('data-edit-sheet="threshAqi"');
@@ -859,7 +859,7 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
   assert.equal(none.split('pen-dot fill').length - 1, 1, 'none: the danger dot alone');
 
   const off = bootGeneratedPage();
-  off.clickTab('watch');
+  off.clickTab('watchface:bars');
   off.openEditSheet('bar-top');
   // The status bars' slot pencils only: the Alerts tab's Weather alerts card badges the
   // placed alerts' colours of its own (alertLevelBadge), and the bar's Alerts row (a link
@@ -1254,7 +1254,7 @@ test('closing the scale-max field rebuilds only its slider, so the tap that clos
 // there would be a settings card that silently does nothing.
 test('the real generated page: threshold pencils + sheet on basalt, nothing on aplite', () => {
   const aplite = bootGeneratedPage({ provider: 'dwd' }, 'aplite');
-  aplite.clickTab('watch');
+  aplite.clickTab('watchface:bars');
   aplite.openAllMore('scroll');   // look behind More options too
   // The tab and the Watch and Forecast bars' dialogs (Your status bars opens them).
   const dialog = (bar) => {
@@ -1272,7 +1272,7 @@ test('the real generated page: threshold pencils + sheet on basalt, nothing on a
   // Time/Calendar live in the Watchface tab, so probe an always-shown
   // Watch-Status-Bar toggle instead.
   assert.ok(apliteWatch.indexOf('data-k="showQt"') !== -1,
-    'the rest of the Status bars tab still renders on aplite');
+    'the rest of the status bars still renders on aplite');
 });
 
 // --- the slot sheet's shape: its own rows above its thresholds/goals group ----
@@ -2123,13 +2123,13 @@ test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only wh
 test('Bold values hydrates on and rides the save blob, the one Bold key of the slots and alerts', () => {
   const S = PC.engine.hydrate(schema, {}, ENV);
   const blob = PC.engine.serialize(schema, S);
-  // On for a new install (the owner, 11 Dec); an existing install keeps the off it stores.
+  // On for a new install; an existing install keeps the off it stores.
   assert.strictEqual(blob.statusBoldAll, true, 'Bold values must survive hydrate → serialize');
   const off = PC.engine.serialize(schema, PC.engine.hydrate(schema, { statusBoldAll: false }, ENV));
   assert.strictEqual(off.statusBoldAll, false, 'and so must a stored off');
   // Besides it, each screen's Daily summary has a Bold values of its own (ADR 0015): a screen's,
   // no slot's or alert's.
-  assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)),
+  assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)).sort(),
     ['statusBoldAll', 'viewDailyBold0', 'viewDailyBold1', 'viewDailyBold2'],
     'no slot\'s or alert\'s Bold key is left');
   assert.equal(blob.tempSlotDisplay, 'actual',
@@ -2138,44 +2138,40 @@ test('Bold values hydrates on and rides the save blob, the one Bold key of the s
     'uvSlotDisplay must survive hydrate → serialize');
 });
 
-// --- Bold values (statusBoldAll), the last row of Watchface › Screens ------------------
+// --- Bold values (statusBoldAll), in Watchface › Style ----------------------------------
 // A settings-store key only — it has no AppMessage key of its own: on, the phone packs every
 // kind's bold cell as always and sets the rain, Battery and countdown alerts' bold at blob-build
 // time (status-wire.js buildSettingsBlob, status-thresholds.js boldAll); off, a value prints bold
 // at its warn or danger level alone. The Clay change-detector resends because the blob content
 // changes.
 
-test('Bold values is the last row of Watchface › Screens, on the page, and on no other tab', () => {
+test('Bold values is a row of the Theme & text card, on the page, and nowhere else', () => {
   const page = bootGeneratedPage({ provider: 'dwd', statusTopOnDemandRightItems: 'uv' });
-  page.clickTab('watchface');
+  page.clickTab('watchface:style');
   const html = page.scroll.innerHTML;
   const at = html.indexOf('data-k="statusBoldAll"');
-  assert.ok(at !== -1, 'the switch renders on the Watchface tab');
-  const screens = html.lastIndexOf(cardTitle('Screens'), at);
-  assert.ok(screens !== -1, 'in the Screens card');
-  const list = html.indexOf('class="ui-list scr-list"', screens);
-  assert.ok(list !== -1 && list < at, 'under its list of screens');
-  const next = html.indexOf('<span class="ttl">', screens + 1);
-  assert.ok(next === -1 || at < next, 'its last row, before the next card');
-  assert.ok(html.indexOf('All status bars, alerts, and the forecast graph\'s high and low show their values in bold.')
+  assert.ok(at !== -1, 'the switch renders on the Style pane');
+  const card = html.lastIndexOf(cardTitle('Theme &amp; text'), at);
+  assert.ok(card !== -1 && html.slice(card + 1, at).indexOf('<span class="ttl">') === -1, 'in the Theme & text card');
+  assert.ok(html.indexOf('Show the values in status bars, alerts, and the forecast graph\'s high and low in bold.')
     !== -1, 'with its hint');
   assert.strictEqual(page.S.statusBoldAll, true, 'on by default');
   page.clickToggle('statusBoldAll');
   assert.strictEqual(page.S.statusBoldAll, false, 'a tap turns it off');
-  ['watch', 'alerts'].forEach((tab) => {
-    page.clickTab(tab);
-    assert.equal(page.scroll.innerHTML.indexOf('statusBoldAll'), -1, tab + ': no Bold card');
+  ['watchface:screens', 'watchface:bars', 'watchface:graphs', 'alerts'].forEach((place) => {
+    page.clickTab(place);
+    assert.equal(page.scroll.innerHTML.indexOf('statusBoldAll'), -1, place + ': no Bold values');
   });
   openAlertSheet(page, 'Uv');
   assert.equal(page.modal.innerHTML.indexOf('Bold'), -1, 'the UV alert\'s dialog has no Bold row');
   const aplite = bootGeneratedPage({ provider: 'dwd' }, 'aplite');
-  aplite.clickTab('watchface');
+  aplite.clickTab('watchface:style');
   assert.equal(aplite.scroll.innerHTML.indexOf('data-k="statusBoldAll"'), -1, 'aplite bolds no value: no switch');
 });
 
 test('the generated page renders the Temp display pills and the watch battery sheet', () => {
   const page = bootGeneratedPage({ provider: 'dwd' });
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('threshTemp');
   assert.ok(page.modal.innerHTML.indexOf('data-k="tempSlotDisplay"') !== -1,
     'the Temp sheet renders the display-mode control');
@@ -2321,7 +2317,7 @@ test('the status bars reset resets a live page\'s slots on click', () => {
     statusForecastLeft: 'uv', statusTopMid: 'week', statusHealthRight: 'steps',
     statusBoldAll: true
   });
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   // The reset button beside the Your status bars title (on a page without <dialog> it runs at
   // once; config-on-demand.test.js has it asking first).
   assert.ok(page.scroll.innerHTML.indexOf('<button type="button" class="lbl-act" data-action="resetStatusSlots"')

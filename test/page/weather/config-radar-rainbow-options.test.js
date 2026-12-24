@@ -1,5 +1,5 @@
-// test/page/weather/config-radar-rainbow-options.test.js — the Radar provider picker (Graphs tab, Rain radar
-// pane) offers Rainbow twice, one option per radar source: "Rainbow (limited)" ('rainbow', the
+// test/page/weather/config-radar-rainbow-options.test.js — the Rain radar source picker (Setup, Data
+// sources) offers Rainbow twice, one option per radar source: "Rainbow (limited)" ('rainbow', the
 // shared proxy) and "Rainbow (own key)" ('rainbowkey', the user's own key). The blob stores the
 // pick as radarProvider, the own key included; the 1.23.x pair ('rainbow' plus rainbowOwnKey) is
 // the boot migration's to fold in (settings/domain/migrations/radar.js, test/settings/adapter/clay-migrations.test.js), so the
@@ -203,7 +203,7 @@ test('onLoad, the heal and onSubmit pass radarProvider through as stored and wri
 
 /**
  * A stored blob booted through the whole migration ledger with `marked` set, then the
- * page opened on the result, on the Graphs tab's Rain radar pane.
+ * page opened on the result, on Setup's Data sources.
  * @param {Object} stored The blob the install holds.
  * @param {string[]} marked Markers the install holds.
  * @returns {Object} The page (page-harness).

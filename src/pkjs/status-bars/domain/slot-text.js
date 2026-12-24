@@ -3,7 +3,7 @@
 // kinds' text, the sun slot's clock, the sun and moon slots' texts, a plugin's moment, the
 // countdown's days and the calendar week.
 // status-lines.js formats every slot through it, and the settings page loads it too
-// (window.SlotText), so the Status bars tab's preview prints a sample exactly the
+// (window.SlotText), so the Status bars pane's preview prints a sample exactly the
 // way the bake prints the real reading.
 //
 // Pure: settings and already-picked numbers in, text out — the payload decoding

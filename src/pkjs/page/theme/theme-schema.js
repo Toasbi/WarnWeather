@@ -1,5 +1,6 @@
-// src/pkjs/page/theme/theme-schema.js — ES5, PKJS-parsed. The theme and what changes at night: the
-// backlight, the night theme and the Battery saver, with their hours.
+// src/pkjs/page/theme/theme-schema.js — ES5, PKJS-parsed. The theme and what changes at night (the
+// backlight, the night theme and the Battery saver, with their hours), and the text of every screen.
+var THRESHOLD_WHEN = require('../settings/schema-gates.js').THRESHOLD_WHEN;
 var HOURS = (function () {
     var o = [], h;
     for (h = 0; h < 24; h += 1) {
@@ -7,7 +8,7 @@ var HOURS = (function () {
     }
     return o;
 })();
-// The Theme & night card's backlight gates. "Dim backlight" is emery-only: env.colorBacklight
+// The Night card's backlight gates. "Dim backlight" is emery-only: env.colorBacklight
 // (config-ui/lib/platform.js) is a fact about the BACKLIGHT, not the screen — only
 // emery's board carries the RGB LED driver light_set_color_rgb888() needs, so
 // basalt (colour screen, plain white backlight) is deliberately out. NOT
@@ -21,14 +22,6 @@ var BACKLIGHT_ON_WHEN = {all: [BACKLIGHT_WHEN, {key: 'backlightDim', eq: true}]}
 // sheet is what actually stores it.
 var BACKLIGHT_COLOR_SHEET = 'backlightColor';
 var BACKLIGHT_COLOR_DEFAULT = '40,10,0';
-// ── The restructured page's building blocks ────────────────────────────────────
-// Six tabs: Weather · Watchface · Status bars · Alerts · Graphs · Setup. Every item and
-// its messageKey, default and gates are the ones the earlier tabs carried; what moved is
-// where they render. Hints are the rows' info text (under each row, engine.js), intros
-// the cards' and dialogs' (under the header); with Setup › Misc › Hide info text on, both
-// sit behind a '?' instead. Rarely-changed rows sit behind each card's "More options"
-// (`more: true`).
-
 // The Night hours row and its per-feature twins. In shared mode (the default) ONE
 // From–To row stands for the three hour pairs (Dim backlight, Night theme's custom hours,
 // Battery saver) and a change to it writes all three (blocks.js nightHoursSync); "Separate
@@ -82,12 +75,10 @@ function hoursPair(startKey, endKey, startDefault, endDefault, when) {
     }];
 }
 
-var THEME_NIGHT = {
-    // The theme and everything that changes after dark, in one card. ONE Night hours
-    // row drives all three night features (their hours are written together); under
-    // More options, Separate hours gives each its own From–To again.
-    id: 'themeNight',
-    title: 'Theme & night',
+/** How everything on the watchface is colored and set in type. */
+var THEME = {
+    id: 'theme',
+    title: 'Theme & text',
     items: [{
         // Doubles as the day theme while Theme switching is on, and the page never
         // calls it that: a row renamed behind the user's back is worse than no name.
@@ -127,6 +118,36 @@ var THEME_NIGHT = {
         onChange: 'themeConvert',
         convertsDefaults: true
     }, {
+        // One setting for every value the status bars and the alerts print (status-thresholds.js
+        // boldAll) and for the forecast graph's high and low (forecast-axis.js numbersBold). Off, a
+        // value is bold only at its warn or danger level, while its Alert highlighting is on. On for
+        // a new install; an existing one keeps what it had (clay-settings.js upgradeBackfill).
+        type: 'toggle',
+        messageKey: 'statusBoldAll',
+        label: 'Bold values',
+        defaultValue: true,
+        hint: 'Show the values in status bars, alerts, and the forecast graph\'s high and low in bold.',
+        showWhen: THRESHOLD_WHEN
+    }, {
+        // The labels of every graph, whatever the screens show (graph-styles.js SHARED). Emery
+        // only: on its 200 px screen the taller type is the more readable one at a glance, and it
+        // costs the graph no height (chart.c solves both sizes against the same ink floor); a 144 px
+        // watch draws the graph's left axis at the calendar's size already.
+        type: 'toggle',
+        messageKey: 'largeGraphFont',
+        label: 'Larger graph fonts',
+        defaultValue: true,
+        hint: 'Show the graph labels in bigger type.',
+        showWhen: {env: 'platform', eq: 'emery'}
+    }]
+};
+
+/** What changes at night: one Night hours row drives all three (their hours are written together);
+ *  Separate hours gives each its own From–To again. */
+var NIGHT = {
+    id: 'night',
+    title: 'Night',
+    items: [].concat([{
         // The shared Night hours: page-only pickers (uiOnly — never stored) that
         // open on the hours the night features already use (night-hours.js
         // nightHoursValue) and write the pairs of the features in use on a pick
@@ -167,15 +188,30 @@ var THEME_NIGHT = {
         // "Dim backlight" is emery-only: env.colorBacklight is a fact about the
         // BACKLIGHT (only emery's board carries the RGB LED driver).
         showWhen: BACKLIGHT_WHEN
-    }].concat(hoursPair('backlightDimStartHour', 'backlightDimEndHour', '0', '7',
+    }, {
+        // The dim colour opens in its own dialog (three channel sliders); the row
+        // shows the colour itself (the badge's chip). A `sheet` row has no
+        // messageKey, so `key` is the resolver's only way to know which value it
+        // is previewing.
+        type: 'sheet',
+        sheetId: BACKLIGHT_COLOR_SHEET,
+        label: 'Dim backlight color',
+        editBadgeFrom: {
+            resolver: 'rgbSwatch',
+            args: {key: 'backlightDimColor', defaultValue: BACKLIGHT_COLOR_DEFAULT}
+        },
+        indent: true,
+        joinPrevious: true,
+        showWhen: BACKLIGHT_ON_WHEN
+    }], hoursPair('backlightDimStartHour', 'backlightDimEndHour', '0', '7',
         {all: [BACKLIGHT_ON_WHEN, NIGHT_SEPARATE_WHEN]}), [{
-        // The Theme row above doubles as the day theme and is left exactly as the
+        // The Theme row (the card above) doubles as the day theme and is left exactly as the
         // user set it; enabling this only seeds a night theme (theme-flip.js).
         type: 'toggle',
         messageKey: 'themeAuto',
         label: 'Night theme',
         defaultValue: false,
-        hint: 'Switch between two themes automatically, at sunrise and sunset or at fixed hours. The phone makes the switch, so it can happen a little late while the watch is disconnected.',
+        hint: 'Switch to another theme at night, at sunset or at fixed hours. Your phone makes the switch, so it can be late while the watch is disconnected.',
         // themePolarity: aplite has nothing to switch between.
         showWhen: {env: 'themePolarity'},
         // Seeds a night theme on first enable (theme-convert.js), and joins the shared
@@ -210,7 +246,7 @@ var THEME_NIGHT = {
         messageKey: 'themeAutoMode',
         label: 'Hours',
         defaultValue: 'sun',
-        options: [['Night hours', 'manual'], ['Sunrise/sunset', 'sun']],
+        options: [['Sunrise/sunset', 'sun'], ['Night hours', 'manual']],
         indent: true,
         joinPrevious: true,
         onChange: 'nightFeatureOn',
@@ -225,7 +261,7 @@ var THEME_NIGHT = {
         joinPrevious: true,
         onChange: 'nightFeatureOn',
         showWhen: {all: [{env: 'themePolarity'}, {key: 'themeAuto', eq: true}, NIGHT_SEPARATE_WHEN]}
-    }].concat(hoursPair('themeAutoStartHour', 'themeAutoEndHour', '20', '7',
+    }], hoursPair('themeAutoStartHour', 'themeAutoEndHour', '20', '7',
         {all: [{env: 'themePolarity'}, {key: 'themeAuto', eq: true}, {key: 'themeAutoMode', eq: 'manual'},
             NIGHT_SEPARATE_WHEN]}), [{
         // "Sending", not "fetching": with the phone-battery slot the saver
@@ -239,7 +275,7 @@ var THEME_NIGHT = {
         hintFrom: {resolver: 'nightFeatureHint', args: {
             shared: 'Stop sending updates to your watch during Night hours to save battery.'}},
         onChange: 'nightFeatureOn'
-    }].concat(hoursPair('sleepStartHour', 'sleepEndHour', '0', '7',
+    }], hoursPair('sleepStartHour', 'sleepEndHour', '0', '7',
         {all: [{key: 'sleepNightEnabled', eq: true}, NIGHT_SEPARATE_WHEN]}), [{
         // Page-only (uiOnly): on as the page opens when the night features in use
         // keep different hours (night-hours.js nightHoursSeparate). Off copies the
@@ -253,27 +289,12 @@ var THEME_NIGHT = {
         hint: 'Give each feature its own hours.',
         initFrom: {resolver: 'nightHoursSeparate'},
         onChange: 'nightHoursMode',
-        more: true,
         showWhen: {all: [NIGHT_SPLITTABLE_WHEN, NIGHT_IN_USE_WHEN]}
-    }, {
-        // The dim colour opens in its own dialog (three channel sliders); the row
-        // shows the colour itself (the badge's chip). A `sheet` row has no
-        // messageKey, so `key` is the resolver's only way to know which value it
-        // is previewing.
-        type: 'sheet',
-        sheetId: BACKLIGHT_COLOR_SHEET,
-        label: 'Dim backlight color',
-        editBadgeFrom: {
-            resolver: 'rgbSwatch',
-            args: {key: 'backlightDimColor', defaultValue: BACKLIGHT_COLOR_DEFAULT}
-        },
-        more: true,
-        showWhen: BACKLIGHT_ON_WHEN
-    }])))
+    }])
 };
 
 var BACKLIGHT_COLOR = {
-    // The Dim backlight colour, alone in its dialog — opened by the row above and
+    // The Dim backlight colour, alone in its dialog — opened by its row and
     // rendered nowhere else (sheetOnly sections are skipped by the tab renderer
     // while hydrate/serialize still walk them).
     //
@@ -284,7 +305,7 @@ var BACKLIGHT_COLOR = {
     sheetId: BACKLIGHT_COLOR_SHEET,
     title: 'Dim backlight color',
     showWhen: BACKLIGHT_ON_WHEN,
-    intro: 'Pick the color the backlight glows during the hours you set for Dim backlight. Lower values dim it further. Your watch’s own brightness setting still applies on top.',
+    intro: 'The color of your backlight while it\'s dimmed. Lower values dim it further. Your watch\'s own brightness setting still applies.',
     items: [{
         // One "r,g,b" string, each channel 0-255 — the LED takes 8 bits per
         // channel. A dim red by default: the driver scales every channel by
@@ -298,4 +319,4 @@ var BACKLIGHT_COLOR = {
     }]
 };
 
-module.exports = {THEME_NIGHT: THEME_NIGHT, BACKLIGHT_COLOR: BACKLIGHT_COLOR};
+module.exports = {THEME: THEME, NIGHT: NIGHT, BACKLIGHT_COLOR: BACKLIGHT_COLOR};

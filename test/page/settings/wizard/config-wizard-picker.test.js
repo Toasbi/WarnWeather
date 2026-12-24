@@ -466,7 +466,7 @@ test('the Screens step on a new install: the Default alone, Try a flick off, Hea
   assert.deepEqual(dom.findAll('[data-wiz-scr-add]').map((b) => b.getAttribute('data-wiz-scr-add')), ['health', 'radar']);
   assert.equal(dom.findAll('[data-wiz-scr-rm]').length, 0, 'the Default screen has no ✕');
   assert.match(body, /aria-label="Add the Health screen"/);
-  assert.match(body, /<p class="wiz-fine">Rain alerts stay on the Watch bar whichever screens you add\. You can change the screens later on the Watchface tab\.<\/p>/);
+  assert.match(body, /<p class="wiz-fine">Rain alerts stay on the Watch bar whichever screens you add\. You can change the screens later in Watchface › Screens\.<\/p>/);
   // The big screen is the watch's own Default, drawn as the Watchface tab draws it.
   const pic = PW.screenSvg(VC.screensCycle(ctx.S, ctx.ENV)[0], 0, ctx.S, ctx.ENV, {}, 0, new Date(), 'wz0-');
   assert.equal(dom.find('[data-wiz-screen]').getAttribute('aria-label'), 'Default: ' + pic.label);
@@ -871,7 +871,7 @@ test('the forecast step offers Classic, Clean and Stripes; a 144 px watch\'s new
   assert.equal(graph.getAttribute('aria-label'), 'Forecast preview: Classic, on the Default screen');
   assert.equal(dom.find('[data-wiz-desc="forecastLook"]').textContent,
     'Draws the graph the way ForecasWatch2 does: the temperature, the rain chance as a shaded area, and rain bars.');
-  assert.match(dom.body.innerHTML, /<p class="wiz-fine">You can change every line of the graph later on the Graphs tab\.<\/p>/);
+  assert.match(dom.body.innerHTML, /<p class="wiz-fine">You can change the graph's lines later in Watchface › Graphs\.<\/p>/);
   // A new install opens on it too, its graph left as it was.
   const fresh = openSetup({ fresh: true });
   walkTo(fresh.dom, 'forecastLook');
@@ -1198,7 +1198,7 @@ test('on emery Forecast length offers 24 hours, 3 days and 5 days; a look picked
   assert.equal(lengthOn(ctx), '120');
   // Each a length of the Default screen's own: the graph keeps the one it stores.
   assert.deepEqual([ctx.S.viewLength0, ctx.S.forecastHours], ['120', '48']);
-  assert.match(dom.body.innerHTML, /<p class="wiz-fine">You can change every line of the graph later on the Graphs tab, and the forecast length on the Watchface tab\.<\/p>/);
+  assert.match(dom.body.innerHTML, /<p class="wiz-fine">You can change the graph's lines later in Watchface › Graphs, and its length in Watchface › Screens\.<\/p>/);
   // A new install's graph, the defaults, is none of the looks here (the long span and the high and
   // low on the graph, no clouds' stripe): setup starts it on Clean's, at 24 hours.
   const fresh = openSetup({ platform: 'emery', fresh: true });
@@ -1210,7 +1210,7 @@ test('on emery Forecast length offers 24 hours, 3 days and 5 days; a look picked
   const clean = lookOver('clean');
   Object.keys(clean).forEach((k) => assert.equal(fresh.ctx.S[k], clean[k], 'Clean\'s ' + k));
   // Setup's looks each start on their own length where setup offers it, else on 24 hours; the
-  // Graphs tab's and Add a screen's keep theirs.
+  // Graphs pane's and Add a screen's keep theirs.
   const records = FORECAST.setupLooks(fresh.ctx.S, fresh.ctx.ENV,
     PConf.engine.themedDefaults(fresh.ctx.schema, fresh.ctx.S, fresh.ctx.ENV), null);
   assert.deepEqual(records.map((r) => [r.id, r.span]), [['classic', '24'], ['clean', '24'], ['stripes', '24']]);
@@ -1221,7 +1221,7 @@ test('on emery Forecast length offers 24 hours, 3 days and 5 days; a look picked
 
 test('on emery a days graph keeps its days through setup: marked, kept by a look picked, and "Your own" gone back to keeps them', () => {
   // Setup's looks are hourly graphs (the Days template is New graph's and Add a screen's); a days
-  // graph set up on the Graphs tab is "Your own", at a length setup offers.
+  // graph set up on the Graphs pane is "Your own", at a length setup offers.
   const { ctx, dom } = openSetup({ platform: 'emery',
     saved: { provider: 'dwd', secondaryLine: 'wind', forecastHours: '120' } });
   walkTo(dom, 'forecastLook');

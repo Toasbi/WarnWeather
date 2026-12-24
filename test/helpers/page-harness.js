@@ -475,9 +475,13 @@ function bootGeneratedPage(cfg, platformName, opts) {
     phone,
     asked,
     header,
-    clickTab(tabId) {
+    // Tap a tab, and one of its panes: 'setup', 'watchface:style'.
+    clickTab(place) {
+      const [tabId, paneId] = place.split(':');
+      assert.ok(els.tabs.innerHTML.indexOf('data-tab="' + tabId + '"') !== -1, 'the tab ' + tabId + ' is offered');
       const t = { getAttribute: n => (n === 'data-tab' ? tabId : null), closest: sel => (sel === '[data-tab]' ? t : null) };
       els.tabs.dispatch('click', { target: t });
+      if (paneId) { this.clickPane(tabId, paneId); }
     },
     // Tap a row's Edit button: opens that sheetId's edit sheet in #modal.
     openEditSheet(sheetId) {
@@ -488,10 +492,10 @@ function bootGeneratedPage(cfg, platformName, opts) {
       els.scroll.dispatch('click', { target: t });
       assert.ok(els.modal.innerHTML.length > 0, 'the edit sheet rendered into #modal');
     },
-    // Bring a tab to the front and tap its row that opens a dialog (Setup › Data sources ›
-    // Weather); answers the dialog's markup.
-    openTabSheet(tabId, sheetId) {
-      this.clickTab(tabId);
+    // Bring a tab, or one of its panes, to the front and tap its row that opens a dialog (Setup ›
+    // Data sources › Weather); answers the dialog's markup.
+    openTabSheet(place, sheetId) {
+      this.clickTab(place);
       this.openEditSheet(sheetId);
       return els.modal.innerHTML;
     },
@@ -550,7 +554,7 @@ function bootGeneratedPage(cfg, platformName, opts) {
       const t = { getAttribute: n => (n === 'data-info' ? id : null), closest: sel => (sel === '[data-info]' ? t : null) };
       h.dispatch('click', { target: t });
     },
-    // Tap a pane of a tab with panes (the Graphs tab's Forecast · Rain radar · Health).
+    // Tap a pane of the tab on screen (Watchface's Screens, Status bars, Graphs and Style).
     clickPane(tabId, paneId) {
       const v = tabId + ':' + paneId;
       assert.ok(els.scroll.innerHTML.indexOf('data-pane="' + v + '"') !== -1, v + ' pane is offered');

@@ -1472,7 +1472,7 @@ function screensCycle(settings, env) {
 /**
  * The status bars the screens show (screensCycle): the Watch bar on a screen the watch stops
  * on that keeps it, and each source's bar wherever a view seats its row. THE one reading of
- * "the bar is on the watch" for the Status bars tab, On demand (on-demand.js barExists) and
+ * "the bar is on the watch" for the Status bars pane, On demand (on-demand.js barExists) and
  * the modes the screens need (screens.js deriveModes, which has the cycle compiled already:
  * barsIn).
  * @param {Object} settings settings state

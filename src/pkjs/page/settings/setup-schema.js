@@ -46,7 +46,6 @@ var LOCATION = {
         label: 'GPS cache',
         defaultValue: '30',
         optionsFrom: {interval: 'fetchIntervalMin', ladder: [30, 60, 120, 360, 720, 1440]},
-        more: true,
         showWhen: {key: 'locationMode', eq: 'gps'},
         hint: 'Sets how long a GPS position is reused before the phone gets a new one. Longer saves battery; shorter keeps your location up to date when you move. The shortest option matches your update interval.'
     }]
@@ -80,7 +79,6 @@ var UNITS = {
         label: 'Air quality scale',
         defaultValue: 'european',
         options: [['European', 'european'], ['US', 'us']],
-        more: true,
         showWhen: {key: 'aqiSource', eq: 'openmeteo'},
         hint: 'Sets which air quality index the Open-Meteo source reports. WAQI always uses the US EPA scale.'
     }, {
@@ -91,7 +89,6 @@ var UNITS = {
         label: 'Feels-like formula',
         defaultValue: 'provider',
         options: [['Provider', 'provider'], ['Steadman', 'steadman']],
-        more: true,
         hintByValue: {
             provider: 'Uses the feels-like value your weather service reports. For some services it '
                 + 'equals the air temperature in mild weather. Services without one use Steadman.',

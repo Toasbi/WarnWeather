@@ -23,6 +23,7 @@ const schema = require('../../../src/pkjs/page/settings/schema.js');
 const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
 const statusPair = require('../../../src/pkjs/status-bars/domain/status-pair.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { placeOf } = require('../../helpers/schema-places.js');
 
 const PC = global.PConf;
 const ENV = { thresholds: true, color: true, health: true, platform: 'basalt' };
@@ -32,7 +33,7 @@ const ENV = { thresholds: true, color: true, health: true, platform: 'basalt' };
  * @returns {Object} The sheetOnly section with that id.
  */
 function sheet(sheetId) {
-  const s = schema.tabs.find(t => t.id === 'watch').sections.find(x => x.sheetId === sheetId);
+  const s = placeOf(schema, 'watchface:bars').sections.find(x => x.sheetId === sheetId);
   assert.ok(s, 'no sheet ' + sheetId);
   return s;
 }
@@ -333,7 +334,7 @@ const JOINED = /\bnbl?\b/;
  */
 function openSheet(cfg, sheetId, more) {
   const page = bootGeneratedPage(Object.assign({ provider: 'dwd' }, cfg));
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet(sheetId);
   if (more) { page.openAllMore('modal'); }
   return page;
@@ -527,7 +528,7 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
   assert.equal(s.introNotes, undefined, 'no notes');
   assert.deepEqual(s.items.map((it) => it.messageKey), HIGH_LOW_KEYS.concat(['highLowSlotIcon']),
     'its own rows, its Icon row, and no Bold row: Bold is one setting, Bold values');
-  assert.equal(item('highLowSlotIcon').more, true, 'the Icon row under More options');
+  assert.equal(item('highLowSlotIcon').more, undefined, 'the Icon row in view: a fold would hide it alone');
   const sep = item('highLowSlotSeparator');
   assert.deepEqual([sep.type, sep.label, sep.defaultValue], ['select', 'Separator', 'bar']);
   assert.deepEqual(sep.options, [[UP + '21/' + DOWN + '11', 'slash'], [UP + '21(' + DOWN + '11)', 'brackets'],
@@ -575,8 +576,8 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
 
 test('Today\'s high and low\'s dialog: the separator rows join tight, the custom field only on Custom', () => {
   const html = openSheet({ statusTopMid: 'highLow' }, 'threshHighLow').modal.innerHTML;
-  assert.ok(html.indexOf('<span class="more-n">1 more</span>') !== -1, 'only its Icon row folded under More options');
-  assert.equal(html.indexOf('data-select="highLowSlotIcon"'), -1, 'folded');
+  assert.equal(html.indexOf('data-more='), -1, 'no More options: a fold would hide the Icon row alone');
+  assert.ok(html.indexOf('data-select="highLowSlotIcon"') > html.indexOf('data-k="highLowSlotUnit"'), 'its Icon row last');
   const at = (attr) => html.indexOf(attr);
   assert.ok(at('data-select="highLowSlotSeparator"') < at('data-k="highLowSlotSeparatorSpaced"')
     && at('data-k="highLowSlotSeparatorSpaced"') < at('data-k="highLowSlotUnit"'), 'in sheet order');

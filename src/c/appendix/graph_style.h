@@ -1,10 +1,9 @@
 #pragma once
 // Graph styles (emery only): each screen's forecast graph draws one of up to three graph
-// styles, named in its view word (layout.h view_ext_graph_style). A style is everything on
-// the settings page's Graphs › Forecast pane that draws the graph: its lines and their
-// trends, its colours and line styles, the rain bars' palette, the night shading, the left
-// axis, its length and the grid lines. The phone sends one record per shown style while a screen shows a
-// style other than the first (CLAY_GRAPH_STYLE_1..3_UINT8, src/pkjs/weather/
+// styles, named in its view word (layout.h view_ext_graph_style). A style is everything that
+// draws the graph: its lines and their trends, its colours and line styles, the rain bars'
+// palette, and what the screen sets for it (the night shading, the left axis, its length and the
+// grid lines). The phone sends one record per shown style while a screen shows a style other than the first (CLAY_GRAPH_STYLE_1..3_UINT8, src/pkjs/weather/
 // graph-style-wire.js packs them), and empty tuples otherwise, which clear them: then every
 // screen draws the look the other Clay tuples carry
 // (CLAY_LINE_STYLE_UINT8, CLAY_CURVE_INSET_UINT8, BAR_PALETTE_UINT8, CLAY_DAY_NIGHT_SHADING,

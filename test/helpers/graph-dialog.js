@@ -1,9 +1,9 @@
 // test/helpers/graph-dialog.js — the graph dialog as the schema writes it (graphs-schema.js graphDialog):
 // the dialog's section and its cards, each the items between one subheader and the next, so a
-// test reads a card's rows by its title as it read the Forecast pane's sections before they moved
-// into the dialog.
+// test reads a card's rows by its title.
 'use strict';
 const assert = require('node:assert');
+const { placeOf } = require('./schema-places.js');
 
 /**
  * The graph dialog's section.
@@ -11,9 +11,8 @@ const assert = require('node:assert');
  * @returns {Object} The sheetOnly section.
  */
 function graphDialog(schema) {
-  const graphs = schema.tabs.find((t) => t.id === 'graphs');
-  const sec = graphs.sections.find((s) => s.sheetOnly && s.sheetId === 'graph');
-  assert.ok(sec, 'the Graphs tab has the graph dialog');
+  const sec = placeOf(schema, 'watchface:graphs').sections.find((s) => s.sheetOnly && s.sheetId === 'graph');
+  assert.ok(sec, 'the Graphs pane has the graph dialog');
   return sec;
 }
 

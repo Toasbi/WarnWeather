@@ -680,7 +680,7 @@
    * Whether every value prints bold, every slot's and every alert's that shows text (the rain
    * alert's, the Battery item's and the countdowns' too), and the forecast graph's high and
    * low with them (forecast-axis.js numbersBold): Bold values (statusBoldAll, a switch on the
-   * Watchface tab's Screens card), on only while stored true. Otherwise a value prints bold at
+   * Watchface › Style), on only while stored true. Otherwise a value prints bold at
    * its warn or danger level alone (BOLD_MODES.warn), and the high and low never.
    * @param {Object} settings Clay settings blob
    * @returns {boolean} Every value prints bold.

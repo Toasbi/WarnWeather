@@ -248,12 +248,12 @@ Schema
   └─ tabs[]
        ├─ id            string  (unique)
        ├─ label         string  (tab bar text)
-       ├─ short         string  (the bar's label on a phone too narrow for `label`, ≤ 340 px)
        ├─ icon          string  (a registered icon id drawn over the label in the bar)
        ├─ showWhen      Predicate (false: no tab button, no body, no tab link lands there)
        ├─ pinBlock      string  (block id pinned at the top of the tab while its cards scroll)
        ├─ pinBare       boolean (the pinned block draws its own cards: no card around it)
-       ├─ panes         [{id, label, showWhen?, pinBlock?}] (a segmented switcher; see Panes)
+       ├─ pinThrough    string  (a section's id: the pinned block scrolls away past that card)
+       ├─ panes         [{id, label, showWhen?, pinBlock?, pinBare?, pinThrough?}] (a segmented switcher; see Panes)
        └─ sections[]
             ├─ id           string  (every section but a sheetOnly one; unique on the page; the card a section link brings into view)
             ├─ title        string
@@ -265,7 +265,7 @@ Schema
             ├─ noteFrom     {resolver, args?} (a short note on the header's right, its '?'; see Section fields)
             ├─ groupCard    string  (consecutive sections sharing an id merge into one card)
             ├─ pane         string  (renders only while its tab shows that pane)
-            ├─ beforePin    boolean (renders first in the tab, above its pinned header; scrolls away)
+            ├─ beforePin    boolean (renders first, above the pinned block, under the pane switcher; scrolls away)
             ├─ bare         boolean (its block alone, with no card around it; see Section fields)
             ├─ sheetOnly / sheetId  (a full-screen dialog, not a card; see Dialogs)
             ├─ sheetArgs    string[] (sheetOnly only: the arguments one dialog opens with; see Dialogs)
@@ -473,7 +473,7 @@ Section fields:
 | `collapsible` | boolean | Collapses the section into an expandable card (collapsed by default; state is per page open). Its header ends on the red ▸, ▾ while open ([`ui.foldChev`](#shared-parts-pconfui)). |
 | `titleBy` | `{resolver, args?}` | The card header's title follows the settings: a `PConf.displayResolvers` id whose `fn(S, env, args)` answer replaces `title` (escaped); `''` or no answer keeps `title`. The header marks it (`data-title-by`), so a text commit that skips the re-render retitles it in place. A dialog's title follows it too (e.g. a status bar's name titling the bar's dialog). |
 | `titleFrom` | `{resolver, args?}` | Collapsible sections only: a `PConf.displayResolvers` id whose `fn(S, env, args)` result is painted next to the title while the card is collapsed (e.g. the current pick of a select inside), so a closed card still says what is selected. Open cards show the plain `title`. `args` pass through verbatim (no messageKey merge, since sections have none). |
-| `noteFrom` | `{resolver, args?}` | A short note on the right of the card's header (the Your graphs card's "4/5 metrics active"): a `PConf.displayResolvers` id whose `fn(S, env, args)` answers `{text, label?, info?}`, or null for none. `text` shows (escaped), `label` is what a screen reader says instead (else `text`), and `info` (HTML, like `intro`) waits behind a '?' after the note and shows first in the card while that info is on. The '?' is drawn whatever the page's info mode, so the note asks for little attention and its meaning is always a tap away. Not on a collapsible card, whose header is one button. `args` pass through verbatim. |
+| `noteFrom` | `{resolver, args?}` | A short note on the right of the card's header (the Your graphs card's "All 5 metrics in use"): a `PConf.displayResolvers` id whose `fn(S, env, args)` answers `{text, info?}`, or null for none. `text` shows (escaped), and `info` (HTML, like `intro`) waits behind a '?' after the note and shows first in the card while that info is on. The '?' is drawn whatever the page's info mode, so the note asks for little attention and its meaning is always a tap away. Not on a collapsible card, whose header is one button. `args` pass through verbatim. |
 | `rename` | `{key, label, placeholder?, placeholderBy?, maxlength?, showWhen?}` | `sheetOnly` only: a pencil beside the dialog's title turns it into a text field for the setting `key` (`label` its accessible name, `placeholder` the name an empty field stands for, `maxlength` 40 unless given), with an OK button in Done's place. OK or Enter stores the text and fires the key's item `onChange`; Escape or × puts the title back. `placeholderBy` (`{resolver, args?}`, a `PConf.displayResolvers` id) answers the placeholder from the settings as `titleBy` answers the title (a graph's default name); `showWhen` gates the pencil (a predicate, as on an item). See [Dialogs](#dialogs). |
 | `labelAction` | `{action, arg?, label?, text?}` | An action at the right of the card's header, a dim line of text that dispatches the `PConf.actions` id `action` with `arg`: "Reset" unless `text` says otherwise, `label` naming it for a screen reader (a reset to defaults). A `subheader` and a row take a `labelAction` too. Not on a `sheetOnly` section, whose header has no place for it: give the card it acts on a `subheader` with the `labelAction`. |
 | `kickerBy` | `{resolver, args?}` | `sheetOnly` only: the dialog's kicker, over its title, follows the settings, as `titleBy` the title (a value's screen names its slot's dialog and its plugin); no answer keeps where the dialog opened from. |
@@ -568,9 +568,11 @@ as the user left it for the page's life.
 
 #### Panes
 
-A tab with `panes` shows a segmented switcher at its top. A section with `pane` renders only
-while that pane is picked (the first shown pane by default). The switcher and the active pane's
-`pinBlock` (else the tab's `pinBlock`) form one sticky header (`.pin`) the cards scroll under.
+A tab with `panes` shows a segmented switcher, first in the tab on every pane. A section with
+`pane` renders only while that pane is picked (the first shown pane by default). The switcher
+scrolls away with the page; the active pane's `pinBlock` stays as a sticky header (`.pin`) the
+cards scroll under, up to the end of its `pinThrough` section where it names one. Each pane sets
+its own; a tab without panes sets them on the tab.
 
 ### Dialogs
 
@@ -837,7 +839,7 @@ colour that cascades from a sibling key until the user pins it). These read the 
 - Collapsible sections through `titleFrom`, the collapsed card header's value. Args pass through
   verbatim, with no messageKey merged in, since sections have none.
 - Titles through a section's `titleBy` and a select's `sheetTitleBy` (args verbatim too).
-- A section's header note through `noteFrom` (an object, `{text, label?, info?}`; args verbatim).
+- A section's header note through `noteFrom` (an object, `{text, info?}`; args verbatim).
 - A section's look through `styleFrom` (`'info'`, `'error'`, or anything else for a plain first
   card; args verbatim).
 
@@ -971,7 +973,7 @@ a flex `gap`, which old Android WebViews do not lay out.
 A `{ when: id, args }` leaf in a `showWhen`, `disabledWhen` or `optionDisabledWhen` predicate
 asks a named resolver whether it holds. It is for a rule the app already answers in one of its
 own modules: the schema asks that module instead of rebuilding the rule as a tree of `key`
-leaves that tests then have to keep equal to it. WarnWeather's Forecast tab rows ask which
+leaves that tests then have to keep equal to it. The rows of WarnWeather's graph lines ask which
 picker's line draws their metric, and its Alerts gates ask whether an item shows on a status
 bar.
 
@@ -1030,8 +1032,7 @@ Copy can carry the same dispatch inline: a section `intro`, a hint or a `staticT
 `<button type="button" class="txt-link" data-action="resetThresholds">…</button>`, drawn as a
 link in the copy's own font (`.txt-link`). A tab link has the same markup with
 `data-goto-tab="<tab id>"` instead, and a tap brings that tab to the front, as a tab-bar tap
-does. Each tab keeps its scroll offset, and the tab bar scrolls sideways until the new tab
-shows. From inside an open sheet, the sheet closes first, and focus lands on the new tab's
+does. Each tab keeps its scroll offset. From inside an open sheet, the sheet closes first, and focus lands on the new tab's
 button in the tab bar. A tab whose `showWhen` hides it is never opened this way (the tap changes
 nothing), so link only to a tab that exists wherever the copy shows (gate the copy with the
 tab).
@@ -1263,7 +1264,7 @@ file.
      (Android's Back, the iPhone's edge swipe) closes the top layer instead of leaving the page
      (`PConf.backSteps`); the engine's dialogs and the app's overlays add their layers to it,
      and the engine adds the page itself below them: Back with nothing open goes back to the tab
-     the page opened on, and there asks before leaving changes not saved
+     and pane the page opened on, and there asks before leaving changes not saved
    - `lib/section-links.js`: a link to a section of the page: where the section is, on which tab
      and pane, while the watch shows it (`sectionOf`), and bringing its card into view
      (`revealSection`) (`PConf.sectionLinks`); `engine.js`'s boot follows the links with it

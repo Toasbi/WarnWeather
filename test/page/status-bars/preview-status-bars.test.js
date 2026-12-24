@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
-// The Status bars tab's pinned preview prints each slot's SAMPLE reading the way the
+// The status bars' preview prints each slot's SAMPLE reading the way the
 // watch prints a real one: through slot-text.js / status-pair.js (the bake's own
 // formatters), date-format.js (the watch's date formats) and the slot's byte cap.
 const preview = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
@@ -446,7 +446,7 @@ test('the three weather slots print their samples as the phone prints the real o
     ['empty', 'empty', 'rainAmount'], 'not on the Pebble Time');
 });
 
-// Today's high and low's marks: the Status bars tab's pictures draw the triangles the watch
+// Today's high and low's marks: the bars' pictures draw the triangles the watch
 // draws in their places, pointing up before the high and down before the low.
 test('a bar\'s picture draws Today\'s high and low\'s marks as triangles', () => {
   const emery = { platform: 'emery', highLow: true, color: true };

@@ -1,7 +1,7 @@
 // src/pkjs/settings/domain/migrations/bold.js
 //
 // Bold as one setting (3.5.0): the Bold values switch (statusBoldAll, the last row of the
-// Watchface tab's Screens card) in place of the Bold card's choice (Off, Each, All) and every
+// Watchface › Style) in place of the Bold card's choice (Off, Each, All) and every
 // slot's and alert's own Bold row. Registry body (settings/domain/migrations/registry.js): run(blob, ctx) ->
 // {changed, send}, mutating the blob in place; the runner in clay-migrations.js owns the marker,
 // the save and the send.

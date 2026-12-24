@@ -1,6 +1,6 @@
 // test/page/forecast-graphs/config-draw-from.test.js — the settings page's side of Draw from / Bars from
 // [Bottom | Top] (src/pkjs/forecast-graphs/domain/draw-from.js): the Draw from row in the dialog of the first
-// forecast line (Graphs tab › Forecast › Lines) whose picker draws an amount metric
+// forecast line (a graph's Lines) whose picker draws an amount metric
 // (rain chance, clouds, wind and gusts together, UV) as a line or marks, never on
 // aplite, a stripe or any other metric; the Bars from rows of the forecast and the
 // radar; every hint; the copy a hanging line made wrong ("Area fill", "Graph top", "at
@@ -21,6 +21,7 @@ const RD = require('../../../src/pkjs/page/weather/preview-radar.js');
 const PR = require('../../../src/pkjs/page/forecast-graphs/preview-rain.js');
 const drawFrom = require('../../../src/pkjs/forecast-graphs/domain/draw-from.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { placeOf, renderPlace } = require('../../helpers/schema-places.js');
 
 const PICKERS = ['secondaryLine', 'thirdLine', 'fourthLine', 'fifthLine'];
 const METRICS = ['precip_prob', 'cloud', 'wind', 'gust', 'uv', 'pressure', 'feels', 'dew'];
@@ -29,16 +30,16 @@ const KEY_OF = { precip_prob: 'precipLineFrom', cloud: 'cloudLineFrom', wind: 'w
 const BASALT = platform.computeEnv({ platform: 'basalt' });
 const DIORITE = platform.computeEnv({ platform: 'diorite' });
 const APLITE = platform.computeEnv({ platform: 'aplite' });
-const graphsTab = schema.tabs.find((t) => t.id === 'graphs');
+const graphsPane = placeOf(schema, 'watchface:graphs');
 // Each forecast line's dialog (graphs-schema.js GRAPH_LINES), opened from the Lines card: its
-// picker first, then the rows the old Forecast tab stacked under that picker.
+// picker first, then its line's own rows.
 const LINE_SHEETS = { secondaryLine: 'lineMain', thirdLine: 'lineSecond', fourthLine: 'lineThird',
   fifthLine: 'lineFourth' };
-const lineSheet = (picker) => graphsTab.sections.find((s) => s.sheetOnly && s.sheetId === LINE_SHEETS[picker]);
+const lineSheet = (picker) => graphsPane.sections.find((s) => s.sheetOnly && s.sheetId === LINE_SHEETS[picker]);
 // Every line dialog's rows, in line order: a picker, its own rows, then the next picker.
 const forecastItems = PICKERS.reduce((all, picker) => all.concat(lineSheet(picker).items), []);
 const barItems = require('../../helpers/graph-dialog.js').dialogCard(schema, 'Rain bars').items;
-const radarItems = graphsTab.sections.find((s) => s.pane === 'radar' && s.id === 'radar').items;
+const radarItems = graphsPane.sections.find((s) => s.sheetId === 'radarGraph').items;
 const fromItems = forecastItems.filter((i) => i.label === 'Draw from');
 
 /**
@@ -53,34 +54,26 @@ function visibleRows(S, env) {
 }
 
 /**
- * What the page draws for one graph, through the real engine: the Graphs tab's pane
- * with every card's More options open (Bars from waits there), and for the forecast
- * the graph's dialog (its Rain bars card) and the four line dialogs its Lines card opens
- * (where the Draw from rows live).
- * @param {string} pane 'forecast' | 'radar'.
+ * What the page draws for one graph, through the real engine: the rain radar's dialog, or the
+ * forecast graph's (its Rain bars card) and the four line dialogs its Lines card opens (where the
+ * Draw from rows live).
+ * @param {string} graph 'forecast' | 'radar'.
  * @param {Object} stored Stored settings.
  * @param {Object} env Platform env.
  * @param {boolean} [folded] Leave the More options as the page opens them (folded
  *   unless one of their rows holds a changed value).
  * @returns {string} HTML.
  */
-function body(pane, stored, env, folded) {
+function body(graph, stored, env, folded) {
   const S = E.hydrate(schema, stored, env);
   const cx = { S, ENV: env, USERDATA: {}, openColor: null,
     openSelect: null, openDate: null, openEdit: null, selectQuery: '', collapsed: {},
-    evalCtx: Object.assign({}, S, { env }), schema, activePane: { graphs: pane } };
+    evalCtx: Object.assign({}, S, { env }), schema };
   if (!folded) { cx.moreOpen = new Proxy({}, { get: () => true }); }
-  let html = E.renderBody(schema, 'graphs', cx);
-  if (pane === 'radar') {
-    assert.ok(html.indexOf('aria-selected="true" data-pane="graphs:radar"') !== -1, 'premise: the radar pane is shown');
-  }
-  if (pane === 'forecast') {
-    html += E.renderEditModal(schema, Object.assign({}, cx, { openEdit: 'graph' }));
-    PICKERS.forEach((picker) => {
-      html += E.renderEditModal(schema, Object.assign({}, cx, { openEdit: LINE_SHEETS[picker] }));
-    });
-  }
-  return html;
+  const dialog = (id) => E.renderEditModal(schema, Object.assign({}, cx, { openEdit: id }));
+  if (graph === 'radar') { return dialog('radarGraph'); }
+  return renderPlace(E, schema, 'watchface:graphs', cx)
+    + ['graph'].concat(PICKERS.map((picker) => LINE_SHEETS[picker])).map(dialog).join('');
 }
 
 const count = (html, s) => html.split(s).length - 1;
@@ -196,13 +189,11 @@ test('the row sits where draw-from.js rowLine puts it: a stored repeat hides it,
 test('the real generated page draws each row family under its picker', () => {
   // The bundle the phone loads (test/helpers/page-harness.js), so a when resolver missing
   // from APP_FILES (an unregistered leaf reads false) shows here and not only in Node.
-  // The Graphs tab's Forecast pane and its graph's dialog, then every line dialog the graph's
-  // Lines card opens (the line rows live in the dialogs), each with its More options open.
+  // The Graphs pane and its graph's dialog, then every line dialog the graph's Lines card opens
+  // (the line rows live in the dialogs), each with its More options open.
   const forecast = (cfg, platformName) => {
     const page = bootGeneratedPage(cfg, platformName);
-    page.clickTab('graphs');
-    // aplite has no Rain radar pane, so no pane bar: the Forecast rows are the tab.
-    if (page.scroll.innerHTML.indexOf('data-pane="graphs:forecast"') !== -1) { page.clickPane('graphs', 'forecast'); }
+    page.clickTab('watchface:graphs');
     let html = page.scroll.innerHTML;
     page.tapAction('openGraph', 1);
     page.openAllMore('modal');
@@ -231,7 +222,7 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
   const rain = barItems.find((i) => i.messageKey === 'rainBarFrom');
   const radar = radarItems.find((i) => i.messageKey === 'radarBarFrom');
   // The forecast's bars stand on the bottom by default; the radar's hang from the top for a new
-  // install (the owner, 11 Dec: "The rain radar bars should be drawn top to bottom").
+  // install.
   [[rain, 'bottom'], [radar, 'top']].forEach(([it, def]) => {
     assert.equal(it.type, 'segmented');
     assert.equal(it.label, 'Bars from');
@@ -240,34 +231,24 @@ test('Bars from: one row per chart, while its bars are drawn, never on aplite', 
     assert.equal(it.joinPrevious, undefined);
     assert.deepEqual(it.hintByValue, { top: BARS_HINT }, 'only Top has a hint');
   });
-  // Placement: right under Bar color (the graph dialog folds nothing: settings-restructure.test.js);
-  // the radar card's only More option, after Radar color.
+  // Placement: right under the bars' color in both dialogs, neither of which folds a row.
   assert.equal(barItems[barItems.indexOf(rain) - 1].messageKey, 'rainBarColor');
-  assert.equal(radar.more, true, 'the radar\'s waits under its card\'s More options');
-  assert.deepEqual(radarItems.filter((i) => i.more).map((i) => i.messageKey), ['radarBarFrom']);
-  assert.ok(radarItems.indexOf(radar) > radarItems.findIndex((i) => i.messageKey === 'radarColor'));
+  assert.deepEqual(radarItems.filter((i) => i.more), []);
   const forecastHtml = body('forecast', { barSource: 'rain' }, BASALT);
   assert.ok(forecastHtml.indexOf('>Bar color<') < forecastHtml.indexOf('>Bars from<'), 'Bars from follows Bar color');
   const radarHtml = body('radar', { radarMode: 'graph' }, BASALT);
   assert.ok(radarHtml.indexOf('>Radar color<') !== -1
     && radarHtml.indexOf('>Radar color<') < radarHtml.indexOf('>Bars from<'), 'Bars from follows Radar color');
-  // The forecast's shows as the page opens, either way. The radar's is folded as the page opens on
-  // its default (Top); Bottom opens the card's More options, so the row is never out of sight while
-  // the radar draws otherwise than a new install's: an existing install's standing radar.
-  assert.equal(count(body('forecast', { barSource: 'rain' }, BASALT, true), '>Bars from<'), 1, 'shown');
-  assert.equal(count(body('forecast', { barSource: 'rain', rainBarFrom: 'top' }, BASALT, true), '>Bars from<'), 1);
-  assert.equal(count(body('radar', { radarMode: 'graph' }, BASALT, true), '>Bars from<'), 0, 'folded');
-  assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'top' }, BASALT, true), '>Bars from<'), 0,
-    'folded on Top, a new install\'s');
-  assert.equal(count(body('radar', { radarMode: 'graph', radarBarFrom: 'bottom' }, BASALT, true), '>Bars from<'), 1);
+  [['forecast', { barSource: 'rain' }], ['radar', {}]].forEach(([graph, S]) =>
+    assert.equal(count(body(graph, S, BASALT, true), '>Bars from<'), 1, graph + ': shows as its dialog opens'));
   const shown = (it, S, env) => showWhen.isVisible(it, Object.assign({ env }, S));
   assert.equal(shown(rain, { barSource: 'rain' }, BASALT), true);
   assert.equal(shown(rain, { barSource: 'off' }, BASALT), false);
   assert.equal(shown(rain, { barSource: 'rain' }, DIORITE), true, 'B&W too');
   assert.equal(shown(rain, { barSource: 'rain' }, APLITE), false);
-  ['off', 'countdown', 'status'].forEach((mode) => assert.equal(shown(radar, { radarMode: mode }, BASALT), false, mode));
-  assert.equal(shown(radar, { radarMode: 'graph' }, BASALT), true);
-  assert.equal(shown(radar, { radarMode: 'graph' }, DIORITE), true, 'B&W too');
+  assert.equal(shown(radar, { radarEnabled: false }, BASALT), false, 'the radar off: no bars');
+  assert.equal(shown(radar, { radarEnabled: true }, BASALT), true);
+  assert.equal(shown(radar, { radarEnabled: true }, DIORITE), true, 'B&W too');
   // Through the engine (every More options open), B&W included.
   [BASALT, DIORITE].forEach((env) => {
     assert.equal(count(body('forecast', { barSource: 'rain' }, env), '>Bars from<'), 1, env.platform);
@@ -325,7 +306,7 @@ test('the copy a hanging line made wrong: Area fill, and the Wind graph scale\'s
   const fill = forecastItems.find((i) => i.messageKey === 'secondaryLineFill');
   assert.equal(fill.label, 'Area fill');
   const fillRows = [];
-  graphsTab.sections.forEach((s) => (s.items || []).forEach((i) => {
+  graphsPane.sections.forEach((s) => (s.items || []).forEach((i) => {
     if (/^gc[A-Za-z]+Fill(Dark|Light)$/.test(i.messageKey || '')) { fillRows.push(i); }
   }));
   assert.equal(fillRows.length, 12, 'six metrics x two polarities');

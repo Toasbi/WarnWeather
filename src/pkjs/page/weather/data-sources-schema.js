@@ -35,10 +35,9 @@ var RADAR_PROVIDER_OPTIONS = [
 var PROVIDER_KEYS = KEY_SOURCES.provider.sources;
 var RADAR_KEYS = KEY_SOURCES.radarProvider.sources;
 // The tomorrow.io key + budget guard live in a key sheet of whichever picker actually uses
-// the key: Setup's Tomorrow.io sheet (the key row under the Weather provider) while it is
-// the WEATHER provider, the Rain radar pane's Tomorrow.io sheet (the key row under the
-// Radar provider) while it is radar-only, so the key never sits with the weather
-// provider for a non-weather provider. Both sheets hold the same rows
+// the key: the one behind the key row under Weather while it is the WEATHER provider, the one
+// under Rain radar while it is radar-only, so the key never sits with the weather provider for a
+// non-weather provider. Both sheets hold the same rows
 // (TOMORROWIO_KEY_ROWS) under the same messageKeys, gated apart (like the theme color/B&W
 // split). The radar-only gate also needs a running radar (as "Rainbow (own key)"'s sheet
 // does): with radar off no Tomorrow.io radar call is made and the picker is hidden.
@@ -91,8 +90,7 @@ function copyBtn(url, label) {
 // the URL and open it in desktop-site mode. See copyBtn() + the engine's [data-copy] handler.
 var TOMORROWIO_KEY_HINT = '<a target=\'_blank\' href=\'https://app.tomorrow.io/signup\'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b>' + copyBtn('https://app.tomorrow.io/development/keys', 'Copy the API-keys page link') + ', copy your key, paste it here, and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io\'s mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser\'s desktop-site mode.</b>';
 var TOMORROWIO_BUDGET_HINT = 'Offers only the update intervals that fit the free plan. Turn it off to pick any interval. Tomorrow.io then rejects the calls over the limit until it resets, and the watch keeps its last data.';
-// The rows of both Tomorrow.io key sheets, the weather provider's (Setup › Data sources) and
-// the radar-only one (Graphs › Rain radar): the key field with its Test button, then the
+// The rows of both Tomorrow.io key sheets, the weather provider's and the radar-only one: the key field with its Test button, then the
 // budget guard with the call-budget read-out between the two (blockBefore).
 // keySheetSection gives each sheet's copies that sheet's gate.
 var TOMORROWIO_KEY_ROWS = [{
@@ -126,8 +124,8 @@ var RAINBOW_BUDGET_HINT = 'Offers only the update intervals that fit the free 10
  * line, the hint with its links, any budget read-out and guard — so the picker's card
  * carries just that one key row for it. The sheet's title is the source's name, so the key
  * field's label is just "API key". The section and every item share the source's gate:
- * findShownItem picks a key's shown copy by the item's own gate, which keeps the Rain radar
- * pane's radar-only Tomorrow.io sheet apart from the weather provider's.
+ * findShownItem picks a key's shown copy by the item's own gate, which keeps the radar-only
+ * Tomorrow.io sheet apart from the weather provider's.
  * @param {{sheetId: string, name: string}} source The source's key-table entry (its name
  *   titles the sheet).
  * @param {Object} when The source's gate, set on the section and on every item.
@@ -222,7 +220,7 @@ var SECTIONS = [{
         label: 'Update interval',
         defaultValue: '15',
         hint: 'Each update sends only what changed, so short intervals like 5 min use little battery.',
-        // While the Battery saver is on (Watchface › Theme & night), its hours pause
+        // While the Battery saver is on (Watchface › Style), its hours pause
         // the updates: said here, from its hours (screens-page.js).
         hintFrom: {resolver: 'batterySaverPauseHint'},
         optionsFrom: {resolver: 'fetchIntervalBudget'}
@@ -242,7 +240,7 @@ var SECTIONS = [{
         hint: '<a href=\'https://openweathermap.org/\'>Register an OpenWeatherMap account</a>, paste your API key here, and then tap Test. The key must be subscribed to <a href=\'https://openweathermap.org/api/one-call-3\'>One Call API 3.0</a> (it has a free allowance), or weather updates fail with error 401.'
     }]),
     // Shown only while tomorrow.io is the WEATHER provider; when it is radar-only the same key
-    // + budget guard live in the Rain radar pane's Tomorrow.io dialog instead (see
+    // + budget guard live in the Rain radar source's Tomorrow.io dialog instead (see
     // TOMORROWIO_RADAR_ONLY_WHEN). While it is both, this is the one dialog that holds the
     // key, and the Radar provider's key row opens it too (RADAR_KEYS sharedSheet).
     keySheetSection(PROVIDER_KEYS.tomorrowio, TOMORROWIO_WEATHER_WHEN, TOMORROWIO_KEY_ROWS),

@@ -43,11 +43,13 @@ test('the Countdowns card is there only where the watch shows countdowns and the
   const noPlugins = bootGeneratedPage({ provider: 'dwd' }, 'emery');
   noPlugins.clickTab('alerts');
   assert.ok(!noPlugins.scroll.innerHTML.includes(card), 'a Pebble app without plugins');
-  for (const watch of ['basalt', 'diorite', 'chalk', 'aplite']) {
+  for (const watch of ['basalt', 'diorite', 'chalk']) {
     const p = bootGeneratedPage({ provider: 'dwd' }, watch, { env: { plugins: true } });
     p.clickTab('alerts');
     assert.ok(!p.scroll.innerHTML.includes('Add a plugin countdown'), watch);
   }
+  const aplite = bootGeneratedPage({ provider: 'dwd' }, 'aplite', { env: { plugins: true } });
+  assert.throws(() => aplite.clickTab('alerts'), /the tab alerts is offered/, 'no Alerts tab on aplite');
 });
 
 test('the card: a row for each countdown kept, after About alerts, with Add a plugin countdown and the foot', () => {
@@ -443,7 +445,7 @@ test('the foot of a schedule the saver cuts, or holds whole', () => {
   page.timePicked(whole, '', '360', EMERY, 'countdownSwissTrainsFrom1', { key: 'countdownSwissTrains', n: 1, end: false });
   page.timePicked(whole, '', '390', EMERY, 'countdownSwissTrainsTo1', { key: 'countdownSwissTrains', n: 1, end: true });
   page.rangeRemoved('countdownSwissTrains/2', whole);
-  assert.match(page.updatesFoot(whole, EMERY, { key: 'countdownSwissTrains' }), /These hours are all in your Battery saver hours, so your phone checks twice a day at other times, and in these hours only while the countdown shows\. To check in these hours, change your Battery saver hours \(Watchface › Theme &amp; night\)\./);
+  assert.match(page.updatesFoot(whole, EMERY, { key: 'countdownSwissTrains' }), /These hours are all in your Battery saver hours, so your phone checks twice a day at other times, and in these hours only while the countdown shows\. To check in these hours, change your Battery saver hours \(Watchface › Style\)\./);
   const longNight = Object.assign({}, whole, { sleepStartHour: '18' });
   assert.match(page.updatesFoot(longNight, EMERY, { key: 'countdownSwissTrains' }),
     /so your phone checks once a day at other times, and in these hours/, 'a saver that leaves less than 12 h');

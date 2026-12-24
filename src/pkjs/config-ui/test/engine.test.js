@@ -1594,11 +1594,6 @@ test('boot(): a value the page stamps itself (item.stamp) never lights Save, and
   assert.equal(r.getValue('seenAt'), 456, 'the stamp stays as the page last wrote it');
 });
 
-test('renderTabBar: a short label rides beside the whole one, for the CSS to pick on a narrow phone', () => {
-  assert.match(E.renderTabBar({ tabs: [{ id: 'w', label: 'Status bars', short: 'Status', sections: [] }] }, 'w'),
-    /<span class="tab-lbl"><span class="tab-full">Status bars<\/span><span class="tab-short">Status<\/span><\/span>/);
-});
-
 test('renderTabBar: a tab with an icon draws it over its label, the attention dot on its corner', () => {
   const P = global.PConf;
   P.icons.register('t-ico', '<svg viewBox="0 0 24 24"><path d="M1 1"/></svg>');
@@ -3688,7 +3683,7 @@ test('titleBy / sheetTitleBy: a card header and a picker named by the settings; 
 
 test('noteFrom: a short note on the right of a card header, what it means behind a \'?\' that always shows', () => {
   PConf.displayResolvers.register('countNote', function (S) {
-    return S.n ? { text: S.n + '/5', label: S.n + ' of 5 in use', info: S.info } : null;
+    return S.n ? { text: S.n + ' of 5 in use', info: S.info } : null;
   });
   const SCH = (extra) => ({ appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [Object.assign({
     id: 'cnt', title: 'Counted', noteFrom: { resolver: 'countNote' },
@@ -3697,10 +3692,9 @@ test('noteFrom: a short note on the right of a card header, what it means behind
   const mkCx = (S, infoOpen, more) => Object.assign({ S, ENV: {}, USERDATA: {}, openColor: null, collapsed: {},
     infoOpen: infoOpen || {}, evalCtx: Object.assign({}, S, { env: {} }) }, more || {});
   const S = { n: 4, info: 'Four <b>of</b> five.' };
-  // After the title: the text for the eye, its label for a screen reader, its '?' closed. The info
-  // waits behind it.
-  const closed = '<span class="ttl">Counted</span></span><span class="hdr-note"><span aria-hidden="true">4/5</span>'
-    + '<span class="sr-only">4 of 5 in use</span><button type="button" class="info-q" data-info="n:t:cnt/0"'
+  // After the title: the text, its '?' closed. The info waits behind it.
+  const closed = '<span class="ttl">Counted</span></span><span class="hdr-note">4 of 5 in use'
+    + '<button type="button" class="info-q" data-info="n:t:cnt/0"'
     + ' aria-expanded="false" aria-label="Info about 4 of 5 in use">?</button></span></div>';
   let html = E.renderBody(SCH(), 't', mkCx(S));
   assert.ok(html.indexOf(closed) !== -1, html);
@@ -3713,8 +3707,7 @@ test('noteFrom: a short note on the right of a card header, what it means behind
   assert.ok(E.renderBody(SCH(), 't', mkCx(S, {}, { infoIcons: true })).indexOf(closed) !== -1);
   // No info: the note alone. Text escaped.
   html = E.renderBody(SCH(), 't', mkCx({ n: '<i>' }));
-  assert.ok(html.indexOf('<span class="hdr-note"><span aria-hidden="true">&lt;i&gt;/5</span><span class="sr-only">&lt;i&gt; of'
-    + ' 5 in use</span></span>') !== -1, html);
+  assert.ok(html.indexOf('<span class="hdr-note">&lt;i&gt; of 5 in use</span>') !== -1, html);
   assert.equal(html.indexOf('data-info'), -1);
   // No answer, an unknown resolver, a collapsible card (its header is one button): no note.
   assert.equal(E.renderBody(SCH(), 't', mkCx({ n: 0 })).indexOf('hdr-note'), -1);
@@ -3947,39 +3940,20 @@ test('boot(): a link inside an open sheet closes the sheet and switches; a hidde
   assert.match(r.scroll.innerHTML, /data-k="tb"/);
 });
 
-test('boot(): each tab keeps its scroll offset, and a switch scrolls an off-screen tab into the bar', () => {
-  // A 360px bar with 18px side padding over tabs at fixed x, less the bar's scrollLeft:
-  // A at 18-58 (where it rests), B at 400-460 (off screen to the right).
-  const X = { a: [18, 58], b: [400, 460] };
-  const bar = { scrollLeft: 0 };
-  const onTab = () => (/class="tab on" data-tab="(\w+)"/.exec(bar.self.innerHTML) || [])[1];
-  Object.assign(bar, {
-    getBoundingClientRect: () => ({ left: 0, right: 360 }),
-    querySelector: (sel) => (sel !== '.tab.on' ? null : { getBoundingClientRect: () => ({
-      left: X[onTab()][0] - bar.self.scrollLeft, right: X[onTab()][1] - bar.self.scrollLeft }) })
-  });
-  global.getComputedStyle = () => ({ paddingLeft: '18px' });
-  try {
-    const r = bootWithCapturedListeners(TAB_LINK_SCHEMA, {}, { tabs: bar });
-    bar.self = r.tabs;
-    r.scroll.scrollTop = 120;
-    goTo(r.listeners.click, 'b');
-    assert.equal(r.tabs.scrollLeft, 460 - (360 - 18), 'B comes into view, the bar\'s padding clear of the edge');
-    assert.equal(r.scroll.scrollTop, 0, 'a tab not visited yet opens at its top');
-    r.scroll.scrollTop = 40;
-    tapTab(r, 'a');
-    assert.equal(r.activeTab(), 'a');
-    assert.equal(r.tabs.scrollLeft, 0, 'the first tab lands where it rests');
-    assert.equal(r.scroll.scrollTop, 120, 'A comes back where it was left');
-    tapTab(r, 'b');
-    assert.equal(r.scroll.scrollTop, 40, 'and so does B');
-    r.scroll.scrollTop = 70;
-    tapTab(r, 'b');
-    assert.equal(r.tabs.scrollLeft, 118, 'a tab already in view leaves the bar where it is');
-    assert.equal(r.scroll.scrollTop, 70, 'and a tap on the tab showing leaves the page where it is');
-  } finally {
-    delete global.getComputedStyle;
-  }
+test('boot(): each tab keeps its scroll offset', () => {
+  const r = bootWithCapturedListeners(TAB_LINK_SCHEMA, {});
+  r.scroll.scrollTop = 120;
+  goTo(r.listeners.click, 'b');
+  assert.equal(r.scroll.scrollTop, 0, 'a tab not visited yet opens at its top');
+  r.scroll.scrollTop = 40;
+  tapTab(r, 'a');
+  assert.equal(r.activeTab(), 'a');
+  assert.equal(r.scroll.scrollTop, 120, 'A comes back where it was left');
+  tapTab(r, 'b');
+  assert.equal(r.scroll.scrollTop, 40, 'and so does B');
+  r.scroll.scrollTop = 70;
+  tapTab(r, 'b');
+  assert.equal(r.scroll.scrollTop, 70, 'a tap on the tab showing leaves the page where it is');
 });
 
 // A link to a section (data-goto-section) brings its tab and its pane and opens its fold; one the
@@ -4344,4 +4318,18 @@ test('repaintPin: the open dialog\'s pinned block drawn again in place, over the
   other.page.openDialog('bare');
   other.page.repaintPin();
   assert.equal(bare.innerHTML, 'before', 'a dialog with no pin: nothing');
+});
+
+test('valueLabel: what a setting\'s value is called, by the first of its controls that offers it', () => {
+  const schema = { tabs: [{ id: 'a', sections: [{ items: [
+    { type: 'segmented', messageKey: 'look', options: [['Bars', 'bars'], ['Lines', 'lines']] },
+    { type: 'select', messageKey: 'look', options: [['Lines and dots', 'lines'], ['Dots', 'dots']] },
+    { type: 'searchSelect', messageKey: 'region', optionsFrom: { byKey: 'country', map: { DE: [['Bavaria', 'DE-BY']] } } }
+  ] }] }] };
+  const S = { look: 'lines', country: 'DE', region: 'DE-BY' };
+  assert.equal(E.valueLabel(schema, S, 'look'), 'Lines');
+  assert.equal(E.valueLabel(schema, S, 'look', 'dots'), 'Dots', 'only the second one offers it');
+  assert.equal(E.valueLabel(schema, S, 'region'), 'Bavaria', 'options that follow another setting');
+  assert.equal(E.valueLabel(schema, S, 'look', 'gone'), '');
+  assert.equal(E.valueLabel(schema, S, 'nope'), '');
 });

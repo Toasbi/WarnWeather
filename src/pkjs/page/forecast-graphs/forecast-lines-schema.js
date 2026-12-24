@@ -1,4 +1,4 @@
-// src/pkjs/page/forecast-graphs/forecast-lines-schema.js — ES5, PKJS-parsed. The Forecast tab's line
+// src/pkjs/page/forecast-graphs/forecast-lines-schema.js — ES5, PKJS-parsed. The forecast graph's line
 // rows, split out of schema.js: the builders of the rows each metric picker carries (its
 // Line style picker, its four Draw from rows, the Wind and the Pressure graph scales and
 // its Visible values rows) and two pieces the tab's own items read (the metric pickers'
@@ -125,6 +125,9 @@ function lineRowWhen(pickerKey, row) {
     if (row.from) { args.from = row.from; } else { args.metrics = row.metrics; }
     return {when: 'lineRow', args: args};
 }
+// What the phone bakes into the weather data stays one setting for every graph (graph-styles.js
+// SHARED), and its row says so while there are several (graph-styles-page.js sharedHint).
+var SHARED_TAIL = {resolver: 'graphStyleShared'};
 // One windScale copy: under the first picker that draws wind or gusts, AND the given
 // windUnits value, with the pre-rendered hint set for that unit. While a drawn wind or
 // gust line shows Alert its top is its band's (the higher of the scale and the danger
@@ -139,6 +142,7 @@ function windScaleCopy(pickerKey, unit, hints) {
         joinPrevious: true,
         hintByValue: hints,
         hintFrom: {resolver: 'windScaleHint'},
+        hintTailFrom: SHARED_TAIL,
         options: [['Low', 'low'], ['Mid', 'mid'], ['High', 'high']],
         showWhen: {all: [lineRowWhen(pickerKey, {metrics: ['wind', 'gust']}), {key: 'windUnits', eq: unit}]}
     };
@@ -244,6 +248,7 @@ function pressureScaleCopy(pickerKey) {
         defaultValue: 'mid',
         joinPrevious: true,
         hintByValue: PRESSURE_SCALE_HINTS,
+        hintTailFrom: SHARED_TAIL,
         // Narrow/Mid/Wide rather than windScale's Low/Mid/High: "Low" next to a
         // pressure graph reads as *low pressure*, not *narrow band*. The stored
         // values stay low|mid|high so the code vocabulary matches windScale.

@@ -1,8 +1,8 @@
 // src/pkjs/page/health/preview-health.js — ES5, WebView. The health-graph preview block
-// ('healthPreview'), pinned over the Graphs tab's Health pane: a sample day drawn the way
+// ('healthPreview'), pinned over the Health graph's dialog: a sample day drawn the way
 // health_graph_layer.c draws the real one — hourly step bars standing on the axis, over
 // last night's sleep band along the bottom (deep and light sleep), and the heart-rate line on the Heart-rate
-// scale the pane sets, with an off-scale hour as a dot on the edge the line left
+// scale the dialog sets, with an off-scale hour as a dot on the edge the line left
 // through. The scale is the one setting here, so the sample is built to cross it: a
 // resting night near 50 bpm and a workout near 160 bpm.
 (function () {

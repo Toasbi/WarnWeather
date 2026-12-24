@@ -168,7 +168,7 @@ README.md.
     known aplite's bundle. Only a known emery's bundle carries the graph styles' records
     (`CLAY_GRAPH_STYLE_1..3_UINT8`), bars 4 to 6's On demand cells
     (`CLAY_OD_EXTRA_UINT8`) and each screen's Daily summary (`CLAY_DAILY_SUMMARY`). Check `test/repo/inbox-size.test.js` either way.
-- On emery a graph (the Graphs tab, `graph-styles.js`) holds what its forecast graph draws: its
+- On emery a graph (Watchface › Graphs, `graph-styles.js`) holds what its forecast graph draws: its
   lines and their styles, the rain bars, the graph colors and the line alerts. Each screen holds
   how it shows that graph, in the screen editor: the Forecast length on the graph's row, and High
   and low, Grid lines, Grid line values and Day / night shading in the sheet the row's Edit opens

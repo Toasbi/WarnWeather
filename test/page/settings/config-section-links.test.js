@@ -88,8 +88,8 @@ test('a link in the page\'s copy names the card its words name, and the card sho
   });
   assert.deepEqual(cards, {
     'Setup › Data sources': ['dataSources'],
-    'Watchface tab': ['screens'],
-    'Graphs › Forecast › a graph': ['graphStyle']
+    'Watchface › Screens': ['screens'],
+    'Watchface › Graphs': ['graphStyle']
   }, 'each link, wherever it shows, leads to one card: the Data sources card, the Screens card (to add something '
     + 'to a screen), and the list of graphs');
   let checked = 0;
@@ -111,16 +111,17 @@ test('a link in the page\'s copy names the card its words name, and the card sho
   assert.ok(checked > 0);
 });
 
-test('Setup › Data sources, in a note on a tab or in a dialog, brings the Data sources card into view', () => {
+test('Setup › Data sources, in the note of a dialog on either tab, brings the Data sources card into view', () => {
   const CARD = [1100, 500];
   const page = bootGeneratedPage({ radarEnabled: false }, 'basalt',
     { layout: { at: { '[data-sec~="dataSources"]': CARD } } });
-  // The Graphs tab's Rain radar pane, while the radar is off: its note says where it goes back on.
-  page.clickTab('graphs');
-  page.clickPane('graphs', 'radar');
-  const onTab = linkTo(page.scroll.innerHTML, 'Setup › Data sources');
-  assert.deepEqual(onTab, { 'data-goto-section': 'dataSources' });
-  page.tapLink(onTab);
+  // The rain radar's dialog, while the radar is off: its note says where it goes back on.
+  page.clickTab('watchface:graphs');
+  page.openEditSheet('radarGraph');
+  const inRadar = linkTo(page.modal.innerHTML, 'Setup › Data sources');
+  assert.deepEqual(inRadar, { 'data-goto-section': 'dataSources' });
+  page.tapLink(inRadar, 'modal');
+  assert.equal(page.modal.innerHTML, '', 'the dialog closes');
   assert.equal(activeTab(page), 'setup');
   assert.equal(page.scroll.scrollTop, CARD[0], 'the card at the top of the tab: the Setup tab pins nothing');
   assert.deepEqual(page.focused(), { sec: 'dataSources', part: 'title', text: 'Data sources', tabindex: '-1' });
@@ -129,9 +130,8 @@ test('Setup › Data sources, in a note on a tab or in a dialog, brings the Data
   page.clickTab('alerts');
   page.openEditSheet('alertRain');
   const inDialog = linkTo(page.modal.innerHTML, 'Setup › Data sources');
-  assert.deepEqual(inDialog, onTab, 'the same link');
+  assert.deepEqual(inDialog, inRadar, 'the same link');
   page.tapLink(inDialog, 'modal');
-  assert.equal(page.modal.innerHTML, '', 'the dialog closes');
   assert.equal(activeTab(page), 'setup');
   assert.equal(page.scroll.scrollTop, CARD[0], 'from the top of the tab, where it was left');
   assert.deepEqual(page.focused(), { sec: 'dataSources', part: 'title', text: 'Data sources', tabindex: '-1' });

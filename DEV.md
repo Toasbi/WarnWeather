@@ -284,8 +284,8 @@ A few environment switches stand in for what the phone hands the page as it open
 (`scripts/preview-config-page.js`):
 
 - `PREVIEW_NOTICES=1`: the warnings a failing install sees, as the header's circled "!" and its
-  list (OpenWeatherMap refusing its key, the phone not finding its location), and the Advanced
-  tab's last attempt with its error. They come from the phone's own code (`notices.js`,
+  list (OpenWeatherMap refusing its key, the phone not finding its location), and Setup ›
+  Advanced's last attempt with its error. They come from the phone's own code (`notices.js`,
   `warnings.js`), so their words are the page's.
 - `PREVIEW_TIPS=1`: the "New in this update" card with every tip this watch and phone can use.
 - `PREVIEW_PLUGINS=0`: a Pebble app that can't read plugins.
@@ -730,8 +730,8 @@ supabase functions deploy rainbow-nowcast
 ```
 
 Key-check mode is on the endpoint's `/key-check` path. It backs the settings page's *Test*
-button beside the Rainbow API key, in the key dialog of *Rainbow (own key)* (Graphs tab › Rain
-radar). A POST of `{"key":"..."}` as `text/plain` makes one Rainbow call with that key at a fixed,
+button beside the Rainbow API key, in the key dialog of *Rainbow (own key)* (Setup › Data
+sources, Rain radar). A POST of `{"key":"..."}` as `text/plain` makes one Rainbow call with that key at a fixed,
 always-covered point (Berlin) and answers HTTP 200 `{"status": <Rainbow status>}`. Any other
 HTTP status is the proxy's own error, never a key verdict: 400 (missing key, or not shaped like
 a Rainbow key), 413 (body over 1 KB), 429 (more than 5 checks per IP per minute) and 504

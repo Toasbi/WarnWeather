@@ -1,7 +1,7 @@
 // test/page/forecast-graphs/config-line-show.test.js — the settings page's side of a graph line's Visible
 // values [All | Alert] (src/pkjs/alerts/domain/line-alert.js, internally "Show"; the row's label was
 // "Show" until the owner renamed it, 2026-10-01): the row in the dialog of whichever
-// forecast line (Graphs tab › Forecast › Lines) shows wind speed, wind gusts or the UV
+// forecast line (a graph's Lines) shows wind speed, wind gusts or the UV
 // index (under no other metric, and not on aplite, which has no Alert settings), each
 // value's hint (the UV line's Alert hint closing on its scale), the style and Wind graph
 // scale hints while it is on Alert, and the forecast preview.
@@ -17,18 +17,19 @@ require('../../../src/pkjs/page/settings/blocks.js');
 const FH = require('../../../src/pkjs/page/forecast-graphs/forecast-hints.js');
 const FC = require('../../../src/pkjs/page/forecast-graphs/preview-forecast.js');
 const { lineVertices } = require('../../helpers/line-path.js');
+const { placeOf, renderPlace } = require('../../helpers/schema-places.js');
 
 const PICKERS = ['secondaryLine', 'thirdLine', 'fourthLine', 'fifthLine'];
 const METRICS = ['precip_prob', 'cloud', 'wind', 'gust', 'uv', 'pressure', 'feels', 'dew'];
 const SHOW_KEYS = { wind: 'windLineShow', gust: 'gustLineShow', uv: 'uvLineShow' };
 const BASALT = platform.computeEnv({ platform: 'basalt' });
 const APLITE = platform.computeEnv({ platform: 'aplite' });
-const graphsTab = schema.tabs.find((t) => t.id === 'graphs');
+const graphsPane = placeOf(schema, 'watchface:graphs');
 // Each forecast line's dialog (graphs-schema.js GRAPH_LINES), opened from the Lines card: its
-// picker first, then the rows the old Forecast tab stacked under that picker.
+// picker first, then its line's own rows.
 const LINE_SHEETS = { secondaryLine: 'lineMain', thirdLine: 'lineSecond', fourthLine: 'lineThird',
   fifthLine: 'lineFourth' };
-const lineSheet = (picker) => graphsTab.sections.find((s) => s.sheetOnly && s.sheetId === LINE_SHEETS[picker]);
+const lineSheet = (picker) => graphsPane.sections.find((s) => s.sheetOnly && s.sheetId === LINE_SHEETS[picker]);
 // Every line dialog's rows, in line order: a picker, its own rows, then the next picker.
 const forecastItems = PICKERS.reduce((all, picker) => all.concat(lineSheet(picker).items), []);
 const showItems = forecastItems.filter((i) => i.label === 'Visible values');
@@ -45,8 +46,8 @@ function visibleRows(S, env) {
 }
 
 /**
- * What the page draws for the forecast lines, through the real engine: the Graphs tab's
- * Forecast pane (every More options open) and the four line dialogs its Lines card opens.
+ * What the page draws for the forecast lines, through the real engine: the Graphs pane (every
+ * More options open) and the four line dialogs a graph's Lines card opens.
  * @param {Object} stored Stored settings.
  * @param {Object} env Platform env.
  * @returns {string} HTML.
@@ -55,9 +56,9 @@ function body(stored, env) {
   const S = E.hydrate(schema, stored, env);
   const cx = { S, ENV: env, USERDATA: {}, openColor: null,
     openSelect: null, openDate: null, openEdit: null, selectQuery: '', collapsed: {},
-    evalCtx: Object.assign({}, S, { env }), schema, activePane: { graphs: 'forecast' },
+    evalCtx: Object.assign({}, S, { env }), schema,
     moreOpen: new Proxy({}, { get: () => true }) };
-  let html = E.renderBody(schema, 'graphs', cx);
+  let html = renderPlace(E, schema, 'watchface:graphs', cx);
   PICKERS.forEach((picker) => {
     html += E.renderEditModal(schema, Object.assign({}, cx, { openEdit: LINE_SHEETS[picker] }));
   });

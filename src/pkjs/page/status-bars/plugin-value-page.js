@@ -28,7 +28,7 @@
 // the page global INJECTED_USERDATA, read at call time (Node tests set global.INJECTED_USERDATA).
 // The time since the read is the Weather tab's (weather-tab-readouts.js agoText), read at call
 // time too: that file loads later. The Icon row's pictures draw the icons' outlines
-// (status-slot-icons.js outlineOfIcon), as the Status bars tab's rows do; the bars' pictures of
+// (status-slot-icons.js outlineOfIcon), as the Status bars pane's rows do; the bars' pictures of
 // the watch draw the watch's own drawings of them (preview-status-bars.js, from barIcon).
 //
 // The icons that turn on and off with a value, and the Icon look that shows one alone, are

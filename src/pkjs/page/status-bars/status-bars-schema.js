@@ -80,14 +80,14 @@ function sheetOf(keyStem, title, items, sheetId) {
  * "I want to be able to show no icon in a status slot"), then the Plugin value's icons with one
  * form in their groups, a grid of pictures (slot-icon-page.js). Its hint fits every choice, None
  * too. Under its card's More options (the owner, 5 Dec: "visible when click show more option"), in
- * view where it is its card's only row. No item with the row has a Look row that could drop its
+ * view where it would be alone there. No item with the row has a Look row that could drop its
  * icon too: the items with a Look (the weather condition, the Moon phase, the batteries, the slots
  * that hold values) take no pick. Only on a watch that draws a pick (SLOT_ICONS_WHEN: every watch
  * but aplite). The phone bakes the pick into the slot's line, so a change reaches the watch when
  * the page closes (status-rebake.js resendStatus).
  * @param {string} code The item's code, e.g. 'temp'.
  * @param {string} name The item as the dialog's title names it, e.g. 'Temperature'.
- * @param {boolean} inView Whether the row is its card's only one, so in view.
+ * @param {boolean} inView Whether the row is in view: nothing else of its card folds.
  * @param {Object} [gate] A showWhen the row needs besides SLOT_ICONS_WHEN.
  * @returns {Object} The row.
  */
@@ -547,7 +547,7 @@ function sharingSlotSheets() {
     return [
         // The owner: "just say its daily high low, nothing more is needed".
         sharingSlotSheet('highLow', 'Shows today\'s high and low temperature.', null,
-            highLowRows().concat([slotIconRow('highLow', 'Today\'s high and low', false)])),
+            highLowRows().concat([slotIconRow('highLow', 'Today\'s high and low', true)])),
         // The Icon row is the humidity's and the precipitation amount's only row, so in view.
         sharingSlotSheet('humidity', 'Shows the relative humidity now, like <b>56%</b>.', null,
             [slotIconRow('humidity', 'Humidity', true)]),
@@ -845,9 +845,8 @@ function barSlots(prefix, barWhen, leftJoins) {
     ];
 }
 /**
- * A status bar's dialog (the owner's pick, 2026-11-09): the Status bars tab's Your status bars card
- * lists the bars (screens-page.js barsCard) and a tap on a name opens the bar's dialog
- * (screens.js barSheet). Titled by the bar's name (titleBy: screens.js barName), which the
+ * A status bar's dialog (screens.js barSheet), which a tap on the bar in Your status bars opens
+ * (screens-page.js barsCard), as its Edit in the screen editor does. Titled by the bar's name (titleBy: screens.js barName), which the
  * title renames (rename: an OK button stores it; the Watch bar keeps its name); the bar's
  * picture pinned on top with where it shows (block 'barPicture'); then the Slots card, the three
  * slots and the Alerts row, all behind the bar's gate.
@@ -869,7 +868,7 @@ function barDialog(b, when, tail) {
         items: [{type: 'subheader', text: 'Slots'}].concat(barSlots(b.prefix, when), tail || [])
     };
     // Each bar's name (screens.js THE NAMES): '' for its own, NAME_MAX characters at most, a
-    // hidden item of the tab's (barKeysSection). Page-only: never compiled or sent.
+    // hidden item (barKeysSection). Page-only: never compiled or sent.
     if (b.bar !== 'top') { sec.rename = {key: b.prefix + 'Name', label: 'Status bar name', placeholder: b.name, maxlength: NAME_MAX}; }
     if (when) { sec.showWhen = when; }
     return sec;
@@ -907,22 +906,15 @@ function barKeysSection() {
         }))
     };
 }
-// The owner's text (2026-11-06), the tap rewritten (2026-11-14): a tap anywhere on a bar opens
-// all its settings, its slots among them (screens-page.js barsCard).
-var STATUS_INTRO = 'Each status bar has a left, middle, and right slot. Tap a bar to change its slots and the rest of '
-    + 'its settings.';
-
 /** The bars' card, then the dialogs of the bars and of their slots. */
 var SECTIONS = [{
-        // Your status bars (screens-page.js barsCard, the owner's pick, 2026-11-09): every bar the
-        // watch has, a bar no screen shows too, so any bar can go onto any screen. Each is
-        // its name, the screens that show it and its picture, a tap anywhere on it opening the
-        // bar's dialog (barDialog below); then New status bar. The reset beside the title puts
-        // every slot back (blocks.js resetStatusSlots, which asks first): in view, on every
-        // watch, aplite too, which has slots.
+        // Your status bars (screens-page.js barsCard): every bar the watch has, a bar no screen shows
+        // too, so any bar can go onto any screen. A tap on one opens its dialog (barDialog below);
+        // then New status bar. The reset beside the title puts every slot back (blocks.js
+        // resetStatusSlots, which asks first), on every watch, aplite too, which has slots.
         id: 'yourBars',
         title: 'Your status bars',
-        intro: STATUS_INTRO,
+        intro: 'Tap a status bar to choose what its left, middle, and right slot show.',
         labelAction: {action: 'resetStatusSlots', label: 'Reset status bars to defaults'},
         block: 'barsList',
         items: []
@@ -1084,7 +1076,7 @@ var SECTIONS = [{
         }), slotIconRow('temp', 'Temperature', false)])),
     // Air pressure draws no icon of its own: its Icon row's Default is none.
     sheetOf('Pressure', 'Air pressure (hPa)',
-        [unitRow('pressureSlotUnit', '1013hPa', '1013'), slotIconRow('pressure', 'Air pressure (hPa)', false)]),
+        [unitRow('pressureSlotUnit', '1013hPa', '1013'), slotIconRow('pressure', 'Air pressure (hPa)', true)]),
     // The sun and moon slots' dialogs: the Sun's for Sunrise/sunset and Day length, each
     // slot's own, the Moon phase's its own (sunSlotSheet, moonSlotSheet).
     sunSlotSheet(),
@@ -1144,7 +1136,7 @@ var SECTIONS = [{
     // (batterySlotSheet).
     batterySlotSheet(),
     // Dew point shares temperature's degree sign and its reasoning.
-    sheetOf('Dew', 'Dew point', [unitRow('dewSlotUnit', '12°', '12'), slotIconRow('dew', 'Dew point', false)])
+    sheetOf('Dew', 'Dew point', [unitRow('dewSlotUnit', '12°', '12'), slotIconRow('dew', 'Dew point', true)])
     // The phone battery's dialogs, one per slot, in the place of the one dialog per item
     // the other kinds have: its Look is each slot's own (phoneBatterySlotSheet).
     ].concat(phoneBatterySheets(), [

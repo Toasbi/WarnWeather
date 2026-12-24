@@ -3,17 +3,17 @@
 // drawn as the watch shows it, on its screen's own grid (144×168, emery 200×228) with every
 // band on the seat the watch gives it (view-cycle.js stackSeats: the walk layout.c's
 // layout_compute_spec makes, presets in their tier's legacy order), in the theme's colours.
-// What fills the bands: the top bar and the status bars with the Status bars tab's sample
+// What fills the bands: the top bar and the status bars with the Status bars pane's sample
 // slots (preview-status-bars.js barSlots), the calendar around today in its weekday and
 // today colours, the clock at the samples' 15:00 in the watch's own digits, and the
 // forecast, radar and health graphs as the
-// Graphs tab's previews draw them, laid into the band, and on the Pebble Time 2 Daily summary
+// Graphs pane's previews draw them, laid into the band, and on the Pebble Time 2 Daily summary
 // over the clock, or over or under the forecast graph in its band, each day where the watch
 // draws it (dailyBand). It is a picture of the layout and
 // the look, not a pixel copy: the watch's Gothic text is the page's sans. Holidays are the
-// ones the phone has cached for the picked country (userData.holidays). The Time card's
-// Clock font picker draws each face's clock the same way (picture resolver
-// 'timeFontPicture').
+// ones the phone has cached for the picked country (userData.holidays). The clock's and the
+// calendar's dialogs pin their piece alone, drawn the same way (pieceSvg), as the Clock font
+// picker draws each face.
 /* global VIEW_CYCLE */
 (function () {
     var NODE = typeof require !== 'undefined';
@@ -76,8 +76,13 @@
         leco: { family: FONT, weight: 300, spacing: 1 },
         bitham: { family: "'Arial Black', 'Helvetica Neue', Arial, sans-serif", weight: 900, spacing: 0 }
     };
-    // The samples' time: the forecast and the status bars' readings are a fixed afternoon.
-    var CLOCK_TEXT = '15:00';
+    // The time on a picture of a screen (the forecast and the status bars' readings are a fixed
+    // afternoon), and on a picture of the clock alone: a morning one, which Leading zero and Show
+    // AM/PM both change.
+    var AFTERNOON = { h: 15, m: '00' }, MORNING = { h: 9, m: '41' };
+    // The AM/PM label (time_layer.c AM_PM_*): its Gothic size, the blank rows over its capitals and
+    // the air before it.
+    var AM_PM = { size: 18, inkTop: 7, gap: 4 };
     // What a band is called in a screen's spoken description (a status bar by its name,
     // screens.js barName).
     var GRAPH_NAME = { forecast: 'Forecast', radar: 'Radar', health: 'Health graph' };
@@ -284,32 +289,40 @@
     }
 
     /**
-     * The clock: the samples' time in the time colour (the ink on a black-and-white watch or
-     * theme), in the watch's own digits (clockSet), seated as time_layer.c seats them: the
-     * digits centred on the band by their advances (appendix/clock_seat.h clock_seat_x), their first inked
-     * row where the band's ClockInk puts it (clock_ink_top_in_band), each glyph at its pen plus
-     * its left bearing. A filter tints them, the time colour flooded through each glyph's
-     * alpha, as the watch recolours the glyphs' palettes; a black-and-white theme or watch
-     * takes them crisp, every alpha cut at half coverage (clock_glyphs.c).
+     * The clock: a time in the time colour (the ink on a black-and-white watch or theme), in the
+     * watch's own digits (clockSet), seated as time_layer.c seats them (appendix/clock_seat.h): the
+     * digits centred on the band by their advances, and pushed left only as far as the AM/PM label
+     * needs (clock_seat_x), their first inked row where the band's ClockInk puts it
+     * (clock_ink_top_in_band), each glyph at its pen plus its left bearing, and the label after them
+     * (clock_label_x), its capitals on that row (clock_label_seat_y). A filter tints the digits, the
+     * time colour flooded through each glyph's alpha, as the watch recolours the glyphs' palettes; a
+     * black-and-white theme or watch takes them crisp, every alpha cut at half coverage
+     * (clock_glyphs.c).
      * @param {Object} S Settings.
      * @param {{x: number, y: number, w: number, h: number}} box The band.
      * @param {{fg: string, color: boolean, bw: boolean, f: number}} cx Draw context.
      * @param {string} tag The band's id suffix.
+     * @param {{h: number, m: string}} at The time.
      * @returns {string} SVG markup.
      */
-    function clockBand(S, box, cx, tag) {
+    function clockBand(S, box, cx, tag, at) {
         var font = S.timeFont === 'leco' || S.timeFont === 'bitham' ? S.timeFont : 'roboto';
         var fill = cx.color ? hex(S.colorTime, cx.fg) : cx.fg;
+        var digits = (at.h < 10 && S.timeLeadingZero ? '0' : '') + at.h + ':' + at.m;
         var set = clockSet(font, cx);
         if (!set) {
             var face = CLOCK_FACE[font], size = cx.f ? 60 : 45;
             return text(box.x + box.w / 2, box.y + box.h / 2 + size * 0.36, size, fill, 'middle', face.weight,
-                CLOCK_TEXT, face);
+                digits, face);
         }
         var ink = clockGlyphs.ink[cx.f][font], advance = 0, i;
-        var idx = CLOCK_TEXT.split('').map(function (c) { return c === ':' ? 10 : c.charCodeAt(0) - 48; });
+        var idx = digits.split('').map(function (c) { return c === ':' ? 10 : c.charCodeAt(0) - 48; });
         for (i = 0; i < idx.length; i++) { advance += set.glyphs[idx[i]][4]; }
-        var pen = box.x + Math.floor(box.w / 2) - Math.floor(advance / 2);
+        var label = S.timeShowAmPm ? (at.h < 12 ? 'AM' : 'PM') : '', labelW = WT.width(AM_PM.size, false, label);
+        var left = Math.floor(box.w / 2) - Math.floor(advance / 2);
+        left = Math.max(0, left - Math.max(0, left + advance + labelW - box.w));
+        var labelX = Math.max(left + advance, Math.min(left + advance + AM_PM.gap, box.w - labelW));
+        var pen = box.x + left;
         var top = box.y + Math.floor(box.h / 2) + ink.centreOff - Math.floor(set.inkH / 2);
         var id = 'ck-' + tag, imgs = '';
         for (i = 0; i < idx.length; i++) {
@@ -323,7 +336,8 @@
             + (cx.color ? '' : '<feComponentTransfer in="SourceAlpha" result="cut">'
                 + '<feFuncA type="discrete" tableValues="0 0 1 1"></feFuncA></feComponentTransfer>')
             + '<feFlood flood-color="' + fill + '"></feFlood><feComposite in2="' + alpha + '" operator="in"></feComposite>'
-            + '</filter><g filter="url(#' + id + ')">' + imgs + '</g>';
+            + '</filter><g filter="url(#' + id + ')">' + imgs + '</g>'
+            + WT.line(AM_PM.size, false, box.x + labelX, top - AM_PM.inkTop, cx.fg, label);
     }
 
     // A status row as status_row.c lays it out (status_row_layout.c, status_metrics.h): a slot
@@ -623,7 +637,7 @@
     /**
      * The text each slot of a bar shows on the watch, short forms swapped in where the watch
      * swaps them: on the first screen showing the bar (spec), in its row's font and width.
-     * The status bar pictures on the Status bars tab print these, in the page's own type,
+     * The status bar pictures on the Status bars pane print these, in the page's own type,
      * which cuts a text too long for its cell with its own ellipsis; a text with Today's high
      * and low's marks comes cut where the watch cuts it (watch-text.js fit), which never cuts
      * a triangle.
@@ -689,7 +703,7 @@
     }
 
     /**
-     * A graph band: the Graphs tab's own preview of the forecast (drawn over the hours the
+     * A graph band: the Graphs pane's own preview of the forecast (drawn over the hours the
      * watch shows, its plot as tall as the band), the radar or the health graph, laid
      * into the band. Its ids take the band's suffix, so two graphs on the page never
      * share a pattern or a clip.
@@ -1017,7 +1031,7 @@
             var box = { x: 0, y: b.y, w: sc.w, h: b.h }, tag = (idPrefix || 'w' + vi) + bi;
             var inset = { x: pad, y: b.y, w: sc.w - 2 * pad, h: b.h };
             if (b.band === 'C') {
-                e += clockBand(S, box, cx, tag);
+                e += clockBand(S, box, cx, tag, AFTERNOON);
             } else if (b.band === 'A' || b.band === 'B') {
                 var bar = VC.barOfSource(b.band === 'A' ? spec.statusUpper : spec.statusLower);
                 if (bar) { e += rowBand(S, env, bar, inset, f ? (rowFull ? 18 : 24) : (rowFull ? 14 : 18), cx); }
@@ -1042,13 +1056,17 @@
     // The card's edge is a ring outside it (box-shadow: 1 px, 2 px focused), and the pin sits at
     // the very top of the page's scroll box, which clips all above it: the row keeps that room at
     // its top, on the pin's ground, or the ring's top edge is cut (on Black, the card's only edge).
-    var CSS = '.wpv{display:flex;justify-content:center;align-items:flex-start;padding-top:2px}'
+    var CSS = '.wpv,.wpv-look{display:flex;justify-content:center;align-items:flex-start;padding-top:2px}'
         + '.wpv-v{flex:1 1 0;min-width:0;max-width:150px;text-align:center}'
         + '.wpv-v+.wpv-v{margin-left:10px}'
+        + '.wpv-look .wpv-v{max-width:112px}'
         + '.wpv-card{display:block;border-radius:12px;overflow:hidden;'
         + 'box-shadow:0 6px 16px rgba(0,0,0,.35),0 0 0 1px var(--card-line)}'
         + 'body.light .wpv-card{box-shadow:0 4px 12px rgba(0,0,0,.16),0 0 0 1px var(--card-line)}'
         + '.wpv-scr{display:block;width:100%;height:auto}'
+        // A piece pinned over its dialog reaches its card's edges, as the graphs' previews do
+        // (preview-svg.js svgFrame): the margins cancel .pin-blk's padding.
+        + '.wpv-piece{margin:-12px -16px -14px}'
         + '.wpv-cap{display:block;margin-top:7px;font:700 11.5px Inter,-apple-system,system-ui,sans-serif;color:var(--muted)}'
         // A screen is a button that opens its editor (screens-page.js), on every watch but aplite.
         + '.wpv-btn{border:none;background:none;padding:0;margin:0;cursor:pointer;font:inherit;color:inherit}'
@@ -1097,14 +1115,12 @@
         var views = VC.resolveViewCycle(st, env);
         var editable = !(env && env.platform === 'aplite');
         var f = env && env.platform === 'emery' ? 1 : 0, now = new Date();
-        var bg = svgLib.previewInk(themeOf(st, env)).bg;
         var n = 0, figs = '', hint;
         views.forEach(function (spec, i) {
             if (!spec && !editable) { return; }
             var name = screens.nameOf(i);
             var scr = spec ? screenSvg(spec, i, st, env, userData || {}, f, now) : viewScreen(st, env, i, userData);
-            var inner = '<div class="wpv-card" style="background:' + bg + '">' + scr.svg + '</div>'
-                + '<span class="wpv-cap" aria-hidden="true">' + esc(name) + '</span>';
+            var inner = screenCard(scr) + '<span class="wpv-cap" aria-hidden="true">' + esc(name) + '</span>';
             n += 1;
             figs += editable
                 ? '<button type="button" class="wpv-v wpv-btn" data-action="openScreen" data-action-arg="' + i
@@ -1116,6 +1132,36 @@
         hint = hintText(editable, presetSwipes(st, env));
         return '<div class="wpv n' + n + '" role="group" aria-label="Your watch">' + figs + '</div>'
             + (hint ? '<span class="wpv-tap">' + hint + '</span>' : '');
+    }
+
+    /**
+     * A screen's picture in its card.
+     * @param {{svg: string, bg: string}} scr The screen (screenSvg, viewScreen).
+     * @returns {string} HTML.
+     */
+    function screenCard(scr) {
+        return '<div class="wpv-card" style="background:' + scr.bg + '">' + scr.svg + '</div>';
+    }
+
+    /**
+     * The Style pane's picture (block 'stylePreview'): the screens the watch shows, smaller than on the
+     * Screens pane and to look at alone, over the settings they all share.
+     * @param {Object} S Live settings.
+     * @param {Object} env Platform env.
+     * @param {Object} [userData] Page userData.
+     * @returns {string} HTML.
+     */
+    function stylePreview(S, env, userData) {
+        var st = S || {}, f = env && env.platform === 'emery' ? 1 : 0, now = new Date();
+        var figs = VC.resolveViewCycle(st, env).map(function (spec, i) {
+            if (!spec) { return ''; }
+            var scr = screenSvg(spec, i, st, env, userData || {}, f, now);
+            return '<div class="wpv-v" role="img" aria-label="' + esc(screens.nameOf(i) + ': ' + scr.label) + '">'
+                + screenCard(scr) + '</div>';
+        }).join('');
+        if (!figs) { return ''; }
+        kit.style('wpv-style', CSS);
+        return '<div class="wpv-look" role="group" aria-label="Your watch">' + figs + '</div>';
     }
 
     /**
@@ -1142,10 +1188,25 @@
     }
 
     /**
-     * The Time card's Clock font picker's picture of one face (picture resolver
-     * 'timeFontPicture'): the clock band alone, the samples' time in that face as the watch
-     * draws it (clockBand), on the watch's ground in the time colour — so a face shows where
-     * it is picked, below the pinned preview's reach.
+     * One piece of the screen on its own, as the watch draws it: its band at its own height, on the
+     * watch's ground.
+     * @param {Object} st Settings.
+     * @param {Object} env Platform env.
+     * @param {number[]} heights The band's height, per screen family.
+     * @param {function({x: number, y: number, w: number, h: number}, Object): string} draw Its SVG
+     *     markup, from the band and the draw context.
+     * @returns {string} The <svg>.
+     */
+    function pieceSvg(st, env, heights, draw) {
+        var theme = themeOf(st, env), ink = svgLib.previewInk(theme);
+        var f = env && env.platform === 'emery' ? 1 : 0, w = SCREEN[f].w, h = heights[f];
+        return framedSvg(w, h, ink.bg, draw({ x: 0, y: 0, w: w, h: h }, { fg: ink.fg,
+            color: resolveInk.drawsColor(env, theme), bw: Boolean(env && env.color === false), f: f, now: new Date() }));
+    }
+
+    /**
+     * The clock in one face (clockBand): the Clock font picker's picture of it (picture resolver
+     * 'timeFontPicture').
      * @param {Object} S Live settings.
      * @param {Object} env Platform env.
      * @param {{value: string}} args The option's face.
@@ -1153,19 +1214,57 @@
      */
     function fontPicture(S, env, args) {
         var st = Object.assign({}, S || {}, { timeFont: args.value });
-        var theme = themeOf(st, env), ink = svgLib.previewInk(theme);
-        var f = env && env.platform === 'emery' ? 1 : 0, w = SCREEN[f].w, h = f ? 64 : 49;
-        var cx = { fg: ink.fg, color: resolveInk.drawsColor(env, theme), bw: Boolean(env && env.color === false), f: f };
-        return framedSvg(w, h, ink.bg,
-            clockBand(st, { x: 0, y: 0, w: w, h: h }, cx, 'tf' + String(args.value).replace(/[^A-Za-z0-9]/g, '') + '-'));
+        return pieceSvg(st, env, [49, 64], function (box, cx) {
+            return clockBand(st, box, cx, 'tf' + String(args.value).replace(/[^A-Za-z0-9]/g, '') + '-', MORNING);
+        });
     }
 
-    if (PConf && PConf.blocks) { PConf.blocks.register('watchPreview', watchPreview); }
+    /**
+     * A piece pinned over its dialog.
+     * @param {string} svg Its picture.
+     * @returns {string} HTML.
+     */
+    function pinnedPiece(svg) {
+        kit.style('wpv-style', CSS);
+        return '<div class="wpv-piece">' + svg + '</div>';
+    }
+
+    /**
+     * The clock as it is set (block 'clockPiece').
+     * @param {Object} S Live settings.
+     * @param {Object} env Platform env.
+     * @returns {string} HTML.
+     */
+    function clockPiece(S, env) {
+        return pinnedPiece(pieceSvg(S || {}, env, [49, 64],
+            function (box, cx) { return clockBand(S || {}, box, cx, 'pc-', MORNING); }));
+    }
+
+    /**
+     * The calendar at its 3 rows (block 'calendarPiece').
+     * @param {Object} S Live settings.
+     * @param {Object} env Platform env.
+     * @param {Object} [userData] Page userData (the phone's holidays).
+     * @returns {string} HTML.
+     */
+    function calendarPiece(S, env, userData) {
+        return pinnedPiece(pieceSvg(S || {}, env, [45, 60], function (box, cx) {
+            cx.holidays = (userData && userData.holidays) || null;
+            return calendarBand(S || {}, box, 3, cx);
+        }));
+    }
+
+    if (PConf && PConf.blocks) {
+        PConf.blocks.register('watchPreview', watchPreview);
+        PConf.blocks.register('stylePreview', stylePreview);
+        PConf.blocks.register('clockPiece', clockPiece);
+        PConf.blocks.register('calendarPiece', calendarPiece);
+    }
     if (PConf && PConf.pictureResolvers) { PConf.pictureResolvers.register('timeFontPicture', fontPicture); }
-    var api = { watchPreview: watchPreview, layoutView: layoutView, clockInk: clockInk, screenSvg: screenSvg,
+    var api = { watchPreview: watchPreview, stylePreview: stylePreview, layoutView: layoutView, clockInk: clockInk, screenSvg: screenSvg,
         barLabels: barLabels, swapShortForms: swapShortForms,
         graphKinds: graphKinds, dailyOf: dailyOf, dailyBand: dailyBand,
-                viewScreen: viewScreen, SCREEN: SCREEN, CSS: CSS,
+        viewScreen: viewScreen, SCREEN: SCREEN, CSS: CSS,
         _drawingAt: drawingAt, _drawingOnRow: drawingOnRow, _barRowBox: barRowBox, ROW_MARGIN: ROW_MARGIN };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.PreviewWatch = api; }

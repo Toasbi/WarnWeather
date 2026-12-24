@@ -247,7 +247,7 @@ const withWaits = (waits) => (message) => (message.type === 'pluginList'
 
 test('a Calendar whose lane waits for the Pebble app to ask is read as the settings open, on any tab', async () => {
   const { p, asked } = alertsTab({}, withWaits({ calendar: 'prompt' }), {});
-  p.clickTab('watch');
+  p.clickTab('watchface:bars');
   await answered();
   assert.deepEqual(asked.map((message) => message.type), ['pluginList', 'countdownRead']);
   assert.deepEqual(asked[1], calendarRead(p.S), 'the countdown as the page has it');

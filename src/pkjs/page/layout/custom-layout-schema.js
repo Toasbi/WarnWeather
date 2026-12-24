@@ -211,7 +211,7 @@ var dailySection = {
 // screen shares (graph-styles.js SHARED: it left the graph's dialog with High and low), saying so;
 // then Edit graph, which opens the graph's dialog over this one (its lines, rain bars and colors).
 // Larger graph fonts, the other row that left with them, sets every graph's labels, the rain
-// radar's and the health graph's too, so it went to the Watchface tab's Screens card (screens-schema.js),
+// radar's and the health graph's too, so it is in Watchface › Style (theme-schema.js),
 // which shows whether a screen has a forecast graph or not. schema.js gates the sheet to the
 // watches with graph styles; every other watch keeps Day / night shading in the graph's dialog.
 var graphSection = {
@@ -309,7 +309,6 @@ var graphSection = {
         hint: 'The high and low values come from all temperature lines on the graph, not '
             + 'only the air temperature.',
         hintTailFrom: {resolver: 'screenGraphShared'},
-        more: true,
         showWhen: {all: [{env: 'platform', eq: 'emery'}, {key: 'screenGraphHighLow', ne: forecastAxis.OFF},
             {when: 'screenGraphTempLine'}]}
     }, {type: 'subheader', text: ''}, {

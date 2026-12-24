@@ -30,7 +30,7 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 // slot's 'Alert highlighting' switch lives in the slot sheet — so its intro says the look
 // applies to the alert icon always and to the slot only while that switch is on. The
 // goal group keeps its switch (goal kinds have no alert). Neither speaks of bold: a value at a
-// warn or danger level prints in bold whatever the Bold values switch (Watchface › Screens)
+// warn or danger level prints in bold whatever the Bold values switch (Watchface › Style)
 // says, which only the warn look's None hint tells (the owner, 6 Dec: the switch's hint leaves
 // the levels out).
 // The warn box is the group's warn look (thresh<K>WarnLook — none / outline / fill;

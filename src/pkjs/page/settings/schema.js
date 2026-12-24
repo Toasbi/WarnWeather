@@ -23,6 +23,17 @@ var setup = require('./setup-schema.js');
 
 var versionLabel = 'v' + meta.version + (meta.buildProfile === 'dev' ? ' (dev)' : '');
 
+/**
+ * The sections of one of a tab's panes: each shows there alone. A dialog names its pane too, so what
+ * leads to it (the Save dialog's fix) brings that pane up first.
+ * @param {string} pane The pane's id.
+ * @param {Object[]} sections The sections.
+ * @returns {Object[]} The sections in that pane.
+ */
+function inPane(pane, sections) {
+    return sections.map(function (section) { return Object.assign({pane: pane}, section); });
+}
+
 module.exports = {
     appName: 'WarnWeather',
     themeKey: 'configTheme',
@@ -37,16 +48,20 @@ module.exports = {
         id: 'weather', label: 'Weather', icon: 'tab-weather', openWhen: {key: 'startOnWeatherTab', eq: true},
         sections: weatherTab.SECTIONS
     }, {
-        // Watchface — what decides how the face looks: the screens and how the watch switches
-        // them, the presets, the theme and what changes at night, the time and the calendar. The
-        // page opens here. The watch stays pinned at the top while the Screens, Presets and Screen
-        // switching cards scroll under it; past them it scrolls away with the page (owner,
-        // 2026-10-04). Over the watch, the presets' switcher (section presetSwitcher) scrolls away
-        // with the page, so the pinned watch shows what its arrows did (the owner, 13 Dec: "moving it
-        // above the screens").
-        id: 'watchface', label: 'Watchface', icon: 'tab-watchface', openDefault: true, pinBlock: 'watchPreview', pinBare: true,
-        pinThrough: 'screenSwitching',
-        sections: [
+        // Watchface — everything that decides how the watch looks, and what a preset keeps
+        // (saved-presets-look.js), in four panes: the screens, the two things they are built from
+        // and share (docs/adr/0019), and what every screen has in common. The page opens here.
+        id: 'watchface', label: 'Watchface', icon: 'tab-watchface', openDefault: true, panes: [
+            // The watch stays pinned while the pane's cards scroll under it. Over it, the presets'
+            // switcher scrolls away with the page, so the pinned watch shows what its arrows did
+            // (the owner, 13 Dec: "moving it above the screens").
+            {id: 'screens', label: 'Screens', pinBlock: 'watchPreview', pinBare: true},
+            {id: 'bars', label: 'Status bars'},
+            {id: 'graphs', label: 'Graphs'},
+            // The pictures of the screens alone, small, over the cards that change them all.
+            {id: 'style', label: 'Style', pinBlock: 'stylePreview', pinBare: true, pinThrough: 'theme'}
+        ],
+        sections: inPane('screens', [
             notices.WARNINGS_ACK,
             notices.FEATURE_TIPS,
             presets.SWITCHER,
@@ -62,17 +77,21 @@ module.exports = {
             Object.assign({showWhen: gates.DAILY_SUMMARY_WHEN}, customLayout.dailySection),
             // The forecast graph's sheet (Pebble Time 2: a screen's High and low, grid lines and night
             // shading, docs/adr/0017), over the screen editor — custom-layout-schema.js.
-            Object.assign({showWhen: gates.GRAPH_STYLES_WHEN}, customLayout.graphSection),
-            theme.THEME_NIGHT,
-            theme.BACKLIGHT_COLOR,
-            clock.CLOCK,
-            calendar.CALENDAR
-        ]
-    }, {
-        // Status bars — only the bars and their slots (the id stays 'watch': links and
-        // tests key on it). Where alerts sit at a bar's edges is the Alerts tab's; each
-        // bar's Alerts row shows them and opens it. All active bars stay pinned at the top.
-        id: 'watch', label: 'Status bars', short: 'Status', icon: 'tab-status', sections: statusBars.SECTIONS
+            Object.assign({showWhen: gates.GRAPH_STYLES_WHEN}, customLayout.graphSection)
+        ]).concat(
+            // The bars and their slots. Where alerts sit at a bar's edges is the Alerts tab's; each
+            // bar's Alerts row shows them and opens it.
+            inPane('bars', statusBars.SECTIONS),
+            // The forecast graphs, the rain radar and the health graph.
+            inPane('graphs', graphs.SECTIONS.concat([radar.RADAR, health.HEALTH_GRAPH])),
+            inPane('style', [
+                theme.THEME,
+                screens.CLOCK_CALENDAR,
+                clock.CLOCK,
+                calendar.CALENDAR,
+                theme.NIGHT,
+                theme.BACKLIGHT_COLOR
+            ]))
     }, {
         // Alerts — one tab owns every alert: when it fires, how it looks, and which bar
         // edge shows it. Every row opens its alert's dialog, which leads with its Shows on
@@ -83,28 +102,14 @@ module.exports = {
         // items and the alert dialogs, in the tab's order — Battery, Bluetooth, Quiet time,
         // Sleep, rain, then one per metric alert kind holding its Shows on grid, levels,
         // Look and Days (the levels' one home). Two of their keys have an earlier copy
-        // on the Status bars tab: vibe and btIcons in aplite's Watch Status Bar.
+        // in the bars' dialogs: vibe and btIcons in aplite's Watch bar.
         // For a key with two items the engine's findItem answers the LAST one in schema order:
         // its onChange (setValue, a text field's commit), its default for a reset
         // (defaultAsStored) and a searchSelect's options. So this tab's copies own those
         // keys. The copies agree on both today, so the order binds nothing yet; check findItem's
-        // readers before moving this tab ahead of the Status bars tab.
+        // readers before moving this tab ahead of the Watchface tab.
         id: 'alerts', label: 'Alerts', icon: 'tab-alerts', showWhen: gates.ON_DEMAND_WHEN,
         sections: alerts.cardSections().concat(alerts.sheetSections())
-    }, {
-        // Graphs — the forecast graph, the rain radar and the health graph behind one
-        // switch, the matching live preview pinned under it. Every graph dialog repeats
-        // the preview at its top so colour and style edits show as they are made.
-        id: 'graphs', label: 'Graphs', icon: 'tab-graphs', panes: [
-            // The Forecast pane is the list of your graphs, each drawn on its row; a graph's dialog
-            // pins its preview (graphDialog).
-            {id: 'forecast', label: 'Forecast'},
-            // aplite compiles the rain-radar view out (WW_RAIN_RADAR undefined).
-            {id: 'radar', label: 'Rain radar', pinBlock: 'radarPreview', showWhen: {env: 'radar'}},
-            // The health graph's one setting is the heart-rate line's scale: only the
-            // heart-rate watches have one (platform.js HR_PLATFORMS).
-            {id: 'health', label: 'Health', pinBlock: 'healthPreview', showWhen: {all: [{env: 'health'}, {env: 'hr'}]}}
-        ], sections: graphs.SECTIONS.concat([radar.RADAR, health.HEALTH_GRAPH])
     }, {
         // Setup — what is set once: location, the data sources, units, and the Misc and
         // Advanced items.
@@ -117,15 +122,3 @@ module.exports = {
         ])
     }]
 };
-
-// Every row of a key the graph styles share (graph-styles.js SHARED: what the phone bakes into
-// the weather data, and Larger graph fonts, a watch-wide tier) says so while more than one style
-// exists (graph-styles-page.js 'graphStyleShared'), wherever the row sits, unless it says so in
-// words of its own (a screen's forecast graph sheet's: "Every screen shares this."). One pass, so
-// a row added later cannot miss it.
-require('../../config-ui/lib/schema-walk.js').eachItem(module.exports, function (item) {
-    if (require('../../forecast-graphs/domain/graph-styles.js').SHARED.indexOf(item.messageKey) !== -1
-        && !item.hintTailFrom) {
-        item.hintTailFrom = {resolver: 'graphStyleShared'};
-    }
-});

@@ -130,9 +130,8 @@ test('the switcher is over the pinned watch on every build and every watch, scro
     const mine = { name: 'Mine', watch: watch, version: '3.7.0', build: 'release', values: { timeFont: 'bitham' } };
     const h = page(t, { platform: watch, env: { buildProfile: 'release' }, userData: { presets: [mine] },
       apps: [TEST_APP_PRESET] });
-    // The owner, 13 Dec: "What about moving it above the screens?" Right over the scope the pinned
-    // block keeps to, and out of it: it scrolls away, the watch stays.
-    assert.match(h.html(), /<div data-sec="presetSwitcher"><div class="prs" role="group" aria-label="Presets">[\s\S]*?<\/div><\/div><div class="pin-scope"><div class="pin">/,
+    // Right over the pinned block, and out of it: it scrolls away, the watch stays.
+    assert.match(h.html(), /<div data-sec="presetSwitcher"><div class="prs" role="group" aria-label="Presets">[\s\S]*?<\/div><\/div><div class="pin">/,
       watch + ': right over the pinned watch, not in it');
     assert.deepEqual(switcher(h), { name: 'Your settings', sub: 'Not saved as a preset', live: true, said: '' },
       watch + ': a new install\'s look is no preset');
@@ -244,7 +243,7 @@ test('the switcher and what is over it keep their height through every stop: one
     const at = () => {
       const html = h.html();
       const from = html.indexOf('<div class="prs"');
-      const bar = /<div class="prs"[\s\S]*?<\/div><\/div><div class="pin-scope">/.exec(html)[0];
+      const bar = /<div class="prs"[\s\S]*?<\/div><\/div><div class="pin">/.exec(html)[0];
       return { over: html.slice(0, from), lines: (bar.match(/<div class="prs-(?:name|sub)">[^<]+<\/div>/g) || []).length,
         arrows: (bar.match(/class="prs-arrow"/g) || []).length,
         screens: (html.match(/class="wpv-v wpv-btn"|class="wpv-v" role="img"/g) || []).length };

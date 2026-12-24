@@ -202,9 +202,9 @@ test('the bar pictures print the widest of Today\'s high and low\'s steps the ro
 });
 
 // Where even the high alone has too little room, the watch cuts it by its pieces (status_text_marks.h
-// status_marked_piece_fit), which the Status bars tab's pictures, drawn in the page's own type,
+// status_marked_piece_fit), which the bars' pictures, drawn in the page's own type,
 // can't: the labels bring it cut so (watch-text.js fit), never a triangle cut.
-test('the Status bars tab prints Today\'s high and low cut where the watch cuts it', () => {
+test('the bars\' pictures print Today\'s high and low cut where the watch cuts it', () => {
   const env = plat.computeEnv({ platform: 'emery' });
   const HI = '\u0011', LO = '\u0012', cw = watchRows()[1].cw;
   const pair = HI + '21|' + LO + '11', high = HI + '21';

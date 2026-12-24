@@ -1,18 +1,15 @@
 // test/page/theme/config-night-color-sheet.test.js — the dim-backlight COLOUR surface: one
-// compact nav row in the Watchface tab's Theme & night card ('Dim backlight color',
-// under the card's More options) showing the colour that is set, and the three channel
-// sliders behind it in a full-screen dialog.
+// compact nav row in the Style pane's Night card ('Dim backlight color') showing the colour
+// that is set, and the three channel sliders behind it in a full-screen dialog.
 //
 // The row shows the SHEET's own preview — the 24px chip plus the hex, not a 9px pip —
 // built by html.js swatchReadout, which renderRgb prints too. That shared builder is
 // what the tests below pin: a second inline copy of the markup is how the card and the
 // sheet would start drifting.
 //
-// Owner review of the rendered page: three inline tracks made the card's smallest
-// setting its tallest row, so the card now shows only the selected colour. The value
-// itself did not move — same key, same "r,g,b" wire format, same default (pinned in
-// config-schema.test.js next to the rest of the night keys); this file owns where
-// it is edited.
+// Three inline tracks would make the card's smallest setting its tallest row, so the card
+// shows only the selected colour. The value's key, "r,g,b" format and default are
+// config-schema.test.js's; this file owns where it is edited.
 //
 // Everything here is RENDERED, not read off the schema: the point of the change is what
 // the page draws. The last test boots the real generated page against a fake DOM,
@@ -29,6 +26,7 @@ const eng = require('../../../src/pkjs/config-ui/lib/engine.js');
 require('../../../src/pkjs/page/settings/blocks.js');   // registers the rgbSwatch badge resolver
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { renderPlace } = require('../../helpers/schema-places.js');
 
 const SHEET_ID = 'backlightColor';
 const KEY = 'backlightDimColor';
@@ -48,38 +46,28 @@ function cxFor(state, env, openEdit) {
     S: S, ENV: ENV, USERDATA: {}, openColor: null, openSelect: null, openDate: null,
     openEdit: openEdit || null, selectQuery: '', collapsed: {},
     evalCtx: Object.assign({}, S, { env: ENV }),
-    // The page's own context carries the schema: a nav row's More options read the
-    // values behind it (its dialog's) through it.
     schema: schema
   };
 }
 
-// Every card's More options open: the colour row rides them (more: true).
-const ALL_MORE_OPEN = () => new Proxy({}, { get: () => true });
-
-/** The Watchface tab's body, as renderBody draws it.
+/** The Style pane, as renderBody draws it.
  * @param {Object} [state] Stored values to overlay on the hydrated defaults.
  * @param {Object} [env] Platform env.
- * @param {boolean} [moreClosed] Leave the cards' More options as the page opens them
- *     (collapsed unless a more row holds a changed value); default all open.
- * @returns {string} Tab body HTML.
+ * @returns {string} HTML.
  */
-function watchfaceBody(state, env, moreClosed) {
-  const cx = cxFor(state, env);
-  if (!moreClosed) { cx.moreOpen = ALL_MORE_OPEN(); }
-  return eng.renderBody(schema, 'watchface', cx);
+function stylePane(state, env) {
+  return renderPlace(eng, schema, 'watchface:style', cxFor(state, env));
 }
 
-/** The Theme & night card's HTML, from its title to wherever the next card starts.
+/** The Night card's HTML, from its title to wherever the next card starts.
  * @param {Object} [state] Stored values to overlay on the hydrated defaults.
  * @param {Object} [env] Platform env.
- * @param {boolean} [moreClosed] See watchfaceBody.
  * @returns {string} Card HTML.
  */
-function nightCard(state, env, moreClosed) {
-  const body = watchfaceBody(state, env, moreClosed);
-  const at = body.indexOf('<span class="ttl">Theme &amp; night</span>');
-  assert.ok(at > 0, 'the Theme & night card rendered');
+function nightCard(state, env) {
+  const body = stylePane(state, env);
+  const at = body.indexOf('<span class="ttl">Night</span>');
+  assert.ok(at > 0, 'the Night card rendered');
   const next = body.indexOf('<div class="card', at);
   return body.slice(at, next === -1 ? undefined : next);
 }
@@ -121,7 +109,7 @@ function swatchHex(state) {
 
 // --- the card: the colour, not the sliders ---------------------------------
 
-test('the Theme & night card shows one Dim backlight color row — the readout and a chevron, no channel tracks', () => {
+test('the Night card shows one Dim backlight color row — the readout and a chevron, no channel tracks', () => {
   const card = nightCard();
   assert.ok(card.indexOf('data-edit-sheet="' + SHEET_ID + '"') !== -1,
     'the colour row opens the colour sheet');
@@ -135,13 +123,6 @@ test('the Theme & night card shows one Dim backlight color row — the readout a
     'the label, then the readout ahead of the chevron');
   assert.equal(card.indexOf('thr-btn'), -1, 'no Edit button beside it');
   assert.equal(card.indexOf('pen-dot'), -1, 'the small dot it replaced is gone');
-  // The row is a rarely changed setting: it waits under the card's More options, and a
-  // page that opens on the default colour opens with them folded.
-  const folded = nightCard(undefined, undefined, true);
-  assert.equal(folded.indexOf('data-edit-sheet="' + SHEET_ID + '"'), -1, 'folded under More options');
-  assert.ok(folded.indexOf('<span class="more-lbl">More options</span>') !== -1, 'behind the card\'s More row');
-  assert.ok(nightCard({ [KEY]: '200,40,10' }, undefined, true).indexOf('data-edit-sheet="' + SHEET_ID + '"') !== -1,
-    'a picked colour opens the card with its More options out, so the colour shows');
   // ...and NOTHING of the control itself is left in the card. These are the three
   // pieces renderRgb emits — the root, each channel's fill, each channel's thumb —
   // plus the two paint hooks, which belong to the sheet's live copy alone.
@@ -149,12 +130,12 @@ test('the Theme & night card shows one Dim backlight color row — the readout a
     'data-rgb-swatch', 'data-rgb-hex'].forEach((frag) =>
     assert.equal(card.indexOf(frag), -1, 'the card must not carry ' + frag + ' any more'));
   // The sheet's rows are a dialog body: the tab renderer skips the whole section.
-  const body = watchfaceBody();
+  const body = stylePane();
   assert.equal(body.indexOf('data-range="' + KEY + '"'), -1,
     'the rgb control renders nowhere in the tab body');
   // 'Dim backlight color' is the row's label now, so look for the dialog's own pieces.
   assert.equal(body.indexOf('esheet-ttl-' + SHEET_ID), -1, 'nor does the sheet title');
-  assert.equal(body.indexOf('Pick the color the backlight glows'), -1, 'nor its intro');
+  assert.equal(body.indexOf('Lower values dim it further.'), -1, 'nor its intro');
 });
 
 test('the row prints the SAME preview the sheet does, from the same builder', () => {
@@ -243,8 +224,7 @@ test('the badge resolver refuses a row that names no key', () => {
 test('the row\'s sheetId resolves to a sheetOnly section holding the rgb control', () => {
   const sheet = colorSheet({ [KEY]: '200,40,10' });
   assert.ok(sheet.indexOf('Dim backlight color') !== -1, 'the sheet is titled');
-  assert.ok(sheet.indexOf('Pick the color the backlight glows') !== -1,
-    'and introduced — the hint that used to ride the card row lives here');
+  assert.ok(sheet.indexOf('Lower values dim it further.') !== -1, 'and introduced');
   assert.ok(sheet.indexOf('data-range="' + KEY + '"') !== -1, 'the rgb control renders in it');
   ['r', 'g', 'b'].forEach((ch) => {
     assert.ok(sheet.indexOf('data-range-thumb="' + ch + '"') !== -1, ch + ' has a thumb');
@@ -323,9 +303,8 @@ test('the sliders drag and nudge inside the sheet, and the card\'s swatch follow
   // rather than a require of rgb-control.js) — the card swatch below repaints
   // through it.
   const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
-  page.openAllMore('scroll');   // the colour row rides the Theme & night card's More options
-  assert.ok(page.scroll.innerHTML.indexOf('data-edit-sheet="' + SHEET_ID + '"') !== -1,
-    'the Watchface tab (the page opens on it) offers the colour row');
+  page.clickTab('watchface:style');
+  assert.ok(page.scroll.innerHTML.indexOf('data-edit-sheet="' + SHEET_ID + '"') !== -1, 'the Style pane offers the colour row');
   page.openEditSheet(SHEET_ID);
   assert.ok(page.modal.innerHTML.indexOf('data-range="' + KEY + '"') !== -1,
     'the rgb control is in the open sheet');

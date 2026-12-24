@@ -609,6 +609,19 @@
     });
   }
 
+  /**
+   * The screens that show a kind of row, by their names.
+   * @param {Object} S Settings.
+   * @param {?Object} env Platform env.
+   * @param {string} k The kind (KINDS).
+   * @returns {string[]} "Default", "Flick 1", … in their order
+   */
+  function screensWith(S, env, k) {
+    var names = [];
+    screensOf(S, env).forEach(function (list, i) { if (idxOf(list, k) >= 0) { names.push(nameOf(i)); } });
+    return names;
+  }
+
   // The Pebble Time 2 as the fit check compiles a screen for it: Daily summary counts
   // (view-cycle.js buildCustomCycle reads it on env.graphStyles), bars 4 to 6 too.
   var FIT_EMERY = { platform: 'emery', graphStyles: true, extraBars: true };
@@ -747,7 +760,7 @@
   }
 
   /**
-   * Your status bars on this watch (YOUR STATUS BARS above), in the Status bars tab's order (on-demand.js
+   * Your status bars on this watch (YOUR STATUS BARS above), in the Status bars pane's order (on-demand.js
    * PAGE_BARS).
    * @param {?Object} S Settings.
    * @param {?Object} env Platform env.
@@ -910,6 +923,7 @@
     compileKeys: compileKeys,
     listFromSpec: listFromSpec,
     screensOf: screensOf,
+    screensWith: screensWith,
     placesWhere: placesWhere,
     fits: fits,
     overBy: overBy,

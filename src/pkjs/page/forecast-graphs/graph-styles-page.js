@@ -1,9 +1,10 @@
 // src/pkjs/page/forecast-graphs/graph-styles-page.js — ES5, WebView (+ Node for tests). The graphs on the
 // settings page (src/pkjs/forecast-graphs/domain/graph-styles.js is the model, which calls a graph a graph style): the
-// Your graphs card on Graphs › Forecast (the owner's ask, 2026-11-09: a list of the graphs, each
-// with its picture, name, length and screens, the metrics it draws and the room left; a tap opens
-// the graph's dialog, graphs-schema.js graphDialog, with its settings; New graph and the Undo of a Delete
-// under the rows; on a watch without graph styles the one graph), the dialog's title (the graph's
+// Your graphs card in Watchface › Graphs (the owner's ask, 2026-11-09: a list of the graphs, each
+// with its picture, its name, the screens that show it and the metrics it draws; a tap opens the
+// graph's dialog, graphs-schema.js graphDialog, with its settings; on a watch without graph styles
+// the one forecast graph; the rain radar and the health graph after them, OTHERS; New graph and
+// the Undo of a Delete under the rows), the dialog's title (the graph's
 // name, renamed there) and its Show on card with Delete under it (the page's shared parts,
 // config-ui/lib/ui.js), the swap that lets every row of the dialog edit the graph it shows, and
 // the five-series limit the forecast pickers, the Show on card and the screen editor's graph
@@ -35,8 +36,8 @@
 // THE LENGTH (docs/adr/0016, the owner's, 2026-12-07). A graph has no Forecast length of its own:
 // each screen draws its graph at the screen's (the screen editor's dropdown, screens-page.js). So
 // the dialog draws its graph at the length of the screen it was opened from (its row's Edit in the
-// screen editor), and at 24 hours opened from the Graphs tab, which the Your graphs card's pictures
-// and New graph's copies draw too (a template there at its own length). While the dialog is open
+// screen editor), and at 24 hours opened from the Your graphs card, as the card's pictures
+// and New graph's copies draw it too (a template there at its own length). While the dialog is open
 // on the Pebble Time 2 the swap lays that length over the flat forecastHours (lengthIn), so its
 // preview, High and low's options, its hints and the nested dialogs' previews all read it; the
 // stored value (what a screen stored without a length of its own draws) waits in the swap, and
@@ -65,9 +66,9 @@
 // style on a shown graph (LIMIT), a screen of the Show on card (limitNote: the rule, what the
 // screens use, what the graph adds), and a graph that would join the screens: Add a screen's
 // preset and, when tapped, the screen editor's graph chip (limitDesc). A graph no screen shows is
-// free. The Your graphs card's header counts what the screens use, "4/5 metrics active", with
-// which ones and what counts behind its '?' (metricsNote, the section's noteFrom), and each row
-// says how many more metrics its graph has room for (roomText).
+// free. Once the screens use all five, the Your graphs card's header says so, with which ones and
+// what counts behind its '?' (metricsNote, the section's noteFrom), and the row of a graph with no
+// room for another metric says why (fullText).
 //
 // Dual-context: a CommonJS module in the tests; in the webview a concatenated <script> after
 // graph-styles.js and screens.js (scripts/build-config-page.js APP_FILES) and ahead of
@@ -114,7 +115,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var AT = '_graphStyleAt';
     // The screen's own display the graph's dialog draws (THE DISPLAY): the values of the screen
     // whose forecast graph sheet opened it, which openGraph writes as it opens it; null for none
-    // (the Graphs tab's: the graph's own). Never a schema key, so never saved.
+    // (the Your graphs card's: the graph's own). Never a schema key, so never saved.
     var LOOK = '_graphStyleLook';
     // A graph's length off the screens (THE LENGTH): 24 hours, a graph newly put on a screen's.
     var DAY_LENGTH = M.NEW_LENGTH;
@@ -132,7 +133,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var COPY = 'copy';
     var GROUP = '__group';
     // Why the card has no New graph: every slot holds one.
-    var FULL = 'You have ' + GS.MAX_STYLES + ' graphs, the most there can be. Delete one to make another.';
+    var FULL = 'You have ' + GS.MAX_STYLES + ' forecast graphs, the most there can be. Delete one to make another.';
+    // The card's title, which its dialogs name over theirs.
+    var CARD = 'Your graphs';
+    // The graphs beside the forecast's, one of each (screens.js KINDS): the dialog that holds its
+    // settings (radar-schema.js, health-schema.js), its picture's block, the env fact its dialog
+    // needs and the setting that turns it off.
+    var OTHERS = [{ k: 'radar', sheet: 'radarGraph', picture: 'radarGraph', env: 'radar', enabled: 'radarEnabled' },
+        { k: 'health', sheet: 'healthGraph', picture: 'healthPreview', env: 'hr' }];
 
     // The page's live state (onReady), the card's Undo (a flash: kit.flash) and the defaults a
     // template starts from (themedDefaults), kept per theme.
@@ -295,7 +303,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The screen's own display the graph's dialog draws (THE DISPLAY): the one openGraph wrote,
-     * none without (opened from the Graphs tab, or from a screen with none of its own).
+     * none without (opened from the Graphs pane, or from a screen with none of its own).
      * @param {?Object} S Settings.
      * @returns {?Object} graph key -> value, null for none
      */
@@ -317,7 +325,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The Forecast length the graph's dialog draws (THE LENGTH): the one openGraph wrote, 24
-     * hours without (opened from the Graphs tab).
+     * hours without (opened from the Graphs pane).
      * @param {?Object} S Settings.
      * @returns {string}
      */
@@ -452,7 +460,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The screens each graph shows on, by their names as the Watchface tab lists them, each with
+     * The screens each graph shows on, by their names, each with
      * the Forecast length it draws the graph at there (blockLength) and the screen's own display
      * (THE DISPLAY), read off the screens once.
      * @param {Object} S Settings as stored.
@@ -802,24 +810,20 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The Your graphs card's note (section noteFrom 'graphMetricsNote'; the owner's picks,
-     * 2026-11-09: the count with a word on what it counts, what it means behind a '?'): how
-     * many of the watch's five metric rows the graphs on the screens use between them, "4/5
-     * metrics active", and behind its '?' which ones and what counts (THE LIMIT), with how to
-     * make room once all five are active.
+     * The Your graphs card's note (section noteFrom 'graphMetricsNote'): that the graphs on the
+     * screens use all five of the watch's metric rows, and behind its '?' which ones, how to make
+     * room and what counts (THE LIMIT). Nothing while there is room.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
-     * @returns {?{text: string, label: string, info: string}} null where the watch has no graph styles
+     * @returns {?{text: string, info: string}} null with room left, and on a watch without graph styles
      */
     function metricsNote(S, env) {
         if (!on(env) || !S) { return null; }
         var N = normalize(S), inUse = seriesUnion(N, env, GS.stylesShown(N, env)).map(seriesName);
-        var used = inUse.length;
+        if (inUse.length < GS.ROWS) { return null; }
         return {
-            text: used + '/' + GS.ROWS + ' metrics active',
-            label: used + ' of ' + GS.ROWS + ' metrics active',
-            info: esc((used ? 'Active: ' + inUse.join(', ') + '.' : 'No screen shows a forecast graph yet.')
-                + (used >= GS.ROWS ? ' To make room, turn off a line in one of your graphs.' : ''))
+            text: 'All ' + GS.ROWS + ' metrics in use',
+            info: esc('In use: ' + inUse.join(', ') + '. To make room, turn off a line in one of your graphs.')
                 + '<p class="intro-more">' + esc('The graphs on your screens can show ' + GS.ROWS + ' metrics between'
                 + ' them, up to ' + GS.TRENDS + ' in one graph. A metric in two graphs counts once, or twice when they'
                 + ' draw it differently: as a line and as a stripe, or with all values and with alerts only.'
@@ -845,18 +849,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The card's lead over its one graph, on a watch with graph styles: what New graph is for.
-     * With two graphs or more the rows say it themselves.
-     * @param {Object} S Settings.
-     * @returns {string} '' for none
-     */
-    function cardHint(S) {
-        return GS.count(S) < 2 ? 'New graph gives a screen a graph of its own.' : '';
-    }
-
-    /**
-     * The tail on every row of a key the graphs share (hint resolver 'graphStyleShared',
-     * schema.js hintTailFrom): said while more than one graph exists.
+     * The tail on the rows of a graph's dialog that every graph shares (hint resolver
+     * 'graphStyleShared', forecast-lines-schema.js): said while more than one graph exists.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @returns {string}
@@ -1004,7 +998,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The settings a picker's option draws: a graph ('1'..'6') or a copy of one ('copy<n>') at 24
-     * hours, as the Graphs tab draws it (THE LENGTH), or a template (its id) at its own length.
+     * hours, as the Graphs pane draws it (THE LENGTH), or a template (its id) at its own length.
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
      * @param {string} v The option's value.
@@ -1019,7 +1013,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * A graph as the Graphs tab draws it, off the screens (THE LENGTH): at 24 hours where the
+     * A graph as the Graphs pane draws it, off the screens (THE LENGTH): at 24 hours where the
      * watch has a length per screen (Pebble Time 2), else as it is.
      * @param {Object} N Settings as stored.
      * @param {?Object} env Platform env.
@@ -1235,10 +1229,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     // The card's own look; its list, red arrows, New graph, the chips and the Undo are the page's
     // shared parts (kit: config-ui/lib/ui.js, their look in shell.html).
-    var CSS = '.gl-lead{padding:12px 16px 10px}'
-        // A row: the graph's picture, its name, where it shows, its metrics and the room left,
-        // the red arrow of a row that opens a screen of its own.
-        + '.gl-open{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px 12px 12px 16px;border:none;'
+    // A row: the graph's picture, its name, where it shows and its metrics, the red arrow of a row
+    // that opens a screen of its own.
+    var CSS = '.gl-open{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:12px 12px 12px 16px;border:none;'
         + 'background:none;color:var(--lbl);text-align:left;font:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}'
         // The picture in the pickers' frame (shell.html .ssel-pic), wider.
         + '.gl-pic{width:118px;border-radius:9px}'
@@ -1258,46 +1251,55 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The Your graphs card's rows, worked out once per render: a row per graph on a watch with
-     * graph styles, else the one graph with no screens line. Each has the settings it draws (its
-     * picture, at 24 hours: offScreens), its name, the screens it shows on with their lengths
-     * (cardLine), the metrics it draws and the room it has left (roomText; THE LIMIT read once for
-     * all of them).
+     * The Your graphs card's forecast graphs, worked out once per render: one per graph on a watch
+     * with graph styles, else the one graph. Each has the settings it draws (its picture, at 24
+     * hours: offScreens), its name, the screens it shows on, with their lengths where each has its
+     * own (cardLine), the metrics it draws and why it has no room for another (fullText; THE LIMIT
+     * read once for all of them).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
-     * @returns {{N: Object, solo: boolean, rows: Array<{k: number, Sk: Object, name: string,
-     *   where: string, metrics: string, room: string}>}} N: the settings as stored
+     * @returns {{N: Object, rows: Array<{k: number, Sk: Object, name: string, where: string,
+     *   metrics: string, full: string}>}} N: the settings as stored
      */
     function listRows(S, env) {
         var N = normalize(S), solo = !on(env), shown = GS.stylesShown(N, env);
         var names = screenNames(N, env), used = seriesUnion(N, env, shown).length;
         return {
             N: N,
-            solo: solo,
             rows: (solo ? [0] : existing(N)).map(function (k) {
                 var Sk = offScreens(N, env, k), series = seriesIn([Sk], env);
-                return { k: k, Sk: Sk, name: graphName(N, env, k), where: solo ? '' : cardLine(Sk, names[k] || [], env),
+                return { k: k, Sk: Sk, name: graphName(N, env, k),
+                    where: solo ? kindScreens(N, env, 'fc') : cardLine(Sk, names[k] || [], env),
                     metrics: series.length ? series.map(seriesName).join(', ') : 'No metrics',
-                    room: roomText(series.length, shown.indexOf(k) !== -1, used, env) };
+                    full: fullText(series.length, shown.indexOf(k) !== -1, used, env) };
             })
         };
     }
 
     /**
-     * How many more metrics a graph has room for (its row's last line): its free lines, and on a
-     * graph the screens show no more than the screens' five leave (THE LIMIT; a metric another
-     * graph on the screens draws would fit too, the '?' in the header says how they count).
+     * Why a graph has no room for another metric (its row's last line): its lines all draw one, or
+     * a screen shows it and the screens' five are used up (THE LIMIT).
      * @param {number} count The metrics it draws.
      * @param {boolean} shown Whether a screen shows it.
      * @param {number} used The metrics the screens show between them.
      * @param {?Object} env Platform env.
-     * @returns {string} "Room for 2 more metrics", "Full: 4 metrics", "Full: the screens show 5 metrics"
+     * @returns {string} "Full: 4 metrics", "Full: the screens show 5 metrics", '' with room left
      */
-    function roomText(count, shown, used, env) {
-        var slots = GS.linesDrawn(env), free = Math.max(0, slots - count);
-        var room = shown ? Math.min(free, Math.max(0, GS.ROWS - used)) : free;
-        if (room > 0) { return 'Room for ' + room + ' more metric' + (room > 1 ? 's' : ''); }
-        return free === 0 ? 'Full: ' + slots + ' metrics' : 'Full: the screens show ' + GS.ROWS + ' metrics';
+    function fullText(count, shown, used, env) {
+        var slots = GS.linesDrawn(env);
+        if (count >= slots) { return 'Full: ' + slots + ' metrics'; }
+        return shown && used >= GS.ROWS ? 'Full: the screens show ' + GS.ROWS + ' metrics' : '';
+    }
+
+    /**
+     * The screens that show a graph the watch has one of, by their names.
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {string} k Its kind (screens.js KINDS).
+     * @returns {string} "Default, Flick 1", "No screen"; '' on aplite, whose one screen has no name
+     */
+    function kindScreens(S, env, k) {
+        return env && env.platform === 'aplite' ? '' : M.screensWith(S, env, k).join(', ') || 'No screen';
     }
 
     /**
@@ -1317,32 +1319,49 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * One graph's row on the Your graphs card (listRows): its picture (graphPicture), its name,
-     * where it shows, the metrics it draws, the room left and the red arrow; a tap opens its
-     * dialog (action 'openGraph').
-     * @param {Object} r The row.
+     * One row of the Your graphs card: the graph's picture, its name, the lines under it and the red
+     * arrow; a tap opens its dialog.
+     * @param {Object} at What the tap does (its attributes).
+     * @param {string} picture The picture's SVG.
+     * @param {string} name The graph's name.
+     * @param {string} where The screens that show it, '' for no line.
+     * @param {string} metrics What it draws, '' for no line.
+     * @param {string} full Why it has no room for more, '' for no line.
+     * @returns {string} HTML
+     */
+    function rowHtml(at, picture, name, where, metrics, full) {
+        return '<div class="ui-row gl-row" role="listitem"><button type="button" class="gl-open"' + kit.attrs(at)
+            + '><span class="ssel-pic gl-pic" aria-hidden="true">' + picture + '</span><span class="gl-txt">'
+            + '<span class="ui-n">' + esc(name) + '</span>'
+            + (where ? '<span class="ui-d">' + esc(where) + '</span>' : '')
+            + (metrics ? '<span class="ui-d gl-met">' + esc(metrics) + '</span>' : '')
+            + (full ? '<span class="ui-d">' + esc(full) + '</span>' : '') + '</span>' + kit.navArrow()
+            + '</button></div>';
+    }
+
+    /**
+     * The rows of the rain radar and the health graph (OTHERS), each on a watch with settings for it.
+     * @param {Object} N Settings as stored.
      * @param {?Object} env Platform env.
      * @param {?Object} userData Page userData (the palette).
      * @returns {string} HTML
      */
-    function graphRow(r, env, userData) {
-        return '<div class="ui-row gl-row" role="listitem"><button type="button" class="gl-open" data-action="openGraph"'
-            + ' data-action-arg="' + (r.k + 1) + '"><span class="ssel-pic gl-pic" aria-hidden="true">'
-            + graphPicture(r.Sk, env, userData, 'gl' + r.k) + '</span><span class="gl-txt">'
-            + '<span class="ui-n">' + esc(r.name) + '</span>'
-            + (r.where ? '<span class="ui-d">' + esc(r.where) + '</span>' : '')
-            + '<span class="ui-d gl-met">' + esc(r.metrics) + '</span>'
-            + '<span class="ui-d">' + esc(r.room) + '</span></span>' + kit.navArrow()
-            + '</button></div>';
+    function otherRows(N, env, userData) {
+        return OTHERS.filter(function (o) { return Boolean(env && env[o.env]); }).map(function (o) {
+            var draw = PConf && PConf.blocks ? PConf.blocks.get(o.picture) : null;
+            return rowHtml({ 'data-edit-sheet': o.sheet },
+                draw ? svgLib().tagIds(draw(N, env, userData || {}, { bare: true }), 'gl-' + o.k) : '',
+                M.blockName({ k: o.k }), o.enabled && N[o.enabled] === false ? 'Off' : kindScreens(N, env, o.k), '', '');
+        }).join('');
     }
 
     /**
      * The Your graphs card (block 'graphList'; the owner's ask, 2026-11-09: the graphs in a list
      * with their pictures, a graph's settings behind a tap), in the page's shared parts (kit): a
-     * row per graph (graphRow), the one graph on a watch without graph styles; then, on a watch
-     * with them, New graph while a slot is free, with how many graphs there are (its sheet starts
-     * one from a template or as a copy, and the new graph's dialog opens), else why there is none,
-     * and the Undo after a Delete. Under a dialog, which covers the whole page, it is the card as
+     * row per forecast graph (listRows), then the rain radar's and the health graph's (otherRows);
+     * then, on a watch with graph styles, New graph while a slot is free (its sheet starts one from
+     * a template or as a copy, and the new graph's dialog opens), else why there is none, and the
+     * Undo after a Delete. Under a dialog, which covers the whole page, it is the card as
      * last drawn: a tap in a graph's dialog draws that dialog, not the pictures of a list nobody
      * sees, and the render that closes the dialog draws the card afresh.
      * @param {Object} S Settings.
@@ -1354,13 +1373,14 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (!S) { return ''; }
         if (UI.covered && UI.list) { return UI.list; }
         ensureStyle();
-        var list = listRows(S, env), lead = list.solo ? '' : cardHint(list.N);
-        var h = (lead ? '<div class="gl-lead">' + esc(lead) + '</div>' : '')
-            + '<div role="list" aria-label="' + esc(listTitle(S, env) || SOLO) + '">'
-            + list.rows.map(function (r) { return graphRow(r, env, userData); }).join('') + '</div>';
-        if (!list.solo) {
-            h += GS.freeSlot(list.N) >= 0
-                ? kit.newRow('New graph', list.rows.length + ' of ' + GS.MAX_STYLES + ' graphs', { 'data-action': 'newGraph' })
+        var list = listRows(S, env);
+        var h = '<div role="list" aria-label="' + esc(CARD) + '">'
+            + list.rows.map(function (r) {
+                return rowHtml({ 'data-action': 'openGraph', 'data-action-arg': r.k + 1 },
+                    graphPicture(r.Sk, env, userData, 'gl' + r.k), r.name, r.where, r.metrics, r.full);
+            }).join('') + otherRows(list.N, env, userData) + '</div>';
+        if (on(env)) {
+            h += GS.freeSlot(list.N) >= 0 ? kit.newRow('New graph', '', { 'data-action': 'newGraph' })
                 : '<div class="ui-row ui-foot">' + esc(FULL) + '</div>';
             if (UI.toast.v) { h += kit.undoToast(UI.toast.v.label + ' deleted.', { 'data-action': 'undoDeleteGraphStyle' }); }
         }
@@ -1396,7 +1416,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         }).join('');
         var notes = [];
         if (none.length === lists.length) {
-            notes.push('No screen has a forecast graph yet. Add one on the Watchface tab.');
+            notes.push('No screen has a forecast graph yet. Add one in Watchface › Screens.');
         } else if (none.length) {
             notes.push(andList(none) + (none.length > 1 ? ' have' : ' has') + ' no forecast graph.');
         }
@@ -1428,17 +1448,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The Your graphs card's title (display resolver 'graphListTitle'): "Your graphs" where the
-     * watch has graph styles, none over the one graph elsewhere (its row names it).
-     * @param {Object} S Settings.
-     * @param {?Object} env Platform env.
-     * @returns {string}
-     */
-    function listTitle(S, env) {
-        return on(env) ? 'Your graphs' : '';
-    }
-
-    /**
      * Open graph k's dialog: it is picked (the dialog's render swaps it in), then the dialog
      * opens over the pane, its title a name field when asked (a new graph), its kicker the card's
      * title, drawing the graph at 24 hours; closed, it hands the focus back to the graph's row.
@@ -1466,7 +1475,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             return;
         }
         UI.ctx.openDialog(SHEET, over ? { rename: rename, kicker: over.kicker, onClose: over.onClose, overlay: true }
-            : { rename: rename, kicker: listTitle(S, UI.ctx.ENV),
+            : { rename: rename, kicker: CARD,
                 focusBack: '[data-action="openGraph"][data-action-arg="' + (k + 1) + '"]' });
     }
 
@@ -1527,7 +1536,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             PConf.displayResolvers.register('graphMetricsNote', metricsNote);
             PConf.displayResolvers.register('graphName', dialogTitle);
             PConf.displayResolvers.register('graphDefaultName', defaultNameOfPick);
-            PConf.displayResolvers.register('graphListTitle', listTitle);
         }
         if (PConf.onChange) {
             PConf.onChange.register('graphStyleCreate', createStyle);
@@ -1596,7 +1604,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         limitDesc: limitDesc,
         limitNote: limitNote,
         metricsNote: metricsNote,
-        cardHint: cardHint,
         sharedHint: sharedHint,
         templateValues: templateValues,
         templateGraph: templateGraph,

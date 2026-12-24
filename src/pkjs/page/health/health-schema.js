@@ -1,37 +1,35 @@
-// src/pkjs/page/health/health-schema.js — ES5, PKJS-parsed. The health graph's settings.
-var sectionLink = require('../settings/schema-gates.js').sectionLink;
+// src/pkjs/page/health/health-schema.js — ES5, PKJS-parsed. The health graph's settings, for every
+// screen that shows it.
+var gates = require('../settings/schema-gates.js');
 
+/** The dialog behind the Health graph's row in Your graphs and in the screen editor. */
 var HEALTH_GRAPH = {
-    // ── Health pane ── the heart-rate line's scale (the health graph's one setting).
-    pane: 'health',
-    id: 'healthGraph',
-    showWhen: {env: 'health'},
+    sheetOnly: true,
+    sheetId: 'healthGraph',
+    title: 'Health graph',
+    pinBlock: 'healthPreview',
+    // Its one setting is the heart-rate line's, which only a watch with a sensor draws
+    // (platform.js HR_PLATFORMS).
+    showWhen: {env: 'hr'},
     items: [{
+        type: 'staticText',
+        style: 'info',
+        text: 'No screen shows the health graph. Add it to a screen in ' + gates.SCREENS_LINK + '.',
+        showWhen: {key: 'healthMode', ne: 'all'}
+    }, gates.sharedByScreens(), {
         type: 'range',
         messageKey: 'hrScale',
         label: 'Heart-rate scale',
         // Kept in lockstep with the watch's own HEALTH_HR_LO/HEALTH_HR_HI
         // (src/c/layers/health_graph_layer.c) and the clay-payload fallback:
         // all three are the same number, so a watch that never received the
-        // key draws the same scale as one that did. 180 was the old top; 150
-        // keeps a resting-to-brisk-walk day filling the plot instead of
-        // hugging the floor, and anything above it still shows as edge dots.
+        // key draws the same scale as one that did. 40 to 150 keeps a
+        // resting-to-brisk-walk day filling the plot instead of hugging the
+        // floor, and anything above it still shows as edge dots.
         defaultValue: '40-150',
         min: 30, max: 220, step: 5, minSpan: 50, unit: 'BPM',
-        hint: 'Sets the top and bottom of the heart-rate line in the health graph. '
-            + 'A narrower range makes small changes visible. Hours outside the range '
-            + 'are drawn as dots on the edge.',
-        // The HR line lives only in the graph ('all'), and only emery/diorite
-        // have a sensor (platform.js HR_PLATFORMS) — on anything else the line
-        // is permanently absent, so a scale for it would be inert.
-        showWhen: {all: [{env: 'hr'}, {key: 'healthMode', eq: 'all'}]}
-    }, {
-        // Its link brings the Screens card into view, as the radar pane's note's does.
-        type: 'staticText',
-        style: 'info',
-        text: 'The heart-rate line is part of the health graph. Add the Health graph to a screen on the '
-            + sectionLink('screens', 'Watchface tab') + '.',
-        showWhen: {all: [{env: 'hr'}, {key: 'healthMode', ne: 'all'}]}
+        hint: 'The top and bottom of the heart-rate line. A narrower range makes small changes visible. '
+            + 'Hours outside it show as dots on the edge.'
     }]
 };
 

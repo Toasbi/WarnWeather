@@ -195,14 +195,14 @@ var APP_FILES = [
   // The slot-text chain the watch-runtime bake prints every phone-baked slot through
   // (window.Utf8 -> window.StatusPair -> window.SlotText, each reading the ones before
   // it, and StatusLineCatalog, at IIFE time) and the date slot's formats
-  // (window.DateFormat), so the Status bars tab's preview prints its samples exactly
+  // (window.DateFormat), so the status bars' preview prints its samples exactly
   // as the watch prints the real readings.
   path.join(ROOT, 'src/pkjs/lib/utf8.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/status-pair.js'),
   path.join(ROOT, 'src/pkjs/status-bars/domain/slot-text.js'),
   // What the watch battery's text prints (window.BatteryDays): the percentage, the days
   // left or both. It binds window.StatusPair while its own body runs (the pair's separator),
-  // so it follows status-pair.js; the Status bars tab's sample binds it while its body runs,
+  // so it follows status-pair.js; the status bars' sample binds it while its body runs,
   // and blocks.js reads window.SlotText for the battery's Edit badge, so both follow —
   // test/page/settings/config-page-bundle.test.js pins the order.
   path.join(ROOT, 'src/pkjs/status-bars/domain/battery-days.js'),
@@ -244,7 +244,7 @@ var APP_FILES = [
   path.join(ROOT, 'src/pkjs/alerts/domain/countdown-text.js'),
   path.join(ROOT, 'src/pkjs/alerts/domain/countdown-settings.js'),
   path.join(ROOT, 'src/pkjs/calendar/domain/date-format.js'),
-  // The weather condition slot's vocabulary (window.Condition, a leaf): the Status bars tab's
+  // The weather condition slot's vocabulary (window.Condition, a leaf): the status bars'
   // sample reads it while preview-status-bars.js' body runs, and blocks.js' list of every
   // condition at render, so it precedes both — test/page/settings/config-page-bundle.test.js
   // pins the order.
@@ -283,11 +283,11 @@ var APP_FILES = [
   // The app slots' dialogs (window.AppSlotsPage), which bind PluginValuePage, ValueCards, AppSlots,
   // KnownValues and the Plugin value's domain files while their body runs.
   path.join(ROOT, 'src/pkjs/page/status-bars/app-slots-page.js'),
-  // The Status bars tab's pinned preview (binds PixelIcon, StatusSlotIcons and PluginValuePage
+  // The status bars' preview, pinned over their dialogs (binds PixelIcon, StatusSlotIcons and PluginValuePage
   // while its body runs; reads StatusLineCatalog, OnDemand, VIEW_CYCLE, PreviewSvg and the
   // slot-text chain above at render).
   path.join(ROOT, 'src/pkjs/page/status-bars/preview-status-bars.js'),
-  // The Graphs tab's Health pane preview (reads PreviewSvg and ResolveInk).
+  // The health graph's preview (reads PreviewSvg and ResolveInk).
   path.join(ROOT, 'src/pkjs/page/health/preview-health.js'),
   // The tab bar's glyphs (tab.icon), into the same registry.
   path.join(ROOT, 'src/pkjs/page/settings/tab-icons.js'),
@@ -354,6 +354,8 @@ var APP_FILES = [
   // (reads window.Screens and window.PreviewWatch at load), and ahead of the wizard, which
   // writes its screens through it (window.ScreensPage) and shares its overlay pattern.
   path.join(ROOT, 'src/pkjs/page/layout/screens-page.js'),
+  // What the clock's and the calendar's rows say under their names.
+  path.join(ROOT, 'src/pkjs/page/layout/piece-summaries.js'),
   // The setup wizard's parts, each publishing a window global that wizard.js binds while its own
   // body runs (test/page/settings/config-page-bundle.test.js pins them ahead of it): its styles, the Screens
   // step's data (reads window.Screens), the forecast step (reads the line, Draw from, axis, ink,

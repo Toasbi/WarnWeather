@@ -22,6 +22,7 @@ const { sample, barSlots } = require('../../../src/pkjs/page/status-bars/preview
 const pluginReads = require('../../../src/pkjs/status-bars/domain/plugin-reads.js');
 const { pluginValuePick } = require('../../helpers/status-slots.js');
 const { inOrder } = require('../../helpers/page-rows.js');
+const { placeOf } = require('../../helpers/schema-places.js');
 const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat, MAX_POSITION } =
   require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { reading } = require('../../helpers/plugin-host.js');
@@ -242,7 +243,7 @@ test('the Edit button opens each slot\'s own dialog, in every bar, not on aplite
     const S = { [slotKey]: 'pluginValue' };
     const sheet = resolve(S, { thresholds: true }, { messageKey: slotKey });
     assert.equal(sheet, catalog.editSheet('pluginValue', slotKey), slotKey);
-    const dialog = walk.sectionsOf(schema.tabs.find((tab) => tab.id === 'watch')).find((sec) => sec.sheetId === sheet);
+    const dialog = walk.sectionsOf(placeOf(schema, 'watchface:bars')).find((sec) => sec.sheetId === sheet);
     assert.ok(dialog, slotKey + ': its dialog is in the schema');
     assert.ok(dialog.items.some((it) => it.messageKey === catalog.pluginValueKeys(slotKey).look),
       slotKey + ': its Look row is the slot\'s');
@@ -615,7 +616,7 @@ test('the bars\' pictures draw the icon picked, in the form the value read last 
   assert.equal(drawingOf(S), 'WIFI', 'on');
   const slot = barSlots(S, BASALT, 'top', true, new Date(NOW))[1];
   assert.deepEqual([slot.code, slot.text, slot.drawing], ['pluginValue', 'Home', 'WIFI'], 'the watch pictures\' drawing');
-  assert.equal(slot.icon, OUTLINES.wifi, 'the Status bars tab\'s glyph: its outline');
+  assert.equal(slot.icon, OUTLINES.wifi, 'the bars\' glyph: its outline');
   const timer = Object.assign({}, S, { [MID.icon]: 'timer' });
   const timerSlot = () => barSlots(timer, BASALT, 'top', true, new Date(NOW))[1];
   assert.deepEqual([timerSlot().drawing, timerSlot().icon], ['TIMER', OUTLINES.timer], 'the Stopwatch on');

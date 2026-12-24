@@ -343,24 +343,6 @@ function tapInModal(page, sel, attr, value) {
 }
 
 /**
- * Give the page's tab bar a layout the engine's tab reveal can measure: a 360 px bar with
- * 18 px side padding, in which Weather rests at 18-90, Graphs sits past the right edge at
- * 520-590 and Setup, the last tab, further right still at 600-660, all shifted by the bar's
- * scrollLeft. Leaves scrollLeft to the test.
- * @param {Object} page bootGeneratedPage handle.
- * @returns {void}
- */
-function stubTabBarGeometry(page) {
-  const X = { weather: [18, 90], graphs: [520, 590], setup: [600, 660] };
-  const onTab = () => (/class="tab on" data-tab="(\w+)"/.exec(page.tabs.innerHTML) || [])[1];
-  page.tabs.getBoundingClientRect = () => ({ left: 0, right: 360 });
-  page.tabs.querySelector = (sel) => (sel !== '.tab.on' ? null : { getBoundingClientRect: () => ({
-    left: (X[onTab()] || [0, 0])[0] - page.tabs.scrollLeft, right: (X[onTab()] || [0, 0])[1] - page.tabs.scrollLeft }) });
-  page.window.getComputedStyle = () => ({ paddingLeft: '18px' });
-}
-
-
-/**
  * The Weather dialog's key row (the nav row that opens a provider's key sheet).
  * @param {Object} page bootGeneratedPage handle, the Weather dialog open.
  * @param {string} sheetId The key sheet it opens.
@@ -388,7 +370,7 @@ test('page: a missing key — the key row reads "No key", the amber note, a dot 
     'the picker, its note, then the key row');
   page.doneDialog();
   assert.match(tabButton(page, 'setup'), /aria-label="Setup \(OpenWeatherMap has no API key\)"><span class="tab-ico" aria-hidden="true"><svg[\s\S]*?<\/svg><span class="tab-dot" aria-hidden="true"><\/span><\/span><span class="tab-lbl">Setup<\/span>/);
-  ['weather', 'watchface', 'watch', 'alerts', 'graphs'].forEach((id) =>
+  ['weather', 'watchface', 'alerts'].forEach((id) =>
     assert.doesNotMatch(tabButton(page, id), /tab-dot/, id));
 });
 
@@ -405,7 +387,7 @@ test('page: a keyless provider draws no key row and no note', () => {
 
 test('page: Save with a missing key opens the dialog; "Add key" opens the key sheet and saves nothing', async () => {
   const page = bootGeneratedPage({ provider: 'openweathermap', owmApiKey: '' }, 'basalt', { dialog: true });
-  page.clickTab('graphs');
+  page.clickTab('watchface:graphs');
   page.tapSave();
   const dlg = page.modal.innerHTML;
   assert.ok(page.modal.open, 'the native dialog opened');
@@ -419,20 +401,6 @@ test('page: Save with a missing key opens the dialog; "Add key" opens the key sh
   assert.ok(page.scroll.innerHTML.indexOf('data-edit-sheet="weatherSources"') !== -1, 'over the Setup tab');
   assert.match(tabButton(page, 'setup'), /class="tab on"/);
   assert.equal(await page.saved(), null, 'nothing was saved');
-});
-
-test('page: the dialog\'s fix on another tab scrolls the tab bar until that tab shows', () => {
-  const page = bootGeneratedPage({ provider: 'openweathermap', owmApiKey: '' }, 'basalt', { dialog: true });
-  stubTabBarGeometry(page);
-  page.tabs.scrollLeft = 0;
-  page.clickTab('weather');
-  assert.equal(page.tabs.scrollLeft, 0, 'a tab already in view leaves the bar where it is');
-  page.clickTab('graphs');
-  assert.equal(page.tabs.scrollLeft, 590 - (360 - 18), 'the tap on Graphs scrolled it into view');
-  page.tapSave();
-  tapInModal(page, '[data-confirm]', 'data-confirm', 'action');
-  assert.match(tabButton(page, 'setup'), /class="tab on"/, 'the fix opened on Setup');
-  assert.equal(page.tabs.scrollLeft, 660 - (360 - 18), 'and the bar scrolled on until Setup shows (confirmChoice\'s reveal)');
 });
 
 test('page: "Save anyway" saves as Save does; the close button saves nothing', async () => {
@@ -470,36 +438,6 @@ test('page: the dialog hands focus back to Save when it closes unsaved, and nowh
   tapInModal(page, '[data-confirm]', 'data-confirm', 'save');
   assert.equal(save.focuses, 3, '"Save anyway" hands focus to nothing: the page is leaving');
   assert.equal((await page.saved()).provider, 'yandex');
-});
-
-test('page: a palette left open in the tab body closes under the Save dialog and stays closed', () => {
-  const page = bootGeneratedPage({ provider: 'openweathermap', owmApiKey: '' }, 'basalt', { dialog: true });
-  page.clickTab('watchface');
-  page.openAllMore();   // the Time card's colour sits under More options
-  const sw = { getAttribute: (n) => (n === 'data-color' ? 'colorTime' : null),
-    closest: (sel) => (sel === '[data-color]' ? sw : null) };
-  page.scroll.dispatch('click', { target: sw });
-  assert.ok(page.scroll.innerHTML.indexOf('class="palette"') !== -1, 'the palette is open');
-  page.tapSave();
-  assert.equal(page.modal.open, true, 'the dialog opened');
-  assert.equal(page.scroll.innerHTML.indexOf('class="palette"'), -1, 'the palette closed under it');
-  tapInModal(page, '[data-select-close]');
-  assert.equal(page.scroll.innerHTML.indexOf('class="palette"'), -1, 'and does not come back');
-});
-
-test('page: the dialog\'s fix on the tab already showing leaves the tab bar; a tap on that tab brings it in', () => {
-  const page = bootGeneratedPage({ provider: 'openweathermap', owmApiKey: '' }, 'basalt', { dialog: true });
-  stubTabBarGeometry(page);   // Setup rests at 600-660 in a 360 px bar with 18 px padding
-  page.tabs.scrollLeft = 0;
-  page.clickTab('setup');
-  page.tabs.scrollLeft = 632;   // the bar swiped sideways: Setup is cut off at the left edge
-  page.tapSave();
-  tapInModal(page, '[data-confirm]', 'data-confirm', 'action');
-  assert.ok(page.modal.innerHTML.indexOf('data-k="owmApiKey"') !== -1, 'the key sheet opened over Setup');
-  assert.equal(page.tabs.scrollLeft, 632, 'no tab switched, so the bar stays where it was');
-  tapInModal(page, '[data-select-close]');
-  page.clickTab('setup');
-  assert.equal(page.tabs.scrollLeft, 600 - 18, 'a tap on the half-hidden Setup brings it fully in');
 });
 
 test('page: a key the last update was refused with — the summary, the dot and the "rejected" dialog', async () => {

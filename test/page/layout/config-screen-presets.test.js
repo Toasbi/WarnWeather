@@ -206,7 +206,7 @@ test('a delete and an insert: each screen is called by its new place', () => {
 
 const CAL = { none: '', compact: '2', full: '3', dense: P.DENSE };
 
-// The templates a screen's forecast graph can draw, in the roll's order (the Graphs tab's New
+// The templates a screen's forecast graph can draw, in the roll's order (Watchface › Graphs' New
 // graph sheet's: the owner's, 2026-11-09, more of them, to show what the graph can draw;
 // 2026-11-10, from the common ways to show the weather, and better too many than too few).
 // Days, the days graph's (ADR 0014), only where the watch draws one: emery.
@@ -336,7 +336,7 @@ test('the kinds: Blank, then a group for each graph; each watch the ones it can 
   // A card picks its forecast graph next where it has one and brings none of its own.
   assert.deepEqual(P.KINDS.filter((k) => P.rolls(k)).map((k) => k.id), ['forecast', 'radarfc', 'radarUnder', 'radarfcBar',
     'healthfc', 'healthUnder']);
-  // The templates a forecast graph can draw: the Graphs tab's, in its order, where the watch has
+  // The templates a forecast graph can draw: Watchface › Graphs', in its order, where the watch has
   // graph styles (wizard-forecast.js LOOKS, their one definition).
   assert.deepEqual(P.templates(EMERY).map((look) => look.id), TEMPLATE_IDS);
   assert.deepEqual(TEMPLATE_IDS, WF.LOOKS.map((look) => look.id));
@@ -1064,7 +1064,7 @@ test('a forecast screen on a Pebble Time 2 draws the template picked at the leng
   assert.deepEqual([c.graph.k, c.span, c.why], [T1, '48', ''], 'the first template graph, after the six, on its own length');
   assert.equal(SP.addChosen(S, EMERY, 'forecast', CAL.full, 'clean', '24'), 1);
   assert.equal(GS.count(S), 1, 'not one of your graphs (the owner\'s, 2026-11-10)');
-  assert.deepEqual(GSP.existing(S), [0], 'nor on the Graphs tab');
+  assert.deepEqual(GSP.existing(S), [0], 'nor in Watchface › Graphs');
   assert.equal(GS.lookOf(S, T1), 'clean', 'it names its template');
   assert.equal(S.viewStyle1, 't1', 'the new screen draws it');
   assert.deepEqual(M.screensOf(S, EMERY)[1].map((x) => x.k), ['strip', 'cal', 'clock', 'fcbar', 'fc']);
@@ -1932,12 +1932,13 @@ test('a template screen in its editor: its graph by its template\'s name; its Ed
   assert.ok(body().indexOf('<span class="se-name">Outdoor</span>') !== -1, 'its graph by its template\'s name');
   assert.ok(body().indexOf(note) !== -1, 'what that means');
   assert.equal(SP.TEMPLATE_NOTE, 'Not one of your graphs until you edit its lines, rain bars, or colors.');
-  assert.match(body(), /<button type="button" class="thr-btn" data-se="editgraph" data-j="(\d+)" aria-haspopup="dialog" aria-label="Edit Outdoor">/,
+  assert.match(body(), /<button type="button" class="thr-btn" data-se="edit" data-j="(\d+)" aria-haspopup="dialog" aria-label="Edit Outdoor">/,
     'its Edit, as on any forecast graph');
   assert.match(body(), /data-se="switch" data-k="fc" data-g="0"/, 'Switch graph offers your graph, though you have one');
-  const j = Number(/data-se="editgraph" data-j="(\d+)"/.exec(body())[1]);
+  const editOf = (html) => Number(/data-se="edit" data-j="(\d+)" aria-haspopup="dialog" aria-label="Edit Outdoor"/.exec(html)[1]);
+  const j = editOf(body());
   // Its Edit: the screen's sheet, which sets the screen's display and leaves the template a template.
-  page.tapEditor({ se: 'editgraph', j: j });
+  page.tapEditor({ se: 'edit', j: j });
   assert.ok(page.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '">Forecast graph</span>') !== -1, 'its sheet');
   assert.ok(page.modal.innerHTML.indexOf('Change the graph’s lines, rain bars, and colors. This makes it one of your graphs.') !== -1,
     'Edit graph says what it does to a template');
@@ -1966,9 +1967,9 @@ test('a template screen in its editor: its graph by its template\'s name; its Ed
   full.tapEditor({ se: 'pick', id: 'forecast', cal: '' });
   full.tapEditor({ se: 'agraph', v: 'outdoor' });
   full.tapEditor({ se: 'addnow' });
-  const fj = Number(/data-se="editgraph" data-j="(\d+)"/.exec(full.editor().querySelector('[data-se-body]').innerHTML)[1]);
-  full.tapEditor({ se: 'editgraph', j: fj });
-  assert.ok(full.modal.innerHTML.indexOf('You have 6 graphs already. Delete one on the Graphs tab to edit this one.') !== -1);
+  const fj = editOf(full.editor().querySelector('[data-se-body]').innerHTML);
+  full.tapEditor({ se: 'edit', j: fj });
+  assert.ok(full.modal.innerHTML.indexOf('You have 6 graphs already. To edit this one, delete one in Watchface › Graphs.') !== -1);
   full.tapAction('screenGraphEditGraph', undefined, 'modal');
   assert.ok(full.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '"') !== -1, 'no graph\'s dialog: the sheet stays');
   assert.equal(GS.count(full.S), GS.MAX_STYLES);
@@ -2109,7 +2110,7 @@ test('a screen\'s name stored before (viewName0 to viewName2) is read by nothing
   page.tapAction('deleteScreen', 2);
   assert.ok(page.scroll.innerHTML.indexOf('Flick 2 deleted.') !== -1);
   assert.equal(page.scroll.innerHTML.indexOf('Stale'), -1);
-  // The Graphs tab names the screens a graph shows on by their places.
+  // Watchface › Graphs names the screens a graph shows on by their places.
   const S = withScreens(EMERY, [M.screensOf(fresh(EMERY), EMERY)[0]], { viewName0: 'Stale 0' });
   assert.match(GSP.listRows(S, EMERY).rows[0].where, / · Default$/);
 });

@@ -11,6 +11,7 @@ const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalo
 const { sectionOf } = require('../../../src/pkjs/config-ui/lib/section-links.js');
 const { computeEnv } = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { placeOf } = require('../../helpers/schema-places.js');
 const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
 
 const BASALT = { platform: 'basalt', plugins: true };
@@ -87,8 +88,8 @@ test('Show me lands where its tip shows: the card it names shows, on its tab and
     presets: 'watchface › presets',
     dailySummary: 'watchface › screens',
     countdowns: 'alerts › countdowns',
-    skySlots: 'watch › yourBars',
-    pluginValueSlots: 'watch › yourBars',
+    skySlots: 'watchface › yourBars',
+    pluginValueSlots: 'watchface › yourBars',
     blackTheme: 'setup › advanced'
   });
 });
@@ -230,7 +231,7 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   assert.deepEqual(open('batteryIconText'), { sheet: 'bar-top' }, 'the same dialog');
   assert.deepEqual(open('blackTheme'), { section: 'advanced' }, 'the Setup tab\'s Advanced card');
   assert.deepEqual(open('weatherFrom'), { sheet: 'weatherSources' }, 'the Weather dialog');
-  assert.deepEqual(open('pluginValueSlots'), { section: 'yourBars' }, 'the Status bars tab\'s card: any bar');
+  assert.deepEqual(open('pluginValueSlots'), { section: 'yourBars' }, 'Your status bars: any bar');
   assert.deepEqual(open('skySlots'), { section: 'yourBars' }, 'the same card');
   assert.deepEqual(open('pollenAndModels'), { sheet: 'weatherSources' }, 'the Weather dialog');
   assert.deepEqual(open('countdowns'), { section: 'countdowns' }, 'the Alerts tab\'s Countdowns card');
@@ -406,7 +407,7 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   // alone.
   assert.equal(tip.html.toLowerCase().indexOf(label('highLow').toLowerCase()), -1, tip.html);
   // The Sun dialog's Shows row names dawn and dusk, which a Sunrise/sunset slot's Edit opens.
-  const [showsRow] = nodes((node) => node.messageKey === catalog.sunShowsKey('@'), schema.tabs.find((t) => t.id === 'watch'));
+  const [showsRow] = nodes((node) => node.messageKey === catalog.sunShowsKey('@'), placeOf(schema, 'watchface:bars'));
   const twilight = showsRow.options.find((option) => option[1] === 'twilight')[0];
   assert.ok(tip.html.indexOf('For ' + twilight.toLowerCase() + ', set a slot to ' + label('sun') + ' and tap Edit,')
     !== -1, tip.html);
@@ -423,9 +424,9 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   // the Edit button. Many slots have one, but not every slot: not the tip's own Moon phase and
   // Sunrise/sunset, and with the app slots in the lists, fewer than half do. So the step says many
   // slots, never a slot's, or most.
-  const watchTab = schema.tabs.find((t) => t.id === 'watch');
-  const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', watchTab);
-  const [inView] = nodes((node) => node.messageKey === 'humiditySlotIcon', watchTab);
+  const bars = placeOf(schema, 'watchface:bars');
+  const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', bars);
+  const [inView] = nodes((node) => node.messageKey === 'humiditySlotIcon', bars);
   assert.deepEqual([icon.label, icon.more, inView.label, inView.more], ['Icon', true, 'Icon', undefined]);
   assert.ok(tip.html.indexOf(' and tap Edit, and to pick the ' + icon.label.toLowerCase()
     + ' of many slots, tap Edit too.') !== -1, tip.html);

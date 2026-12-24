@@ -145,10 +145,9 @@ test('what a preset holds on a watch is worked out once a schema and an env, the
 });
 
 test('a setting on a pane a watch doesn\'t have is in no preset there: the pane\'s gate is its row\'s too', () => {
-  const graphs = { id: 'graphs', panes: [{ id: 'radar', label: 'Rain radar', showWhen: { env: 'radar' } }],
+  const mini = { tabs: [{ id: 'watchface', panes: [{ id: 'radar', label: 'Rain radar', showWhen: { env: 'radar' } }],
     sections: [{ id: 'radarLook', pane: 'radar', items: [{ messageKey: 'radarOnly', type: 'toggle' }] },
-      { id: 'lines', items: [{ messageKey: 'everyGraph', type: 'toggle' }] }] };
-  const mini = { tabs: [graphs] };
+      { id: 'lines', items: [{ messageKey: 'everyGraph', type: 'toggle' }] }] }] };
   assert.deepEqual(look.lookKeys(mini, BASALT), ['radarOnly', 'everyGraph']);
   assert.deepEqual(look.lookKeys(mini, APLITE), ['everyGraph'], 'aplite has no Rain radar pane');
 });
@@ -336,7 +335,7 @@ test('Import and Apply refuse what a row\'s control doesn\'t take: a text too lo
   assert.equal(plan.next.theme, 'light');
   // No range is the look any more (the heart-rate scale and the goals are the user's own): a page of
   // one row like the heart-rate scale, which runs from 30 to 220 BPM with its ends at least 50 apart.
-  const ranged = { tabs: [{ id: 'graphs', sections: [{ items: [
+  const ranged = { tabs: [{ id: 'watchface', sections: [{ items: [
     Object.assign({}, itemOf('hrScale'), { messageKey: 'scale' })] }] }] };
   const scale = (v) => presets.toText({ name: 'Scale', watch: 'emery', values: { scale: v } });
   assert.deepEqual(look.fromText(ranged, scale('60-200'), EMERY).preset.values, { scale: '60-200' });

@@ -479,6 +479,7 @@ test('the page: Revert before the phone answers takes the word back, and the ans
   async () => {
     const { p, icon, list } = page([ITEM, NOTE]);
     const sent = lineOf(p);
+    p.clickTab('watchface:style');
     p.clickToggle('themeAuto');
     icon.onclick();
     tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
@@ -590,9 +591,9 @@ test('the page: the warning at the top of the dialog its fix opens, gone once fi
 
 test('the page: the tab holding what to fix keeps its dot, OK\'d or not, until it is fixed', () => {
   const { p, icon, list } = page([ITEM], { provider: 'dwd' });
-  const status = () => /<button class="tab[^"]*" data-tab="watch"[^>]*>[\s\S]*?<\/button>/.exec(p.tabs.innerHTML)[0];
+  const status = () => /<button class="tab[^"]*" data-tab="watchface"[^>]*>[\s\S]*?<\/button>/.exec(p.tabs.innerHTML)[0];
   assert.ok(status().indexOf('tab-dot') !== -1, 'the slot\'s tab');
-  assert.ok(status().indexOf('aria-label="Status bars (1 warning)"') !== -1, status());
+  assert.ok(status().indexOf('aria-label="Watchface (1 warning)"') !== -1, status());
   assert.equal((p.tabs.innerHTML.match(/tab-dot/g) || []).length, 1, 'that tab only');
   icon.onclick();
   tap(list(), { 'data-warn-ack': ITEM.id, 'data-warn-do': 's' });
@@ -609,9 +610,9 @@ test('the page: an app slot\'s warning opens the slot\'s own dialog, its card at
   const stock = { provider: 'dwd', statusTopMid: 'stock', [keys.text]: built.text,
     [keys.values]: pluginSlots.formatValues(built.values) };
   const sheet = catalog.editSheet('stock', 'statusTopMid');
-  const dot = (p) => /<button class="tab[^"]*" data-tab="watch"[^>]*>/.exec(p.tabs.innerHTML)[0];
+  const dot = (p) => /<button class="tab[^"]*" data-tab="watchface"[^>]*>/.exec(p.tabs.innerHTML)[0];
   const { p, icon, list } = page([ITEM], stock);
-  assert.ok(dot(p).indexOf('aria-label="Status bars (1 warning)"') !== -1, dot(p));
+  assert.ok(dot(p).indexOf('aria-label="Watchface (1 warning)"') !== -1, dot(p));
   icon.onclick();
   tap(list(), { 'data-warn-sheet': sheet });
   assert.ok(p.modal.innerHTML.indexOf('id="esheet-ttl-' + sheet + '"') !== -1, 'the Stock slot\'s dialog');
@@ -620,7 +621,7 @@ test('the page: an app slot\'s warning opens the slot\'s own dialog, its card at
     + 'on your watch until you select another stock.</div></div>') !== -1, 'its card at the top');
   const gone = page([Object.assign({}, ITEM, { id: 'pluginGone:statusTopMid:0', kind: 'pluginGone' })], stock,
     { userData: { plugins: [] } });
-  assert.ok(dot(gone.p).indexOf('aria-label="Status bars (1 warning)"') !== -1, 'Stocks gone: the dot too');
+  assert.ok(dot(gone.p).indexOf('aria-label="Watchface (1 warning)"') !== -1, 'Stocks gone: the dot too');
   gone.icon.onclick();
   assert.equal(gone.list().children[0].innerHTML.indexOf('data-warn-sheet'), -1,
     'no fix: installing Stocks again is done in the Pebble app');
@@ -634,7 +635,7 @@ test('the page: a slot whose Calendar is refused names the Calendar, its dot on 
   const refused = { id: 'pluginRefused:statusTopMid:0', kind: 'pluginRefused', since: at(8, 10), slot: 'statusTopMid',
     value: 0 };
   const { p, icon, list } = page([refused], event);
-  assert.ok(/<button class="tab[^"]*" data-tab="watch"[^>]*aria-label="Status bars \(1 warning\)"/.test(p.tabs.innerHTML),
+  assert.ok(/<button class="tab[^"]*" data-tab="watchface"[^>]*aria-label="Watchface \(1 warning\)"/.test(p.tabs.innerHTML),
     'the slot\'s tab');
   icon.onclick();
   inOrder(list().children[0].innerHTML, ['WarnWeather can’t read Calendar',
@@ -649,17 +650,17 @@ test('the page: the Calendar countdown\'s warning that names a slot offers no Do
     state: 'denied', slots: ['statusTopMid'] };
   const { p, icon, list } = page([cal], cfg, { platform: 'emery', harness: { env: { plugins: true } },
     userData: { plugins: [], countdownWaits: { calendar: 'denied' } } });
-  const dot = () => /<button class="tab[^"]*" data-tab="watch"[^>]*>/.exec(p.tabs.innerHTML)[0];
+  const dot = () => /<button class="tab[^"]*" data-tab="watchface"[^>]*>/.exec(p.tabs.innerHTML)[0];
   icon.onclick();
   inOrder(list().children[0].innerHTML, ['Calendar isn’t allowed',
     'so it doesn’t show, and the Watch bar’s middle slot shows <b>--</b>. You said no before.']);
   assert.equal(list().children[0].innerHTML.indexOf('data-warn-do="h"'), -1, 'no Don\'t show again');
   p.S[countdownSettings.LIST_KEY] = '';
-  p.clickTab('watch');
+  p.clickTab('watchface:bars');
   inOrder(list().children[0].innerHTML, ['WarnWeather can’t read Calendar',
     'The Watch bar’s middle slot shows <b>--</b>. To allow it, tap <span class="warn-shield"']);
   assert.equal(list().children[0].innerHTML.indexOf('data-warn-do="h"'), -1, 'still none');
-  assert.ok(dot().indexOf('aria-label="Status bars (1 warning)"') !== -1, 'the dot on the slot\'s tab');
+  assert.ok(dot().indexOf('aria-label="Watchface (1 warning)"') !== -1, 'the dot on the slot\'s tab');
 });
 
 test('the page: Back closes the list, as its × does', async () => {

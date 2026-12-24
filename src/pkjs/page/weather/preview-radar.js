@@ -162,7 +162,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     }
 
     // The preview's vertical budget, in its 200-wide viewBox units. It sits pinned above the
-    // Rain radar pane, so it stays short (owner, 2026-10-04): the time axis at AXIS_Y, a
+    // Rain radar dialog, so it stays short (owner, 2026-10-04): the time axis at AXIS_Y, a
     // PLOT_H plot, one legend row — NO_SKY_H in all — plus the rain alert band on top.
     var AXIS_Y = 12, PLOT_H = 45, NO_SKY_H = AXIS_Y + 7 + PLOT_H + 17, ALERT_BAND_H = 14;
 
@@ -262,7 +262,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var unit = step / WATCH_PITCH, topY = AXIS_Y;
         var skyBand = sky ? (2 * SKY_H + 2) * unit : 0;
         // The plot keeps its height with the sky rows on: they and their legend row grow
-        // the frame instead (owner, 2026-10-04: a short pinned preview leaves the pane room).
+        // the frame instead (owner, 2026-10-04: a short pinned preview leaves the settings room).
         var PT = topY + 7 + skyBand, PB = PT + PLOT_H, plotH = PLOT_H;
         var frameH = sky ? Math.ceil(NO_SKY_H + skyBand + 10) : NO_SKY_H;
         var e = rect(0, 0, 200, frameH, ink.bg);
@@ -393,9 +393,22 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         return svgFrame(band + '<g transform="translate(0,' + bandH + ')">' + e + '</g>', frameH + bandH);
     }
 
-    PConf.blocks.register('radarPreview', radarPreview);
+    /**
+     * The rain radar's graph as a screen that has it shows it, also while none does: pinned over its
+     * dialog (block 'radarGraph') and in its row of Your graphs (graph-styles-page.js).
+     * @param {Object} state Live settings. @param {Object} env Platform env.
+     * @param {Object} [userData] Page userData. @param {{bare: boolean}} [opts] radarPreview's.
+     * @returns {string} SVG markup.
+     */
+    function radarGraph(state, env, userData, opts) {
+        return radarPreview(Object.assign({}, state, { radarMode: 'graph' }), env, userData, opts);
+    }
 
-    var api = { radarPreview: radarPreview, legend: radarLegend, boltGlyph: boltGlyph, skyLevel: skyLevel };
+    PConf.blocks.register('radarPreview', radarPreview);
+    PConf.blocks.register('radarGraph', radarGraph);
+
+    var api = { radarPreview: radarPreview, radarGraph: radarGraph, legend: radarLegend, boltGlyph: boltGlyph,
+        skyLevel: skyLevel };
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
     }

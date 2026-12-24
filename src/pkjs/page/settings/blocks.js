@@ -7,7 +7,7 @@
 // this file requires the four registering ones, so requiring blocks.js registers
 // every block and not just its own (the webview concatenates every file instead —
 // see scripts/build-config-page.js APP_FILES). It requires the schema's when resolvers
-// (when-resolvers.js) and the Forecast tab's line resolvers (forecast-hints.js: the
+// (when-resolvers.js) and the forecast graph's line resolvers (forecast-hints.js: the
 // metric and style pickers' options and every forecast line row's hint) the same way,
 // and, at its end, the Alerts tab's resolvers (alerts-page.js), which read this file's
 // PConf.thresholdLevels.
@@ -631,7 +631,7 @@ if (typeof require !== 'undefined') {
     });
 
     // Row badge for a `sheet` row whose sheet holds ONE rgb control — schema.js'
-    // Theme & night card, whose "Dim backlight color" row opens the dim-backlight
+    // Night card, whose "Dim backlight color" row opens the dim-backlight
     // sliders. It reports a `chip`, not `dots`: the engine prints that as the full
     // swatch-and-hex readout the sheet itself shows above the sliders (html.js
     // swatchReadout, one builder for both), so the row names the colour it is set to
@@ -1197,7 +1197,7 @@ if (typeof require !== 'undefined') {
     // alert's Alerts-tab row draws too.
     PConf.thresholdLevels = {rangeOf: rangeOf, levelDots: levelDots};
 
-    // ---- The Graphs tab's line rows and dialogs ----
+    // ---- The forecast graph's line rows and dialogs ----
 
     // The graph metrics (forecast-metrics.js, their one table, which loads ahead of this file)
     // and the line styles in picker order, as the line pickers offer them (forecast-hints.js,
