@@ -418,8 +418,8 @@ function buildGustUrl(lat, lon, gustPeak, hours) {
     return OPEN_METEO_BASE
         + '?latitude=' + lat
         + '&longitude=' + lon
-        // The current dew point and wind join apparent_temperature as the Units
-        // tab's Steadman "now" inputs (the hourly dew point is already here for
+        // The current dew point and wind join apparent_temperature as the
+        // Steadman formula's "now" inputs (the hourly dew point is already here for
         // the dew slot); km/h and °F per the units below.
         + '&hourly=windgusts_10m,apparent_temperature,dew_point_2m,wind_direction_10m'
         + '&current=apparent_temperature,dew_point_2m,wind_speed_10m'
@@ -450,7 +450,7 @@ function auxDays(dayPeak, hours) {
 // hourly-window owns the timestamp-indexed remap (air-quality.js shares it —
 // its mapAqi used to be a byte-identical copy of this function).
 var alignHourly = hourlyWindow.alignHourly;
-// The Units tab's feels-like formula resolvers (provider value vs Steadman).
+// The feels-like formula's resolvers (provider value vs Steadman).
 var feelsLike = require('../../domain/feels-like.js');
 
 /**

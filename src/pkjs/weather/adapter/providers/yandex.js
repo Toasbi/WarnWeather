@@ -192,8 +192,8 @@ function mapResponse(json, nowEpoch, want) {
         rainTrend.push(typeof hr.prec === 'number' ? hr.prec : 0);
         // Server-side °F like temperature; a missing hour falls back to the
         // mapped temp so the series stays numeric. No humidityTrend on purpose
-        // (the GraphQL note in buildQuery), so the Units tab's Steadman
-        // feels-like option cannot apply here: adoptMapped ships this value
+        // (the GraphQL note in buildQuery), so the Steadman
+        // feels-like formula cannot apply here: adoptMapped ships this value
         // under either formula.
         feelsTrend.push(typeof hr.feelsLike === 'number' ? hr.feelsLike : tempTrend[i]);
         conditionTrend.push(condition.fromYandex(hr.condition));

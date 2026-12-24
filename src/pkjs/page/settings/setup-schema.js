@@ -1,13 +1,13 @@
 // src/pkjs/page/settings/setup-schema.js — ES5, PKJS-parsed. What is set once, but for the data
-// sources (page/weather/data-sources-schema.js): the location, the units, this page, its help and
-// credits, and the advanced settings.
+// sources (page/weather/data-sources-schema.js): the location, the units, this settings page, help,
+// privacy and credits, and the advanced settings.
 var BMC_BADGE = require('./bmc-badge.js');
-var PRIVACY_TEXT = 'While Share anonymous telemetry is on, WarnWeather sends: whether each '
-    + 'weather update worked and how long it took, the weather provider, a rough country, the app and watch '
-    + 'versions, which settings are used, and how many of each kind of warning the settings page shows. It never '
-    + 'sends your location, the places you type, your API keys, '
-    + 'or any health data: steps, sleep, and heart rate stay on the watch. Your account and watch are stored only '
-    + 'as one-way hashes.';
+// What the usage data holds; the README's Privacy section says the same.
+var USAGE_DATA_TEXT = 'Whether each weather update worked and how long it took, the weather provider, a rough '
+    + 'country, the app and watch versions, which settings are used, and how many of each kind of warning the '
+    + 'settings page shows. Your account and watch are stored only as one-way hashes.<br>'
+    + 'Never your location, the places you type, your API keys, or any health data: steps, sleep, and heart rate '
+    + 'stay on the watch.';
 var CC_BY = '<a target=\'_blank\' href=\'https://creativecommons.org/licenses/by/4.0/\'>CC BY 4.0</a>';
 var DATA_SOURCES_TEXT = 'Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdienst (via Bright Sky), OpenWeather, Tomorrow.io, '
     + 'Weather Underground, Yandex Weather.<br>'
@@ -25,35 +25,58 @@ var DATA_SOURCES_TEXT = 'Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdi
 var ICONS_TEXT = 'Many icons are adapted from Tabler Icons &copy; Paweł Kuna (MIT License) and Lucide &copy; '
     + 'Lucide Icons and Contributors (ISC License).';
 
+/**
+ * A row that leads to another site: the whole line is the link, so it is as easy to tap as the
+ * page's own rows.
+ * @param {string} label What the user gets there.
+ * @param {string} href The address.
+ * @param {string} site The site, as words or a picture (HTML), at the row's end.
+ * @returns {Object} Schema item (staticText).
+ */
+function siteRow(label, href, site) {
+    return {
+        type: 'staticText',
+        text: '<a href="' + href + '" style="display:flex;justify-content:space-between;align-items:center;'
+            + 'min-height:24px;text-decoration:none;">'
+            + '<span style="margin-right:18px;font-size:14.5px;font-weight:600;color:var(--lbl);">' + label + '</span>'
+            + site + '</a>'
+    };
+}
+
 var LOCATION = {
     id: 'location',
     title: 'Location',
     items: [{
-        type: 'segmented', messageKey: 'locationMode', label: 'Location', defaultValue: 'gps', hintByValue: {
-            gps: 'Finds your location automatically with the phone\'s GPS.', manual: 'Enter a city or address below.'
-        }, options: [['GPS', 'gps'], ['Manual', 'manual']]
+        type: 'segmented',
+        messageKey: 'locationMode',
+        label: 'Source',
+        defaultValue: 'gps',
+        options: [['GPS', 'gps'], ['Manual', 'manual']],
+        hintByValue: {gps: 'Your phone finds where you are.', manual: 'The weather is always for the place you enter.'}
     }, {
         type: 'text',
         messageKey: 'location',
-        label: 'Manual location',
+        label: 'City or address',
         defaultValue: '',
-        attributes: {placeholder: 'e.g. Manhattan'},
-        hint: 'Example: "Manhattan" or "123 Oak St Plainsville KY". Search by <a target=\'_blank\' href=\'https://locationiq.com\'>LocationIQ.com</a>.',
+        hint: 'For example, Manhattan or 123 Oak St, Plainsville, KY. Search by <a target=\'_blank\' href=\'https://locationiq.com\'>LocationIQ.com</a>.',
         showWhen: {key: 'locationMode', eq: 'manual'}
     }, {
+        // The options start at the update interval: a position is never looked up more often than
+        // the weather (onbuild.js raises a shorter one).
         type: 'select',
         messageKey: 'gpsCacheMin',
-        label: 'GPS cache',
+        label: 'GPS interval',
         defaultValue: '30',
         optionsFrom: {interval: 'fetchIntervalMin', ladder: [30, 60, 120, 360, 720, 1440]},
         showWhen: {key: 'locationMode', eq: 'gps'},
-        hint: 'Sets how long a GPS position is reused before the phone gets a new one. Longer saves battery; shorter keeps your location up to date when you move. The shortest option matches your update interval.'
+        hint: 'How often your phone looks for a new position. Longer intervals save its battery.'
     }]
 };
 
 var UNITS = {
     id: 'units',
-    title: 'Units', items: [{
+    title: 'Units',
+    items: [{
         type: 'segmented',
         messageKey: 'temperatureUnits',
         label: 'Temperature',
@@ -64,64 +87,52 @@ var UNITS = {
         messageKey: 'windUnits',
         label: 'Wind speed',
         defaultValue: 'kph',
-        options: [['kph', 'kph'], ['mph', 'mph'], ['Knots', 'knots']],
-        hint: 'The wind and gust slots in the status bars use this unit.'
+        options: [['kph', 'kph'], ['mph', 'mph'], ['Knots', 'knots']]
     }, {
         type: 'segmented',
         messageKey: 'distanceUnits',
         label: 'Distance',
         defaultValue: 'metric',
         options: [['Kilometers', 'metric'], ['Miles', 'imperial']],
-        hint: 'The "Walked distance" slot in the status bars uses this unit.'
-    }, {
-        type: 'segmented',
-        messageKey: 'aqiScale',
-        label: 'Air quality scale',
-        defaultValue: 'european',
-        options: [['European', 'european'], ['US', 'us']],
-        showWhen: {key: 'aqiSource', eq: 'openmeteo'},
-        hint: 'Sets which air quality index the Open-Meteo source reports. WAQI always uses the US EPA scale.'
-    }, {
-        // Phone-side only (feels-like.js resolvers; fetch-cycle.js hands it to
-        // the provider per fetch) and in renderSignature, so a flip refetches.
-        type: 'segmented',
-        messageKey: 'feelsFormula',
-        label: 'Feels-like formula',
-        defaultValue: 'provider',
-        options: [['Provider', 'provider'], ['Steadman', 'steadman']],
-        hintByValue: {
-            provider: 'Uses the feels-like value your weather service reports. For some services it '
-                + 'equals the air temperature in mild weather. Services without one use Steadman.',
-            steadman: 'Calculates feels-like from air temperature, humidity, and wind, the same '
-                + 'way on every provider, so it differs from the temperature all year round.'
-        }
+        hint: 'For the Walked distance slot.'
     }]
 };
 
-var ABOUT = {
-    id: 'about',
-    title: 'Misc',
+/** How this settings page looks and behaves. Page-only: the watch-side JS reads none of these. */
+var SETTINGS_PAGE = {
+    id: 'settingsPage',
+    title: 'Settings page',
     items: [{
-        // Page-only, like onboardingDone below: it picks the tab the
-        // settings page opens on and never goes near the watch.
+        type: 'select',
+        messageKey: 'configTheme',
+        label: 'Theme',
+        defaultValue: 'auto',
+        options: [['Auto', 'auto'], ['Light', 'light'], ['Dark', 'dark'], ['Black', 'black']],
+        hint: 'Auto matches the Pebble app\'s light or dark theme. For its Black theme, select Black.'
+    }, {
+        // The tab the page opens on (schema.js, the Weather tab's openWhen).
         type: 'toggle',
         messageKey: 'startOnWeatherTab',
         label: 'Start on the Weather tab',
-        defaultValue: false,
-        hint: 'Open this settings page on the Weather tab instead of Watchface.'
+        defaultValue: false
     }, {
-        // Page-only too (the schema's infoIconsKey): how this page shows its
-        // explanations. Never read by the watch-side JS.
+        // The schema's infoIconsKey: how the page shows its explanations.
         type: 'toggle',
         messageKey: 'hideInfoText',
         label: 'Hide info text',
         defaultValue: false,
-        hint: 'Show a ? beside each setting instead of its explanation. Tap the ? to read it.'
-    }, {
+        hint: 'Shows a ? beside each setting instead. To read its explanation, tap the ?.'
+    }]
+};
+
+var HELP = {
+    id: 'help',
+    title: 'Help & support',
+    items: [{
         type: 'button',
         label: 'Run setup again',
         action: 'startWizard',
-        hint: 'Re-open the first-run setup wizard.'
+        hint: 'Takes you through your country and layout again, step by step.'
     }, {
         // Config-UI-only flag: set true when onboarding is finished/skipped so the
         // wizard never auto-opens again. Rides the saved-settings blob (localStorage);
@@ -129,32 +140,31 @@ var ABOUT = {
         type: 'hidden',
         messageKey: 'onboardingDone',
         defaultValue: false
-    }, {
-        type: 'staticText',
-        text: '<div style="display:flex;justify-content:space-between;align-items:center;gap:18px;">' + '<span style="font-size:14.5px;font-weight:600;color:var(--lbl);">Help</span>' + '<a href="https://github.com/Toasbi/WarnWeather/issues">GitHub</a></div>'
-    }, {
-        type: 'staticText',
-        text: '<div style="display:flex;justify-content:space-between;align-items:center;gap:18px;">' + '<span style="font-size:14.5px;font-weight:600;color:var(--lbl);">Support me <3</span>' + '<a href="https://buymeacoffee.com/toaster2"><img alt="Buy me a coffee" style="height:40px;width:auto;display:block;" src="' + BMC_BADGE + '"></a></div>'
-    }]
+    }, siteRow('Get help or report a problem', 'https://github.com/Toasbi/WarnWeather/issues',
+        '<span style="text-decoration:underline;">GitHub</span>'),
+    siteRow('Support me', 'https://buymeacoffee.com/toaster2',
+        '<img alt="Buy me a coffee" style="height:40px;width:auto;display:block;" src="' + BMC_BADGE + '">')]
 };
 
 var PRIVACY = {
-    // What the app sends and whose data it shows: the telemetry switch and its summary, every data
-    // source with the credit and licence its terms ask for (CC BY 4.0: Open-Meteo, MET
+    // What the app sends and whose data it shows: the usage data's switch and what it holds, every
+    // data source with the credit and licence its terms ask for (CC BY 4.0: Open-Meteo, MET
     // Norway, Copernicus; OpenWeather: a visible credit; Esri: "Powered by Esri"), and the
     // icon libraries. The store listing points here instead of listing them.
     id: 'privacy',
-    title: 'Privacy & data sources', collapsible: true, items: [{
+    title: 'Privacy & credits',
+    collapsible: true,
+    items: [{
         type: 'toggle',
         messageKey: 'telemetryEnabled',
-        label: 'Share anonymous telemetry',
+        label: 'Share anonymous usage data',
         defaultValue: true,
-        hint: 'Sends anonymous data about weather updates and how the watchface is used, to improve reliability.'
+        hint: 'Helps to find failing weather updates and shows which settings are used.'
     }, {
-        // Read-only rows, a label over grey text, as the switch above reads.
+        // Read-only rows, a label over grey text, as the switch above them reads.
         type: 'readout',
-        label: 'Privacy',
-        hint: PRIVACY_TEXT
+        label: 'What is sent',
+        hint: USAGE_DATA_TEXT
     }, {
         type: 'readout',
         label: 'Data sources',
@@ -168,38 +178,36 @@ var PRIVACY = {
 
 var ADVANCED = {
     id: 'advanced',
-    title: 'Advanced', collapsible: true, items: [{
-        type: 'select',
-        messageKey: 'configTheme',
-        label: 'Settings Theme',
-        defaultValue: 'auto',
-        options: [['Auto', 'auto'], ['Light', 'light'], ['Dark', 'dark'], ['Black', 'black']],
-        hint: 'Auto follows the Pebble app\'s light or dark theme. Black matches its Black theme and has to be chosen here. The watchface is not affected.'
-    }, {
+    title: 'Advanced',
+    collapsible: true,
+    items: [{
         type: 'toggle',
         messageKey: 'fetch',
-        label: 'Force weather fetch',
+        label: 'Update weather on save',
         defaultValue: false,
-        hint: 'Re-fetch the weather the moment you save.',
+        hint: 'Gets the weather once, as soon as you save.',
         block: 'lastFetch'
     }, {
         type: 'toggle',
         messageKey: 'devStatsEnabled',
-        label: 'Enable connection stats',
+        label: 'Connection stats',
         defaultValue: false,
-        hint: 'Records connection events sent to the watch, on this phone only. Events older than 7 days are deleted.'
+        hint: 'Records what your phone sends to the watch. The records stay on your phone for 7 days.'
     }, {
         type: 'toggle',
         messageKey: 'reset',
         label: 'Reset watchface',
         defaultValue: false,
-        hint: 'When you save, this erases all settings and cached data and re-runs first-time setup. It keeps your API keys and saved presets. This can\'t be undone.'
+        hint: 'When you save, all settings go back to their defaults and setup starts again. Your API keys and saved presets stay. You can\'t undo this.'
     }]
 };
 
 var CONNECTION_STATS = {
     id: 'connectionStats',
-    title: 'Connection stats', collapsible: true, block: 'devStats', items: [{
+    title: 'Connection stats',
+    collapsible: true,
+    block: 'devStats',
+    items: [{
         type: 'toggle',
         messageKey: 'devStatsClear',
         label: 'Clear connection stats',
@@ -211,7 +219,8 @@ var CONNECTION_STATS = {
 module.exports = {
     LOCATION: LOCATION,
     UNITS: UNITS,
-    ABOUT: ABOUT,
+    SETTINGS_PAGE: SETTINGS_PAGE,
+    HELP: HELP,
     PRIVACY: PRIVACY,
     ADVANCED: ADVANCED,
     CONNECTION_STATS: CONNECTION_STATS

@@ -999,7 +999,7 @@ keeps one per provider and kind. A fetch reuses it for the same request at a pla
 its kind serves it: a forecast or the other readings' fill as it was kept, for the rest of its
 refresh slot within the hour it was kept in; the UV fill for a few hours, re-anchored to the hour
 the new forecast starts at; the days fill for as long, with its own first hour.
-Force weather fetch drops them, and a fetch on its way then keeps nothing it asked for before.
+Update weather on save drops them, and a fetch on its way then keeps nothing it asked for before.
 _Avoid_: forecast cache (the Weather tab has a cache of its own), response cache.
 
 ## Radar

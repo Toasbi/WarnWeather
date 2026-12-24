@@ -497,7 +497,7 @@ test('a cached WU key is kept on a failure that is not a key refusal', () => {
   assert.equal(out.key, 'cachedkey');
 });
 
-// --- the Units tab's feels-like formula ----------------------------------------
+// --- the feels-like formula ---------------------------------------------------
 // v1 hourly rh (%) + wspd (mph) and the v3 observation's relativeHumidity + windSpeed
 // feed 'steadman'; an hour without rh keeps WU's own feels_like.
 const feelsLikeF = require('../../../../src/pkjs/weather/domain/feels-like.js').feelsLikeF;

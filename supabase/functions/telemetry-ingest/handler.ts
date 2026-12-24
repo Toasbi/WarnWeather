@@ -64,7 +64,7 @@ const settingsSchema = z
   .object({
     temperatureUnits: z.string().optional(),
     tempSlotDisplay: z.string().optional(),
-    // The Units tab's feels-like formula ('provider' | 'steadman'), lockstep with
+    // The feels-like formula ('provider' | 'steadman'), lockstep with
     // buildSettingsSnapshot in src/pkjs/telemetry/application/telemetry-settings.js. z.string() like windUnits
     // so an unexpected value never fails the whole payload.
     feelsFormula: z.string().optional(),

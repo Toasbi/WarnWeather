@@ -1,6 +1,6 @@
 // src/pkjs/page/settings/wizard/wizard.js — ES5, WebView. The first-run setup wizard: its steps, the picker they
 // share and the overlay they run in. It opens by itself until onboarding is done (shouldShow), and
-// again from Setup › Misc › Run setup again. Its parts live beside it: the styles (wizard-css.js),
+// again from Setup › Help & support › Run setup again. Its parts live beside it: the styles (wizard-css.js),
 // the Screens step's data (wizard-screens.js), the forecast step's looks and preview
 // (wizard-forecast.js), the finishing defaults (wizard-finish.js) and the Tomorrow.io card
 // (wizard-upsell.js). Driven in the tests through its real handlers on a fake DOM
@@ -1141,7 +1141,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return '<div class="wiz-badge">' + CSS.ICON_DONE + '</div>'
             + stepHead('done')
             + '<p class="wiz-lead">Save to send these settings to your watch. To run setup again later, go to '
-            + '<b>Setup&nbsp;›&nbsp;Misc&nbsp;›&nbsp;Run&nbsp;setup&nbsp;again</b>.</p>'
+            + 'Setup › Help &amp; support › Run setup again.</p>'
             + summaryHtml()
             + ((item && UPSELL.offered(run.ctx.S)) ? UPSELL.html(item, run.ctx.S) : '')
             + '<p class="wiz-fine">If you like WarnWeather, a ♥ on the Pebble appstore helps a lot. For questions or ideas, '

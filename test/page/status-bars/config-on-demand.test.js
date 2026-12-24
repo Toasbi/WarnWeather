@@ -207,7 +207,7 @@ test('each bar\'s dialog ends on one Alerts nav row: the icons on each side, a t
   assert.equal(top.indexOf('data-edit-sheet'), -1, 'no dialog of its own');
   assert.equal(top.indexOf('thr-btn'), -1, 'no Edit button');
   assert.equal(top.indexOf('data-hint-for'), -1, 'no key behind its summary');
-  // A nav row's summary is always in view, even with Setup › Misc › Hide info text on: no '?'.
+  // A nav row's summary is always in view, even with Setup's Hide info text on: no '?'.
   const q = watchTab({ hideInfoText: true });
   assert.ok(q.scroll.innerHTML.indexOf('class="info-q"') !== -1, 'premise: the \'?\' mode draws its buttons');
   assert.equal(barRow(q, 'Watch bar').indexOf('info-q'), -1, 'the Alerts row has no \'?\' in that mode');

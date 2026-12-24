@@ -247,7 +247,7 @@ test('resolver direction is above for every kind (the axis is retired)', () => {
   });
 });
 
-test('wind/gust/distance scales follow the Setup › Units pickers', () => {
+test('wind/gust/distance scales follow Setup\'s unit pickers', () => {
   const kph = B.thresholdRangeCfg({}, ENV, { keyStem: 'Wind' });
   assert.deepEqual([kph.max, kph.seedWarn, kph.seedDanger, kph.unit], [120, 40, 60, 'kph']);
   const mph = B.thresholdRangeCfg({ windUnits: 'mph' }, ENV, { keyStem: 'Wind' });
@@ -1851,7 +1851,8 @@ test('the Temp sheet leads with its Value selection, and Show unit closes it', (
   // One hint per SELECTED mode; the measured temperature (the default) needs none.
   assert.equal(disp.hint, undefined, 'no all-options hint');
   assert.equal(disp.hintByValue.actual, undefined, 'the default mode has no hint');
-  assert.equal(disp.hintByValue.feels, 'Shows the feels-like temperature, using the formula set under Setup › Units.');
+  assert.equal(disp.hintByValue.feels.replace(/<[^>]+>/g, ''),
+    'The feels-like temperature. Its formula is in Setup › Data sources › Weather.');
   // Both shows the pair on the default separator and names the rows that shape it.
   assert.equal(disp.hintByValue.both,
     'Shows the temperature and the feels-like temperature, like 12|10. Order and Separator set how the pair looks.');

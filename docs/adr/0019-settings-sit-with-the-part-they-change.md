@@ -28,6 +28,8 @@ stored value. Where ADR 0015 to 0018 name a tab, the Status bars and the Graphs 
 | Tabs within a page hold one topic's narrower parts, and fewer are better | NN/g, "Tabs, Used Right" |
 | Options for a screen belong on that screen, "where they're discoverable and convenient" | Apple HIG, Settings |
 | "Place frequent contextual preferences close to the feature it affects" | Android, Settings pattern |
+| "Place a dependent setting below the setting on which it depends" | Android, Settings pattern |
+| Titles are brief and meaningful, never vague ("General settings"); they don't start with a verb like set or enable, and don't repeat the section's title | Android Open Source Project, Settings guidelines |
 | A setting two places need gets one screen of its own, with an entry from each | Android Open Source Project, Settings guidelines |
 | Under a row that opens a screen, show its status, not an explanation | Android Open Source Project, Settings guidelines |
 | Hide options behind an Advanced fold only when there are at least 3 of them | Android Open Source Project, Settings guidelines |
@@ -56,6 +58,10 @@ stored value. Where ADR 0015 to 0018 name a tab, the Status bars and the Graphs 
   Alerts tab's first card, not in 12 dialogs. The note on an alert's default levels stands under
   its slider.
 - **A reset sits in its card's header and asks first**, naming what changes and what doesn't.
+- **Setup's cards** are Location, Data sources, Units, Settings page and Help & support, then Privacy
+  & credits and Advanced, folded. There is no Misc: how this page looks and behaves is a card of
+  its own. A setting that depends on another stands under it: the Air quality scale under its
+  source, the Feels-like formula in the Weather dialog.
 
 ## Considered options
 

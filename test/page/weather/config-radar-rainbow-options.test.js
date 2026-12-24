@@ -82,15 +82,15 @@ test('the sheet lists both Rainbow options, each with its own desc', () => {
   const rows = openPickerRows({ holidayCountry: 'DE' });
   assert.deepEqual(Object.keys(rows), ['off', 'dwd', 'metno', 'rainbow', 'rainbowkey', 'tomorrowio'],
     'Off first, then the sources');
-  assert.match(rows.rainbow, /ssel-opt-name">Rainbow \(limited\)<\/span><span class="ssel-opt-desc">Worldwide satellite \+ radar nowcast · no key, every 30 min</);
-  assert.match(rows.rainbowkey, /ssel-opt-name">Rainbow \(own key\)<\/span><span class="ssel-opt-desc">Worldwide satellite \+ radar nowcast · needs a free key</);
+  assert.match(rows.rainbow, /ssel-opt-name">Rainbow \(limited\)<\/span><span class="ssel-opt-desc">Worldwide, every 30 minutes · no key</);
+  assert.match(rows.rainbowkey, /ssel-opt-name">Rainbow \(own key\)<\/span><span class="ssel-opt-desc">Worldwide, at every update · needs a free key</);
 });
 
 test('recommended marker: a country\'s Rainbow pick is "Rainbow (limited)", the marker on its desc line', () => {
   const rows = openPickerRows({ holidayCountry: 'US' });
   assert.match(rows.rainbow, /<span class="ssel-opt-name">Rainbow \(limited\)<\/span>/, 'no "(Recommended)" after "(limited)"');
   assert.match(rows.rainbow,
-    /<span class="ssel-opt-desc"><b class="ssel-rec">Recommended<\/b> · Worldwide satellite \+ radar nowcast · no key, every 30 min<\/span>/);
+    /<span class="ssel-opt-desc"><b class="ssel-rec">Recommended<\/b> · Worldwide, every 30 minutes · no key<\/span>/);
   Object.keys(rows).filter((v) => v !== 'rainbow').forEach((v) => {
     assert.doesNotMatch(rows[v], /ssel-rec/, v + ' carries no marker');
   });

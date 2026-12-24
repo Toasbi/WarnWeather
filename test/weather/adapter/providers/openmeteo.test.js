@@ -650,7 +650,7 @@ test('adoptDewAndDirection adopts each series independently', () => {
   assert.deepEqual(p.windDirTrend, [], 'no bearing series -> no bearings');
 });
 
-// --- the Units tab's feels-like formula ----------------------------------------
+// --- the feels-like formula ---------------------------------------------------
 // Under 'steadman' the aux call's dew_point_2m (hourly, already fetched for the dew
 // slot, + current) and current wind_speed_10m feed the Steadman formula against the
 // main call's °F temps / km/h winds — dew point rather than RH because the two calls

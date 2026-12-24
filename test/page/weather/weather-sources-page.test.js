@@ -90,12 +90,12 @@ test('a precipitation amount picked to a provider without its key: the pick\'s r
     'Open-Meteo (ČHMÚ ALADIN) · precipitation amount from Tomorrow.io', 'named as every pick is');
   assert.equal(page.amountBarsTail(Object.assign({ barSource: 'rain' }, keyless), BASALT,
     { messageKey: 'barSource', link: '<L>' }),
-  'ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Pick a source for it in <L>.', 'the bars stay empty');
+  'ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Select a source for it in <L>.', 'the bars stay empty');
   const body = weatherDialog(keyless).modal.innerHTML;
   assert.ok(body.indexOf('<span class="ui-n">Precipitation amount</span><span class="ui-d">Tomorrow.io · no API key</span>')
     !== -1, 'its row says the key is missing');
   assert.equal(body.indexOf('None with'), -1, 'and is the amount\'s only row');
-  assert.equal(body.indexOf('Pick a source for it below.'), -1);
+  assert.equal(body.indexOf('Select a source for it below.'), -1);
 });
 
 const setupTab = schema.tabs.find((t) => t.id === 'setup');
@@ -160,7 +160,7 @@ test('a value\'s picker: where it comes from without a pick, then the others tha
   const wind = page.valueSources({ provider: 'dwd', tomorrowioApiKey: 'k' }, BASALT, { reading: 'wind' });
   assert.deepEqual(wind.find((o) => o[1] === 'tomorrowio'), ['Tomorrow.io', 'tomorrowio'], 'with its key stored');
   assert.deepEqual(wind.find((o) => o[1] === 'openweathermap'),
-    ['OpenWeatherMap', 'openweathermap', { desc: 'Pick it as Provider to add its key', disabled: true }]);
+    ['OpenWeatherMap', 'openweathermap', { desc: 'Select it as Provider to add its key', disabled: true }]);
   assert.equal(page.valueSources({ provider: 'dwd' }, BASALT, { reading: 'cloud' }).some((o) => o[1] === 'yandex'), false,
     'Yandex sends no cloud cover');
   const uv = page.valueSources({ provider: 'dwd' }, BASALT, { reading: 'uv' });
@@ -293,18 +293,15 @@ test('the Model row: Open-Meteo\'s only, the worldwide models, then the national
     assert.equal(/no precipitation amount/.test(o[2].desc), !openMeteoModels.bringsAmount(o[1]), o[1]);
   });
   assert.equal(model.hintByValue.chmi_aladin_seamless, 'Central Europe only; elsewhere the watch uses ECMWF IFS. '
-    + 'Its chance of precipitation comes from ECMWF and doesn\'t match its amounts, so it brings no precipitation '
-    + 'amount.');
+    + 'It brings no precipitation amount, because its chance of precipitation comes from ECMWF.');
   assert.equal(model.hintByValue.meteoswiss_icon_seamless, 'The Alps only; elsewhere the watch uses ECMWF IFS.');
-  assert.equal(model.hintByValue.ukmo_seamless, 'Beyond its area it blends into a wider model.');
-  assert.match(model.hintByValue.jma_seamless, /no chance of precipitation of its own, so the watch takes ECMWF's/);
-  assert.match(model.hintByValue.dwd_icon_seamless, /comes from a coarser model/);
+  assert.equal(model.hintByValue.ukmo_seamless, 'Outside its area, a wider model takes over.');
+  assert.match(model.hintByValue.jma_seamless, /its chance of precipitation comes from ECMWF\.$/);
+  assert.match(model.hintByValue.dwd_icon_seamless, /its chance of precipitation comes from a coarser model\.$/);
   openMeteoModels.MODELS.filter((m) => m.worldwide).forEach((m) => assert.equal(model.hintByValue[m.id], undefined, m.id));
   assert.deepEqual(model.hintTailFrom, { resolver: 'weatherAmountPickTail' });
   assert.equal(sourcesSchema.PROVIDER_WHY.openmeteo,
-    'Free, no API key. Uses ECMWF\'s global model, or the model you pick under Model.');
-  assert.deepEqual(sourcesSchema.PROVIDER_OPTIONS.find((o) => o[1] === 'openmeteo')[2],
-    { desc: 'ECMWF or a model you pick · no key' });
+    'Uses ECMWF\'s worldwide model, or the one you select under Model.', 'the Provider\'s hint points at the row');
 });
 
 test('the Model row in the dialog: under Open-Meteo, asking for a source of an amount its model goes without', () => {
@@ -312,12 +309,12 @@ test('the Model row in the dialog: under Open-Meteo, asking for a source of an a
   assert.equal(open({}).indexOf('data-select="openMeteoModel"'), -1, 'DWD: no Model');
   const body = open(ALADIN);
   assert.ok(body.indexOf('data-select="openMeteoModel"') !== -1);
-  assert.ok(body.indexOf('so it brings no precipitation amount. Pick a source for it below.') !== -1, 'the hint asks');
+  assert.ok(body.indexOf('comes from ECMWF. Select a source for it below.') !== -1, 'the hint asks');
   assert.ok(body.indexOf('data-select="openMeteoModel"') < body.indexOf('weather calls a day'), 'then the calls line');
-  assert.equal(open(Object.assign({ weatherSourceRainAmount: 'dwd' }, ALADIN)).indexOf('Pick a source for it below.'), -1,
+  assert.equal(open(Object.assign({ weatherSourceRainAmount: 'dwd' }, ALADIN)).indexOf('Select a source for it below.'), -1,
     'not once one is picked');
-  assert.equal(open({ provider: 'openmeteo' }).indexOf('Pick a source for it below.'), -1, 'ECMWF IFS brings its own');
-  assert.equal(page.amountPickTail(ALADIN), 'Pick a source for it below.');
+  assert.equal(open({ provider: 'openmeteo' }).indexOf('Select a source for it below.'), -1, 'ECMWF IFS brings its own');
+  assert.equal(page.amountPickTail(ALADIN), 'Select a source for it below.');
   assert.equal(page.amountPickTail({ provider: 'openmeteo', openMeteoModel: 'ukmo_seamless' }), '');
 });
 
@@ -376,9 +373,9 @@ test('the list: a value the Provider sends none of names Open-Meteo, and has no 
 
 test('the list: the amount a weather model goes without, in the accent, until a source is picked for it', () => {
   const body = weatherDialog(ALADIN).modal.innerHTML;
-  assert.ok(body.indexOf(ui.listRow({ name: 'Precipitation amount', line: 'None with ČHMÚ ALADIN · pick a source',
+  assert.ok(body.indexOf(ui.listRow({ name: 'Precipitation amount', line: 'None with ČHMÚ ALADIN · select a source',
     at: { 'data-select': 'weatherSourceRainAmount', 'aria-haspopup': 'listbox' }, accent: true })) !== -1);
-  assert.ok(body.indexOf('<span class="ui-d txt-acc">None with ČHMÚ ALADIN · pick a source</span>') !== -1);
+  assert.ok(body.indexOf('<span class="ui-d txt-acc">None with ČHMÚ ALADIN · select a source</span>') !== -1);
   assert.ok(body.indexOf(useAnother('14 from Open-Meteo')) !== -1);
   const picked = weatherDialog(Object.assign({ weatherSourceRainAmount: 'dwd' }, ALADIN)).modal.innerHTML;
   assert.ok(picked.indexOf(ui.listRow({ name: 'Precipitation amount', line: 'DWD',
@@ -397,9 +394,9 @@ test('the list: a row for each value from another provider, which opens its pick
   'the kit\'s list row, its × naming where the value goes back to');
   assert.ok(body.indexOf('<span class="ui-n">Wind speed</span><span class="ui-d">Tomorrow.io · no API key</span>') !== -1,
     'a pick without its key says so: the phone asks DWD then');
-  assert.ok(body.indexOf('Feels-like') < body.indexOf('Wind speed'), 'in the pickers\' order');
+  assert.ok(body.indexOf('ui-n">Feels-like<') < body.indexOf('ui-n">Wind speed<'), 'in the pickers\' order');
   const list = body.indexOf('<div class="ui-list"><div role="list" aria-label="Other sources">');
-  assert.ok(list !== -1 && list < body.indexOf('Feels-like'), 'the rows in a list of their own');
+  assert.ok(list !== -1 && list < body.indexOf('ui-n">Feels-like<'), 'the rows in a list of their own');
   assert.ok(body.indexOf('</div></div>' + useAnother('13 from DWD') + '</div>') > body.indexOf('Wind speed'),
     'Use another source after it: the other 13 come from DWD');
 });
@@ -543,7 +540,7 @@ test('the ×: focus goes to the × now in its place, else the one before it, els
 test('the Bars row says the bars stay empty while the weather model goes without a precipitation amount', () => {
   const tail = (S) => page.amountBarsTail(S, BASALT, { messageKey: 'barSource', link: '<L>' });
   assert.equal(tail(Object.assign({ barSource: 'rain' }, ALADIN)),
-    'ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Pick a source for it in <L>.');
+    'ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Select a source for it in <L>.');
   assert.equal(tail(Object.assign({ barSource: 'off' }, ALADIN)), '', 'no bars asked for');
   assert.equal(tail(Object.assign({ barSource: 'rain', weatherSourceRainAmount: 'dwd' }, ALADIN)), '', 'DWD\'s amount');
   assert.equal(tail({ barSource: 'rain', provider: 'openmeteo' }), '', 'ECMWF IFS brings its own');
@@ -554,7 +551,7 @@ test('the Bars row says the bars stay empty while the weather model goes without
     + '</button>');
   const p = bootGeneratedPage(Object.assign({ barSource: 'rain' }, NONE, ALADIN), 'basalt');
   p.openTabSheet('watchface:graphs', 'graph');
-  assert.ok(p.modal.innerHTML.indexOf('ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Pick a source '
+  assert.ok(p.modal.innerHTML.indexOf('ČHMÚ ALADIN brings no precipitation amount, so there are no bars. Select a source '
     + 'for it in <button type="button" class="txt-link" data-goto-section="dataSources">Setup › '
     + 'Data sources</button>.') !== -1,
   'in the graph\'s dialog, after the row\'s own hint');

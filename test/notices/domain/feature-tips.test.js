@@ -90,7 +90,7 @@ test('Show me lands where its tip shows: the card it names shows, on its tab and
     countdowns: 'alerts › countdowns',
     skySlots: 'watchface › yourBars',
     pluginValueSlots: 'watchface › yourBars',
-    blackTheme: 'setup › advanced'
+    blackTheme: 'setup › settingsPage'
   });
 });
 
@@ -229,7 +229,7 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   assert.ok(forPage.find((tip) => tip.id === 'batteryDays').html.indexOf('<a href=\'' + batteryDays.MUNINN_URL
     + '\'>Muninn app</a>') !== -1);
   assert.deepEqual(open('batteryIconText'), { sheet: 'bar-top' }, 'the same dialog');
-  assert.deepEqual(open('blackTheme'), { section: 'advanced' }, 'the Setup tab\'s Advanced card');
+  assert.deepEqual(open('blackTheme'), { section: 'settingsPage' }, 'the Setup tab\'s Settings page card');
   assert.deepEqual(open('weatherFrom'), { sheet: 'weatherSources' }, 'the Weather dialog');
   assert.deepEqual(open('pluginValueSlots'), { section: 'yourBars' }, 'Your status bars: any bar');
   assert.deepEqual(open('skySlots'), { section: 'yourBars' }, 'the same card');

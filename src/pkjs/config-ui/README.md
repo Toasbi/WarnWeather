@@ -543,7 +543,7 @@ one tap away. All of this state is UI-only (per page open, never saved).
 A value row's hint (`hint`, `hintByValue`, `hintFrom`), a card's `intro` and a dialog's `intro`
 are the page's info text. By default all of it shows in place. The schema's top-level
 `infoIconsKey` names a page-only toggle (WarnWeather: `hideInfoText`, *Hide info text* in
-Setup › Misc). While that toggle is on, each piece renders only while its info is open: the
+Setup › Settings page). While that toggle is on, each piece renders only while its info is open: the
 label carries a small '?' button (`.info-q`, `data-info="<id>"`, `aria-expanded`), and a tap
 shows the hint in its place or hides it again. A row with no label, a `readout`, a nav row
 and a row with `hintShown: true` keep theirs in view. A titled card's `intro` (a section's or a

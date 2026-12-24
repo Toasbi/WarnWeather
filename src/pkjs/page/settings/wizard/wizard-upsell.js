@@ -19,10 +19,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     // Both copies of the key's row (the weather provider's Tomorrow.io sheet and the radar-only one)
     // are labelled "API key" under a sheet titled "Tomorrow.io"; here no title sits above it, so the
-    // row names the provider itself. The sheets show the call budget under the key, the card
-    // doesn't, so its hint stops short of pointing there.
+    // row names the provider itself.
     var FIELD_LABEL = 'Tomorrow.io API key';
-    var BUDGET_POINTER = ' See the call budget below.';
 
     /**
      * Whether a key is there: anything but blanks.
@@ -63,8 +61,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      */
     function html(item, S) {
         var key = S.tomorrowioApiKey || '';
-        var hint = String(item.hint || '').replace(BUDGET_POINTER, '');
-        var field = PConf.engine.renderRow(Object.assign({}, item, { label: FIELD_LABEL, hint: hint }), { value: key });
+        var field = PConf.engine.renderRow(Object.assign({}, item, { label: FIELD_LABEL }), { value: key });
         var open = hasKey(key);
         return '<div class="wiz-tio">'
             + '<div class="wiz-tio-hd"><span>Tomorrow.io forecast</span><span class="wiz-tag">Optional</span></div>'

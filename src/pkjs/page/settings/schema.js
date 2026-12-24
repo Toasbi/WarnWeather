@@ -37,14 +37,14 @@ function inPane(pane, sections) {
 module.exports = {
     appName: 'WarnWeather',
     themeKey: 'configTheme',
-    // The Misc card's "Hide info text" (page-only): the engine draws the hints and intros
-    // in view while it is off, and behind '?' buttons once it is on.
+    // Setup's "Hide info text" (page-only): the engine draws the hints and intros in view while it
+    // is off, and behind '?' buttons once it is on.
     infoIconsKey: 'hideInfoText',
     versionLabel: versionLabel + ' <a href="https://github.com/Toasbi/WarnWeather">GitHub source</a>',
     tabs: [{
         // The Weather tab is content, not configuration (weather-tab-schema.js). FIRST in the bar,
         // but not what the page opens on: that stays Watchface unless the user asks for this tab in
-        // Setup › Misc.
+        // Setup › Settings page.
         id: 'weather', label: 'Weather', icon: 'tab-weather', openWhen: {key: 'startOnWeatherTab', eq: true},
         sections: weatherTab.SECTIONS
     }, {
@@ -108,11 +108,12 @@ module.exports = {
         id: 'alerts', label: 'Alerts', icon: 'tab-alerts', showWhen: gates.ON_DEMAND_WHEN,
         sections: alerts.cardSections().concat(alerts.sheetSections())
     }, {
-        // Setup — what is set once: location, the data sources, units, and the Misc and
-        // Advanced items.
+        // Setup — what is set once: where the data comes from and in which units, how this page
+        // behaves, and the help. What few people need is folded, at the end.
         id: 'setup', label: 'Setup', icon: 'tab-setup', sections: [setup.LOCATION].concat(dataSources.SECTIONS, [
             setup.UNITS,
-            setup.ABOUT,
+            setup.SETTINGS_PAGE,
+            setup.HELP,
             setup.PRIVACY,
             setup.ADVANCED,
             setup.CONNECTION_STATS

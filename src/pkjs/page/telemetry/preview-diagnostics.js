@@ -190,7 +190,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var shouldShowLastAttempt;
         var attemptText;
 
-        html += '<b>Last fetch:</b> ';
+        html += '<b>Last update:</b> ';
         if (lastFetchSuccess !== null) {
             date = new Date(lastFetchSuccess.time);
             lastFetchSuccessTime = date.getTime();

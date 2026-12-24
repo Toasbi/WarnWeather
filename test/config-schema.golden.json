@@ -4762,7 +4762,7 @@
                 "messageKey": "tempSlotDisplay",
                 "label": "Value selection",
                 "hintByValue": {
-                  "feels": "Shows the feels-like temperature, using the formula set under Setup › Units.",
+                  "feels": "The feels-like temperature. Its formula is in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button> › Weather.",
                   "both": "Shows the temperature and the feels-like temperature, like 12|10. Order and Separator set how the pair looks."
                 },
                 "defaultValue": "actual",
@@ -19432,12 +19432,8 @@
               {
                 "type": "segmented",
                 "messageKey": "locationMode",
-                "label": "Location",
+                "label": "Source",
                 "defaultValue": "gps",
-                "hintByValue": {
-                  "gps": "Finds your location automatically with the phone's GPS.",
-                  "manual": "Enter a city or address below."
-                },
                 "options": [
                   [
                     "GPS",
@@ -19447,17 +19443,18 @@
                     "Manual",
                     "manual"
                   ]
-                ]
+                ],
+                "hintByValue": {
+                  "gps": "Your phone finds where you are.",
+                  "manual": "The weather is always for the place you enter."
+                }
               },
               {
                 "type": "text",
                 "messageKey": "location",
-                "label": "Manual location",
+                "label": "City or address",
                 "defaultValue": "",
-                "attributes": {
-                  "placeholder": "e.g. Manhattan"
-                },
-                "hint": "Example: \"Manhattan\" or \"123 Oak St Plainsville KY\". Search by <a target='_blank' href='https://locationiq.com'>LocationIQ.com</a>.",
+                "hint": "For example, Manhattan or 123 Oak St, Plainsville, KY. Search by <a target='_blank' href='https://locationiq.com'>LocationIQ.com</a>.",
                 "showWhen": {
                   "key": "locationMode",
                   "eq": "manual"
@@ -19466,7 +19463,7 @@
               {
                 "type": "select",
                 "messageKey": "gpsCacheMin",
-                "label": "GPS cache",
+                "label": "GPS interval",
                 "defaultValue": "30",
                 "optionsFrom": {
                   "interval": "fetchIntervalMin",
@@ -19483,7 +19480,7 @@
                   "key": "locationMode",
                   "eq": "gps"
                 },
-                "hint": "Sets how long a GPS position is reused before the phone gets a new one. Longer saves battery; shorter keeps your location up to date when you move. The shortest option matches your update interval."
+                "hint": "How often your phone looks for a new position. Longer intervals save its battery."
               }
             ]
           },
@@ -19517,11 +19514,11 @@
                 "onChange": "radarSourcePicked",
                 "recommendFrom": "recommendedRadarProvider",
                 "hintByValue": {
-                  "dwd": "Precise weather radar that shows rain at your exact spot and nearby (about 2 km). Germany only.",
-                  "metno": "Precise weather radar that shows rain at your exact spot. Nordics only.",
-                  "rainbow": "Refreshes at most every 30 minutes. Powered by <a target='_blank' href='https://rainbow.ai'>Rainbow.ai</a>.",
-                  "rainbowkey": "A worldwide nowcast from satellite and radar data. It uses your own Rainbow key, so it refreshes at every update. A key is free: Rainbow's free plan covers 10,000 calls a month. Powered by <a target='_blank' href='https://rainbow.ai'>Rainbow.ai</a>.",
-                  "tomorrowio": "A precise rain nowcast from machine-learning models, worldwide. It uses your tomorrow.io API key and counts against that key's call budget. Powered by <a target='_blank' href='https://www.tomorrow.io'>Tomorrow.io</a>."
+                  "dwd": "Weather radar for Germany. It shows rain at your spot and within about 2 km.",
+                  "metno": "Weather radar for the Nordics. It shows rain at your spot.",
+                  "rainbow": "Worldwide, from satellite and radar data. It updates at most every 30 minutes. Powered by <a target='_blank' href='https://rainbow.ai'>Rainbow.ai</a>.",
+                  "rainbowkey": "Worldwide, from satellite and radar data. With a key of your own, it updates as often as the weather. Powered by <a target='_blank' href='https://rainbow.ai'>Rainbow.ai</a>.",
+                  "tomorrowio": "A rain forecast for any place. Its calls count toward your Tomorrow.io key's limit. Powered by <a target='_blank' href='https://www.tomorrow.io'>Tomorrow.io</a>."
                 },
                 "attentionFrom": {
                   "resolver": "radarKeyAttention"
@@ -19538,35 +19535,35 @@
                     "DWD",
                     "dwd",
                     {
-                      "desc": "Best radar in Germany · exact spot + nearby"
+                      "desc": "Best in Germany · no key"
                     }
                   ],
                   [
                     "Met.no",
                     "metno",
                     {
-                      "desc": "Best radar in the Nordics · exact spot"
+                      "desc": "Best in the Nordics · no key"
                     }
                   ],
                   [
                     "Rainbow (limited)",
                     "rainbow",
                     {
-                      "desc": "Worldwide satellite + radar nowcast · no key, every 30 min"
+                      "desc": "Worldwide, every 30 minutes · no key"
                     }
                   ],
                   [
                     "Rainbow (own key)",
                     "rainbowkey",
                     {
-                      "desc": "Worldwide satellite + radar nowcast · needs a free key"
+                      "desc": "Worldwide, at every update · needs a free key"
                     }
                   ],
                   [
                     "Tomorrow.io",
                     "tomorrowio",
                     {
-                      "desc": "Precise ML rain nowcast, worldwide · uses your key"
+                      "desc": "Worldwide, at every update · needs a free key"
                     }
                   ]
                 ],
@@ -19636,9 +19633,9 @@
                 "label": "Air quality",
                 "defaultValue": "waqi",
                 "hintByValue": {
-                  "auto": "Uses WAQI, or Open-Meteo when no WAQI station is nearby. Data from the World Air Quality Index Project and the environmental agencies of its stations. Data from Open-Meteo.com and the Copernicus Atmosphere Monitoring Service.",
-                  "waqi": "WAQI (aqicn.org) reads real monitoring stations, which is the most accurate. Rural areas and areas with few stations may have no station nearby and show \"--\". Data from the World Air Quality Index Project and the environmental agencies of its stations.",
-                  "openmeteo": "Open-Meteo uses a global model, so it covers every location. Data from Open-Meteo.com and the Copernicus Atmosphere Monitoring Service."
+                  "auto": "WAQI, or Open-Meteo where no station is nearby. Data from the World Air Quality Index Project and the environmental agencies of its stations. Data from Open-Meteo.com and the Copernicus Atmosphere Monitoring Service.",
+                  "waqi": "Measured at real stations, which is the most accurate. Shows \"--\" where no station is nearby. Data from the World Air Quality Index Project and the environmental agencies of its stations.",
+                  "openmeteo": "Calculated for every place in the world. Data from Open-Meteo.com and the Copernicus Atmosphere Monitoring Service."
                 },
                 "options": [
                   [
@@ -19656,11 +19653,32 @@
                 ]
               },
               {
+                "type": "segmented",
+                "messageKey": "aqiScale",
+                "label": "Air quality scale",
+                "defaultValue": "european",
+                "joinPrevious": "loose",
+                "options": [
+                  [
+                    "European",
+                    "european"
+                  ],
+                  [
+                    "US",
+                    "us"
+                  ]
+                ],
+                "showWhen": {
+                  "key": "aqiSource",
+                  "eq": "openmeteo"
+                }
+              },
+              {
                 "type": "select",
                 "messageKey": "fetchIntervalMin",
                 "label": "Update interval",
                 "defaultValue": "15",
-                "hint": "Each update sends only what changed, so short intervals like 5 min use little battery.",
+                "hint": "Short intervals use little battery, because the watch gets only what changed.",
                 "hintFrom": {
                   "resolver": "batterySaverPauseHint"
                 },
@@ -19691,13 +19709,13 @@
                 "onChange": "weatherProviderPicked",
                 "recommendFrom": "recommendedWeatherProvider",
                 "hintByValue": {
-                  "dwd": "Germany's national weather service, with the most accurate forecasts in Germany and decent ones across Central Europe (ICON model). No API key needed.",
-                  "metno": "The service behind yr.no. Best in the Nordics, with a 2.5 km model, and solid worldwide. No API key needed.",
-                  "openmeteo": "Free, no API key. Uses ECMWF's global model, or the model you pick under Model.",
-                  "openweathermap": "A popular general-purpose API with solid worldwide coverage. Needs a free API key on the One Call 3.0 plan.",
-                  "tomorrowio": "Minute-by-minute forecasts for your exact location, worldwide, from its own machine-learning models and satellites. Needs a free API key. Powered by <a target='_blank' href='https://www.tomorrow.io'>Tomorrow.io</a>.",
-                  "wunderground": "A crowd-sourced network of 250,000+ personal weather stations, with many readings close to you. Strongest in the US and Europe. No API key needed.",
-                  "yandex": "Best across Russia and the CIS, using the Meteum machine-learning forecast. Needs an API key."
+                  "dwd": "Germany's national weather service. Most accurate in Germany, and good across Central Europe.",
+                  "metno": "Norway's weather service, the one behind yr.no. Best in the Nordics, and solid worldwide.",
+                  "openmeteo": "Uses ECMWF's worldwide model, or the one you select under Model.",
+                  "openweathermap": "Solid worldwide. Needs a free API key with One Call API 3.0.",
+                  "tomorrowio": "Precise local forecasts, worldwide. Needs a free API key. Powered by <a target='_blank' href='https://www.tomorrow.io'>Tomorrow.io</a>.",
+                  "wunderground": "Uses personal weather stations, many of them close to you. Strongest in the US and Europe.",
+                  "yandex": "Best in Russia and the CIS. Needs an API key."
                 },
                 "options": [
                   [
@@ -19719,14 +19737,14 @@
                     "Open-Meteo",
                     "openmeteo",
                     {
-                      "desc": "ECMWF or a model you pick · no key"
+                      "desc": "Worldwide, with a choice of models · no key"
                     }
                   ],
                   [
                     "OpenWeatherMap",
                     "openweathermap",
                     {
-                      "desc": "Popular general-purpose API, worldwide · needs a free key"
+                      "desc": "Worldwide · needs a free key"
                     }
                   ],
                   [
@@ -19740,14 +19758,14 @@
                     "Weather Underground",
                     "wunderground",
                     {
-                      "desc": "Crowd-sourced network of 250,000+ local stations · no key"
+                      "desc": "250,000+ personal weather stations · no key"
                     }
                   ],
                   [
                     "Yandex Weather",
                     "yandex",
                     {
-                      "desc": "Best across Russia & CIS · needs a key"
+                      "desc": "Best in Russia and the CIS · needs a key"
                     }
                   ]
                 ]
@@ -19763,16 +19781,16 @@
                   "eq": "openmeteo"
                 },
                 "hintByValue": {
-                  "geosphere_seamless": "Beyond its area it blends into a wider model. Its chance of precipitation comes from ECMWF and doesn't match its amounts, so it brings no precipitation amount.",
-                  "cmc_gem_seamless": "Beyond its area it blends into a wider model. Its chance of precipitation comes from a coarser model and doesn't match its amounts, so it brings no precipitation amount.",
-                  "chmi_aladin_seamless": "Central Europe only; elsewhere the watch uses ECMWF IFS. Its chance of precipitation comes from ECMWF and doesn't match its amounts, so it brings no precipitation amount.",
-                  "dmi_seamless": "Beyond its area it blends into a wider model. Its chance of precipitation comes from ECMWF and doesn't match its amounts, so it brings no precipitation amount.",
-                  "meteofrance_seamless": "Beyond its area it blends into a wider model. It has no chance of precipitation of its own, so the watch takes ECMWF's. That doesn't match its amounts, so it brings no precipitation amount.",
-                  "dwd_icon_seamless": "Beyond its area it blends into a wider model. Its chance of precipitation comes from a coarser model and doesn't match its amounts, so it brings no precipitation amount.",
-                  "jma_seamless": "Beyond its area it blends into a wider model. It has no chance of precipitation of its own, so the watch takes ECMWF's. That doesn't match its amounts, so it brings no precipitation amount.",
-                  "knmi_seamless": "Beyond its area it blends into a wider model. Its chance of precipitation comes from ECMWF and doesn't match its amounts, so it brings no precipitation amount.",
+                  "geosphere_seamless": "Outside its area, a wider model takes over. It brings no precipitation amount, because its chance of precipitation comes from ECMWF.",
+                  "cmc_gem_seamless": "Outside its area, a wider model takes over. It brings no precipitation amount, because its chance of precipitation comes from a coarser model.",
+                  "chmi_aladin_seamless": "Central Europe only; elsewhere the watch uses ECMWF IFS. It brings no precipitation amount, because its chance of precipitation comes from ECMWF.",
+                  "dmi_seamless": "Outside its area, a wider model takes over. It brings no precipitation amount, because its chance of precipitation comes from ECMWF.",
+                  "meteofrance_seamless": "Outside its area, a wider model takes over. It brings no precipitation amount, because its chance of precipitation comes from ECMWF.",
+                  "dwd_icon_seamless": "Outside its area, a wider model takes over. It brings no precipitation amount, because its chance of precipitation comes from a coarser model.",
+                  "jma_seamless": "Outside its area, a wider model takes over. It brings no precipitation amount, because its chance of precipitation comes from ECMWF.",
+                  "knmi_seamless": "Outside its area, a wider model takes over. It brings no precipitation amount, because its chance of precipitation comes from ECMWF.",
                   "meteoswiss_icon_seamless": "The Alps only; elsewhere the watch uses ECMWF IFS.",
-                  "ukmo_seamless": "Beyond its area it blends into a wider model."
+                  "ukmo_seamless": "Outside its area, a wider model takes over."
                 },
                 "hintTailFrom": {
                   "resolver": "weatherAmountPickTail"
@@ -19820,6 +19838,26 @@
                   "args": {
                     "picker": "provider"
                   }
+                }
+              },
+              {
+                "type": "segmented",
+                "messageKey": "feelsFormula",
+                "label": "Feels-like formula",
+                "defaultValue": "provider",
+                "options": [
+                  [
+                    "Provider",
+                    "provider"
+                  ],
+                  [
+                    "Steadman",
+                    "steadman"
+                  ]
+                ],
+                "hintByValue": {
+                  "provider": "The value your provider sends. In mild weather, it can equal the temperature. Providers without one use Steadman.",
+                  "steadman": "Worked out from temperature, humidity, and wind in any weather."
                 }
               },
               {
@@ -20044,7 +20082,7 @@
                 "defaultValue": "",
                 "suffixAction": "testOwmKey",
                 "suffixLabel": "Test",
-                "hint": "<a href='https://openweathermap.org/'>Register an OpenWeatherMap account</a>, paste your API key here, and then tap Test. The key must be subscribed to <a href='https://openweathermap.org/api/one-call-3'>One Call API 3.0</a> (it has a free allowance), or weather updates fail with error 401.",
+                "hint": "<b>How to get a key:</b><br>1. <a href='https://openweathermap.org/'>Create an OpenWeatherMap account</a>.<br>2. Subscribe to <a href='https://openweathermap.org/api/one-call-3'>One Call API 3.0</a>. It has a free allowance, and without it, weather updates fail (error 401).<br>3. Copy your key, paste it here, and tap Test.",
                 "showWhen": {
                   "key": "provider",
                   "eq": "openweathermap"
@@ -20068,7 +20106,7 @@
                 "defaultValue": "",
                 "suffixAction": "testTomorrowioKey",
                 "suffixLabel": "Test",
-                "hint": "<a target='_blank' href='https://app.tomorrow.io/signup'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b><button type=\"button\" class=\"copybtn\" data-copy=\"https://app.tomorrow.io/development/keys\" title=\"Copy the API-keys page link\" aria-label=\"Copy the API-keys page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy your key, paste it here, and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io's mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser's desktop-site mode.</b>",
+                "hint": "<b>How to get a key:</b><br>1. <a target='_blank' href='https://app.tomorrow.io/signup'>Create a free Tomorrow.io account</a>. You don't need a credit card.<br>2. Open <b>app.tomorrow.io/development/keys</b><button type=\"button\" class=\"copybtn\" data-copy=\"https://app.tomorrow.io/development/keys\" title=\"Copy the address of the API keys page\" aria-label=\"Copy the address of the API keys page\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button> in your browser's desktop mode. The mobile site shows an error (404) there.<br>3. Copy your key, paste it here, and tap Test.",
                 "showWhen": {
                   "key": "provider",
                   "eq": "tomorrowio"
@@ -20077,11 +20115,11 @@
               {
                 "type": "toggle",
                 "messageKey": "tomorrowioFitBudget",
-                "label": "Fit update interval to rate limit",
+                "label": "Stay within the free plan",
                 "defaultValue": true,
                 "joinPrevious": "loose",
                 "blockBefore": "tomorrowioBudget",
-                "hint": "Offers only the update intervals that fit the free plan. Turn it off to pick any interval. Tomorrow.io then rejects the calls over the limit until it resets, and the watch keeps its last data.",
+                "hint": "Offers only the update intervals that fit it. Over the limit, Tomorrow.io rejects calls until it resets, and the watch keeps its last data.",
                 "showWhen": {
                   "key": "provider",
                   "eq": "tomorrowio"
@@ -20103,7 +20141,7 @@
                 "messageKey": "yandexApiKey",
                 "label": "API key",
                 "defaultValue": "",
-                "hint": "Register a Yandex Weather API key at <a href='https://yandex.com/dev/weather/'>yandex.com/dev/weather</a> and paste it here.",
+                "hint": "Get a key at <a href='https://yandex.com/dev/weather/'>yandex.com/dev/weather</a> and paste it here.",
                 "showWhen": {
                   "key": "provider",
                   "eq": "yandex"
@@ -20135,7 +20173,7 @@
                 "defaultValue": "",
                 "suffixAction": "testRainbowKey",
                 "suffixLabel": "Test",
-                "hint": "<b>How to get a key:</b><br>1. <a target='_blank' href='https://developer.rainbow.ai/signup/'>Sign up at developer.rainbow.ai</a>. The free plan covers 10,000 calls a month and needs no credit card.<br>2. Open your <a target='_blank' href='https://developer.rainbow.ai/profile'>profile page</a><button type=\"button\" class=\"copybtn\" data-copy=\"https://developer.rainbow.ai/profile\" title=\"Copy the profile page link\" aria-label=\"Copy the profile page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy the API key, and paste it here.<br>3. Tap Test.<br>Keep \"Fit update interval to rate limit\" on and the watch stays within the free 10,000 calls.",
+                "hint": "<b>How to get a key:</b><br>1. <a target='_blank' href='https://developer.rainbow.ai/signup/'>Create a free Rainbow account</a>. You don't need a credit card.<br>2. Open your <a target='_blank' href='https://developer.rainbow.ai/profile'>profile page</a><button type=\"button\" class=\"copybtn\" data-copy=\"https://developer.rainbow.ai/profile\" title=\"Copy the address of the profile page\" aria-label=\"Copy the address of the profile page\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>.<br>3. Copy your key, paste it here, and tap Test.",
                 "showWhen": {
                   "all": [
                     {
@@ -20152,11 +20190,11 @@
               {
                 "type": "toggle",
                 "messageKey": "rainbowFitBudget",
-                "label": "Fit update interval to rate limit",
+                "label": "Stay within the free plan",
                 "defaultValue": true,
                 "joinPrevious": "loose",
                 "blockBefore": "rainbowBudget",
-                "hint": "Offers only the update intervals that fit the free 10,000 calls a month. Turn it off to pick any interval. At the limit, Rainbow pauses your key, and the rain radar stops updating until your calls renew.",
+                "hint": "Offers only the update intervals that fit its 10,000 calls a month. Over the limit, the rain radar stops until your calls renew.",
                 "showWhen": {
                   "all": [
                     {
@@ -20200,7 +20238,7 @@
                 "defaultValue": "",
                 "suffixAction": "testTomorrowioKey",
                 "suffixLabel": "Test",
-                "hint": "<a target='_blank' href='https://app.tomorrow.io/signup'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b><button type=\"button\" class=\"copybtn\" data-copy=\"https://app.tomorrow.io/development/keys\" title=\"Copy the API-keys page link\" aria-label=\"Copy the API-keys page link\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button>, copy your key, paste it here, and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io's mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser's desktop-site mode.</b>",
+                "hint": "<b>How to get a key:</b><br>1. <a target='_blank' href='https://app.tomorrow.io/signup'>Create a free Tomorrow.io account</a>. You don't need a credit card.<br>2. Open <b>app.tomorrow.io/development/keys</b><button type=\"button\" class=\"copybtn\" data-copy=\"https://app.tomorrow.io/development/keys\" title=\"Copy the address of the API keys page\" aria-label=\"Copy the address of the API keys page\"><svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"9\" y=\"9\" width=\"11\" height=\"11\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/></svg></button> in your browser's desktop mode. The mobile site shows an error (404) there.<br>3. Copy your key, paste it here, and tap Test.",
                 "showWhen": {
                   "all": [
                     {
@@ -20221,11 +20259,11 @@
               {
                 "type": "toggle",
                 "messageKey": "tomorrowioFitBudget",
-                "label": "Fit update interval to rate limit",
+                "label": "Stay within the free plan",
                 "defaultValue": true,
                 "joinPrevious": "loose",
                 "blockBefore": "tomorrowioBudget",
-                "hint": "Offers only the update intervals that fit the free plan. Turn it off to pick any interval. Tomorrow.io then rejects the calls over the limit until it resets, and the watch keeps its last data.",
+                "hint": "Offers only the update intervals that fit it. Over the limit, Tomorrow.io rejects calls until it resets, and the watch keeps its last data.",
                 "showWhen": {
                   "all": [
                     {
@@ -20283,8 +20321,7 @@
                     "Knots",
                     "knots"
                   ]
-                ],
-                "hint": "The wind and gust slots in the status bars use this unit."
+                ]
               },
               {
                 "type": "segmented",
@@ -20301,128 +20338,18 @@
                     "imperial"
                   ]
                 ],
-                "hint": "The \"Walked distance\" slot in the status bars uses this unit."
-              },
-              {
-                "type": "segmented",
-                "messageKey": "aqiScale",
-                "label": "Air quality scale",
-                "defaultValue": "european",
-                "options": [
-                  [
-                    "European",
-                    "european"
-                  ],
-                  [
-                    "US",
-                    "us"
-                  ]
-                ],
-                "showWhen": {
-                  "key": "aqiSource",
-                  "eq": "openmeteo"
-                },
-                "hint": "Sets which air quality index the Open-Meteo source reports. WAQI always uses the US EPA scale."
-              },
-              {
-                "type": "segmented",
-                "messageKey": "feelsFormula",
-                "label": "Feels-like formula",
-                "defaultValue": "provider",
-                "options": [
-                  [
-                    "Provider",
-                    "provider"
-                  ],
-                  [
-                    "Steadman",
-                    "steadman"
-                  ]
-                ],
-                "hintByValue": {
-                  "provider": "Uses the feels-like value your weather service reports. For some services it equals the air temperature in mild weather. Services without one use Steadman.",
-                  "steadman": "Calculates feels-like from air temperature, humidity, and wind, the same way on every provider, so it differs from the temperature all year round."
-                }
+                "hint": "For the Walked distance slot."
               }
             ]
           },
           {
-            "id": "about",
-            "title": "Misc",
-            "items": [
-              {
-                "type": "toggle",
-                "messageKey": "startOnWeatherTab",
-                "label": "Start on the Weather tab",
-                "defaultValue": false,
-                "hint": "Open this settings page on the Weather tab instead of Watchface."
-              },
-              {
-                "type": "toggle",
-                "messageKey": "hideInfoText",
-                "label": "Hide info text",
-                "defaultValue": false,
-                "hint": "Show a ? beside each setting instead of its explanation. Tap the ? to read it."
-              },
-              {
-                "type": "button",
-                "label": "Run setup again",
-                "action": "startWizard",
-                "hint": "Re-open the first-run setup wizard."
-              },
-              {
-                "type": "hidden",
-                "messageKey": "onboardingDone",
-                "defaultValue": false
-              },
-              {
-                "type": "staticText",
-                "text": "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:18px;\"><span style=\"font-size:14.5px;font-weight:600;color:var(--lbl);\">Help</span><a href=\"https://github.com/Toasbi/WarnWeather/issues\">GitHub</a></div>"
-              },
-              {
-                "type": "staticText",
-                "text": "<div style=\"display:flex;justify-content:space-between;align-items:center;gap:18px;\"><span style=\"font-size:14.5px;font-weight:600;color:var(--lbl);\">Support me <3</span><a href=\"https://buymeacoffee.com/toaster2\"><img alt=\"Buy me a coffee\" style=\"height:40px;width:auto;display:block;\" src=\"data:image/png;base64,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\"></a></div>"
-              }
-            ]
-          },
-          {
-            "id": "privacy",
-            "title": "Privacy & data sources",
-            "collapsible": true,
-            "items": [
-              {
-                "type": "toggle",
-                "messageKey": "telemetryEnabled",
-                "label": "Share anonymous telemetry",
-                "defaultValue": true,
-                "hint": "Sends anonymous data about weather updates and how the watchface is used, to improve reliability."
-              },
-              {
-                "type": "readout",
-                "label": "Privacy",
-                "hint": "While Share anonymous telemetry is on, WarnWeather sends: whether each weather update worked and how long it took, the weather provider, a rough country, the app and watch versions, which settings are used, and how many of each kind of warning the settings page shows. It never sends your location, the places you type, your API keys, or any health data: steps, sleep, and heart rate stay on the watch. Your account and watch are stored only as one-way hashes."
-              },
-              {
-                "type": "readout",
-                "label": "Data sources",
-                "hint": "Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdienst (via Bright Sky), OpenWeather, Tomorrow.io, Weather Underground, Yandex Weather.<br>Rain radar: Deutscher Wetterdienst, MET Norway, Rainbow.ai, Tomorrow.io.<br>Air quality: Open-Meteo.com with Copernicus Atmosphere Monitoring Service data, and the World Air Quality Index Project with the environmental agencies of its stations.<br>Pollen: Deutscher Wetterdienst, and Open-Meteo.com with Copernicus Atmosphere Monitoring Service data.<br>Places: town names powered by Esri, place search by Open-Meteo.com (GeoNames) and LocationIQ.com.<br>Public holidays: Nager.Date.<br>Data from Open-Meteo.com, MET Norway, and the Copernicus Atmosphere Monitoring Service is licensed under <a target='_blank' href='https://creativecommons.org/licenses/by/4.0/'>CC BY 4.0</a>, GeoNames data too. Weather data &copy; OpenWeather."
-              },
-              {
-                "type": "readout",
-                "label": "Icons",
-                "hint": "Many icons are adapted from Tabler Icons &copy; Paweł Kuna (MIT License) and Lucide &copy; Lucide Icons and Contributors (ISC License)."
-              }
-            ]
-          },
-          {
-            "id": "advanced",
-            "title": "Advanced",
-            "collapsible": true,
+            "id": "settingsPage",
+            "title": "Settings page",
             "items": [
               {
                 "type": "select",
                 "messageKey": "configTheme",
-                "label": "Settings Theme",
+                "label": "Theme",
                 "defaultValue": "auto",
                 "options": [
                   [
@@ -20442,29 +20369,103 @@
                     "black"
                   ]
                 ],
-                "hint": "Auto follows the Pebble app's light or dark theme. Black matches its Black theme and has to be chosen here. The watchface is not affected."
+                "hint": "Auto matches the Pebble app's light or dark theme. For its Black theme, select Black."
               },
               {
                 "type": "toggle",
-                "messageKey": "fetch",
-                "label": "Force weather fetch",
+                "messageKey": "startOnWeatherTab",
+                "label": "Start on the Weather tab",
+                "defaultValue": false
+              },
+              {
+                "type": "toggle",
+                "messageKey": "hideInfoText",
+                "label": "Hide info text",
                 "defaultValue": false,
-                "hint": "Re-fetch the weather the moment you save.",
+                "hint": "Shows a ? beside each setting instead. To read its explanation, tap the ?."
+              }
+            ]
+          },
+          {
+            "id": "help",
+            "title": "Help & support",
+            "items": [
+              {
+                "type": "button",
+                "label": "Run setup again",
+                "action": "startWizard",
+                "hint": "Takes you through your country and layout again, step by step."
+              },
+              {
+                "type": "hidden",
+                "messageKey": "onboardingDone",
+                "defaultValue": false
+              },
+              {
+                "type": "staticText",
+                "text": "<a href=\"https://github.com/Toasbi/WarnWeather/issues\" style=\"display:flex;justify-content:space-between;align-items:center;min-height:24px;text-decoration:none;\"><span style=\"margin-right:18px;font-size:14.5px;font-weight:600;color:var(--lbl);\">Get help or report a problem</span><span style=\"text-decoration:underline;\">GitHub</span></a>"
+              },
+              {
+                "type": "staticText",
+                "text": "<a href=\"https://buymeacoffee.com/toaster2\" style=\"display:flex;justify-content:space-between;align-items:center;min-height:24px;text-decoration:none;\"><span style=\"margin-right:18px;font-size:14.5px;font-weight:600;color:var(--lbl);\">Support me</span><img alt=\"Buy me a coffee\" style=\"height:40px;width:auto;display:block;\" src=\"data:image/png;base64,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\"></a>"
+              }
+            ]
+          },
+          {
+            "id": "privacy",
+            "title": "Privacy & credits",
+            "collapsible": true,
+            "items": [
+              {
+                "type": "toggle",
+                "messageKey": "telemetryEnabled",
+                "label": "Share anonymous usage data",
+                "defaultValue": true,
+                "hint": "Helps to find failing weather updates and shows which settings are used."
+              },
+              {
+                "type": "readout",
+                "label": "What is sent",
+                "hint": "Whether each weather update worked and how long it took, the weather provider, a rough country, the app and watch versions, which settings are used, and how many of each kind of warning the settings page shows. Your account and watch are stored only as one-way hashes.<br>Never your location, the places you type, your API keys, or any health data: steps, sleep, and heart rate stay on the watch."
+              },
+              {
+                "type": "readout",
+                "label": "Data sources",
+                "hint": "Weather: Open-Meteo.com, MET Norway, Deutscher Wetterdienst (via Bright Sky), OpenWeather, Tomorrow.io, Weather Underground, Yandex Weather.<br>Rain radar: Deutscher Wetterdienst, MET Norway, Rainbow.ai, Tomorrow.io.<br>Air quality: Open-Meteo.com with Copernicus Atmosphere Monitoring Service data, and the World Air Quality Index Project with the environmental agencies of its stations.<br>Pollen: Deutscher Wetterdienst, and Open-Meteo.com with Copernicus Atmosphere Monitoring Service data.<br>Places: town names powered by Esri, place search by Open-Meteo.com (GeoNames) and LocationIQ.com.<br>Public holidays: Nager.Date.<br>Data from Open-Meteo.com, MET Norway, and the Copernicus Atmosphere Monitoring Service is licensed under <a target='_blank' href='https://creativecommons.org/licenses/by/4.0/'>CC BY 4.0</a>, GeoNames data too. Weather data &copy; OpenWeather."
+              },
+              {
+                "type": "readout",
+                "label": "Icons",
+                "hint": "Many icons are adapted from Tabler Icons &copy; Paweł Kuna (MIT License) and Lucide &copy; Lucide Icons and Contributors (ISC License)."
+              }
+            ]
+          },
+          {
+            "id": "advanced",
+            "title": "Advanced",
+            "collapsible": true,
+            "items": [
+              {
+                "type": "toggle",
+                "messageKey": "fetch",
+                "label": "Update weather on save",
+                "defaultValue": false,
+                "hint": "Gets the weather once, as soon as you save.",
                 "block": "lastFetch"
               },
               {
                 "type": "toggle",
                 "messageKey": "devStatsEnabled",
-                "label": "Enable connection stats",
+                "label": "Connection stats",
                 "defaultValue": false,
-                "hint": "Records connection events sent to the watch, on this phone only. Events older than 7 days are deleted."
+                "hint": "Records what your phone sends to the watch. The records stay on your phone for 7 days."
               },
               {
                 "type": "toggle",
                 "messageKey": "reset",
                 "label": "Reset watchface",
                 "defaultValue": false,
-                "hint": "When you save, this erases all settings and cached data and re-runs first-time setup. It keeps your API keys and saved presets. This can't be undone."
+                "hint": "When you save, all settings go back to their defaults and setup starts again. Your API keys and saved presets stay. You can't undo this."
               }
             ]
           },

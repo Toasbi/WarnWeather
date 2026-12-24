@@ -32,7 +32,7 @@ const NOT_REQUESTED = {
   'rainbow.ai': 'the Powered by Rainbow link',
   'www.tomorrow.io': 'the Powered by Tomorrow.io link',
   'locationiq.com': 'the Search by LocationIQ.com link in the Manual location hint',
-  'creativecommons.org': 'the CC BY 4.0 licence link in Setup › Privacy & data sources',
+  'creativecommons.org': 'the CC BY 4.0 licence link in Setup › Privacy & credits',
   'openweathermap.org': 'the OpenWeatherMap signup and plan links',
   'yandex.com': 'the Yandex Weather API key link',
   'apps.repebble.com': 'store listing links: the news panel, and Muninn\'s in the battery slot\'s hint',

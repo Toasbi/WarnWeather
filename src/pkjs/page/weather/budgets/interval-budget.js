@@ -20,7 +20,7 @@
     var tio = hasRequire ? require('./tomorrowio-budget.js') : PConf.tomorrowioBudget;
     var rb = hasRequire ? require('./rainbow-budget.js') : PConf.rainbowBudget;
     var LADDER = tio.INTERVAL_LADDER;
-    // One entry per free-tier guard: its budget module and its "Fit update interval" toggle key.
+    // One entry per free-tier guard: its budget module and its "Stay within the free plan" toggle key.
     var GUARDS = [{ budget: tio, toggleKey: 'tomorrowioFitBudget' }, { budget: rb, toggleKey: 'rainbowFitBudget' }];
 
     /**
@@ -137,7 +137,7 @@
 
     /**
      * The interval a read-out computes with: the one Save will store (fitInterval), not the raw
-     * stored value. With a "Fit update interval" guard on, a stored interval the budget no
+     * stored value. With a "Stay within the free plan" guard on, a stored interval the budget no
      * longer affords (the radar source or the interval picked before the other, in Setup › Data
      * sources) is replaced at Save; warning "over budget" about it would contradict the toggle.
      * @param {Object} state Settings state (readoutState).

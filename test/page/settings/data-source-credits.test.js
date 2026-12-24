@@ -1,6 +1,6 @@
 'use strict';
 // The data sources' credits their terms ask for, where the page shows their data and in
-// Setup › Privacy & data sources (the store listing points there).
+// Setup › Privacy & credits (the store listing points there).
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
@@ -35,12 +35,12 @@ test('Setup lists the privacy summary, every data source with its licence and th
   const privacy = setup.sections.find((s) => s.id === 'privacy');
   // Read-only rows: a label over grey text, as the telemetry switch above them reads.
   const rows = privacy.items.filter((i) => i.type === 'readout');
-  assert.deepEqual(rows.map((i) => i.label), ['Privacy', 'Data sources', 'Icons']);
+  assert.deepEqual(rows.map((i) => i.label), ['What is sent', 'Data sources', 'Icons']);
   const texts = rows.map((i) => i.hint).join('\n');
   ['Open-Meteo.com', 'MET Norway', 'Deutscher Wetterdienst', 'OpenWeather', 'Tomorrow.io', 'Weather Underground',
     'Yandex Weather', 'Rainbow.ai', 'Copernicus Atmosphere Monitoring Service', 'World Air Quality Index Project',
     'powered by Esri', 'LocationIQ.com', 'GeoNames', 'Nager.Date', 'CC BY 4.0', '&copy; OpenWeather',
-    'never sends your location'].forEach((name) => assert.ok(texts.indexOf(name) !== -1, name));
+    'Never your location'].forEach((name) => assert.ok(texts.indexOf(name) !== -1, name));
   // The libraries the watch's drawings and the page's outlines are adapted from, each with its
   // holder and licence as scripts/pixel-icons/THIRD_PARTY.md gives them.
   assert.equal(rows[2].hint, 'Many icons are adapted from Tabler Icons &copy; Paweł Kuna (MIT License) and Lucide '
@@ -59,20 +59,18 @@ test('Setup lists the privacy summary, every data source with its licence and th
 // it sends name them, on the page and in the README.
 test('what telemetry sends names the warnings it counts, on the page and in the README', () => {
   const setup = schema.tabs.find((t) => t.id === 'setup');
-  const privacy = setup.sections.find((s) => s.id === 'privacy').items.find((i) => i.label === 'Privacy');
-  const sends = (text) => text.slice(0, text.indexOf('. It never sends'));
+  const sent = setup.sections.find((s) => s.id === 'privacy').items.find((i) => i.label === 'What is sent');
   const words = 'how many of each kind of warning the settings page shows';
-  assert.ok(sends(privacy.hint).endsWith(', which settings are used, and ' + words), privacy.hint);
+  assert.ok(sent.hint.indexOf(', which settings are used, and ' + words + '. ') !== -1, sent.hint);
   const readme = fs.readFileSync(path.join(__dirname, '..', '..', '..', 'README.md'), 'utf8');
   const section = readme.split('\n## ').find((part) => part.indexOf('Privacy and data sources\n') === 0);
-  assert.ok(sends(section).endsWith(', which settings are used and ' + words), section);
+  assert.ok(section.indexOf(', which settings are used and ' + words + '. It never sends your location') !== -1, section);
 });
 
-test('the telemetry switch sits in Setup › Privacy & data sources, above what it sends, not in Misc', () => {
+test('the usage data switch opens Setup › Privacy & credits, right above what it sends', () => {
   const setup = schema.tabs.find((t) => t.id === 'setup');
   const privacy = setup.sections.find((s) => s.id === 'privacy');
-  assert.equal(privacy.items[0].messageKey, 'telemetryEnabled', 'the card opens with the switch');
+  assert.equal(privacy.items[0].messageKey, 'telemetryEnabled');
   assert.equal(privacy.items[0].defaultValue, true);
-  const misc = setup.sections.find((s) => s.id === 'about');
-  assert.ok(!misc.items.some((i) => i.messageKey === 'telemetryEnabled'), 'no longer in Misc');
+  assert.equal(privacy.items[1].label, 'What is sent');
 });

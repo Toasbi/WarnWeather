@@ -73,7 +73,6 @@ const FLEX_GAP_LEFT = {
     '.sa-reel', '.scr-main', '.se-off'],
   'src/pkjs/page/settings/blocks.js': ['span[style]'],
   'src/pkjs/page/forecast-graphs/rain-bar-hints.js': ['span[style]'],
-  'src/pkjs/page/settings/setup-schema.js': ['div[style]', 'div[style]'],
   'src/pkjs/page/settings/wizard/wizard-css.js': ['#wizard .wiz-scrs'],
   'src/pkjs/page/weather/weather-tab/weather-tab-css.js': ['#wxloc .hd', '.wx-chip-tools', '.wx-chips',
     '.wx-day-meta', '.wx-days', '.wx-fresh', '.wx-key', '.wx-panel-head']

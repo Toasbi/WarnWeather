@@ -12,7 +12,7 @@ var weatherSources = require('./weather-sources-schema.js');
 // linked "Powered by Tomorrow.io" (weather-sources-schema.js, beside the Provider's rationale
 // that carries it too), the air quality sources theirs (Open-Meteo's model runs on
 // Copernicus data; WAQI asks for the agencies its stations belong to), LocationIQ a link. The
-// rest are named by their pickers and listed in Setup › Privacy & data sources.
+// rest are named by their pickers and listed in Setup › Privacy & credits.
 var TOMORROWIO_CREDIT = weatherSources.TOMORROWIO_CREDIT;
 var OPENMETEO_AQI_CREDIT = 'Data from Open-Meteo.com and the Copernicus Atmosphere Monitoring Service.';
 var WAQI_CREDIT = 'Data from the World Air Quality Index Project and the environmental agencies of its stations.';
@@ -23,11 +23,11 @@ var WAQI_CREDIT = 'Data from the World Air Quality Index Project and the environ
 // comes twice, one option per radar source (weather/adapter/radar-factory.js): the shared proxy
 // everyone splits ('rainbow') and the user's own key ('rainbowkey').
 var RADAR_PROVIDER_OPTIONS = [
-    ['DWD', 'dwd', {desc: 'Best radar in Germany · exact spot + nearby'}],
-    ['Met.no', 'metno', {desc: 'Best radar in the Nordics · exact spot'}],
-    ['Rainbow (limited)', 'rainbow', {desc: 'Worldwide satellite + radar nowcast · no key, every 30 min'}],
-    ['Rainbow (own key)', 'rainbowkey', {desc: 'Worldwide satellite + radar nowcast · needs a free key'}],
-    ['Tomorrow.io', 'tomorrowio', {desc: 'Precise ML rain nowcast, worldwide · uses your key'}]
+    ['DWD', 'dwd', {desc: 'Best in Germany · no key'}],
+    ['Met.no', 'metno', {desc: 'Best in the Nordics · no key'}],
+    ['Rainbow (limited)', 'rainbow', {desc: 'Worldwide, every 30 minutes · no key'}],
+    ['Rainbow (own key)', 'rainbowkey', {desc: 'Worldwide, at every update · needs a free key'}],
+    ['Tomorrow.io', 'tomorrowio', {desc: 'Worldwide, at every update · needs a free key'}]
 ];
 // The Weather and Radar providers' keyed sources (page/weather/keys/key-sources.js), which their
 // key sheets are built from. The key-status resolvers on the pickers' rows read the same
@@ -59,19 +59,19 @@ var RAINBOW_OWN_KEY_WHEN = {all: [{key: 'radarProvider', eq: 'rainbowkey'}, {key
 // alert"), so it has none.
 var RAINBOW_LINK = 'Powered by <a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.';
 var RADAR_SOURCE_HINTS = {
-    dwd: 'Precise weather radar that shows rain at your exact spot and nearby (about 2 km). Germany only.',
-    metno: 'Precise weather radar that shows rain at your exact spot. Nordics only.',
+    dwd: 'Weather radar for Germany. It shows rain at your spot and within about 2 km.',
+    metno: 'Weather radar for the Nordics. It shows rain at your spot.',
     // "Rainbow (limited)": the calls every user shares are the developer's (the
     // rainbow-nowcast proxy caps them at RAINBOW_MONTHLY_BUDGET upstream calls, DEV.md), so
     // the shared radar refreshes at most every 30 minutes. "Rainbow (own key)" lifts it.
-    rainbow: 'Refreshes at most every 30 minutes. ' + RAINBOW_LINK,
+    rainbow: 'Worldwide, from satellite and radar data. It updates at most every 30 minutes. ' + RAINBOW_LINK,
     // "Rainbow (own key)": the same nowcast on the user's own Rainbow account.
-    rainbowkey: 'A worldwide nowcast from satellite and radar data. It uses your own Rainbow key, so it refreshes at '
-        + 'every update. A key is free: Rainbow\'s free plan covers 10,000 calls a month. ' + RAINBOW_LINK,
+    rainbowkey: 'Worldwide, from satellite and radar data. With a key of your own, it updates as often as the '
+        + 'weather. ' + RAINBOW_LINK,
     // Without a key the amber note under the row says what goes missing, so the hint here
-    // only says whose key and whose budget.
-    tomorrowio: 'A precise rain nowcast from machine-learning models, worldwide. It uses your tomorrow.io API key '
-        + 'and counts against that key\'s call budget. ' + TOMORROWIO_CREDIT
+    // only says whose budget its calls spend.
+    tomorrowio: 'A rain forecast for any place. Its calls count toward your Tomorrow.io key\'s limit. '
+        + TOMORROWIO_CREDIT
 };
 // The radar's on-state rows (its key row and its coverage note) and the picker itself: a
 // watch with the radar (not aplite).
@@ -85,11 +85,18 @@ function copyBtn(url, label) {
         + '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
         + '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button>';
 }
+// How a key dialog's hint starts: its steps follow, one a line.
+var KEY_STEPS = '<b>How to get a key:</b><br>';
 // The signup link opens in an external browser (target=_blank). The Development > API Keys page 404s on
 // tomorrow.io's MOBILE site, so it gets a copy button instead of a (useless-on-mobile) link — users copy
 // the URL and open it in desktop-site mode. See copyBtn() + the engine's [data-copy] handler.
-var TOMORROWIO_KEY_HINT = '<a target=\'_blank\' href=\'https://app.tomorrow.io/signup\'>Create a free tomorrow.io account</a> (no credit card needed), then open <b>https://app.tomorrow.io/development/keys</b>' + copyBtn('https://app.tomorrow.io/development/keys', 'Copy the API-keys page link') + ', copy your key, paste it here, and tap Test. The free plan is enough. See the call budget below.<br><b>IMPORTANT: On a phone, tomorrow.io\'s mobile site shows an error (404) on the API-keys page. Tap the copy button, then open the link in your browser\'s desktop-site mode.</b>';
-var TOMORROWIO_BUDGET_HINT = 'Offers only the update intervals that fit the free plan. Turn it off to pick any interval. Tomorrow.io then rejects the calls over the limit until it resets, and the watch keeps its last data.';
+var TOMORROWIO_KEY_HINT = KEY_STEPS
+    + '1. <a target=\'_blank\' href=\'https://app.tomorrow.io/signup\'>Create a free Tomorrow.io account</a>. You don\'t need a credit card.<br>'
+    + '2. Open <b>app.tomorrow.io/development/keys</b>' + copyBtn('https://app.tomorrow.io/development/keys', 'Copy the address of the API keys page')
+    + ' in your browser\'s desktop mode. The mobile site shows an error (404) there.<br>'
+    + '3. Copy your key, paste it here, and tap Test.';
+var FREE_PLAN_LABEL = 'Stay within the free plan';
+var TOMORROWIO_BUDGET_HINT = 'Offers only the update intervals that fit it. Over the limit, Tomorrow.io rejects calls until it resets, and the watch keeps its last data.';
 // The rows of both Tomorrow.io key sheets, the weather provider's and the radar-only one: the key field with its Test button, then the
 // budget guard with the call-budget read-out between the two (blockBefore).
 // keySheetSection gives each sheet's copies that sheet's gate.
@@ -104,7 +111,7 @@ var TOMORROWIO_KEY_ROWS = [{
 }, {
     type: 'toggle',
     messageKey: 'tomorrowioFitBudget',
-    label: 'Fit update interval to rate limit',
+    label: FREE_PLAN_LABEL,
     defaultValue: true,
     joinPrevious: 'loose',
     // blockBefore: the usage read-out sits between the API key field and this
@@ -114,8 +121,11 @@ var TOMORROWIO_KEY_ROWS = [{
 }];
 // Rainbow's terms (developer.rainbow.ai, checked 2026-12-04): the free plan needs no credit card and
 // covers 10,000 calls a month, which its APIs share; at the limit it pauses until the calls renew.
-var RAINBOW_KEY_HINT = '<b>How to get a key:</b><br>1. <a target=\'_blank\' href=\'https://developer.rainbow.ai/signup/\'>Sign up at developer.rainbow.ai</a>. The free plan covers 10,000 calls a month and needs no credit card.<br>2. Open your <a target=\'_blank\' href=\'https://developer.rainbow.ai/profile\'>profile page</a>' + copyBtn('https://developer.rainbow.ai/profile', 'Copy the profile page link') + ', copy the API key, and paste it here.<br>3. Tap Test.<br>Keep "Fit update interval to rate limit" on and the watch stays within the free 10,000 calls.';
-var RAINBOW_BUDGET_HINT = 'Offers only the update intervals that fit the free 10,000 calls a month. Turn it off to pick any interval. At the limit, Rainbow pauses your key, and the rain radar stops updating until your calls renew.';
+var RAINBOW_KEY_HINT = KEY_STEPS
+    + '1. <a target=\'_blank\' href=\'https://developer.rainbow.ai/signup/\'>Create a free Rainbow account</a>. You don\'t need a credit card.<br>'
+    + '2. Open your <a target=\'_blank\' href=\'https://developer.rainbow.ai/profile\'>profile page</a>' + copyBtn('https://developer.rainbow.ai/profile', 'Copy the address of the profile page') + '.<br>'
+    + '3. Copy your key, paste it here, and tap Test.';
+var RAINBOW_BUDGET_HINT = 'Offers only the update intervals that fit its 10,000 calls a month. Over the limit, the rain radar stops until your calls renew.';
 
 /**
  * A keyed source's key sheet (sheetOnly; the sheet its key-sources.js entry names for
@@ -209,17 +219,26 @@ var SECTIONS = [{
         label: 'Air quality',
         defaultValue: 'waqi',
         hintByValue: {
-            auto: 'Uses WAQI, or Open-Meteo when no WAQI station is nearby. ' + WAQI_CREDIT + ' ' + OPENMETEO_AQI_CREDIT,
-            waqi: 'WAQI (aqicn.org) reads real monitoring stations, which is the most accurate. Rural areas and areas with few stations may have no station nearby and show "--". ' + WAQI_CREDIT,
-            openmeteo: 'Open-Meteo uses a global model, so it covers every location. ' + OPENMETEO_AQI_CREDIT
+            auto: 'WAQI, or Open-Meteo where no station is nearby. ' + WAQI_CREDIT + ' ' + OPENMETEO_AQI_CREDIT,
+            waqi: 'Measured at real stations, which is the most accurate. Shows "--" where no station is nearby. ' + WAQI_CREDIT,
+            openmeteo: 'Calculated for every place in the world. ' + OPENMETEO_AQI_CREDIT
         },
         options: [['Auto', 'auto'], ['WAQI', 'waqi'], ['Open-Meteo', 'openmeteo']]
+    }, {
+        // Only Open-Meteo reports either index; WAQI's is always the US one.
+        type: 'segmented',
+        messageKey: 'aqiScale',
+        label: 'Air quality scale',
+        defaultValue: 'european',
+        joinPrevious: 'loose',
+        options: [['European', 'european'], ['US', 'us']],
+        showWhen: {key: 'aqiSource', eq: 'openmeteo'}
     }, {
         type: 'select',
         messageKey: 'fetchIntervalMin',
         label: 'Update interval',
         defaultValue: '15',
-        hint: 'Each update sends only what changed, so short intervals like 5 min use little battery.',
+        hint: 'Short intervals use little battery, because the watch gets only what changed.',
         // While the Battery saver is on (Watchface › Style), its hours pause
         // the updates: said here, from its hours (screens-page.js).
         hintFrom: {resolver: 'batterySaverPauseHint'},
@@ -237,7 +256,10 @@ var SECTIONS = [{
         defaultValue: '',
         suffixAction: 'testOwmKey',
         suffixLabel: 'Test',
-        hint: '<a href=\'https://openweathermap.org/\'>Register an OpenWeatherMap account</a>, paste your API key here, and then tap Test. The key must be subscribed to <a href=\'https://openweathermap.org/api/one-call-3\'>One Call API 3.0</a> (it has a free allowance), or weather updates fail with error 401.'
+        hint: KEY_STEPS
+            + '1. <a href=\'https://openweathermap.org/\'>Create an OpenWeatherMap account</a>.<br>'
+            + '2. Subscribe to <a href=\'https://openweathermap.org/api/one-call-3\'>One Call API 3.0</a>. It has a free allowance, and without it, weather updates fail (error 401).<br>'
+            + '3. Copy your key, paste it here, and tap Test.'
     }]),
     // Shown only while tomorrow.io is the WEATHER provider; when it is radar-only the same key
     // + budget guard live in the Rain radar source's Tomorrow.io dialog instead (see
@@ -249,7 +271,7 @@ var SECTIONS = [{
         messageKey: 'yandexApiKey',
         label: 'API key',
         defaultValue: '',
-        hint: 'Register a Yandex Weather API key at <a href=\'https://yandex.com/dev/weather/\'>yandex.com/dev/weather</a> and paste it here.'
+        hint: 'Get a key at <a href=\'https://yandex.com/dev/weather/\'>yandex.com/dev/weather</a> and paste it here.'
     }]),
     // "Rainbow (own key)"'s key dialog, opened by its key row under the Rain radar picker
     // (Data sources, above) and rendered nowhere else. The key, its trimming and refetch on Save
@@ -266,7 +288,7 @@ var SECTIONS = [{
     }, {
         type: 'toggle',
         messageKey: 'rainbowFitBudget',
-        label: 'Fit update interval to rate limit',
+        label: FREE_PLAN_LABEL,
         defaultValue: true,
         joinPrevious: 'loose',
         // The monthly-usage read-out sits between the key field and this toggle.

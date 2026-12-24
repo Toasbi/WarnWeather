@@ -383,7 +383,7 @@ function unitRow(key, withUnit, without) {
         // Naming both renderings is the whole hint: "show the unit" alone leaves the
         // reader guessing what the slot ends up looking like, and these slots are
         // narrow enough that the difference is the reason to care. Pass withUnit
-        // null for a kind whose unit Setup › Units can change (wind, gusts): naming
+        // null for a kind whose unit Setup can change (wind, gusts): naming
         // kph there would read as though this toggle also PICKS the unit, and the
         // engine's only value-dependent hint keys off the item's own value, so the
         // example cannot follow windUnits.
@@ -1051,7 +1051,7 @@ var SECTIONS = [{
         // The selected mode only; the measured temperature (the default) needs
         // none. The sample pair is printed with the default separator.
         hintByValue: {
-            feels: 'Shows the feels-like temperature, using the formula set under Setup › Units.',
+            feels: 'The feels-like temperature. Its formula is in ' + DATA_SOURCES_LINK + ' › Weather.',
             both: 'Shows the temperature and the feels-like temperature, like 12' +
                 STATUS_PAIR.SEPARATORS[STATUS_PAIR.defaultSeparator('temp')].mid +
                 '10. Order and Separator set how the pair looks.'
@@ -1060,7 +1060,7 @@ var SECTIONS = [{
         options: [['Temp', 'actual'], ['Feels like', 'feels'], ['Both', 'both']]
     }, orderRow('temp', [['Temp first', 'actual'], ['Feels like first', 'feels']])]
         .concat(separatorRows('temp', '12', '10'), [
-        // The degree sign alone, never °C/°F: the unit is already Setup › Units'
+        // The degree sign alone, never °C/°F: the unit is already Setup's
         // temperatureUnits choice, and restating it in a three-character slot
         // spends the width on something the user picked once. Off by default —
         // temp slots have never printed a degree sign. Independent of Value

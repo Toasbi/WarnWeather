@@ -121,7 +121,7 @@ const EXPECTED_KEYS = [
   'barSource','rainBarColor','provider','openMeteoModel','owmApiKey','yandexApiKey','tomorrowioApiKey','tomorrowioFitBudget','rainbowApiKey','rainbowFitBudget','radarMode','radarProvider','radarColor','radarSky','radarNoRainText','rainCountdownHorizon',
   'layoutPreset','largeGraphFont','forecastHours',
   'forecastAxisNumbers','forecastAxisScale','gridLines','gridValues','doubleFlick','viewResetMin','swapClockStatus','configTheme','showQt','vibe','btIcons','telemetryEnabled','onboardingDone','startOnWeatherTab',
-  // Setup › Misc › Hide info text: page-only like startOnWeatherTab (rides the saved blob,
+  // Setup's Hide info text: page-only like startOnWeatherTab (rides the saved blob,
   // never read watch-side), but a stored key all the same.
   'hideInfoText','devStatsEnabled','devStatsClear','reset',
   // Custom-layout storage (sheetOnly section; see customViewItems in custom-layout-schema.js).
@@ -814,8 +814,7 @@ test('startOnWeatherTab is a page-only toggle that defaults to Watchface', () =>
   const item = byKey('startOnWeatherTab');
   assert.equal(item.type, 'toggle');
   assert.equal(item.defaultValue, false, 'Watchface stays the opening tab out of the box');
-  assert.ok(item.label && item.hint, 'it is a user-facing setting, labelled and explained');
-  assert.match(item.hint, /instead of Watchface\./);
+  assert.equal(item.label, 'Start on the Weather tab');
   // Hide info text is the same kind of setting: it only shapes this page (the schema's
   // infoIconsKey), off by default so every explanation is in view out of the box.
   const hide = byKey('hideInfoText');
@@ -1480,17 +1479,16 @@ test('each weather + radar provider has a per-value "why" hint on its picker', (
   });
   assert.equal(whyNote('radarSource', 'off'), undefined, 'Off says it in its own line');
   // Content spot-checks: the note carries the real "why".
-  assert.match(whyNote('provider', 'wunderground'), /crowd-sourced|250,000/i);
+  assert.match(whyNote('provider', 'wunderground'), /personal weather stations/);
   assert.match(whyNote('provider', 'dwd'), /Germany/);
-  assert.match(whyNote('radarSource', 'tomorrowio'), /budget/i, 'radar Tomorrow.io keeps the key/budget caveat');
+  assert.match(whyNote('radarSource', 'tomorrowio'), /calls count toward your Tomorrow\.io key's limit/,
+    'the radar spends the weather\'s budget');
   // "Rainbow (limited)"'s note, verbatim: how often the shared radar refreshes.
-  assert.equal(whyNote('radarSource', 'rainbow'), 'Refreshes at most every 30 minutes. Powered by '
-    + '<a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
-  // "Rainbow (own key)"'s note, verbatim: what the own key gets, and what it costs.
-  assert.equal(whyNote('radarSource', 'rainbowkey'),
-    'A worldwide nowcast from satellite and radar data. It uses your own Rainbow key, so it refreshes at every update. '
-    + 'A key is free: Rainbow\'s free plan covers 10,000 calls a month. Powered by '
-    + '<a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
+  assert.equal(whyNote('radarSource', 'rainbow'), 'Worldwide, from satellite and radar data. It updates at most every '
+    + '30 minutes. Powered by <a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
+  // "Rainbow (own key)"'s note, verbatim: what the own key gets.
+  assert.equal(whyNote('radarSource', 'rainbowkey'), 'Worldwide, from satellite and radar data. With a key of your own, '
+    + 'it updates as often as the weather. Powered by <a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
   // Rainbow's terms ask for a "Powered by Rainbow.ai" link, under both Rainbow options.
   ['rainbow', 'rainbowkey'].forEach((v) => assert.match(whyNote('radarSource', v),
     /Powered by <a target='_blank' href='https:\/\/rainbow\.ai'>Rainbow\.ai<\/a>\.$/, v));
@@ -2377,7 +2375,7 @@ test('no other slot sheet carries a direction toggle', () => {
 // rate, sleep, battery %) would need the flag on the wire. Each row lives on its kind's
 // own edit sheet, beside the other per-kind display rows.
 // `on`/`off` are the two renderings the hint has to name; `def` is the shipped state.
-// `on`/`off` null = the kind's unit follows the Units tab (wind, gusts), so its hint
+// `on`/`off` null = the kind's unit follows Setup's (wind, gusts), so its hint
 // deliberately names no example: quoting kph there reads as though the toggle also
 // PICKS the unit, and the engine's value-dependent hint keys off the item's own value.
 const UNIT_ROWS = [
@@ -2435,7 +2433,7 @@ test('the six phone-baked slot kinds each carry a Show unit toggle', () => {
         row.key + ' hint must show the bare rendering (' + row.off + ')');
     } else {
       assert.ok(!/kph|mph|\bkn\b/.test(String(item.hint)),
-        row.key + ' hint must not name a wind unit the Units tab controls');
+        row.key + ' hint must not name a wind unit that Setup sets');
       assert.ok(String(item.hint).length > 20, row.key + ' still needs a real hint');
       // The unit gives way to the direction arrow in a narrow slot (status-lines.js
       // withUnit after the arrow byte), and the hint says so (settings audit #22).
@@ -3165,7 +3163,7 @@ test('the Weather tab is display-only: its own keys, blocks, and no watch coupli
   assert.equal(tab.label, 'Weather');
   assert.equal(schema.tabs.findIndex((t) => t.id === 'weather'), 0, 'leads the tab bar');
   // Leading the bar is not the same as opening the page: Watchface keeps that
-  // until the user flips the Misc toggle.
+  // until the user asks for the Weather tab in Setup.
   assert.deepEqual(tab.openWhen, { key: 'startOnWeatherTab', eq: true },
     'the Weather tab opens the page only on request');
   assert.equal(schema.tabs.find((t) => t.id === 'watchface').openDefault, true,
@@ -3287,7 +3285,7 @@ test('no key is a colour in one item and another type in the next', () => {
   assert.ok(Object.keys(types).filter((k) => types[k].has('color')).length > 10, 'the rule has colours to hold');
 });
 
-test('Settings Theme is a dropdown of Auto, Light, Dark, Black', () => {
+test('the settings page\'s Theme is a dropdown of Auto, Light, Dark, Black', () => {
   let found = null;
   (function walk(n) {
     if (!n || typeof n !== 'object') { return; }

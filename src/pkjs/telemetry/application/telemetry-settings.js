@@ -653,7 +653,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     var snapshot = {
         temperatureUnits: safe.temperatureUnits,
         tempSlotDisplay: safe.tempSlotDisplay,
-        // The Units tab's feels-like formula ('provider' | 'steadman'), raw like
+        // The feels-like formula ('provider' | 'steadman'), raw like
         // tempSlotDisplay: an absent key reads as the default ('provider').
         feelsFormula: safe.feelsFormula,
         // The UV, wind and gust slots' display mode ('current' | 'max' | 'both'), raw
@@ -962,7 +962,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         colorSaturday: safe.colorSaturday,
         colorUSFederal: safe.colorUSFederal,
         // The settings page's Weather tab, which the watch never sees: whether the page
-        // opens on it (Setup > Misc, read like the page's openWhen: only true is on), how
+        // opens on it (Setup › Settings page, read like the page's openWhen: only true is on), how
         // long ago the page last drew its graphs, and how many places it has saved.
         startOnWeatherTab: safe.startOnWeatherTab === true,
         weatherTabSeenDays: weatherTabSeenDays(safe.weatherTabSeenAt, now),

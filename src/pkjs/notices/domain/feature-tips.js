@@ -267,10 +267,9 @@ var TIPS = [
         id: 'blackTheme',
         since: '3.3.0',
         title: 'A black settings page',
-        html: 'This page can match the Pebble app\'s Black theme. On the Setup tab, open Advanced ' +
-            'and set Settings Theme to Black.',
-        // Show me opens the Advanced card, folded at first, and brings it into view.
-        open: { section: 'advanced' }
+        html: 'This page can match the Pebble app\'s Black theme. On the Setup tab, under Settings page, ' +
+            'set Theme to Black.',
+        open: { section: 'settingsPage' }
     }
 ];
 

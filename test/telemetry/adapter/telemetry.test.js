@@ -210,7 +210,7 @@ test('snapshot includes windUnits and distanceUnits', () => {
   assert.equal(buildSettingsSnapshot({ distanceUnits: 'imperial' }).distanceUnits, 'imperial');
 });
 
-// The Units tab's feels-like formula, raw like tempSlotDisplay (absent = the default).
+// The feels-like formula, raw like tempSlotDisplay (absent = the default).
 // Lockstep: it is also in the Deno .strip() schema (telemetry-ingest/handler.ts).
 test('snapshot includes feelsFormula raw', () => {
   assert.equal(buildSettingsSnapshot({ feelsFormula: 'steadman' }).feelsFormula, 'steadman');

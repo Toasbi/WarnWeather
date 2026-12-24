@@ -330,13 +330,10 @@ test('the tomorrow.io upsell shows the key row: "Tomorrow.io API key", its hint 
   PConf.schemaWalk.eachItem(schema, (it) => { if (it.messageKey === 'tomorrowioApiKey') { copies.push(it); } });
   assert.equal(copies.length, 2, 'the weather provider\'s and the radar-only key sheet\'s copies');
   copies.forEach((it) => assert.equal(it.label, 'API key', 'each copy is labelled by its sheet\'s title'));
-  // The settings sheets show the call budget under the key and the wizard doesn't, so its copy of
-  // the hint stops short of pointing at it. Pinned, so a later hint edit can't bring it back.
-  const sheetHint = hint(copies);
-  assert.ok(sheetHint.indexOf('The free plan is enough. See the call budget below.') !== -1,
-    'guard: the sheets\' hint still says it');
-  const wizardHint = sheetHint.replace(' See the call budget below.', '');
-  const field = '<div class="row stack"><div class="lbl">Tomorrow.io API key</div><div class="hint">' + wizardHint
+  // The sheets show the call budget under the key and the wizard doesn't, so the hint they share
+  // must not point at it.
+  assert.doesNotMatch(hint(copies), /below/);
+  const field = '<div class="row stack"><div class="lbl">Tomorrow.io API key</div><div class="hint">' + hint(copies)
     + '</div><div><div class="txt-act"><input type="text" data-k="tomorrowioApiKey" value="" placeholder=""'
     + ' aria-label="Tomorrow.io API key">'
     + '<button class="txt-act-btn" data-action="testTomorrowioKey">Test</button></div>'

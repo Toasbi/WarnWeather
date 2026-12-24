@@ -276,7 +276,7 @@ if (typeof require !== 'undefined') {
     // status-thresholds.js compares against at bake/pack time), keyed by the
     // contract's scaleVariant — the same key its seed table uses, so the slider and
     // the seeds cannot read the unit and AQI-scale pickers apart. Looked up per render
-    // (rangeOf) so the Setup › Units pickers reshape the scales live. fixedMax
+    // (rangeOf) so Setup's unit pickers reshape the scales live. fixedMax
     // marks the naturally-bounded kinds (no inline scale-max editor). The SEED pairs
     // are not here: they live in the contract (status-thresholds.js SEEDS /
     // seedPair) — the one table the phone bake resolves a blank pair against too, so
@@ -1087,7 +1087,7 @@ if (typeof require !== 'undefined') {
 
     // Update-interval ladder for fetchIntervalMin: the entries that fit every active
     // budget guard (tomorrow.io, Rainbow own key) — the intersection. A guard is active
-    // while its "Fit update interval" toggle is on and its provider makes calls; with
+    // while its "Stay within the free plan" toggle is on and its provider makes calls; with
     // none active (or its toggle off) the full ladder passes through, and the info
     // block shows the red warning instead. If the stored interval drops out, the
     // engine's resolveRowItem snaps it to the item default ('15') — but only while the

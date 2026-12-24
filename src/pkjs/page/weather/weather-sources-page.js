@@ -46,7 +46,7 @@
     var OTHER_FOR = 'weatherOtherSourceFor';
     // The action of a row's ×, which gives its value back to the Provider (removePick).
     var REMOVE = 'weatherPickRemove';
-    var KEY_FIRST = 'Pick it as Provider to add its key';
+    var KEY_FIRST = 'Select it as Provider to add its key';
     // The list's last row, which adds a value (the feature tip names it: feature-tips.js).
     var USE_ANOTHER = 'Use another source';
     // The days fill's row (daysFillRow): the hours past the temperature's reach, which end the
@@ -211,7 +211,8 @@
             : [list.length + ' values from ' + html.andList(groups.map(function (g) { return NAMES[g.provider]; }))];
         var model = openMeteoModels.modelOf(S);
         var head = NAMES[S.provider] + (model !== openMeteoModels.DEFAULT ? ' (' + openMeteoModels.modelRow(model).name + ')' : '');
-        return html.esc(head + (list.length ? ' · ' + html.andList(parts) : ''))
+        return html.esc(head + (list.length ? ' · ' + html.andList(parts) : '')
+            + (S.feelsFormula === 'steadman' ? ' · Steadman feels-like' : ''))
             + (!amountPicked(list) && missingAmount(S, list)
                 ? ', <span class="txt-acc">no ' + html.esc(WORDS.rainAmount) + '</span>' : '');
     }
@@ -294,7 +295,7 @@
      * it comes from, opening its picker: a pick names its provider and has an × after it; a value
      * the Provider sends none of names Open-Meteo, which fills it, and says so ("Open-Meteo · DWD
      * sends none"); the precipitation amount the weather model goes without says that, in the
-     * accent ("None with ČHMÚ ALADIN · pick a source"). Last the days fill's row (daysFillRow),
+     * accent ("None with ČHMÚ ALADIN · select a source"). Last the days fill's row (daysFillRow),
      * which says where the temperature's provider stops ("End of day 5", "Open-Meteo · Tomorrow.io
      * sends 118 hours") and opens the Temperature picker, whose pick decides it; it is no value,
      * so the count below leaves it out. Then Use another source, a list's New row
@@ -316,7 +317,7 @@
                 return kit.listRow({ name: label, line: NAMES[o.provider] + ' · ' + main + ' sends none', at: at });
             }
             if (o.kind === 'none') {
-                return kit.listRow({ name: label, line: 'None with ' + o.model + ' · pick a source', at: at,
+                return kit.listRow({ name: label, line: 'None with ' + o.model + ' · select a source', at: at,
                     accent: true });
             }
             return kit.listRow({ name: label,
@@ -343,7 +344,7 @@
      */
     function amountPickTail(S) {
         var picks = readingPicks(S);
-        return !amountPicked(picks) && missingAmount(S, picks) ? 'Pick a source for it below.' : '';
+        return !amountPicked(picks) && missingAmount(S, picks) ? 'Select a source for it below.' : '';
     }
 
     /**
@@ -387,7 +388,7 @@
      */
     function amountBarsTail(S, env, args) {
         var model = S && S[args.messageKey] === 'rain' ? missingAmount(S) : null;
-        return model ? html.esc(model.name + ' brings no ' + WORDS.rainAmount + ', so there are no bars. Pick a source '
+        return model ? html.esc(model.name + ' brings no ' + WORDS.rainAmount + ', so there are no bars. Select a source '
             + 'for it in ') + args.link + '.' : '';
     }
 

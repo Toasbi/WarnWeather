@@ -318,7 +318,7 @@ function adoptMapped(target, mapped) {
         target.currentFeels = null;
     }
     else if (hasKey(mapped, 'humidityTrend')) {
-        // A mapped humidity series (OWM, WU, tomorrow.io) lets the Units tab's
+        // A mapped humidity series (OWM, WU, tomorrow.io) lets the
         // feels-like formula swap the API's value for Steadman; under
         // 'provider' the resolvers hand the mapped values straight through.
         target.feelsTrend = feelsLike.resolveFeelsTrend(formula,

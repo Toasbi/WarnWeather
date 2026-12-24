@@ -67,24 +67,25 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
     [], 'nor each slot\'s Updates rows, as its dialog binds them');
 });
 
-test('the info text shows by default; Misc\'s Hide info text puts it behind ? buttons, page-only', async () => {
+test('the info text shows by default; Setup\'s Hide info text puts it behind ? buttons, page-only', async () => {
+  const hint = 'Auto matches the Pebble app\'s light or dark theme.';
   const p = bootGeneratedPage({ provider: 'dwd' }, 'basalt');
   p.clickTab('setup');
   let html = p.scroll.innerHTML;
   assert.equal(html.indexOf('info-q'), -1, 'no ? by default');
-  assert.ok(html.indexOf('Open this settings page on the Weather tab instead of Watchface.') !== -1, 'hints in view');
-  assert.ok(/<span class="ttl">Misc<\/span>[\s\S]*?data-k="hideInfoText"/.test(html), 'the toggle sits in Misc');
+  assert.ok(html.indexOf(hint) !== -1, 'hints in view');
   p.clickToggle('hideInfoText');
   html = p.scroll.innerHTML;
-  assert.ok(html.indexOf('data-info="k:startOnWeatherTab"') !== -1, 'the ? buttons appear at once');
-  assert.equal(html.indexOf('Open this settings page on the Weather tab instead of Watchface.'), -1, 'and the text goes');
-  p.toggleInfo('k:startOnWeatherTab');
-  assert.ok(p.scroll.innerHTML.indexOf('Open this settings page on the Weather tab instead of Watchface.') !== -1);
+  assert.ok(html.indexOf('data-info="k:configTheme"') !== -1, 'the ? buttons appear at once');
+  assert.equal(html.indexOf('data-info="k:startOnWeatherTab"'), -1, 'but on a row whose label says it all');
+  assert.equal(html.indexOf(hint), -1, 'and the text goes');
+  p.toggleInfo('k:configTheme');
+  assert.ok(p.scroll.innerHTML.indexOf(hint) !== -1);
   const blob = await p.save();
   assert.equal(blob.hideInfoText, true, 'the choice is kept with the page\'s settings');
   const again = bootGeneratedPage({ provider: 'dwd', hideInfoText: true }, 'basalt');
   again.clickTab('setup');
-  assert.ok(again.scroll.innerHTML.indexOf('data-info="k:startOnWeatherTab"') !== -1, 'and the page reopens that way');
+  assert.ok(again.scroll.innerHTML.indexOf('data-info="k:configTheme"') !== -1, 'and the page reopens that way');
 });
 
 test('Separate hours reads the pairs the night features use, ignoring the ones they do not', () => {
