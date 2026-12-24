@@ -867,10 +867,7 @@ function sheetSections() {
 module.exports = {
     ALERT_KINDS: ALERT_KINDS,
     DAYS_OPTIONS: DAYS_OPTIONS,
-    MOON_SHOW_OPTIONS: MOON_SHOW_OPTIONS,
     BT_ICON_OPTIONS: BT_ICON_OPTIONS,
-    alertCodeOf: alertCodeOf,
-    onDemandPlacedWhen: onDemandPlacedWhen,
     onDemandRow: onDemandRow,
     cardSections: cardSections,
     sheetSections: sheetSections

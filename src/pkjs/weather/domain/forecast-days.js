@@ -119,6 +119,5 @@ function days(input) {
 
 module.exports = {
     DAYS: DAYS,
-    EVENING_HOUR: EVENING_HOUR,
     days: days
 };

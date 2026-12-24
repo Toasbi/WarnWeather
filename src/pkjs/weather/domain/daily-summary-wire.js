@@ -120,7 +120,6 @@ function forPage(sent, settings) {
 }
 
 module.exports = {
-    UNKNOWN_GLYPH: UNKNOWN_GLYPH,
     conditionByte: conditionByte,
     tempByte: tempByte,
     build: build,

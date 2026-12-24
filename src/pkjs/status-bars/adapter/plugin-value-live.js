@@ -352,7 +352,6 @@ function reset() {
 }
 
 module.exports = {
-    KEPT_FRESH_MS: KEPT_FRESH_MS,
     isLive: isLive,
     create: create,
     sync: sync,

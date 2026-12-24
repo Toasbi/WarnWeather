@@ -228,9 +228,6 @@ function decideReleaseNotification(opts) {
 module.exports = {
     parseSemver: parseSemver,
     compareSemver: compareSemver,
-    getBundledReleaseNotifications: getBundledReleaseNotifications,
     getLatestUnseenReleaseNotification: getLatestUnseenReleaseNotification,
-    getReleaseNotificationFromManifest: getReleaseNotificationFromManifest,
-    normalizeForceReleaseVersionSpec: normalizeForceReleaseVersionSpec,
     decideReleaseNotification: decideReleaseNotification
 };

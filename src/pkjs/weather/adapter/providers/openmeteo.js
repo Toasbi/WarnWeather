@@ -1094,7 +1094,6 @@ module.exports = {
     _resetForTests: resetForTests,
     mapResponse: mapResponse,
     buildForecastUrl: buildForecastUrl,
-    DAYS_FORECAST_DAYS: DAYS_FORECAST_DAYS,
     buildChanceUrl: buildChanceUrl,
     buildGustUrl: buildGustUrl,
     mapGusts: mapGusts,
@@ -1110,9 +1109,7 @@ module.exports = {
     adoptFill: adoptFill,
     buildReadingsUrl: buildReadingsUrl,
     fetchReadingsInto: fetchReadingsInto,
-    DAYS_FIELDS: DAYS_FIELDS,
     buildDaysUrl: buildDaysUrl,
-    mapDays: mapDays,
     fetchDaysInto: fetchDaysInto,
     OpenMeteoProvider: OpenMeteoProvider
 };

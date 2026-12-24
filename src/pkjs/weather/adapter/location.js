@@ -366,7 +366,6 @@ module.exports = {
     GPS_CACHE_MAX_AGE_MS: GPS_CACHE_MAX_AGE_MS,
     gpsFailure: gpsFailure,
     readStoredJson: readStoredJson,
-    normalizeLocationQuery: normalizeLocationQuery,
     parseLocationOverride: parseLocationOverride,
     readGeocodeCache: readGeocodeCache,
     writeGeocodeCache: writeGeocodeCache,

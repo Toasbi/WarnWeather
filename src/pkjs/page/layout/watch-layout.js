@@ -215,7 +215,7 @@
     }) };
   }
 
-  var api = { PLACE_PX: PLACE_PX, stackLayout: stackLayout, statusSeatY: statusSeatY,
+  var api = { stackLayout: stackLayout, statusSeatY: statusSeatY,
     statusGlyphBelow: statusGlyphBelow };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   if (typeof window !== 'undefined') { window.WatchLayout = api; }

@@ -402,6 +402,5 @@ module.exports = {
     hourShift: hourShift,
     adoptReadings: adoptReadings,
     payloadEntries: payloadEntries,
-    buildPayload: buildPayload,
-    addDaysInput: addDaysInput
+    buildPayload: buildPayload
 };

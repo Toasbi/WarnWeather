@@ -424,7 +424,6 @@
         bothNumbers: bothNumbers,
         anchorShare: anchorShare,
         alignLabels: alignLabels,
-        curveKeepsRows: curveKeepsRows,
         shortMargins: shortMargins,
         loLabelShown: loLabelShown,
         numbersFit: numbersFit,

@@ -464,10 +464,10 @@
         PConf.actions[REMOVE] = removePick;
     }
 
-    var api = { USE_ANOTHER: USE_ANOTHER, DAYS_ROW: DAYS_ROW, summary: summary, readingPicks: readingPicks,
-        missingAmount: missingAmount, daysShown: daysShown, daysFillRow: daysFillRow, sourceRows: sourceRows, providerPicked: providerPicked, valueSources: valueSources, freeValues: freeValues,
-        otherSourcesBlock: otherSourcesBlock, amountPickTail: amountPickTail, amountBarsTail: amountBarsTail,
-        modelOptions: modelOptions, callsLine: callsLine, readingFeed: readingFeed, feedIs: feedIs };
+    var api = { USE_ANOTHER: USE_ANOTHER, summary: summary, readingPicks: readingPicks,
+        missingAmount: missingAmount, daysShown: daysShown, daysFillRow: daysFillRow, sourceRows: sourceRows, valueSources: valueSources, freeValues: freeValues,
+        amountPickTail: amountPickTail, amountBarsTail: amountBarsTail,
+        callsLine: callsLine, readingFeed: readingFeed, feedIs: feedIs };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.WeatherSourcesPage = api; }
 })();

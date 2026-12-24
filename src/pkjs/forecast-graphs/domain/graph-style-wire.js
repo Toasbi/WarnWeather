@@ -279,6 +279,5 @@ module.exports = {
     AT_PALETTE: AT_PALETTE,
     weatherSettings: weatherSettings,
     hoursSent: hoursSent,
-    packRecord: packRecord,
     buildStyleTuples: buildStyleTuples
 };

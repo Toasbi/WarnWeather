@@ -68,11 +68,8 @@
     }
 
     var api = {
-        FIRST_HOUR: FIRST_HOUR,
         LAST_HOUR: LAST_HOUR,
-        ICON_SEVERITY: ICON_SEVERITY,
         CONDITION_SEVERITY: CONDITION_SEVERITY,
-        pickDaily: pickDaily,
         pickDailyIcon: pickDailyIcon,
         pickDailyCondition: pickDailyCondition
     };

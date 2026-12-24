@@ -1426,7 +1426,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             _panTips: panTips,
             _panStrip: panStrip,
             _fadeDayCards: fadeDayCards,
-            _applyStripPan: applyStripPan,
             _commitDay: commitDay,
             _repaintScrub: repaintScrub,
             _setCtx: function (c) { ctx = c; },

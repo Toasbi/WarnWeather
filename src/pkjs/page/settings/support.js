@@ -202,7 +202,6 @@
             STEAM_RISE_UNITS: STEAM_RISE_UNITS,
             STEAM_STROKE: STEAM_STROKE,
             STEAM_PATHS: STEAM_PATHS,
-            renderCoffeeSvgHtml: renderCoffeeSvgHtml,
             renderCoffeeIconHtml: renderCoffeeIconHtml,
             renderSupportModalHtml: renderSupportModalHtml
         };

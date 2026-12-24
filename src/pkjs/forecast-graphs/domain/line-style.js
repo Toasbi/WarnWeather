@@ -922,8 +922,6 @@
         TEMP_STEPS: TEMP_STEPS,
         GRAPH_METRICS: GRAPH_METRICS,
         METRIC_SLUG: METRIC_SLUG,
-        METRIC_ROLES: METRIC_ROLES,
-        NIGHT_ROLES: NIGHT_ROLES,
         graphColorKey: graphColorKey,
         graphColorRoles: graphColorRoles,
         graphColorKeys: graphColorKeys,

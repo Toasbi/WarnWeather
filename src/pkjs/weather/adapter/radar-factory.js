@@ -159,7 +159,6 @@ module.exports = {
     DEFAULT_RADAR_ID: DEFAULT_RADAR_ID,
     OWN_KEY_RADAR_ID: OWN_KEY_RADAR_ID,
     RADAR_FACTORIES: RADAR_FACTORIES,
-    RADAR_MIN_REQUEST_INTERVAL_MS: RADAR_MIN_REQUEST_INTERVAL_MS,
     isKnownRadarSource: isKnownRadarSource,
     canAnswer: canAnswer,
     minRequestIntervalMs: minRequestIntervalMs,

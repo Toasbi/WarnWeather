@@ -437,7 +437,6 @@
         untilText: untilText,
         untilMinutes: untilMinutes,
         dayUntilText: dayUntilText,
-        untilDays: untilDays,
         momentIn: momentIn,
         valueText: valueText
     };

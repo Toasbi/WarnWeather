@@ -152,6 +152,5 @@ function runDailyUpdateCheck(opts) {
 }
 
 module.exports = {
-    runDailyUpdateCheck: runDailyUpdateCheck,
-    fetchStoreVersions: fetchStoreVersions
+    runDailyUpdateCheck: runDailyUpdateCheck
 };

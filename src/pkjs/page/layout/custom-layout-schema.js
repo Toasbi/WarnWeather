@@ -323,7 +323,6 @@ var graphSection = {
 };
 
 module.exports = {
-    customViewItems: customViewItems,
     storageSection: storageSection,
     dailySection: dailySection,
     graphSection: graphSection

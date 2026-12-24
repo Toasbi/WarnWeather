@@ -211,7 +211,7 @@
         + '.sl-r .sl-n{min-width:0;font:600 12px/1.25 Inter,system-ui,sans-serif;color:var(--lbl);white-space:nowrap;'
         + 'overflow:hidden;text-overflow:ellipsis}';
 
-    var api = { NAME: NAME, groups: groups, glyph: glyph, rowsHtml: rowsHtml, gapNote: gapNote, CSS: CSS };
+    var api = { groups: groups, glyph: glyph, rowsHtml: rowsHtml, gapNote: gapNote, CSS: CSS };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ScreenLegend = api; }
 })();

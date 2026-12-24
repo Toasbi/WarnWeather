@@ -684,7 +684,6 @@
         FIRST_RUN: FIRST_RUN,
         SETUP_SPANS: SETUP_SPANS,
         SPAN_DESC: SPAN_DESC,
-        FRAME_H: FRAME_H,
         describe: describe,
         setupGrid: setupGrid,
         summary: summary,

@@ -131,5 +131,5 @@ function findTabSection(schema, id) {
   return findSection(schema, function (sec) { return !sec.sheetOnly && sec.id === id; });
 }
 PConf.schemaWalk = { eachItem: eachItem, sectionsOf: sectionsOf, findSection: findSection,
-  findTabSection: findTabSection, ARG: ARG };
+  findTabSection: findTabSection };
 if (typeof module !== 'undefined' && module.exports) { module.exports = PConf.schemaWalk; }

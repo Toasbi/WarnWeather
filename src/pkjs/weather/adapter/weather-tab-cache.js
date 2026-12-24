@@ -175,7 +175,6 @@ function refreshIfStale(settings, seed, nowMs, done) {
 
 module.exports = {
     target: target,
-    tabInUse: tabInUse,
     read: read,
     forPage: forPage,
     refreshIfStale: refreshIfStale,

@@ -577,11 +577,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             lineShowHint: lineShowHint,
             lineFromHint: lineFromHint,
             windScaleHint: windScaleHint,
-            gridLinesHint: gridLinesHint,
-            gridValuesHint: gridValuesHint,
-            gridValuesOptions: gridValuesOptions,
-            gridValuesShown: gridValuesShown,
-            highLowOptions: highLowOptions,
             STRIPE_SCALE: STRIPE_SCALE
         };
     }

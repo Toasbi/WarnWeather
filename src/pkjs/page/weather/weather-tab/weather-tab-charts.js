@@ -1983,7 +1983,6 @@
         stripTickX: stripTickX,
         sunMoonPanelSvg: sunMoonPanelSvg,
         moonPhasePath: moonPhasePath,
-        sunGlyph: sunGlyph,
         dailyStripHtml: dailyStripHtml,
         // The per-hour texts weather-tab.js draws (weather-tab-readouts.js).
         agoText: readouts.agoText,

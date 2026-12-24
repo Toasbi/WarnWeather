@@ -1948,19 +1948,19 @@
 
     var api = {
         ACTS: ACTS, ADD_KEY: ADD_KEY, SHOWS: SHOWS, INTROS: INTROS, SHOW_WHEN: SHOW_WHEN,
-        spanText: spanText, everyText: everyText, clockText: clockText,
+        clockText: clockText,
         summary: summary, listed: listed, wanted: wanted, has: has, syncMirrors: syncMirrors, fieldPicked: fieldPicked,
-        title: title, intro: intro, offBlock: offBlock, showInBlock: showInBlock, daysBlock: daysBlock,
-        hoursBlock: hoursBlock, addRowBlock: addRowBlock, addOptions: addOptions, addPicked: addPicked,
-        removePicked: removePicked, offPicked: offPicked, tickPicked: tickPicked, dayPicked: dayPicked,
+        title: title, intro: intro,
+        addOptions: addOptions,
+        removePicked: removePicked, tickPicked: tickPicked,
         rangeAdded: rangeAdded, rangeRemoved: rangeRemoved, timeOptions: timeOptions, timePicked: timePicked,
-        leadOptions: leadOptions, showWhenHint: showWhenHint, whileOnHint: whileOnHint, checkOptions: checkOptions,
+        leadOptions: leadOptions, showWhenHint: showWhenHint, checkOptions: checkOptions,
         checkHint: checkHint, everyLabel: everyLabel, everyOptions: everyOptions, everyHint: everyHint,
-        CARD_WORDS: CARD_WORDS, TIME_LEFT: TIME_LEFT, SECONDS_HINTS: SECONDS_HINTS, presetsBlock: presetsBlock,
+        TIME_LEFT: TIME_LEFT, SECONDS_HINTS: SECONDS_HINTS, presetsBlock: presetsBlock,
         presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
-        toHint: toHint, secondsHint: secondsHint, flickHint: flickHint, cardCap: cardCap,
+        toHint: toHint, secondsHint: secondsHint, cardCap: cardCap,
         cardName: cardName,
-        cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
+        cardFoot: cardFoot, planBlock: planBlock, scheduleChecks: scheduleChecks,
         updatesFoot: updatesFoot, readLine: readLine, permissionNow: permissionNow, allowNow: allowNow
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

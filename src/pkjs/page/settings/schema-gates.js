@@ -261,7 +261,6 @@ module.exports = {
     FINE_BATTERY_WHEN: FINE_BATTERY_WHEN,
     RADAR_BAR_WHEN: RADAR_BAR_WHEN,
     HEALTH_BAR_WHEN: HEALTH_BAR_WHEN,
-    EXTRA_BARS_WHEN: EXTRA_BARS_WHEN,
     extraBarWhen: extraBarWhen,
     pollenSourceWhen: pollenSourceWhen,
     feedWhen: feedWhen,

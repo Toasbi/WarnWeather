@@ -3442,17 +3442,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         editorBody: editorBody,
         radarSourceValue: radarSourceValue,
         radarSourcePicked: radarSourcePicked,
-        barRenamed: barRenamed,
-        barsCard: barsCard,
-        dailyDaysOptions: dailyDaysOptions,
-        dailyPicked: dailyPicked,
-        keepDailyBold: keepDailyBold,
         DAILY_SHEET: DAILY_SHEET,
         GRAPH_SHEET: GRAPH_SHEET,
         graphSheetSettings: graphSheetSettings,
-        graphPicked: graphPicked,
-        DAILY_FOR_CAL: DAILY_FOR_CAL,
-        batterySaverPauseHint: batterySaverPauseHint
+        DAILY_FOR_CAL: DAILY_FOR_CAL
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ScreensPage = api; }

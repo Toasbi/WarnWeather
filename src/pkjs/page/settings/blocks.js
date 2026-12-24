@@ -1366,16 +1366,8 @@ if (typeof require !== 'undefined') {
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = {
-            radarProviderNote: radarProviderNote,
-            lineSummary: lineSummary,
             lineSwatch: lineSwatch,
-            lineColorSheet: lineColorSheet,
-            lineColorLabel: lineColorLabel,
-            radarColorHint: radarColorHint,
-            tomorrowioBudgetBlock: tomorrowioBudgetBlock,
-            tomorrowioUsageLine: tomorrowioUsageLine,
             rainbowBudgetBlock: rainbowBudgetBlock,
-            rainbowUsageLine: rainbowUsageLine,
             thresholdRangeCfg: thresholdRangeCfg
         };
     }

@@ -178,10 +178,7 @@ function entriesOf(countdown, value, settings, nowMs) {
 }
 
 module.exports = {
-    WINDOWS: WINDOWS,
-    HOLD_MS: HOLD_MS,
     capOf: capOf,
     holdUntil: holdUntil,
-    windowsOf: windowsOf,
     entriesOf: entriesOf
 };

@@ -1567,7 +1567,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         AT: AT,
         LOOK: LOOK,
         PICK: PICK,
-        NEW_FROM: NEW_FROM,
         LIMIT: LIMIT,
         editing: editing,
         normalize: normalize,
@@ -1604,19 +1603,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         graphName: graphName,
         adoptTemplate: adoptTemplate,
         openGraph: openGraph,
-        templateLine: templateLine,
-        optionPicture: optionPicture,
         valuePicture: valuePicture,
-        startOptions: startOptions,
-        createGraph: createGraph,
-        createStyle: createStyle,
-        renameStyle: renameStyle,
-        deletePicked: deletePicked,
-        undoDelete: undoDelete,
-        setScreenGraph: setScreenGraph,
-        toggleScreen: toggleScreen,
-        deletable: deletable,
-        deleteLabel: deleteLabel
+        createGraph: createGraph
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.GraphStylesPage = api; }

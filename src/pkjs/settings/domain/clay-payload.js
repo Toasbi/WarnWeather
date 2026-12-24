@@ -364,7 +364,5 @@ module.exports = {
     truncateUtf8Bytes: truncateUtf8Bytes,
     // The CLAY_VIEW_RESET_MIN flag bit, pinned against config_wire.h by the tests.
     VIEW_RESET_DOUBLE_FLICK: VIEW_RESET_DOUBLE_FLICK,
-    // The CLAY_LARGE_GRAPH_FONT word, exported for the tests.
-    graphOptionsWord: graphOptionsWord,
     DEFAULT_NORAIN_TEXT: DEFAULT_NORAIN_TEXT
 };

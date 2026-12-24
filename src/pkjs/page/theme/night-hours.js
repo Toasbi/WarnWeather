@@ -268,13 +268,7 @@
     }
 
     var api = {
-        PAIRS: PAIRS,
-        nightHoursValue: nightHoursValue,
         nightHoursSeparate: nightHoursSeparate,
-        nightHoursSync: nightHoursSync,
-        nightHoursMode: nightHoursMode,
-        nightFeatureOn: nightFeatureOn,
-        nightHoursHint: nightHoursHint,
         nightFeatureHint: nightFeatureHint,
         onSubmit: onSubmit
     };

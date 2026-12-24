@@ -890,17 +890,12 @@
     }
 
     var api = {
-        DAILY_COUNT: DAILY_COUNT,
-        fetchJson: fetchJson,
         geocodeSearch: geocodeSearch,
         fetchWeather: fetchWeather,
         primeCache: primeCache,
         clearCache: clearCache,
         getGpsFix: getGpsFix,
         reverseGeocode: reverseGeocode,
-        isoOffsetSec: isoOffsetSec,
-        // Exported for direct testing with fixture JSON.
-        adapters: ADAPTERS,
         parsers: {
             openmeteo: parseOpenMeteo,
             dwd: parseBrightsky,

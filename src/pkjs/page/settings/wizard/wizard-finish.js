@@ -98,7 +98,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     var api = {
-        COMPLETING_NAVS: COMPLETING_NAVS,
         itemsOf: itemsOf,
         findItem: findItem,
         applyWizardDefaults: applyWizardDefaults

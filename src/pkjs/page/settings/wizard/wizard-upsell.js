@@ -75,7 +75,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + '</div>';
     }
 
-    var api = { hasKey: hasKey, offered: offered, providerFor: providerFor, html: html };
+    var api = { offered: offered, providerFor: providerFor, html: html };
 
     // Dual-context export — mirrors the tail of src/pkjs/forecast-graphs/domain/forecast-axis.js.
     if (typeof module !== 'undefined' && module.exports) {

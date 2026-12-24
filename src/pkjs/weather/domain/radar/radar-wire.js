@@ -165,7 +165,6 @@ function flatRadarTuples(slotZeroEpoch) {
 module.exports = {
     NUM_BARS: NUM_BARS,
     SLOT_SECONDS: SLOT_SECONDS,
-    LIMIT_TEXT: LIMIT_TEXT,
     slotZeroEpochFor: slotZeroEpochFor,
     clearRadarTuples: clearRadarTuples,
     isClearRadarTuples: isClearRadarTuples,
