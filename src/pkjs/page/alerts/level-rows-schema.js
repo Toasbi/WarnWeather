@@ -60,6 +60,9 @@ var ALERT_VOICE = {
     intro: 'The alert shows from the warn level and stands out more from the danger level. A status ' +
         'slot with Alert highlighting uses the same levels.',
     lookLabel: 'Warn look',
+    // The Warn look is one of the dialog's More options, as the colors are; the goals' Close look
+    // stays in view.
+    lookInMore: true,
     colorLabels: {warn: 'Warn color', danger: 'Danger color'},
     // Unset = AUTO: the theme fg for warn, the contract's red for danger (see the
     // colour rows in levelRows).
@@ -241,13 +244,9 @@ function levelLead(keyStem, voice, hint, gate) {
  * @param {Object} [offWhen] When these highlight-only rows go inert: a goal group's own
  *     switch being off. Absent for an alert group, whose rows style the alert icon too
  *     and so are always live.
- * @param {boolean} joinsAbove Whether the warn look keeps its joinPrevious. In a goal
- *     sheet it follows the hidden companions, which the engine's join look-ahead counts as
- *     a row, so the join has never shown there; in an alert sheet it follows Tomorrow's
- *     mark or Days, and a join would glue it to them, so it starts its own group.
  * @returns {Object[]} The warn look, warn color and danger color rows.
  */
-function levelLook(keyStem, voice, gate, offWhen, joinsAbove, moreLook) {
+function levelLook(keyStem, voice, gate, offWhen) {
     var colorWhen = gates.bothWhen(gate, COLOR_THEME_WHEN);
     var warnLook = {
         // The warn look — the box drawn at the warn level (a goal kind's "close"),
@@ -278,12 +277,12 @@ function levelLook(keyStem, voice, gate, offWhen, joinsAbove, moreLook) {
         showWhen: gate || undefined,
         disabledWhen: offWhen
     };
-    // Deleted rather than built without it, so a goal sheet's warn look keeps its key
-    // order (the golden pins goal sheets byte for byte).
-    if (!joinsAbove) { delete warnLook.joinPrevious; }
-    // An alert's warn look is one of its More options; a goal's stays in view (the
-    // colours are More options on both).
-    if (moreLook) { warnLook.more = true; }
+    // Under More options it follows the alert's Days or Tomorrow's mark, which it has nothing to
+    // do with: a group of its own.
+    if (voice.lookInMore) {
+        delete warnLook.joinPrevious;
+        warnLook.more = true;
+    }
     return [warnLook, {
         // An unset (or black / white) colour is AUTO — status-thresholds.js
         // thresholdColor, the one rule for the packer, the page and the on-open heal
@@ -329,7 +328,7 @@ function levelLook(keyStem, voice, gate, offWhen, joinsAbove, moreLook) {
  *     switch, slider, the two hidden companions, warn look, warn color, danger color.
  */
 function levelRows(keyStem, voice, hint, gate, offWhen) {
-    return levelLead(keyStem, voice, hint, gate).concat(levelLook(keyStem, voice, gate, offWhen, true));
+    return levelLead(keyStem, voice, hint, gate).concat(levelLook(keyStem, voice, gate, offWhen));
 }
 
 module.exports = {

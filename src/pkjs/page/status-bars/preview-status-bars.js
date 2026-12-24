@@ -632,17 +632,6 @@
     }
 
     /**
-     * One bar's picture: its three slots as the watch prints them (barSlots), the date slot as
-     * the first view showing the bar shows it. The Your status bars card draws each bar with it,
-     * dimmed while no screen shows the bar (opts.dim); a bar's dialog draws its bar large
-     * (opts.big).
-     * @param {Object} S Settings.
-     * @param {Object} env Platform env.
-     * @param {string} bar An on-demand.js BARS bar.
-     * @param {{big: boolean, dim: boolean}} [opts] How it is drawn.
-     * @returns {string} HTML ('' for an unknown bar)
-     */
-    /**
      * A bar's slots with the text the watch shows in each: the short forms swapped in where
      * the watch's row would cut a text (preview-watch.js barLabels, the watch pictures' own
      * layout), so a picture never prints a name the watch has shortened.
@@ -660,6 +649,17 @@
         });
     }
 
+    /**
+     * One bar's picture: its three slots as the watch prints them (barSlots), the date slot as
+     * the first view showing the bar shows it. The Your status bars card draws each bar with it,
+     * dimmed while no screen shows the bar (opts.dim); a bar's dialog draws its bar large
+     * (opts.big).
+     * @param {Object} S Settings.
+     * @param {Object} env Platform env.
+     * @param {string} bar An on-demand.js BARS bar.
+     * @param {{big: boolean, dim: boolean}} [opts] How it is drawn.
+     * @returns {string} HTML ('' for an unknown bar)
+     */
     function barPicture(S, env, bar, opts) {
         var st = S || {}, o = opts || {}, b = null;
         BARS.forEach(function (x) { if (x.bar === bar) { b = x; } });

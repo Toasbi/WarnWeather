@@ -3421,19 +3421,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // kind (a confirm sheet's trigger is Save itself).
     var TRIGGER_ATTR = { select: 'data-select', date: 'data-date', edit: 'data-edit-sheet' };
     /**
-     * THE close protocol, run by every dismissal: a pick, the close button, the backdrop,
-     * Escape, a swipe, a second tap on the trigger, and the Save dialog's "Save anyway".
-     * A pending date settle lands first. The sheet goes, and with an edit sheet whatever it
-     * had expanded, which would otherwise come back expanded on reopen; a palette expanded
-     * in the tab body stays, untouched by a select or date sheet closing over its card. The
-     * page repaints, focus returns to the fresh trigger rendered in the old one's place (Save,
-     * for the Save dialog) unless the sheet's close record sends it elsewhere (focusTo) or the
-     * caller asks for none, and the record's onClose runs. A tab switch closes a sheet the same way (switchTab), but
-     * places no focus.
-     * @param {boolean} [noFocus] Place no focus ("Save anyway": the page is leaving).
-     * @returns {void}
-     */
-    /**
      * The trigger a closing sheet hands focus back to: of those carrying its key, the
      * first in the pinned preview when that opened it, else the first outside it (a row),
      * else the first of all.
@@ -3447,6 +3434,20 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       return nodes.length ? nodes[0] : null;
     }
+
+    /**
+     * THE close protocol, run by every dismissal: a pick, the close button, the backdrop,
+     * Escape, a swipe, a second tap on the trigger, and the Save dialog's "Save anyway".
+     * A pending date settle lands first. The sheet goes, and with an edit sheet whatever it
+     * had expanded, which would otherwise come back expanded on reopen; a palette expanded
+     * in the tab body stays, untouched by a select or date sheet closing over its card. The
+     * page repaints, focus returns to the fresh trigger rendered in the old one's place (Save,
+     * for the Save dialog) unless the sheet's close record sends it elsewhere (focusTo) or the
+     * caller asks for none, and the record's onClose runs. A tab switch closes a sheet the same way (switchTab), but
+     * places no focus.
+     * @param {boolean} [noFocus] Place no focus ("Save anyway": the page is leaving).
+     * @returns {void}
+     */
     function closeModal(noFocus) {
       var closing = sheet;
       dateWiring.flushPending();

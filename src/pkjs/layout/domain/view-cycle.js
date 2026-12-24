@@ -1395,11 +1395,6 @@ var LEGACY_PRESET = {
 };
 
 /**
- * Resolve the effective preset key from a settings object, migrating legacy values.
- * @param {Object} state Clay settings (or config-UI state).
- * @returns {string} one of fullCal|compactCal|compactDense|noCal|weatherOnly
- */
-/**
  * The preset a watch actually runs: resolvePresetKey, with the presets a platform can't
  * draw folded to the one its settings radio shows instead (the dormant value's
  * fallback, compactCal). aplite has no radar and no view without top bar, so a stored
@@ -1415,6 +1410,11 @@ function presetKeyFor(state, env) {
   return key;
 }
 
+/**
+ * Resolve the effective preset key from a settings object, migrating legacy values.
+ * @param {Object} state Clay settings (or config-UI state).
+ * @returns {string} one of fullCal|compactCal|compactDense|noCal|weatherOnly
+ */
 function resolvePresetKey(state) {
   state = state || {};
   var p = state.layoutPreset;

@@ -105,13 +105,6 @@
     function settleMs() { return settle.ms; }
 
     /**
-     * Clamp a duration into a range.
-     * @param {number} ms Raw duration.
-     * @param {number} lo Floor.
-     * @param {number} hi Ceiling.
-     * @returns {number} Whole ms inside [lo, hi].
-     */
-    /**
      * The carry curve that opens at a given slope: cubic-bezier(x1, 1, x2,
      * 1) with x1 = 1/slope, x2 interpolated so the two ends are exactly the
      * curves named above. Slopes outside [REST_SLOPE, CARRY_SLOPE] are
@@ -145,6 +138,13 @@
         return 'cubic-bezier(' + x1.toFixed(3) + ', 1, ' + x2.toFixed(3) + ', 1)';
     }
 
+    /**
+     * Clamp a duration into a range.
+     * @param {number} ms Raw duration.
+     * @param {number} lo Floor.
+     * @param {number} hi Ceiling.
+     * @returns {number} Whole ms inside [lo, hi].
+     */
     function boundMs(ms, lo, hi) {
         if (!(ms > lo)) { return lo; }
         if (ms > hi) { return hi; }

@@ -280,7 +280,7 @@ function alertSheet(kind) {
             joinPrevious: true,
             more: true,
             showWhen: looksAheadWhen(key + 'Days', STATUS_THRESHOLDS.ALERT_DAYS_DEFAULT)
-        }], levelLook(kind.keyStem, ALERT_VOICE, null, undefined, false, true))
+        }], levelLook(kind.keyStem, ALERT_VOICE, null))
     };
 }
 // The weather alerts' rows and dialogs, in the card's order: the page's presentation of the
