@@ -226,4 +226,4 @@ function validateEnvelope(envelope, declaredProperties) {
   return { dropped, warnings };
 }
 
-module.exports = { validateEnvelope, SHORT_TEXT_GUIDE_LENGTH };
+module.exports = { validateEnvelope };
