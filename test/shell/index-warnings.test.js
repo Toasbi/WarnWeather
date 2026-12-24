@@ -15,7 +15,7 @@ const { OWN_CALENDAR } = require('../../src/pkjs/alerts/domain/countdown-plugins
 const { calendarValueSlot } = require('../helpers/status-slots.js');
 
 /** Open-Meteo not answering, with its line on the watch: a notice from an hour ago. */
-const SERVER = { key: 'server', type: 'error', html: '', watch: 'Open-Meteo down', provider: 'Open-Meteo',
+const SERVER = { key: 'server', type: 'error', watch: 'Open-Meteo down', provider: 'Open-Meteo',
   since: HARNESS_NOW - HOUR * 1000 };
 
 /**
@@ -64,7 +64,7 @@ test('the page is handed the warnings, and OK on a notice\'s warning takes its l
 });
 
 /** The phone refused its location: a notice from half an hour ago, its line held back on a fresh forecast. */
-const LOCATION = { key: 'location', type: 'error', reason: 'refused', html: '', watch: 'No location access',
+const LOCATION = { key: 'location', type: 'error', reason: 'refused', watch: 'No location access',
   whenStale: true, since: HARNESS_NOW - HOUR * 500 };
 
 /**
