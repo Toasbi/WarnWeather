@@ -100,14 +100,10 @@ test('every threshold kind has toggle + slider + hidden companions wired up', ()
     // The chips' words ride the args, in the group's voice.
     assert.deepEqual(warn[0].rangeFrom, { resolver: 'thresholdRange', args: { keyStem: stem,
       chips: alert ? { warn: 'Warn', danger: 'Danger' } : { warn: 'Close', danger: 'Goal' } } });
-    // The slider is ALWAYS live: the warn level also sets when the alert icon shows,
-    // whether or not the highlight is on — so no gate, not even a mute.
-    assert.equal(warn[0].disabledWhen, undefined,
-      'thresh' + stem + 'Warn slider must stay editable while the highlight is off');
-    // A goal kind's highlight-only rows still disable (not hide) on the toggle; a
-    // weather kind's are always live — they style its alert icon too, which the
-    // slot's Highlight switch does not touch.
-    ['WarnLook', 'WarnColor', 'DangerColor'].forEach(which => {
+    // A goal kind's slider and look disable (not hide) with its switch: they do nothing while it
+    // is off. A weather kind's are always live: its alert shows from the same levels and in the
+    // same look, which the slot's highlight switch does not touch.
+    ['Warn', 'WarnLook', 'WarnColor', 'DangerColor'].forEach(which => {
       const it = map['thresh' + stem + which];
       assertGroupItem(it, stem, 'thresh' + stem + which);
       assert.deepEqual(it[0].disabledWhen, alert ? undefined : { not: { key: 'thresh' + stem + 'On' } },
@@ -548,9 +544,10 @@ test('thresholdValues maps roles to track order by direction and clamps strays',
 // here would be one more thing to drift.
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 
-// A row carrying the given data-k, muted (row class `dis`) — e.g. the warn look's row.
+// A row carrying the given data-k (a slider's data-range), muted (row class `dis`) — e.g. the warn
+// look's row.
 const disabledRowWith = (html, key) => new RegExp('<div class="row[^"]*\\bdis\\b[^"]*">'
-  + '(?:(?!<div class="row)[\\s\\S])*?data-k="' + key + '"').test(html);
+  + '(?:(?!<div class="row)[\\s\\S])*?data-(?:k|range)="' + key + '"').test(html);
 // A card header in a rendered page or dialog: a subheader becomes a card titled by it.
 const cardTitle = title => '<span class="ttl">' + title + '</span>';
 
@@ -650,20 +647,23 @@ test('the pollen slot dialog\'s intro names only the pollen source the Provider 
   });
 });
 
-// A goal kind keeps its switch on the Goals header, and its highlight-only rows mute
-// while it is off.
-test('the goal sheet: the switch rides the Goals header and mutes the warn look while off', () => {
+// A goal kind keeps its switch on the Goals header. Its levels do nothing while it is off (a goal has
+// no alert), so its slider mutes with its look.
+test('the goal sheet: the switch rides the Goals header and mutes the slider and the look while off', () => {
   const page = bootGeneratedPage({ healthMode: 'status', statusHealthLeft: 'steps' });
   page.clickTab('watchface:bars');
   page.openEditSheet('threshSteps');
   // The Goals subheader opens a card of its own; the switch sits in that card's header.
   assert.ok(/<div class="cardHdr"><span class="ttlwrap"><span class="ttl">Goals<\/span>(?:(?!<\/div>)[\s\S])*<button class="sw" data-k="threshStepsOn" data-toggle="1"/
     .test(page.modal.innerHTML), 'the switch rides the Goals card header');
-  assert.ok(disabledRowWith(page.modal.innerHTML, 'threshStepsWarnLook'),
-    'the warn look is muted while the goals are off');
+  const rows = ['threshStepsWarn', 'threshStepsWarnLook'];
+  rows.forEach((key) => {
+    assert.ok(disabledRowWith(page.modal.innerHTML, key), key + ' is muted while the goals are off');
+  });
   page.clickModalToggle('threshStepsOn');
-  assert.ok(!disabledRowWith(page.modal.innerHTML, 'threshStepsWarnLook'),
-    'and live once they are on');
+  rows.forEach((key) => {
+    assert.ok(!disabledRowWith(page.modal.innerHTML, key), key + ' is live once they are on');
+  });
 });
 
 test('the page renders an alert sheet: its Shows on grid, the levels, then the Look, and no switch', () => {

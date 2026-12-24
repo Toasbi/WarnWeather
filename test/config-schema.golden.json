@@ -3884,6 +3884,11 @@
                 "maxKey": "threshStepsMax",
                 "label": "Close · goal",
                 "defaultValue": "",
+                "disabledWhen": {
+                  "not": {
+                    "key": "threshStepsOn"
+                  }
+                },
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -4184,6 +4189,11 @@
                 "maxKey": "threshSleepMax",
                 "label": "Close · goal",
                 "defaultValue": "",
+                "disabledWhen": {
+                  "not": {
+                    "key": "threshSleepOn"
+                  }
+                },
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {
@@ -4484,6 +4494,11 @@
                 "maxKey": "threshDistanceMax",
                 "label": "Close · goal",
                 "defaultValue": "",
+                "disabledWhen": {
+                  "not": {
+                    "key": "threshDistanceOn"
+                  }
+                },
                 "rangeFrom": {
                   "resolver": "thresholdRange",
                   "args": {

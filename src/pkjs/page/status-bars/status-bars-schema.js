@@ -360,8 +360,7 @@ function unitRow(key, hint) {
  * @returns {Object} Schema section (sheetOnly).
  */
 function goalSlotSheet(title, keyStem, hint, gate) {
-    // The Goals switch is the kind's one source of a level: the group's
-    // highlight-only rows go inert with it.
+    // The Goals switch is the kind's one source of a level: the group's rows go inert with it.
     var offWhen = {not: {key: 'thresh' + keyStem + 'On'}};
     // The dialog opens on its Goals, its one card, whose More options end with the slot's Icon
     // row, after the colours: the Icon applies whether the switch is on or off. A pick is no goal,
