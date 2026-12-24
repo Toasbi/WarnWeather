@@ -365,7 +365,6 @@ function gpsFailure(err) {
 module.exports = {
     GPS_CACHE_MAX_AGE_MS: GPS_CACHE_MAX_AGE_MS,
     gpsFailure: gpsFailure,
-    readStoredJson: readStoredJson,
     parseLocationOverride: parseLocationOverride,
     readGeocodeCache: readGeocodeCache,
     writeGeocodeCache: writeGeocodeCache,

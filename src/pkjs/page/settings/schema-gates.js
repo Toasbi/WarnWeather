@@ -109,10 +109,6 @@ var COLOR_THEME_WHEN = {key: 'theme', nin: ['bw', 'bw-light']};
 // the same fact). Fails open for an unknown platform, like every feature-absence
 // capability.
 var LINE_STYLES_WHEN = {env: 'lineStyles'};
-// "This watch is an emery" — emery-only rows whose watch code no other platform carries
-// (the forecast's Left axis card, src/pkjs/forecast-graphs/domain/forecast-axis.js). Fails closed: an
-// unknown platform (no watchInfo) hides them, like largeGraphFont's row.
-var EMERY_WHEN = {env: 'platform', eq: 'emery'};
 // "This watch has graph styles" (platform.js env.graphStyles: emery) — the Graph style card,
 // its sheets and the screen editor's style picker (src/pkjs/forecast-graphs/domain/graph-styles.js). Fails closed.
 var GRAPH_STYLES_WHEN = {env: 'graphStyles'};
@@ -269,7 +265,6 @@ module.exports = {
     feedWhen: feedWhen,
     COLOR_THEME_WHEN: COLOR_THEME_WHEN,
     LINE_STYLES_WHEN: LINE_STYLES_WHEN,
-    EMERY_WHEN: EMERY_WHEN,
     GRAPH_STYLES_WHEN: GRAPH_STYLES_WHEN,
     DAILY_SUMMARY_WHEN: DAILY_SUMMARY_WHEN,
     gateAll: gateAll,
