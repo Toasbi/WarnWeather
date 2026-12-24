@@ -34,7 +34,6 @@ var KEY_SOURCES = require('../weather/keys/key-sources.js');
 // The custom layout's storage (the per-view keys the screens are written to, in a
 // sheetOnly section, and the modes worked out from them) lives in its own module.
 var customLayout = require('../layout/custom-layout-schema.js');
-// Daily summary's keys (layout/domain/daily-summary.js, ADR 0015): its card's row.
 // The gates and copy links the schema's modules share (page/settings/schema-gates.js): the
 // named capability and setting gates, the one-pass gateAll, the link that brings a tab to
 // the front and the link row a reset rides.
@@ -53,7 +52,6 @@ var HEALTH_BAR_WHEN = gates.HEALTH_BAR_WHEN;
 var extraBarWhen = gates.extraBarWhen;
 var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 var LINE_STYLES_WHEN = gates.LINE_STYLES_WHEN;
-var EMERY_WHEN = gates.EMERY_WHEN;
 var GRAPH_STYLES_WHEN = gates.GRAPH_STYLES_WHEN;
 var DAILY_SUMMARY_WHEN = gates.DAILY_SUMMARY_WHEN;
 // The hidden item the saved presets ride a Save in (page/settings/saved-presets-page.js), named once.

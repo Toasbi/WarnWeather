@@ -551,7 +551,6 @@ test('a pan carries the tips with their values and drops them at the viewport ed
     tab.weatherGraphsBlock(state, {}, SEED);
     respond(fixture(), null);
     tab.weatherGraphsBlock(state, {}, SEED);
-    const view = tab._fetchState().view;
     const svg = panelStub(390);
     const px = (h) => h * charts.HOUR_W / charts.DAY_W * 390;
 
@@ -876,7 +875,6 @@ test('a settling pan eases the tips home, and holds back the ones that left the 
     tab.weatherGraphsBlock(state, {}, SEED);
     respond(fixture(), null);
     tab.weatherGraphsBlock(state, {}, SEED);
-    const view = tab._fetchState().view;
     const svg = panelStub(390);
     const px = (h) => h * charts.HOUR_W / charts.DAY_W * 390;
 
@@ -997,7 +995,6 @@ test('tip horizontal clamps: wide tips stay centered; edge hours pin inside the 
     tab.weatherGraphsBlock(state, {}, SEED);
     respond(fx, null);
     tab.weatherGraphsBlock(state, {}, SEED);
-    const view = tab._fetchState().view;
     const svg = panelStub(390);
     // A client x in the MIDDLE of hour h's bar, so the scrub selects h.
     const px = (h) => (h + 0.5) * charts.HOUR_W / charts.DAY_W * 390;

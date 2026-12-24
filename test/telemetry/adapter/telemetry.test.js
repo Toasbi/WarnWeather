@@ -939,9 +939,9 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   layoutPreset: 'custom', healthMode: 'all', radarMode: 'graph', viewCount: '3',
   viewTop0: 'cal3', viewBody0: 'none', viewUpper0: 'weather', viewLower0: 'radar',
   viewOrder0: 'ABCT', viewAlign0: 'bottom',
-  viewTop1: 'radar', viewBody1: 'none', viewUpper1: 'health', viewLower1: 'weather',
+  viewTop1: 'radar', viewUpper1: 'health', viewLower1: 'weather',
   viewOrder1: 'ABCT', viewClockOff1: true, viewStripOff1: true, viewAlign1: 'bottom',
-  viewTop2: 'cal2', viewBody2: 'none', viewUpper2: 'radar', viewLower2: 'health',
+  viewTop2: 'cal2', viewUpper2: 'radar', viewLower2: 'health',
   viewOrder2: 'ACBT', viewClockOff2: false, viewStripOff2: true, viewAlign2: 'center',
   // Graph styles (emery): the flick screens' forecast graphs on styles 2 and 3, both at 5 days,
   // the longest option, so graphStyleCount and the screens' lengths report: the second screen's

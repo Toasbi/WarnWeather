@@ -518,7 +518,6 @@ test('a goal kind\'s white pick previews the goal green the watch draws (not whi
 // --- the engine's role/zone mapping -----------------------------------------
 
 test('thresholdValues maps roles to track order by direction and clamps strays', () => {
-  const E = PC.engine;
   const below = { min: 0, max: 20000, dir: 'below', seedWarn: 5000, seedDanger: 2500 };
   assert.deepEqual(PC.rangeControl.thresholdValues(below, '5000', '2500'),
     { lo: 2500, hi: 5000, warn: 5000, danger: 2500 });
@@ -921,7 +920,6 @@ test('hidden Danger/Max companions survive hydrate → serialize', () => {
 // resolve step separates the pair by one span, keeping the danger thumb's stored
 // position wherever possible.
 test('an equal legacy pair renders separated, even pinned at a track end', () => {
-  const E = PC.engine;
   const above = { min: 0, max: 300, dir: 'above', step: 10, minSpan: 10, seedWarn: 100, seedDanger: 150 };
   assert.deepEqual(PC.rangeControl.thresholdValues(above, '300', '300'),
     { lo: 290, hi: 300, warn: 290, danger: 300 }, 'above-kind at max: warn pushed down');

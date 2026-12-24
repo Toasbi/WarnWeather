@@ -382,7 +382,6 @@ test('the released tint tracks the next fill pick again', () => {
 test('the migration leaves a tint the user really picked alone', () => {
   const store = installFakeStorage();
   const mods = loadUpgradeModules();
-  const lineStyle = require('../../../src/pkjs/forecast-graphs/domain/line-style');
   const now = new Date(2026, 7, 26, 9, 0, 0);
   seedUpgradedInstall(store, mods.claySettings, mods.KEYS, now);
 

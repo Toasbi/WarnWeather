@@ -21,15 +21,6 @@
 var NAME = 'page-messages';
 
 /**
- * @param {?Object} pebble The Pebble object, or null where there is none.
- * @returns {boolean} Whether this Pebble app hands PKJS the settings page's messages: it has
- *   Pebble.sendConfigMessage, the line's other way.
- */
-function available(pebble) {
-    return Boolean(pebble) && typeof pebble.sendConfigMessage === 'function';
-}
-
-/**
  * @param {*} respond A configmessage event's respond.
  * @returns {function(*): void} It, answering once (a second answer is dropped); a function that
  *   does nothing where the event brought none.
@@ -98,7 +89,6 @@ function init(pebble, handlers) {
 }
 
 module.exports = {
-    available: available,
     answer: answer,
     init: init
 };

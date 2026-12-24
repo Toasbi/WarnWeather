@@ -286,8 +286,8 @@ in this update") follow the content style of PatternFly, Red Hat's open source d
 The weather plugins are plugin-only pbws for the Pebble app's plugin system, which is on for
 everyone from Pebble app 2.0.0.
 They are released separately from the watchface, with their own UUID, version and
-CHANGELOG. The watchface doesn't read plugins yet. `plugins/README.md` has the layout,
-build and release steps.
+CHANGELOG. The watchface doesn't get its weather from them (it reads other apps' plugins, through
+`plugin-reader.js` above). `plugins/README.md` has the layout, build and release steps.
 
 - Plugin code is not bound by the ES5 rule. It runs in the Pebble app's plugin engine,
   never on aplite's JavaScriptCore, so syntax up to ES2017 is fine. It has `fetch`, not

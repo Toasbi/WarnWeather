@@ -21,7 +21,6 @@ var failure = http.failure;
 // Location storage/parse helpers (GPS cache, geocode cache + backoff, override
 // parser) live in location.js; the orchestration below keeps their names.
 var locationLib = require('./location.js');
-var readStoredJson = locationLib.readStoredJson;
 var parseLocationOverride = locationLib.parseLocationOverride;
 var readGeocodeCache = locationLib.readGeocodeCache;
 var writeGeocodeCache = locationLib.writeGeocodeCache;

@@ -551,7 +551,7 @@ test('boot-only dev-config keys never persist into the settings blob', () => {
   // The denylist had drifted before: four boot-only keys (the update-check trio
   // and devPhoneBattery) leaked into the persisted blob, where they stayed even
   // after being deleted from dev-config.js. Pin every known boot-only key.
-  const store = installFakeStorage();
+  installFakeStorage();
   delete require.cache[require.resolve('../../../src/pkjs/settings/adapter/clay-settings')];
   const claySettings = require('../../../src/pkjs/settings/adapter/clay-settings');
   claySettings.seedDefaults(COLORS);

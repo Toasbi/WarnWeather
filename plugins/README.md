@@ -12,7 +12,7 @@ can publish a plugin (the guide's
 [plugin guide](https://developer.repebble.com/guides/plugins/preview/) has the API, and its
 changelog says what changed in each version of the Pebble app.
 
-The watchface doesn't read plugins yet. For hourly data the shared weather vocabulary has only
+The watchface doesn't get its weather from plugins yet. For hourly data the shared weather vocabulary has only
 temperature and condition, with no rain, wind or UV, which is too little for the watchface's graphs.
 The plan is to propose the extended readings below upstream, then add a provider to the watchface
 that reads them.

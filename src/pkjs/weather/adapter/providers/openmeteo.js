@@ -1,6 +1,5 @@
 var WeatherProvider = require('../provider.js');
 var request = WeatherProvider.request;
-var failure = WeatherProvider.failure;
 
 var hourlyWindow = require('../../domain/hourly-window.js');
 var dayPeaks = require('../../domain/day-peaks.js');
