@@ -167,6 +167,13 @@ test('shell.html sizes the colour readout to fit a row beside the Edit button', 
     'and 33px is the height the trimmed readout has to fit inside');
 });
 
+test('shell.html: the pane switcher\'s rules outrank the segmented control\'s, whose wider padding would push it '
+  + 'past a 320 px phone\'s edge', () => {
+  assert.match(shell, /\.seg\.pane-seg \{[^}]*width: 100%/);
+  assert.match(shell, /\.seg\.pane-seg button \{[^}]*padding: 7px 6px/);
+  assert.doesNotMatch(shell, /\n\s*\.pane-seg/, 'one class ties with .seg, and the later rule wins');
+});
+
 test('shell.html gives the Edit button a height floor so a control-less row matches the slots', () => {
   // `.row .rgt.has-pen` stretches the button to whatever control sits beside it, but a
   // type:'sheet' row has an EMPTY control cell — without this floor its Edit button

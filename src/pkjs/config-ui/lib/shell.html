@@ -304,8 +304,8 @@
   .hrs-dash { color: var(--muted); font-weight: 600; }
   /* the switcher of a tab's panes (engine renderPanes): its segments share the width by their
      labels' length, so the longest still fits a 320 px phone, each tall enough for a thumb */
-  .pane-seg { display: flex; width: 100%; margin-bottom: 14px; padding: 4px; border-radius: 12px; }
-  .pane-seg button { flex: 1 1 auto; min-height: 40px; padding: 7px 6px; border-radius: 9px; white-space: normal; line-height: 1.2; }
+  .seg.pane-seg { display: flex; width: 100%; margin-bottom: 14px; padding: 4px; border-radius: 12px; }
+  .seg.pane-seg button { flex: 1 1 auto; min-height: 40px; padding: 7px 6px; border-radius: 9px; line-height: 1.2; }
   /* the preview pinned over a tab's or a pane's cards (engine renderPin): it stays in view while
      they scroll under it, on the page ground */
   .pin { position: sticky; top: 0; z-index: 6; background: var(--bg); margin: 0 -16px; padding: 0 16px 14px; -webkit-transform: translateZ(0); transform: translateZ(0); }
@@ -749,6 +749,8 @@
   .dlg-ttlline { display: flex; align-items: center; min-width: 0; }
   /* the title wraps rather than cut a metric's name short; its '?' rides the last word */
   .dlg-ttl { font: 800 19px 'Inter', sans-serif; letter-spacing: -.02em; color: var(--lbl); line-height: 1.2; overflow-wrap: break-word; word-wrap: break-word; min-width: 0; }
+  /* The longest word of a title ("OpenWeatherMap") fits beside Done on the narrowest phones. */
+  @media (max-width: 349px) { .dlg-ttl { font-size: 16px; } }
   .dlg-ttl .nw { white-space: nowrap; display: inline-flex; align-items: center; }
   .dlg-ttl .info-q { margin-left: 3px; letter-spacing: 0; }
   .dlg-done { flex: none; padding: 9px 18px; border: none; border-radius: 11px; background: var(--accent-fill); color: #FFFFFF; font: 700 14px 'Inter', sans-serif; box-shadow: 0 4px 14px rgba(250,74,53,0.35); cursor: pointer; }
@@ -779,8 +781,9 @@
      one line */
   .ui-new { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 14px 16px; border: none; background: none; text-align: left; font: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
   .ui-new .ui-ic { flex: none; color: var(--link); }
-  .ui-new .ui-n { flex: 1 0 auto; color: var(--link); }
-  .ui-new .ui-d { flex: 0 1 auto; min-width: 0; text-align: right; }
+  /* The side note wraps before the name does, and no word of either is cut. */
+  .ui-new .ui-n { flex: 1 1 auto; color: var(--link); }
+  .ui-new .ui-d { flex: 0 100 auto; text-align: right; }
   /* a list's row that opens something (listRow): its words, the red arrow, then the × that
      takes it out where it can go; a row without one ends 16px in, as it starts */
   .ui-item { display: flex; align-items: center; }
