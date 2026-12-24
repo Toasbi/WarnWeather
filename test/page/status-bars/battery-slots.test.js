@@ -185,7 +185,7 @@ test('the Watch battery dialog: its Look, what the text shows, then the pair\'s 
     'batterySlotSeparator', 'batterySlotSeparatorCustom', 'batterySlotSeparatorSpaced']);
   const display = row('batterySlotDisplay');
   assert.equal(display.type, 'segmented');
-  assert.equal(display.label, 'Value selection', 'named like the temperature slot\'s');
+  assert.equal(display.label, 'Shows', 'named like the temperature slot\'s');
   assert.deepEqual(display.options, [['Percentage', 'percent'], ['Days left', 'days'], ['Both', 'both']]);
   assert.equal(display.defaultValue, 'percent');
   assert.deepEqual(Object.keys(display.hintByValue), ['days', 'both'], 'the percentage needs no words');
@@ -211,33 +211,27 @@ test('the steps every how-to for the days ends on name this dialog\'s rows and t
     assert.ok(howTo.endsWith(', ' + batteryDays.DAYS_STEPS), howTo.slice(0, 40) + '…: ends on the steps'));
 });
 
-test('the hints under Days left and Both say when the percentage shows, then name Muninn on its own line', () => {
+test('the hints under Days left and Both say where the days come from and what shows without them', () => {
   const hints = row('batterySlotDisplay').hintByValue;
-  ['days', 'both'].forEach((value) => {
-    const hint = hints[value];
-    const parts = hint.split('<span style="display:block;margin-top:6px">');
-    assert.equal(parts.length, 2, value + ': one line set apart');
-    assert.equal(parts[0].indexOf('Muninn'), -1, value + ': the first line is about the watch');
-    // "New": after a charge the days from before it stay hidden until a new estimate
-    // arrives (status_row.c shows_battery_days).
-    assert.match(parts[0], /while the watch charges, your phone is out of reach, or there is no new estimate\.$/);
-    assert.match(parts[1], /^The days are an estimate from the <a href='https:\/\/apps\.repebble\.com\/muninn-battery-wisdom_[0-9a-f]+'>Muninn app<\/a>, which has to be on your watch\.<\/span>$/);
-    // What the mode shows is in the picture of the bar above the rows: the hint does not repeat it.
-    assert.equal(hint.indexOf('80%'), -1, value);
-    assert.equal(hint.indexOf('Order'), -1, value);
-    assert.ok(hint.replace(/<[^>]+>/g, '').length < 190, value + ': short');
-  });
-  assert.match(hints.days, /^Shows the percentage instead while/);
-  assert.match(hints.both, /^Shows the percentage alone while/);
+  // "New": after a charge the days from before it stay hidden until a new estimate
+  // arrives (status_row.c shows_battery_days). What the mode shows is in the picture of the bar
+  // above the rows: the hint does not repeat it.
+  const hint = 'An estimate from the Muninn app, which has to be on your watch. Without a new one, the slot shows '
+    + 'the percentage';
+  assert.equal(hints.days.replace(/<[^>]+>/g, ''), hint + '.');
+  assert.equal(hints.both.replace(/<[^>]+>/g, ''), hint + ' alone.');
+  ['days', 'both'].forEach((value) => assert.match(hints[value],
+    /<a href='https:\/\/apps\.repebble\.com\/muninn-battery-wisdom_[0-9a-f]+'>Muninn app<\/a>/, value));
 });
 
-test('a note above the rows names the Muninn plugin while the slot does not show the days, where they can be read', () => {
+test('a note above the rows says how to show the days while the slot does not show them, where they can be read', () => {
   assert.deepEqual(MUNINN_NOTE.map((i) => [i.type, i.style]), [['subheader', 'info'], ['staticText', undefined]]);
   assert.equal(MUNINN_NOTE[0].text, 'Days left from Muninn', 'titled as the Plugin value dialog\'s Muninn note');
   assert.ok(BATTERY.items.indexOf(MUNINN_NOTE[1]) < BATTERY.items.indexOf(row('batterySlotLook')), 'above the rows');
   const text = MUNINN_NOTE[1].text;
-  assert.match(text, /the Muninn plugin, part of the <a href='https:\/\/apps\.repebble\.com\/muninn-battery-wisdom_[0-9a-f]+'>Muninn app<\/a>, which has to be on your watch/);
-  assert.ok(text.endsWith('To show the days, ' + batteryDays.DAYS_STEPS), 'then how to show them');
+  assert.equal(text.replace(/<[^>]+>/g, ''), 'The slot can show how many days your watch has left. To show them, install '
+    + 'the Muninn app on your watch, ' + batteryDays.DAYS_STEPS);
+  assert.match(text, /<a href='https:\/\/apps\.repebble\.com\/muninn-battery-wisdom_[0-9a-f]+'>Muninn app<\/a>/);
   const noteShows = (S, env) => MUNINN_NOTE.map((item) => visible(item, S, env));
   [{}, { batterySlotDisplay: 'days' }, { batterySlotLook: 'text' }, { batterySlotLook: 'both', batterySlotDisplay: 'percent' }]
     .forEach((S) => assert.deepEqual(noteShows(S, BASALT), [true, true], JSON.stringify(S) + ': no days on the watch'));
@@ -247,7 +241,7 @@ test('a note above the rows names the Muninn plugin while the slot does not show
   assert.deepEqual(noteShows({}, NO_PLUGINS), [false, false], 'no days without plugins');
 });
 
-test('the dialog\'s rows: the drawn battery\'s Look alone; the text looks add Value selection, Both the pair\'s rows', () => {
+test('the dialog\'s rows: the drawn battery\'s Look alone; the text looks add Shows, Both the pair\'s rows', () => {
   assert.deepEqual(shown(BATTERY, {}, BASALT), ['batterySlotLook'], 'the Icon look, the default: nothing else to set');
   assert.deepEqual(shown(BATTERY, { batterySlotLook: 'icon', batterySlotDisplay: 'both', batterySlotSeparator: 'custom' },
     BASALT), ['batterySlotLook'], 'whatever the text is set to');
@@ -292,7 +286,7 @@ test('the pair\'s rows are the temperature slot\'s, on the battery\'s own sample
   // The fit rule's hint is on Custom alone: no preset can outgrow the slot (battery-days.test.js
   // walks every form), and a custom one only has its spaces to drop.
   assert.deepEqual(Object.keys(byKey.batterySlotSeparator.hintByValue), ['custom']);
-  assert.equal(byKey.batterySlotSeparator.hintByValue.custom, 'If the pair doesn\'t fit, the slot drops the spaces.');
+  assert.equal(byKey.batterySlotSeparator.hintByValue.custom, 'Where this doesn\'t fit, the slot drops the spaces.');
 });
 
 test('the Separator row\'s hint says all that can happen: only a spaced custom separator is narrowed', () => {

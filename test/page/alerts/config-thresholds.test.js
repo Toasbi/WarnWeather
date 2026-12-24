@@ -629,9 +629,8 @@ test('the sheets: the levels and look stay live whatever the slot Highlight, whi
 test('the pollen slot dialog\'s intro names only the pollen source the Provider reads', () => {
   const INTRO = '<div class="card nohdr dlg-intro"><div class="intro">Today’s highest pollen level, from 0 (none) '
     + 'to 3 (high).<p class="intro-more">';
-  const DWD = 'It comes from the DWD’s pollen index, with half levels like 1-2. It covers Germany; elsewhere the '
-    + 'slot shows --.';
-  const CAMS = 'It comes from the CAMS forecast (Open-Meteo). It covers Europe; elsewhere the slot shows --.';
+  const DWD = 'The DWD’s pollen index covers Germany and has half levels, like 1-2. Elsewhere, the slot shows --.';
+  const CAMS = 'The CAMS forecast (Open-Meteo) covers Europe. Elsewhere, the slot shows --.';
   [['dwd', DWD], ['openmeteo', CAMS], ['metno', CAMS]].forEach(([provider, note]) => {
     const page = bootGeneratedPage({ provider });
     page.clickTab('watchface:bars');
@@ -1358,22 +1357,22 @@ test('a goal kind\'s dialog opens on its Goals; an alert kind\'s closes on its A
     assert.equal(sheetFor(stem).items[0], headerFor(stem), stem + ': the Goals header opens the dialog');
   });
   // An alert kind's slot sheet holds its own rows (Pollen has none), then its highlight group
-  // follows as a card of its own: the 'Alert highlighting' header, the switch, then a
+  // follows as a card of its own: the 'Alert highlighting' header with the switch, then a
   // row leading to the kind's alert sheet on the Alerts tab, where its levels and
-  // colours are set (it replaced the info box that pointed there).
+  // colours are set.
   ALERT_STEMS.forEach(stem => {
     const items = sheetFor(stem).items;
     const n = items.length;
     assert.ok(items.slice(0, n - 3).every((it) => it.type !== 'subheader'), stem + ': the slot\'s own rows come first');
-    assert.deepEqual(items[n - 3], { type: 'subheader', text: 'Alert highlighting' },
-      stem + ' the highlight group opens its own card');
-    assert.deepEqual(items[n - 2], {
-      type: 'toggle', messageKey: 'thresh' + stem + 'On', label: 'Alert highlighting',
-      hintByValue: {
-        true: 'Fills this slot when the value reaches the danger level, and draws the warn look when it reaches the warn level.'
-      },
-      defaultValue: false
-    }, stem + ' the highlight group leads with its switch');
+    assert.deepEqual(items[n - 3], {
+      type: 'subheader', text: 'Alert highlighting', toggleKey: 'thresh' + stem + 'On',
+      // Pollen's slot shows today's level alone, so only the others say that tomorrow's never counts.
+      intro: 'Draws the warn look from the warn level and fills the slot from the danger level.'
+        + (stem === 'Pollen' ? '' : ' Only today\'s values count.')
+    }, stem + ' the highlight group opens its own card, its switch in the header');
+    assert.deepEqual(items[n - 2],
+      { type: 'toggle', messageKey: 'thresh' + stem + 'On', label: 'Alert highlighting', defaultValue: false },
+      stem + ' the switch the header hosts');
     const alertDays = levelsSheetFor(stem).items.find(it => it.messageKey === 'alert' + stem + 'Days');
     assert.deepEqual(items[n - 1], {
       type: 'sheet', sheetId: 'alert' + stem, label: 'Alert levels and colors', navNote: 'Alerts',
@@ -1542,7 +1541,7 @@ const BOLD_CODES = {
 const BOLD_SHEET_ROWS = {
   Temp: ['tempSlotDisplay', 'tempSlotOrder', 'tempSlotSeparator', 'tempSlotSeparatorCustom',
     'tempSlotSeparatorSpaced', 'tempSlotUnit', 'tempSlotIcon'],
-  Sun: ['statusForecastLeftSunShows', 'staticText', 'dayLengthSlotIcon'],
+  Sun: ['statusForecastLeftSunShows', 'dayLengthSlotIcon'],
   Pressure: ['pressureSlotUnit', 'pressureSlotIcon'],
   Countdown: ['countdownSlotUnit'],
   Date: ['dateSlotMonthFormat', 'dateSlotFullFormat'],
@@ -1607,7 +1606,7 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
     Aqi: 'the air quality index', Pollen: 'the pollen level' };
   // Each intro names the kind's alert icon (the owner's glossary) and when it shows.
   const ICON = { Uv: 'UV', Wind: 'wind', Gust: 'gust', Aqi: 'air quality', Pollen: 'pollen' };
-  // The slot's "Tomorrow's peak mark" choices, the same list (schema nextDayMarkOptions).
+  // The slot's "Tomorrow's mark" choices, the same list (schema nextDayMarkOptions).
   const MARKS = [['»6', 'raquo'], ['>6', 'gt'], ['+6', 'plus'], ['6*', 'star'], ['No mark', 'none']];
   sheets.forEach((s) => {
     const stem = s.sheetId.slice('alert'.length);
@@ -1834,27 +1833,24 @@ test('the watch battery\'s sheet holds its Look, so the pencil opens it in every
     null, 'batteryPct is no slot item any more');
 });
 
-test('the Temp sheet leads with its Value selection, and Show unit closes it', () => {
+test('the Temp sheet leads with its Shows, and Unit closes it', () => {
   const items = sheetFor('Temp').items;
   const disp = items[0];
-  assert.equal(disp.messageKey, 'tempSlotDisplay', 'Value selection leads the sheet');
+  assert.equal(disp.messageKey, 'tempSlotDisplay', 'Shows leads the sheet');
   const shown = items.filter((it) => !it.more);
-  assert.equal(shown[shown.length - 1].messageKey, 'tempSlotUnit', 'Show unit closes its rows in view');
+  assert.equal(shown[shown.length - 1].messageKey, 'tempSlotUnit', 'Unit closes its rows in view');
   assert.deepEqual([items[items.length - 1].messageKey, items[items.length - 1].more], ['tempSlotIcon', true],
     'its Icon row last, under More options');
   assert.equal(disp.type, 'segmented');
   assert.equal(disp.defaultValue, 'actual', 'shipped behaviour: the actual temp');
-  assert.equal(disp.label, 'Value selection');
+  assert.equal(disp.label, 'Shows');
   assert.deepEqual(disp.options,
     [['Temp', 'actual'], ['Feels like', 'feels'], ['Both', 'both']]);
-  // One hint per SELECTED mode; the measured temperature (the default) needs none.
+  // Only Feels like needs words: where its formula is set.
   assert.equal(disp.hint, undefined, 'no all-options hint');
-  assert.equal(disp.hintByValue.actual, undefined, 'the default mode has no hint');
+  assert.deepEqual(Object.keys(disp.hintByValue), ['feels']);
   assert.equal(disp.hintByValue.feels.replace(/<[^>]+>/g, ''),
     'The feels-like temperature. Its formula is in Setup › Data sources › Weather.');
-  // Both shows the pair on the default separator and names the rows that shape it.
-  assert.equal(disp.hintByValue.both,
-    'Shows the temperature and the feels-like temperature, like 12|10. Order and Separator set how the pair looks.');
   // No gate of its own: it inherits the sheet's THRESHOLD_WHEN, so aplite (which
   // has no Edit sheets) deliberately never reaches it — feels-like is left out
   // there entirely (slot mode AND graph metric, see the forecastMetric resolver).
@@ -1863,12 +1859,12 @@ test('the Temp sheet leads with its Value selection, and Show unit closes it', (
   assert.equal(disp.disabledWhen, undefined);
 });
 
-test('the UV sheet: the Value selection group, then the highlight group', () => {
+test('the UV sheet: the Shows group, then the highlight group', () => {
   const items = sheetFor('Uv').items;
   const disp = items[0];
-  assert.equal(disp.messageKey, 'uvSlotDisplay', 'Value selection leads the sheet');
+  assert.equal(disp.messageKey, 'uvSlotDisplay', 'Shows leads the sheet');
   assert.equal(disp.type, 'segmented');
-  assert.equal(disp.label, 'Value selection');
+  assert.equal(disp.label, 'Shows');
   assert.equal(disp.defaultValue, 'current', 'shipped behaviour: the current index');
   assert.deepEqual(disp.options, [['Now', 'current'], ['Day max', 'max'], ['Both', 'both']]);
   // A static hint per SELECTED mode (Now, the default, gets none); only AQI adds a
@@ -1884,7 +1880,7 @@ test('the UV sheet: the Value selection group, then the highlight group', () => 
   assert.deepEqual(items.map(it => it.messageKey || it.type),
     ['uvSlotDisplay', 'uvSlotOrder', 'uvSlotSeparator', 'uvSlotSeparatorCustom',
       'uvSlotSeparatorSpaced', 'uvSlotNextDayMark', 'uvSlotIcon', 'subheader', 'threshUvOn', 'sheet'],
-    'Value selection → Order → separator rows → Tomorrow\'s peak mark → Icon, then the highlight group');
+    'Shows → Order → separator rows → Tomorrow\'s mark → Icon, then the highlight group');
   ['uvSlotOrder', 'uvSlotSeparator', 'uvSlotSeparatorCustom', 'uvSlotSeparatorSpaced',
     'uvSlotNextDayMark'].forEach((key) => {
     const row = items.find(it => it.messageKey === key);
@@ -1893,26 +1889,18 @@ test('the UV sheet: the Value selection group, then the highlight group', () => 
   });
   assert.deepEqual([items[6].more, items[6].joinPrevious], [true, undefined],
     'the Icon row waits under More options too, a row of its own after the pair\'s');
-  assert.equal(items[7].text, 'Alert highlighting', 'the highlight group opens its own card');
-  assert.equal(items[8].joinPrevious, undefined, 'its switch leads it');
+  assert.deepEqual([items[7].text, items[7].toggleKey], ['Alert highlighting', items[8].messageKey],
+    'the highlight group opens its own card, its switch in the header');
   assert.equal(items[9].sheetId, 'alertUv', 'the row into the alert sheet (Alerts tab) follows the switch');
   assert.equal(disp.disabledWhen, undefined, 'not muted by the highlight toggle');
-  // Tomorrow's peak mark explains its one value that needs it.
+  // Tomorrow's mark explains its one value that needs it.
   assert.deepEqual(items[5].hintByValue, { none: 'Tomorrow\'s peak then looks the same as today\'s.' });
 });
 
-// --- the Value selection hint: the SELECTED mode's copy, static by value ------------
-
-// Each kind's noun and sample pair, as dayMaxRows builds them.
-const DAY_MAX_COPY = {
-  uv: { noun: 'UV index', sample: '3/7' },
-  wind: { noun: 'wind', sample: '12/30' },
-  gust: { noun: 'gusts', sample: '20/45' },
-  aqi: { noun: 'air quality index', sample: '42/58' }
-};
+// --- the Shows hint: the SELECTED mode's copy, static by value ------------
 
 /**
- * A day-max kind's Value selection hint as the engine shows it: the hintFrom
+ * A day-max kind's Shows hint as the engine shows it: the hintFrom
  * resolver's answer (AQI's source note) when it gives one, else the static
  * hintByValue for the shown value (engine renderRow).
  * @param {string} prefix 'uv' | 'wind' | 'gust' | 'aqi'.
@@ -1926,45 +1914,17 @@ function dayMaxHintOf(prefix, S, value) {
   return derived !== undefined ? derived : item.hintByValue[value];
 }
 
-test('dayMaxHint: Now gets no hint; Day max and Both each explain themselves alone', () => {
-  // Now is the default and the pill says it: no hint (settings audit, owner rule).
-  catalog.DAY_MAX_KINDS.forEach((prefix) => {
-    assert.strictEqual(dayMaxHintOf(prefix, {}, 'current'), undefined, prefix + ' Now: no hint');
-  });
-  assert.equal(dayMaxHintOf('uv', {}, 'max'),
-    'Shows the highest UV index left today while that peak is still ahead or happening now. After'
-    + ' it, the slot shows tomorrow\'s peak with Tomorrow\'s peak mark, or the current reading if'
-    + ' tomorrow\'s isn\'t known. Tomorrow\'s peak never triggers Alert highlighting.');
-  assert.equal(dayMaxHintOf('uv', {}, 'both'),
-    'Shows the UV index now and the highest left today, like 3/7, while that peak is still ahead or'
-    + ' happening now. After it, tomorrow\'s peak takes its place with Tomorrow\'s peak'
-    + ' mark, or the current reading shows alone if tomorrow\'s isn\'t known. Tomorrow\'s peak never'
-    + ' triggers Alert highlighting.');
-});
-
-test('dayMaxHint: every day-max kind carries a static by-value hint on its own noun and samples', () => {
+test('the Shows hints: Now has none; Day max and Both say what the slot shows', () => {
   catalog.DAY_MAX_KINDS.forEach((prefix) => {
     const item = itemsByKey()[prefix + 'SlotDisplay'][0];
-    const copy = DAY_MAX_COPY[prefix];
-    assert.equal(item.label, 'Value selection', prefix);
+    assert.equal(item.label, 'Shows', prefix);
     assert.deepEqual(item.options, [['Now', 'current'], ['Day max', 'max'], ['Both', 'both']], prefix);
-    assert.deepEqual(Object.keys(item.hintByValue).sort(), ['both', 'max'], prefix + ': Now needs none');
-    assert.ok(item.hintByValue.max.indexOf('Shows the highest ' + copy.noun + ' left today while ') === 0,
-      prefix + ' max: ' + item.hintByValue.max);
-    assert.ok(item.hintByValue.both.indexOf('Shows the ' + copy.noun + ' now and the highest left today, like '
-      + copy.sample + ', ') === 0, prefix + ' both: ' + item.hintByValue.both);
-    ['max', 'both'].forEach((mode) => {
-      const h = item.hintByValue[mode];
-      // No warn number: the slot's day max no longer hangs on a level.
-      assert.doesNotMatch(h, /warn|level|\d+ \(/, prefix + ' ' + mode + ': no level');
-      // One sentence about highlighting: tomorrow's peak never triggers it.
-      assert.equal(h.match(/highlight/gi).length, 1, prefix + ' ' + mode + ': one highlighting word');
-      assert.match(h, /Tomorrow's peak never triggers Alert highlighting\.$/, prefix + ' ' + mode);
-      assert.doesNotMatch(h, /is highlighted/, prefix + ' ' + mode + ': no "tomorrow is highlighted"');
-      // The mark is a choice, so the hint names the row instead of quoting one glyph.
-      assert.equal(h.indexOf('»'), -1, prefix + ' ' + mode + ': no hard-coded » mark');
-      assert.match(h, /Tomorrow's peak mark/, prefix + ' ' + mode + ': names the mark row');
-    });
+    // Now is the default and the pill says it (settings audit, owner rule).
+    assert.strictEqual(dayMaxHintOf(prefix, {}, 'current'), undefined, prefix + ' Now: no hint');
+    assert.deepEqual(item.hintByValue, {
+      max: 'The highest value for the rest of today. After the peak, the slot shows tomorrow\'s.',
+      both: 'The value now and the highest for the rest of today. After the peak, the slot shows tomorrow\'s.'
+    }, prefix);
     // Only AQI keeps a resolver (its source note); the rest need none.
     assert.equal(Boolean(item.hintFrom), prefix === 'aqi', prefix + ' hintFrom');
   });
@@ -1976,8 +1936,8 @@ test('dayMaxHint: AQI closes on its source note via the resolver, from the same 
   assert.deepEqual(Object.keys(item.hintFrom.args), ['notes'],
     'one table: the resolver closes the static hint the engine hands it (args.staticHint)');
   assert.equal(item.hintFrom.args.keyStem, undefined, 'the resolver reads no levels');
-  const waqi = ' Your AQI provider (WAQI) has no forecast, so the current reading shows.';
-  const auto = ' Auto mostly reads WAQI, which has no forecast, so the current reading shows.';
+  const waqi = ' WAQI has no forecast, so the slot shows the current value.';
+  const auto = ' Auto mostly reads WAQI, which has no forecast, so the slot shows the current value.';
   ['max', 'both'].forEach((mode) => {
     const full = item.hintByValue[mode];
     // An absent source reads as WAQI, the default.
@@ -2007,15 +1967,15 @@ test('dayMaxHint: the same text whatever the levels, the units or the switch', (
 test('dayMaxHint: the sheet renders the selected mode\'s hint', () => {
   const page = bootGeneratedPage({ provider: 'dwd', uvSlotDisplay: 'max' });
   page.openEditSheet('threshUv');
-  assert.ok(page.modal.innerHTML.indexOf('Shows the highest UV index left today') !== -1, 'the Day max hint');
+  assert.ok(page.modal.innerHTML.indexOf('The highest value for the rest of today.') !== -1, 'the Day max hint');
   assert.equal(page.modal.innerHTML.indexOf('data-range="threshUvWarn"'), -1,
     'no slider here: the slot sheet only points at the alert sheet');
   const aqi = bootGeneratedPage({ provider: 'dwd', aqiSlotDisplay: 'both' });
   aqi.openEditSheet('threshAqi');
   assert.ok(aqi.modal.innerHTML.indexOf('data-hint-for="aqiSlotDisplay"') !== -1,
     'the AQI hint is marked for the in-place repaint');
-  assert.ok(aqi.modal.innerHTML.indexOf('like 42/58') !== -1, 'the AQI Both hint');
-  assert.ok(aqi.modal.innerHTML.indexOf('Your AQI provider (WAQI) has no forecast') !== -1,
+  assert.ok(aqi.modal.innerHTML.indexOf('The value now and the highest for the rest of today.') !== -1, 'the AQI Both hint');
+  assert.ok(aqi.modal.innerHTML.indexOf('WAQI has no forecast') !== -1,
     'with the WAQI note');
 });
 
@@ -2023,10 +1983,10 @@ test('dayMaxHint: picking Day max on a Now slot brings the hint in', () => {
   // Now renders no hint at all, so the pill click itself has to render the Day max hint.
   const page = bootGeneratedPage({ provider: 'dwd' });
   page.openEditSheet('threshUv');
-  assert.equal(page.modal.innerHTML.indexOf('Shows the highest UV index'), -1, 'Now: no hint');
+  assert.equal(page.modal.innerHTML.indexOf('for the rest of today'), -1, 'Now: no hint');
   page.tapSegment('uvSlotDisplay', 'max', 'modal');
   assert.equal(page.S.uvSlotDisplay, 'max');
-  assert.ok(page.modal.innerHTML.indexOf('Shows the highest UV index left today') !== -1,
+  assert.ok(page.modal.innerHTML.indexOf('The highest value for the rest of today.') !== -1,
     'the Day max hint renders');
 });
 
@@ -2074,8 +2034,9 @@ test('the slot pencil of Sunrise/sunset and Day length opens the Sun\'s for its 
 test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only when picked', () => {
   const page = bootGeneratedPage({ statusTopLeft: 'sun', statusTopMid: 'dayLength', statusTopRight: 'sun' });
   page.openEditSheet('threshSun:statusTopLeft');
-  assert.ok(page.modal.innerHTML.indexOf('Each slot has its own Shows') !== -1, 'the note, under Shows');
-  assert.ok(page.modal.innerHTML.indexOf('The next sunrise or sunset.') !== -1, 'the default\'s hint');
+  assert.ok(page.modal.innerHTML.indexOf('The next sunrise or sunset. For this slot only.') !== -1,
+    'the default\'s hint, which says that the pick is this slot\'s');
+  assert.equal(page.modal.innerHTML.indexOf('dlg-intro'), -1, 'no intro: the hint says what the slot shows');
   page.tapSegment('statusTopLeftSunShows', 'twilight', 'modal');
   page.doneDialog();
   assert.equal(page.S.statusTopLeftSunShows, 'twilight');
@@ -2091,8 +2052,7 @@ test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only wh
   assert.deepEqual([page.S.statusTopLeftSunShows, page.S.statusTopRightSunShows], ['twilight', 'both']);
   page.openEditSheet('threshSun:statusTopMid');
   assert.equal(page.modal.innerHTML.indexOf('SunShows'), -1, 'Day length\'s slot: no Shows');
-  assert.equal(page.modal.innerHTML.indexOf('Each slot has its own Shows'), -1, 'nor its note');
-  assert.ok(page.modal.innerHTML.indexOf('Day length shows how long the sun is up today.') !== -1,
+  assert.ok(page.modal.innerHTML.indexOf('<div class="intro">Shows how long the sun is up today.</div>') !== -1,
     'the dialog\'s intro, which says what Day length shows');
 });
 
@@ -2312,8 +2272,8 @@ test('the status bars reset resets a live page\'s slots on click', () => {
   assert.ok(page.scroll.writes > writesBefore, 'the reset re-rendered the page');
 });
 
-test('the temp slot\'s Value selection and its degree sign never touch each other', () => {
-  // The owner, 2026-10-03: Show unit is separate from Value selection. Both prints the
+test('the temp slot\'s Shows and its degree sign never touch each other', () => {
+  // The owner, 2026-10-03: Unit is separate from Shows. Both prints the
   // degree on both readings while the pair fits (slot-text.js tempText), so neither
   // row steps the other aside any more.
   assert.equal(PConf.onChange.get('tempUnitExclusive'), undefined, 'no coupling hook');

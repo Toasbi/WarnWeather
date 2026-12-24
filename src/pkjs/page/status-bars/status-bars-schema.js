@@ -1,6 +1,6 @@
 // src/pkjs/page/status-bars/status-bars-schema.js — ES5, PKJS-parsed. The status bars: the list of
 // your bars, one dialog per bar and one per kind of slot.
-// The per-kind "Show unit" defaults come from the catalog's UNIT_TOGGLES
+// The per-kind Unit defaults come from the catalog's UNIT_TOGGLES
 // table (shared with the baker, the reset, and renderSignature).
 var STATUS_LINE_CATALOG = require('../../status-bars/domain/status-line-catalog.js');
 // The two-value slots' presentation vocabulary: the separator presets, the UV next-day
@@ -96,7 +96,7 @@ function slotIconRow(code, name, inView, gate) {
         type: 'select',
         messageKey: STATUS_LINE_CATALOG.slotIconKey(code),
         label: 'Icon',
-        hint: 'Your choice applies to every slot set to ' + name + '.',
+        hint: 'For every slot set to ' + name + '.',
         defaultValue: SLOT_ICONS.DEFAULT,
         sticky: false,
         optionsFrom: {resolver: 'slotIcons'},
@@ -111,11 +111,13 @@ function slotIconRow(code, name, inView, gate) {
 // blowing), not the meteorological "comes from" bearing the providers report — the
 // phone flips it before baking — so the copy has to say which way it points, or half
 // the readers will read it backwards. Shared by both slots: one arrow, two kinds.
-var WIND_DIRECTION_HINT = 'Draws an arrow after the speed that points the way the ' +
-    'wind is blowing now. No arrow is drawn while Day max shows a peak on its own.';
+var WIND_ARROW_HINT = 'Points the way the wind blows. A peak on its own has none.';
+// Wind's and gusts' unit: Setup picks it, so the hint can't name one. status-lines.js withUnit
+// drops it where it doesn't fit, after the arrow's byte.
+var WIND_UNIT_HINT = 'Where it fits. In a left or right slot, two values with an arrow leave no room for it.';
 // The two-value slots — Temperature and the day-max kinds in their "Both" mode — print a
 // pair in one slot (12|10, 3/7). How the pair reads is chosen per kind, on the rows
-// orderRow() and separatorRows() build below that kind's Value selection. The phone
+// orderRow() and separatorRows() build below that kind's Shows. The phone
 // bakes the text (status-pair.js, through status-lines.js formatValue) and sanitises the
 // custom separator there, authoritatively, so the page stores what was typed and needs
 // no hook. An absent key reads as the kind's default (status-pair.js defaultSeparator:
@@ -139,9 +141,8 @@ function pairFallbackHints(prefix, first, second, values) {
     var preset = STATUS_PAIR.SEPARATORS[def];
     // Only a day-max pair can still be too wide in its default form (a mark and two
     // three-digit numbers: '152/»178'); then the slot shows the reading alone.
-    var tail = prefix === 'temp' ? '.' : ', and then shows the reading alone.';
-    var hint = 'If the pair doesn\'t fit, the slot drops the spaces first, then switches to ' +
-        first + preset.mid + second + preset.end + tail;
+    var hint = 'Where this doesn\'t fit, the slot shows ' + first + preset.mid + second + preset.end
+        + (prefix === 'temp' ? '.' : ', or the value alone.');
     var out = {};
     values.forEach(function (value) {
         if (value !== def) { out[value] = hint; }
@@ -151,22 +152,9 @@ function pairFallbackHints(prefix, first, second, values) {
 // The watch draws slot text in its Gothic system fonts, which cover printable ASCII and
 // Latin-1 (the slots already print '°' and '»' from them); the formatter keeps
 // only those, then the first two. Spaces are kept, not trimmed: ', ' is a real separator.
-/**
- * The Custom separator row's hint. Empty falls back to the kind's default separator.
- * @param {string} prefix Key prefix: 'temp' | 'battery' | 'highLow' | 'uv' | 'wind' | 'gust' | 'aqi'.
- * @param {string} first Sample of the value that leads by default, e.g. '12'.
- * @param {string} second Sample of the other value, e.g. '10'.
- * @returns {string} The hint.
- */
-function pairCustomHint(prefix, first, second) {
-    var def = STATUS_PAIR.defaultSeparator(prefix);
-    var preset = STATUS_PAIR.SEPARATORS[def];
-    var empty = def === 'slash' ? 'Leave it empty to use the slash'
-        : 'Leave it empty to print ' + first + preset.mid + second + preset.end;
-    return 'Up to ' + STATUS_PAIR.CUSTOM_MAX_CHARS + ' characters, spaces included. ' +
-        empty + '. The watch keeps only the characters its font can draw ' +
-        '(printable ASCII and Latin-1).';
-}
+// An empty field falls back to the kind's default separator.
+var CUSTOM_SEPARATOR_HINT = 'Up to ' + STATUS_PAIR.CUSTOM_MAX_CHARS + ' characters, spaces included. The watch '
+    + 'skips characters it can\'t draw, such as emoji.';
 /**
  * A two-value slot's Order row: which value leads the pair. Shown only in the kind's
  * "Both" mode — the one mode that prints a pair — and joined tight to the row above,
@@ -203,15 +191,15 @@ function orderRow(prefix, orderOptions) {
  * @param {string} prefix Key prefix: 'temp' | 'battery' | 'highLow' | 'uv' | 'wind' | 'gust' | 'aqi'.
  * @param {string} first Sample of the value that leads by default, e.g. '12'.
  * @param {string} second Sample of the other value, e.g. '10'.
- * @param {Object} [fitHints] The Separator row's hints for a kind whose pair fits its slot
- *     by a rule of its own (the watch battery's: BATTERY_FIT_HINTS); without them, the fit
- *     rule's (pairFallbackHints).
+ * @param {(string|Object)} [fit] The Separator row's hint, or its hints by value, for a kind
+ *     whose pair fits its slot by a rule of its own (the watch battery's: BATTERY_FIT_HINTS);
+ *     without it, the fit rule's (pairFallbackHints).
  * @param {boolean} [always] The kind prints its pair in every mode (Today's high and low): its
  *     rows show in view, the custom field while Custom is selected.
  * @returns {Object[]} The separator select, the custom-separator text field, the spacing
  *     toggle.
  */
-function separatorRows(prefix, first, second, fitHints, always) {
+function separatorRows(prefix, first, second, fit, always) {
     var bothWhen = {key: prefix + 'SlotDisplay', eq: 'both'};
     var presets = STATUS_PAIR.SEPARATORS;
     var def = STATUS_PAIR.defaultSeparator(prefix);
@@ -225,8 +213,6 @@ function separatorRows(prefix, first, second, fitHints, always) {
         messageKey: prefix + 'SlotSeparator',
         label: 'Separator',
         defaultValue: def,
-        hintByValue: fitHints || pairFallbackHints(prefix, first, second,
-            separators.map(function (option) { return option[1]; })),
         options: separators,
         joinPrevious: true,
         more: true,
@@ -239,33 +225,29 @@ function separatorRows(prefix, first, second, fitHints, always) {
         label: 'Custom separator',
         defaultValue: '',
         attributes: {maxlength: STATUS_PAIR.CUSTOM_MAX_CHARS},
-        hint: pairCustomHint(prefix, first, second),
+        hint: CUSTOM_SEPARATOR_HINT,
         joinPrevious: true,
         more: true,
         showWhen: {all: [bothWhen, {key: prefix + 'SlotSeparator', eq: 'custom'}]}
     }, {
         // Spacing is orthogonal to the separator — the owner asked for 8/8 or 8 / 8
         // "for all of them" — so it is one toggle, not a spaced twin of every preset.
-        // Off by default: an absent key keeps the pair tight. The hint (shown while
-        // the toggle is on) gives the spaced form of two separators, the kind's
-        // default first, built through the formatter's own spaceAround on the kind's
-        // samples, so it says plainly that the toggle covers every separator and
-        // cannot drift from what the slot prints.
+        // Off by default: an absent key keeps the pair tight. No hint: the picture of the
+        // bar above the rows shows the spaces.
         type: 'toggle',
         messageKey: prefix + 'SlotSeparatorSpaced',
         label: 'Spaces around separator',
         defaultValue: false,
-        hintByValue: {
-            'true': 'Adds spaces to any separator: ' +
-                [presets[def], presets.brackets].map(function (preset) {
-                    var spaced = STATUS_PAIR.spaceAround(preset);
-                    return first + spaced.mid + second + spaced.end;
-                }).join(', ') + '.'
-        },
         joinPrevious: true,
         more: true,
         showWhen: bothWhen
     }];
+    if (typeof fit === 'string') {
+        rows[0].hint = fit;
+    } else {
+        rows[0].hintByValue = fit || pairFallbackHints(prefix, first, second,
+            separators.map(function (option) { return option[1]; }));
+    }
     if (always) {
         // No mode to wait for and nothing folded away: the separator is the slot's look.
         rows.forEach(function (row) {
@@ -279,43 +261,50 @@ function separatorRows(prefix, first, second, fitHints, always) {
 }
 /**
  * A day-max slot kind's display rows (UV, wind, gusts, AQI), the sheet's first group
- * (no header, rows joined): the Value selection pills [Now | Day max | Both], the
+ * (no header, rows joined): the Shows pills [Now | Day max | Both], the
  * Order and separator rows Both reveals (orderRow, separatorRows), and the mark on a
  * max that has rolled on to tomorrow's peak. In Day max mode the group collapses to
- * Value selection and Tomorrow's peak mark. Global per kind, baked phone-side
+ * Shows and Tomorrow's mark. Global per kind, baked phone-side
  * (status-lines.js formatValue; the numbers are wire-units' dayMaxShown) and on
  * renderSignature(), so a change re-bakes without waiting for the next fetch. The
  * highlight follows the numbers, never their presentation (status-wire.js
  * displayValue).
  *
- * The pills' hint explains the SELECTED mode only — Now gets none (dayMaxHints).
+ * The pills' hint explains the SELECTED mode only — Now gets none.
  * Now is the default except where the kind's copy names another: wind and gusts
  * ship on Both (fresh installs and a reset; a stored pick is never rewritten, and
  * clay-settings.js upgradeBackfill gives an upgrader without the key Now). AQI closes
  * the Day max and Both hints on its source's note when that source has no forecast
  * to take a peak from: blocks.js dayMaxHint answers the whole hint then, from the
  * row's own hintByValue entry (the engine's args.staticHint).
+ *
+ * What the hints say is wire-units dayMaxShown's: today's peak (the rest of today, the
+ * current hour included) shows while it is still ahead or happening now; then tomorrow's,
+ * carrying Tomorrow's mark, or — unknown or never above 0 — the reading alone. The Both hint
+ * never says which number of the pair the peak is: the Order row can put the max first.
  * @param {string} prefix Key prefix: 'uv' | 'wind' | 'gust' | 'aqi'.
- * @param {{noun: string, notes: ?Object, display: ?string}} copy What the kind
- *     measures, without an article ('UV index'), (AQI only) the source notes:
- *     dayMaxHint closes on byValue[S[key] || fallback] (a leading space; no entry, no
- *     note), null for none, and the Value selection default ('current' when absent).
  * @param {string} now Sample current reading for the separator labels, e.g. '3'.
  * @param {string} max Sample peak, e.g. '7'.
+ * @param {{display: (string|undefined), notes: (Object|undefined)}} [own] The kind's Shows
+ *     default ('current' when absent), and (AQI only) the source notes: dayMaxHint closes on
+ *     byValue[S[key] || fallback] (a leading space; no entry, no note).
  * @returns {Object[]} The rows, in sheet order.
  */
-function dayMaxRows(prefix, copy, now, max) {
-    var hints = dayMaxHints(copy.noun, now + '/' + max);
+function dayMaxRows(prefix, now, max, own) {
+    var later = ' After the peak, the slot shows tomorrow\'s.';
     var selection = {
         type: 'segmented',
         messageKey: prefix + 'SlotDisplay',
-        label: 'Value selection',
-        hintByValue: hints,
-        defaultValue: copy.display || 'current',
+        label: 'Shows',
+        hintByValue: {
+            max: 'The highest value for the rest of today.' + later,
+            both: 'The value now and the highest for the rest of today.' + later
+        },
+        defaultValue: (own && own.display) || 'current',
         options: [['Now', 'current'], ['Day max', 'max'], ['Both', 'both']]
     };
-    if (copy.notes) {
-        selection.hintFrom = {resolver: 'dayMaxHint', args: {notes: copy.notes}};
+    if (own && own.notes) {
+        selection.hintFrom = {resolver: 'dayMaxHint', args: {notes: own.notes}};
     }
     return [selection, orderRow(prefix, [['Now first', 'now'], ['Max first', 'max']])]
         .concat(separatorRows(prefix, now, max), [{
@@ -324,7 +313,7 @@ function dayMaxRows(prefix, copy, now, max) {
             // printed before this row existed, so it stays the default.
             type: 'select',
             messageKey: prefix + 'SlotNextDayMark',
-            label: 'Tomorrow\'s peak mark',
+            label: 'Tomorrow\'s mark',
             defaultValue: 'raquo',
             hintByValue: {none: 'Tomorrow\'s peak then looks the same as today\'s.'},
             options: nextDayMarkOptions(),
@@ -334,31 +323,7 @@ function dayMaxRows(prefix, copy, now, max) {
         }]);
 }
 /**
- * A day-max kind's Day max and Both hints. Each claim is wire-units dayMaxShown's:
- * today's peak (the rest of today, the current hour included) shows while it is still
- * ahead or happening now; then tomorrow's peak, carrying Tomorrow's peak mark, or —
- * unknown or never above 0 — the reading alone. The Both hint never says which number
- * of the pair the peak is: the Order row below it can put the max first. The closing
- * sentence is status-wire displayValue's: the slot's Alert highlighting judges
- * today's numbers only.
- * @param {string} noun What the kind measures, without an article, e.g. 'UV index'.
- * @param {string} sample The kind's sample pair, e.g. '3/7'.
- * @returns {{max: string, both: string}} The two hints.
- */
-function dayMaxHints(noun, sample) {
-    var never = ' Tomorrow\'s peak never triggers Alert highlighting.';
-    return {
-        max: 'Shows the highest ' + noun + ' left today while that peak is still ahead or happening '
-            + 'now. After it, the slot shows tomorrow\'s peak with Tomorrow\'s peak mark, or the '
-            + 'current reading if tomorrow\'s isn\'t known.' + never,
-        both: 'Shows the ' + noun + ' now and the highest left today, like ' + sample + ', while that '
-            + 'peak is still ahead or happening now. After it, tomorrow\'s peak takes its place '
-            + 'with Tomorrow\'s peak mark, or the current reading shows alone if tomorrow\'s isn\'t '
-            + 'known.' + never
-    };
-}
-/**
- * Build a slot kind's "Show unit" row — whether its status slot prints the unit after
+ * Build a slot kind's Unit row — whether its status slot prints the unit after
  * the number. Only the kinds the PHONE bakes can offer it (status-lines.js formats the
  * text); the watch-formatted kinds — distance, heart rate, sleep, battery % — would
  * need the flag on the wire, so they have no such row.
@@ -368,31 +333,18 @@ function dayMaxHints(noun, sample) {
  * screen until someone flips a switch. Every key rides renderSignature() (render-signature.js),
  * so a flip re-bakes instead of waiting for the next fetch.
  *
- * @param {string} key messageKey, e.g. 'windSlotUnit'.
- * @param {string} withUnit How the slot reads with the unit, e.g. '12kph'.
- * @param {string} without How the same slot reads without it, e.g. '12'.
+ * @param {string} key messageKey, e.g. 'pressureSlotUnit'.
+ * @param {string} hint How the slot reads with the unit and without it ('1013hPa instead of
+ *     1013.'): the slots are narrow enough that the difference is the reason to care.
  * @returns {Object} Toggle item for the kind's edit sheet.
  */
-function unitRow(key, withUnit, without) {
-    var defaultOn = STATUS_LINE_CATALOG.unitToggleDefault(key);
+function unitRow(key, hint) {
     return {
         type: 'toggle',
         messageKey: key,
-        label: 'Show unit',
-        defaultValue: defaultOn,
-        // Naming both renderings is the whole hint: "show the unit" alone leaves the
-        // reader guessing what the slot ends up looking like, and these slots are
-        // narrow enough that the difference is the reason to care. Pass withUnit
-        // null for a kind whose unit Setup can change (wind, gusts): naming
-        // kph there would read as though this toggle also PICKS the unit, and the
-        // engine's only value-dependent hint keys off the item's own value, so the
-        // example cannot follow windUnits.
-        hint: withUnit
-            ? 'Prints the unit after the value: ' + withUnit + ' instead of ' +
-                without + '.'
-            // Wind and gusts: withUnit drops the unit when it doesn't fit, after the
-            // direction arrow's byte is reserved (status-lines.js) — so say when.
-            : 'Prints the unit after the value when it fits. In a narrow left or right slot, a pair plus the direction arrow leaves no room for it.'
+        label: 'Unit',
+        defaultValue: STATUS_LINE_CATALOG.unitToggleDefault(key),
+        hint: hint
     };
 }
 // A goal kind's level edit sheet (sheetOnly — opened from a status slot's Edit button,
@@ -421,8 +373,8 @@ function goalSlotSheet(title, keyStem, hint, gate) {
     return sheetOf(keyStem, title, levelRows(keyStem, GOAL_VOICE, hint, gate, offWhen).concat([icon]));
 }
 // An alert kind's slot edit sheet, in two groups. First the kind's own display rows (the
-// day-max kinds' Value selection group, the wind slots' direction arrow and unit). Then the
-// highlight group under its header: the 'Alert highlighting' switch and the pointer to the
+// day-max kinds' Shows group, the wind slots' direction arrow and unit). Then the
+// highlight group: its 'Alert highlighting' header with the switch, and the pointer to the
 // kind's alert sheet on the Alerts tab, where the levels and colors it uses live. Titled from
 // ALERT_KINDS, like that sheet. No gate: an alert kind's slot exists wherever the thresholds do (sheetOf's
 // THRESHOLD_WHEN).
@@ -447,34 +399,31 @@ function alertSlotSheet(keyStem, extraItems) {
     // switch, and the row that opens the kind's alert dialog, where the levels and colours the
     // highlight uses are set.
     var own = extraItems || [];
-    return sheetOf(keyStem, title, own.concat([slotIconRow(keyStem.toLowerCase(), title, own.length === 0),
-        {type: 'subheader', text: 'Alert highlighting'},
-        highlightToggle(keyStem), alertLevelsRow(keyStem)]));
+    return sheetOf(keyStem, title, own.concat([slotIconRow(keyStem.toLowerCase(), title, own.length === 0)],
+        highlightSwitch(keyStem), [alertLevelsRow(keyStem)]));
 }
 // A weather kind's slot highlight switch — the watch's enable bit for the kind
 // (kindConfig), which styles its STATUS SLOTS only: the alert icon shows on the bars the
 // alert's Shows on grid picks and draws its warn look and danger fill whether or not
 // this is on. It lives in the slot sheet because that is what it styles; the levels
-// and colors it uses live in the kind's alert sheet (the Alerts tab). Like the goal
-// header's switch, it writes no numbers: a blank pair already means the kind's seed.
+// and colors it uses live in the kind's alert sheet (the Alerts tab). Like the goals',
+// it rides its card's header and writes no numbers: a blank pair already means the kind's seed.
 /**
  * @param {string} keyStem Kind key stem, e.g. 'Uv' (thresh<Stem>On).
- * @returns {Object} The slot sheet's 'Alert highlighting' toggle.
+ * @returns {Object[]} The 'Alert highlighting' card's header and the switch it hosts.
  */
-function highlightToggle(keyStem) {
-    return {
-        type: 'toggle',
-        messageKey: 'thresh' + keyStem + 'On',
-        label: 'Alert highlighting',
-        // Fill at danger always; at warn the alert sheet's warn look (none /
-        // outline / fill — status_threshold_look). Explains the ON value only; where
-        // the levels are set is the info box right below. A toggle's value keys its
-        // hint as the string 'true', quoted: a bare reserved word as a key is not ES3.
-        hintByValue: {
-            'true': 'Fills this slot when the value reaches the danger level, and draws the warn look when it reaches the warn level.'
-        },
-        defaultValue: false
-    };
+function highlightSwitch(keyStem) {
+    var key = 'thresh' + keyStem + 'On';
+    return [{
+        type: 'subheader',
+        text: 'Alert highlighting',
+        toggleKey: key,
+        // Fill at danger always; at warn the alert sheet's warn look (none / outline / fill —
+        // status_threshold_look). A day-max kind's peak that has rolled on to tomorrow is not
+        // judged (status-wire.js displayValue); Pollen's slot shows today's level alone.
+        intro: 'Draws the warn look from the warn level and fills the slot from the danger level.'
+            + (keyStem === 'Pollen' ? '' : ' Only today\'s values count.')
+    }, {type: 'toggle', messageKey: key, label: 'Alert highlighting', defaultValue: false}];
 }
 // The five alert kinds' slot dialogs carry this row instead of the levels group, right
 // under the 'Alert highlighting' switch: the levels and colors live in ONE place, the
@@ -516,8 +465,8 @@ var HIGH_LOW_SAMPLE = ['▲21', '▼11'];
 /**
  * Today's high and low's rows (the owner: "let the user select. by default its |", and "the
  * normal settings which allow showing unit or not"): its separator, in view, as the pair always
- * shows it (separatorRows), and its own Show unit. Its pair narrows by a rule of its own, the
- * same for every separator, which the Separator row's hint says whichever is selected: where the
+ * shows it (separatorRows), and its own Unit. Its pair narrows by a rule of its own, the
+ * same for every separator, which the Separator row's hint says: where the
  * bar would cut it, the watch drops its spaces, then the low's unit, and then shows its high
  * alone (status_short_text.h status_short_step, status-pair.js highLowSteps); and a left or right
  * slot, whose few bytes never hold the units, drops the separator of long values
@@ -527,18 +476,10 @@ var HIGH_LOW_SAMPLE = ['▲21', '▼11'];
 function highLowRows() {
     var high = HIGH_LOW_SAMPLE[0], low = HIGH_LOW_SAMPLE[1];
     var bar = STATUS_PAIR.SEPARATORS[STATUS_PAIR.defaultSeparator('highLow')].mid;
-    var fit = {};
-    Object.keys(STATUS_PAIR.SEPARATORS).concat(['custom']).forEach(function (value) {
-        fit[value] = 'If the pair doesn\'t fit, the slot drops the spaces first, then the low\'s unit, and then '
-            + 'shows the high alone. A left or right slot can also drop the separator, as in '
-            + high.charAt(0) + '-12' + low.charAt(0) + '-20.';
-    });
-    var withUnit = high + '°' + bar + low + '°', without = high + bar + low;
-    return separatorRows('highLow', high, low, fit, true).concat([
-        Object.assign(unitRow('highLowSlotUnit', withUnit, without), {
-            hint: 'Prints the unit after each value: ' + withUnit + ' instead of ' + without
-                + '. Only the middle slot has room for it.'
-        })]);
+    return separatorRows('highLow', high, low, 'Where the pair doesn\'t fit, the slot leaves out the spaces first, '
+        + 'then the low\'s unit, and then the low.', true).concat([
+        unitRow('highLowSlotUnit', high + '°' + bar + low + '° instead of ' + high + bar + low
+            + ', in the middle slot only.')]);
 }
 /**
  * @returns {Object[]} The three sheets, in the slot list's order.
@@ -562,14 +503,15 @@ function sharingSlotSheets() {
 }
 
 // The Sun slot's dialog, which Edit opens beside Sunrise/sunset and Day length (blocks.js
-// statusSlotEditSheet), each slot for itself (sheetArgs; the catalog's editSheet): what the two
-// show, Sunrise/sunset's Shows with a note that it is the slot's own, and Day length's Icon row.
+// statusSlotEditSheet), each slot for itself (sheetArgs; the catalog's editSheet):
+// Sunrise/sunset's Shows, whose hint says that it is the slot's own, and what Day length shows
+// with its Icon row.
 // Shows is each slot's own (the catalog's sunShowsKey, slot-text.js sunShows), so it shows only
 // while the slot holds Sunrise/sunset, and it stores nothing while it is on its default (sticky:
 // false). The phone bakes what it picks, so a change reaches the watch when the page closes
 // (status-rebake.js resendStatus).
 var SUN_SHOWS_WHEN = {key: '@', eq: 'sun'};
-// Day length's Icon row, its only row in the dialog (slotIconRow), while the slot holds Day length.
+// Day length's intro and Icon row, all it has in the dialog, while the slot holds Day length.
 var DAY_LENGTH_WHEN = {key: '@', eq: 'dayLength'};
 // The Shows row's labels, its options in the catalog's order (SUN_SHOWS).
 var SUN_SHOWS_LABELS = {sun: 'Sunrise and sunset', twilight: 'Dawn and dusk', both: 'Both'};
@@ -577,7 +519,8 @@ var SUN_SHOWS_LABELS = {sun: 'Sunrise and sunset', twilight: 'Dawn and dusk', bo
  * @returns {Object} The Sun slot's sheet (sheetOnly), with every slot as its argument.
  */
 function sunSlotSheet() {
-    var dialog = Object.assign(sheetOf('Sun', 'Sun', [{
+    var own = ' For this slot only.';
+    var dialog = sheetOf('Sun', 'Sun', [{
         // Its three names are too wide for one line on a phone: each wraps in its own segment.
         type: 'segmented',
         full: true,
@@ -585,23 +528,15 @@ function sunSlotSheet() {
         label: 'Shows',
         showWhen: SUN_SHOWS_WHEN,
         hintByValue: {
-            sun: 'The next sunrise or sunset.',
-            twilight: 'The next dawn or dusk: when it gets light in the morning and dark in the evening.',
-            both: 'Dawn, sunrise, sunset, and dusk in turn, each until it passes.'
+            sun: 'The next sunrise or sunset.' + own,
+            twilight: 'The next dawn or dusk: when it gets light in the morning and dark in the evening.' + own,
+            both: 'Dawn, sunrise, sunset, and dusk in turn, each until it passes.' + own
         },
         defaultValue: STATUS_LINE_CATALOG.SUN_SHOWS_DEFAULT,
         sticky: false,
         options: STATUS_LINE_CATALOG.SUN_SHOWS.map(function (shows) { return [SUN_SHOWS_LABELS[shows], shows]; })
-    }, {
-        type: 'staticText',
-        hinted: true,
-        showWhen: SUN_SHOWS_WHEN,
-        text: 'Each slot has its own Shows, so 2 slots can show different times.'
-    }, slotIconRow('dayLength', 'Day length', true, DAY_LENGTH_WHEN)], STATUS_LINE_CATALOG.editSheet('sun')), {
-        intro: 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select '
-            + 'under Shows. Day length shows how long the sun is up today. Your phone works them out from your '
-            + 'location.'
-    });
+    }, slotIconRow('dayLength', 'Day length', true, DAY_LENGTH_WHEN)], STATUS_LINE_CATALOG.editSheet('sun'));
+    dialog.introNotes = [{showWhen: DAY_LENGTH_WHEN, text: 'Shows how long the sun is up today.'}];
     dialog.sheetArgs = STATUS_LINE_CATALOG.everySlotKey();
     return dialog;
 }
@@ -613,7 +548,7 @@ function sunSlotSheet() {
 // name only) show while the Look prints text. Every Moon phase slot shows them alike, and the
 // phone bakes them (sky-slots.js), so a change reaches the watch when the page closes
 // (status-rebake.js resendStatus). Then the Moon phases card: every phase with its picture and both
-// names (blocks.js moonPhaseList), and under them, as a hint, where the moon comes from.
+// names (blocks.js moonPhaseList), and under them, as a hint, how the south sees it.
 var MOON_TEXT_WHEN = {key: 'moonSlotLook', ne: 'icon'};
 /**
  * @returns {Object} The Moon phase slot's sheet (sheetOnly).
@@ -623,11 +558,6 @@ function moonSlotSheet() {
         type: 'segmented',
         messageKey: 'moonSlotLook',
         label: 'Look',
-        hintByValue: {
-            both: 'Shows the moon as it looks tonight and the text you pick under Shows.',
-            text: 'Shows the text alone.',
-            icon: 'Shows the moon alone.'
-        },
         defaultValue: 'both',
         options: [['Icon + text', 'both'], ['Text', 'text'], ['Icon', 'icon']]
     }, {
@@ -648,8 +578,8 @@ function moonSlotSheet() {
         label: 'Name',
         showWhen: {all: [MOON_TEXT_WHEN, {key: 'moonSlotShows', nin: ['lit', 'full']}]},
         hintByValue: {
-            'short': 'Short names, like Wan gib, in every slot. Full shows Waning gibbous in the middle slot.',
-            full: 'Full names, like Waning gibbous, in the middle slot. A side slot shows Wan gib.'
+            'short': 'Short names, like Wan gib.',
+            full: 'Full names, like Waning gibbous, where they fit: in the middle slot.'
         },
         defaultValue: 'short',
         options: [['Short', 'short'], ['Full', 'full']]
@@ -659,8 +589,7 @@ function moonSlotSheet() {
     }, {
         type: 'staticText',
         hinted: true,
-        text: 'Worked out on your phone from the date, with no internet. South of the equator the picture is '
-            + 'mirrored, as you see the moon there.'
+        text: 'South of the equator, the picture is mirrored, as you see the moon there.'
     }], STATUS_LINE_CATALOG.editSheet('moon'));
 }
 
@@ -673,39 +602,33 @@ function moonSlotSheet() {
 // percentage, which the watch reads itself, the days it has left, which the Muninn app
 // estimates and the phone bakes in (battery-days.js), or both as a pair shaped like the
 // temperature slot's (the Order and Separator rows, status-pair.js formatBatteryPair). The
-// days need a Pebble app that can read another app's plugin, so Value selection and the
+// days need a Pebble app that can read another app's plugin, so Shows and the
 // pair's rows show only there (PLUGINS_WHEN).
 //
 // The hints under Days left and Both: when the percentage shows instead (battery-days.js
 // daysLeft, status_row.c shows_battery_days; after a charge the days from before it stay
-// hidden until other days arrive) and, set apart on a line of its own, where the days
-// come from. A plain <br> would run that line on as the same paragraph; the gap above it
-// keeps it apart. What each mode shows is in the picture of the bar above the rows, so the
-// hints leave it out.
+// hidden until other days arrive) and where the days come from. What each mode shows is in the
+// picture of the bar above the rows, so the hints leave it out.
 var batteryDays = require('../../status-bars/domain/battery-days.js');
-var DAYS_SOURCE_LINE = '<span style="display:block;margin-top:6px">The days are an estimate from the ' +
-    batteryDays.MUNINN_LINK + ', which has to be on your watch.</span>';
-var BATTERY_FALLBACK = ' while the watch charges, your phone is out of reach, or there is no new estimate.';
-var BATTERY_DAYS_HINT = 'Shows the percentage instead' + BATTERY_FALLBACK + DAYS_SOURCE_LINE;
-var BATTERY_BOTH_HINT = 'Shows the percentage alone' + BATTERY_FALLBACK + DAYS_SOURCE_LINE;
+var BATTERY_DAYS_HINT = 'An estimate from the ' + batteryDays.MUNINN_LINK + ', which has to be on your watch. '
+    + 'Without a new one, the slot shows the percentage';
 // The watch battery's pair is short (the place of the percentage and at most '99d'): every
 // preset fits its slot, spaced too, and only a custom separator of two wide characters can
 // outgrow it with its spaces, which it then drops. So that is all its Separator row says
 // (test/status-bars/domain/battery-days.test.js walks every form).
-var BATTERY_FIT_HINTS = {custom: 'If the pair doesn\'t fit, the slot drops the spaces.'};
+var BATTERY_FIT_HINTS = {custom: 'Where this doesn\'t fit, the slot drops the spaces.'};
 // The watch battery's text rows show while its Look prints text: Icon + text and Text (the
 // values slot-text.js batteryLook reads as such; anything else is the Icon look).
 var BATTERY_TEXT_WHEN = {key: 'batterySlotLook', in: ['both', 'text']};
 // While the slot does not show the days (the drawn battery alone, or the percentage), a note
-// above the rows names the Muninn plugin they come from and how to show them, ending on the
-// steps every how-to for the days ends on (battery-days.js DAYS_STEPS). Once the days show,
-// the hint under Days left or Both names Muninn (DAYS_SOURCE_LINE). Only where the days can
+// above the rows says how to show them, ending on the steps every how-to for the days ends on
+// (battery-days.js DAYS_STEPS). Once the days show,
+// the hint under Days left or Both names Muninn (BATTERY_DAYS_HINT). Only where the days can
 // be read (PLUGINS_WHEN). The owner's, 2026-11-23.
 var BATTERY_MUNINN_WHEN = bothWhen(PLUGINS_WHEN,
     {any: [{not: BATTERY_TEXT_WHEN}, {key: 'batterySlotDisplay', nin: ['days', 'both']}]});
-var BATTERY_MUNINN_NOTE = 'The slot can show how many days your watch has left. The estimate comes from the '
-    + 'Muninn plugin, part of the ' + batteryDays.MUNINN_LINK + ', which has to be on your watch. To show the days, '
-    + batteryDays.DAYS_STEPS;
+var BATTERY_MUNINN_NOTE = 'The slot can show how many days your watch has left. To show them, install the '
+    + batteryDays.MUNINN_LINK + ' on your watch, ' + batteryDays.DAYS_STEPS;
 /**
  * The watch battery slot's dialog: the Muninn note while the days do not show, then its Look
  * and the rows of the looks that print text (what the text shows, the pair's rows), which
@@ -728,9 +651,9 @@ function batterySlotSheet() {
         // rides renderSignature(), so a change re-bakes without waiting for the next fetch.
         type: 'segmented',
         messageKey: 'batterySlotDisplay',
-        label: 'Value selection',
+        label: 'Shows',
         // The selected mode only; the percentage (the default) needs none.
-        hintByValue: {days: BATTERY_DAYS_HINT, both: BATTERY_BOTH_HINT},
+        hintByValue: {days: BATTERY_DAYS_HINT + '.', both: BATTERY_DAYS_HINT + ' alone.'},
         defaultValue: 'percent',
         options: [['Percentage', 'percent'], ['Days left', 'days'], ['Both', 'both']]
     }, orderRow('battery', [['Percentage first', 'percent'], ['Days left first', 'days']])]
@@ -966,29 +889,28 @@ var SECTIONS = [{
     // note closes the Day max and Both hints for the source that cannot give a
     // peak — WAQI (the default, so an absent key reads as it), and Auto, which
     // reads WAQI whenever a station answers; Open-Meteo gets none.
-    alertSlotSheet('Aqi', dayMaxRows('aqi', {
-        noun: 'air quality index',
+    alertSlotSheet('Aqi', dayMaxRows('aqi', '42', '58', {
         notes: {
             key: 'aqiSource',
             fallback: 'waqi',
             byValue: {
-                waqi: ' Your AQI provider (WAQI) has no forecast, so the current reading shows.',
-                auto: ' Auto mostly reads WAQI, which has no forecast, so the current reading shows.'
+                waqi: ' WAQI has no forecast, so the slot shows the current value.',
+                auto: ' Auto mostly reads WAQI, which has no forecast, so the slot shows the current value.'
             }
         }
-    }, '42', '58')),
+    })),
     // The pollen slot's dialog says what the slot shows, from the pollen source the Provider
     // reads, and names only that one (schema-gates.js pollenSourceWhen): its intro, then
-    // the source's note in the same card (engine.js dialogIntroHtml).
+    // the source's note in the same card (engine.js dialogIntro).
     Object.assign(alertSlotSheet('Pollen'), {
         intro: 'Today’s highest pollen level, from 0 (none) to 3 (high).',
         introNotes: [{
             showWhen: pollenSourceWhen('dwd'),
-            text: 'It comes from the DWD’s pollen index, with half levels like 1-2. It covers Germany; '
-                + 'elsewhere the slot shows --.'
+            text: 'The DWD’s pollen index covers Germany and has half levels, like 1-2. Elsewhere, the slot '
+                + 'shows --.'
         }, {
             showWhen: pollenSourceWhen('cams'),
-            text: 'It comes from the CAMS forecast (Open-Meteo). It covers Europe; elsewhere the slot shows --.'
+            text: 'The CAMS forecast (Open-Meteo) covers Europe. Elsewhere, the slot shows --.'
         }]
     }),
     // Wind and gust each carry their own direction arrow: the two slots often sit
@@ -997,14 +919,14 @@ var SECTIONS = [{
     // appends a trailing sentinel byte), and both keys ride renderSignature(), so
     // flipping one re-bakes without waiting for the next fetch.
     // Wind, gusts and AQI carry UV's display modes (dayMaxRows), each kind its own.
-    // The arrow and the unit follow the Value selection group as rows of their
+    // The arrow and the unit follow the Shows group as rows of their
     // own (with dividers): they answer to every mode, not to Both's pair rows.
     // Wind and gusts ship on Both (now / the day's peak) with no unit: the pair
     // answers the question at a glance and the unit would not leave it room.
-    alertSlotSheet('Wind', dayMaxRows('wind', {noun: 'wind', display: 'both'}, '12', '30').concat([{
+    alertSlotSheet('Wind', dayMaxRows('wind', '12', '30', {display: 'both'}).concat([{
         type: 'toggle',
         messageKey: 'windSlotDirection',
-        label: 'Show wind direction',
+        label: 'Direction arrow',
         // ON by default, unlike its gust twin below: a wind speed on its own
         // answers half the question, and the arrow costs no wire bytes. Gusts
         // stay off because the two slots sit side by side in the Radar row's
@@ -1012,22 +934,22 @@ var SECTIONS = [{
         // Fresh installs only; an existing watch stores an explicit value and
         // is not rearranged under its owner.
         defaultValue: true,
-        hint: WIND_DIRECTION_HINT
-    }, unitRow('windSlotUnit', null, null)])),
-    alertSlotSheet('Gust', dayMaxRows('gust', {noun: 'gusts', display: 'both'}, '20', '45').concat([{
+        hint: WIND_ARROW_HINT
+    }, unitRow('windSlotUnit', WIND_UNIT_HINT)])),
+    alertSlotSheet('Gust', dayMaxRows('gust', '20', '45', {display: 'both'}).concat([{
         type: 'toggle',
         messageKey: 'gustSlotDirection',
-        label: 'Show wind direction',
+        label: 'Direction arrow',
         defaultValue: false,
-        hint: WIND_DIRECTION_HINT
-    }, unitRow('gustSlotUnit', null, null)])),
+        hint: WIND_ARROW_HINT
+    }, unitRow('gustSlotUnit', WIND_UNIT_HINT)])),
     // The UV slot's display mode — the temp slot's tempSlotDisplay pattern: global
     // per-kind, baked phone-side (status-lines.js formatValue), and on
     // renderSignature() so a change re-bakes without waiting for the next fetch.
     // What each mode prints is wire-units' dayMaxShown.
-    alertSlotSheet('Uv', dayMaxRows('uv', {noun: 'UV index'}, '3', '7')),
+    alertSlotSheet('Uv', dayMaxRows('uv', '3', '7')),
     goalSlotSheet('Steps', 'Steps', 'Steps per day.', HEALTH_SLOT_WHEN),
-    goalSlotSheet('Sleep', 'Sleep', 'Hours of sleep, e.g. 7.5.', HEALTH_SLOT_WHEN),
+    goalSlotSheet('Sleep', 'Sleep', 'Hours of sleep, for example 7.5.', HEALTH_SLOT_WHEN),
     goalSlotSheet('Walked distance', 'Distance', 'Distance walked per day.', HEALTH_SLOT_WHEN),
     // The level-less slot kinds' dialogs: their display rows (Temp's mode and pair, the
     // units, the date formats; the batteries lead with their Look). Order and labels mirror
@@ -1047,14 +969,10 @@ var SECTIONS = [{
         // missing feels-like value falls back to the actual temp alone.
         type: 'segmented',
         messageKey: 'tempSlotDisplay',
-        label: 'Value selection',
-        // The selected mode only; the measured temperature (the default) needs
-        // none. The sample pair is printed with the default separator.
+        label: 'Shows',
+        // Feels like says where its formula is set; the other two need no words.
         hintByValue: {
-            feels: 'The feels-like temperature. Its formula is in ' + DATA_SOURCES_LINK + ' › Weather.',
-            both: 'Shows the temperature and the feels-like temperature, like 12' +
-                STATUS_PAIR.SEPARATORS[STATUS_PAIR.defaultSeparator('temp')].mid +
-                '10. Order and Separator set how the pair looks.'
+            feels: 'The feels-like temperature. Its formula is in ' + DATA_SOURCES_LINK + ' › Weather.'
         },
         defaultValue: 'actual',
         options: [['Temp', 'actual'], ['Feels like', 'feels'], ['Both', 'both']]
@@ -1063,20 +981,15 @@ var SECTIONS = [{
         // The degree sign alone, never °C/°F: the unit is already Setup's
         // temperatureUnits choice, and restating it in a three-character slot
         // spends the width on something the user picked once. Off by default —
-        // temp slots have never printed a degree sign. Independent of Value
-        // selection (the owner, 2026-10-03): Both puts it on both readings while
+        // temp slots have never printed a degree sign. Independent of Shows
+        // (the owner, 2026-10-03): Both puts it on both readings while
         // the pair fits the slot (slot-text.js tempText), so its hint says when.
-        Object.assign(unitRow('tempSlotUnit', '12°', '12'), {
-            hint: 'Prints the unit after the value: 12° instead of 12. With Both, '
-                + 'each value gets one, like 12°' + STATUS_PAIR.SEPARATORS[
-                    STATUS_PAIR.defaultSeparator('temp')].mid + '10°, if the pair '
-                + 'fits the slot. It always fits in the middle slot. In a left or right '
-                + 'slot, only short pairs like 8°' + STATUS_PAIR.SEPARATORS[
-                    STATUS_PAIR.defaultSeparator('temp')].mid + '6° fit.'
-        }), slotIconRow('temp', 'Temperature', false)])),
+        unitRow('tempSlotUnit', '12° instead of 12. With Both, a left or right slot has room for short values '
+            + 'only, like 8°' + STATUS_PAIR.SEPARATORS[STATUS_PAIR.defaultSeparator('temp')].mid + '6°.'),
+        slotIconRow('temp', 'Temperature', false)])),
     // Air pressure draws no icon of its own: its Icon row's Default is none.
     sheetOf('Pressure', 'Air pressure (hPa)',
-        [unitRow('pressureSlotUnit', '1013hPa', '1013'), slotIconRow('pressure', 'Air pressure (hPa)', true)]),
+        [unitRow('pressureSlotUnit', '1013hPa instead of 1013.'), slotIconRow('pressure', 'Air pressure (hPa)', true)]),
     // The sun and moon slots' dialogs: the Sun's for Sunrise/sunset and Day length, each
     // slot's own, the Moon phase's its own (sunSlotSheet, moonSlotSheet).
     sunSlotSheet(),
@@ -1094,8 +1007,7 @@ var SECTIONS = [{
     sheetOf('Date', 'Date', [{
         type: 'radio',
         messageKey: 'dateSlotMonthFormat',
-        label: 'Date format with calendar',
-        hint: 'Used when a calendar is on screen.',
+        label: 'Format on screens with the calendar',
         defaultValue: 'auto',
         options: [
             ['Sep 2026', 'auto'],
@@ -1109,8 +1021,7 @@ var SECTIONS = [{
     }, {
         type: 'radio',
         messageKey: 'dateSlotFullFormat',
-        label: 'Date format without calendar',
-        hint: 'Used when no calendar is on screen.',
+        label: 'Format on screens without the calendar',
         defaultValue: 'auto',
         // Sample labels are rendered in the user's effective order, so the
         // list shows exactly what the watch will print (blocks.js).
@@ -1128,7 +1039,7 @@ var SECTIONS = [{
     // 'd' is a unit like any other here — the countdown reads '5d' today, and
     // dropping it buys a character back on a crowded bar.
     sheetOf('Countdown', 'Date countdown',
-        [unitRow('countdownSlotUnit', '5d', '5')]),
+        [unitRow('countdownSlotUnit', '5d instead of 5.')]),
     // Heart rate's dialog holds its Icon row alone, in view: only on a watch that draws a pick
     // (blocks.js statusSlotEditSheet gives the slot no Edit button elsewhere).
     sheetOf('Hr', 'Heart rate', [slotIconRow('hr', 'Heart rate', true, HR_SLOT_WHEN)]),
@@ -1136,7 +1047,7 @@ var SECTIONS = [{
     // (batterySlotSheet).
     batterySlotSheet(),
     // Dew point shares temperature's degree sign and its reasoning.
-    sheetOf('Dew', 'Dew point', [unitRow('dewSlotUnit', '12°', '12'), slotIconRow('dew', 'Dew point', true)])
+    sheetOf('Dew', 'Dew point', [unitRow('dewSlotUnit', '12° instead of 12.'), slotIconRow('dew', 'Dew point', true)])
     // The phone battery's dialogs, one per slot, in the place of the one dialog per item
     // the other kinds have: its Look is each slot's own (phoneBatterySlotSheet).
     ].concat(phoneBatterySheets(), [
@@ -1148,11 +1059,6 @@ var SECTIONS = [{
         type: 'segmented',
         messageKey: 'conditionSlotLook',
         label: 'Look',
-        hintByValue: {
-            both: 'Shows the weather symbol and its name.',
-            text: 'Shows the name alone.',
-            icon: 'Shows the weather symbol alone.'
-        },
         defaultValue: 'both',
         options: [['Icon + text', 'both'], ['Text', 'text'], ['Icon', 'icon']]
     }, {
@@ -1161,9 +1067,9 @@ var SECTIONS = [{
         label: 'Name',
         showWhen: {key: 'conditionSlotLook', ne: 'icon'},
         hintByValue: {
-            auto: 'Shows the full name, like Partly cloudy, and switches to P.cldy where the bar is short of room, so the other slots stay whole.',
-            full: 'Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows P.cldy.',
-            'short': 'Always shows the short name, like P.cldy.'
+            auto: 'Partly cloudy, or P.cldy where the bar is short of room.',
+            full: 'Partly cloudy wherever it fits, even if the other slots shorten.',
+            'short': 'Always the short name, like P.cldy.'
         },
         defaultValue: 'auto',
         options: [['Auto', 'auto'], ['Full', 'full'], ['Short', 'short']]

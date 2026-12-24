@@ -22,7 +22,7 @@
     var DEGREE = '°';
 
     /**
-     * Whether one slot's per-kind "Show unit" toggle is on.
+     * Whether one slot's per-kind Unit toggle is on.
      * An ABSENT key means the look from before the toggle existed: the four slots
      * that showed a unit then (wind, gust, pressure, countdown) print it and the two
      * bare ones (temp, dew) do not, so a settings blob written before this feature
@@ -82,7 +82,7 @@
 
     /**
      * The unit a day-max slot appends: wind and gusts their wind-unit label while
-     * their "Show unit" toggle is on; UV and AQI none (their icon carries it).
+     * their Unit toggle is on; UV and AQI none (their icon carries it).
      * @param {string} code a day-max kind
      * @param {Object} settings Clay settings blob
      * @returns {string} e.g. 'kph', or ''
@@ -114,11 +114,11 @@
     }
 
     /**
-     * The temperature slot's text in its Value selection (tempSlotDisplay, absent =
+     * The temperature slot's text in its Shows mode (tempSlotDisplay, absent =
      * 'actual'): the measured temperature, what it feels like, or both as a pair in
      * the user's order and separator (status-pair.js formatTempPair).
      *
-     * The degree is the kind's "Show unit" toggle (tempSlotUnit, off by default: the
+     * The degree is the kind's Unit toggle (tempSlotUnit, off by default: the
      * thermometer icon already says "temperature") and answers to it in every mode.
      * A single reading takes it when it fits (withUnit). A pair puts it on BOTH
      * readings ('12°|10°') — one degree on the second reading alone would read as
@@ -151,7 +151,7 @@
      * draws as a triangle pointing up, the low after the one it draws pointing down
      * (catalog.MARK_HIGH and MARK_LOW), joined by the slot's separator, the bar by default
      * (status-pair.js formatHighLow, which narrows a pair too long for the slot). The degree is
-     * the slot's own Show unit toggle (highLowSlotUnit, off by default like the Temperature's)
+     * the slot's own Unit toggle (highLowSlotUnit, off by default like the Temperature's)
      * and goes on both values ('▲21°|▼11°') where the pair fits: in the middle slot only.
      * Tomorrow's pair (`nextDay`: a bake that shows until after midnight, status-lines.js
      * highLowPair) takes the day-max slots' default next-day mark, '»▲18|▼6'.

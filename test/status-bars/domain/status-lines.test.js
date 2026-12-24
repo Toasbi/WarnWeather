@@ -685,7 +685,7 @@ const WX_C = { temperatureUnits: 'c' };
 const wxDays = (today, tomorrow) => ({ today: today, tomorrow: tomorrow || null,
   ends: [new Date(2026, 5, 16).getTime() / 1000, new Date(2026, 5, 17).getTime() / 1000] });
 
-test('Today\'s high and low: a mark before the high and one before the low, its own separator and Show unit', () => {
+test('Today\'s high and low: a mark before the high and one before the low, its own separator and Unit', () => {
   const p = { TEMP_DAY_RANGE: wxDays([69.8, 51.8]) }; // 21 / 11 °C, 70 / 52 °F
   const H = catalog.MARK_HIGH, L = catalog.MARK_LOW;
   const mid = (payload, settings) => statusLines.formatValue('highLow', payload, settings, 'statusForecastMid', 19,
@@ -696,7 +696,7 @@ test('Today\'s high and low: a mark before the high and one before the low, its 
   assert.equal(mid(p, WX_C), H + '21|' + L + '11', 'the bar, tight and bare by default; no short form');
   assert.equal(mid(p, { temperatureUnits: 'f' }), H + '70|' + L + '52');
   assert.equal(mid(p, c({ highLowSlotUnit: true })), H + '21' + WX_DEG + '|' + L + '11' + WX_DEG,
-    'Show unit: a degree on each');
+    'Unit: a degree on each');
   assert.equal(mid(p, c({ highLowSlotSeparator: 'slash', highLowSlotSeparatorSpaced: true })), H + '21 / ' + L + '11',
     'the separator selected, spaced');
   assert.equal(mid(p, c({ tempSlotUnit: true, tempSlotSeparator: 'slash', tempSlotSeparatorSpaced: true })),
@@ -960,7 +960,7 @@ test('the sentinel never pushes a slot past its 8-byte edge cap', () => {
   }
 });
 
-// --- Per-kind "Show unit" toggles --------------------------------------------
+// --- Per-kind Unit toggles --------------------------------------------
 // Six slots whose text the PHONE bakes each carry their own unit switch. The
 // four watch-formatted slots (distance, heart rate, sleep, battery %) are out of
 // scope: their flag would have to ride the wire.
@@ -1064,7 +1064,7 @@ test('an unavailable reading stays "--" with the unit on', () => {
   });
 });
 
-// THE HARD CASE. Show unit answers in every Value selection, Both included: a pair
+// THE HARD CASE. Unit answers in every Shows mode, Both included: a pair
 // carries the degree on both readings ('20°|10°') -- but '-12°|-10°' is 11 bytes and
 // '20°|10°' 9, past an edge slot's 8. utf8Truncate would chop the second reading
 // ('-12°|-1'), a wrong number that looks like a right one, so a pair that cannot
@@ -1172,7 +1172,7 @@ test('the single-value temp modes and the missing-feels fallback ignore the pair
     baseSettings(Object.assign({ tempSlotDisplay: 'feels' }, style)), 'statusRadarLeft'),
     '10' + DEG);
   // FEELS_CURRENT missing: 'both' is the actual temp alone, never '(20)' or '20 (',
-  // with the degree Show unit asks for.
+  // with the degree Unit asks for.
   assert.equal(statusLines.formatValue('temp', basePayload(),
     baseSettings(Object.assign({ tempSlotDisplay: 'both' }, style)), 'statusRadarLeft'),
     '20' + DEG);

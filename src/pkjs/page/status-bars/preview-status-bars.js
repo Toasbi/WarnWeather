@@ -8,8 +8,8 @@
 //
 // The readings are SAMPLES (a fixed afternoon: 18°, wind 12 now / 30 at its peak, UV 3 …),
 // but the TEXT is the watch's: each sample goes through the code that prints the real
-// reading — slot-text.js and status-pair.js for the phone-baked kinds (Value selection,
-// Order, Separator and its spacing, Show unit and whether it fits the slot's bytes, the
+// reading — slot-text.js and status-pair.js for the phone-baked kinds (Shows,
+// Order, Separator and its spacing, Unit and whether it fits the slot's bytes, the
 // unit giving way to the wind arrow), date-format.js' copy of the watch's date formats
 // for the date slot (month + year where the bar's view shows a calendar, the full date
 // where it doesn't), and the watch's own shapes for the kinds it renders itself (steps
@@ -148,7 +148,7 @@
 
     /**
      * A day-max kind's sample numbers as wire-units' dayMaxShown would pick them for
-     * the kind's Value selection: the reading (Now, the default), the day's peak alone
+     * the kind's Shows mode: the reading (Now, the default), the day's peak alone
      * (Day max) or both (Both). The sample's peak is today's, so it carries no mark.
      * @param {string} code 'uv' | 'wind' | 'gust' | 'aqi'.
      * @param {Object} S Settings.
@@ -168,7 +168,7 @@
 
     /**
      * Whether a wind or gust slot draws its direction arrow (status-lines.js
-     * arrowSector, the sample having a bearing): its Show wind direction toggle is on,
+     * arrowSector, the sample having a bearing): its Direction arrow toggle is on,
      * the slot shows the current reading (Day max alone prints the peak, not the wind
      * the arrow describes), and the watch has the arrow at all (not aplite). The slot's
      * unit leaves the arrow its byte; packLine then appends it only into a free one.

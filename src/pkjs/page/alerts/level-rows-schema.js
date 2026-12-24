@@ -3,7 +3,7 @@
 // the header, the slider and its cards; levelLook: the warn look and the two colours),
 // levelRows (both back to back, a goal kind's whole group), the two voices every word of
 // the group comes from, and the next-day mark options. Shared by schema.js (the goal kinds'
-// slot sheets, the day-max slots' Tomorrow's peak mark) and the Alerts tab, so neither has to
+// slot sheets, the day-max slots' Tomorrow's mark) and the Alerts tab, so neither has to
 // require the other. Plain CommonJS with an unguarded require(), like schema.js itself:
 // the schema is built in PKJS and reaches the page as data.
 var STATUS_THRESHOLDS = require('../../alerts/domain/status-thresholds.js');
@@ -54,7 +54,7 @@ var ALERT_VOICE = {
     // title says what the pair is for, the label which two values the thumbs set.
     rangeLabel: 'Warn · danger',
     // No switch on the group: a weather kind's highlight switch is the slot sheet's
-    // 'Alert highlighting' row (status-bars-schema.js highlightToggle), and its alert's switch heads the
+    // 'Alert highlighting' card (status-bars-schema.js highlightSwitch), and its alert's switch heads the
     // Alert sheet.
     switchLabel: null,
     intro: 'The alert shows from the warn level and stands out more from the danger level. A status ' +
@@ -80,7 +80,7 @@ var ALERT_VOICE = {
             fill: 'At night (black-and-white theme) this looks the same as danger.'
         },
         sameColor: 'Warn and danger use the same color, so this looks like ' +
-            'danger. Pick a different warn color.'
+            'danger. Select a different warn color.'
     }
 };
 var GOAL_VOICE = {
@@ -88,11 +88,7 @@ var GOAL_VOICE = {
     rangeLabel: 'Close · goal',
     // Aria-only: the switch rides the group header, whose intro carries the meaning.
     switchLabel: 'Goals',
-    // "On color watches": on B&W the looks are drawn in the theme's ink and the color
-    // pickers below are hidden.
-    intro: 'Set the close and goal levels for this value. With the switch on, getting close ' +
-        'draws the Close look below, and reaching the goal fills the slot. On color watches, ' +
-        'you can change the colors below.',
+    intro: 'The slot gets the Close look when you\'re near your goal, and fills when you reach it.',
     lookLabel: 'Close look',
     colorLabels: {warn: 'Close color', danger: 'Goal fill color'},
     // Green = the celebration look, for both levels.
@@ -113,12 +109,12 @@ var GOAL_VOICE = {
             fill: 'At night (black-and-white theme) this looks the same as a reached goal.'
         },
         sameColor: 'Close and goal use the same color, so this looks like ' +
-            'a reached goal. Pick a different close color.'
+            'a reached goal. Select a different close color.'
     }
 };
 /**
- * The next-day mark options — the day-max slots' "Tomorrow's peak mark", each metric
- * alert's "Tomorrow's mark" and the Moon phase's, one list so they cannot drift — labelled
+ * The next-day mark options — the day-max slots' and each metric alert's "Tomorrow's
+ * mark" and the Moon phase's, one list so they cannot drift — labelled
  * on a sample peak of 6 from the formatter's own table, so each label shows where its mark
  * lands (three lead the number, the star trails it). 'none' would print a bare 6, which
  * reads as no choice at all, so it is spelled out.
@@ -138,7 +134,7 @@ function nextDayMarkOptions(sample) {
 // reset — and, in the goal voice only, the Goals switch), a zoned
 // dual-thumb slider for the warn/danger pair, and the warn look + two color
 // pickers. A weather kind's group has no switch: its highlight switch is the slot
-// sheet's 'Alert highlighting' row (status-bars-schema.js highlightToggle), and its warn look + colors style the alert
+// sheet's 'Alert highlighting' card (status-bars-schema.js highlightSwitch), and its warn look + colors style the alert
 // icon whether or not that is on, so they are always live. Values live in the kind's
 // DISPLAYED unit (wind unit / km-mi / hours); a blank pair means the kind's seed
 // pair (status-thresholds.js resolvedPair), and toggling off keeps the pair — the

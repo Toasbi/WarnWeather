@@ -353,7 +353,7 @@ static const char *lane_of(const uint8_t *bytes, size_t len, bool values, char *
 
 // alert_set_lane: the text a metric entry prints after its icon — today's value
 // alone, tomorrow's inside its mark, the mark alone without a value. The same texts
-// as the slot's "Tomorrow's peak mark" (the lockstep script checks every code against
+// as the slot's "Tomorrow's mark" (the lockstep script checks every code against
 // status-pair.js; these pin the bytes).
 static void lane_tests(void) {
     char out[16];

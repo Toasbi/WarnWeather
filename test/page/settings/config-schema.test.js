@@ -49,9 +49,9 @@ const THRESH_COLOR_KEYS = threshKeys(['WarnColor', 'DangerColor']);
 const THRESH_KEYS = threshKeys(['On', 'WarnLook', 'Warn', 'Danger', 'Max'])
   .concat(THRESH_COLOR_KEYS)
   // Per-kind display rows that ride a threshold sheet: the wind/gust direction arrows,
-  // their "Show unit" toggles, the UV slot's display mode with the rows shaping its
+  // their Unit toggles, the UV slot's display mode with the rows shaping its
   // Both pair and its tomorrow mark (Temp's tempSlotDisplay and pair rows are listed
-  // with the plain keys below, next to the other three "Show unit" keys on bold-only
+  // with the plain keys below, next to the other three Unit keys on bold-only
   // sheets).
   .concat(['windSlotDirection', 'gustSlotDirection', 'windSlotUnit', 'gustSlotUnit',
     'uvSlotDisplay', 'uvSlotSeparator', 'uvSlotSeparatorCustom', 'uvSlotSeparatorSpaced',
@@ -59,7 +59,7 @@ const THRESH_KEYS = threshKeys(['On', 'WarnLook', 'Warn', 'Danger', 'Max'])
     // ...and the same day-max rows on the wind, gust and AQI sheets.
     .concat(['wind', 'gust', 'aqi'].reduce((all, k) => all.concat(['Display', 'Separator',
       'SeparatorCustom', 'SeparatorSpaced', 'Order', 'NextDayMark'].map((f) => k + 'Slot' + f)), [])));
-// The "Show unit" toggles on the BOLD-ONLY sheets. Six kinds have one — the six whose
+// The Unit toggles on the BOLD-ONLY sheets. Six kinds have one — the six whose
 // slot text the phone bakes; the watch-formatted kinds (distance, heart rate, sleep,
 // battery %) would need the flag on the wire and are deliberately absent.
 const UNIT_KEYS = ['tempSlotUnit', 'pressureSlotUnit', 'countdownSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
@@ -101,7 +101,7 @@ const EXPECTED_KEYS = [
   'windLineShow','gustLineShow','uvLineShow',
   'precipLineFrom','cloudLineFrom','windLineFrom','uvLineFrom','rainBarFrom','radarBarFrom',
   'tempSlotSeparator','tempSlotSeparatorCustom','tempSlotSeparatorSpaced','tempSlotOrder',
-  // Today's high and low's separator rows (Pebble Time 2; its Show unit is in UNIT_KEYS).
+  // Today's high and low's separator rows (Pebble Time 2; its Unit is in UNIT_KEYS).
   'highLowSlotSeparator','highLowSlotSeparatorCustom','highLowSlotSeparatorSpaced',
   'dateSlotMonthFormat','dateSlotFullFormat',
   // The weather condition slot's Look (Icon + text / Text / Icon).
@@ -2335,21 +2335,19 @@ test('the wind and gust sheets carry the direction toggle', () => {
     // defaults and shares one bearing, so arrowing both would draw it twice.
     assert.equal(item.defaultValue, id === 'threshWind',
       key + (id === 'threshWind' ? ' must ship on' : ' must ship off'));
-    assert.equal(item.label, 'Show wind direction');
-    // The description is the engine's `hint` (item.description renders nowhere), and it
-    // must name the direction: the arrow flies downwind, not along the reported bearing.
-    assert.match(String(item.hint), /arrow/i, key + ' explains what it draws');
-    assert.match(String(item.hint), /blowing/i, key + ' says which way the arrow points');
-    assert.match(String(item.hint), /No arrow is drawn while Day max shows a peak on its own\.$/, key + ' names the mode');
-    // The extra row follows the Value selection group as a row of its own (a divider
+    assert.equal(item.label, 'Direction arrow');
+    // The hint must name the direction: the arrow flies downwind, not along the reported
+    // bearing. Day max prints a peak on its own, which has no arrow.
+    assert.equal(item.hint, 'Points the way the wind blows. A peak on its own has none.', key);
+    // The extra row follows the Shows group as a row of its own (a divider
     // above it), above the highlight group: it configures the slot, not the highlight.
-    // Show unit closes the slot's own rows in view, its Icon row follows under More options;
+    // Unit closes the slot's own rows in view, its Icon row follows under More options;
     // the Alert highlighting card closes the sheet.
     assert.equal(item.joinPrevious, undefined, key + ' is a row of its own');
     const own = slotRowsOf(sheet);
     const shown = inView(own);
     assert.equal(shown[shown.length - 1].messageKey, id.slice(6).toLowerCase() + 'SlotUnit',
-      id + ' must close its slot rows in view with Show unit');
+      id + ' must close its slot rows in view with Unit');
     assert.equal(own[own.length - 1].messageKey, id.slice(6).toLowerCase() + 'SlotIcon', id + ': its Icon row last');
     assert.equal(own[own.length - 1].more, true, id + ': under More options, after the pair\'s rows there');
     assert.deepEqual(sheet.items.slice(own.length).map((i) => i.messageKey || i.text || i.sheetId),
@@ -2359,7 +2357,7 @@ test('the wind and gust sheets carry the direction toggle', () => {
     const unit = sheet.items.indexOf(shown[shown.length - 1]);
     const highlight = sheet.items.findIndex((i) => /^thresh.*On$/.test(i.messageKey || ''));
     assert.ok(mark < sheet.items.indexOf(item) && sheet.items.indexOf(item) < unit && unit < highlight,
-      key + ' must sit between the Value selection group and Show unit, above the highlight switch');
+      key + ' must sit between the Shows group and Unit, above the highlight switch');
   });
 });
 
@@ -2370,7 +2368,7 @@ test('no other slot sheet carries a direction toggle', () => {
       s.sheetId + ' must not offer a wind-direction toggle'));
 });
 
-// "Show unit": whether the slot prints its unit after the number. Only the six kinds
+// Unit: whether the slot prints its unit after the number. Only the six kinds
 // whose text the PHONE bakes can offer it — the watch-formatted kinds (distance, heart
 // rate, sleep, battery %) would need the flag on the wire. Each row lives on its kind's
 // own edit sheet, beside the other per-kind display rows.
@@ -2401,10 +2399,8 @@ test('the Date sheet carries the two format pickers, wire-lockstep', () => {
   assert.ok(month && full, 'both pickers present');
   // Each picker says WHEN its string is on screen — the sheet's whole job is
   // explaining that the calendar decides which format applies.
-  assert.equal(month.label, 'Date format with calendar');
-  assert.equal(month.hint, 'Used when a calendar is on screen.');
-  assert.equal(full.label, 'Date format without calendar');
-  assert.equal(full.hint, 'Used when no calendar is on screen.');
+  assert.deepEqual([month.label, month.hint], ['Format on screens with the calendar', undefined]);
+  assert.deepEqual([full.label, full.hint], ['Format on screens without the calendar', undefined]);
   // The month list's values ARE the wire vocabulary (index = byte), lockstep with
   // date-format.js and through it the C enum; the full list resolves through
   // dateFullFormatOptions, pinned to the same rule in config-blocks.test.js.
@@ -2416,31 +2412,29 @@ test('the Date sheet carries the two format pickers, wire-lockstep', () => {
   assert.equal(full.defaultValue, 'auto');
 });
 
-test('the six phone-baked slot kinds each carry a Show unit toggle', () => {
+test('the six phone-baked slot kinds each carry a Unit toggle', () => {
   UNIT_ROWS.forEach((row) => {
     const sheet = sheetById(row.sheetId);
     assert.ok(sheet, 'no sheet ' + row.sheetId);
     const item = sheet.items.find((i) => i.messageKey === row.key);
     assert.ok(item, row.sheetId + ' is missing ' + row.key);
     assert.equal(item.type, 'toggle');
-    assert.equal(item.label, 'Show unit');
+    assert.equal(item.label, 'Unit');
     // The hint has to name the concrete effect for THIS kind — "shows the unit" alone
     // leaves the reader guessing what the slot will look like afterwards.
     if (row.on) {
       assert.ok(String(item.hint).indexOf(row.on) !== -1,
         row.key + ' hint must show the unit rendering (' + row.on + ')');
-      assert.ok(String(item.hint).indexOf('instead of ' + row.off + '.') !== -1,
+      assert.ok(String(item.hint).indexOf(row.on + ' instead of ' + row.off) === 0,
         row.key + ' hint must show the bare rendering (' + row.off + ')');
     } else {
-      assert.ok(!/kph|mph|\bkn\b/.test(String(item.hint)),
-        row.key + ' hint must not name a wind unit that Setup sets');
-      assert.ok(String(item.hint).length > 20, row.key + ' still needs a real hint');
-      // The unit gives way to the direction arrow in a narrow slot (status-lines.js
-      // withUnit after the arrow byte), and the hint says so (settings audit #22).
-      assert.equal(item.hint, 'Prints the unit after the value when it fits. In a narrow left or'
-        + ' right slot, a pair plus the direction arrow leaves no room for it.', row.key);
+      // Setup sets the wind unit, so the hint names none. The unit gives way to the
+      // direction arrow in a narrow slot (status-lines.js withUnit after the arrow byte), and
+      // the hint says so (settings audit #22).
+      assert.equal(item.hint, 'Where it fits. In a left or right slot, two values with an arrow leave no room'
+        + ' for it.', row.key);
     }
-    // Show unit closes the rows of the slot's value (only the Icon row follows) — and on the two
+    // Unit closes the rows of the slot's value (only the Icon row follows) — and on the two
     // alert sheets the row configures the SLOT, not the highlight, so it stays above the highlight
     // group.
     const own = slotRowsOf(sheet).filter((i) => !i.more && !/SlotIcon$/.test(i.messageKey || ''));
@@ -2461,14 +2455,14 @@ test('the six phone-baked slot kinds each carry a Show unit toggle', () => {
   const temp = sheetById('threshTemp');
   assert.ok(temp.items.findIndex((i) => i.messageKey === 'tempSlotUnit') >
     temp.items.findIndex((i) => i.messageKey === 'tempSlotDisplay'),
-    'tempSlotUnit follows the Value selection row');
+    'tempSlotUnit follows the Shows row');
 });
 
 // The load-bearing part of this feature: an upgrade must not move a single pixel. The
 // four kinds that print a unit today ship ON, the two that never did ship OFF — so the
 // defaults are deliberately NOT uniform, and a blanket true/false would be a regression
 // for one half or the other.
-test('the Show unit defaults: a fresh install\'s, and the legacy look an absent key keeps', () => {
+test('the Unit defaults: a fresh install\'s, and the legacy look an absent key keeps', () => {
   const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
   UNIT_ROWS.forEach((row) => {
     assert.strictEqual(byKey(row.key).defaultValue, row.def,
@@ -2493,7 +2487,7 @@ test('the Show unit defaults: a fresh install\'s, and the legacy look an absent 
 // reset-to-false would strip kph, hPa and the countdown's d from a bar the user only
 // asked to put back to stock — so pin the reset against the schema, not against a
 // hand-copied list.
-test('resetStatusSlots restores each Show unit toggle to its schema default', () => {
+test('resetStatusSlots restores each Unit toggle to its schema default', () => {
   const PConf = global.PConf;
   const env = { thresholds: true, color: true, health: true };
   // The engine hands actions its defaultAsStored resolver; the tests rebuild the
@@ -2532,29 +2526,27 @@ test('a segmented control too wide for the narrowest phone spans its row, each o
 });
 
 // The sun and moon slots' dialogs: the Sun's, which Sunrise/sunset and Day length open, each slot
-// for itself, says what the two show and holds Sunrise/sunset's Shows, the slot's own; the Moon
+// for itself, holds Sunrise/sunset's Shows, the slot's own, or says what Day length shows; the Moon
 // phase's leads with its Look, and Shows and Name show only where they print something.
-test('the Sun slot\'s dialog: what the two sun slots show, then Sunrise/sunset\'s Shows', () => {
+test('the Sun slot\'s dialog: Sunrise/sunset\'s Shows, or what Day length shows and its Icon', () => {
   const sun = sheetById('threshSun');
   assert.equal(sun.title, 'Sun slot');
-  assert.equal(sun.intro, 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as '
-    + 'you select under Shows. Day length shows how long the sun is up today. Your phone works them out from '
-    + 'your location.');
+  assert.equal(sun.intro, undefined);
+  assert.deepEqual(sun.introNotes, [{ showWhen: { key: '@', eq: 'dayLength' }, text: 'Shows how long the sun is up today.' }],
+    'Day length\'s intro alone: Sunrise/sunset\'s Shows says what its slot shows');
   assert.deepEqual(sun.sheetArgs, slotCatalog.everySlotKey(), 'each slot opens it for itself');
-  assert.deepEqual(sun.items.map((it) => it.messageKey || it.type), ['@SunShows', 'staticText', 'dayLengthSlotIcon']);
-  const [shows, note, icon] = sun.items;
+  assert.deepEqual(sun.items.map((it) => it.messageKey || it.type), ['@SunShows', 'dayLengthSlotIcon']);
+  const [shows, icon] = sun.items;
   // Only Sunrise/sunset has a Shows; Day length's slot opens the same dialog without it.
   assert.deepEqual(shows.showWhen, { key: '@', eq: 'sun' });
   assert.deepEqual([shows.label, shows.options, shows.defaultValue, shows.sticky],
     ['Shows', [['Sunrise and sunset', 'sun'], ['Dawn and dusk', 'twilight'], ['Both', 'both']], 'sun', false],
     'the forecast\'s sunrise and sunset by default, stored only once another is picked');
   assert.deepEqual(shows.hintByValue, {
-    sun: 'The next sunrise or sunset.',
-    twilight: 'The next dawn or dusk: when it gets light in the morning and dark in the evening.',
-    both: 'Dawn, sunrise, sunset, and dusk in turn, each until it passes.'
+    sun: 'The next sunrise or sunset. For this slot only.',
+    twilight: 'The next dawn or dusk: when it gets light in the morning and dark in the evening. For this slot only.',
+    both: 'Dawn, sunrise, sunset, and dusk in turn, each until it passes. For this slot only.'
   });
-  assert.deepEqual([note.showWhen, note.hinted, note.text],
-    [{ key: '@', eq: 'sun' }, true, 'Each slot has its own Shows, so 2 slots can show different times.']);
   // Day length's slot opens it for its Icon row alone, in view, which every Day length slot shares.
   assert.deepEqual([icon.label, icon.more, icon.showWhen],
     ['Icon', undefined, { all: [{ env: 'slotIcons' }, { key: '@', eq: 'dayLength' }] }],
@@ -2570,20 +2562,18 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
     ['moonSlotLook', 'moonSlotShows', 'moonSlotName', 'subheader', 'staticText', 'staticText']);
   const [look, shows, name, header, list, note] = rows;
   assert.deepEqual([look.options, look.defaultValue], [[['Icon + text', 'both'], ['Text', 'text'], ['Icon', 'icon']], 'both']);
-  assert.deepEqual(look.hintByValue, { both: 'Shows the moon as it looks tonight and the text you pick under Shows.',
-    text: 'Shows the text alone.', icon: 'Shows the moon alone.' });
+  assert.deepEqual([look.hint, look.hintByValue], [undefined, undefined], 'the picture of the bar shows each Look');
   assert.deepEqual([shows.options, shows.defaultValue],
     [[['Phase', 'phase'], ['Lit', 'lit'], ['Full moon', 'full']], 'phase']);
   assert.deepEqual(shows.hintByValue, { phase: 'The phase’s name, like Wan gib for waning gibbous.',
     lit: 'How much of the moon is lit, like 89%.', full: 'The day of the next full moon, like Thu or 24 Dec.' });
   assert.deepEqual([name.options, name.defaultValue], [[['Short', 'short'], ['Full', 'full']], 'short']);
   assert.deepEqual(name.hintByValue, {
-    'short': 'Short names, like Wan gib, in every slot. Full shows Waning gibbous in the middle slot.',
-    full: 'Full names, like Waning gibbous, in the middle slot. A side slot shows Wan gib.' });
+    'short': 'Short names, like Wan gib.',
+    full: 'Full names, like Waning gibbous, where they fit: in the middle slot.' });
   assert.equal(header.text, 'Moon phases');
   assert.deepEqual(list.textFrom, { resolver: 'moonPhaseList' });
-  assert.equal(note.text, 'Worked out on your phone from the date, with no internet. South of the equator the picture '
-    + 'is mirrored, as you see the moon there.');
+  assert.equal(note.text, 'South of the equator, the picture is mirrored, as you see the moon there.');
   assert.equal(note.hinted, true, 'the note reads as a hint under the phases, in their card');
   // Shows and Name follow what the Look prints, and Name only names a phase.
   const seen = (item, S) => showWhen.isVisible(item, Object.assign({ env: platform.computeEnv({ platform: 'basalt' }) }, S));
@@ -2708,7 +2698,7 @@ test('resetStatusSlots restores each direction arrow to its schema default', () 
   });
 });
 
-test('no other slot sheet carries a Show unit toggle', () => {
+test('no other slot sheet carries a Unit toggle', () => {
   const owners = UNIT_ROWS.map((r) => r.sheetId);
   placeOf(schema, 'watchface:bars').sections
     .filter((s) => s.sheetOnly && owners.indexOf(s.sheetId) === -1)
@@ -3205,36 +3195,19 @@ test('the Weather tab is display-only: its own keys, blocks, and no watch coupli
   }));
 });
 
-test('every day-max Value selection row carries its by-value hints; AQI adds its source note', () => {
-  // One sentence set per SELECTED mode, none for Now, pinned verbatim on each kind's
-  // own noun and samples. AQI keeps a resolver (blocks.js dayMaxHint) for its source
-  // note, which closes the row's own hintByValue entry (the engine's args.staticHint), so
-  // its args carry the notes alone (one copy, no drift).
-  const byKey = (k) => items.find((i) => i.messageKey === k);
-  const never = ' Tomorrow\'s peak never triggers Alert highlighting.';
-  const hints = (noun, sample) => ({
-    max: 'Shows the highest ' + noun + ' left today while that peak is still ahead or happening now.'
-      + ' After it, the slot shows tomorrow\'s peak with Tomorrow\'s peak mark, or the current reading'
-      + ' if tomorrow\'s isn\'t known.' + never,
-    both: 'Shows the ' + noun + ' now and the highest left today, like ' + sample + ', while that peak'
-      + ' is still ahead or happening now. After it, tomorrow\'s peak takes its place with'
-      + ' Tomorrow\'s peak mark, or the current reading shows alone if tomorrow\'s isn\'t known.' + never
-  });
-  assert.deepEqual(['uv', 'wind', 'gust', 'aqi'].map((p) => byKey(p + 'SlotDisplay').hintByValue), [
-    hints('UV index', '3/7'), hints('wind', '12/30'), hints('gusts', '20/45'),
-    hints('air quality index', '42/58')
-  ]);
-  assert.deepEqual(['uv', 'wind', 'gust'].map((p) => byKey(p + 'SlotDisplay').hintFrom),
-    [undefined, undefined, undefined], 'no resolver where no note applies');
-  assert.deepEqual(byKey('aqiSlotDisplay').hintFrom, {
+test('AQI\'s Shows adds the note on its source, which the resolver reads from its args', () => {
+  // blocks.js dayMaxHint closes the row's own hintByValue entry (the engine's
+  // args.staticHint) on the note, so the args carry the notes alone. Its hints and those of the
+  // other kinds: test/page/alerts/config-thresholds.test.js.
+  assert.deepEqual(items.find((i) => i.messageKey === 'aqiSlotDisplay').hintFrom, {
     resolver: 'dayMaxHint',
     args: {
       notes: {
         key: 'aqiSource',
         fallback: 'waqi',
         byValue: {
-          waqi: ' Your AQI provider (WAQI) has no forecast, so the current reading shows.',
-          auto: ' Auto mostly reads WAQI, which has no forecast, so the current reading shows.'
+          waqi: ' WAQI has no forecast, so the slot shows the current value.',
+          auto: ' Auto mostly reads WAQI, which has no forecast, so the slot shows the current value.'
         }
       }
     }
@@ -3244,7 +3217,7 @@ test('every day-max Value selection row carries its by-value hints; AQI adds its
 test('the day-max sheets\' keys are exactly the catalog\'s dayMaxSettingKeys', () => {
   // Reset and renderSignature take their keys from the catalog; the sheets build theirs
   // in dayMaxRows. The two must never drift apart, or a new row would neither reset nor
-  // re-bake. The Show unit, direction and Icon rows are the kinds' own, not the day max's.
+  // re-bake. The Unit, direction and Icon rows are the kinds' own, not the day max's.
   const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
   const kinds = new RegExp('^(' + catalog.DAY_MAX_KINDS.join('|') + ')Slot');
   const fromSheets = items.map((i) => i.messageKey)

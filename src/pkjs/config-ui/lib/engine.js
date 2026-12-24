@@ -1561,7 +1561,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * the dialog header (× or ‹, the kicker: the section's kickerBy answer, else cx.editKicker;
    * the section title with its '?', Done), the section's pinBlock, what a page module
    * says at its top (PConf.hooks.onDialogTop), its intro while
-   * open (dialogIntro: its introBy answer, else its intro), then its cards
+   * open (dialogIntro), then its cards
    * (buildCards, untitled first card) through the same item renderer the tab body uses,
    * so showWhen/joins/hints and the color-palette state all behave identically.
    * '' when nothing is open, the sheetId is unknown, or the section is gated off.
@@ -1624,37 +1624,27 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
         introId ? infoButtonHtml(introId, introOpen, title) : '', rename, Boolean(sec.closeKeeps))
       + '<div class="ssel-list esheet">' + pin + top
-      + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
+      // The intro reads as a card like the rest of the dialog (owner, 2026-10-04).
+      + (introOpen ? '<div class="card nohdr dlg-intro"><div class="intro">' + intro + '</div></div>' : '')
       + body + '</div>' + renderPickSheet(schema, cx);
   }
 
   /**
    * A dialog's intro: its introBy answer, a display resolver's HTML for an intro that follows the
    * settings (one dialog written once for several things, each with words of its own: a
-   * countdown's, by its plugin), else its intro.
+   * countdown's, by its plugin), else its intro; then each of its introNotes ({text, showWhen?})
+   * whose showWhen holds, as a paragraph of its own (the pollen slot's note on the source its
+   * Provider reads). Without an intro, the first of those notes is it.
    * @param {Object} sec The dialog's sheetOnly section.
    * @param {Object} cx Render context.
    * @returns {string} HTML ('' for none).
    */
   function dialogIntro(sec, cx) {
-    return resolvedTitle(sec.introBy, cx) || sec.intro || '';
-  }
-
-  /**
-   * A dialog's intro card (owner, 2026-10-04: the intro reads as a card like the rest of the
-   * dialog): the section's intro, then each of its introNotes ({text, showWhen?}) whose
-   * showWhen holds, as a paragraph of its own — e.g. an alert dialog's note on its default
-   * levels for the unit in effect. The notes go behind the title's '?' with the intro.
-   * @param {Object} sec The dialog's sheetOnly section (optional introNotes).
-   * @param {Object} cx Render context (evalCtx).
-   * @param {string} intro Its intro's HTML (dialogIntro).
-   * @returns {string} The card HTML.
-   */
-  function dialogIntroHtml(sec, cx, intro) {
     var notes = (sec.introNotes || []).filter(function (n) {
       return !n.showWhen || PConf.showWhen.isVisible(n, cx.evalCtx);
-    }).map(function (n) { return '<p class="intro-more">' + n.text + '</p>'; }).join('');
-    return '<div class="card nohdr dlg-intro"><div class="intro">' + intro + notes + '</div></div>';
+    }).map(function (n) { return n.text; });
+    var intro = resolvedTitle(sec.introBy, cx) || sec.intro || notes.shift() || '';
+    return intro + notes.map(function (text) { return '<p class="intro-more">' + text + '</p>'; }).join('');
   }
 
   /**

@@ -144,7 +144,7 @@ test('the backfilled legacy values are what a blob without the keys already rend
   const legacy = claySettings.upgradeBackfill();
   assert.strictEqual(legacy.windSlotUnit, slotText.unitEnabled({}, 'windSlotUnit'));
   assert.strictEqual(legacy.gustSlotUnit, slotText.unitEnabled({}, 'gustSlotUnit'));
-  // An absent Value selection prints Now alone, as 'current' does.
+  // An absent Shows pick prints Now alone, as 'current' does.
   const payload = { WIND_TREND_UINT8: [12], WIND_DAY_PEAKS: [30, 0, 10] };
   assert.deepEqual(wireUnits.dayMaxShown('wind', payload, {}),
     wireUnits.dayMaxShown('wind', payload, { windSlotDisplay: legacy.windSlotDisplay }));

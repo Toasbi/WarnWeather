@@ -213,7 +213,7 @@ function renderSignature(settings, watchInfo) {
         // ('' for 24 h and an absent key alike; '26' for 24 h with the hi/lo numbers On
         // graph or Off)...
         forecastSpan.signature(settings)];
-    // ...the per-kind "Show unit" toggles (whether the phone bakes the unit
+    // ...the per-kind Unit toggles (whether the phone bakes the unit
     // into the slot text at all — kph/hPa/d/°; same rule: without them here a
     // flip sits invisible until the next scheduled fetch), derived from the
     // catalog's table so a new unit-bearing kind can never be omitted...
@@ -235,7 +235,7 @@ function renderSignature(settings, watchInfo) {
     for (var b = 0; b < batteryKeys.length; b++) {
         parts.push(settings[batteryKeys[b]]);
     }
-    // ...Today's high and low's separator, its custom text and its spaces (its Show unit is
+    // ...Today's high and low's separator, its custom text and its spaces (its Unit is
     // among the toggles above), from the catalog's list for the same reason...
     var highLowKeys = statusCatalog.highLowSettingKeys();
     for (var hl = 0; hl < highLowKeys.length; hl++) {

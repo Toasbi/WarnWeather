@@ -261,8 +261,8 @@ function formatValue(code, payload, settings, slotKey, cap, dayMax, alert, env, 
   }
   if (code === 'temp') {
     if (typeof payload.CURRENT_TEMP !== 'number') { return '--'; }
-    // The Value selection (temp slot's Edit sheet; absent = 'actual') and the degree
-    // (Show unit, off by default) are independent: slot-text.js tempText puts the
+    // The Shows mode (temp slot's Edit sheet; absent = 'actual') and the degree
+    // (Unit, off by default) are independent: slot-text.js tempText puts the
     // degree on every reading it prints, a pair's on both ('12°|10°') while that
     // pair still fits the slot. A missing/null FEELS_CURRENT (stale pre-upgrade
     // cache, provider gap) falls back to the actual temp alone in every mode.

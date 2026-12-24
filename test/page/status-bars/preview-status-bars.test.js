@@ -97,7 +97,7 @@ test('the date and week follow today, not a fixed sample', () => {
   assert.equal(sample('week', {}), 'W37', '7 Sep 2026 is in ISO week 37');
 });
 
-test('temperature: Show unit answers in every Value selection, a pair\'s on both readings', () => {
+test('temperature: Unit answers in every Shows mode, a pair\'s on both readings', () => {
   assert.equal(sample('temp', {}), '18');
   assert.equal(sample('temp', { tempSlotUnit: true }), '18' + DEG);
   assert.equal(sample('temp', { tempSlotDisplay: 'feels', tempSlotUnit: true }), '16' + DEG);
@@ -419,13 +419,13 @@ test('the condition slot: the bake\'s forms, split, and one place for the glyph'
 
 // The three weather slots from the Provider's other readings print their samples as the bake prints
 // the real ones (status-lines.js formatValue): today's high and low 21° and 11° C after their
-// marks, with degrees where Show unit asks and the pair fits the slot, and a dry, partly cloudy
+// marks, with degrees where Unit asks and the pair fits the slot, and a dry, partly cloudy
 // afternoon's humidity and amount of precipitation.
 test('the three weather slots print their samples as the phone prints the real ones', () => {
   const H = catalog.MARK_HIGH, L = catalog.MARK_LOW;
   assert.equal(sample('highLow', {}, { cap: MID }), H + '21|' + L + '11', 'its marks, the bar, no unit');
   assert.equal(sample('highLow', { highLowSlotUnit: true }, { cap: MID }), H + '21' + DEG + '|' + L + '11' + DEG,
-    'Show unit: the middle slot has room for the degrees');
+    'Unit: the middle slot has room for the degrees');
   assert.equal(sample('highLow', { highLowSlotUnit: true }, { cap: EDGE }), H + '21|' + L + '11', 'a side slot drops them');
   assert.equal(sample('highLow', { temperatureUnits: 'f', highLowSlotSeparator: 'brackets' }, { cap: MID }),
     H + '70(' + L + '52)', 'in °F, the separator selected');

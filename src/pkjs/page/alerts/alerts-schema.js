@@ -265,7 +265,7 @@ function alertSheet(kind) {
                     + 'tomorrow, with the mark below.'
             }
         }, {
-            // How a tomorrow entry marks its day: the slot's "Tomorrow's peak mark"
+            // How a tomorrow entry marks its day: the slot's "Tomorrow's mark"
             // choices (nextDayMarkOptions — the contract's ALERT_NEXT_DAY_MARKS are
             // pinned to them), the watch drawing it before the value or after the
             // icon alone. Only a look-ahead alert reads it, so it shows only then.

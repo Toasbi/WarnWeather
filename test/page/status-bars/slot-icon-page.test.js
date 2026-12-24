@@ -80,8 +80,8 @@ test('each item with one fixed drawing has one Icon row, in its dialog: in view 
     const title = sheet.title.replace(/ slot$/, '');
     // Day length's is in the Sun's dialog, which Sunrise/sunset's slots open too. It fits every
     // choice, None too.
-    assert.equal(row.hint, 'Your choice applies to every slot set to ' + (code === 'dayLength' ? 'Day length' : title)
-      + '.', key + ': its hint names the item as its dialog does');
+    assert.equal(row.hint, 'For every slot set to ' + (code === 'dayLength' ? 'Day length' : title) + '.',
+      key + ': its hint names the item as its dialog does');
     assert.equal(row.hintByValue, undefined, key + ': one hint for every choice');
     if (GOALS.includes(code)) {
       assert.deepEqual(row.more, GOALS_SHOW, key + ': under More options while the Goals show');

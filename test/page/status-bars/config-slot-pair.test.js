@@ -66,29 +66,30 @@ const KINDS = [{
   separators: [['3/7', 'slash'], ['3(7)', 'brackets'], ['3·7', 'dot'], ['3|7', 'bar'],
     ['Custom', 'custom']]
 }];
+const CUSTOM_HINT = 'Up to 2 characters, spaces included. The watch skips characters it can\'t draw, such as emoji.';
 const MARKS = [['»6', 'raquo'], ['>6', 'gt'], ['+6', 'plus'], ['6*', 'star'], ['No mark', 'none']];
 
-test('each two-value sheet leads with its Value selection group: order, then the separator rows', () => {
+test('each two-value sheet leads with its Shows group: order, then the separator rows', () => {
   KINDS.forEach((k) => {
     const keys = sheet(k.sheetId).items.map(it => it.messageKey || it.type);
-    assert.equal(keys[0], k.prefix + 'SlotDisplay', k.sheetId + ': Value selection leads the sheet');
-    assert.equal(item(k.prefix + 'SlotDisplay').label, 'Value selection');
+    assert.equal(keys[0], k.prefix + 'SlotDisplay', k.sheetId + ': Shows leads the sheet');
+    assert.equal(item(k.prefix + 'SlotDisplay').label, 'Shows');
     assert.deepEqual(keys.slice(1, 5),
       [k.prefix + 'SlotOrder', k.prefix + 'SlotSeparator', k.prefix + 'SlotSeparatorCustom',
         k.prefix + 'SlotSeparatorSpaced'],
       k.sheetId + ': order, separator, custom separator, spacing — in that order');
-    // The Value selection is a main row; the rows shaping its pair wait under the card's
+    // Shows is a main row; the rows shaping its pair wait under the card's
     // More options (they render after the card's main rows while it is open).
-    assert.equal(item(k.prefix + 'SlotDisplay').more, undefined, k.prefix + ': Value selection in view');
+    assert.equal(item(k.prefix + 'SlotDisplay').more, undefined, k.prefix + ': Shows in view');
     ['SlotOrder', 'SlotSeparator', 'SlotSeparatorCustom', 'SlotSeparatorSpaced'].forEach((suffix) => {
       assert.strictEqual(item(k.prefix + suffix).more, true, k.prefix + suffix + ' rides More options');
     });
   });
   assert.strictEqual(item('uvSlotNextDayMark').more, true, 'the tomorrow mark rides More options too');
-  // UV's tomorrow mark closes its Value selection group, and its Icon row the slot's own rows; the
-  // highlight group follows as a card of its own: its 'Alert highlighting'
-  // header, the switch, then the row leading to UV's alert sheet on the Alerts tab (its
-  // levels and colours live there).
+  // UV's tomorrow mark closes its Shows group, and its Icon row the slot's own rows; the
+  // highlight group follows as a card of its own: its 'Alert highlighting' header with the
+  // switch, then the row leading to UV's alert sheet on the Alerts tab (its levels and colours
+  // live there).
   const uvItems = sheet('threshUv').items;
   const uvKeys = uvItems.map(it => it.messageKey || it.type);
   assert.deepEqual(uvKeys.slice(uvKeys.indexOf('uvSlotSeparatorSpaced') + 1),
@@ -116,43 +117,25 @@ test('the separator is a dropdown of example-labelled presets plus Custom, each 
     const [a, b] = k.samples;
     const last = a + statusPair.SEPARATORS[k.defaultSeparator].mid + b;
     k.separators.map(o => o[1]).forEach((value) => {
-      const hint = sep.hintByValue[value];
-      if (value === k.defaultSeparator) {
-        assert.equal(hint, undefined, k.prefix + ': no hint for the default ' + value);
-        return;
-      }
-      assert.match(String(hint), /drops the spaces first/, k.prefix + ' ' + value + ': the spaces go first');
-      assert.ok(String(hint).indexOf('switches to ' + last) !== -1,
-        k.prefix + ' ' + value + ': names the pair it falls back to, ' + last);
+      // Only a day-max pair can still be too wide in its default form.
+      assert.equal(sep.hintByValue[value], value === k.defaultSeparator ? undefined
+        : 'Where this doesn\'t fit, the slot shows ' + last + (k.prefix === 'temp' ? '.' : ', or the value alone.'),
+      k.prefix + ' ' + value);
     });
   });
-  // Only a day-max pair can still be too wide in its default form.
-  assert.equal(item('uvSlotSeparator').hintByValue.bar,
-    'If the pair doesn\'t fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.');
-  assert.equal(item('tempSlotSeparator').hintByValue.slash,
-    'If the pair doesn\'t fit, the slot drops the spaces first, then switches to 12|10.');
 });
 
-test('spacing is one toggle over every preset, off by default, its hint on the kind\'s samples', () => {
+test('spacing is one toggle over every preset, off by default', () => {
   const WIDE = 19;
   KINDS.forEach((k) => {
     const spaced = item(k.prefix + 'SlotSeparatorSpaced');
     assert.equal(spaced.type, 'toggle');
     assert.equal(spaced.label, 'Spaces around separator');
     assert.equal(spaced.defaultValue, false, k.prefix + ': off keeps the pair tight');
-    const [a, b] = k.samples;
-    const mid = statusPair.SEPARATORS[k.defaultSeparator].mid;
-    // Two separators' spaced forms, the kind's default first, so the hint cannot read
-    // as "switch to a spaced slash" for someone on brackets or the dot. Shown only
-    // while the toggle is on: the hint explains the selected value alone.
-    assert.equal(spaced.hint, undefined);
-    assert.deepEqual(Object.keys(spaced.hintByValue), ['true']);
-    assert.equal(spaced.hintByValue.true, 'Adds spaces to any separator: ' + a + ' ' + mid + ' ' +
-      b + ', ' + a + ' (' + b + ').');
+    assert.deepEqual([spaced.hint, spaced.hintByValue], [undefined, undefined],
+      k.prefix + ': the picture of the bar shows the spaces');
   });
-  assert.equal(item('tempSlotSeparatorSpaced').hintByValue.true,
-    'Adds spaces to any separator: 12 | 10, 12 (10).');
-  // The hint's promise, read back through the formatter.
+  // What the slot then prints.
   assert.equal(statusPair.formatTempPair('12', '10', { tempSlotSeparatorSpaced: true }, WIDE),
     '12 | 10');
   assert.equal(statusPair.formatPeak('uv', { now: 3, peak: 7, nextDay: false },
@@ -180,7 +163,7 @@ test('every separator label is exactly what the slot prints for its sample pair'
   });
 });
 
-test('the custom separator is a 2-character text field that explains what survives', () => {
+test('the custom separator is a 2-character text field that says what the watch skips', () => {
   KINDS.forEach((k) => {
     const custom = item(k.prefix + 'SlotSeparatorCustom');
     assert.equal(custom.type, 'text');
@@ -191,15 +174,8 @@ test('the custom separator is a 2-character text field that explains what surviv
     assert.equal(custom.attributes.maxlength, 2, k.prefix + ' custom separator caps at 2');
     assert.equal(custom.attributes.maxlength, statusPair.CUSTOM_MAX_CHARS,
       'the UI cap is the formatter\'s cap');
-    const hint = String(custom.hint);
-    assert.match(hint, /2 characters/, 'hint states the length');
-    assert.match(hint, /spaces/i, 'hint says spaces count');
-    assert.match(hint, /ASCII/, 'hint names what the font draws');
-    assert.match(hint, /Latin-1/, 'hint names what the font draws');
+    assert.equal(custom.hint, CUSTOM_HINT, k.prefix);
   });
-  // Empty falls back to the kind's default separator.
-  assert.match(String(item('tempSlotSeparatorCustom').hint), /Leave it empty to print 12\|10\./);
-  assert.match(String(item('uvSlotSeparatorCustom').hint), /Leave it empty to use the slash\./);
 });
 
 test('the order pills keep the order the slot has always printed as the default', () => {
@@ -215,7 +191,7 @@ test('the order pills keep the order the slot has always printed as the default'
 test('the UV tomorrow mark is a dropdown whose default is the » the slot always printed', () => {
   const mark = item('uvSlotNextDayMark');
   assert.equal(mark.type, 'select');
-  assert.equal(mark.label, 'Tomorrow\'s peak mark');
+  assert.equal(mark.label, 'Tomorrow\'s mark');
   assert.equal(mark.defaultValue, 'raquo');
   assert.deepEqual(mark.options, MARKS);
 });
@@ -305,7 +281,7 @@ test('fresh defaults ride the save blob and print exactly what an absent key pri
 // to whatever follows. Hidden rows are skipped by the join look-ahead, so a mode that
 // reveals nothing leaves the sheet exactly as it was. The pair rows ride the card's
 // More options, so they render after the card's main rows: the group joins inside
-// itself, but never reaches back across the More fold onto the Value selection.
+// itself, but never reaches back across the More fold onto Shows.
 
 /**
  * Class attribute of the row holding a control (data-k for pills/toggles/text,
@@ -410,8 +386,8 @@ test('UV: the mark shows in Day max, the pair rows join in Both, the highlight g
   assert.ok(now.indexOf('data-select="uvSlotIcon"') !== -1 && now.indexOf('data-select="uvSlotIcon"')
     < now.indexOf('data-more='), 'the slot\'s Icon row alone under it');
   assert.doesNotMatch(rowClass(now, 'uvSlotDisplay'), JOINED, 'the display row closes the slot\'s card');
-  // The highlight group is a card of its own after the slot's rows: its header, the switch, then
-  // the row leading to the levels and colours in UV's alert sheet (Alerts tab).
+  // The highlight group is a card of its own after the slot's rows: its header with the switch,
+  // then the row leading to the levels and colours in UV's alert sheet (Alerts tab).
   const card = now.indexOf('<span class="ttl">Alert highlighting</span>');
   assert.ok(card > now.indexOf('uvSlotDisplay'), 'the Alert highlighting card follows the slot\'s rows');
   assert.ok(now.indexOf('data-k="threshUvOn"') > card, 'its switch inside it');
@@ -505,7 +481,7 @@ test('Reset status bars puts every pair row and the tomorrow mark back to its de
 // --- Today's high and low (Pebble Time 2) ------------------------------------------------
 // It always prints a pair, so its dialog says only what it shows (the owner: "just say its daily
 // high low, nothing more is needed"), then its separator rows in view, the bar by default (the
-// owner: "let the user select. by default its |"), and its own Show unit, off like the
+// owner: "let the user select. by default its |"), and its own Unit, off like the
 // Temperature's (the owner: "the normal settings which allow showing unit or not"). The labels
 // draw its marks as the triangles the watch draws in their places.
 const UP = '▲';
@@ -522,7 +498,7 @@ const HIGH_LOW_KEYS = ['highLowSlotSeparator', 'highLowSlotSeparatorCustom', 'hi
  */
 const drawn = (text) => text.split(catalog.MARK_HIGH).join(UP).split(catalog.MARK_LOW).join(DOWN);
 
-test('Today\'s high and low: one sentence, its separator rows in view, then its own Show unit', () => {
+test('Today\'s high and low: one sentence, its separator rows in view, then its own Unit', () => {
   const s = sheet('threshHighLow');
   assert.equal(s.intro, 'Shows today\'s high and low temperature.');
   assert.equal(s.introNotes, undefined, 'no notes');
@@ -537,9 +513,8 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
     assert.equal(drawn(statusPair.formatHighLow('21', '11', { highLowSlotSeparator: o[1] }, MID)), o[0],
       o[1] + ': the label is what the slot prints');
   });
-  sep.options.forEach((o) => assert.equal(sep.hintByValue[o[1]], 'If the pair doesn\'t fit, the slot drops the '
-    + 'spaces first, then the low\'s unit, and then shows the high alone. A left or right slot can also drop the '
-    + 'separator, as in ' + UP + '-12' + DOWN + '-20.', o[1] + ': one fit rule for every separator'));
+  assert.deepEqual([sep.hint, sep.hintByValue], ['Where the pair doesn\'t fit, the slot leaves out the spaces first, '
+    + 'then the low\'s unit, and then the low.', undefined], 'one fit rule for every separator');
   // The steps it names are the watch's (status-pair.js highLowSteps, status_short_text.h
   // status_short_step), and the separator the edge's (formatHighLow at a left or right slot's cap).
   const spaced = statusPair.formatHighLow('21', '11', { highLowSlotSeparatorSpaced: true }, MID, '°');
@@ -557,15 +532,10 @@ test('Today\'s high and low: one sentence, its separator rows in view, then its 
     assert.equal(item(key).showWhen, undefined, key + ': no mode to wait for');
   });
   assert.deepEqual(item('highLowSlotSeparatorCustom').showWhen, { key: 'highLowSlotSeparator', eq: 'custom' });
-  assert.equal(item('highLowSlotSeparatorCustom').hint, 'Up to 2 characters, spaces included. Leave it empty to '
-    + 'print ' + UP + '21|' + DOWN + '11. The watch keeps only the characters its font can draw (printable ASCII and '
-    + 'Latin-1).');
-  assert.equal(item('highLowSlotSeparatorSpaced').hintByValue.true, 'Adds spaces to any separator: '
-    + UP + '21 | ' + DOWN + '11, ' + UP + '21 (' + DOWN + '11).');
+  assert.equal(item('highLowSlotSeparatorCustom').hint, CUSTOM_HINT);
   const unit = item('highLowSlotUnit');
-  assert.deepEqual([unit.type, unit.label, unit.defaultValue], ['toggle', 'Show unit', false]);
-  assert.equal(unit.hint, 'Prints the unit after each value: ' + UP + '21°|' + DOWN + '11° instead of '
-    + UP + '21|' + DOWN + '11. Only the middle slot has room for it.');
+  assert.deepEqual([unit.type, unit.label, unit.defaultValue], ['toggle', 'Unit', false]);
+  assert.equal(unit.hint, UP + '21°|' + DOWN + '11° instead of ' + UP + '21|' + DOWN + '11, in the middle slot only.');
   // A fresh install's blob prints what an absent key prints.
   const blob = PC.engine.serialize(schema, PC.engine.hydrate(schema, {}, EMERY));
   assert.deepEqual(HIGH_LOW_KEYS.map((key) => blob[key]), ['bar', '', false, false]);
@@ -584,7 +554,7 @@ test('Today\'s high and low\'s dialog: the separator rows join tight, the custom
   assert.equal(html.indexOf('BoldMode'), -1, 'no Bold row');
   assert.match(rowClass(html, 'highLowSlotSeparator'), TIGHT, 'the separator tightens onto the spaces');
   assert.doesNotMatch(rowClass(html, 'highLowSlotSeparatorSpaced'), JOINED, 'the spaces close the group');
-  assert.doesNotMatch(rowClass(html, 'highLowSlotUnit'), JOINED, 'Show unit is its own row');
+  assert.doesNotMatch(rowClass(html, 'highLowSlotUnit'), JOINED, 'Unit is its own row');
   assert.equal(html.indexOf('data-k="highLowSlotSeparatorCustom"'), -1, 'no custom field on a preset');
   const custom = openSheet({ statusTopMid: 'highLow', highLowSlotSeparator: 'custom', highLowSlotSeparatorCustom: '~' },
     'threshHighLow').modal.innerHTML;

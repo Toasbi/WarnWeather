@@ -2991,7 +2991,7 @@ test('boot(): a disabled option in a dialog\'s list is inert', () => {
 
 // An open list lives only while its row renders live. The controls that hide a sheet's
 // select (showWhen) or mute it (disabledWhen) sit in the same sheet, one tap away: the
-// UV index slot sheet's Value selection over its Separator, an alert sheet's switch over
+// UV index slot sheet's Shows over its Separator, an alert sheet's switch over
 // its Tomorrow's mark.
 const LIVE_ROW_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
@@ -2999,7 +2999,7 @@ const LIVE_ROW_SCHEMA = {
     { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'uv', label: 'UV index' }] },
     { sheetOnly: true, sheetId: 'uv', title: 'UV index', items: [
       { type: 'toggle', messageKey: 'alert', label: 'Alert', defaultValue: true },
-      { type: 'segmented', messageKey: 'pick', label: 'Value selection', defaultValue: 'both',
+      { type: 'segmented', messageKey: 'pick', label: 'Shows', defaultValue: 'both',
         options: [['Now', 'now'], ['Both', 'both']] },
       { type: 'select', messageKey: 'sep', label: 'Separator', defaultValue: 'slash',
         showWhen: { key: 'pick', eq: 'both' }, options: [['3/7', 'slash'], ['3|7', 'bar']] },

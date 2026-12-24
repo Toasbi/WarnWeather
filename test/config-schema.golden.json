@@ -2773,10 +2773,10 @@
               {
                 "type": "segmented",
                 "messageKey": "aqiSlotDisplay",
-                "label": "Value selection",
+                "label": "Shows",
                 "hintByValue": {
-                  "max": "Shows the highest air quality index left today while that peak is still ahead or happening now. After it, the slot shows tomorrow's peak with Tomorrow's peak mark, or the current reading if tomorrow's isn't known. Tomorrow's peak never triggers Alert highlighting.",
-                  "both": "Shows the air quality index now and the highest left today, like 42/58, while that peak is still ahead or happening now. After it, tomorrow's peak takes its place with Tomorrow's peak mark, or the current reading shows alone if tomorrow's isn't known. Tomorrow's peak never triggers Alert highlighting."
+                  "max": "The highest value for the rest of today. After the peak, the slot shows tomorrow's.",
+                  "both": "The value now and the highest for the rest of today. After the peak, the slot shows tomorrow's."
                 },
                 "defaultValue": "current",
                 "options": [
@@ -2800,8 +2800,8 @@
                       "key": "aqiSource",
                       "fallback": "waqi",
                       "byValue": {
-                        "waqi": " Your AQI provider (WAQI) has no forecast, so the current reading shows.",
-                        "auto": " Auto mostly reads WAQI, which has no forecast, so the current reading shows."
+                        "waqi": " WAQI has no forecast, so the slot shows the current value.",
+                        "auto": " Auto mostly reads WAQI, which has no forecast, so the slot shows the current value."
                       }
                     }
                   }
@@ -2834,12 +2834,6 @@
                 "messageKey": "aqiSlotSeparator",
                 "label": "Separator",
                 "defaultValue": "slash",
-                "hintByValue": {
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, and then shows the reading alone.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, and then shows the reading alone.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, and then shows the reading alone.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 42/58, and then shows the reading alone."
-                },
                 "options": [
                   [
                     "42/58",
@@ -2867,6 +2861,12 @@
                 "showWhen": {
                   "key": "aqiSlotDisplay",
                   "eq": "both"
+                },
+                "hintByValue": {
+                  "brackets": "Where this doesn't fit, the slot shows 42/58, or the value alone.",
+                  "dot": "Where this doesn't fit, the slot shows 42/58, or the value alone.",
+                  "bar": "Where this doesn't fit, the slot shows 42/58, or the value alone.",
+                  "custom": "Where this doesn't fit, the slot shows 42/58, or the value alone."
                 }
               },
               {
@@ -2877,7 +2877,7 @@
                 "attributes": {
                   "maxlength": 2
                 },
-                "hint": "Up to 2 characters, spaces included. Leave it empty to use the slash. The watch keeps only the characters its font can draw (printable ASCII and Latin-1).",
+                "hint": "Up to 2 characters, spaces included. The watch skips characters it can't draw, such as emoji.",
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -2898,9 +2898,6 @@
                 "messageKey": "aqiSlotSeparatorSpaced",
                 "label": "Spaces around separator",
                 "defaultValue": false,
-                "hintByValue": {
-                  "true": "Adds spaces to any separator: 42 / 58, 42 (58)."
-                },
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -2911,7 +2908,7 @@
               {
                 "type": "select",
                 "messageKey": "aqiSlotNextDayMark",
-                "label": "Tomorrow's peak mark",
+                "label": "Tomorrow's mark",
                 "defaultValue": "raquo",
                 "hintByValue": {
                   "none": "Tomorrow's peak then looks the same as today's."
@@ -2952,7 +2949,7 @@
                 "type": "select",
                 "messageKey": "aqiSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Air quality (AQI).",
+                "hint": "For every slot set to Air quality (AQI).",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -2973,15 +2970,14 @@
               },
               {
                 "type": "subheader",
-                "text": "Alert highlighting"
+                "text": "Alert highlighting",
+                "toggleKey": "threshAqiOn",
+                "intro": "Draws the warn look from the warn level and fills the slot from the danger level. Only today's values count."
               },
               {
                 "type": "toggle",
                 "messageKey": "threshAqiOn",
                 "label": "Alert highlighting",
-                "hintByValue": {
-                  "true": "Fills this slot when the value reaches the danger level, and draws the warn look when it reaches the warn level."
-                },
                 "defaultValue": false
               },
               {
@@ -3026,7 +3022,7 @@
                 "type": "select",
                 "messageKey": "pollenSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Pollen.",
+                "hint": "For every slot set to Pollen.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -3046,15 +3042,14 @@
               },
               {
                 "type": "subheader",
-                "text": "Alert highlighting"
+                "text": "Alert highlighting",
+                "toggleKey": "threshPollenOn",
+                "intro": "Draws the warn look from the warn level and fills the slot from the danger level."
               },
               {
                 "type": "toggle",
                 "messageKey": "threshPollenOn",
                 "label": "Alert highlighting",
-                "hintByValue": {
-                  "true": "Fills this slot when the value reaches the danger level, and draws the warn look when it reaches the warn level."
-                },
                 "defaultValue": false
               },
               {
@@ -3091,14 +3086,14 @@
                   "when": "pollenSource",
                   "args": "dwd"
                 },
-                "text": "It comes from the DWD’s pollen index, with half levels like 1-2. It covers Germany; elsewhere the slot shows --."
+                "text": "The DWD’s pollen index covers Germany and has half levels, like 1-2. Elsewhere, the slot shows --."
               },
               {
                 "showWhen": {
                   "when": "pollenSource",
                   "args": "cams"
                 },
-                "text": "It comes from the CAMS forecast (Open-Meteo). It covers Europe; elsewhere the slot shows --."
+                "text": "The CAMS forecast (Open-Meteo) covers Europe. Elsewhere, the slot shows --."
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -3115,10 +3110,10 @@
               {
                 "type": "segmented",
                 "messageKey": "windSlotDisplay",
-                "label": "Value selection",
+                "label": "Shows",
                 "hintByValue": {
-                  "max": "Shows the highest wind left today while that peak is still ahead or happening now. After it, the slot shows tomorrow's peak with Tomorrow's peak mark, or the current reading if tomorrow's isn't known. Tomorrow's peak never triggers Alert highlighting.",
-                  "both": "Shows the wind now and the highest left today, like 12/30, while that peak is still ahead or happening now. After it, tomorrow's peak takes its place with Tomorrow's peak mark, or the current reading shows alone if tomorrow's isn't known. Tomorrow's peak never triggers Alert highlighting."
+                  "max": "The highest value for the rest of today. After the peak, the slot shows tomorrow's.",
+                  "both": "The value now and the highest for the rest of today. After the peak, the slot shows tomorrow's."
                 },
                 "defaultValue": "both",
                 "options": [
@@ -3163,12 +3158,6 @@
                 "messageKey": "windSlotSeparator",
                 "label": "Separator",
                 "defaultValue": "slash",
-                "hintByValue": {
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, and then shows the reading alone.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, and then shows the reading alone.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, and then shows the reading alone.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12/30, and then shows the reading alone."
-                },
                 "options": [
                   [
                     "12/30",
@@ -3196,6 +3185,12 @@
                 "showWhen": {
                   "key": "windSlotDisplay",
                   "eq": "both"
+                },
+                "hintByValue": {
+                  "brackets": "Where this doesn't fit, the slot shows 12/30, or the value alone.",
+                  "dot": "Where this doesn't fit, the slot shows 12/30, or the value alone.",
+                  "bar": "Where this doesn't fit, the slot shows 12/30, or the value alone.",
+                  "custom": "Where this doesn't fit, the slot shows 12/30, or the value alone."
                 }
               },
               {
@@ -3206,7 +3201,7 @@
                 "attributes": {
                   "maxlength": 2
                 },
-                "hint": "Up to 2 characters, spaces included. Leave it empty to use the slash. The watch keeps only the characters its font can draw (printable ASCII and Latin-1).",
+                "hint": "Up to 2 characters, spaces included. The watch skips characters it can't draw, such as emoji.",
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -3227,9 +3222,6 @@
                 "messageKey": "windSlotSeparatorSpaced",
                 "label": "Spaces around separator",
                 "defaultValue": false,
-                "hintByValue": {
-                  "true": "Adds spaces to any separator: 12 / 30, 12 (30)."
-                },
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -3240,7 +3232,7 @@
               {
                 "type": "select",
                 "messageKey": "windSlotNextDayMark",
-                "label": "Tomorrow's peak mark",
+                "label": "Tomorrow's mark",
                 "defaultValue": "raquo",
                 "hintByValue": {
                   "none": "Tomorrow's peak then looks the same as today's."
@@ -3280,22 +3272,22 @@
               {
                 "type": "toggle",
                 "messageKey": "windSlotDirection",
-                "label": "Show wind direction",
+                "label": "Direction arrow",
                 "defaultValue": true,
-                "hint": "Draws an arrow after the speed that points the way the wind is blowing now. No arrow is drawn while Day max shows a peak on its own."
+                "hint": "Points the way the wind blows. A peak on its own has none."
               },
               {
                 "type": "toggle",
                 "messageKey": "windSlotUnit",
-                "label": "Show unit",
+                "label": "Unit",
                 "defaultValue": false,
-                "hint": "Prints the unit after the value when it fits. In a narrow left or right slot, a pair plus the direction arrow leaves no room for it."
+                "hint": "Where it fits. In a left or right slot, two values with an arrow leave no room for it."
               },
               {
                 "type": "select",
                 "messageKey": "windSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Wind speed.",
+                "hint": "For every slot set to Wind speed.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -3316,15 +3308,14 @@
               },
               {
                 "type": "subheader",
-                "text": "Alert highlighting"
+                "text": "Alert highlighting",
+                "toggleKey": "threshWindOn",
+                "intro": "Draws the warn look from the warn level and fills the slot from the danger level. Only today's values count."
               },
               {
                 "type": "toggle",
                 "messageKey": "threshWindOn",
                 "label": "Alert highlighting",
-                "hintByValue": {
-                  "true": "Fills this slot when the value reaches the danger level, and draws the warn look when it reaches the warn level."
-                },
                 "defaultValue": false
               },
               {
@@ -3368,10 +3359,10 @@
               {
                 "type": "segmented",
                 "messageKey": "gustSlotDisplay",
-                "label": "Value selection",
+                "label": "Shows",
                 "hintByValue": {
-                  "max": "Shows the highest gusts left today while that peak is still ahead or happening now. After it, the slot shows tomorrow's peak with Tomorrow's peak mark, or the current reading if tomorrow's isn't known. Tomorrow's peak never triggers Alert highlighting.",
-                  "both": "Shows the gusts now and the highest left today, like 20/45, while that peak is still ahead or happening now. After it, tomorrow's peak takes its place with Tomorrow's peak mark, or the current reading shows alone if tomorrow's isn't known. Tomorrow's peak never triggers Alert highlighting."
+                  "max": "The highest value for the rest of today. After the peak, the slot shows tomorrow's.",
+                  "both": "The value now and the highest for the rest of today. After the peak, the slot shows tomorrow's."
                 },
                 "defaultValue": "both",
                 "options": [
@@ -3416,12 +3407,6 @@
                 "messageKey": "gustSlotSeparator",
                 "label": "Separator",
                 "defaultValue": "slash",
-                "hintByValue": {
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, and then shows the reading alone.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, and then shows the reading alone.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, and then shows the reading alone.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 20/45, and then shows the reading alone."
-                },
                 "options": [
                   [
                     "20/45",
@@ -3449,6 +3434,12 @@
                 "showWhen": {
                   "key": "gustSlotDisplay",
                   "eq": "both"
+                },
+                "hintByValue": {
+                  "brackets": "Where this doesn't fit, the slot shows 20/45, or the value alone.",
+                  "dot": "Where this doesn't fit, the slot shows 20/45, or the value alone.",
+                  "bar": "Where this doesn't fit, the slot shows 20/45, or the value alone.",
+                  "custom": "Where this doesn't fit, the slot shows 20/45, or the value alone."
                 }
               },
               {
@@ -3459,7 +3450,7 @@
                 "attributes": {
                   "maxlength": 2
                 },
-                "hint": "Up to 2 characters, spaces included. Leave it empty to use the slash. The watch keeps only the characters its font can draw (printable ASCII and Latin-1).",
+                "hint": "Up to 2 characters, spaces included. The watch skips characters it can't draw, such as emoji.",
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -3480,9 +3471,6 @@
                 "messageKey": "gustSlotSeparatorSpaced",
                 "label": "Spaces around separator",
                 "defaultValue": false,
-                "hintByValue": {
-                  "true": "Adds spaces to any separator: 20 / 45, 20 (45)."
-                },
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -3493,7 +3481,7 @@
               {
                 "type": "select",
                 "messageKey": "gustSlotNextDayMark",
-                "label": "Tomorrow's peak mark",
+                "label": "Tomorrow's mark",
                 "defaultValue": "raquo",
                 "hintByValue": {
                   "none": "Tomorrow's peak then looks the same as today's."
@@ -3533,22 +3521,22 @@
               {
                 "type": "toggle",
                 "messageKey": "gustSlotDirection",
-                "label": "Show wind direction",
+                "label": "Direction arrow",
                 "defaultValue": false,
-                "hint": "Draws an arrow after the speed that points the way the wind is blowing now. No arrow is drawn while Day max shows a peak on its own."
+                "hint": "Points the way the wind blows. A peak on its own has none."
               },
               {
                 "type": "toggle",
                 "messageKey": "gustSlotUnit",
-                "label": "Show unit",
+                "label": "Unit",
                 "defaultValue": false,
-                "hint": "Prints the unit after the value when it fits. In a narrow left or right slot, a pair plus the direction arrow leaves no room for it."
+                "hint": "Where it fits. In a left or right slot, two values with an arrow leave no room for it."
               },
               {
                 "type": "select",
                 "messageKey": "gustSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Wind gusts.",
+                "hint": "For every slot set to Wind gusts.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -3569,15 +3557,14 @@
               },
               {
                 "type": "subheader",
-                "text": "Alert highlighting"
+                "text": "Alert highlighting",
+                "toggleKey": "threshGustOn",
+                "intro": "Draws the warn look from the warn level and fills the slot from the danger level. Only today's values count."
               },
               {
                 "type": "toggle",
                 "messageKey": "threshGustOn",
                 "label": "Alert highlighting",
-                "hintByValue": {
-                  "true": "Fills this slot when the value reaches the danger level, and draws the warn look when it reaches the warn level."
-                },
                 "defaultValue": false
               },
               {
@@ -3621,10 +3608,10 @@
               {
                 "type": "segmented",
                 "messageKey": "uvSlotDisplay",
-                "label": "Value selection",
+                "label": "Shows",
                 "hintByValue": {
-                  "max": "Shows the highest UV index left today while that peak is still ahead or happening now. After it, the slot shows tomorrow's peak with Tomorrow's peak mark, or the current reading if tomorrow's isn't known. Tomorrow's peak never triggers Alert highlighting.",
-                  "both": "Shows the UV index now and the highest left today, like 3/7, while that peak is still ahead or happening now. After it, tomorrow's peak takes its place with Tomorrow's peak mark, or the current reading shows alone if tomorrow's isn't known. Tomorrow's peak never triggers Alert highlighting."
+                  "max": "The highest value for the rest of today. After the peak, the slot shows tomorrow's.",
+                  "both": "The value now and the highest for the rest of today. After the peak, the slot shows tomorrow's."
                 },
                 "defaultValue": "current",
                 "options": [
@@ -3669,12 +3656,6 @@
                 "messageKey": "uvSlotSeparator",
                 "label": "Separator",
                 "defaultValue": "slash",
-                "hintByValue": {
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 3/7, and then shows the reading alone."
-                },
                 "options": [
                   [
                     "3/7",
@@ -3702,6 +3683,12 @@
                 "showWhen": {
                   "key": "uvSlotDisplay",
                   "eq": "both"
+                },
+                "hintByValue": {
+                  "brackets": "Where this doesn't fit, the slot shows 3/7, or the value alone.",
+                  "dot": "Where this doesn't fit, the slot shows 3/7, or the value alone.",
+                  "bar": "Where this doesn't fit, the slot shows 3/7, or the value alone.",
+                  "custom": "Where this doesn't fit, the slot shows 3/7, or the value alone."
                 }
               },
               {
@@ -3712,7 +3699,7 @@
                 "attributes": {
                   "maxlength": 2
                 },
-                "hint": "Up to 2 characters, spaces included. Leave it empty to use the slash. The watch keeps only the characters its font can draw (printable ASCII and Latin-1).",
+                "hint": "Up to 2 characters, spaces included. The watch skips characters it can't draw, such as emoji.",
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -3733,9 +3720,6 @@
                 "messageKey": "uvSlotSeparatorSpaced",
                 "label": "Spaces around separator",
                 "defaultValue": false,
-                "hintByValue": {
-                  "true": "Adds spaces to any separator: 3 / 7, 3 (7)."
-                },
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -3746,7 +3730,7 @@
               {
                 "type": "select",
                 "messageKey": "uvSlotNextDayMark",
-                "label": "Tomorrow's peak mark",
+                "label": "Tomorrow's mark",
                 "defaultValue": "raquo",
                 "hintByValue": {
                   "none": "Tomorrow's peak then looks the same as today's."
@@ -3787,7 +3771,7 @@
                 "type": "select",
                 "messageKey": "uvSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to UV index.",
+                "hint": "For every slot set to UV index.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -3808,15 +3792,14 @@
               },
               {
                 "type": "subheader",
-                "text": "Alert highlighting"
+                "text": "Alert highlighting",
+                "toggleKey": "threshUvOn",
+                "intro": "Draws the warn look from the warn level and fills the slot from the danger level. Only today's values count."
               },
               {
                 "type": "toggle",
                 "messageKey": "threshUvOn",
                 "label": "Alert highlighting",
-                "hintByValue": {
-                  "true": "Fills this slot when the value reaches the danger level, and draws the warn look when it reaches the warn level."
-                },
                 "defaultValue": false
               },
               {
@@ -3861,7 +3844,7 @@
                 "type": "subheader",
                 "text": "Goals",
                 "toggleKey": "threshStepsOn",
-                "intro": "Set the close and goal levels for this value. With the switch on, getting close draws the Close look below, and reaching the goal fills the slot. On color watches, you can change the colors below.",
+                "intro": "The slot gets the Close look when you're near your goal, and fills when you reach it.",
                 "labelAction": {
                   "action": "resetThresholds",
                   "arg": "Steps",
@@ -3983,7 +3966,7 @@
                       "night": {
                         "fill": "At night (black-and-white theme) this looks the same as a reached goal."
                       },
-                      "sameColor": "Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+                      "sameColor": "Close and goal use the same color, so this looks like a reached goal. Select a different close color."
                     }
                   }
                 },
@@ -4109,7 +4092,7 @@
                 "type": "select",
                 "messageKey": "stepsSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Steps.",
+                "hint": "For every slot set to Steps.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -4161,7 +4144,7 @@
                 "type": "subheader",
                 "text": "Goals",
                 "toggleKey": "threshSleepOn",
-                "intro": "Set the close and goal levels for this value. With the switch on, getting close draws the Close look below, and reaching the goal fills the slot. On color watches, you can change the colors below.",
+                "intro": "The slot gets the Close look when you're near your goal, and fills when you reach it.",
                 "labelAction": {
                   "action": "resetThresholds",
                   "arg": "Sleep",
@@ -4213,7 +4196,7 @@
                     }
                   }
                 },
-                "hint": "Hours of sleep, e.g. 7.5.",
+                "hint": "Hours of sleep, for example 7.5.",
                 "showWhen": {
                   "all": [
                     {
@@ -4283,7 +4266,7 @@
                       "night": {
                         "fill": "At night (black-and-white theme) this looks the same as a reached goal."
                       },
-                      "sameColor": "Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+                      "sameColor": "Close and goal use the same color, so this looks like a reached goal. Select a different close color."
                     }
                   }
                 },
@@ -4409,7 +4392,7 @@
                 "type": "select",
                 "messageKey": "sleepSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Sleep.",
+                "hint": "For every slot set to Sleep.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -4461,7 +4444,7 @@
                 "type": "subheader",
                 "text": "Goals",
                 "toggleKey": "threshDistanceOn",
-                "intro": "Set the close and goal levels for this value. With the switch on, getting close draws the Close look below, and reaching the goal fills the slot. On color watches, you can change the colors below.",
+                "intro": "The slot gets the Close look when you're near your goal, and fills when you reach it.",
                 "labelAction": {
                   "action": "resetThresholds",
                   "arg": "Distance",
@@ -4583,7 +4566,7 @@
                       "night": {
                         "fill": "At night (black-and-white theme) this looks the same as a reached goal."
                       },
-                      "sameColor": "Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+                      "sameColor": "Close and goal use the same color, so this looks like a reached goal. Select a different close color."
                     }
                   }
                 },
@@ -4709,7 +4692,7 @@
                 "type": "select",
                 "messageKey": "distanceSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Walked distance.",
+                "hint": "For every slot set to Walked distance.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -4760,10 +4743,9 @@
               {
                 "type": "segmented",
                 "messageKey": "tempSlotDisplay",
-                "label": "Value selection",
+                "label": "Shows",
                 "hintByValue": {
-                  "feels": "The feels-like temperature. Its formula is in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button> › Weather.",
-                  "both": "Shows the temperature and the feels-like temperature, like 12|10. Order and Separator set how the pair looks."
+                  "feels": "The feels-like temperature. Its formula is in <button type=\"button\" class=\"txt-link\" data-goto-section=\"dataSources\">Setup › Data sources</button> › Weather."
                 },
                 "defaultValue": "actual",
                 "options": [
@@ -4808,12 +4790,6 @@
                 "messageKey": "tempSlotSeparator",
                 "label": "Separator",
                 "defaultValue": "bar",
-                "hintByValue": {
-                  "slash": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12|10.",
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12|10.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12|10.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then switches to 12|10."
-                },
                 "options": [
                   [
                     "12/10",
@@ -4841,6 +4817,12 @@
                 "showWhen": {
                   "key": "tempSlotDisplay",
                   "eq": "both"
+                },
+                "hintByValue": {
+                  "slash": "Where this doesn't fit, the slot shows 12|10.",
+                  "brackets": "Where this doesn't fit, the slot shows 12|10.",
+                  "dot": "Where this doesn't fit, the slot shows 12|10.",
+                  "custom": "Where this doesn't fit, the slot shows 12|10."
                 }
               },
               {
@@ -4851,7 +4833,7 @@
                 "attributes": {
                   "maxlength": 2
                 },
-                "hint": "Up to 2 characters, spaces included. Leave it empty to print 12|10. The watch keeps only the characters its font can draw (printable ASCII and Latin-1).",
+                "hint": "Up to 2 characters, spaces included. The watch skips characters it can't draw, such as emoji.",
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -4872,9 +4854,6 @@
                 "messageKey": "tempSlotSeparatorSpaced",
                 "label": "Spaces around separator",
                 "defaultValue": false,
-                "hintByValue": {
-                  "true": "Adds spaces to any separator: 12 | 10, 12 (10)."
-                },
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -4885,15 +4864,15 @@
               {
                 "type": "toggle",
                 "messageKey": "tempSlotUnit",
-                "label": "Show unit",
+                "label": "Unit",
                 "defaultValue": false,
-                "hint": "Prints the unit after the value: 12° instead of 12. With Both, each value gets one, like 12°|10°, if the pair fits the slot. It always fits in the middle slot. In a left or right slot, only short pairs like 8°|6° fit."
+                "hint": "12° instead of 12. With Both, a left or right slot has room for short values only, like 8°|6°."
               },
               {
                 "type": "select",
                 "messageKey": "tempSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Temperature.",
+                "hint": "For every slot set to Temperature.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -4927,15 +4906,15 @@
               {
                 "type": "toggle",
                 "messageKey": "pressureSlotUnit",
-                "label": "Show unit",
+                "label": "Unit",
                 "defaultValue": true,
-                "hint": "Prints the unit after the value: 1013hPa instead of 1013."
+                "hint": "1013hPa instead of 1013."
               },
               {
                 "type": "select",
                 "messageKey": "pressureSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Air pressure (hPa).",
+                "hint": "For every slot set to Air pressure (hPa).",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -4975,9 +4954,9 @@
                   "eq": "sun"
                 },
                 "hintByValue": {
-                  "sun": "The next sunrise or sunset.",
-                  "twilight": "The next dawn or dusk: when it gets light in the morning and dark in the evening.",
-                  "both": "Dawn, sunrise, sunset, and dusk in turn, each until it passes."
+                  "sun": "The next sunrise or sunset. For this slot only.",
+                  "twilight": "The next dawn or dusk: when it gets light in the morning and dark in the evening. For this slot only.",
+                  "both": "Dawn, sunrise, sunset, and dusk in turn, each until it passes. For this slot only."
                 },
                 "defaultValue": "sun",
                 "sticky": false,
@@ -4997,19 +4976,10 @@
                 ]
               },
               {
-                "type": "staticText",
-                "hinted": true,
-                "showWhen": {
-                  "key": "@",
-                  "eq": "sun"
-                },
-                "text": "Each slot has its own Shows, so 2 slots can show different times."
-              },
-              {
                 "type": "select",
                 "messageKey": "dayLengthSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Day length.",
+                "hint": "For every slot set to Day length.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -5036,7 +5006,15 @@
                 }
               }
             ],
-            "intro": "Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as you select under Shows. Day length shows how long the sun is up today. Your phone works them out from your location.",
+            "introNotes": [
+              {
+                "showWhen": {
+                  "key": "@",
+                  "eq": "dayLength"
+                },
+                "text": "Shows how long the sun is up today."
+              }
+            ],
             "sheetArgs": [
               "statusForecastLeft",
               "statusForecastMid",
@@ -5075,11 +5053,6 @@
                 "type": "segmented",
                 "messageKey": "moonSlotLook",
                 "label": "Look",
-                "hintByValue": {
-                  "both": "Shows the moon as it looks tonight and the text you pick under Shows.",
-                  "text": "Shows the text alone.",
-                  "icon": "Shows the moon alone."
-                },
                 "defaultValue": "both",
                 "options": [
                   [
@@ -5145,8 +5118,8 @@
                   ]
                 },
                 "hintByValue": {
-                  "short": "Short names, like Wan gib, in every slot. Full shows Waning gibbous in the middle slot.",
-                  "full": "Full names, like Waning gibbous, in the middle slot. A side slot shows Wan gib."
+                  "short": "Short names, like Wan gib.",
+                  "full": "Full names, like Waning gibbous, where they fit: in the middle slot."
                 },
                 "defaultValue": "short",
                 "options": [
@@ -5173,7 +5146,7 @@
               {
                 "type": "staticText",
                 "hinted": true,
-                "text": "Worked out on your phone from the date, with no internet. South of the equator the picture is mirrored, as you see the moon there."
+                "text": "South of the equator, the picture is mirrored, as you see the moon there."
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -5190,8 +5163,7 @@
               {
                 "type": "radio",
                 "messageKey": "dateSlotMonthFormat",
-                "label": "Date format with calendar",
-                "hint": "Used when a calendar is on screen.",
+                "label": "Format on screens with the calendar",
                 "defaultValue": "auto",
                 "options": [
                   [
@@ -5227,8 +5199,7 @@
               {
                 "type": "radio",
                 "messageKey": "dateSlotFullFormat",
-                "label": "Date format without calendar",
-                "hint": "Used when no calendar is on screen.",
+                "label": "Format on screens without the calendar",
                 "defaultValue": "auto",
                 "optionsFrom": {
                   "resolver": "dateFullFormatOptions"
@@ -5270,9 +5241,9 @@
               {
                 "type": "toggle",
                 "messageKey": "countdownSlotUnit",
-                "label": "Show unit",
+                "label": "Unit",
                 "defaultValue": true,
-                "hint": "Prints the unit after the value: 5d instead of 5."
+                "hint": "5d instead of 5."
               }
             ],
             "pinBlock": "statusBarsPreview"
@@ -5290,7 +5261,7 @@
                 "type": "select",
                 "messageKey": "hrSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Heart rate.",
+                "hint": "For every slot set to Heart rate.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -5368,7 +5339,7 @@
               },
               {
                 "type": "staticText",
-                "text": "The slot can show how many days your watch has left. The estimate comes from the Muninn plugin, part of the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch. To show the days, set Look to Icon + text or Text, and then set Value selection to Days left or Both.",
+                "text": "The slot can show how many days your watch has left. To show them, install the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a> on your watch, set Look to Icon + text or Text, and then set Shows to Days left or Both.",
                 "showWhen": {
                   "all": [
                     {
@@ -5424,10 +5395,10 @@
               {
                 "type": "segmented",
                 "messageKey": "batterySlotDisplay",
-                "label": "Value selection",
+                "label": "Shows",
                 "hintByValue": {
-                  "days": "Shows the percentage instead while the watch charges, your phone is out of reach, or there is no new estimate.<span style=\"display:block;margin-top:6px\">The days are an estimate from the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch.</span>",
-                  "both": "Shows the percentage alone while the watch charges, your phone is out of reach, or there is no new estimate.<span style=\"display:block;margin-top:6px\">The days are an estimate from the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch.</span>"
+                  "days": "An estimate from the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch. Without a new one, the slot shows the percentage.",
+                  "both": "An estimate from the <a href='https://apps.repebble.com/muninn-battery-wisdom_692b3821d7dcba000a809ba5'>Muninn app</a>, which has to be on your watch. Without a new one, the slot shows the percentage alone."
                 },
                 "defaultValue": "percent",
                 "options": [
@@ -5504,9 +5475,6 @@
                 "messageKey": "batterySlotSeparator",
                 "label": "Separator",
                 "defaultValue": "bar",
-                "hintByValue": {
-                  "custom": "If the pair doesn't fit, the slot drops the spaces."
-                },
                 "options": [
                   [
                     "80%/5d",
@@ -5552,6 +5520,9 @@
                       "eq": "both"
                     }
                   ]
+                },
+                "hintByValue": {
+                  "custom": "Where this doesn't fit, the slot drops the spaces."
                 }
               },
               {
@@ -5562,7 +5533,7 @@
                 "attributes": {
                   "maxlength": 2
                 },
-                "hint": "Up to 2 characters, spaces included. Leave it empty to print 80%|5d. The watch keeps only the characters its font can draw (printable ASCII and Latin-1).",
+                "hint": "Up to 2 characters, spaces included. The watch skips characters it can't draw, such as emoji.",
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -5601,9 +5572,6 @@
                 "messageKey": "batterySlotSeparatorSpaced",
                 "label": "Spaces around separator",
                 "defaultValue": false,
-                "hintByValue": {
-                  "true": "Adds spaces to any separator: 80% | 5d, 80% (5d)."
-                },
                 "joinPrevious": true,
                 "more": true,
                 "showWhen": {
@@ -5644,15 +5612,15 @@
               {
                 "type": "toggle",
                 "messageKey": "dewSlotUnit",
-                "label": "Show unit",
+                "label": "Unit",
                 "defaultValue": false,
-                "hint": "Prints the unit after the value: 12° instead of 12."
+                "hint": "12° instead of 12."
               },
               {
                 "type": "select",
                 "messageKey": "dewSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Dew point.",
+                "hint": "For every slot set to Dew point.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -6295,11 +6263,6 @@
                 "type": "segmented",
                 "messageKey": "conditionSlotLook",
                 "label": "Look",
-                "hintByValue": {
-                  "both": "Shows the weather symbol and its name.",
-                  "text": "Shows the name alone.",
-                  "icon": "Shows the weather symbol alone."
-                },
                 "defaultValue": "both",
                 "options": [
                   [
@@ -6325,9 +6288,9 @@
                   "ne": "icon"
                 },
                 "hintByValue": {
-                  "auto": "Shows the full name, like Partly cloudy, and switches to P.cldy where the bar is short of room, so the other slots stay whole.",
-                  "full": "Shows the full name, like Partly cloudy, even where it crowds the other slots. A side slot beside a long item shows P.cldy.",
-                  "short": "Always shows the short name, like P.cldy."
+                  "auto": "Partly cloudy, or P.cldy where the bar is short of room.",
+                  "full": "Partly cloudy wherever it fits, even if the other slots shorten.",
+                  "short": "Always the short name, like P.cldy."
                 },
                 "defaultValue": "auto",
                 "options": [
@@ -6372,13 +6335,6 @@
                 "messageKey": "highLowSlotSeparator",
                 "label": "Separator",
                 "defaultValue": "bar",
-                "hintByValue": {
-                  "slash": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20.",
-                  "brackets": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20.",
-                  "dot": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20.",
-                  "bar": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20.",
-                  "custom": "If the pair doesn't fit, the slot drops the spaces first, then the low's unit, and then shows the high alone. A left or right slot can also drop the separator, as in ▲-12▼-20."
-                },
                 "options": [
                   [
                     "▲21/▼11",
@@ -6400,7 +6356,8 @@
                     "Custom",
                     "custom"
                   ]
-                ]
+                ],
+                "hint": "Where the pair doesn't fit, the slot leaves out the spaces first, then the low's unit, and then the low."
               },
               {
                 "type": "text",
@@ -6410,7 +6367,7 @@
                 "attributes": {
                   "maxlength": 2
                 },
-                "hint": "Up to 2 characters, spaces included. Leave it empty to print ▲21|▼11. The watch keeps only the characters its font can draw (printable ASCII and Latin-1).",
+                "hint": "Up to 2 characters, spaces included. The watch skips characters it can't draw, such as emoji.",
                 "joinPrevious": true,
                 "showWhen": {
                   "key": "highLowSlotSeparator",
@@ -6422,23 +6379,20 @@
                 "messageKey": "highLowSlotSeparatorSpaced",
                 "label": "Spaces around separator",
                 "defaultValue": false,
-                "hintByValue": {
-                  "true": "Adds spaces to any separator: ▲21 | ▼11, ▲21 (▼11)."
-                },
                 "joinPrevious": true
               },
               {
                 "type": "toggle",
                 "messageKey": "highLowSlotUnit",
-                "label": "Show unit",
+                "label": "Unit",
                 "defaultValue": false,
-                "hint": "Prints the unit after each value: ▲21°|▼11° instead of ▲21|▼11. Only the middle slot has room for it."
+                "hint": "▲21°|▼11° instead of ▲21|▼11, in the middle slot only."
               },
               {
                 "type": "select",
                 "messageKey": "highLowSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Today's high and low.",
+                "hint": "For every slot set to Today's high and low.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -6473,7 +6427,7 @@
                 "type": "select",
                 "messageKey": "humiditySlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Humidity.",
+                "hint": "For every slot set to Humidity.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -6508,7 +6462,7 @@
                 "type": "select",
                 "messageKey": "rainAmountSlotIcon",
                 "label": "Icon",
-                "hint": "Your choice applies to every slot set to Precipitation amount.",
+                "hint": "For every slot set to Precipitation amount.",
                 "defaultValue": "",
                 "sticky": false,
                 "optionsFrom": {
@@ -17022,7 +16976,7 @@
                       "night": {
                         "fill": "At night (black-and-white theme) this looks the same as danger."
                       },
-                      "sameColor": "Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+                      "sameColor": "Warn and danger use the same color, so this looks like danger. Select a different warn color."
                     }
                   }
                 },
@@ -17302,7 +17256,7 @@
                       "night": {
                         "fill": "At night (black-and-white theme) this looks the same as danger."
                       },
-                      "sameColor": "Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+                      "sameColor": "Warn and danger use the same color, so this looks like danger. Select a different warn color."
                     }
                   }
                 },
@@ -17619,7 +17573,7 @@
                       "night": {
                         "fill": "At night (black-and-white theme) this looks the same as danger."
                       },
-                      "sameColor": "Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+                      "sameColor": "Warn and danger use the same color, so this looks like danger. Select a different warn color."
                     }
                   }
                 },
@@ -17910,7 +17864,7 @@
                       "night": {
                         "fill": "At night (black-and-white theme) this looks the same as danger."
                       },
-                      "sameColor": "Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+                      "sameColor": "Warn and danger use the same color, so this looks like danger. Select a different warn color."
                     }
                   }
                 },
@@ -18216,7 +18170,7 @@
                       "night": {
                         "fill": "At night (black-and-white theme) this looks the same as danger."
                       },
-                      "sameColor": "Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+                      "sameColor": "Warn and danger use the same color, so this looks like danger. Select a different warn color."
                     }
                   }
                 },
@@ -20877,7 +20831,7 @@
         "dark": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "bw": {
           "none": null,
@@ -20887,17 +20841,17 @@
         "darkNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         }
       },
       "threshSleepWarn": {
@@ -20922,7 +20876,7 @@
         "dark": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "bw": {
           "none": null,
@@ -20932,17 +20886,17 @@
         "darkNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         }
       },
       "threshDistanceWarn": {
@@ -20967,7 +20921,7 @@
         "dark": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "bw": {
           "none": null,
@@ -20977,17 +20931,17 @@
         "darkNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         }
       },
       "threshGustWarn": {
@@ -21027,12 +20981,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       },
       "threshUvWarn": {
@@ -21072,12 +21026,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       },
       "threshAqiWarn": {
@@ -21117,12 +21071,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       },
       "threshPollenWarn": {
@@ -21162,12 +21116,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       },
       "threshWindWarn": {
@@ -21207,12 +21161,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       }
     },
@@ -21601,7 +21555,7 @@
         "dark": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "bw": {
           "none": null,
@@ -21611,17 +21565,17 @@
         "darkNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         }
       },
       "threshSleepWarn": {
@@ -21646,7 +21600,7 @@
         "dark": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "bw": {
           "none": null,
@@ -21656,17 +21610,17 @@
         "darkNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         }
       },
       "threshDistanceWarn": {
@@ -21691,7 +21645,7 @@
         "dark": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "bw": {
           "none": null,
@@ -21701,17 +21655,17 @@
         "darkNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Pick a different close color."
+          "fill": "Draws a solid box in the close color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as a reached goal. Close and goal use the same color, so this looks like a reached goal. Select a different close color."
         }
       },
       "threshGustWarn": {
@@ -21751,12 +21705,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       },
       "threshUvWarn": {
@@ -21796,12 +21750,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       },
       "threshAqiWarn": {
@@ -21841,12 +21795,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       },
       "threshPollenWarn": {
@@ -21886,12 +21840,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       },
       "threshWindWarn": {
@@ -21931,12 +21885,12 @@
         "sameColor": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         },
         "sameColorNightBw": {
           "none": null,
           "outline": null,
-          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Pick a different warn color."
+          "fill": "Draws a solid box in the warn color, with the value in a contrasting color. At night (black-and-white theme) this looks the same as danger. Warn and danger use the same color, so this looks like danger. Select a different warn color."
         }
       }
     },

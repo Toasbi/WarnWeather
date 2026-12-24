@@ -337,7 +337,7 @@ test('the two watch battery tips name the page\'s own labels, and say the way to
   // Icon + text: where the slot is and what to pick, in the dialog's words.
   assert.ok(html.batteryIconText.indexOf('Set ' + look.label + ' to ' + option(look, 'both') + '.') !== -1,
     html.batteryIconText);
-  // Days left: in either look that prints text, then the Value selection that shows them.
+  // Days left: in either look that prints text, then the Shows option that shows them.
   assert.ok(html.batteryDays.indexOf('set ' + look.label + ' to ' + option(look, 'both') + ' or ' + option(look, 'text') + ',')
     !== -1, html.batteryDays);
   assert.ok(html.batteryDays.indexOf('set ' + display.label + ' to ' + option(display, 'days') + ' or '

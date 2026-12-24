@@ -112,7 +112,7 @@ test('the watch battery\'s Look and its text rows change the render signature', 
 });
 
 // Today's high and low's separator, its custom text and its spaces are baked into its text,
-// so each of the catalog's keys for them forces the rebake (its Show unit is with the others).
+// so each of the catalog's keys for them forces the rebake (its Unit is with the others).
 test('Today\'s high and low\'s separator rows change the render signature', () => {
   const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
   const base = renderSignature({});
@@ -185,21 +185,21 @@ test('the wind-direction toggles change the render signature', () => {
     renderSignature({ gustSlotDirection: true }));
 });
 
-// The per-kind "Show unit" toggles decide whether the phone bakes the unit into the
+// The per-kind Unit toggles decide whether the phone bakes the unit into the
 // slot text at all, so the same force-fetch rule applies: without them in the signature
 // a flip sits invisible until the next scheduled fetch. All six, not just the ones that
 // ship off — a user turning kph OFF has exactly the same right to see it now.
 const UNIT_KEYS = ['windSlotUnit', 'gustSlotUnit', 'pressureSlotUnit',
   'countdownSlotUnit', 'tempSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
 
-test('every Show unit toggle changes the render signature (forces a rebake)', () => {
+test('every Unit toggle changes the render signature (forces a rebake)', () => {
   UNIT_KEYS.forEach((key) => {
     assert.notEqual(renderSignature({ [key]: false }), renderSignature({ [key]: true }),
       key + ' must be part of the render signature');
   });
 });
 
-test('the Show unit toggles are independent of each other', () => {
+test('the Unit toggles are independent of each other', () => {
   // Each key must occupy its own position: flipping one may not read as flipping any
   // other (a single shared slot would make wind's unit hide the countdown's).
   const seen = UNIT_KEYS.map((key) => renderSignature({ [key]: true }));

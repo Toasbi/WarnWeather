@@ -467,6 +467,7 @@ Section fields:
 | `id` | string | The section's name, unique on the page. A tab's section marks its first card with it (`data-sec`; a `groupCard` card names each of its sections, apart by spaces), so a section link finds the card (see [Action registry](#action-registry-pconfactions)). It also keys the section's fold (`collapsible`) and its More options. A tab's section must have one: `renderBody` throws on a tab with a section without; a `sheetOnly` section needs none (its `sheetId` names it). |
 | `title` | string | Section heading |
 | `intro` | string | HTML rendered above items |
+| `introNotes` | `{text, showWhen?}[]` | `sheetOnly` only: more paragraphs of the dialog's intro, each while its `showWhen` holds; without an `intro`, the first of them is the intro. |
 | `style` | `'info'` \| `'error'` | The section's first card is a note card in that look (`.card.info`, `.card.error`); any other value is a plain card. |
 | `styleFrom` | `{resolver, args?}` | The first card's look follows the settings: a `PConf.displayResolvers` id whose `fn(S, env, args)` answers the `style`; no answer keeps `style`. |
 | `block` | string | Custom-block id rendered below the items (see [Registries](#registries-and-hooks)). A block above the items is the item-level `blockBefore` on the section's first item; the engine has no section-level `blockBefore`. For a card that stacks several blocks, share a `groupCard` id across consecutive sections instead. |

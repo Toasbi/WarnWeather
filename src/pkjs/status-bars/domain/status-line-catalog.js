@@ -622,7 +622,7 @@
   }
 
   /**
-   * The per-kind "Show unit" toggles: settings key + shipped default, in ONE
+   * The per-kind Unit toggles: settings key + shipped default, in ONE
    * table. Four consumers used to restate these pairs independently — the
    * baker's formatValue arms, status-bars-schema.js unitRow calls, resetStatusSlots'
    * key list, and renderSignature's — with nothing pinning the schema default
@@ -722,7 +722,7 @@
 
   /**
    * The settings that shape Today's high and low's pair: its separator, its custom separator
-   * and the spaces around it (status-pair.js formatHighLow; its Show unit is in UNIT_TOGGLES).
+   * and the spaces around it (status-pair.js formatHighLow; its Unit is in UNIT_TOGGLES).
    * The item's own, like the watch battery's (batterySettingKeys): ONE list for the keys
    * resetStatusSlots clears and the ones renderSignature watches.
    * @returns {string[]}

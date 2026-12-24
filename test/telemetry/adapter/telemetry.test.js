@@ -178,11 +178,11 @@ test('snapshot includes the gust direction toggle as a real boolean', () => {
   assert.strictEqual(buildSettingsSnapshot({}).gustSlotDirection, false);
 });
 
-// The three reported "Show unit" toggles (wind, gusts, temperature), same lockstep rule
+// The three reported Unit toggles (wind, gusts, temperature), same lockstep rule
 // again.
 const UNIT_FIELDS = ['windSlotUnit', 'gustSlotUnit', 'tempSlotUnit'];
 
-test('snapshot includes the wind, gust and temperature Show unit toggles as real booleans', () => {
+test('snapshot includes the wind, gust and temperature Unit toggles as real booleans', () => {
   UNIT_FIELDS.forEach((key) => {
     assert.strictEqual(buildSettingsSnapshot({ [key]: true })[key], true, key + ' reports on');
     assert.strictEqual(buildSettingsSnapshot({ [key]: false })[key], false, key + ' reports off');
@@ -194,7 +194,7 @@ test('snapshot includes the wind, gust and temperature Show unit toggles as real
 // also default from), so flipping a default can never leave telemetry reporting the old
 // one, and a column cannot lie about a default. seedDefaults backfills the keys at boot,
 // so this is belt and braces.
-test('an absent Show unit key reports what it renders, not false', () => {
+test('an absent Unit key reports what it renders, not false', () => {
   const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
   const snap = buildSettingsSnapshot({});
   UNIT_FIELDS.forEach((key) => {
@@ -1660,7 +1660,7 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // the app slots (the Next event's field) made it 4094 of 4096, headroom 2. The Bold values switch in place
 // of the two Bold rows the header reported (the phone battery's and the weather condition's) made it
 // 4043 of 4096, headroom 53. Today's high and low on the Pebble Time 2 alone, with its own Separator
-// and Show unit, and the app slots' warnings, none of which the header reports, left it at 4043 of
+// and Unit, and the app slots' warnings, none of which the header reports, left it at 4043 of
 // 4096, headroom 53. The status slots' Icon picks, which the header doesn't report either, left it
 // there. The settings page's warnings, each kind's letter with its count after it, at their longest
 // (the page's 20 warnings, every kind among them: one character each), made it 4077 of 4096,
