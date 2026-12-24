@@ -6,7 +6,7 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 var HOLIDAYS_ON = {key: 'holidaysEnabled', eq: true};
 
 /**
- * The Holiday color's row for one theme: the theme's own text color reads as no highlight, so the
+ * The holidays' color row for one theme: the theme's own text color reads as no highlight, so the
  * palette leaves it out.
  * @param {string} theme 'dark' | 'light'.
  * @param {string} textColor That theme's text color.
@@ -16,7 +16,7 @@ function holidayColor(theme, textColor) {
     return {
         type: 'color',
         messageKey: 'colorUSFederal',
-        label: 'Holiday color',
+        label: 'Holidays',
         defaultValue: 0x0055FF,
         capabilities: ['COLOR'],
         excludeColors: [textColor],
@@ -38,25 +38,25 @@ var CALENDAR = {
     }, gates.sharedByScreens(), {
         type: 'segmented',
         messageKey: 'weekStartDay',
-        label: 'Start week on',
+        label: 'Week starts on',
         defaultValue: 'mon',
         options: [['Sun', 'sun'], ['Mon', 'mon']]
     }, {
         type: 'segmented',
         messageKey: 'firstWeek',
-        label: 'First week',
+        label: 'First row',
         defaultValue: 'prev',
-        hint: 'Where a calendar with 3 rows starts.',
+        hint: 'For a calendar with 3 rows. With 2 rows, it always starts with this week.',
         options: [['Last week', 'prev'], ['This week', 'curr']]
-    }, {type: 'subheader', text: 'Holidays'}, {
-        type: 'toggle', messageKey: 'holidaysEnabled', label: 'Holiday highlight', defaultValue: true
+    }, {
+        type: 'subheader', text: 'Holidays', toggleKey: 'holidaysEnabled', intro: 'Highlights public holidays in the calendar.'
+    }, {
+        type: 'toggle', messageKey: 'holidaysEnabled', label: 'Holidays', defaultValue: true
     }, {
         type: 'searchSelect',
         messageKey: 'holidayCountry',
         label: 'Country',
         defaultValue: 'DE',
-        indent: true,
-        joinPrevious: true,
         options: holidayData.COUNTRY_OPTIONS,
         showWhen: HOLIDAYS_ON
     }, {
@@ -64,29 +64,27 @@ var CALENDAR = {
         messageKey: 'holidayRegion',
         label: 'Region',
         defaultValue: 'all',
-        indent: true,
-        joinPrevious: true,
         optionsFrom: {byKey: 'holidayCountry', map: holidayData.REGION_OPTIONS},
         showWhen: {all: [{key: 'holidayCountry', in: Object.keys(holidayData.REGION_OPTIONS)}, HOLIDAYS_ON]}
     }, {type: 'subheader', text: 'Colors', showWhen: {all: [{env: 'color'}, COLOR_THEME_WHEN]}}, {
         type: 'color',
         messageKey: 'colorToday',
-        label: 'Today highlight',
+        label: 'Today',
         defaultValue: 0,
         capabilities: ['COLOR'],
-        hint: 'Black (the default) uses the date color. Any other color replaces it.',
+        hint: 'Black (the default) uses the day\'s own color.',
         showWhen: COLOR_THEME_WHEN
     }, {
         type: 'color',
         messageKey: 'colorSunday',
-        label: 'Sunday color',
+        label: 'Sunday',
         defaultValue: 0xFF0055,
         capabilities: ['COLOR'],
         showWhen: COLOR_THEME_WHEN
     }, {
         type: 'color',
         messageKey: 'colorSaturday',
-        label: 'Saturday color',
+        label: 'Saturday',
         defaultValue: 0xFF0055,
         capabilities: ['COLOR'],
         showWhen: COLOR_THEME_WHEN

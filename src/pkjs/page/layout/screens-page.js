@@ -86,9 +86,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var RADAR_OFF = 'The rain radar is off.';
     // Why a move snaps back: the top screen always shows the clock (the watch keeps it).
     var NO_ROOM_FOR_CLOCK = ' has no room for the clock, which the top screen always shows.';
-    // A template's graph on a screen (graph-styles.js TEMPLATE GRAPHS): what its row says, and
-    // why its sheet's Edit graph cannot make it one of yours.
-    var TEMPLATE_NOTE = 'Not one of your graphs until you edit its lines, rain bars, or colors.';
+    // A template's graph on a screen (graph-styles.js TEMPLATE GRAPHS): what its row and Add a
+    // screen say, and why its sheet's Edit graph cannot make it one of yours.
+    var TEMPLATE_NOTE = 'This graph is a template. When you edit its lines, rain bars, or colors, it becomes one of your graphs.';
     var NO_GRAPH_ROOM = 'You have ' + GS.MAX_STYLES + ' graphs already. To edit this one, delete one in Watchface › Graphs.';
     // How to reorder, under the Screens card's screens and the screen editor's rows; "Drag ≡" kept
     // on one line (a no-break space).
@@ -129,7 +129,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var EDIT_GRAPH = 'Change the graph\u2019s lines, rain bars, and colors, on every screen that shows it.';
     var EDIT_TEMPLATE = 'Change the graph\u2019s lines, rain bars, and colors. This makes it one of your graphs.';
     // Its row every screen shares (graph-styles.js SHARED: the scale), while there are several screens.
-    var SHARED_BY_SCREENS = 'Every screen shares this.';
+    var SHARED_BY_SCREENS = 'All your screens share this setting.';
     // Its Add chip on a screen with the Calendar, where it fits only without it (the owner's pick,
     // 2026-12-07): what a tap does, under the chips.
     var DAILY_FOR_CAL = 'Adding Daily summary removes the Calendar to make room.';
@@ -144,13 +144,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var BAR_UNDO = { v: null, t: null };
     // What a screen brings, under Add a screen's cards: with graph styles (a card with a graph of
     // its own names its template under its name: screen-presets.js CARD GRAPHS), and on a watch
-    // with one graph (screen-presets.js WHAT A SCREEN BRINGS); Blank's line; under a picked
-    // template, what it is; under one of your graphs, why its length cannot be picked here.
-    var ADD_FINE = 'A card with a template’s name under it brings that template’s graph. For the other cards, you pick'
-        + ' the forecast graph next: one of yours or a template. Your status bars keep what they show.';
+    // with one graph (screen-presets.js WHAT A SCREEN BRINGS); then Blank's line.
+    var ADD_FINE = 'A card with a template’s name brings that template’s graph. For the other cards, you select a graph'
+        + ' next. Your status bars keep what they show.';
     var ADD_FINE_ONE_GRAPH = 'A screen brings its rows. Your graph and your status bars stay as they are.';
     var BLANK_LINE = 'The Watch bar and the clock. You add the rest.';
-    var TEMPLATE_FINE = 'A template’s graph becomes one of your graphs only when you edit its lines, rain bars, or colors.';
     // Under a picked card that sets something for every screen (screen-presets.js setsOf), while it
     // changes yours: a Rain radar card's bars from the top (the radar is one graph for all screens).
     var SETS_FINE = { radarBarFrom: 'The rain radar draws its bars from the top on all your screens.' };
@@ -167,8 +165,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var LENGTH_DESC = {
         '12': 'The next 12 hours, in wider columns.',
         '24': 'The next 24 hours.',
-        '48': 'As many hours as your weather provider\'s hourly forecast covers and the graph can fit, in narrow '
-            + 'columns. The number of hours depends on the provider and the graph\'s layout.',
+        '48': 'As many hours as your weather provider forecasts and the graph can fit, in narrow columns.',
         '72': 'Today and the next 2 days, in 3-hour steps, each day named under it.',
         '120': 'Today and the next 4 days, in 3-hour steps, each day named under it.'
     };
@@ -2520,7 +2517,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         foot.innerHTML = h + (c.why ? '<div class="sa-why" role="status">' + esc(c.why) + '</div>' : '')
             + '<button type="button" class="sa-add" data-se="addnow"' + (c.why ? ' disabled' : '') + '>'
             + (ED.into >= 0 ? USE_LAYOUT : 'Add screen') + '</button>' + sets
-            + (c.look ? '<div class="sa-fine">' + esc(TEMPLATE_FINE) + '</div>' : '');
+            + (c.look ? '<div class="sa-fine">' + esc(TEMPLATE_NOTE) + '</div>' : '');
     }
 
     /**

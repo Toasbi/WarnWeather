@@ -1400,8 +1400,7 @@ function cardsShown(ed) {
   return ed.querySelector('[data-sa-cards]').style.display !== 'none';
 }
 
-const TEMPLATE_FINE = '<div class="sa-fine">A template’s graph becomes one of your graphs only when you edit its lines, rain bars, '
-  + 'or colors.</div>';
+const TEMPLATE_FINE = '<div class="sa-fine">' + SP.TEMPLATE_NOTE + '</div>';
 
 test('+ Add screen opens Add a screen: Blank first, then the forecast screen on each calendar, then the other screens', () => {
   const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
@@ -1457,8 +1456,8 @@ test('+ Add screen opens Add a screen: Blank first, then the forecast screen on 
   const pics = sheetPictures(body);
   assert.equal(pics.length, 36, 'a picture for every card');
   assert.equal(pics.filter((m) => m[1].length > 3000).length, 11, 'Blank\'s and the first two of each row');
-  assert.ok(body.indexOf('<div class="sa-fine">A card with a template’s name under it brings that template’s graph. For the '
-    + 'other cards, you pick the forecast graph next: one of yours or a template. Your status bars keep what they show.</div>')
+  assert.ok(body.indexOf('<div class="sa-fine">A card with a template’s name brings that template’s graph. For the other '
+    + 'cards, you select a graph next. Your status bars keep what they show.</div>')
     !== -1);
   // A layout: its screen big, the roll under it (your graph, then the templates), yours picked.
   page.tapEditor({ se: 'pick', id: 'forecast', cal: '2' });
@@ -1931,7 +1930,8 @@ test('a template screen in its editor: its graph by its template\'s name; its Ed
   const note = '<div class="se-sub se-off"><span>' + SP.TEMPLATE_NOTE + '</span></div>';
   assert.ok(body().indexOf('<span class="se-name">Outdoor</span>') !== -1, 'its graph by its template\'s name');
   assert.ok(body().indexOf(note) !== -1, 'what that means');
-  assert.equal(SP.TEMPLATE_NOTE, 'Not one of your graphs until you edit its lines, rain bars, or colors.');
+  assert.equal(SP.TEMPLATE_NOTE,
+    'This graph is a template. When you edit its lines, rain bars, or colors, it becomes one of your graphs.');
   assert.match(body(), /<button type="button" class="thr-btn" data-se="edit" data-j="(\d+)" aria-haspopup="dialog" aria-label="Edit Outdoor">/,
     'its Edit, as on any forecast graph');
   assert.match(body(), /data-se="switch" data-k="fc" data-g="0"/, 'Switch graph offers your graph, though you have one');

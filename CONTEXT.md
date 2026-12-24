@@ -860,7 +860,7 @@ How a screen shows its forecast graph on emery: High and low, Grid lines, Grid l
 Day / night shading (`viewHighLow<i>`, `viewGridLines<i>`, `viewGridValues<i>`, `viewShading<i>`;
 `view-cycle.js` `GRAPH_DISPLAY`). The forecast graph row's Edit in the screen editor opens the
 **forecast graph sheet** over it: the screen's picture, the four, then
-"High/low includes feels-like & dew point" (one setting for every graph, `graph-styles.js`
+"High and low from all lines" (one setting for every graph, `graph-styles.js`
 SHARED), then Edit graph, which opens the graph's dialog (its lines, rain bars and colors). Larger
 graph fonts, every graph's labels, sits beside Bold values in Watchface › Style. A value the screen
 has none of is its graph style's stored one, so settings stored before read as they did.

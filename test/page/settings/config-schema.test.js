@@ -858,6 +858,7 @@ test('aplite\'s Layout card: Full calendar, Compact calendar, No calendar, the r
   const section = watchface.sections.find((s) => s.id === 'layout');
   assert.equal(section.title, 'Layout');
   assert.deepEqual(section.showWhen, { env: 'platform', eq: 'aplite' }, 'aplite only');
+  assert.deepEqual(section.items.map((it) => it.label), ['Calendar', 'Status row below the clock']);
   const t = section.items[0];
   assert.equal(t.messageKey, 'layoutPreset');
   assert.equal(t.type, 'radio');
@@ -867,13 +868,13 @@ test('aplite\'s Layout card: Full calendar, Compact calendar, No calendar, the r
   assert.deepEqual(global.PConf.optionsResolvers.get('apliteLayouts')({}, platform.computeEnv({ platform: 'aplite' })),
     [['Full calendar', 'fullCal'], ['Compact calendar', 'compactCal'], ['No calendar', 'noCal']]);
   assert.deepEqual(t.hintByValue, { fullCal: 'Shows a calendar with 3 rows.', compactCal: 'Shows a calendar with 2 rows.',
-    noCal: 'No calendar, so the forecast graph is bigger.' });
+    noCal: 'Shows a bigger forecast graph instead.' });
   // A stored value aplite runs as Compact calendar (view-cycle.js presetKeyFor: Weather only
   // and a custom layout fold to it; compactDense draws it without a status row) lies dormant.
   assert.deepEqual(t.dormantValues, ['compactDense', 'weatherOnly', 'custom']);
   assert.equal(byKey('layoutPreset'), t, 'the one layoutPreset row');
   assert.equal(watchface.panes[0].pinBlock, 'watchPreview', 'the watch, every screen of it, is pinned atop the pane');
-  // "First week to display" only matters for a 3-row calendar; it is always shown.
+  // First row matters for a calendar with 3 rows alone and says so; it always shows.
   assert.equal(byKey('firstWeek').showWhen, undefined);
 });
 
@@ -910,7 +911,7 @@ test('Screen switching: Double flick and Back to Default after, once there is a 
   assert.equal(flick.defaultValue, false, 'one flick switches until the user opts in');
   // Not "quick": a second flick under the 500 ms debounce reads as the same flick, and
   // a BMI160 watch delivers none sooner than ~1.28 s (layout.h VIEW_FLICK_PAIR_MS).
-  assert.equal(flick.hint, 'Switch only on a second flick within a few seconds of the first.');
+  assert.equal(flick.hint, 'Switches only on a second flick within a few seconds of the first.');
   assert.equal(reset.type, 'segmented');
   assert.equal(reset.label, 'Back to Default after');
   assert.equal(reset.defaultValue, '2');
@@ -934,7 +935,7 @@ test('swapClockStatus: aplite\'s Layout card, applied exactly where the radio sh
   // A fresh install gets the swapped Compact layout: the status row reads better beside
   // the forecast than above the clock.
   assert.equal(it.defaultValue, true);
-  assert.match(it.hint, /status row below the clock/);
+  assert.equal(it.hint, 'Puts it next to the forecast graph.');
   const layout = schema.tabs.find((t) => t.id === 'watchface').sections.find((s) => s.id === 'layout');
   assert.ok(layout.items.indexOf(it) > 0, 'under the Layout radio (a screen\'s order says it elsewhere)');
   // The toggle follows the preset the radio DISPLAYS (a dormant value shows as Compact
@@ -1043,9 +1044,7 @@ test('forecastHours: no row of its own (docs/adr/0016); the length each graph st
     ['12 h', '24 h', '44 h'].concat(DAYS));
   // Its words are the screen editor's, the row's before (screens-page.js LENGTH_DESC).
   assert.deepEqual(Object.keys(SP.LENGTH_DESC), labels({}).map((o) => o[1]));
-  assert.equal(SP.LENGTH_DESC['48'], 'As many hours as your weather provider\'s hourly forecast '
-    + 'covers and the graph can fit, in narrow columns. The number of hours depends on the provider and '
-    + 'the graph\'s layout.');
+  assert.equal(SP.LENGTH_DESC['48'], 'As many hours as your weather provider forecasts and the graph can fit, in narrow columns.');
   assert.equal(SP.LENGTH_DESC['12'], 'The next 12 hours, in wider columns.');
   assert.equal(SP.LENGTH_DESC['24'], 'The next 24 hours.');
   assert.equal(SP.LENGTH_DESC['72'], 'Today and the next 2 days, in 3-hour steps, each day named under it.');
@@ -1120,7 +1119,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
     ['toggle', 'Grid lines', 'screenGraphGridLines', true, false],
     ['segmented', 'Grid line values', 'screenGraphGridValues', true, false],
     ['toggle', 'Day / night shading', 'screenGraphShading', true, false],
-    ['toggle', 'High/low includes feels-like & dew point', 'forecastAxisScale', false, false],
+    ['toggle', 'High and low from all lines', 'forecastAxisScale', false, false],
     ['subheader', '', undefined, false, false],
     ['button', 'Edit graph', undefined, false, false]]);
   const [nums, lines, values, shading, scale, , edit] = dlg.items;
@@ -1141,7 +1140,6 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
     graph: 'Shows the temperature\'s high and low on the graph, without an axis.',
     off: 'Removes the left axis and the high and low values.' });
   // Grid lines and their values, muted while the lines are off.
-  assert.equal(lines.hint, 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
   assert.deepEqual(lines.hintFrom, { resolver: 'gridLinesHint' });
   // Their options by the screen's High and low: beside On axis Right and Off alone (the owner's,
   // 11 Dec), a side stored before that they leave out kept, shown as the side the graph draws.
@@ -1169,7 +1167,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   // The scale every graph shares (graph-styles.js SHARED) is every screen's too, and says so.
   assert.equal(scale.defaultValue, false);
   assert.deepEqual(scale.hintTailFrom, { resolver: 'screenGraphShared' });
-  assert.equal(scale.hint, 'The high and low values come from all temperature lines on the graph, not only the air temperature.');
+  assert.equal(scale.hint, 'Counts the feels-like and dew point lines too, not only the air temperature.');
   assert.deepEqual(scale.showWhen, { all: [{ env: 'platform', eq: 'emery' }, { key: 'screenGraphHighLow', ne: 'off' },
     { when: 'screenGraphTempLine' }] }, 'while the screen\'s high and low are drawn and its graph draws a feels-like or dew point line');
   assert.equal(items.filter((i) => i.messageKey === 'forecastAxisScale').length, 1, 'one scale row');
@@ -1178,7 +1176,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   assert.equal(items.filter((i) => i.messageKey === 'largeGraphFont').length, 1, 'one font row');
   const font = sections.find((sec) => sec.id === 'theme').items.find((i) => i.messageKey === 'largeGraphFont');
   assert.ok(font, 'in the Theme & text card');
-  assert.deepEqual([font.defaultValue, font.hint], [true, 'Show the graph labels in bigger type.']);
+  assert.deepEqual([font.defaultValue, font.hint], [true, 'For the times and values on every graph.']);
   assert.deepEqual([edit.action, edit.hintFrom], ['screenGraphEditGraph', { resolver: 'screenGraphEditHint' }]);
   // The keys stay each graph's, hidden beside the graph styles' other hidden keys: what a screen
   // without its own draws (graph-display.js over). High and low is On graph out of the box since
@@ -1202,7 +1200,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   assert.equal(hint('gridLinesHint', { temperatureUnits: 'c' }), 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
   assert.equal(hint('gridLinesHint', { temperatureUnits: 'f' }), 'Draws a dotted line every 10°, and a dashed one at 0° and every 40°.');
   assert.equal(hint('gridValuesHint', { gridLines: true, forecastAxisNumbers: 'graph' }),
-    'Where the lines\' values stand. Off draws the lines alone.');
+    'The side the values show on. Off shows the lines alone.');
   assert.equal(hint('gridValuesHint', { gridLines: false }), 'To show values here, turn on Grid lines.');
   // Beside High and low On axis (an absent key reads as On axis) it says why the values stand on
   // the right (the owner's, 11 Dec); a days graph draws a stored On axis On graph.
@@ -1213,7 +1211,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   const valuesHint = (S) => global.PConf.hintResolvers.get('gridValuesHint')(S, emery, {});
   assert.equal(valuesHint({ gridLines: true, forecastAxisNumbers: 'axis', forecastHours: '48' }), AXIS_HINT);
   assert.equal(valuesHint({ gridLines: true, forecastAxisNumbers: 'axis', forecastHours: '120' }),
-    'Where the lines\' values stand. Off draws the lines alone.');
+    'The side the values show on. Off shows the lines alone.');
   const shown = (S, env) => global.PConf.displayResolvers.get('gridValuesShown')(S, env || {}, {});
   assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'graph' }), 'right');
   assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'off' }), 'left');
@@ -1508,7 +1506,7 @@ test('theme switching: toggle + Night theme + mode + custom hours, gated correct
   modes.forEach((mode) => {
     assert.equal(mode.type, 'segmented');
     assert.equal(mode.label, 'Hours');
-    assert.equal(mode.defaultValue, 'sun', 'enabling defaults to sunrise/sunset');
+    assert.equal(mode.defaultValue, 'sun', 'enabling defaults to sunset to sunrise');
     // No hintByValue here, deliberately: the switch's info text already says what it
     // does, and a per-value line under the segmented control wrapped badly on a phone.
     // The option labels carry the meaning instead.
@@ -1520,8 +1518,8 @@ test('theme switching: toggle + Night theme + mode + custom hours, gated correct
   // with Separate hours), never renamed, so an install that already picked fixed hours
   // keeps them.
   modes.forEach((mode) => assert.deepEqual(mode.options.map((o) => o[1]).sort(), ['manual', 'sun']));
-  assert.deepEqual(modes[0].options.map((o) => o[0]), ['Sunrise/sunset', 'Night hours']);
-  assert.deepEqual(modes[1].options.map((o) => o[0]), ['Sunrise/sunset', 'Custom']);
+  assert.deepEqual(modes[0].options.map((o) => o[0]), ['Sunset to sunrise', 'Night hours']);
+  assert.deepEqual(modes[1].options.map((o) => o[0]), ['Sunset to sunrise', 'Custom']);
 
   assert.equal(byKey('themeAutoStartHour').defaultValue, '20');
   assert.equal(byKey('themeAutoEndHour').defaultValue, '7');
@@ -2623,7 +2621,7 @@ test('Bold values is one switch, in Theme & text, and no slot or alert has a Bol
   const bold = byKey('statusBoldAll');
   assert.deepEqual(bold, { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold values',
     defaultValue: true,
-    hint: 'Show the values in status bars, alerts, and the forecast graph\'s high and low in bold.',
+    hint: 'In status bars, alerts, and the forecast graph\'s high and low.',
     showWhen: { env: 'thresholds' } });
   assert.ok(placeOf(schema, 'watchface:style').sections.find((s) => s.id === 'theme').items.indexOf(bold) !== -1);
   assert.deepEqual(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader')

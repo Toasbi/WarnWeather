@@ -528,7 +528,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function gridValuesHint(S, env, args) {
         if (!forecastAxis.gridLines(graphOf(S, env, args))) { return 'To show values here, turn on Grid lines.'; }
         return onAxis(S, env, args) ? 'With High and low set to On axis, values show on the right.'
-            : 'Where the lines\' values stand. Off draws the lines alone.';
+            : 'The side the values show on. Off shows the lines alone.';
     }
     PConf.hintResolvers.register('gridValuesHint', gridValuesHint);
 

@@ -187,8 +187,8 @@ test('the pinned watch and the switcher leave a sideways swipe to the page, and 
 test('My presets lists the preset on first, marked On, then the rest in the list\'s order; Apply closes it', (t) => {
   const h = page(t, { cfg: { provider: 'dwd', theme: 'light', timeFont: 'bitham' } });
   openMine(h);
-  assert.ok(h.win().indexOf('A preset saves how the watch looks: its screens, graphs, status bars, and colors. '
-    + 'It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.') !== -1);
+  assert.ok(h.win().indexOf('A preset saves how your watch looks: its screens, status bars, graphs, and colors. '
+    + 'Settings such as your location, API keys, and goals aren\'t part of it.') !== -1);
   assert.deepEqual(rows(h).map((r) => [r.name, r.on, r.line]),
     [['Daylight', true, 'Pebble Time'], ['Rain focus', false, 'Pebble Time 2 · 2 screens']],
     'a preset of a built-in layout: the watch alone');
@@ -608,7 +608,7 @@ test('Discover presets shows the app\'s presets under From WarnWeather, each wit
   openDiscover(h);
   const html = h.win();
   assert.ok(html.indexOf('id="esheet-ttl-discoverPresets">Discover presets</span>') !== -1, 'its title');
-  assert.ok(html.indexOf('A preset saves how the watch looks: ') !== -1, 'what a preset holds, as in My presets');
+  assert.ok(html.indexOf('A preset saves how your watch looks: ') !== -1, 'what a preset holds, as in My presets');
   // A section of its own under its heading, as a card's sub-header (.subhdr): others may join it.
   assert.match(html, /<div class="ui-list pr-list"><div class="subhdr" id="pr-sec-app">From WarnWeather<\/div><div role="list" aria-labelledby="pr-sec-app"><div class="ui-row pr-row" role="listitem">/);
   assert.deepEqual(rows(h).map((r) => [r.name, r.on, r.line, r.apply, r.mine]), [

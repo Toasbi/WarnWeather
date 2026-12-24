@@ -203,12 +203,6 @@
 
     // The lengths setup's Forecast length offers (THE LENGTH): 24 hours, 3 days and 5 days.
     var SETUP_SPANS = ['24', '72', '120'];
-    // Forecast length (emery only): each screen's own, set in the screen editor (docs/adr/0016). Setup
-    // says its lengths in the editor's words (screens-page.js LENGTH_DESC), the long span's shortened
-    // to this.
-    var SPAN_DESC = {
-        '48': 'Shows as many hours as your weather service forecasts and the graph can fit, in narrow columns.'
-    };
 
     // ── THE WORDS ───────────────────────────────────────────────────────────
 
@@ -683,7 +677,6 @@
         LOOKS: LOOKS,
         FIRST_RUN: FIRST_RUN,
         SETUP_SPANS: SETUP_SPANS,
-        SPAN_DESC: SPAN_DESC,
         describe: describe,
         setupGrid: setupGrid,
         summary: summary,

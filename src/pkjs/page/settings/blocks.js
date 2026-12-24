@@ -627,7 +627,7 @@ if (typeof require !== 'undefined') {
     });
 
     // Row badge for a `sheet` row whose sheet holds ONE rgb control — schema.js'
-    // Night card, whose "Dim backlight color" row opens the dim-backlight
+    // Night card, whose "Backlight color" row opens the dim-backlight
     // sliders. It reports a `chip`, not `dots`: the engine prints that as the full
     // swatch-and-hex readout the sheet itself shows above the sliders (html.js
     // swatchReadout, one builder for both), so the row names the colour it is set to

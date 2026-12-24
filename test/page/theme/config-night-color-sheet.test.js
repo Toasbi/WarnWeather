@@ -109,7 +109,7 @@ function swatchHex(state) {
 
 // --- the card: the colour, not the sliders ---------------------------------
 
-test('the Night card shows one Dim backlight color row — the readout and a chevron, no channel tracks', () => {
+test('the Night card shows one Backlight color row — the readout and a chevron, no channel tracks', () => {
   const card = nightCard();
   assert.ok(card.indexOf('data-edit-sheet="' + SHEET_ID + '"') !== -1,
     'the colour row opens the colour sheet');
@@ -119,7 +119,7 @@ test('the Night card shows one Dim backlight color row — the readout and a che
   const row = colorRow(card);
   assert.match(row, /^<div class="row nav[^"]*" data-edit-sheet="backlightColor" role="button" tabindex="0"[^>]*>/,
     'a nav row: the whole row opens the sheet');
-  assert.match(row, /<div class="lbl">Dim backlight color<\/div>[\s\S]*?<div class="rgt"><span class="thr-swatch" aria-hidden="true"><span class="sw-wrap sw-ro">[\s\S]*?<\/span><\/span><span class="chev nav" aria-hidden="true">/,
+  assert.match(row, /<div class="lbl">Backlight color<\/div>[\s\S]*?<div class="rgt"><span class="thr-swatch" aria-hidden="true"><span class="sw-wrap sw-ro">[\s\S]*?<\/span><\/span><span class="chev nav" aria-hidden="true">/,
     'the label, then the readout ahead of the chevron');
   assert.equal(card.indexOf('thr-btn'), -1, 'no Edit button beside it');
   assert.equal(card.indexOf('pen-dot'), -1, 'the small dot it replaced is gone');
@@ -223,8 +223,8 @@ test('the badge resolver refuses a row that names no key', () => {
 
 test('the row\'s sheetId resolves to a sheetOnly section holding the rgb control', () => {
   const sheet = colorSheet({ [KEY]: '200,40,10' });
-  assert.ok(sheet.indexOf('Dim backlight color') !== -1, 'the sheet is titled');
-  assert.ok(sheet.indexOf('Lower values dim it further.') !== -1, 'and introduced');
+  assert.ok(sheet.indexOf('>Backlight color<') !== -1, 'the sheet is titled as the row that opens it');
+  assert.ok(sheet.indexOf('Lower values make it darker.') !== -1, 'and introduced');
   assert.ok(sheet.indexOf('data-range="' + KEY + '"') !== -1, 'the rgb control renders in it');
   ['r', 'g', 'b'].forEach((ch) => {
     assert.ok(sheet.indexOf('data-range-thumb="' + ch + '"') !== -1, ch + ' has a thumb');

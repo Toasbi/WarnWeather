@@ -36,14 +36,14 @@ test('the Clock row names its font, and the picture over its dialog follows ever
     seen.push(picture(page));
   };
   page.tapSegment('timeFont', 'leco', 'modal');
-  changes('Clock font');
+  changes('Font');
   page.clickModalToggle('timeLeadingZero');
   changes('Leading zero');
   page.clickModalToggle('timeShowAmPm');
-  changes('Show AM/PM');
+  changes('AM/PM');
   page.S.colorTime = 0x00FF00;
   page.ctx.render();
-  changes('Clock color');
+  changes('Color');
   page.doneDialog();
   assert.equal(summary(page, 'clock'), 'Leco font');
 });
@@ -62,6 +62,17 @@ test('the Calendar row says when its weeks start and whose holidays it marks, an
   const none = bootGeneratedPage({ provider: 'openmeteo', holidayCountry: 'none' }, 'emery');
   none.clickTab(STYLE);
   assert.equal(summary(none, 'calendar'), 'Week starts on Monday · No holidays');
+});
+
+test('the Calendar\'s Holidays card: its switch heads it, over whose holidays and their color', () => {
+  const page = bootGeneratedPage({ provider: 'openmeteo' }, 'emery');
+  const holidays = () => /<span class="ttl">Holidays<\/span>[\s\S]*?(?=<div class="card)/.exec(page.modal.innerHTML)[0];
+  page.openTabSheet(STYLE, 'calendar');
+  assert.match(holidays(), /^<span class="ttl">Holidays<\/span>[\s\S]*data-k="holidaysEnabled"[\s\S]*Highlights public holidays in the calendar\.[\s\S]*data-select="holidayCountry"/);
+  assert.ok(page.modal.innerHTML.indexOf('data-color="colorUSFederal"') !== -1);
+  page.clickModalToggle('holidaysEnabled');
+  assert.doesNotMatch(holidays(), /holidayCountry|holidayRegion/);
+  assert.equal(page.modal.innerHTML.indexOf('data-color="colorUSFederal"'), -1, 'no color for a highlight that is off');
 });
 
 test('a dialog of a piece the screens share says so, with several screens', () => {

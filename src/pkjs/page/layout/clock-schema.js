@@ -11,27 +11,27 @@ var CLOCK = {
         // Each face as the watch draws the time in it (preview-watch.js fontPicture).
         type: 'radio',
         messageKey: 'timeFont',
-        label: 'Clock font',
+        label: 'Font',
         defaultValue: 'roboto',
         options: [['Roboto', 'roboto'], ['Leco', 'leco'], ['Bitham', 'bitham']],
         pictureFrom: { resolver: 'timeFontPicture' }
     }, {
         type: 'color',
         messageKey: 'colorTime',
-        label: 'Clock color',
+        label: 'Color',
         defaultValue: 0xFFFFFF,
         capabilities: ['COLOR'],
         showWhen: gates.COLOR_THEME_WHEN
     }, {
         type: 'toggle', messageKey: 'timeLeadingZero', label: 'Leading zero', defaultValue: false
     }, {
-        type: 'toggle', messageKey: 'timeShowAmPm', label: 'Show AM/PM', defaultValue: false
+        type: 'toggle', messageKey: 'timeShowAmPm', label: 'AM/PM', defaultValue: false
     }, {
         type: 'segmented',
         messageKey: 'axisTimeFormat',
         label: 'Time format',
         defaultValue: '24h',
-        hint: 'For the graphs and the status bars. The clock follows your watch\'s own setting: Settings &gt; Date &amp; Time &gt; Time Format.',
+        hint: 'For graphs and status bars. The clock follows the watch\'s own setting: Settings › Date &amp; Time › Time Format.',
         options: [['12h', '12h'], ['24h', '24h']]
     }]
 };

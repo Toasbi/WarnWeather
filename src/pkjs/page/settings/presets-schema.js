@@ -4,8 +4,8 @@
 // The hidden item the saved presets ride a Save in (page/settings/saved-presets-page.js), named once.
 var PRESETS_KEY = require('../../settings/domain/private-settings.js').PRESETS_KEY;
 // What a preset holds, over My presets and Discover presets alike.
-var PRESET_INTRO = 'A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out '
-    + 'how the watch behaves and your own settings, such as your location, API keys, and goals.';
+var PRESET_INTRO = 'A preset saves how your watch looks: its screens, status bars, graphs, and colors. Settings such as '
+    + 'your location, API keys, and goals aren\'t part of it.';
 
 var SWITCHER = {
     // The presets' switcher (saved-presets-page.js, block presetSwitcher): the preset's name

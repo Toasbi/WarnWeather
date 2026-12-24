@@ -25,12 +25,12 @@ var LAYOUT = {
     items: [{
         type: 'radio',
         messageKey: 'layoutPreset',
-        label: 'Layout',
+        label: 'Calendar',
         defaultValue: 'compactCal',
         hintByValue: {
             fullCal: 'Shows a calendar with 3 rows.',
             compactCal: 'Shows a calendar with 2 rows.',
-            noCal: 'No calendar, so the forecast graph is bigger.'
+            noCal: 'Shows a bigger forecast graph instead.'
         },
         // The three calendars (screens-page.js apliteLayouts). Derived only so the
         // engine's dormant fallback applies: a stored compactDense, Weather only or
@@ -41,12 +41,12 @@ var LAYOUT = {
     }, {
         type: 'toggle',
         messageKey: 'swapClockStatus',
-        label: 'Swap clock and status row',
+        label: 'Status row below the clock',
         // ON out of the box: beside the forecast the status row reads as part of the
         // graph, and the clock keeps the top of the screen to itself. Compact
         // calendar only: the radio shows it for a dormant value too.
         defaultValue: true,
-        hint: 'Move the status row below the clock, next to the forecast.',
+        hint: 'Puts it next to the forecast graph.',
         showWhen: {key: 'layoutPreset', nin: ['fullCal', 'noCal']}
     }]
 };
@@ -64,7 +64,7 @@ var SCREEN_SWITCHING = {
         // an upgrade too (seedDefaults backfills the missing key); off leaves
         // CLAY_VIEW_RESET_MIN's word unchanged, so an upgrade resends nothing.
         defaultValue: false,
-        hint: 'Switch only on a second flick within a few seconds of the first.'
+        hint: 'Switches only on a second flick within a few seconds of the first.'
     }, {
         type: 'segmented',
         messageKey: 'viewResetMin',

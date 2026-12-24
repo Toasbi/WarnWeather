@@ -901,7 +901,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         graphDisplay2: screenDisplay(2),
         // Graph styles (3.0.0, emery only): how many exist (1-6). Lockstep with handler.ts.
         graphStyleCount: env.graphStyles ? graphStyles.count(safe) : undefined,
-        // High/low includes feels-like & dew point, emery only (the one watch that offers it), one
+        // High and low from all lines, emery only (the one watch that offers it), one
         // setting for every screen and graph (graph-styles.js SHARED), as chosen (forecast-axis.js
         // scale: absent or junk reads the default): whether it applies at all is each screen's High
         // and low (graphDisplay0..2) and the line fields. Lockstep with handler.ts -- deploy it first.

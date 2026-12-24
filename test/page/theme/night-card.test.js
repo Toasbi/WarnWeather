@@ -55,8 +55,8 @@ test('themeAutoMode is the only mode key: two rows for it, one of which shows', 
   const modes = night.items.filter((i) => i.type === 'segmented');
   assert.deepEqual(modes.map((i) => i.messageKey), ['themeAutoMode', 'themeAutoMode']);
   // Same stored values under both labels: 'manual' is relabelled, never renamed.
-  assert.deepEqual(modes[0].options, [['Sunrise/sunset', 'sun'], ['Night hours', 'manual']]);
-  assert.deepEqual(modes[1].options, [['Sunrise/sunset', 'sun'], ['Custom', 'manual']]);
+  assert.deepEqual(modes[0].options, [['Sunset to sunrise', 'sun'], ['Night hours', 'manual']]);
+  assert.deepEqual(modes[1].options, [['Sunset to sunrise', 'sun'], ['Custom', 'manual']]);
   modes.forEach((m) => assert.equal(m.defaultValue, 'sun'));
   [false, true].forEach((separate) => {
     const shown = modes.filter((m) => visIn(basaltEnv)(m, { themeAuto: true, nightHoursSeparate: separate }));
@@ -159,10 +159,10 @@ test('the Battery saver has its own hours and says it stops sending', () => {
   const on = byKey('sleepNightEnabled');
   assert.equal(on.label, 'Battery saver');
   assert.equal(on.defaultValue, true);
-  assert.equal(on.hint, 'Stop sending updates to your watch between the hours below to save battery.');
+  assert.equal(on.hint, 'Your phone sends no updates to the watch during the hours below.');
   assert.equal(on.hintFrom.resolver, 'nightFeatureHint');
   assert.equal(nightHours.nightFeatureHint({ nightHoursSeparate: false }, basaltEnv, on.hintFrom.args),
-    'Stop sending updates to your watch during Night hours to save battery.');
+    'Your phone sends no updates to the watch during Night hours.');
   assert.equal(nightHours.nightFeatureHint({ nightHoursSeparate: true }, basaltEnv, on.hintFrom.args), null,
     'with Separate hours the row\'s own hint stands');
   const from = byKey('sleepStartHour'), to = byKey('sleepEndHour');

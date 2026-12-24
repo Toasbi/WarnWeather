@@ -12,7 +12,7 @@
 // draws it (dailyBand). It is a picture of the layout and
 // the look, not a pixel copy: the watch's Gothic text is the page's sans. Holidays are the
 // ones the phone has cached for the picked country (userData.holidays). The clock's and the
-// calendar's dialogs pin their piece alone, drawn the same way (pieceSvg), as the Clock font
+// calendar's dialogs pin their piece alone, drawn the same way (pieceSvg), as the clock's Font
 // picker draws each face.
 /* global VIEW_CYCLE */
 (function () {
@@ -177,7 +177,7 @@
     }
 
     /**
-     * Whether the watch marks a day as a holiday: Holiday highlight on, and the phone's
+     * Whether the watch marks a day as a holiday: Holidays on, and the phone's
      * cached holidays (userData.holidays, nager-source.js forPage) are those of the country
      * the page has picked, with a nationwide entry that day or one for the picked region
      * (nager-source.js isHoliday). A country the phone holds nothing for marks no day.
@@ -1205,7 +1205,7 @@
     }
 
     /**
-     * The clock in one face (clockBand): the Clock font picker's picture of it (picture resolver
+     * The clock in one face (clockBand): the clock's Font picker's picture of it (picture resolver
      * 'timeFontPicture').
      * @param {Object} S Live settings.
      * @param {Object} env Platform env.

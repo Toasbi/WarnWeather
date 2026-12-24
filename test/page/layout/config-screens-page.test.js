@@ -1263,7 +1263,7 @@ test('the forecast graph\'s sheet: Grid line values greyed out until Grid lines 
   assert.equal(sheetRow(page, 'screenGraphGridLines').hint, 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
   page.clickModalToggle('screenGraphGridLines');
   values = sheetRow(page, 'screenGraphGridValues');
-  assert.deepEqual([values.muted, values.hint], [false, 'Where the lines\' values stand. Off draws the lines alone.']);
+  assert.deepEqual([values.muted, values.hint], [false, 'The side the values show on. Off shows the lines alone.']);
   assert.equal(page.S.viewGridValues0, '', 'turning the lines on picks no side');
   // High and low Off: Auto follows to Left. A tap on the side Auto shows stores it.
   page.tapSegment('screenGraphHighLow', 'off', 'modal');
@@ -1305,7 +1305,7 @@ test('the forecast graph\'s sheet: beside High and low On axis Grid line values 
   assert.deepEqual(displayKeys(page, 0), ['graph', true, 'right', '']);
   assert.deepEqual(values().options.map((o) => o[1]), ['left', 'right', 'both', 'off']);
   assert.deepEqual(values().options.filter((o) => o[2]).map((o) => o[1]), ['right']);
-  assert.equal(values().hint, 'Where the lines\' values stand. Off draws the lines alone.');
+  assert.equal(values().hint, 'The side the values show on. Off shows the lines alone.');
   page.tapSegment('screenGraphGridValues', 'both', 'modal');
   page.tapSegment('screenGraphHighLow', 'off', 'modal');
   assert.deepEqual(displayKeys(page, 0), ['off', true, 'both', ''], 'High and low Off leaves Both where it is');
@@ -1360,7 +1360,7 @@ test('the forecast graph\'s sheet: beside High and low On axis Grid line values 
   const row = sheetRow(days, 'screenGraphGridValues');
   assert.deepEqual(row.options.map((o) => o[1]), ['left', 'right', 'both', 'off']);
   assert.deepEqual(row.options.filter((o) => o[2]).map((o) => o[1]), ['left']);
-  assert.equal(row.hint, 'Where the lines\' values stand. Off draws the lines alone.');
+  assert.equal(row.hint, 'The side the values show on. Off shows the lines alone.');
   days.doneDialog();
 });
 
@@ -1441,7 +1441,7 @@ test('the forecast graph\'s sheet: the scale every screen shares says so while t
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'edit', j: 4 });
   let html = page.modal.innerHTML;
-  assert.ok(html.indexOf('not only the air temperature. Every screen shares this.') !== -1, 'the scale, with a feels-like line');
+  assert.ok(html.indexOf('not only the air temperature. All your screens share this setting.') !== -1, 'the scale, with a feels-like line');
   assert.ok(html.indexOf('data-k="forecastAxisScale"') > html.indexOf('data-k="screenGraphShading"'));
   assert.equal(html.indexOf('data-k="largeGraphFont"'), -1, 'Larger graph fonts is not the sheet\'s');
   // One setting: a tap stores it for every screen, and × puts it back.
@@ -1463,7 +1463,7 @@ test('the forecast graph\'s sheet: the scale every screen shares says so while t
   };
   html = openSheet({ provider: 'dwd', secondaryLine: 'feels' });
   assert.ok(html.indexOf('not only the air temperature.') !== -1);
-  assert.equal(html.indexOf('Every screen shares this.'), -1);
+  assert.equal(html.indexOf('All your screens share this setting.'), -1);
   html = openSheet({ provider: 'dwd' });
   assert.equal(html.indexOf('data-k="forecastAxisScale"'), -1);
   // Larger graph fonts, every graph's labels on every screen, is beside the theme, on the Pebble Time 2 alone.
@@ -1472,7 +1472,7 @@ test('the forecast graph\'s sheet: the scale every screen shares says so while t
     p.clickTab('watchface:style');
     return p.scroll.innerHTML;
   };
-  assert.match(style('emery'), /Larger graph fonts[\s\S]*Show the graph labels in bigger type\.</);
+  assert.match(style('emery'), /Larger graph fonts[\s\S]*For the times and values on every graph\.</);
   assert.equal(style('basalt').indexOf('data-k="largeGraphFont"'), -1);
 });
 

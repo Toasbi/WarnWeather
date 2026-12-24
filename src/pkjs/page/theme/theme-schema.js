@@ -80,22 +80,19 @@ var THEME = {
     id: 'theme',
     title: 'Theme & text',
     items: [{
-        // Doubles as the day theme while Theme switching is on, and the page never
-        // calls it that: a row renamed behind the user's back is worse than no name.
+        // The day theme too while Night theme is on: that row adds the night one, and this one
+        // keeps its name and its meaning. Setup's Theme step offers it in the same words (wizard.js).
         type: 'select',
         messageKey: 'theme',
         label: 'Theme',
         defaultValue: 'dark',
         hintByValue: {
-            dark: 'White text and lines on a black background (the default).',
-            light: 'Black text and lines on a white background. The graph and rain-bar colors are tuned for it.',
-            bw: 'Looks exactly like a Black & White watch: the same colors, drawn the same way.',
-            'bw-light': 'Looks exactly like a Black & White watch in its Light theme: black on white.'
+            dark: 'White on black (the default).',
+            light: 'Black on white, with graph and rain colors made for it.',
+            bw: 'Looks like a black and white watch: white on black, with patterns instead of colors.',
+            'bw-light': 'Looks like a black and white watch: black on white, with patterns instead of colors.'
         },
-        options: [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W Inverted', 'bw-light']],
-        // Always visible and never renamed. `theme` has always doubled as the
-        // day theme: with the Night theme on, that row adds the night one and this
-        // row keeps its meaning.
+        options: [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']],
         showWhen: {env: 'color'},
         onChange: 'themeConvert',
         // The colours it converts count as defaults, not picks, for More options.
@@ -106,8 +103,8 @@ var THEME = {
         label: 'Theme',
         defaultValue: 'dark',
         hintByValue: {
-            dark: 'White text and lines on a black background (the default).',
-            light: 'Black text and lines on a white background.'
+            dark: 'White on black (the default).',
+            light: 'Black on white.'
         },
         options: [['Dark', 'dark'], ['Light', 'light']],
         // aplite compiles the light polarity out (no WW_THEME_POLARITY — the
@@ -126,7 +123,7 @@ var THEME = {
         messageKey: 'statusBoldAll',
         label: 'Bold values',
         defaultValue: true,
-        hint: 'Show the values in status bars, alerts, and the forecast graph\'s high and low in bold.',
+        hint: 'In status bars, alerts, and the forecast graph\'s high and low.',
         showWhen: THRESHOLD_WHEN
     }, {
         // The labels of every graph, whatever the screens show (graph-styles.js SHARED). Emery
@@ -137,7 +134,7 @@ var THEME = {
         messageKey: 'largeGraphFont',
         label: 'Larger graph fonts',
         defaultValue: true,
-        hint: 'Show the graph labels in bigger type.',
+        hint: 'For the times and values on every graph.',
         showWhen: {env: 'platform', eq: 'emery'}
     }]
 };
@@ -162,7 +159,6 @@ var NIGHT = {
         inline: 'nightHours',
         initFrom: {resolver: 'nightHoursValue', args: {end: false}},
         onChange: 'nightHoursSync',
-        hint: 'Used by Dim backlight, Night theme, and Battery saver.',
         hintFrom: {resolver: 'nightHoursHint'},
         showWhen: NIGHT_SHARED_ROW_WHEN
     }, {
@@ -181,9 +177,9 @@ var NIGHT = {
         messageKey: 'backlightDim',
         label: 'Dim backlight',
         defaultValue: true,
-        hint: 'Dim the backlight when it comes on between the hours below, so it is easier on your eyes.',
+        hint: 'Makes the backlight easier on your eyes during the hours below.',
         hintFrom: {resolver: 'nightFeatureHint', args: {
-            shared: 'Dim the backlight when it comes on during Night hours, so it is easier on your eyes.'}},
+            shared: 'Makes the backlight easier on your eyes during Night hours.'}},
         onChange: 'nightFeatureOn',
         // "Dim backlight" is emery-only: env.colorBacklight is a fact about the
         // BACKLIGHT (only emery's board carries the RGB LED driver).
@@ -195,7 +191,7 @@ var NIGHT = {
         // is previewing.
         type: 'sheet',
         sheetId: BACKLIGHT_COLOR_SHEET,
-        label: 'Dim backlight color',
+        label: 'Backlight color',
         editBadgeFrom: {
             resolver: 'rgbSwatch',
             args: {key: 'backlightDimColor', defaultValue: BACKLIGHT_COLOR_DEFAULT}
@@ -211,7 +207,7 @@ var NIGHT = {
         messageKey: 'themeAuto',
         label: 'Night theme',
         defaultValue: false,
-        hint: 'Switch to another theme at night, at sunset or at fixed hours. Your phone makes the switch, so it can be late while the watch is disconnected.',
+        hint: 'Switches to another theme from sunset to sunrise or during fixed hours. It can be late while your phone is out of reach.',
         // themePolarity: aplite has nothing to switch between.
         showWhen: {env: 'themePolarity'},
         // Seeds a night theme on first enable (theme-convert.js), and joins the shared
@@ -225,7 +221,7 @@ var NIGHT = {
         messageKey: 'themeNight',
         label: 'Theme at night',
         defaultValue: 'dark',
-        options: [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W Inverted', 'bw-light']],
+        options: [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']],
         indent: true,
         joinPrevious: true,
         showWhen: {all: [{env: 'color'}, {key: 'themeAuto', eq: true}]}
@@ -246,7 +242,7 @@ var NIGHT = {
         messageKey: 'themeAutoMode',
         label: 'Hours',
         defaultValue: 'sun',
-        options: [['Sunrise/sunset', 'sun'], ['Night hours', 'manual']],
+        options: [['Sunset to sunrise', 'sun'], ['Night hours', 'manual']],
         indent: true,
         joinPrevious: true,
         onChange: 'nightFeatureOn',
@@ -256,7 +252,7 @@ var NIGHT = {
         messageKey: 'themeAutoMode',
         label: 'Hours',
         defaultValue: 'sun',
-        options: [['Sunrise/sunset', 'sun'], ['Custom', 'manual']],
+        options: [['Sunset to sunrise', 'sun'], ['Custom', 'manual']],
         indent: true,
         joinPrevious: true,
         onChange: 'nightFeatureOn',
@@ -271,9 +267,9 @@ var NIGHT = {
         messageKey: 'sleepNightEnabled',
         label: 'Battery saver',
         defaultValue: true,
-        hint: 'Stop sending updates to your watch between the hours below to save battery.',
+        hint: 'Your phone sends no updates to the watch during the hours below.',
         hintFrom: {resolver: 'nightFeatureHint', args: {
-            shared: 'Stop sending updates to your watch during Night hours to save battery.'}},
+            shared: 'Your phone sends no updates to the watch during Night hours.'}},
         onChange: 'nightFeatureOn'
     }], hoursPair('sleepStartHour', 'sleepEndHour', '0', '7',
         {all: [{key: 'sleepNightEnabled', eq: true}, NIGHT_SEPARATE_WHEN]}), [{
@@ -303,9 +299,9 @@ var BACKLIGHT_COLOR = {
     // render empty rather than offer a colour that does nothing.
     sheetOnly: true,
     sheetId: BACKLIGHT_COLOR_SHEET,
-    title: 'Dim backlight color',
+    title: 'Backlight color',
     showWhen: BACKLIGHT_ON_WHEN,
-    intro: 'The color of your backlight while it\'s dimmed. Lower values dim it further. Your watch\'s own brightness setting still applies.',
+    intro: 'The backlight\'s color while it\'s dimmed. Lower values make it darker. Your watch\'s own brightness setting still applies.',
     items: [{
         // One "r,g,b" string, each channel 0-255 — the LED takes 8 bits per
         // channel. A dim red by default: the driver scales every channel by

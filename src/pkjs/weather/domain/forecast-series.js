@@ -557,7 +557,7 @@ function applyForecastSeries(payload, settings, watchInfo) {
     // rounds a second time, so a label can sit a degree off the single-rounded temp
     // slot), over the very window the watch's fit reads off the bytes — a "lo" of 52
     // on a day whose air never dropped below 60 would be a plain lie — unless a
-    // known emery has the left axis's 'High/low includes feels-like & dew point' option on
+    // known emery has the left axis's 'High and low from all lines' option on
     // (forecast-axis.js bakesScale): then the labels name the temperature
     // scale's ends, the lowest and highest value of the air and of every drawn
     // feels-like / capped dew point line, and the numbers sit at those points

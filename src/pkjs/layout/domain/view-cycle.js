@@ -1027,7 +1027,7 @@ var MATRIX = {
 
 /**
  * Move a single upper status row to the lower band (compactCal only — the one preset
- * with a movable single row above the clock; see the "Swap clock and status row" toggle).
+ * with a movable single row above the clock; see the "Status row below the clock" switch).
  * A no-op when there's no single upper-only row to move (e.g. a dual view, or NONE).
  * @param {{tier:number,top:number,body:number,statusUpper:number,statusLower:number}} s
  * @returns {{tier:number,top:number,body:number,statusUpper:number,statusLower:number}}

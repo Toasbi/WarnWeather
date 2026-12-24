@@ -274,6 +274,22 @@ test('the summary names every theme on a colour watch, B&W ones included', () =>
   });
 });
 
+test('the theme step offers the themes of the settings page\'s Theme row on this watch, in its words', () => {
+  const schema = require('../../../../src/pkjs/page/settings/schema.js');
+  ['basalt', 'diorite'].forEach((name) => {
+    const env = platform.computeEnv({ platform: name });
+    let row = null;
+    PConf.schemaWalk.eachItem(schema, (it) => { if (it.messageKey === 'theme' && PConf.showWhen.isVisible(it, { env })) { row = it; } });
+    const { dom } = openSetup({ platform: name });
+    walkTo(dom, 'theme');
+    assert.deepEqual([dom.picker().labels, dom.picker().options], [row.options.map((o) => o[0]), row.options.map((o) => o[1])], name);
+    row.options.forEach((o) => {
+      dom.pick('theme', o[1]);
+      assert.equal(dom.find('[data-wiz-desc="theme"]').textContent, row.hintByValue[o[1]], name + ' ' + o[1]);
+    });
+  });
+});
+
 /**
  * The Default screen as the Watchface tab's screen editor draws it from the live settings, in the
  * wizard's frame class: what the Layout and Theme pickers' watch shows.
@@ -297,7 +313,7 @@ test('a pick updates the segments, the description and the watch in place', () =
     const segs = dom.findAll('[data-wiz-opt]');
     assert.deepEqual(segs.map((x) => [x.getAttribute('aria-checked'), x.getAttribute('tabindex'), x.className]),
       [['false', '-1', 'wiz-opt'], ['true', '0', 'wiz-opt on'], ['false', '-1', 'wiz-opt']], 'Full calendar, the second');
-    assert.match(dom.find('[data-wiz-desc="layoutPreset"]').textContent, /three-row calendar/);
+    assert.match(dom.find('[data-wiz-desc="layoutPreset"]').textContent, /calendar with 3 rows/);
     assert.equal(watch.querySelector('.wiz-scr').getAttribute('class'), 'wiz-scr fade', 'the old picture fades out first');
     assert.equal(watch.innerHTML, compact, 'and stays until it has');
     mock.timers.tick(150);
@@ -448,10 +464,10 @@ test('starting setup again while it is open replaces it: one overlay, one set of
 
 test('the copy follows the watch: no radar promise on aplite', () => {
   const aplite = openSetup({ platform: 'aplite' });
-  assert.match(aplite.dom.body.innerHTML, /Your country sets the weather service for your area/);
+  assert.match(aplite.dom.body.innerHTML, /Your country sets the weather provider for your area/);
   assert.doesNotMatch(aplite.dom.body.innerHTML, /radar/);
   const basalt = openSetup({ platform: 'basalt' });
-  assert.match(basalt.dom.body.innerHTML, /Your country sets the weather and radar service for your area/);
+  assert.match(basalt.dom.body.innerHTML, /Your country sets the weather and radar providers for your area/);
 });
 
 // --- the Screens step: the watch's own screens, + and ✕, the flick ---
@@ -1174,7 +1190,7 @@ test('on emery Forecast length offers 24 hours, 3 days and 5 days; a look picked
   assert.equal(span().selected, null, 'the long span it was set up with is none of them');
   assert.deepEqual(drawn(), ['48', 'Forecast preview: Classic, 58 h, on the Default screen'],
     'named as the screen editor names it, the hours beside the axis');
-  assert.match(desc(), /^Shows as many hours as your weather service forecasts/, 'and said');
+  assert.equal(desc(), SPAGE.LENGTH_DESC['48'], 'and said in its words');
   // A look picked anew over a length setup doesn't offer starts on its own, 24 hours for each here.
   dom.pick('forecastLook', 'clean');
   assert.deepEqual(drawn(), ['24', 'Forecast preview: Clean, 24 h, on the Default screen'], 'Clean too, whose own is the long span');

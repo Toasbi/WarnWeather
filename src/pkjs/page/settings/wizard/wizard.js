@@ -99,8 +99,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // options should come last... first compact"; screen-presets.js CARD_RANK).
     var LAYOUT_OPTS = [['Compact', 'compactCal'], ['Full calendar', 'fullCal'], ['No calendar', 'noCal']];
     var LAYOUT_DESC = {
-        fullCal: 'Shows a three-row calendar above the forecast, with today highlighted.',
-        compactCal: 'Shows a two-row calendar, which leaves more room for the forecast.',
+        fullCal: 'Shows a calendar with 3 rows above the forecast.',
+        compactCal: 'Shows a calendar with 2 rows, which leaves more room for the forecast.',
         noCal: 'Shows a big clock and the date above a full-size forecast.'
     };
     // The layouts of a 3- or 5-day graph (the owner's, 11 Dec: "the 5 day with the daily summary or
@@ -109,15 +109,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // screen's 3-day and 5-day cards (the owner's, 11 Dec: "first compact and then daily summary").
     var DAYS_LAYOUT_OPTS = [['Compact', 'compactCal'], ['Daily summary', 'daily'], ['Summary on top', 'dailyTop'],
         ['Full calendar', 'fullCal']];
-    // theme-schema.js' two theme selects: colour watches get four, black-and-white ones dark and light.
-    var THEME_OPTS_COLOR = [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']];
-    var THEME_OPTS_BW = [['Dark', 'dark'], ['Light', 'light']];
-    var THEME_DESC = {
-        dark: 'Shows white text and lines on a black background. This is the default.',
-        light: 'Shows black text and lines on a white background.',
-        bw: 'Looks like a black-and-white Pebble: white on black, with patterns instead of colors.',
-        'bw-light': 'Looks like a black-and-white Pebble: black on white, with patterns instead of colors.'
-    };
 
     /**
      * The pickers. `options` and `desc` read the run; `selected` is read off the settings (the
@@ -134,8 +125,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             write: pickLayout
         },
         theme: {
-            options: function () { return run.env.color ? THEME_OPTS_COLOR : THEME_OPTS_BW; },
-            desc: function () { return THEME_DESC; },
+            options: function () { return themeRow().options; },
+            desc: function () { return themeRow().hintByValue; },
             write: pickTheme
         },
         forecastLook: {
@@ -155,7 +146,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // editor's words (screens-page.js LENGTH_DESC).
         forecastHours: {
             options: function () { return FORECAST.setupSpanOptions(lookSettings(), run.env); },
-            desc: function () { return Object.assign({}, SP.LENGTH_DESC, FORECAST.SPAN_DESC); },
+            desc: function () { return SP.LENGTH_DESC; },
             selected: function () { return FORECAST.spanOf(lookSettings(), run.env); },
             write: writeLength,
             graph: true
@@ -208,6 +199,18 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function labelFor(opts, val) {
         for (var i = 0; i < opts.length; i += 1) { if (opts[i][1] === val) { return opts[i][0]; } }
         return '';
+    }
+    /**
+     * The Theme row this watch shows (theme-schema.js: one for the color watches, one for the black and
+     * white ones): setup offers its options in its words.
+     * @returns {?Object} Schema item.
+     */
+    function themeRow() {
+        var row = null;
+        PConf.schemaWalk.eachItem(run.ctx.schema, function (it) {
+            if (it.messageKey === 'theme' && PConf.showWhen.isVisible(it, { env: run.env })) { row = it; }
+        });
+        return row;
     }
     /**
      * A setting's value as the settings page names it, so the summary reads like the tabs it points to.
@@ -1038,7 +1041,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + '<div class="wiz-card"><div class="wiz-card-hd">Your country</div>'
             + selectRow('holidayCountry');
         if (region && PConf.engine.resolveOptionsFrom(region, run.ctx.S).length) { h += selectRow('holidayRegion'); }
-        return h + '<p class="wiz-note">Your country sets the ' + (radar ? 'weather and radar service' : 'weather service')
+        return h + '<p class="wiz-note">Your country sets the ' + (radar ? 'weather and radar providers' : 'weather provider')
             + ' for your area, your units, the holidays, and the first day of the week.</p></div>';
     }
     /**
@@ -1073,7 +1076,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     function stepTheme() {
         return stepHead('theme') + pickerHtml('theme')
-            + (run.env.color ? '<p class="wiz-fine">You can change any color later in Settings.</p>' : '');
+            + (run.env.color ? '<p class="wiz-fine">You can change any color later in Watchface.</p>' : '');
     }
     /**
      * The forecast step: the screen with the forecast graph (the Default), drawn live in the picked

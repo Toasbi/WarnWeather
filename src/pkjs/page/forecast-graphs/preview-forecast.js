@@ -671,7 +671,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         });
         var tLabelMin = Math.min.apply(null, temps), tLabelMax = Math.max.apply(null, temps);
         var axisRange = tempAxisRange(temps, axisLines.map(function (a) { return a.samples; }));
-        // 'High/low includes feels-like & dew point' (left axis): the numbers name the scale's ends,
+        // 'High and low from all lines' (left axis): the numbers name the scale's ends,
         // as the bake puts them in TEMP_MIN / TEMP_MAX (forecast-series.js applyForecastSeries: the
         // joint band the bytes are scaled against, jointTempAxisBand).
         // ax.scale already asks for such a line (forecast-axis.js tempAxisLineDrawn); where none
@@ -1777,9 +1777,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         // wire), never the joint band the phone encodes on — the watch prints them as
         // text (forecast_layer.c text_labels_refresh) and a low the air never reached
         // would be a lie. Its curve fills the margins unless a feels-like or dew point line
-        // reaches past it (yT). The one exception is emery's left axis option 'Include
-        // feels-like & dew point' (ax.scale): then they name the scale's ends, which the
-        // bake puts in TEMP_MIN/TEMP_MAX.
+        // reaches past it (yT). The one exception is emery's 'High and low from all lines'
+        // (ax.scale): then they name the scale's ends, which the bake puts in TEMP_MIN/TEMP_MAX.
         // Where they go is the left axis option (ax.numbers): on the axis (today), on
         // the graph (drawNumbersOnGraph) or nowhere.
         // On axis: where there is space each label's ink sits level with the curve's extreme

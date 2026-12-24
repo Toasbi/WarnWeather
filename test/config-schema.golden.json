@@ -151,7 +151,7 @@
             "id": "myPresets",
             "title": "My presets",
             "closeKeeps": true,
-            "intro": "A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.",
+            "intro": "A preset saves how your watch looks: its screens, status bars, graphs, and colors. Settings such as your location, API keys, and goals aren't part of it.",
             "block": "myPresets",
             "items": []
           },
@@ -162,7 +162,7 @@
             "id": "discoverPresets",
             "title": "Discover presets",
             "closeKeeps": true,
-            "intro": "A preset saves how the watch looks: its screens, graphs, status bars, and colors. It leaves out how the watch behaves and your own settings, such as your location, API keys, and goals.",
+            "intro": "A preset saves how your watch looks: its screens, status bars, graphs, and colors. Settings such as your location, API keys, and goals aren't part of it.",
             "block": "discoverPresets",
             "items": []
           },
@@ -193,12 +193,12 @@
               {
                 "type": "radio",
                 "messageKey": "layoutPreset",
-                "label": "Layout",
+                "label": "Calendar",
                 "defaultValue": "compactCal",
                 "hintByValue": {
                   "fullCal": "Shows a calendar with 3 rows.",
                   "compactCal": "Shows a calendar with 2 rows.",
-                  "noCal": "No calendar, so the forecast graph is bigger."
+                  "noCal": "Shows a bigger forecast graph instead."
                 },
                 "optionsFrom": {
                   "resolver": "apliteLayouts"
@@ -212,9 +212,9 @@
               {
                 "type": "toggle",
                 "messageKey": "swapClockStatus",
-                "label": "Swap clock and status row",
+                "label": "Status row below the clock",
                 "defaultValue": true,
-                "hint": "Move the status row below the clock, next to the forecast.",
+                "hint": "Puts it next to the forecast graph.",
                 "showWhen": {
                   "key": "layoutPreset",
                   "nin": [
@@ -279,7 +279,7 @@
                 "messageKey": "doubleFlick",
                 "label": "Double flick to switch",
                 "defaultValue": false,
-                "hint": "Switch only on a second flick within a few seconds of the first."
+                "hint": "Switches only on a second flick within a few seconds of the first."
               },
               {
                 "type": "segmented",
@@ -817,7 +817,6 @@
                 "uiOnly": true,
                 "label": "Grid lines",
                 "defaultValue": false,
-                "hint": "Draws a dotted line every 5°, and a dashed one at 0° and every 20°.",
                 "hintFrom": {
                   "resolver": "gridLinesHint"
                 },
@@ -849,7 +848,6 @@
                     "screen": true
                   }
                 },
-                "hint": "Where the lines' values stand. Off draws the lines alone.",
                 "hintFrom": {
                   "resolver": "gridValuesHint",
                   "args": {
@@ -886,9 +884,9 @@
               {
                 "type": "toggle",
                 "messageKey": "forecastAxisScale",
-                "label": "High/low includes feels-like & dew point",
+                "label": "High and low from all lines",
                 "defaultValue": false,
-                "hint": "The high and low values come from all temperature lines on the graph, not only the air temperature.",
+                "hint": "Counts the feels-like and dew point lines too, not only the air temperature.",
                 "hintTailFrom": {
                   "resolver": "screenGraphShared"
                 },
@@ -12280,10 +12278,10 @@
                 "label": "Theme",
                 "defaultValue": "dark",
                 "hintByValue": {
-                  "dark": "White text and lines on a black background (the default).",
-                  "light": "Black text and lines on a white background. The graph and rain-bar colors are tuned for it.",
-                  "bw": "Looks exactly like a Black & White watch: the same colors, drawn the same way.",
-                  "bw-light": "Looks exactly like a Black & White watch in its Light theme: black on white."
+                  "dark": "White on black (the default).",
+                  "light": "Black on white, with graph and rain colors made for it.",
+                  "bw": "Looks like a black and white watch: white on black, with patterns instead of colors.",
+                  "bw-light": "Looks like a black and white watch: black on white, with patterns instead of colors."
                 },
                 "options": [
                   [
@@ -12299,7 +12297,7 @@
                     "bw"
                   ],
                   [
-                    "B&W Inverted",
+                    "B&W inverted",
                     "bw-light"
                   ]
                 ],
@@ -12315,8 +12313,8 @@
                 "label": "Theme",
                 "defaultValue": "dark",
                 "hintByValue": {
-                  "dark": "White text and lines on a black background (the default).",
-                  "light": "Black text and lines on a white background."
+                  "dark": "White on black (the default).",
+                  "light": "Black on white."
                 },
                 "options": [
                   [
@@ -12348,7 +12346,7 @@
                 "messageKey": "statusBoldAll",
                 "label": "Bold values",
                 "defaultValue": true,
-                "hint": "Show the values in status bars, alerts, and the forecast graph's high and low in bold.",
+                "hint": "In status bars, alerts, and the forecast graph's high and low.",
                 "showWhen": {
                   "env": "thresholds"
                 }
@@ -12358,7 +12356,7 @@
                 "messageKey": "largeGraphFont",
                 "label": "Larger graph fonts",
                 "defaultValue": true,
-                "hint": "Show the graph labels in bigger type.",
+                "hint": "For the times and values on every graph.",
                 "showWhen": {
                   "env": "platform",
                   "eq": "emery"
@@ -12406,7 +12404,7 @@
               {
                 "type": "radio",
                 "messageKey": "timeFont",
-                "label": "Clock font",
+                "label": "Font",
                 "defaultValue": "roboto",
                 "options": [
                   [
@@ -12429,7 +12427,7 @@
               {
                 "type": "color",
                 "messageKey": "colorTime",
-                "label": "Clock color",
+                "label": "Color",
                 "defaultValue": 16777215,
                 "capabilities": [
                   "COLOR"
@@ -12451,7 +12449,7 @@
               {
                 "type": "toggle",
                 "messageKey": "timeShowAmPm",
-                "label": "Show AM/PM",
+                "label": "AM/PM",
                 "defaultValue": false
               },
               {
@@ -12459,7 +12457,7 @@
                 "messageKey": "axisTimeFormat",
                 "label": "Time format",
                 "defaultValue": "24h",
-                "hint": "For the graphs and the status bars. The clock follows your watch's own setting: Settings &gt; Date &amp; Time &gt; Time Format.",
+                "hint": "For graphs and status bars. The clock follows the watch's own setting: Settings › Date &amp; Time › Time Format.",
                 "options": [
                   [
                     "12h",
@@ -12506,7 +12504,7 @@
               {
                 "type": "segmented",
                 "messageKey": "weekStartDay",
-                "label": "Start week on",
+                "label": "Week starts on",
                 "defaultValue": "mon",
                 "options": [
                   [
@@ -12522,9 +12520,9 @@
               {
                 "type": "segmented",
                 "messageKey": "firstWeek",
-                "label": "First week",
+                "label": "First row",
                 "defaultValue": "prev",
-                "hint": "Where a calendar with 3 rows starts.",
+                "hint": "For a calendar with 3 rows. With 2 rows, it always starts with this week.",
                 "options": [
                   [
                     "Last week",
@@ -12538,12 +12536,14 @@
               },
               {
                 "type": "subheader",
-                "text": "Holidays"
+                "text": "Holidays",
+                "toggleKey": "holidaysEnabled",
+                "intro": "Highlights public holidays in the calendar."
               },
               {
                 "type": "toggle",
                 "messageKey": "holidaysEnabled",
-                "label": "Holiday highlight",
+                "label": "Holidays",
                 "defaultValue": true
               },
               {
@@ -12551,8 +12551,6 @@
                 "messageKey": "holidayCountry",
                 "label": "Country",
                 "defaultValue": "DE",
-                "indent": true,
-                "joinPrevious": true,
                 "options": [
                   [
                     "None",
@@ -13173,8 +13171,6 @@
                 "messageKey": "holidayRegion",
                 "label": "Region",
                 "defaultValue": "all",
-                "indent": true,
-                "joinPrevious": true,
                 "optionsFrom": {
                   "byKey": "holidayCountry",
                   "map": {
@@ -14008,12 +14004,12 @@
               {
                 "type": "color",
                 "messageKey": "colorToday",
-                "label": "Today highlight",
+                "label": "Today",
                 "defaultValue": 0,
                 "capabilities": [
                   "COLOR"
                 ],
-                "hint": "Black (the default) uses the date color. Any other color replaces it.",
+                "hint": "Black (the default) uses the day's own color.",
                 "showWhen": {
                   "key": "theme",
                   "nin": [
@@ -14025,7 +14021,7 @@
               {
                 "type": "color",
                 "messageKey": "colorSunday",
-                "label": "Sunday color",
+                "label": "Sunday",
                 "defaultValue": 16711765,
                 "capabilities": [
                   "COLOR"
@@ -14041,7 +14037,7 @@
               {
                 "type": "color",
                 "messageKey": "colorSaturday",
-                "label": "Saturday color",
+                "label": "Saturday",
                 "defaultValue": 16711765,
                 "capabilities": [
                   "COLOR"
@@ -14057,7 +14053,7 @@
               {
                 "type": "color",
                 "messageKey": "colorUSFederal",
-                "label": "Holiday color",
+                "label": "Holidays",
                 "defaultValue": 22015,
                 "capabilities": [
                   "COLOR"
@@ -14081,7 +14077,7 @@
               {
                 "type": "color",
                 "messageKey": "colorUSFederal",
-                "label": "Holiday color",
+                "label": "Holidays",
                 "defaultValue": 22015,
                 "capabilities": [
                   "COLOR"
@@ -14222,7 +14218,6 @@
                   }
                 },
                 "onChange": "nightHoursSync",
-                "hint": "Used by Dim backlight, Night theme, and Battery saver.",
                 "hintFrom": {
                   "resolver": "nightHoursHint"
                 },
@@ -14433,11 +14428,11 @@
                 "messageKey": "backlightDim",
                 "label": "Dim backlight",
                 "defaultValue": true,
-                "hint": "Dim the backlight when it comes on between the hours below, so it is easier on your eyes.",
+                "hint": "Makes the backlight easier on your eyes during the hours below.",
                 "hintFrom": {
                   "resolver": "nightFeatureHint",
                   "args": {
-                    "shared": "Dim the backlight when it comes on during Night hours, so it is easier on your eyes."
+                    "shared": "Makes the backlight easier on your eyes during Night hours."
                   }
                 },
                 "onChange": "nightFeatureOn",
@@ -14448,7 +14443,7 @@
               {
                 "type": "sheet",
                 "sheetId": "backlightColor",
-                "label": "Dim backlight color",
+                "label": "Backlight color",
                 "editBadgeFrom": {
                   "resolver": "rgbSwatch",
                   "args": {
@@ -14726,7 +14721,7 @@
                 "messageKey": "themeAuto",
                 "label": "Night theme",
                 "defaultValue": false,
-                "hint": "Switch to another theme at night, at sunset or at fixed hours. Your phone makes the switch, so it can be late while the watch is disconnected.",
+                "hint": "Switches to another theme from sunset to sunrise or during fixed hours. It can be late while your phone is out of reach.",
                 "showWhen": {
                   "env": "themePolarity"
                 },
@@ -14754,7 +14749,7 @@
                     "bw"
                   ],
                   [
-                    "B&W Inverted",
+                    "B&W inverted",
                     "bw-light"
                   ]
                 ],
@@ -14813,7 +14808,7 @@
                 "defaultValue": "sun",
                 "options": [
                   [
-                    "Sunrise/sunset",
+                    "Sunset to sunrise",
                     "sun"
                   ],
                   [
@@ -14849,7 +14844,7 @@
                 "defaultValue": "sun",
                 "options": [
                   [
-                    "Sunrise/sunset",
+                    "Sunset to sunrise",
                     "sun"
                   ],
                   [
@@ -15132,11 +15127,11 @@
                 "messageKey": "sleepNightEnabled",
                 "label": "Battery saver",
                 "defaultValue": true,
-                "hint": "Stop sending updates to your watch between the hours below to save battery.",
+                "hint": "Your phone sends no updates to the watch during the hours below.",
                 "hintFrom": {
                   "resolver": "nightFeatureHint",
                   "args": {
-                    "shared": "Stop sending updates to your watch during Night hours to save battery."
+                    "shared": "Your phone sends no updates to the watch during Night hours."
                   }
                 },
                 "onChange": "nightFeatureOn"
@@ -15444,7 +15439,7 @@
             "pane": "style",
             "sheetOnly": true,
             "sheetId": "backlightColor",
-            "title": "Dim backlight color",
+            "title": "Backlight color",
             "showWhen": {
               "all": [
                 {
@@ -15456,7 +15451,7 @@
                 }
               ]
             },
-            "intro": "The color of your backlight while it's dimmed. Lower values dim it further. Your watch's own brightness setting still applies.",
+            "intro": "The backlight's color while it's dimmed. Lower values make it darker. Your watch's own brightness setting still applies.",
             "items": [
               {
                 "type": "rgb",
