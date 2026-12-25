@@ -150,6 +150,10 @@ Run it after C changes:
 mise check-64k-size
 ```
 
+CI builds the app and runs both size checks on every pull request that can change the watch app
+(`.github/workflows/watch-size.yml`). A dev and a release build make the same images, so the
+ceilings hold for either.
+
 ### Build
 
 Dev profile (default):

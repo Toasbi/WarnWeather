@@ -1,0 +1,59 @@
+name: Watch Size Check
+
+# Builds the watch app on every pull request that can change it and fails when a watch's image
+# grows past its ceiling. The build runs the Node and C tests first (scripts/build.sh).
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - synchronize
+    paths:
+      - 'src/c/**'
+      - 'test/c/**'
+      - 'resources/**'
+      - 'scripts/**'
+      - 'profiles/**'
+      - 'wscript'
+      - 'package.template.json'
+      - 'package-lock.json'
+      - 'pebble-sdk-version'
+      - 'mise.toml'
+      - 'mise.lock'
+      - '.github/workflows/watch-size.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  watch-size:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: watch-size-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Set up mise toolchain
+        uses: jdx/mise-action@1648a7812b9aeae629881980618f079932869151 # v4.0.1
+        with:
+          install: true
+          cache: true
+
+      - name: Install Pebble SDK
+        run: scripts/ensure-pebble-sdk.sh
+
+      # No secrets, so it runs for a pull request from a fork too: a dev build leaves out the
+      # endpoints it isn't given, and none of them is in the watch app.
+      - name: Test and build
+        run: mise build dev
+
+      - name: Check the image sizes
+        run: |
+          failed=0
+          mise check-aplite-size || failed=1
+          mise check-64k-size || failed=1
+          exit "$failed"
