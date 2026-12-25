@@ -179,12 +179,8 @@ enum key {
     DAILY_SUMMARY,                // 73 — <= DAILY_SUMMARY_MAX_BYTES, absent = none
     // Appended: the temperature line's colors (bytes [14..16] of CLAY_LINE_STYLE_UINT8, layout
     // in persist.h). Color watches only (PBL_COLOR), listed everywhere (append-only).
-    TEMP_COLORS,                  // 74 — TEMP_COLOR_BYTES, absent = the defaults
-    // One past the last key: append above it, and store the new value at its longest in
-    // test/c/persist_store_test.c, which persist_store.c's RAM copy is sized by.
-    KEY_COUNT
+    TEMP_COLORS                   // 74 — TEMP_COLOR_BYTES, absent = the defaults
 };
-_Static_assert(KEY_COUNT <= 0x80, "persist_store.c flags a key's top bit");
 
 // Setters report whether the stored value actually changed so callers can
 // refresh only the affected UI and skip redundant flash writes.

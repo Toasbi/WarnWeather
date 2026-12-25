@@ -480,20 +480,40 @@ static void store_every_value_at_its_longest(void) {
 #endif
 }
 
-// Whether the watch never stores `key`: a retired slot, or on the 64 KB watches one of emery's.
-static bool never_stored(uint32_t key) {
+// Whether the watch stores `key`: all of them but the retired slots, and on the 64 KB watches
+// emery's own. No default: a key persist.c gains stops this build (-Wswitch) until it is named
+// here, and stored above.
+static bool stores(enum key key) {
     switch (key) {
         case PRECIP_TREND: case CITY: case CURRENT_TEMP: case RAIN_TREND: case RADAR_LIMITED:
-            return true;
-#if !defined(PBL_PLATFORM_EMERY)
+            return false;
         case NIGHT_LIGHT: case GRAPH_STYLE_1: case GRAPH_STYLE_2: case GRAPH_STYLE_3:
         case SPARE_LINE_TREND: case STATUS_LINE_5: case STATUS_LINE_6: case STATUS_LINE_7:
         case OD_EXTRA_CELLS: case COUNTDOWN_ENTRIES: case ALERT_FLICK: case DAYS_SERIES:
         case DAYS_SERIES_TAIL: case DAILY_SUMMARY:
+#if defined(PBL_PLATFORM_EMERY)
             return true;
+#else
+            return false;
 #endif
-        default: return false;
+        case TEMP_TREND: case FORECAST_START: case SUN_EVENT_START_TYPE: case SUN_EVENT_TIMES:
+        case NUM_ENTRIES: case CONFIG: case RAIN_RADAR_TREND: case RAIN_RADAR_TREND_AREA:
+        case RAIN_RADAR_START: case IS_SLEEPING: case RADAR_SNOOZE: case LINE_TREND:
+        case BAR_TREND: case LINE_COUNT: case BAR_COUNT: case LINE_COLOR: case LINE_FILL:
+        case FILL_COLOR: case THIRD_LINE_TREND: case HOLIDAY_ANCHOR: case HOLIDAY_MASK:
+        case TEMP_MIN: case TEMP_MAX: case TREND_ENCODING_VERSION: case BAR_PALETTE:
+        case RADAR_PALETTE: case THIRD_LINE_COLOR: case VIEW_CURSOR: case WATCHFACE_UNLOAD_EPOCH:
+        case HEALTH_CACHE_STEPS: case HEALTH_CACHE_HR: case HEALTH_CACHE_SLEEP:
+        case HEALTH_CACHE_END_HOUR: case STATUS_LINE_1: case STATUS_LINE_2: case STATUS_LINE_3:
+        case STATUS_LINE_4: case STATUS_LINE_ENCODING_VERSION: case NOTICE_TEXT:
+        case STATUS_LEVELS: case THRESHOLD_SETTINGS: case NORAIN_TEXT: case CURVE_INSETS:
+        case NIGHT_COLORS: case FOURTH_LINE_TREND: case FOURTH_LINE_COLOR: case LINE_STYLES:
+        case FIFTH_LINE_TREND: case FIFTH_LINE_COLOR: case FIFTH_LINE_STYLE: case RADAR_SKY:
+        case ALERT_ENTRIES: case RADAR_NOTICE: case BATTERY_DAYS_MARK: case FORECAST_NUMBERS_BOLD:
+        case TEMP_COLORS:
+            return true;
     }
+    return false;   // past the last key
 }
 
 // The arena holds the whole store: a relaunched face reads each value from the flash once, and
@@ -506,8 +526,8 @@ static void every_value_at_its_longest_fits(void) {
     uint8_t out[FAKE_MAX];
     for (int pass = 0; pass < 2; pass++) {
         s_calls = 0;
-        for (uint32_t key = 0; key < KEY_COUNT; key++) {
-            if (never_stored(key)) { continue; }
+        for (uint32_t key = 0; key < FAKE_KEYS; key++) {
+            if (!stores((enum key) key)) { continue; }
             if (!stored(key)) { printf("key %u is not stored\n", (unsigned) key); }
             expect("fits.every_key_is_stored", stored(key), 1);
             const int n = store_read_data(key, out, sizeof(out));
