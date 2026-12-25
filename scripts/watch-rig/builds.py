@@ -15,8 +15,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 BUILDS = REPO / 'build' / 'watch-rig' / 'builds'
 WATCHES = ['basalt', 'diorite', 'flint', 'emery']   # aplite is frozen (ADR 0001): compared when named only
-# What .env may point a build at: the rig's watches report to nobody and fetch nothing.
-SERVICES = ['TELEMETRY_ENDPOINT', 'RAINBOW_PROXY_ENDPOINT', 'NEWS_ENDPOINT', 'AQICN_TOKEN']
+# What .env may set and a rig's build leaves out: the services, as its watches report to nobody and fetch
+# nothing, and the heap logs, which cost instructions and stack the app that ships doesn't.
+LEFT_OUT = ['TELEMETRY_ENDPOINT', 'RAINBOW_PROXY_ENDPOINT', 'NEWS_ENDPOINT', 'AQICN_TOKEN', 'ENABLE_MEMORY_LOGGING']
 
 
 class Fixture:
@@ -80,13 +81,11 @@ def build(ref, fixture, watches):
     out.mkdir(parents=True)
     with checkout(ref) as tree:
         # The same tools and the same fixture for an old ref as for the working files.
-        for name in ['mise.toml', 'mise.lock', f'fixtures/{fixture.name}.json']:
+        for name in ['mise.toml', 'mise.lock', 'pebble-sdk-version', f'fixtures/{fixture.name}.json']:
             shutil.copy2(REPO / name, tree / name)
-        if (REPO / 'node_modules').is_dir():   # saves downloading them
-            shutil.copytree(REPO / 'node_modules', tree / 'node_modules', symlinks=True)
         run_the_clock(tree)
         environment = dict(os.environ, FIXTURE=fixture.name, WW_SKIP_TESTS='1', WW_BUILD_PLATFORMS=' '.join(watches),
-                           TZ='UTC', MISE_TRUSTED_CONFIG_PATHS=str(tree), **dict.fromkeys(SERVICES, ''))
+                           TZ='UTC', MISE_TRUSTED_CONFIG_PATHS=str(tree), **dict.fromkeys(LEFT_OUT, ''))
         with open(out / 'build.log', 'w') as log:
             if subprocess.run(['scripts/build.sh', 'dev'], cwd=tree, env=environment, stdout=log, stderr=log).returncode:
                 raise SystemExit(f'The build of {ref or "the working files"} failed; see {log.name}')

@@ -11,7 +11,7 @@ from builds import WATCHES, Fixture, build
 from ceilings import CEILINGS, ceilings_for, past
 from emulator import APP_RAM, Watch
 from events import beginning, steps_for
-from processes import on_every_watch
+from processes import exit_when_stopped, on_every_watch
 from tick_trace import AppCode, TickTrace
 
 TICK_FIXTURE = 'berlin'
@@ -72,6 +72,7 @@ def most(work, calls=None, count=6):
 
 
 def main():
+    exit_when_stopped()   # a stopped build takes its worktree along
     parser = argparse.ArgumentParser(prog='mise watch-cost', description=__doc__)
     parser.add_argument('ref', nargs='?', help='a commit to measure (default: the working files)')
     parser.add_argument('--watches', nargs='+', default=WATCHES, choices=WATCHES, metavar='WATCH',

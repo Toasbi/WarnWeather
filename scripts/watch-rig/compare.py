@@ -8,7 +8,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 
 from builds import REPO, WATCHES, Fixture, build, git
-from processes import on_every_watch
+from processes import exit_when_stopped, on_every_watch
 
 PICTURES = REPO / 'build' / 'compare-watch'
 
@@ -85,6 +85,7 @@ def run(watch, builds, fixture_name):
 
 
 def main():
+    exit_when_stopped()   # a stopped build takes its worktree along
     parser = argparse.ArgumentParser(prog='mise compare-watch', description=__doc__)
     parser.add_argument('old', nargs='?', help='the ref to compare the working files with '
                                                '(default: where this branch left origin/main)')

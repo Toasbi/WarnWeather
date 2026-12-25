@@ -172,9 +172,11 @@ class Watch:
     def install(self, pbw):
         """Installs an app through the phone, which also runs its phone side."""
         pebble = Path(sys.executable).with_name('pebble')
+        # A PEBBLE_EMULATOR from .env would send the app to the developer's own emulator, whatever --phone says.
+        environment = {name: value for name, value in os.environ.items() if not name.startswith('PEBBLE_')}
         for attempt in range(3):   # a watch that has only just booted may not answer yet
             result = subprocess.run([pebble, 'install', '--phone', f'localhost:{self.ports["phone"]}', pbw],
-                                    capture_output=True, text=True)
+                                    env=environment, capture_output=True, text=True)
             if result.returncode == 0:
                 return
             time.sleep(2)
