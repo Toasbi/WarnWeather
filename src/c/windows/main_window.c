@@ -218,7 +218,11 @@ static void daily_summary_seat(const ViewSpec *spec, const MainLayout *L, bool b
 // Geometry can change on a flick (a view may be a different tier), so this recomputes
 // the layout each time rather than only toggling visibility. Layers are reframed, never
 // destroyed/recreated. Text re-measurement is the caller's main_window_refresh().
-static void render_active_view(void) {
+// Returns whether the strip spells its date out.
+#if !defined(PBL_PLATFORM_APLITE)
+__attribute__((noinline))   // render_active_view reads the rows once its locals left the stack
+#endif
+static bool place_view(void) {
     paint_all();   // the bands move, come and go
     Layer *root_layer = window_get_root_layer(s_main_window);
     GRect bounds = layer_get_bounds(root_layer);
@@ -285,7 +289,9 @@ static void render_active_view(void) {
     // "Tier push"). Sits after the peek fork above, so the pushed facts track
     // quick-view peek too.
     calendar_layer_set_rows(spec.calendar_rows);
+#if defined(PBL_PLATFORM_APLITE)
     top_status_layer_set_full_date(layout_full_date(&spec));
+#endif
 #if defined(PBL_HEALTH) && defined(WW_VIEW_CYCLE)
     // "Full mode" = the health graph sits in a short fixed band (a tighter HR/sleep
     // gap): under a 3-row top area, as a top-band graph that does not fill, or as a
@@ -355,6 +361,16 @@ static void render_active_view(void) {
     layer_set_frame(top_status_layer_get_root(), L.top_status);
     layer_set_hidden(time_layer_get_root(), spec.clock_off != 0);
     layer_set_hidden(top_status_layer_get_root(), spec.strip_off != 0);
+#endif
+    return layout_full_date(&spec);
+}
+
+static void render_active_view(void) {
+#if defined(PBL_PLATFORM_APLITE)
+    place_view();
+#else
+    top_status_layer_set_full_date(place_view());
+    status_bar_refresh_moved();
 #endif
 }
 

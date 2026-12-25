@@ -87,8 +87,15 @@ void status_bar_set_in_use(uint8_t sources);
 // Re-push the per-view facts to every bar, reseat it in its band, and set its
 // visibility. Replaces the window's per-source fan-outs for render tier,
 // full-date, the health full-mode, band assignment and hiding. Hidden bars are
-// framed too, so a later un-hide lands correctly.
+// framed too, so a later un-hide lands correctly. status_bar_refresh_moved follows it.
 void status_bar_apply_view(const ViewSpec *spec, const MainLayout *L);
+
+// Read the bars that moved or took other view facts in status_bar_apply_view. A call of its own,
+// so that the caller's ViewSpec and MainLayout have left the stack by then: a row's text is the
+// deepest path a message takes. Absent on aplite, which reads them in status_bar_apply_view.
+#if !defined(PBL_PLATFORM_APLITE)
+void status_bar_refresh_moved(void);
+#endif
 
 // Re-resolve and repaint every bar — the settings / weather / flick checkpoint.
 void status_bar_refresh_all(void);

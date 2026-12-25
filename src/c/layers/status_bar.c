@@ -20,6 +20,11 @@ static StatusBar s_bars[STATUS_BAR_COUNT];
 static uint8_t s_tier;
 static bool s_full_date;
 
+#if !defined(PBL_PLATFORM_APLITE)
+// The bars to read again, as a mask of (1 << StatusBarId): status_bar_apply_view moved them.
+static uint8_t s_moved;
+#endif
+
 #if defined(WW_VIEW_CYCLE)
 // The bars the configured views show (status_bar_set_in_use), as a mask of
 // (1 << StatusSource): the only bars ever read. Every bar until the first call, and again
@@ -201,9 +206,24 @@ void status_bar_apply_view(const ViewSpec *spec, const MainLayout *L) {
         layer_set_frame(b->layer, band);
         layer_set_hidden(b->layer, !layout_status_visible(spec, src));
 
-        if (moved || view_changed) { refresh_row(id); }   // applies the view facts first
+        if (moved || view_changed) {
+#if defined(PBL_PLATFORM_APLITE)
+            refresh_row(id);   // applies the view facts first
+#else
+            s_moved |= 1u << i;
+#endif
+        }
     }
 }
+
+#if !defined(PBL_PLATFORM_APLITE)
+void status_bar_refresh_moved(void) {
+    for (int i = 0; i < STATUS_BAR_COUNT; i++) {
+        if ((s_moved >> i) & 1u) { refresh_row((StatusBarId) i); }   // applies the view facts first
+    }
+    s_moved = 0;
+}
+#endif
 
 void status_bar_refresh_all(void) {
     for (int i = 0; i < STATUS_BAR_COUNT; i++) {
