@@ -387,7 +387,7 @@ static inline bool temp_labels_lo_shown(int hi_y, int lo_y, int h) {
 // left axis's options can take the hi/lo numbers off the label strip: "On graph" puts the hi
 // number under the point it names and the lo number over its point, "Off" draws none, and
 // either way the left axis goes: no strip, no axis line, and the plot starts at the screen's
-// left edge (forecast_layer.c forecast_update_proc).
+// left edge (forecast_layer.c plot_place).
 // The point is the temperature curve's highest and lowest vertex or, with "High and low from all
 // lines" (GRAPH_OPT_SCALE_NUMS), the highest and lowest of every line on the
 // temperature's scale (THE SCALE: the feels-like and dew point lines too), over every hour

@@ -305,7 +305,7 @@ typedef struct {
     int anchors;
 } Plot;
 
-// forecast_update_proc's glue around the header, line for line: the lines' pass (a stripe
+// forecast_layer.c plot_rows' glue around the header, line for line: the lines' pass (a stripe
 // with nothing above 0 dropped), the two bands, the bars' edge (after the palette read), and
 // the margins over the content rows between the bands. n is the drawn window, the entries on
 // screen (temp_axis_drawn_entries, computed once per redraw).

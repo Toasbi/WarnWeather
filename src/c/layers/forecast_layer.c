@@ -459,6 +459,71 @@ static void load_dataset(ForecastDataset *ds) {
     }
 }
 
+// One redraw of the graph: what its steps hand on (forecast_update_proc). A field is set by the
+// step named beside it and only read after that. The buffers, the series among them, are the
+// paint scratch's (paint_scratch.h ForecastPaint), which every step takes beside this. This one
+// lies on the app stack under every chart layer and text the steps draw: a value only one step
+// reads is that step's local, never a field.
+typedef struct {
+    bool    night_on;       // plot_place: the night shading, the day lines, the darker axis
+    bool    bars_top;       // plot_bar_colors: the rain bars hang from the plot's top
+    uint8_t num_bar_stops;  // plot_bar_colors: ForecastPaint.scaled_bar_stops
+    bool    line_on;        // plot_rows: the Main metric draws as a line or as marks
+    bool    fill_on;        // plot_rows: over its area fill
+    uint8_t num_nights;     // plot_nights: ForecastPaint.night_bands
+#if defined(WW_LINE_STYLE)
+    uint8_t stripe_h;       // plot_rows: a stripe's height
+    uint8_t anchors;        // plot_rows: the edges the bars and the amount lines are drawn from
+#endif
+#if defined(PBL_PLATFORM_EMERY)
+    bool    axis_on;        // emery: plot_place: the left axis is drawn
+    uint8_t axis_opts;      // emery: plot_place: its options (config.h GRAPH_OPT_*)
+    uint8_t num_grid_lines; // emery: plot_temp_axis: ForecastPaint.grid_lines
+    ForecastSpan span;      // emery: plot_columns: the slots' cadence (forecast_span.h)
+#endif
+    int     screen_w;       // plot_place: the column past the screen's right edge
+    int     axis_y;         // plot_place: the hour axis's row
+    int     left;           // plot_place: the plot's first column
+    int     w;              // plot_columns: its width, to the tick that closes its last slot
+    int     top;            // plot_rows: its first row, under the top stripe band
+    int     zero_y;         // plot_rows: its zero line, over the bottom stripe band
+#if defined(PBL_PLATFORM_EMERY)
+    int     screen_left;    // emery: plot_place: the screen's first column
+    int     pitch;          // emery: plot_columns: a slot's px
+    ChartDef grid;          // emery: plot_columns: the slots' grid
+#endif
+} ForecastPlot;
+
+// The plot's content rows, [top, zero_y).
+#define PLOT_H(p) ((p)->zero_y - (p)->top)
+#if defined(PBL_PLATFORM_EMERY)
+#define PLOT_GRID(p) (&(p)->grid)        // emery: the grid follows the hours sent and the width
+#define PLOT_PITCH(p) ((p)->pitch)
+#define PLOT_AXIS_ON(p) ((p)->axis_on)   // emery: the left axis is an option
+#else
+#define PLOT_GRID(p) (&FORECAST_GRID_DEF)
+#define PLOT_PITCH(p) chart_def_pitch(PLOT_GRID(p))
+#define PLOT_AXIS_ON(p) true
+#endif
+
+#if defined(PBL_PLATFORM_EMERY)
+// emery: the plot's right end on screen, where its grid lines and their numbers end: its last
+// column, or the screen's edge before it.
+static inline int plot_right(const ForecastPlot *p) {
+    return p->left + p->w < p->screen_w ? p->left + p->w : p->screen_w;
+}
+#endif
+
+// The plot's chart, and on emery a days graph's from the step that holds now on (CHART_NOW).
+// Apart from ForecastPlot: the chart engine takes its address, and where GCC folds the steps
+// into one function (aplite) the plot's fields then stay out of memory.
+typedef struct {
+    ChartRender plot;
+#if defined(PBL_PLATFORM_EMERY)
+    ChartRender now;   // emery
+#endif
+} ForecastCharts;
+
 // The temperature curve keeps its inset at the top under a top stripe band too, the same
 // 7 px below the band's 2 px gap as over the bottom edge (owner, 2026-10-02: "too cramped
 // otherwise").
@@ -473,19 +538,19 @@ static void load_dataset(ForecastDataset *ds) {
 // (owner, 2026-10-04: "always fit all lines"): a feels-like or dew point value past the
 // temperature's range takes the margin row, and the temperature curve sits inside the margins
 // (temp_axis_pad.h THE SCALE). fit_temp_axis turns the curve's and those lines' bytes into
-// their rows in place (temp_axis_rows), so their layers map rows 1:1: lo 0, hi temp_rows
-// (forecast_update_proc's count of the plot's content rows), no insets. A line with no inset
+// their rows in place (temp_axis_rows), so their layers map rows 1:1: lo 0, hi the plot's
+// content rows (PLOT_H), no insets. A line with no inset
 // (every metric line off the temperature axis) keeps its bytes and its full-height mapping.
 // aplite has neither: its insets are the plain constants and every layer maps bytes,
 // byte-for-byte as before (the frozen fork).
 #if defined(WW_LINE_STYLE)
-#define LINE_HI(inset) ((inset) ? temp_rows : FORECAST_TREND_FULL_SCALE)
+#define LINE_HI(p, inset) ((inset) ? PLOT_H(p) : FORECAST_TREND_FULL_SCALE)
 #define LINE_INSET(inset) 0   // a layer's inset_top and inset_bottom alike
-#define TEMP_HI temp_rows
+#define TEMP_HI(p) PLOT_H(p)
 #else
-#define LINE_HI(inset) FORECAST_TREND_FULL_SCALE
+#define LINE_HI(p, inset) FORECAST_TREND_FULL_SCALE
 #define LINE_INSET(inset) (inset)
-#define TEMP_HI FORECAST_TREND_FULL_SCALE
+#define TEMP_HI(p) FORECAST_TREND_FULL_SCALE
 #endif
 
 // How a metric line reads its wire byte 0, "nothing" (chart_runs.h): a metric with a zero
@@ -502,16 +567,6 @@ static void load_dataset(ForecastDataset *ds) {
 #define LINE_ZERO(s) CHART_ZERO_JOIN
 #endif
 
-/**
- * Draw one metric line into chart `cr`, through the forecast's scratch layer: the Main
- * metric's line or a bar-aligned mark line (SERIES_THIRD..SERIES_FIFTH), the one place
- * their layer literal exists. Without its fill the Main metric's line draws behind the
- * rain bars; over its fill, and as marks, it draws over them, as the mark lines always do
- * (forecast_update_proc's line_behind). `frozen` is the style where the line has no
- * selectable one (series_style_pick, series.h): aplite's mark line (only SERIES_THIRD is
- * reachable there) draws DOTS, its Main metric SOLID. `hi` is the line's full scale,
- * LINE_HI: its rows on the temperature axis, else 250.
- */
 #if defined(PBL_PLATFORM_EMERY)
 // emery: the steps of a days graph before now (forecast_days.h forecast_days_past), set by each
 // paint: they draw only the temperature, so every other layer reads its values and count from
@@ -523,24 +578,38 @@ static int s_paint_past;
 // NEIGHBOURS), so its first vertex takes the corner its past part's last takes: the last field of
 // its layer literal (chart.h ChartLineLayer.ends). Every other line reads only its own vertices.
 #define TEMP_ENDS , .ends = s_paint_past ? CHART_CURVE_BEFORE : 0
+#define CHART_NOW(c) (s_paint_past ? &(c)->now : &(c)->plot)
 #else
 #define FROM_NOW(v) (v)
 #define FROM_NOW_N(n) (n)
 #define TEMP_ENDS
+#define CHART_NOW(c) (&(c)->plot)
 #endif
 
-static void draw_metric_line(ChartRender *cr, const Series *s, int count, int hi,
+/**
+ * Draw one metric line into chart `r`, through the forecast's scratch layer: the Main
+ * metric's line or a bar-aligned mark line (SERIES_THIRD..SERIES_FIFTH), the one place
+ * their layer literal exists. Without its fill the Main metric's line draws behind the
+ * rain bars; over its fill, and as marks, it draws over them, as the mark lines always do
+ * (draw_bars_and_lines). `frozen` is the style where the line has no selectable one
+ * (series_style_pick, series.h): aplite's mark line (only SERIES_THIRD is reachable there)
+ * draws DOTS, its Main metric SOLID. Its full scale is LINE_HI: the plot's rows on the
+ * temperature axis, else 250.
+ */
+static void draw_metric_line(const ForecastPlot *p, ChartRender *r, const Series *s,
                              ChartLineStyle frozen) {
     (void) frozen;   // read only where series_style_pick picks it
-    ChartLayer *const l = &g_paint_scratch.forecast.layer;
+    ForecastPaint *const paint = &g_paint_scratch.forecast;
+    ChartLayer *const l = &paint->layer;
     *l = (ChartLayer){ CHART_LAYER_LINE, .from_top = SERIES_FROM_TOP(s), .line = {
-        .values = FROM_NOW(s->line.values), .points = g_paint_scratch.forecast.area_pts, .count = count,
-        .lo = 0, .hi = hi,
+        .values = FROM_NOW(s->line.values), .points = paint->area_pts,
+        .count = FROM_NOW_N(paint->ds.num_entries),
+        .lo = 0, .hi = LINE_HI(p, s->line.inset_y),
         .inset_top = LINE_INSET(s->line.inset_y), .inset_bottom = LINE_INSET(s->line.inset_y),
         .color = s->line.color, .width = s->line.width,
         .style = series_style_pick(s->line, frozen),
         .zero_absent = LINE_ZERO(s) } };  // metric line: wire byte 0 means "nothing", every style
-    chart_layer(cr, l);
+    chart_layer(r, l);
 }
 
 
@@ -628,25 +697,26 @@ static void day_lines_draw(const ChartRender *r, const ForecastDataset *ds) {
     }
 }
 
+// The left axis's labels in their strip, `strip_h` rows down to the hour axis, over a plot whose
+// zero line is `baseline_y`.
 // curve[0..count): the temperature curve as its layer draws it, rows out from baseline_y
 // (fit_temp_axis), which the labels line up with when there is space. aplite, the frozen
 // fork, has no fit: its labels keep today's places and never read the curve.
-static void draw_left_axis(GContext *ctx, int h, int16_t baseline_y,
+static void draw_left_axis(GContext *ctx, int strip_h, int16_t baseline_y,
                            const int16_t *curve, int count) {
-    // Mask anything drawn into the label strip. The vertical axis line
-    // itself is painted by graph_frame_draw(cfg->frame, ...) earlier in
-    // the update proc.
+    // Mask anything drawn into the label strip. The axis line beside it is
+    // draw_axis_lines'.
     const int strip_w = bottom_view_label_strip_w(BOTTOM_VIEW_SRC_FORECAST);
     const int inset_w = bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST);
     graphics_context_set_fill_color(ctx, theme_bg());
-    graphics_fill_rect(ctx, GRect(0, 0, inset_w, h - BOTTOM_VIEW_AXIS_H), 0, GCornerNone);
+    graphics_fill_rect(ctx, GRect(0, 0, inset_w, strip_h), 0, GCornerNone);
 
     graphics_context_set_text_color(ctx, theme_fg());
     const GFont font = numbers_font();
     GSize hi_size = numbers_size(s_buffer_hi);
     GSize lo_size = numbers_size(s_buffer_lo);
     // The lo label sits on the PLOT's baseline, which a bottom stripe band lifts
-    // off the hour axis (forecast_update_proc) — it names the plot's floor.
+    // off the hour axis (plot_rows) — it names the plot's floor.
     const int16_t axis_y = baseline_y;
 #ifdef PBL_PLATFORM_EMERY
     // emery: pin the hi label's FIRST INK ROW where the base tier's GOTHIC_18 has always put
@@ -696,20 +766,19 @@ static void draw_left_axis(GContext *ctx, int h, int16_t baseline_y,
 // with the rows they name: the curve's extremes, or with GRAPH_OPT_SCALE_NUMS the scale's (a
 // feels-like or dew point line's too). On the graph: the hi number under its point, the lo
 // number over its own (forecast_numbers.h). Off: none. On the graph and Off leave no strip:
-// the plot starts at the screen's left edge (forecast_update_proc).
+// the plot starts at the screen's left edge (plot_place).
 // noinline: its locals stay off forecast_update_proc's frame while the chart layers draw
 // (fit_temp_axis' reason). Returns how many ink boxes of the numbers On graph it wrote to
-// `ink` (the grid lines' numbers give way to them, grid_numbers_draw): none for the others.
-static __attribute__((noinline)) int draw_axis_numbers(GContext *ctx, const ForecastDataset *ds,
-                                                        const ChartDef *grid, int h,
-                                                        int16_t zero_y, int top,
-                                                        int graph_left, int screen_w,
-                                                        uint8_t opts, TempGridInkBox *ink) {
+// paint->hilo_ink (the grid lines' numbers give way to them, grid_numbers_draw): none for the
+// others.
+static __attribute__((noinline)) int draw_axis_numbers(const ForecastPlot *p,
+                                                        ForecastPaint *paint, GContext *ctx) {
+    const ForecastDataset *const ds = &paint->ds;
     const int n = ds->fit_entries;   // the hours the scale and the labels cover (on screen)
-    const bool scale = (opts & GRAPH_OPT_SCALE_NUMS) != 0;
-    const int mode = opts & GRAPH_OPT_NUMS_MASK;
+    const bool scale = (p->axis_opts & GRAPH_OPT_SCALE_NUMS) != 0;
+    const int mode = p->axis_opts & GRAPH_OPT_NUMS_MASK;
     if (!mode && !scale) {   // today's call, today's pixels
-        draw_left_axis(ctx, h, zero_y, ds->series[SERIES_FIRST].line.values, n);
+        draw_left_axis(ctx, p->axis_y, p->zero_y, ds->series[SERIES_FIRST].line.values, n);
         return 0;
     }
     const Series *hi_s, *lo_s;
@@ -717,14 +786,14 @@ static __attribute__((noinline)) int draw_axis_numbers(GContext *ctx, const Fore
     if (!mode) {
         // On axis, naming the scale: the strip's labels line up with the scale's ends.
         const int16_t ends[2] = { (int16_t)e.lo, (int16_t)e.hi };
-        draw_left_axis(ctx, h, zero_y, ends, 2);
+        draw_left_axis(ctx, p->axis_y, p->zero_y, ends, 2);
         return 0;
     }
     if (mode == GRAPH_OPT_NUMS_GRAPH) {
-        return forecast_numbers_on_graph(ctx, ds, grid, e, hi_s, lo_s, zero_y, top, graph_left,
-                                         screen_w, numbers_font(), s_buffer_hi,
+        return forecast_numbers_on_graph(ctx, ds, PLOT_GRID(p), e, hi_s, lo_s, p->zero_y, p->top,
+                                         p->left, p->screen_w, numbers_font(), s_buffer_hi,
                                          numbers_size(s_buffer_hi), s_buffer_lo,
-                                         numbers_size(s_buffer_lo), ink);
+                                         numbers_size(s_buffer_lo), paint->hilo_ink);
     }
     return 0;
 }
@@ -774,12 +843,14 @@ static __attribute__((noinline)) void grid_lines_draw(GContext *ctx, const TempG
 // emery: the grid lines' numbers, with the high and low: in their font, Gothic 24 whenever the
 // numbers show (numbers_font, s_hilo_large), or with `small` (a 5-day graph: temp_grid.h THE
 // SIZES) in Gothic 18 whatever Larger graph fonts says; bold with Bold values, outlined as the
-// numbers On graph are (draw_number), at the plot's left edge x0, its right end x1 or both (Grid
-// line values), each left out where it would touch the high's or the low's ink, hilo[0..n_hilo)
-// (draw_axis_numbers).
-static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const TempGridLine *lines,
-                                                        int n, const TempGridInkBox *hilo,
-                                                        int n_hilo, int x0, int x1, bool small) {
+// numbers On graph are (draw_number), at the plot's left edge, its right end or both (Grid
+// line values), each left out where it would touch the high's or the low's ink,
+// paint->hilo_ink[0..n_hilo) (draw_axis_numbers).
+static __attribute__((noinline)) void grid_numbers_draw(const ForecastPlot *p,
+                                                        const ForecastPaint *paint,
+                                                        GContext *ctx, int n_hilo) {
+    const TempGridLine *const lines = paint->grid_lines;
+    const bool small = temp_grid_small(paint->ds.days);
     const GFont font = small
         ? fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_BOLD
                                                : BOTTOM_VIEW_LABEL_FONT_KEY)
@@ -787,7 +858,7 @@ static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const Tem
     const int ink_h = temp_grid_ink_h(small);
     const int side = graph_style_grid_values(s_style.rec);
     char text[8];
-    for (int i = 0; i < n; ++i) {
+    for (int i = 0; i < p->num_grid_lines; ++i) {
         if (lines[i].ink == TEMP_GRID_NO_NUMBER) { continue; }
         snprintf(text, sizeof(text), "%d", lines[i].t);
         // Measured as the high and low are (bottom_view.c bottom_view_number_size).
@@ -795,9 +866,10 @@ static __attribute__((noinline)) void grid_numbers_draw(GContext *ctx, const Tem
                                                                  GTextOverflowModeFill,
                                                                  GTextAlignmentRight);
         int xs[2];
-        const int k = temp_grid_xs(side, x0, x1, size.w, xs);
+        const int k = temp_grid_xs(side, p->left, plot_right(p), size.w, xs);
         for (int j = 0; j < k; ++j) {
-            if (temp_grid_gives_way(xs[j], size.w, lines[i].ink, ink_h, hilo, n_hilo)) {
+            if (temp_grid_gives_way(xs[j], size.w, lines[i].ink, ink_h, paint->hilo_ink,
+                                    n_hilo)) {
                 continue;
             }
             // 2 px of slack, as the high and low have (forecast_numbers_on_graph).
@@ -889,152 +961,141 @@ static __attribute__((noinline, noclone)) void fit_temp_axis(ForecastDataset *ds
 // emery: a days graph's weekdays (forecast_days.h THE AXIS): each whole day's, Gothic 18
 // whatever Larger graph fonts says, its bold face with Bold values as the graph's numbers
 // (s_numbers_bold; the owner's, 2026-12-12), centred in its day where an hourly graph has its
-// hour labels (chart.c's Gothic 18 box: its bottom on the axis strip's last row), on a plot from
-// column x0, `w` px wide, `pitch` px a step, whose zero row's axis row is `axis_y`. The names
+// hour labels (chart.c's Gothic 18 box: its bottom on the axis strip's last row). The names
 // are strftime's %a in the app's locale, as the date slot's month names are (date_format.h).
-static __attribute__((noinline)) void days_labels_draw(GContext *ctx, const ForecastDataset *ds,
-                                                       int x0, int pitch, int w, int axis_y) {
+static __attribute__((noinline)) void days_labels_draw(const ForecastPlot *p,
+                                                       const ForecastDataset *ds, GContext *ctx) {
     const GFont font = fonts_get_system_font(s_numbers_bold ? BOTTOM_VIEW_LABEL_FONT_KEY_BOLD
                                                             : BOTTOM_VIEW_LABEL_FONT_KEY);
-    const int day_w = forecast_days_day_w(pitch);
-    const int box_y = axis_y + BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD - BOTTOM_VIEW_LABEL_FONT_H;
+    const int day_w = forecast_days_day_w(p->pitch);
+    const int box_y = p->axis_y + BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD
+                      - BOTTOM_VIEW_LABEL_FONT_H;
     graphics_context_set_text_color(ctx, theme_fg());
     char name[8];
-    for (int d = 0; forecast_days_whole(d, pitch, w); ++d) {
+    for (int d = 0; forecast_days_whole(d, p->pitch, p->screen_w - p->left); ++d) {
         if (!forecast_days_weekday(name, sizeof(name), ds->forecast_start + (time_t)d * 24 * 3600)) {
             continue;
         }
         graphics_draw_text(ctx, name, font,
-                           GRect(x0 + d * day_w, box_y, day_w, BOTTOM_VIEW_LABEL_FONT_H),
+                           GRect(p->left + d * day_w, box_y, day_w, BOTTOM_VIEW_LABEL_FONT_H),
                            GTextOverflowModeFill, GTextAlignmentCenter, NULL);
     }
 }
 #endif
 
-static void forecast_update_proc(Layer *layer, GContext *ctx)
-{
-    MEMORY_LOG_HEAP("forecast_update:enter");
-    GRect bounds = layer_get_bounds(layer);
-    const bool night_on = forecast_night_on();
-    // The left axis's options (config.h GRAPH_OPT_*; 0 off emery, so axis_on is true
-    // there). The numbers On axis (today) draw the left axis: the label strip and the axis line
+// --- Laying the graph out ---------------------------------------------------------------------
+// Each plot_* step fills its fields of ForecastPlot and its buffers of the paint scratch.
+// forecast_update_proc calls them in this order; none draws.
+
+// Where the layer puts the graph: the plot's left edge, the hour axis's row and the screen's
+// right edge, and whether the night and the left axis show.
+static void plot_place(ForecastPlot *p, Layer *layer) {
+    const GRect bounds = layer_get_bounds(layer);
+    p->night_on = forecast_night_on();
+    p->screen_w = bounds.size.w;
+#if defined(PBL_PLATFORM_EMERY)
+    // emery: the numbers On axis (today) draw the left axis: the label strip and the axis line
     // along the plot's left edge. On graph or Off draw no left axis at all (owner, 2026-10-09:
     // "the complete left axis should not be drawn, and the graph should start as much on the
     // left screen as possible"): no strip, no axis line (the frame's left border, in the plot
     // and both stripe bands), and the plot starts at the screen's left edge.
-    const uint8_t axis_opts = forecast_axis_opts();
-    const bool axis_on = !(axis_opts & GRAPH_OPT_NUMS_MASK);
-#if defined(PBL_PLATFORM_EMERY)
-    // emery: the screen's left edge is `screen_left` in the layer's coordinates (the layer sits
-    // LAYOUT_PAD_X in, unclipped inside a clip that reaches that edge: forecast_layer_create).
-    // The plot's right end stays the screen's right edge. A health graph sharing this screen (a
-    // custom layout's top band over the body) keeps its own strip: the forecast still starts at
-    // the screen's edge (the owner's, 2026-11-07), as the two never shared an hour column
-    // anyway (the health graph's past day at its own pitch, the forecast's hours ahead).
-    const int screen_left = -layer_get_frame(layer).origin.x;
-    const int graph_left = axis_on ? bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST) : screen_left;
-#else
-    const int graph_left = bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST);
-#endif
-#if defined(PBL_PLATFORM_EMERY)
+    //
+    // That edge is `screen_left` in the layer's coordinates (the layer sits LAYOUT_PAD_X in,
+    // unclipped inside a clip that reaches it: forecast_layer_create). The plot's right end
+    // stays the screen's right edge. A health graph sharing this screen (a custom layout's top
+    // band over the body) keeps its own strip: the forecast still starts at the screen's edge
+    // (the owner's, 2026-11-07), as the two never shared an hour column anyway (the health
+    // graph's past day at its own pitch, the forecast's hours ahead).
+    p->axis_opts = forecast_axis_opts();
+    p->axis_on = !(p->axis_opts & GRAPH_OPT_NUMS_MASK);
+    p->screen_left = -layer_get_frame(layer).origin.x;
+    p->left = p->axis_on ? bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST) : p->screen_left;
     // emery: a days graph that names its days no more (s_weekdays) keeps its ticks alone under
     // its zero row: the zero row DAILY_GRAPH_TICKS rows over the frame's bottom, where it is
     // BOTTOM_VIEW_AXIS_H + BOTTOM_VIEW_BOTTOM_PAD rows over it with its weekdays.
     const int bottom_pad = s_weekdays ? BOTTOM_VIEW_BOTTOM_PAD
                                       : DAILY_GRAPH_TICKS - BOTTOM_VIEW_AXIS_H;
 #else
+    p->left = bottom_view_graph_inset(BOTTOM_VIEW_SRC_FORECAST);
     const int bottom_pad = BOTTOM_VIEW_BOTTOM_PAD;
 #endif
-    const GRect graph_bounds = GRect(graph_left, 0,
-                                     bounds.size.w - graph_left,
-                                     bounds.size.h - bottom_pad);
-    const int h = graph_bounds.size.h;
+    p->axis_y = bounds.size.h - bottom_pad - BOTTOM_VIEW_AXIS_H;
+}
 
-    // The per-redraw buffers are the shared paint scratch's (paint_scratch.h), not stack:
-    // the dataset off the stack keeps nested chart_layer/SDK graphics calls enough
-    // headroom, and aplite's small app stack overflows otherwise (PC=0/LR=0). All are
-    // recomputed each redraw. Series values are already contiguous int16 permille from
-    // PKJS, so the chart layers read them directly; only the contour points + axis
-    // slots need scratch.
-    ForecastPaint *const paint = &g_paint_scratch.forecast;
+// The slots' columns: every pitch is whole px, so slot i's tick sits i pitches right of the
+// plot's left edge.
+static void plot_columns(ForecastPlot *p, ForecastPaint *paint) {
     ForecastDataset *const ds = &paint->ds;
-    load_dataset(ds);
-    MemoryHeapProbe redraw_probe = MEMORY_HEAP_PROBE_START("forecast_update");
-    if (ds->num_entries < 2)
-    {
-        graphics_context_set_fill_color(ctx, theme_bg());
-        graphics_fill_rect(ctx, bounds, 0, GCornerNone);
-        MEMORY_LOG_HEAP("forecast_update:exit");
-        return;
-    }
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the grid follows the hours the phone sent and the plot's width (forecast_span.h):
     // 2..14 (12 h), 15..26 (FORECAST_GRID_DEF's pitch; itself up to 24) or 27..68; the marks
     // follow its bar columns. A days graph's columns fit its days into the width
     // (forecast_days.h).
-    const ForecastSpan span = ds->days
-        ? forecast_days_span(ds->days, ds->num_entries, bounds.size.w - graph_left)
-        : forecast_span(ds->num_entries, bounds.size.w - graph_left);
-    const ChartDef grid_def = forecast_grid_def_for(span);
-    const ChartDef *const grid = &grid_def;
+    p->span = ds->days
+        ? forecast_days_span(ds->days, ds->num_entries, p->screen_w - p->left)
+        : forecast_span(ds->num_entries, p->screen_w - p->left);
+    p->grid = forecast_grid_def_for(p->span);
     for (SeriesId sid = SERIES_SECOND; sid < SERIES_BARS; ++sid) {
         SeriesLine *const line = &ds->series[sid].line;
-        if (line->style != CHART_LINE_SOLID) { line->width = span.bar_w; }
+        if (line->style != CHART_LINE_SOLID) { line->width = p->span.bar_w; }
     }
-    // emery: the night bands' time mapping (slot_x.h slot_time_x) takes the pitch in 1/256 px.
-    const int pitch_q = forecast_span_pitch_q(span);
-#else
-    const ChartDef *const grid = &FORECAST_GRID_DEF;
+    p->pitch = forecast_span_pitch(p->span);
 #endif
-    // Slot i's tick column right of the plot's left edge (every pitch is whole px).
-#define GRID_X(i) ((i) * chart_def_pitch(grid))
-    // The night shading's graph ends on the last hour's tick, or on emery a column further
-    // (forecast_span.h FORECAST_NIGHT_PAST_LAST).
-    const time_t forecast_start = ds->forecast_start;
-    const time_t forecast_end = forecast_start
-                              + (ds->num_entries - 1 + FORECAST_NIGHT_PAST_LAST)
-                                    * FORECAST_STEP_S(ds);   // emery: an hour, or 3
-#if !defined(PBL_PLATFORM_EMERY)
-    struct tm *forecast_start_local = localtime(&forecast_start);
-#endif
+    p->w = ds->num_entries * PLOT_PITCH(p) + 1;
+}
 
-
-    NightSegments night_segments = {0};
-    if (night_on)
-    {
+// The rain bars' colors, and the edge they are drawn from.
+static void plot_bar_colors(ForecastPlot *p, ForecastPaint *paint) {
+    int num_stops = 0;
+    const ChartColorStop *stops = palette_bar_stops(&num_stops);
 #if defined(PBL_PLATFORM_EMERY)
-        // emery: each night of a days graph repeats today's sunset and sunrise, up to 5 days on.
-        night_segments = compute_night_segments(forecast_start, forecast_end,
-                                                ds->days ? FORECAST_DAYS_NIGHT_LAST_DAY
-                                                         : FORECAST_NIGHT_LAST_DAY);
-#else
-        night_segments = compute_night_segments(forecast_start, forecast_end);
-#endif
+    // emery: a graph style's record carries its own rain-bar palette (graph_style.h).
+    if (s_style.len) {
+        const int k = palette_parse_stops(s_style.rec + GS_PALETTE,
+                                          graph_style_palette_bytes(s_style.rec, s_style.len),
+                                          paint->style_bar_stops);
+        if (k > 0) {
+            stops = paint->style_bar_stops;
+            num_stops = k;
+        }
     }
-    const int16_t axis_y     = h - BOTTOM_VIEW_AXIS_H;
-    const int16_t grid_right = graph_bounds.origin.x + GRID_X(ds->num_entries);
+#endif
+    // "Bars from: Top" rides the bar palette (palette.h palette_from_top).
+    p->bars_top = palette_from_top(stops);
+    p->num_bar_stops = num_stops;
+    // The stops are the canonical rain tiers in permille (0..1000) — the radar
+    // consumes them as-is at hi=1000. The forecast bars render in
+    // 0..FORECAST_TREND_FULL_SCALE space (uint8 wire), the same scale the bar
+    // VALUES were quantized to, so map each threshold into that space too;
+    // otherwise every tier above the first lands off the top of the plot and
+    // heavy-rain colors (green/yellow/orange) never show. Scratch copy keeps the
+    // shared palette store (and the radar's view of it) unmodified. Bars from Top keep
+    // a negative stop 0 here too; the renderer clamps it.
+    for (int i = 0; i < num_stops; ++i) {
+        paint->scaled_bar_stops[i].from = (int16_t)(
+            (int32_t)stops[i].from * FORECAST_TREND_FULL_SCALE / 1000);
+        paint->scaled_bar_stops[i].color = stops[i].color;
+    }
+}
+
+// The plot's rows between the stripe bands, and what draws in them.
+static void plot_rows(ForecastPlot *p, ForecastPaint *paint) {
+    ForecastDataset *const ds = &paint->ds;
 #if defined(WW_LINE_STYLE)
-    // Bottom stripes live BELOW the plot's zero line, in a band of their own
-    // between it and the hour axis, so bars, fills and lines can never paint
-    // over them. The first hangs flush under the zero line, further ones stack
-    // below it with a 1 px gap between stripes, and the old axis row stays free
-    // for the ticks. The plot's baseline lifts by the band.
-    const int stripe_h = FORECAST_STRIPE_H(axis_y);
     // One scan of each series' drawn window (temp_axis_pad.h): only a series with a value
     // above 0 in the hours on screen takes part (the phone sends 24, or emery's 14, 26 or 68; the
     // hours past the screen's right edge never count). A stripe then takes a band on its edge;
-    // an amount line, its marks or fill anchor the edge they are drawn from (the rain bars add
-    // theirs once the palette is read, below). A stripe with nothing above 0 is dropped here,
-    // so it takes no band and the stripe layout below never sees it: the plot grows into its
-    // rows.
+    // an amount line, its marks or fill and the rain bars anchor the edge they are drawn from.
+    // A stripe with nothing above 0 is dropped here, so it takes no band and draw_stripe_band
+    // never sees it: the plot grows into its rows.
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the hours whose bar starts on screen (forecast_span.h): an hour cut at its tick
     // column takes no part. The 24 h grid at its 8 px counts its started columns, as here off
     // emery.
-    const int drawn = forecast_span_laid_out(span, ds->num_entries, bounds.size.w - graph_left);
+    const int drawn = forecast_span_laid_out(p->span, ds->num_entries, p->screen_w - p->left);
 #else
-    const int drawn = temp_axis_drawn_entries(ds->num_entries, bounds.size.w - graph_left,
-                                              chart_def_pitch(grid));
+    const int drawn = temp_axis_drawn_entries(ds->num_entries, p->screen_w - p->left,
+                                              PLOT_PITCH(p));
 #endif
     TempAxisEdges edges = { 0, 0, 0 };
     for (SeriesId sid = SERIES_SECOND; sid < SERIES_BARS; ++sid) {
@@ -1045,8 +1106,21 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
                                              s->line.from_top);
         }
     }
-    const int16_t stripe_band = (int16_t)forecast_stripe_band(edges.bottom_stripes, stripe_h,
-                                                              FORECAST_BOTTOM_BAND_GAP);
+    if (ds->series[SERIES_BARS].present) {
+        temp_axis_edges_add(&edges, ds->series[SERIES_BARS].bars.values, drawn, false, false,
+                            p->bars_top);
+    }
+    p->anchors = edges.anchors;
+    const int stripe_h = FORECAST_STRIPE_H(p->axis_y);
+    p->stripe_h = stripe_h;
+    // Bottom stripes live BELOW the plot's zero line, in a band of their own
+    // between it and the hour axis, so bars, fills and lines can never paint
+    // over them. The first hangs flush under the zero line, further ones stack
+    // below it with a 1 px gap between stripes, and the old axis row stays free
+    // for the ticks. The plot's baseline lifts by the band.
+    const int stripe_band = forecast_stripe_band(edges.bottom_stripes, stripe_h,
+                                                 FORECAST_BOTTOM_BAND_GAP);
+    p->zero_y = p->axis_y - stripe_band;
     // Top stripes get a band of their own ABOVE the plot, as bottom stripes get one
     // below it: stacked from the top edge with a 1 px gap between them, and a 2 px gap
     // under the last so even a full rain bar never touches them. The plot starts below
@@ -1054,28 +1128,24 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // as if the graph began there: a UV 11 or a full rain bar ends just under the
     // stripes, the temperature axis's highest value (the air's or a feels-like peak's)
     // its margin below them (fit_temp_axis). Only the night shading runs on up through
-    // the band (the full-height hatch's extend_top), and the stripe cells, drawn after
+    // the band (draw_nights' extend_top), and the stripe cells, drawn after
     // the plot and opaque, cover it wherever they draw.
-    const int16_t top_band = (int16_t)forecast_stripe_band(edges.top_stripes, stripe_h,
-                                                           FORECAST_TOP_BAND_GAP);
+    const int top_band = forecast_stripe_band(edges.top_stripes, stripe_h, FORECAST_TOP_BAND_GAP);
+    p->top = top_band;
 #else
-    const int16_t stripe_band = 0;
+    // aplite: no stripes, the plot is the whole graph.
+    p->top = 0;
+    p->zero_y = p->axis_y;
 #endif
-    const int16_t plot_axis_y = axis_y - stripe_band;   // the plot's zero line
-    const GRect outer = GRect(graph_bounds.origin.x, 0,
-                              grid_right - graph_bounds.origin.x + 1,
-                              plot_axis_y + 1);
-#if defined(WW_LINE_STYLE)
-    const GRect plot = GRect(outer.origin.x, top_band, outer.size.w, outer.size.h - top_band);
-#else
-// aplite: no stripes, the plot is the whole graph. A name for `outer`, not a copy: a GRect
-// copy costs the frozen fork 4 B of .text in this function (measured 2026-10-02).
-#define plot outer
-#endif
+    // A stripe main metric is not a line: no stroke, and no fill under it.
+    const Series *const second = &ds->series[SERIES_SECOND];
+    p->line_on = second->present && !SERIES_IS_STRIPE(second);
+    p->fill_on = p->line_on && second->line.fill_on;
+}
 
-    // Per-redraw data prep.
-    GPoint *const area_pts = paint->area_pts;
-    ChartAxisSlot *const axis_slots = paint->axis_slots;
+// The hour axis's ticks and labels, one slot each.
+static void plot_hour_axis(const ForecastPlot *p, ForecastPaint *paint) {
+    const ForecastDataset *const ds = &paint->ds;
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the span's slots at the span's cadence (forecast_span.h forecast_span_mark): the
     // 12 h and 24 h grids from slot 0, the long one on the clock's 3-hour marks. No label the
@@ -1084,93 +1154,58 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // dropped label keeps its tick.
     // A days graph's ticks mark its midnights and every 6 hours (forecast_days.h THE AXIS).
     if (ds->days) {
-        forecast_grid_fill_axis_days(axis_slots, ds->num_entries, forecast_start);
+        forecast_grid_fill_axis_days(paint->axis_slots, ds->num_entries, ds->forecast_start);
     } else {
-        forecast_grid_fill_axis_span(axis_slots, span, forecast_start, SLOT_X_STEP_S,
-                                     outer.origin.x, screen_left, bounds.size.w - 1,
-                                     config_large_graph_font(), !axis_on);
+        forecast_grid_fill_axis_span(paint->axis_slots, p->span, ds->forecast_start,
+                                     SLOT_X_STEP_S, p->left, p->screen_left, p->screen_w - 1,
+                                     config_large_graph_font(), !p->axis_on);
     }
 #else
-    forecast_grid_fill_axis_slots(axis_slots, MAX_BOTTOM_VIEW_ENTRIES,
-                             outer.origin.x, chart_def_pitch(&FORECAST_GRID_DEF),
-                             bounds.size.w, forecast_start_local);
+    forecast_grid_fill_axis_slots(paint->axis_slots, MAX_BOTTOM_VIEW_ENTRIES, p->left,
+                                  PLOT_PITCH(p), p->screen_w,
+                                  localtime(&ds->forecast_start));
 #endif
+}
 
-    Series *first  = &ds->series[SERIES_FIRST];
-    Series *second = &ds->series[SERIES_SECOND];
-    Series *bars   = &ds->series[SERIES_BARS];
-
-    // A stripe main metric is not a line: no stroke, and no fill under it.
-    const bool line_on       = second->present && !SERIES_IS_STRIPE(second);
-    const bool fill_on       = line_on && second->line.fill_on;
-    const bool bars_on       = bars->present;
-
-    // Night bands span slot 0..(num_entries-1) so the linear time->x map lands
-    // on the same hour columns (anchor_x + i*pitch) the ticks/lines use (emery: on to
-    // num_entries, the same map one column further).
-#if !defined(PBL_PLATFORM_EMERY)
-    const GRect night_plot_rect = GRect(outer.origin.x, 0,
-                                        (ds->num_entries - 1) * chart_def_pitch(grid),
-                                        outer.size.h - 1);
-#endif
-    ChartBand *const night_bands = paint->night_bands;   // NightSegments' cap
-    int num_night_bands = 0;
-    if (night_on) {
+// The night hours' bands (forecast_night.h). They span slot 0..(num_entries-1) so the linear
+// time->x map lands on the same hour columns (anchor_x + i*pitch) the ticks/lines use (emery:
+// on to num_entries, the same map one column further: forecast_span.h FORECAST_NIGHT_PAST_LAST).
+static void plot_nights(ForecastPlot *p, ForecastPaint *paint) {
+    const ForecastDataset *const ds = &paint->ds;
+    p->num_nights = 0;
+    if (!p->night_on) { return; }
+    const time_t forecast_start = ds->forecast_start;
+    const time_t forecast_end = forecast_start
+                              + (ds->num_entries - 1 + FORECAST_NIGHT_PAST_LAST)
+                                    * FORECAST_STEP_S(ds);   // emery: an hour, or 3
 #if defined(PBL_PLATFORM_EMERY)
-        // emery: through the one mapping (graph_x_for_time), to slot num_entries' tick, and
-        // no further than the screen's right edge, past which every column is clipped.
-        num_night_bands = build_night_bands(night_bands, FORECAST_NIGHTS_MAX, &night_segments,
-                                            outer.origin.x, (int16_t)bounds.size.w, pitch_q,
-                                            ds->step_s, forecast_start, forecast_end);
+    // emery: each night of a days graph repeats today's sunset and sunrise, up to 5 days on.
+    // Through the one mapping (graph_x_for_time), to slot num_entries' tick, and no further
+    // than the screen's right edge, past which every column is clipped.
+    const NightSegments nights = compute_night_segments(forecast_start, forecast_end,
+                                                        ds->days ? FORECAST_DAYS_NIGHT_LAST_DAY
+                                                                 : FORECAST_NIGHT_LAST_DAY);
+    p->num_nights = build_night_bands(paint->night_bands, FORECAST_NIGHTS_MAX, &nights,
+                                      p->left, p->screen_w, SLOT_X_PITCH_Q(PLOT_PITCH(p)),
+                                      ds->step_s, forecast_start, forecast_end);
 #else
-        num_night_bands = build_night_bands(night_bands, FORECAST_NIGHTS_MAX, &night_segments,
-                                            night_plot_rect, forecast_start, forecast_end);
+    const NightSegments nights = compute_night_segments(forecast_start, forecast_end);
+    p->num_nights = build_night_bands(paint->night_bands, FORECAST_NIGHTS_MAX, &nights,
+                                      GRect(p->left, 0,
+                                            (ds->num_entries - 1) * PLOT_PITCH(p),
+                                            p->zero_y),
+                                      forecast_start, forecast_end);
 #endif
-    }
-    const GColor axis_color = night_on ? FORECAST_AXIS_COLOR_NIGHT
-                                       : BOTTOM_VIEW_AXIS_COLOR;
-    // One division per redraw, not per hatch layer: both night layers share the stride.
-    const int night_hatch_spacing = NIGHT_HATCH_SPACING(h - BOTTOM_VIEW_AXIS_H);
+}
 
-    int bar_num_stops = 0;
-    const ChartColorStop *bar_stops = palette_bar_stops(&bar_num_stops);
-#if defined(PBL_PLATFORM_EMERY)
-    // emery: a graph style's record carries its own rain-bar palette (graph_style.h).
-    if (s_style.len) {
-        const int k = palette_parse_stops(s_style.rec + GS_PALETTE,
-                                          graph_style_palette_bytes(s_style.rec, s_style.len),
-                                          paint->style_bar_stops);
-        if (k > 0) {
-            bar_stops = paint->style_bar_stops;
-            bar_num_stops = k;
-        }
-    }
-#endif
-    // bar_stops are the canonical rain tiers in permille (0..1000) — the radar
-    // consumes them as-is at hi=1000. The forecast bars render in
-    // 0..FORECAST_TREND_FULL_SCALE space (uint8 wire), the same scale the bar
-    // VALUES were quantized to, so map each threshold into that space too;
-    // otherwise every tier above the first lands off the top of the plot and
-    // heavy-rain colors (green/yellow/orange) never show. Scratch copy keeps the
-    // shared palette store (and the radar's view of it) unmodified.
-    ChartColorStop *const scaled_bar_stops = paint->scaled_bar_stops;
-    for (int i = 0; i < bar_num_stops; ++i) {
-        scaled_bar_stops[i].from = (int16_t)(
-            (int32_t)bar_stops[i].from * FORECAST_TREND_FULL_SCALE / 1000);
-        scaled_bar_stops[i].color = bar_stops[i].color;
-    }
+// The temperature's scale for this redraw: the curve's margins are its inset on both edges,
+// under a top stripe band too, and on each anchored edge at least the share (an eighth, or from
+// 64 rows the square over TEMP_AXIS_PAD_SQ_DIV) of the plot's content rows, those between the
+// two stripe bands. The temperature axis then maps onto those rows 1:1 (fit_temp_axis, LINE_HI).
+// aplite has no such axis: its layers map bytes.
+static void plot_temp_axis(ForecastPlot *p, ForecastPaint *paint) {
 #if defined(WW_LINE_STYLE)
-    // The temperature curve's margins for this redraw: its inset on
-    // both edges, under a top stripe band too, and on each anchored edge at least the share
-    // (an eighth, or from 64 rows the square over TEMP_AXIS_PAD_SQ_DIV) of the plot's content
-    // rows [top_band, plot_axis_y), the rows between the two stripe bands. The rain bars'
-    // edge joins the lines' edges here, when a bar on screen has a value above 0. The
-    // temperature axis then maps onto those rows 1:1 (fit_temp_axis, LINE_HI).
-    const int temp_rows = plot_axis_y - top_band;
-    if (bars_on) {
-        temp_axis_edges_add(&edges, bars->bars.values, drawn, false, false,
-                            palette_from_top(bar_stops));
-    }
+    ForecastDataset *const ds = &paint->ds;
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the 12 h and long grids, and the 24 h grid past 24 slots (26 hours on the
     // screen-wide plot), fit the scale and name the labels over the hours on screen, every
@@ -1183,12 +1218,12 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // style draws no line of (graph_style.h), or they name the scale and its high and low do not:
     // then it names its own too. Before fit_temp_axis: the relabel reads the bytes, which it turns
     // into rows.
-    const bool scale_nums = (axis_opts & GRAPH_OPT_SCALE_NUMS) != 0;
-    const bool day8 = span.slots == FORECAST_SPAN_DAY_SLOTS
-                      && forecast_span_pitch(span) == FORECAST_SPAN_DAY_PITCH;
+    const bool scale_nums = (p->axis_opts & GRAPH_OPT_SCALE_NUMS) != 0;
+    const bool day8 = p->span.slots == FORECAST_SPAN_DAY_SLOTS
+                      && forecast_span_pitch(p->span) == FORECAST_SPAN_DAY_PITCH;
     ds->fit_entries = ds->num_entries;
     if (!day8) {
-        ds->fit_entries = forecast_span_drawn(span, ds->num_entries, bounds.size.w - graph_left);
+        ds->fit_entries = forecast_span_drawn(p->span, ds->num_entries, p->screen_w - p->left);
     }
     if (!day8 || ds->num_entries < ds->sent_entries || ds->scale_undrawn
             || (forecast_scale_baked() && !scale_nums)) {
@@ -1196,74 +1231,71 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
                                  s_buffer_hi, s_buffer_lo, sizeof(s_buffer_hi), s_label_vals);
     }
 #endif
-    fit_temp_axis(ds, temp_rows, edges.anchors);
+    fit_temp_axis(ds, PLOT_H(p), p->anchors);
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the grid lines on the curve's scale, in the plot's content rows (temp_grid.h).
-    const int grid_n = grid_build(ds, paint->grid_lines, top_band, plot_axis_y);
-    // The plot's right end on screen: its last column, or the screen's edge before it.
-    const int grid_x1 = (outer.origin.x + outer.size.w < bounds.size.w)
-                        ? outer.origin.x + outer.size.w : bounds.size.w;
+    p->num_grid_lines = grid_build(ds, paint->grid_lines, p->top, p->zero_y);
 #endif
 #endif
+}
 
-    // Z-order = drawing order, bottom first: each layer is built into the one scratch
-    // layer and drawn at once. Frame after the data bands so it overwrites curve/area
-    // pixels at the border columns. Line/bars are gated on what PKJS sent; the fill + its
-    // night re-hatch only exist with the line.
-    ChartLayer *const l = &paint->layer;
-    ChartRender cr;
-    chart_begin(&cr, ctx, grid, plot);
+// --- Drawing it -------------------------------------------------------------------------------
+// Z-order is drawing order, bottom first: each draw_* step builds its layers in the paint
+// scratch's one ChartLayer and draws each at once. forecast_update_proc calls them in this order.
+
+// Start the plot's chart.
+static void charts_begin(ForecastCharts *c, const ForecastPlot *p, const ForecastDataset *ds,
+                         GContext *ctx) {
+    chart_begin(&c->plot, ctx, PLOT_GRID(p), GRect(p->left, p->top, p->w, PLOT_H(p) + 1));
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a days graph's steps before now draw only the temperature, in its past colors:
-    // the fill, the bars and the metric lines draw in `fr`, the same columns from the step that
-    // holds now on (FROM_NOW). An hourly graph has none: `fr` is the plot's chart.
-    s_paint_past = (ds->days && first->present)
-                   ? forecast_days_past(watch_services_now(), forecast_start, ds->num_entries) : 0;
-    ChartRender from_now;
-    ChartRender *const fr = s_paint_past ? &from_now : &cr;
+    // the fill, the bars and the metric lines draw in the same columns from the step that
+    // holds now on (FROM_NOW, CHART_NOW). An hourly graph has none: all draw in the plot's chart.
+    s_paint_past = (ds->days && ds->series[SERIES_FIRST].present)
+                   ? forecast_days_past(watch_services_now(), ds->forecast_start,
+                                        ds->num_entries) : 0;
     if (s_paint_past) {
-        const int dx = slot_x(pitch_q, s_paint_past);
-        chart_begin(fr, ctx, grid, GRect(plot.origin.x + dx, plot.origin.y, plot.size.w - dx,
-                                         plot.size.h));
+        const int dx = s_paint_past * PLOT_PITCH(p);
+        chart_begin(&c->now, ctx, PLOT_GRID(p),
+                    GRect(p->left + dx, p->top, p->w - dx, PLOT_H(p) + 1));
     }
-    // emery: the fill's night re-shade only where the fill is: its bands from the step that
-    // holds now on (a contour hatch holds the contour's first row to its left).
-    ChartBand under_bands[FORECAST_NIGHTS_MAX];
-    for (int i = 0; i < num_night_bands; ++i) {
-        under_bands[i] = night_bands[i];
-        if (under_bands[i].x0 < fr->geo.anchor_x) { under_bands[i].x0 = fr->geo.anchor_x; }
-    }
-#else
-#define fr (&cr)
-#define under_bands night_bands
 #endif
-    // "Draw from: Top" of the Main metric: its fill, the fill's night re-shade and its
-    // line or marks all hang.
-    const bool second_top = SERIES_FROM_TOP(second);
-    if (fill_on) {
-        *l = (ChartLayer){ CHART_LAYER_AREA, .from_top = second_top, .area = {
-            .values = FROM_NOW(second->line.values), .points = area_pts,
-            .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = LINE_HI(second->line.inset_y),
-            .fill_color = second->line.fill_color } };
-        chart_layer(fr, l);
-    }
+}
+
+// The Main metric's area fill. It leaves its contour in area_pts, which draw_nights reads.
+static void draw_fill(const ForecastPlot *p, ForecastPaint *paint, ForecastCharts *c) {
+    if (!p->fill_on) { return; }
+    const Series *const second = &paint->ds.series[SERIES_SECOND];
+    ChartLayer *const l = &paint->layer;
+    *l = (ChartLayer){ CHART_LAYER_AREA, .from_top = SERIES_FROM_TOP(second), .area = {
+        .values = FROM_NOW(second->line.values), .points = paint->area_pts,
+        .count = FROM_NOW_N(paint->ds.num_entries), .lo = 0,
+        .hi = LINE_HI(p, second->line.inset_y),
+        .fill_color = second->line.fill_color } };
+    chart_layer(CHART_NOW(c), l);
+}
+
+// The night shading over the fill, then the day lines over it, behind the bars and lines.
+static void draw_nights(const ForecastPlot *p, ForecastPaint *paint, ForecastCharts *c) {
+    if (!p->night_on) { return; }
+    ChartLayer *const l = &paint->layer;
+    // One division per redraw, not per hatch layer: both night layers share the stride.
+    const int night_hatch_spacing = NIGHT_HATCH_SPACING(p->axis_y);
     // night_over is the full-height night hatch, independent of line/bars: over the fill, then
     // re-shaded where the fill is (night_under, below).
-    if (night_on) {
-        *l = (ChartLayer){ CHART_LAYER_HATCH, .hatch = {
-            .bands = night_bands, .num_bands = num_night_bands,
-            .hatch_color    = theme_pick(NIGHT_C(NIGHT_INK_HATCH), theme_fg()),
-            .spacing        = night_hatch_spacing,
+    *l = (ChartLayer){ CHART_LAYER_HATCH, .hatch = {
+        .bands = paint->night_bands, .num_bands = p->num_nights,
+        .hatch_color    = theme_pick(NIGHT_C(NIGHT_INK_HATCH), theme_fg()),
+        .spacing        = night_hatch_spacing,
 #if defined(WW_LINE_STYLE)
-            // Up through the top stripe band too (0 without one): the shading reaches
-            // the top of the graph, and every stripe cell that draws something is
-            // opaque (chart_stripe_fill_cell) and drawn after the plot, so it covers
-            // the shading in exactly that cell. An empty cell (level 0) leaves it.
-            .extend_top     = top_band,
+        // Up through the top stripe band too (0 without one): the shading reaches
+        // the top of the graph, and every stripe cell that draws something is
+        // opaque (chart_stripe_fill_cell) and drawn after the plot, so it covers
+        // the shading in exactly that cell. An empty cell (level 0) leaves it.
+        .extend_top     = p->top,
 #endif
-            .contour        = NULL } };
-        chart_layer(&cr, l);
-    }
+        .contour        = NULL } };
+    chart_layer(&c->plot, l);
     // night_under re-shades the filled area over that hatch, so it needs the AREA layer's
     // exported contour and only runs when the fill is present. A colour theme lays the night
     // underlay over the night hours, which covers the hatch there, and the area's hatch over it
@@ -1273,71 +1305,92 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
     // hardware). A black-and-white theme has no underlay and keeps night_over's hatch in the
     // fill, its night texture there, so B&W hardware compiles this out (theme_is_bw() is true
     // there).
-    if (night_on && fill_on && !theme_is_bw()) {
-        *l = (ChartLayer){ CHART_LAYER_HATCH, .from_top = second_top, .hatch = {
-            .bands = under_bands, .num_bands = num_night_bands,
+    if (p->fill_on && !theme_is_bw()) {
+        ChartRender *const r = CHART_NOW(c);
+#if defined(PBL_PLATFORM_EMERY)
+        // emery: only where the fill is: the bands from the step that holds now on (a contour
+        // hatch holds the contour's first row to its left). In place: no step reads them after.
+        for (int i = 0; i < p->num_nights; ++i) {
+            ChartBand *const band = &paint->night_bands[i];
+            if (band->x0 < r->geo.anchor_x) { band->x0 = r->geo.anchor_x; }
+        }
+#endif
+        *l = (ChartLayer){ CHART_LAYER_HATCH,
+            .from_top = SERIES_FROM_TOP(&paint->ds.series[SERIES_SECOND]), .hatch = {
+            .bands = paint->night_bands, .num_bands = p->num_nights,
             .underlay_color = NIGHT_C(NIGHT_INK_AREA_BASE),
             .hatch_color    = NIGHT_C(NIGHT_INK_AREA_HATCH),
             .spacing        = night_hatch_spacing,
-            .contour        = area_pts,
-            .contour_count  = FROM_NOW_N(ds->num_entries) + FORECAST_NIGHT_PAST_LAST
+            .contour        = paint->area_pts,
+            .contour_count  = FROM_NOW_N(paint->ds.num_entries) + FORECAST_NIGHT_PAST_LAST
             CHART_CONTOUR_TAIL(FORECAST_NIGHT_PAST_LAST) } };
-        chart_layer(fr, l);
+        chart_layer(r, l);
     }
-    // Then the day line over the night shading, behind the bars and lines.
-    if (night_on) {
-        day_lines_draw(&cr, ds);
-    }
+    day_lines_draw(&c->plot, &paint->ds);
+}
+
+// The grid lines (emery), over the fill and the night shading, under the rain bars, the metric
+// lines and the curve (the owner, 7 Dec: "I want rain bars drawn over the grid lines, not behind
+// it").
+static void draw_grid_lines(const ForecastPlot *p, const ForecastPaint *paint, GContext *ctx) {
 #if defined(PBL_PLATFORM_EMERY)
-    // emery: the grid lines, over the fill and the night shading, under the rain bars, the
-    // metric lines and the curve (the owner, 7 Dec: "I want rain bars drawn over the grid lines,
-    // not behind it").
-    if (grid_n) {
-        grid_lines_draw(ctx, paint->grid_lines, grid_n, outer.origin.x, grid_x1);
+    // emery: none without a graph style that turns them on.
+    if (p->num_grid_lines) {
+        grid_lines_draw(ctx, paint->grid_lines, p->num_grid_lines, p->left, plot_right(p));
     }
 #endif
+}
+
+// The rain bars and the metric lines around them.
+static void draw_bars_and_lines(const ForecastPlot *p, ForecastPaint *paint, ForecastCharts *c) {
+    const ForecastDataset *const ds = &paint->ds;
+    ChartRender *const r = CHART_NOW(c);
+    const Series *const second = &ds->series[SERIES_SECOND];
     // The Main metric's line without a fill draws behind the rain bars, so the bars read over
     // it and it shows between them (the owner, 2026-12-12: "the precipitation metric, if its
     // not the area fill, always behind the rain bars"). Its marks (dots, x) stay over the bars,
     // as every metric's marks do: they sit in the bars' own columns and would vanish behind
     // them. aplite's Main metric is always a line (series.h series_style_pick).
-    const bool line_behind = line_on && !fill_on
+    const bool line_behind = p->line_on && !p->fill_on
         && series_style_pick(second->line, CHART_LINE_SOLID) == CHART_LINE_SOLID;
     if (line_behind) {
-        draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
-                         LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
+        draw_metric_line(p, r, second, CHART_LINE_SOLID);
     }
-    if (bars_on) {
-        // "Bars from: Top" rides the bar palette (palette.h palette_from_top); the
-        // scaled copy's stop 0 is negative too, and the renderer clamps it.
-        *l = (ChartLayer){ CHART_LAYER_BARS, .from_top = palette_from_top(bar_stops),
-                           .bars = {
-            .values = FROM_NOW(bars->bars.values), .count = FROM_NOW_N(ds->num_entries),
+    if (ds->series[SERIES_BARS].present) {
+        ChartLayer *const l = &paint->layer;
+        *l = (ChartLayer){ CHART_LAYER_BARS, .from_top = p->bars_top, .bars = {
+            .values = FROM_NOW(ds->series[SERIES_BARS].bars.values),
+            .count = FROM_NOW_N(ds->num_entries),
             .lo = 0, .hi = FORECAST_TREND_FULL_SCALE,
-            .stops = scaled_bar_stops, .num_stops = bar_num_stops } };
-        chart_layer(fr, l);
+            .stops = paint->scaled_bar_stops, .num_stops = p->num_bar_stops } };
+        chart_layer(r, l);
     }
     // Over the bars: the Main metric's line over its fill, or its marks, then the mark lines
     // (third metric on), bar-aligned marks whose styles are user-selectable off the
     // LINE_STYLES blob on capable platforms. The loop over [SERIES_THIRD, SERIES_BARS) is the
-    // platform-correct set straight from the enum — {THIRD} on aplite, {THIRD, FOURTH}
+    // platform-correct set straight from the enum — {THIRD} on aplite, {THIRD, FOURTH, FIFTH}
     // elsewhere. The marks ride above the Main metric, so neither its opaque fill nor its line
     // can hide them. Per-metric color on color watches; white on B&W, where the mark shape
     // (not color) distinguishes them from the main-metric line. Over a fill (fill_on implies
     // line_on), the line computes its vertices by the AREA layer's own mapping, so it rides
     // the fill's contour; only its zero vertex differs, held on the plot's first row when it
     // hangs (chart_flip_vertex_y) where the fill's zero stretch stays on the zero row.
-    if (line_on && !line_behind) {
-        draw_metric_line(fr, second, FROM_NOW_N(ds->num_entries),
-                         LINE_HI(second->line.inset_y), CHART_LINE_SOLID);
+    if (p->line_on && !line_behind) {
+        draw_metric_line(p, r, second, CHART_LINE_SOLID);
     }
     for (SeriesId sid = SERIES_THIRD; sid < SERIES_BARS; ++sid) {
-        if (ds->series[sid].present && !SERIES_IS_STRIPE(&ds->series[sid])) {
-            draw_metric_line(fr, &ds->series[sid], FROM_NOW_N(ds->num_entries),
-                             LINE_HI(ds->series[sid].line.inset_y), CHART_LINE_DOTS);
+        const Series *const s = &ds->series[sid];
+        if (s->present && !SERIES_IS_STRIPE(s)) {
+            draw_metric_line(p, r, s, CHART_LINE_DOTS);
         }
     }
+}
 
+// The temperature curve, over everything else in the plot.
+static void draw_temperature(const ForecastPlot *p, ForecastPaint *paint, ForecastCharts *c) {
+    const ForecastDataset *const ds = &paint->ds;
+    const Series *const first = &ds->series[SERIES_FIRST];
+    ChartLayer *const l = &paint->layer;
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a days graph's steps before now: the curve up to the step that holds now, in the
     // past colors and a size thinner (the approved days graph, ADR 0014), under the rest.
@@ -1345,104 +1398,140 @@ static void forecast_update_proc(Layer *layer, GContext *ctx)
         ChartLineSteps past = ds->temp_steps;
         for (int i = 0; i < 2; ++i) { past.under[i] = temp_past(past.under[i]); }
         *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
-            .values = first->line.values, .points = area_pts, .count = s_paint_past + 1,
-            .lo = 0, .hi = TEMP_HI,
+            .values = first->line.values, .points = paint->area_pts, .count = s_paint_past + 1,
+            .lo = 0, .hi = TEMP_HI(p),
             .color = temp_past(first->line.color), .width = first->line.width - 1,
             // the step after now too, so its last vertex takes the present curve's corner
             .ends = s_paint_past + 1 < ds->num_entries ? CHART_CURVE_AFTER : 0
             TEMP_STEPS(past) } };
-        chart_layer(&cr, l);
+        chart_layer(&c->plot, l);
     }
     // emery: a days graph's empty frame (no series yet) draws no curve.
-    if (first->present)
+    if (!first->present) { return; }
 #endif
-    {
-        *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
-            .values = FROM_NOW(first->line.values), .points = area_pts,
-            .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = TEMP_HI,
-            .inset_top = LINE_INSET(first->line.inset_y),
-            .inset_bottom = LINE_INSET(first->line.inset_y),
-            .color = first->line.color, .width = first->line.width TEMP_ENDS
-            TEMP_STEPS(ds->temp_steps) } };
-        chart_layer(fr, l);
-    }
-    *l = (ChartLayer){ CHART_LAYER_FRAME, .frame = {
-        .left = axis_on, .bottom = 1, .color = axis_color } };
-    chart_layer(&cr, l);
-    // The hour axis, the last layer of the chart whose bottom row is the axis row: the
-    // plot's, or with a bottom stripe band that band's.
-    const ChartLayer axis_layer = (ChartLayer){ CHART_LAYER_AXIS, .axis = {
-        .side = GRAPH_SIDE_BOTTOM, .style = bottom_view_tick_style(),
-        .slots = axis_slots } };
-    if (stripe_band == 0) {
-        chart_layer(&cr, &axis_layer);
-    }
-#if defined(WW_LINE_STYLE)
-    // The stripe bands, each its own chart over the same columns, drawn after the plot:
-    // the top band above it first, then the band under the zero line — so a top
-    // stripe's cells land over the night shading the plot's hatch carried up into its
-    // band. A band's stripes stack in line order from its top edge, a 1 px gap apart;
-    // the left axis line carries on through both, so the graph's axis has no break at
-    // the plot's top or between the zero line and the hour ticks. The bottom band's last
-    // row is the original axis row, so the hour ticks and labels land exactly where they
-    // always do.
-    for (int top = 1; top >= 0; --top) {
-        const int16_t band_h = top ? top_band : stripe_band;
-        if (band_h <= 0) continue;
-        chart_begin(&cr, ctx, grid,
-                    GRect(outer.origin.x, top ? 0 : plot_axis_y + 1, outer.size.w, band_h));
-        int nb = 0;
-        for (SeriesId sid = SERIES_SECOND; sid < SERIES_BARS; ++sid) {
-            const Series *s = &ds->series[sid];
-            if (!s->present || !SERIES_IS_STRIPE(s) || s->line.from_top != top) continue;
-            *l = (ChartLayer){ CHART_LAYER_STRIPE, .stripe = {
-                .values = s->line.values, .count = ds->num_entries,
-                .lo = 0, .hi = FORECAST_TREND_FULL_SCALE,
-                .color = s->line.color,
-                .y_offset = (int16_t)(nb * (stripe_h + FORECAST_STRIPE_GAP)),
-                .height = (int16_t)stripe_h } };
-            chart_layer(&cr, l);
-            nb++;
-        }
-        *l = (ChartLayer){ CHART_LAYER_FRAME, .frame = {
-            .left = axis_on, .color = axis_color } };
-        chart_layer(&cr, l);
-        if (!top) {
-            chart_layer(&cr, &axis_layer);
-        }
-    }
-#endif
+    *l = (ChartLayer){ CHART_LAYER_LINE, .line = {
+        .values = FROM_NOW(first->line.values), .points = paint->area_pts,
+        .count = FROM_NOW_N(ds->num_entries), .lo = 0, .hi = TEMP_HI(p),
+        .inset_top = LINE_INSET(first->line.inset_y),
+        .inset_bottom = LINE_INSET(first->line.inset_y),
+        .color = first->line.color, .width = first->line.width TEMP_ENDS
+        TEMP_STEPS(ds->temp_steps) } };
+    chart_layer(CHART_NOW(c), l);
+}
 
-    // hi/lo temp strip: chart-adjacent chrome, not a chart layer
+// The axis lines of chart `r`, the plot's or a stripe band's, over its data so they overwrite
+// the curve's and the fill's pixels at the border columns: the left axis's, and with `zero_line`
+// the plot's zero line.
+//
+// The one layer on this step's stack, not in the paint scratch: with every chart_layer call in
+// the program handed a scratch address, GCC compiles the chart engine for those addresses, 110
+// to 150 B larger on every watch but aplite (measured 2026-12-25).
+static void draw_axis_lines(const ForecastPlot *p, ChartRender *r, bool zero_line) {
+    const GColor axis_color = p->night_on ? FORECAST_AXIS_COLOR_NIGHT : BOTTOM_VIEW_AXIS_COLOR;
+    const ChartLayer l = { CHART_LAYER_FRAME, .frame = {
+        .left = PLOT_AXIS_ON(p), .bottom = zero_line, .color = axis_color } };
+    chart_layer(r, &l);
+}
+
+// The hour axis, the last layer of the chart whose bottom row is the axis row: the plot's, or
+// with a bottom stripe band that band's.
+static void draw_hour_axis(ForecastPaint *paint, ChartRender *r) {
+    ChartLayer *const l = &paint->layer;
+    *l = (ChartLayer){ CHART_LAYER_AXIS, .axis = {
+        .side = GRAPH_SIDE_BOTTOM, .style = bottom_view_tick_style(),
+        .slots = paint->axis_slots } };
+    chart_layer(r, l);
+}
+
+// One stripe band, a chart of its own over the plot's columns (in the plot's record, which
+// nothing draws in any more), drawn after the plot: the top band over it first, then the bottom
+// one under its zero line, so a top stripe's cells land over the night shading draw_nights
+// carried up into their band. A band's stripes stack in line order from its top edge, a 1 px gap
+// apart; the left axis line carries on through both, so the graph's axis has no break at the
+// plot's top or between the zero line and the hour ticks. The bottom band's last row is the
+// original axis row, so the hour ticks and labels land exactly where they always do.
+static void draw_stripe_band(const ForecastPlot *p, ForecastPaint *paint, ChartRender *r,
+                             bool top) {
+#if defined(WW_LINE_STYLE)
+    const int band_h = top ? p->top : p->axis_y - p->zero_y;
+    if (band_h <= 0) { return; }
+    chart_begin(r, r->ctx, PLOT_GRID(p), GRect(p->left, top ? 0 : p->zero_y + 1, p->w, band_h));
+    ChartLayer *const l = &paint->layer;
+    int y = 0;
+    for (const Series *s = &paint->ds.series[SERIES_SECOND]; s < &paint->ds.series[SERIES_BARS];
+         ++s) {
+        if (!s->present || !SERIES_IS_STRIPE(s) || s->line.from_top != top) { continue; }
+        *l = (ChartLayer){ CHART_LAYER_STRIPE, .stripe = {
+            .values = s->line.values, .count = paint->ds.num_entries,
+            .lo = 0, .hi = FORECAST_TREND_FULL_SCALE,
+            .color = s->line.color, .y_offset = y, .height = p->stripe_h } };
+        chart_layer(r, l);
+        y += p->stripe_h + FORECAST_STRIPE_GAP;
+    }
+    draw_axis_lines(p, r, false);
+    if (!top) { draw_hour_axis(paint, r); }
+#endif
+}
+
+// The texts around and over the plot: chart-adjacent chrome, not chart layers.
+static void draw_labels(const ForecastPlot *p, ForecastPaint *paint, GContext *ctx) {
+    const ForecastDataset *const ds = &paint->ds;
+    const Series *const first = &ds->series[SERIES_FIRST];
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a days graph's weekdays under its ticks (none beside a joined Daily summary's weekdays,
     // or one whose screen has its Weekdays off).
-    if (ds->days && s_weekdays) {
-        days_labels_draw(ctx, ds, outer.origin.x, chart_def_pitch(grid),
-                         bounds.size.w - graph_left, axis_y);
-    }
+    if (ds->days && s_weekdays) { days_labels_draw(p, ds, ctx); }
     // emery: beside the graph, on it or off, naming the curve or the scale (left axis); none
     // over a days graph's empty frame.
-    const int n_hilo = first->present
-        ? draw_axis_numbers(ctx, ds, grid, h, plot_axis_y, top_band, graph_left, bounds.size.w,
-                            axis_opts, paint->hilo_ink)
-        : 0;
+    const int n_hilo = first->present ? draw_axis_numbers(p, paint, ctx) : 0;
     // emery: the grid lines' numbers with the high and low, giving way to them.
-    if (grid_n) {
-        grid_numbers_draw(ctx, paint->grid_lines, grid_n, paint->hilo_ink, n_hilo,
-                          outer.origin.x, grid_x1, temp_grid_small(ds->days));
-    }
+    if (p->num_grid_lines) { grid_numbers_draw(p, paint, ctx, n_hilo); }
 #else
-    draw_left_axis(ctx, h, plot_axis_y, first->line.values, ds->num_entries);
+    draw_left_axis(ctx, p->axis_y, p->zero_y, first->line.values, ds->num_entries);
 #endif
-#if !defined(WW_LINE_STYLE)
-#undef plot
-#endif
-#if !defined(PBL_PLATFORM_EMERY)
-#undef fr
-#undef under_bands
-#endif
-#undef GRID_X
+}
+
+// One redraw: load what the graph draws, lay it out, draw it. The steps share the paint scratch
+// (paint_scratch.h), not stack: the dataset off the stack keeps nested chart_layer/SDK graphics
+// calls enough headroom, and aplite's small app stack overflows otherwise (PC=0/LR=0). All of it
+// is recomputed each redraw. Series values are already contiguous int16 permille from PKJS, so
+// the chart layers read them directly; only the contour points + axis slots need scratch.
+static void forecast_update_proc(Layer *layer, GContext *ctx)
+{
+    MEMORY_LOG_HEAP("forecast_update:enter");
+    ForecastPaint *const paint = &g_paint_scratch.forecast;
+    load_dataset(&paint->ds);
+    MemoryHeapProbe redraw_probe = MEMORY_HEAP_PROBE_START("forecast_update");
+    if (paint->ds.num_entries < 2)
+    {
+        graphics_context_set_fill_color(ctx, theme_bg());
+        graphics_fill_rect(ctx, layer_get_bounds(layer), 0, GCornerNone);
+        MEMORY_LOG_HEAP("forecast_update:exit");
+        return;
+    }
+
+    ForecastPlot p;
+    plot_place(&p, layer);
+    plot_columns(&p, paint);
+    plot_bar_colors(&p, paint);
+    plot_rows(&p, paint);
+    plot_hour_axis(&p, paint);
+    plot_nights(&p, paint);
+    plot_temp_axis(&p, paint);
+
+    ForecastCharts c;
+    charts_begin(&c, &p, &paint->ds, ctx);
+    draw_fill(&p, paint, &c);
+    draw_nights(&p, paint, &c);
+    draw_grid_lines(&p, paint, ctx);
+    draw_bars_and_lines(&p, paint, &c);
+    draw_temperature(&p, paint, &c);
+    draw_axis_lines(&p, &c.plot, true);
+    if (p.zero_y == p.axis_y) { draw_hour_axis(paint, &c.plot); }   // else the bottom band's
+    draw_stripe_band(&p, paint, &c.plot, true);
+    draw_stripe_band(&p, paint, &c.plot, false);
+    draw_labels(&p, paint, ctx);
+
     MEMORY_HEAP_PROBE_LOG_MIN(&redraw_probe);
     MEMORY_LOG_HEAP("forecast_update:exit");
 }
