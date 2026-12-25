@@ -53,16 +53,7 @@ void graphics_context_set_fill_color(GContext *ctx, GColor color);
 void graphics_fill_rect(GContext *ctx, GRect rect, uint16_t corner_radius, GCornerMask corner_mask);
 void graphics_draw_pixel(GContext *ctx, GPoint point);
 bool gcolor_equal(GColor8 x, GColor8 y);
-// A small bitmap made in memory (chart.c, the blended pixels of a wide curve on emery).
 #define GSize(w, h) ((GSize){ (int16_t)(w), (int16_t)(h) })
-typedef struct GBitmap GBitmap;
-typedef enum { GBitmapFormat1Bit = 0, GBitmapFormat8Bit } GBitmapFormat;
-typedef enum { GCompOpAssign = 0, GCompOpSet = 5 } GCompOp;
-GBitmap *gbitmap_create_blank(GSize size, GBitmapFormat format);
-uint8_t *gbitmap_get_data(const GBitmap *bitmap);
-void gbitmap_destroy(GBitmap *bitmap);
-void graphics_context_set_compositing_mode(GContext *ctx, GCompOp mode);
-void graphics_draw_bitmap_in_rect(GContext *ctx, const GBitmap *bitmap, GRect rect);
 typedef struct GPath {
     uint32_t num_points;
     GPoint *points;
@@ -103,8 +94,8 @@ GRect layer_get_frame(const Layer *layer);
 void layer_set_hidden(Layer *layer, bool hidden);
 bool layer_get_hidden(const Layer *layer);
 
-// --- Images (layers/clock_glyphs.c), as in SDK 4.44: clock_glyphs_test.c defines the images
-// and these over them --------------------------------------------------------------------
+// --- Images (layers/clock_glyphs.c, and the blended pixels chart.c makes in memory on emery),
+// as in SDK 4.44: each test defines the ones it needs ---------------------------
 typedef struct GBitmap GBitmap;
 typedef enum GBitmapFormat {
     GBitmapFormat1Bit = 0,
