@@ -100,8 +100,8 @@ static void ensure(StatusOnDemandCache *cache, const uint8_t *keys, int n, int t
         if (key == 0 || find_key(cache, key) >= 0) { continue; }
         int slot = find_key(cache, 0);
         if (slot < 0) { break; }   // unreachable: at most GLYPH_SLOTS distinct keys
-        // A load that finds no drawing leaves the slot free, so the next draw — the
-        // minute's redraw at the latest — tries again; until then the item measures
+        // A load that finds no drawing leaves the slot free, so the bar's next draw — the
+        // hour's at the latest — tries again; until then the item measures
         // text-only, or not at all (Bluetooth, Quiet time).
         cache->images[slot] = status_row_icons_load(key, target_h);
         if (cache->images[slot].resource) { cache->keys[slot] = key; }

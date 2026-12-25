@@ -16,9 +16,10 @@ void health_graph_layer_set_full_mode(bool full);
 
 Layer *health_graph_layer_get_root(void);
 
-// Re-read the cache + mark dirty. The compute also re-measures the graph's own
-// left-axis strip (bottom_view.h), so callers owe nobody a repaint. No width is
-// reported on the loading path: the loading frame draws no left axis.
+// Re-read the cache, and mark the graph when it shows something else (new settings draw the
+// whole window, paint_all). The compute also re-measures the graph's own left-axis strip
+// (bottom_view.h). No width is reported on the loading path: the loading frame draws no
+// left axis.
 void health_graph_layer_refresh(void);
 
 void health_graph_layer_destroy(void);

@@ -1296,7 +1296,7 @@ static void text_labels_refresh()
                                         style_days());
 #endif
     // The left axis's numbers On graph or Off (emery's options; 0 elsewhere) claim no strip:
-    // the forecast then draws from the screen's left edge (forecast_update_proc).
+    // the forecast then draws from the screen's left edge (plot_place).
     if (forecast_axis_opts() & GRAPH_OPT_NUMS_MASK) {
         bottom_view_report_label_w(BOTTOM_VIEW_SRC_FORECAST, 0);
         return;
@@ -1339,7 +1339,7 @@ void forecast_layer_create(Layer *parent_layer, GRect frame)
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the layer sits LAYOUT_PAD_X in from the screen's left edge, and with the left
     // axis's numbers On graph or Off the plot starts at that edge, left of the layer's frame
-    // (forecast_update_proc's screen_left). So the layer draws unclipped inside a clip of its
+    // (plot_place's screen_left). So the layer draws unclipped inside a clip of its
     // own rows widened to the window's left edge: the plot reaches columns 0 and 1, and every
     // row outside the frame stays clipped as before, the row above it too (a bold stroke's
     // spill row and a hanging fill's zero row, chart_flip.h, with no top stripe band).

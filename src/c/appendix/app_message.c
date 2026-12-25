@@ -927,7 +927,7 @@ static void inbox_received_callback(DictionaryIterator *iterator, void *context)
         // unless an earlier block already refreshed them AFTER that rescan, as the config
         // block's whole-window refresh and the status block's refresh of every bar and the
         // strip do. Nothing a row reads is produced in between (rain_radar_layer_refresh()
-        // above is only a layer_mark_dirty), so a second pass would re-run a full three-slot
+        // above is only a paint_mark), so a second pass would re-run a full three-slot
         // persist read per row for an identical picture.
         if (!config_dirty && !status_dirty) {
             top_status_layer_refresh();

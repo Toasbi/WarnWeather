@@ -1,5 +1,8 @@
 # Countdown alerts show by the watch's clock
 
+> **Partly superseded** by [ADR 0020](0020-only-the-parts-that-changed-draw.md) (2026-12-25): a second
+> of a countdown draws only the bar that counts, no longer the whole watchface.
+
 A countdown alert counts down to a time a plugin on the phone serves: a timer's end, an event's
 start, a train's departure. The phone sends each countdown as a window and a text with ADR 0011's
 marks, in a message of its own, and the watch shows it, counts it down and takes it away by its own
