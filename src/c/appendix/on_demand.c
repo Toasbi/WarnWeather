@@ -727,6 +727,8 @@ static void pass_init(Pass *p) {
     }
 }
 
+// noinline: folded into its caller, its locals would lie under the text that one measures.
+__attribute__((noinline))
 void od_layout(int16_t content_w, const OdSlotIn slots[3], const OdSideIn sides[2],
                const int8_t bleed[2], uint8_t battery_slots, OdLayout *out) {
     // A merged alert draws nothing while its slot shows, so the bar is laid out first

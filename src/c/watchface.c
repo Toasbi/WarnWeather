@@ -8,6 +8,9 @@
 #include "services/watch_services.h"
 
 
+#if !defined(PBL_PLATFORM_APLITE)
+__attribute__((noinline))   // folded into main, its locals would hold stack while the app runs
+#endif
 static void init() {
     persist_migrate_trend_encoding();
     persist_migrate_status_line_encoding();

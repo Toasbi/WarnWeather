@@ -55,10 +55,11 @@ static uint8_t status_od_member(const StatusOdFamilies *f, const StatusRowSlot *
 // floor ("Fra…") is measured too. m[] holds the full form and OD_VARIANTS - 1
 // members, as many as any family has (test/c/status_short_text_test.c holds every
 // kind to that). Run only once a side has an item to show, so a quiet bar measures
-// nothing extra.
-static void status_od_family(StatusOdFamilies *f, int i, const StatusRowSlot *slot,
-                             const StatusSlotMeasure *full, const StatusOnDemandEnv *env,
-                             int16_t content_w) {
+// nothing extra. Always inlined: the text it measures is the deepest call of a bar's draw, and a
+// function of its own takes 136 B more of the stack there.
+static inline __attribute__((always_inline)) void status_od_family(
+        StatusOdFamilies *f, int i, const StatusRowSlot *slot, const StatusSlotMeasure *full,
+        const StatusOnDemandEnv *env, int16_t content_w) {
     OdSlotIn *in = &f->in[i];
     memset(in, 0, sizeof(*in));
 #if defined(WW_COUNTDOWNS)
