@@ -148,7 +148,7 @@ test('every declared domain is one the code requests (or, Buy Me a Coffee, links
 // own backend (the build adds its entry, required). Installing then waits for an answer on all of
 // them, so switching services or opening settings never meets a first request that fails while
 // the phone asks; a "no" is an answer too, and the install goes on. Optional, asked about when
-// first used: LocationIQ (only a location entered by hand uses it), the update check, notifications
+// first used: LocationIQ (only a location entered by hand uses it), notifications
 // and Health.
 test('every weather service, place name, holidays and Buy Me a Coffee are required; the rest is not', () => {
   ['api.weather.com', 'www.wunderground.com', 'api.open-meteo.com', 'api.met.no', 'api.brightsky.dev',
@@ -157,9 +157,7 @@ test('every weather service, place name, holidays and Buy Me a Coffee are requir
     'geocode.arcgis.com', 'geocoding-api.open-meteo.com', 'date.nager.at', 'buymeacoffee.com'].forEach((d) => {
     assert.equal(entryOf(d).required, true, d + ' is required');
   });
-  ['us1.locationiq.com', 'appstore-api.repebble.com', 'appstore-api.rebble.io'].forEach((d) => {
-    assert.equal(entryOf(d).required, false, d + ' is optional');
-  });
+  assert.equal(entryOf('us1.locationiq.com').required, false, 'LocationIQ is optional');
   assert.equal(uses.find((p) => p.name === 'Location').required, true, 'the forecast is for where you are');
   ['ShowNotifications', 'Health'].forEach((n) => assert.equal(uses.find((p) => p.name === n).required, false, n));
 });
@@ -182,9 +180,7 @@ test('each service has an entry of its own, whose reason names it', () => {
     assert.deepEqual(entry.parameters.domains, [d], d + ' has an entry of its own');
     assert.ok(entry.reason.indexOf(NAMED[d]) !== -1, d + ': "' + entry.reason + '" names ' + NAMED[d]);
   });
-  // The two app stores are one service, the update check.
-  assert.deepEqual(entryOf('appstore-api.rebble.io').parameters.domains, ['appstore-api.rebble.io', 'appstore-api.repebble.com']);
-  domains.forEach((d) => assert.ok(NAMED[d] || /^appstore-api\./.test(d), d + ': name its service here'));
+  domains.forEach((d) => assert.ok(NAMED[d], d + ': name its service here'));
 });
 
 // Pebble app 2.0.0 (1.18.0 with its permissions preview on): Pebble.showSimpleNotificationOnPebble

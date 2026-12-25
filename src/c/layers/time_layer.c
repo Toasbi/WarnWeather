@@ -1,6 +1,7 @@
 #include "time_layer.h"
 #include "c/appendix/config.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/theme.h"
 #include "c/layers/clock_glyphs.h"
 #include "c/layers/clock_ink.h"
@@ -94,6 +95,9 @@ static GFont s_time_font;          // the digits' font, where they draw as text
 static GRect s_time_box;           // the digits' box, where they draw as text
 static const char *s_am_pm_text;   // the label, "AM" or "PM"; NULL while it is off
 static GRect s_am_pm_box;          // the label's box
+#if defined(PAINT_PARTS)
+static bool s_reseat;              // the next time_layer_tick seats the clock whatever it says
+#endif
 
 #if defined(PBL_COLOR)
 // The anti-aliased digits (clock_glyphs.h), for the faces that have them. LECO draws as text.
@@ -150,8 +154,8 @@ static ClockInk time_layer_ink(void) {
 }
 
 void time_layer_create(Layer* parent_layer, GRect frame) {
-    s_container_layer = layer_create(frame);
-    layer_set_update_proc(s_container_layer, container_update);
+    s_container_layer = paint_create(frame);
+    paint_set_draw(s_container_layer, container_update);
     layer_add_child(parent_layer, s_container_layer);
     MEMORY_LOG_HEAP("after_time_layer_create");
 }
@@ -162,11 +166,22 @@ Layer *time_layer_get_root(void) {
 
 void time_layer_tick() {
     struct tm tick_time = watch_services_localtime();
+#if defined(PAINT_PARTS)
+    char old_text[sizeof(s_time_text)];
+    strcpy(old_text, s_time_text);
+    const char *const old_am_pm = s_am_pm_text;
+#endif
 
     config_format_time(s_time_text, sizeof(s_time_text), &tick_time);
 
     const bool show_am_pm = config_get()->show_am_pm;
     s_am_pm_text = show_am_pm ? (tick_time.tm_hour < 12 ? "AM" : "PM") : NULL;
+#if defined(PAINT_PARTS)
+    // A tick in the same minute (the first one after the launch, and old firmware's extra ones)
+    // finds the clock as it is.
+    if (!s_reseat && strcmp(old_text, s_time_text) == 0 && old_am_pm == s_am_pm_text) { return; }
+    s_reseat = false;
+#endif
 
     GRect bounds = layer_get_bounds(s_container_layer);
     // The label is measured in its own box (AM_PM_BOX_W), never in the band.
@@ -217,10 +232,18 @@ void time_layer_tick() {
                                     am_pm_text_w);
         s_am_pm_box = GRect(am_pm_x, am_pm_y, AM_PM_BOX_W, AM_PM_CONTENT_H);
     }
-    layer_mark_dirty(s_container_layer);
+#if defined(PAINT_PARTS)
+    // The digits' rows are all the clock inks: the label's capitals stand in them.
+    const ClockInk ink = time_layer_ink();
+    paint_ink(s_container_layer, clock_ink_top_in_band(bounds.size.h, ink), ink.ink_h);
+#endif
+    paint_mark(s_container_layer);
 }
 
 void time_layer_refresh() {
+#if defined(PAINT_PARTS)
+    s_reseat = true;   // the font, the label or the band may be another
+#endif
     s_time_font = config_time_font();
 #if defined(PBL_COLOR)
     // Every font change arrives here (main_window_refresh) before the next redraw.
@@ -232,5 +255,8 @@ void time_layer_refresh() {
 void time_layer_destroy() {
     MEMORY_LOG_HEAP("time_layer_destroy:before");
     layer_destroy(s_container_layer);
+#if defined(PBL_COLOR)
+    clock_glyphs_release();
+#endif
     MEMORY_LOG_HEAP("time_layer_destroy:after");
 }

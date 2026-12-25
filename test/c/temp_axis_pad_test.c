@@ -305,29 +305,28 @@ typedef struct {
     int anchors;
 } Plot;
 
-// forecast_update_proc's glue around the header, line for line: the lines' pass (a stripe
-// with nothing above 0 dropped), the two bands, the bars' edge (after the palette read), and
-// the margins over the content rows between the bands. n is the drawn window, the entries on
-// screen (temp_axis_drawn_entries, computed once per redraw).
+// forecast_layer.c plot_rows' and plot_temp_axis' glue around the header, step for step: the
+// lines' pass (a stripe with nothing above 0 dropped), the bars' edge, the two bands, and the
+// margins over the content rows between them. n is the drawn window, the entries on screen
+// (temp_axis_drawn_entries, computed once per redraw).
 static Plot layout(int axis_y, int inset, const Ser *s, int count, int n) {
     Plot p;
     memset(&p, 0, sizeof(p));
-    const int stripe_h = FORECAST_STRIPE_H(axis_y);
     TempAxisEdges edges = { 0, 0, 0 };
     for (int i = 0; i < count; ++i) {
         if (s[i].kind == K_BARS) { continue; }
         p.kept[i] = temp_axis_edges_add(&edges, s[i].values, n, s[i].kind == K_STRIPE,
                                         s[i].kind == K_FLOAT, s[i].from_top);
     }
-    p.stripe_band = forecast_stripe_band(edges.bottom_stripes, stripe_h, FORECAST_BOTTOM_BAND_GAP);
-    p.top_band = forecast_stripe_band(edges.top_stripes, stripe_h, FORECAST_TOP_BAND_GAP);
-    const int plot_axis_y = axis_y - p.stripe_band;
     for (int i = 0; i < count; ++i) {
         if (s[i].kind != K_BARS) { continue; }
         temp_axis_edges_add(&edges, s[i].values, n, false, false, s[i].from_top);
         p.kept[i] = true;            // bars never leave: a bar of 0 draws nothing anyway
     }
-    p.plot_h = plot_axis_y - p.top_band;
+    const ForecastBands bands = forecast_stripe_bands(edges, axis_y);
+    p.stripe_band = bands.stripe_band;
+    p.top_band = bands.top_band;
+    p.plot_h = axis_y - p.stripe_band - p.top_band;
     p.margin = temp_axis_margins(inset, p.plot_h, edges.anchors);
     p.anchors = edges.anchors;
     return p;

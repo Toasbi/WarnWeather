@@ -29,7 +29,7 @@ _Avoid_: module, feature (for the whole context).
 | Theme | palettes, night light | theme schedule | previews colours | – |
 | Settings | reads the settings message | stores, migrates, sends them | the schema and pages | – |
 | Wire transport | AppMessage inbox, persist | outbox, change detector, scheduler, battery saver | – | – |
-| App notices | release toast | news, update check, feature tips, warnings | news panel, new-features card, warnings list | `news` |
+| App notices | release toast | news, feature tips, warnings | news panel, new-features card, warnings list | `news` |
 | Health | reads the watch's health data | – | previews it | – |
 | Telemetry | – | snapshot and upload | – | `telemetry-ingest` |
 
@@ -168,6 +168,14 @@ Per-view layout facts (calendar rows, the date slot's full-date mode, graph gap,
 status tier and line id) flow one way: view spec → window → owning layer →
 consumed state (a layer static or a per-instance row field). Layers never read
 tier facts from config; config's `top_view_mode` exists only for wire and flash compatibility.
+
+**Part (of the window)**:
+One layer of the watch's window that draws on its own: the strip, the clock, the calendar, a status
+bar, the radar, a graph, Daily summary, the loading overlay (`src/c/appendix/paint.h`; not on
+aplite). A part is **marked** when what it shows changed. A render draws the marked parts and those
+that share rows with them, and the others keep their pixels
+(`docs/adr/0020-only-the-parts-that-changed-draw.md`).
+_Avoid_: dirty layer. The user's word for what a screen is made of is piece.
 
 ## Settings pipeline
 

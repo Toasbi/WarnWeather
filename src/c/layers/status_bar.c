@@ -2,6 +2,7 @@
 
 #include "status_bar.h"
 #include "status_row.h"
+#include "../appendix/paint.h"
 #include "../appendix/status_line.h"
 #include "../appendix/view_spec.h"
 
@@ -18,6 +19,11 @@ static StatusBar s_bars[STATUS_BAR_COUNT];
 // held once. status_bar_create_all seeds both before any row exists to read them.
 static uint8_t s_tier;
 static bool s_full_date;
+
+#if !defined(PBL_PLATFORM_APLITE)
+// The bars to read again, as a mask of (1 << StatusBarId): status_bar_apply_view moved them.
+static uint8_t s_moved;
+#endif
 
 #if defined(WW_VIEW_CYCLE)
 // The bars the configured views show (status_bar_set_in_use), as a mask of
@@ -122,9 +128,8 @@ static inline LayerUpdateProc bar_proc(StatusBarId id) {
 // ── Seating ──────────────────────────────────────────────────────────────────
 
 // Push this bar's bounds and the view facts into its row. Every bar's derived bounds ARE
-// layer_get_bounds(), the band frame layout_status_band() picks, so any geometric
-// change arrives through layer_set_frame(), which the SDK already marks dirty on a
-// real move.
+// layer_get_bounds(), the band frame layout_status_band() picks, so any geometric change
+// arrives with a render of the view, which draws the whole window (paint_all).
 static void apply_row(StatusBarId id) {
     StatusBar *b = &s_bars[id];
     if (!b->row || !b->layer) { return; }
@@ -141,7 +146,7 @@ static void refresh_row(StatusBarId id) {
 #endif
     apply_row(id);
     if (status_row_refresh(b->row)) {
-        layer_mark_dirty(b->layer);
+        paint_mark(b->layer);
     }
 }
 
@@ -154,8 +159,8 @@ void status_bar_create_all(Layer *parent, const ViewSpec *spec, const MainLayout
     s_full_date = layout_full_date(spec);
     for (int i = 0; i < STATUS_BAR_COUNT; i++) {
         StatusBar *b = &s_bars[i];
-        b->layer = layer_create(layout_status_band(spec, L, bar_source((StatusBarId) i)));
-        layer_set_update_proc(b->layer, bar_proc((StatusBarId) i));
+        b->layer = paint_create(layout_status_band(spec, L, bar_source((StatusBarId) i)));
+        paint_set_draw(b->layer, bar_proc((StatusBarId) i));
         layer_add_child(parent, b->layer);
         b->row = status_row_create(bar_line((StatusBarId) i));
         refresh_row((StatusBarId) i);   // seats the row (refresh_row applies first)
@@ -201,9 +206,24 @@ void status_bar_apply_view(const ViewSpec *spec, const MainLayout *L) {
         layer_set_frame(b->layer, band);
         layer_set_hidden(b->layer, !layout_status_visible(spec, src));
 
-        if (moved || view_changed) { refresh_row(id); }   // applies the view facts first
+        if (moved || view_changed) {
+#if defined(PBL_PLATFORM_APLITE)
+            refresh_row(id);   // applies the view facts first
+#else
+            s_moved |= 1u << i;
+#endif
+        }
     }
 }
+
+#if !defined(PBL_PLATFORM_APLITE)
+void status_bar_refresh_moved(void) {
+    for (int i = 0; i < STATUS_BAR_COUNT; i++) {
+        if ((s_moved >> i) & 1u) { refresh_row((StatusBarId) i); }   // applies the view facts first
+    }
+    s_moved = 0;
+}
+#endif
 
 void status_bar_refresh_all(void) {
     for (int i = 0; i < STATUS_BAR_COUNT; i++) {

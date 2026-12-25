@@ -25,8 +25,8 @@
  * the values they were last read at. Each reading is a HealthService read
  * (services/health.c), so one no row shows is not read, and none is read twice in a
  * minute. Sleep is read at most once per HEALTH_SUMMARY_SLEEP_PERIOD_S. Returns true iff a
- * reading read changed at DISPLAYED resolution — distance at 100 m, sleep at a minute,
- * matching the status-row formatting.
+ * reading read changed, sleep by the minute; whether a bar shows something else by it is the
+ * row signature's to say (status_sig.h).
  *
  * Reads via the health.h accessors today; the sleep source can later become
  * nap-inclusive (summing sleep activities across the day) with no change to any
@@ -34,7 +34,7 @@
  *
  * @param shown HEALTH_SUMMARY_* bits.
  * @param now   The current time (time(NULL)); minutes the reads and paces the sleep read.
- * @return true if a reading read differs from its held value at display resolution.
+ * @return true if a reading read differs from its held value (sleep: by a minute).
  */
 bool health_summary_sync(uint8_t shown, time_t now);
 

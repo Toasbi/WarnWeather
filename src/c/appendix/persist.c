@@ -201,9 +201,9 @@ static bool write_bool_if_changed(const uint32_t key, bool val) {
     return true;
 }
 
-// A missing int or bool reads as 0 / false (the SDK's persist_read_int and
-// persist_read_bool, and persist_store.c's on emery), so the getters whose default is 0
-// read without asking whether the key exists first.
+// A missing int or bool reads as 0 / false (persist_store.c's reads, and on aplite the SDK's
+// persist_read_int and persist_read_bool), so the getters whose default is 0 read without
+// asking whether the key exists first.
 
 // Removes a slot whose absence is its "nothing" value. True when it was there: the
 // change report of every setter that clears by deleting.

@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "c/appendix/paint.h"
 #include "c/windows/layout.h"
 #include "c/appendix/status_line.h"
 #include "c/layers/status_row.h"
@@ -30,6 +31,14 @@ struct Layer {
     bool hidden;
 };
 struct StatusRow { uint8_t line_id; };
+
+// A render of the view, as main_window.c's render_active_view does it.
+static void apply_view(const ViewSpec *spec, const MainLayout *L) {
+    status_bar_apply_view(spec, L);
+#if !defined(PBL_PLATFORM_APLITE)
+    status_bar_refresh_moved();
+#endif
+}
 
 static int s_failures;
 static int s_sequence;
@@ -116,16 +125,7 @@ void layer_destroy(Layer *layer) {
     free(layer);
 }
 
-void layer_set_frame(Layer *layer, GRect frame) {
-    // The real SDK marks a layer dirty when its frame actually changes; a bar whose
-    // band moves relies on exactly that for its repaint, so the stub reproduces it.
-    if (frame.origin.x != layer->frame.origin.x || frame.origin.y != layer->frame.origin.y
-            || frame.size.w != layer->frame.size.w || frame.size.h != layer->frame.size.h) {
-        int id = line_of_layer(layer);
-        if (id >= 0) { s_dirty_count[id]++; }
-    }
-    layer->frame = frame;
-}
+void layer_set_frame(Layer *layer, GRect frame) { layer->frame = frame; }
 
 GRect layer_get_frame(const Layer *layer) { return layer->frame; }
 bool grect_equal(const GRect *const a, const GRect *const b) {
@@ -135,6 +135,13 @@ bool grect_equal(const GRect *const a, const GRect *const b) {
 
 void layer_set_hidden(Layer *layer, bool hidden) { layer->hidden = hidden; }
 bool layer_get_hidden(const Layer *layer) { return layer->hidden; }
+
+#if defined(PAINT_PARTS)
+// The bars' parts, here plain layers (paint_test.c has the real ones).
+Layer *paint_create(GRect frame) { return layer_create(frame); }
+void paint_set_draw(Layer *part, LayerUpdateProc draw) { layer_set_update_proc(part, draw); }
+void paint_mark(Layer *part) { layer_mark_dirty(part); }
+#endif
 
 // --- StatusRow stubs ---------------------------------------------------------
 
@@ -287,13 +294,13 @@ static void apply_view_assigns_bands_and_visibility(void) {
 
     // Swap the forecast into the LOWER slot: same content, different band.
     ViewSpec swapped = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_FORECAST, LAYOUT_TIER_COMPACT);
-    status_bar_apply_view(&swapped, &L);
+    apply_view(&swapped, &L);
     expect_int("swap.forecast_takes_lower", s_layer_of[fc]->frame.origin.y, 90);
     expect_int("swap.forecast_visible", s_layer_of[fc]->hidden, 0);
 
     // A view with no forecast source at all hides the bar but still frames it.
     ViewSpec none = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    status_bar_apply_view(&none, &L);
+    apply_view(&none, &L);
     expect_int("nosrc.forecast_hidden", s_layer_of[fc]->hidden, 1);
     expect_int("nosrc.still_framed", s_layer_of[fc]->frame.size.w, 144);
 
@@ -312,7 +319,7 @@ static void tier_and_full_date_are_change_gated(void) {
     reset_records();
 
     // Same spec => no re-apply, no refresh, no repaint.
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
     expect_int("same_spec.no_apply", s_apply_count[fc], 0);
     expect_int("same_spec.no_refresh", s_refresh_count[fc], 0);
     expect_int("same_spec.no_dirty", s_dirty_count[fc], 0);
@@ -320,35 +327,34 @@ static void tier_and_full_date_are_change_gated(void) {
     // Changed tier => applies and refreshes.
     ViewSpec full = spec_of(3, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_FULL);
     reset_records();
-    status_bar_apply_view(&full, &L);
+    apply_view(&full, &L);
     expect_int("new_tier.applied", s_last_tier[fc], LAYOUT_TIER_FULL);
     expect_int("new_tier.refreshed", s_refresh_count[fc] >= 1, 1);
     expect_int("new_tier.dirty", s_dirty_count[fc] >= 1, 1);
 
     // Changed tier with UNCHANGED content => applies + refreshes but must not
-    // repaint (the forecast bar has no geometry tracking; the SDK's own
-    // layer_set_frame dirty covers a real band move).
+    // repaint (a new view draws the whole window: main_window.c render_active_view).
     s_refresh_changed = false;
     reset_records();
     ViewSpec compact = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    status_bar_apply_view(&compact, &L);
+    apply_view(&compact, &L);
     expect_int("tier_change_same_content.applied", s_last_tier[fc], LAYOUT_TIER_COMPACT);
     expect_int("tier_change_same_content.refreshed", s_refresh_count[fc] >= 1, 1);
     expect_int("tier_change_same_content.no_dirty", s_dirty_count[fc], 0);
 
     // No calendar => the date slot renders the full date.
     ViewSpec nocal = spec_of(0, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_NONE);
-    status_bar_apply_view(&nocal, &L);
+    apply_view(&nocal, &L);
     expect_int("nocal.full_date", s_last_full_date[fc], 1);
 #if defined(WW_VIEW_CYCLE)
     // Colour watches: a radar top carries 3 calendar rows (it compiles at the full
     // tier) but draws no calendar — the full date, not the month.
     ViewSpec cal3 = spec_of(3, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_FULL);
-    status_bar_apply_view(&cal3, &L);
+    apply_view(&cal3, &L);
     expect_int("cal3.month", s_last_full_date[fc], 0);
     ViewSpec radar_top = cal3;
     radar_top.top = TOP_BAND_RADAR;
-    status_bar_apply_view(&radar_top, &L);
+    apply_view(&radar_top, &L);
     expect_int("radar_top.full_date", s_last_full_date[fc], 1);
 #endif
 
@@ -366,7 +372,7 @@ static void live_health_gate(void) {
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
     MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
     status_bar_create_all(&parent, &spec, &L);
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
 
     expect_int("health.none_initially", status_bar_visible_live_health(), 0);
 
@@ -384,13 +390,13 @@ static void live_health_gate(void) {
     // minute handler asks about the view on screen, not about configured lines,
     // and a hidden bar is re-resolved by the refresh_all that unhides it.
     ViewSpec hidden = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    status_bar_apply_view(&hidden, &L);
+    apply_view(&hidden, &L);
     expect_int("health.hidden_not_seen", status_bar_visible_live_health(), 0);
     reset_records();
     status_bar_refresh_live_health();
     expect_int("health.hidden_not_refreshed", s_refresh_count[STATUS_LINE_FORECAST], 0);
 
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
     s_live_health[STATUS_LINE_FORECAST] = 0;
     reset_records();
     status_bar_refresh_live_health();
@@ -417,7 +423,7 @@ static void tick_refreshes_visible_ticking_bars(void) {
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
     MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
     status_bar_create_all(&parent, &spec, &L);
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
     const int fc = STATUS_LINE_FORECAST;
 
     reset_records();
@@ -439,13 +445,13 @@ static void tick_refreshes_visible_ticking_bars(void) {
     s_refresh_changed = true;
 
     ViewSpec hidden = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    status_bar_apply_view(&hidden, &L);
+    apply_view(&hidden, &L);
     reset_records();
     status_bar_tick();
     expect_int("on_demand.hidden_not_refreshed", s_refresh_count[fc], 0);
 
     // The next view that shows the bar again brings it back into the tick.
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
     reset_records();
     status_bar_tick();
     expect_int("on_demand.shown_again_refreshed", s_refresh_count[fc], 1);
@@ -472,7 +478,7 @@ static void system_change_refreshes_every_visible_bar(void) {
     ViewSpec spec = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
     MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
     status_bar_create_all(&parent, &spec, &L);
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
     const int fc = STATUS_LINE_FORECAST;
 
     reset_records();
@@ -485,7 +491,7 @@ static void system_change_refreshes_every_visible_bar(void) {
     expect_int("system.no_items_not_on_tick", s_refresh_count[fc], 0);
 
     ViewSpec hidden = spec_of(2, STATUS_SRC_NONE, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    status_bar_apply_view(&hidden, &L);
+    apply_view(&hidden, &L);
     reset_records();
     status_bar_system_changed();
     expect_int("system.hidden_not_refreshed", s_refresh_count[fc], 0);
@@ -520,7 +526,7 @@ static void radar_bar_is_a_first_class_bar(void) {
     // uses-live-health accessor, so it never refreshed on a health update and a
     // Steps slot there froze for an unbounded time.
 #if defined(PBL_HEALTH)
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
     s_live_health[rd] = 1;
     expect_int("radar.live_health_seen", status_bar_visible_live_health(), 1);
     reset_records();
@@ -531,7 +537,7 @@ static void radar_bar_is_a_first_class_bar(void) {
     s_live_health[fc] = 4;
     expect_int("radar.readings_or", status_bar_visible_live_health(), 1 | 4);
     ViewSpec radar_only = spec_of(2, STATUS_SRC_RADAR, STATUS_SRC_NONE, LAYOUT_TIER_FULL);
-    status_bar_apply_view(&radar_only, &L);
+    apply_view(&radar_only, &L);
     expect_int("radar.hidden_bar_reads_none", status_bar_visible_live_health(), 1);
 #endif
 
@@ -542,9 +548,7 @@ static void radar_bar_is_a_first_class_bar(void) {
 
 #if defined(PBL_HEALTH)
 // The Health bar sits in its band like every other bar: 3.0.0 dropped the 2 px it used to
-// give up in the dual-row compact view. A band that moves still repaints through the SDK's
-// own frame-change dirty (emulated by the stub's layer_set_frame), and the row's bounds are
-// exactly layer_get_bounds().
+// give up in the dual-row compact view. The row's bounds are exactly layer_get_bounds().
 static void health_bar_sits_in_its_band(void) {
     Layer parent = {0};
     s_refresh_changed = true;
@@ -562,7 +566,7 @@ static void health_bar_sits_in_its_band(void) {
     s_refresh_changed = false;
     reset_records();
     ViewSpec dense = spec_of(2, STATUS_SRC_HEALTH, STATUS_SRC_FORECAST, LAYOUT_TIER_FULL);
-    status_bar_apply_view(&dense, &L);
+    apply_view(&dense, &L);
     expect_int("health.dense.frame_y", s_layer_of[hl]->frame.origin.y, 4);
     expect_int("health.dense.frame_h", s_layer_of[hl]->frame.size.h, 20);
     expect_int("health.dense.bounds_h", s_last_bounds[hl].size.h, 20);
@@ -572,23 +576,22 @@ static void health_bar_sits_in_its_band(void) {
     // Swapped into the lower band, it takes the frame the Forecast bar had there.
     const GRect forecast_lower = s_layer_of[STATUS_LINE_FORECAST]->frame;
     ViewSpec lower = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_HEALTH, LAYOUT_TIER_FULL);
-    status_bar_apply_view(&lower, &L);
+    apply_view(&lower, &L);
     expect_int("health.lower.frame_y", s_layer_of[hl]->frame.origin.y, forecast_lower.origin.y);
     expect_int("health.lower.frame_h", s_layer_of[hl]->frame.size.h, forecast_lower.size.h);
     expect_int("health.lower.band_y", forecast_lower.origin.y, 90);
 
-    // A band that really moves re-seats the row and repaints it through the frame change.
-    status_bar_apply_view(&dense, &L);
+    // A band that really moves re-seats the row.
+    apply_view(&dense, &L);
     reset_records();
     MainLayout moved = layout_of(GRect(0, 6, 144, 18), GRect(0, 90, 144, 16));
-    status_bar_apply_view(&dense, &moved);
+    apply_view(&dense, &moved);
     expect_int("health.moved.frame_y", s_layer_of[hl]->frame.origin.y, 6);
     expect_int("health.moved.bounds_h", s_last_bounds[hl].size.h, 18);
-    expect_int("health.moved.dirties", s_dirty_count[hl] >= 1, 1);
 
     // Re-applying the same view must not repaint, or even re-seat, again.
     reset_records();
-    status_bar_apply_view(&dense, &moved);
+    apply_view(&dense, &moved);
     expect_int("health.same_view.no_dirty", s_dirty_count[hl], 0);
     expect_int("health.same_view.no_apply", s_apply_count[hl], 0);
 
@@ -607,7 +610,7 @@ static void health_bar_refreshes_like_every_bar(void) {
     ViewSpec spec = spec_of(2, STATUS_SRC_HEALTH, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
     MainLayout L = layout_of(GRect(0, 4, 144, 20), GRect(0, 90, 144, 16));
     status_bar_create_all(&parent, &spec, &L);
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
 
     const int hl = STATUS_LINE_HEALTH;
     reset_records();
@@ -620,7 +623,7 @@ static void health_bar_refreshes_like_every_bar(void) {
     expect_int("health_bar.visible_refreshed", s_refresh_count[hl] >= 1, 1);
 
     ViewSpec off = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
-    status_bar_apply_view(&off, &L);
+    apply_view(&off, &L);
     reset_records();
     status_bar_refresh_live_health();
     expect_int("health_bar.hidden_not_refreshed", s_refresh_count[hl], 0);
@@ -647,7 +650,7 @@ static void extra_bars_are_bars_too(void) {
     status_bar_create_all(&parent, &spec, &L);
     const int b4 = STATUS_LINE_BAR4, b5 = STATUS_LINE_BAR5, b6 = STATUS_LINE_BAR6;
     expect_int("extra.created", s_layer_of[b4] && s_layer_of[b5] && s_layer_of[b6], 1);
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
     expect_int("extra.bar4_upper", s_layer_of[b4]->frame.origin.y, 4);
     expect_int("extra.bar6_lower", s_layer_of[b6]->frame.origin.y, 120);
     expect_int("extra.bar6_height", s_layer_of[b6]->frame.size.h, 24);
@@ -676,7 +679,7 @@ static void extra_bars_are_bars_too(void) {
     memset(s_ticks, 0, sizeof(s_ticks));
     // Bar 5 takes the lower band when a view puts it there.
     ViewSpec five = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_BAR5, LAYOUT_TIER_FULL);
-    status_bar_apply_view(&five, &L);
+    apply_view(&five, &L);
     expect_int("extra.bar5_lower", s_layer_of[b5]->frame.origin.y == 120 && !s_layer_of[b5]->hidden, 1);
     expect_int("extra.bar4_hidden_again", s_layer_of[b4]->hidden && s_layer_of[b6]->hidden, 1);
 
@@ -725,7 +728,7 @@ static void unused_bars_are_never_read(void) {
     // A full-tier view: the reframe reads the bar in use and passes the Health bar by.
     reset_records();
     ViewSpec full = spec_of(3, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_FULL);
-    status_bar_apply_view(&full, &L);
+    apply_view(&full, &L);
     expect_int("unused.reframe_reads_forecast", s_refresh_count[fc], 1);
     expect_int("unused.reframe_skips_health", s_refresh_count[hl], 0);
 
@@ -772,7 +775,7 @@ static void flick_reaches_the_visible_bars(void) {
     ViewSpec spec = spec_of(2, STATUS_SRC_BAR4, STATUS_SRC_BAR6, LAYOUT_TIER_FULL);
     MainLayout L = layout_of(GRect(0, 4, 200, 24), GRect(0, 120, 200, 24));
     status_bar_create_all(&parent, &spec, &L);
-    status_bar_apply_view(&spec, &L);
+    apply_view(&spec, &L);
     expect_int("flick.none", (int) status_bar_flick_shown(), 0);
     s_flick[STATUS_LINE_BAR4] = 1u << 2;
     s_flick[STATUS_LINE_BAR6] = STATUS_ROW_FLICK_RAIN | (1u << 5);
@@ -782,7 +785,7 @@ static void flick_reaches_the_visible_bars(void) {
                status_bar_flick_shown() == ((1u << 2) | (1u << 5) | STATUS_ROW_FLICK_RAIN), 1);
     // The next view shows the other two.
     ViewSpec five = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_BAR5, LAYOUT_TIER_FULL);
-    status_bar_apply_view(&five, &L);
+    apply_view(&five, &L);
     expect_int("flick.next_view",
                status_bar_flick_shown() == ((1u << 7) | STATUS_ROW_FLICK_RAIN_SHRINKS), 1);
     status_bar_destroy_all();

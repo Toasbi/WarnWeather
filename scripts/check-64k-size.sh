@@ -24,6 +24,13 @@
 # own allocations plus the firmware's 2 KB health cache, which a health read holds for a
 # moment.
 #
+# December 2026, once the watch code links as one program, keeps its stored values in RAM and,
+# on basalt, the clock's digits: 3.9.0 and the new build side by side on the emulator, three
+# screens of the fixture heap-heaviest with flicks, Quick View and a notification. A fixture
+# build reads no health, so the 2 KB cache is not in these. Lowest free heap, 3.9.0 then new:
+# basalt 8788 B, 9124 B; diorite 11348 B, 12596 B; flint 11236 B, 12492 B. Basalt lets go of the
+# digits while less than 6.5 KB is free (layers/clock_glyphs.c).
+#
 # Earlier, provisionally: "Draw from: Top" (basalt +144 B, diorite/flint +192 B; stack
 # +16 B on the forecast paint path, +16 B on the radar's), the temperature curve's margins
 # with the hi/lo labels lined up on it (net basalt +252 B, diorite/flint +248 B; stack
@@ -54,9 +61,9 @@ wt_root=$(git rev-parse --show-toplevel)
 ram=65536
 # platform:ceiling (B of text+data+bss)
 ceilings=(
-  "basalt:${BASALT_IMAGE_CEILING:-54801}"
-  "diorite:${DIORITE_IMAGE_CEILING:-53257}"
-  "flint:${FLINT_IMAGE_CEILING:-53365}"
+  "basalt:${BASALT_IMAGE_CEILING:-53537}"
+  "diorite:${DIORITE_IMAGE_CEILING:-51139}"
+  "flint:${FLINT_IMAGE_CEILING:-51247}"
 )
 
 # Build if an ELF is missing (a prior `mise build` leaves them in place).

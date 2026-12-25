@@ -1,8 +1,8 @@
 'use strict';
 
 // The forecast graph's draw order around the filled area and the rain bars
-// (forecast_layer.c forecast_update_proc). No host test compiles the update proc, so this
-// reads the source, as snooze-visual-location.test.js does; what each layer draws is the
+// (forecast_layer.c forecast_update_proc and its draw_* steps). No host test compiles them, so
+// this reads the source, as snooze-visual-location.test.js does; what each layer draws is the
 // chart engine's, drawn pixel by pixel in test/c/chart_raster_test.c. The settings page's
 // pictures mirror the same order (test/page/settings/config-blocks.test.js).
 
@@ -37,29 +37,47 @@ function at(text, re, what) {
   return m.index;
 }
 
-var proc = functionBody(readC('src/c/layers/forecast_layer.c'),
-  'static void forecast_update_proc(Layer *layer, GContext *ctx)');
+var source = readC('src/c/layers/forecast_layer.c');
+var proc = functionBody(source, '\nstatic void forecast_update_proc(Layer *layer, GContext *ctx)');
+var nights = functionBody(source, '\nstatic void draw_nights(');
+var barsAndLines = functionBody(source, '\nstatic void draw_bars_and_lines(');
 
 /**
- * The filled area's night re-shade in forecast_update_proc: from its `if` to its chart_layer().
+ * The filled area's night re-shade in draw_nights: from its `if` to its chart_layer().
  * @returns {{at: number, block: string}} Where its layer starts, and its text.
  */
 function nightUnder() {
-  var under = at(proc, /CHART_LAYER_HATCH, \.from_top = second_top, \.hatch = \{[^}]*\.contour\s*= area_pts/,
+  var under = at(nights, /CHART_LAYER_HATCH,\s*\.from_top = SERIES_FROM_TOP\(&paint->ds\.series\[SERIES_SECOND\]\), \.hatch = \{[^}]*\.contour\s*= paint->area_pts/,
     'the filled area\'s re-shade');
-  return { at: under, block: proc.slice(proc.lastIndexOf('if (', under), proc.indexOf('chart_layer(', under)) };
+  return { at: under, block: nights.slice(nights.lastIndexOf('if (p->fill_on', under),
+    nights.indexOf('chart_layer(', under)) };
 }
+
+test('the plot draws its fill first, then the night, the grid lines, the bars and lines, and the curve', function () {
+  // Drawing order is z-order: each step paints over the ones before it.
+  var steps = ['draw_fill', 'draw_nights', 'draw_grid_lines', 'draw_bars_and_lines',
+    'draw_temperature', 'draw_axis_lines', 'draw_stripe_band', 'draw_labels'];
+  var called = steps.map(function (step) {
+    return at(proc, new RegExp('^    ' + step + '\\(&p, ', 'm'), 'the step ' + step);
+  });
+  assert.deepEqual(called, called.slice().sort(function (a, b) { return a - b; }), steps.join(', '));
+  // The top stripe band covers the night shading carried up into it, so it draws after it; the
+  // bottom one draws the hour axis over its last row, so it comes last.
+  assert.ok(proc.indexOf('draw_stripe_band(&p, paint, &c.plot, true)')
+    < proc.indexOf('draw_stripe_band(&p, paint, &c.plot, false)'), 'the top band, then the bottom one');
+});
 
 test('the night hatch runs over the fill and the colour underlay covers it there', function () {
   // Inside the filled area the night shows by the underlay's colour, with the area's own hatch
   // over it in the colour the phone decided (test/forecast-graphs/domain/graph-wire.test.js:
   // the night base's own colour where the area has none).
-  var over = at(proc, /CHART_LAYER_HATCH, \.hatch = \{[^}]*\.contour\s*= NULL/, 'the full-height hatch');
+  var over = at(nights, /CHART_LAYER_HATCH, \.hatch = \{[^}]*\.contour\s*= NULL/, 'the full-height hatch');
   var under = nightUnder();
-  var dayLine = at(proc, /day_lines_draw\(&cr, ds\)/, 'the day line');
+  var dayLine = at(nights, /day_lines_draw\(&c->plot, &paint->ds\)/, 'the day line');
+  assert.match(nights, /^[^{]*\{\s*if \(!p->night_on\) \{ return; \}/, 'nothing without the night shading');
   assert.ok(over < under.at, 'the re-shade draws over the full-height hatch');
   assert.ok(under.at < dayLine, 'and the day line over both');
-  assert.match(under.block, /if \(night_on && fill_on && !theme_is_bw\(\)\)/,
+  assert.match(under.block, /if \(p->fill_on && !theme_is_bw\(\)\)/,
     'a colour theme alone re-shades: B&W keeps the full-height hatch in the fill');
   assert.match(under.block, /\.underlay_color\s*= NIGHT_C\(NIGHT_INK_AREA_BASE\)/,
     'in the night base');
@@ -72,16 +90,16 @@ test('the night hatch runs over the fill and the colour underlay covers it there
 test('the Main metric\'s line without its fill draws behind the rain bars', function () {
   // The owner, 2026-12-12: "the precipitation metric, if its not the area fill, always behind
   // the rain bars". Its marks, and every other metric's, stay over the bars.
-  assert.match(proc, /const bool line_behind = line_on && !fill_on\s*&& series_style_pick\(second->line, CHART_LINE_SOLID\) == CHART_LINE_SOLID;/,
+  assert.match(barsAndLines, /const bool line_behind = p->line_on && !p->fill_on\s*&& series_style_pick\(second->line, CHART_LINE_SOLID\) == CHART_LINE_SOLID;/,
     'a solid line without its fill');
-  var behind = at(proc, /if \(line_behind\) \{\s*draw_metric_line\(fr, second,/, 'the line behind the bars');
-  var bars = at(proc, /CHART_LAYER_BARS/, 'the rain bars');
-  var over = at(proc, /if \(line_on && !line_behind\) \{\s*draw_metric_line\(fr, second,/,
+  var behind = at(barsAndLines, /if \(line_behind\) \{\s*draw_metric_line\(p, r, second,/, 'the line behind the bars');
+  var bars = at(barsAndLines, /CHART_LAYER_BARS/, 'the rain bars');
+  var over = at(barsAndLines, /if \(p->line_on && !line_behind\) \{\s*draw_metric_line\(p, r, second,/,
     'the line over its fill, or the marks');
-  var marks = at(proc, /for \(SeriesId sid = SERIES_THIRD; sid < SERIES_BARS; \+\+sid\)/, 'the other metrics');
+  var marks = at(barsAndLines, /for \(SeriesId sid = SERIES_THIRD; sid < SERIES_BARS; \+\+sid\)/, 'the other metrics');
   assert.ok(behind < bars, 'the line draws before the bars');
   assert.ok(bars < over, 'the line over its fill, or the marks, after them');
   assert.ok(over < marks, 'and the other metrics\' marks over the Main metric');
-  assert.equal(proc.split('draw_metric_line(fr, second,').length - 1, 2,
+  assert.equal(source.split('draw_metric_line(p, r, second,').length - 1, 2,
     'the Main metric draws at those two places only');
 });

@@ -110,10 +110,9 @@ function boot(t, platform, plugins, seed) {
   };
   const KEYS = require('../../src/pkjs/settings/domain/storage-keys.js');
   const pkg = require('../../package.json');
-  // Same seeding as index-boot.test.js: no fetch and no update check on the first tick.
+  // Same seeding as index-boot.test.js: no fetch on the first tick.
   store[KEYS.LAST_FETCH_SUCCESS_KEY] = JSON.stringify({ time: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     name: 'Berlin' });
-  store.last_update_check = String(Date.now());
   store['clay-settings'] = JSON.stringify((seed && seed.settings) || PICKED);
   const values = (seed && seed.values) || { [KEY]: VALUE };
   store[KEYS.PLUGIN_VALUES] = JSON.stringify(values);

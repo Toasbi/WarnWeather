@@ -20,8 +20,8 @@
 #if defined(PBL_PLATFORM_EMERY)
 #if !defined(WW_LINE_STYLE)
 // emery: the numbers on the graph keep inside the rows under the top stripe band
-// (forecast_update_proc's top_band, `top` here), which only a WW_LINE_STYLE build lays out.
-#error "emery's left-axis numbers read top_band, which needs WW_LINE_STYLE"
+// (forecast_layer.c plot_rows, `top` here), which only a WW_LINE_STYLE build lays out.
+#error "emery's left-axis numbers read the top stripe band, which needs WW_LINE_STYLE"
 #endif
 
 // emery: whether the hi/lo numbers' extremes run over series s: the temperature always, and

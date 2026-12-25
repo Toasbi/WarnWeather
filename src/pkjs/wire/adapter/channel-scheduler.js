@@ -38,7 +38,7 @@ var NOTICE_SOON_TRIES = 5;
  * @param {function(string, Function=, Function=):void} deps.resendStatus Re-bake the status category from the last bake's payload against the live settings and send it (status-rebake.js); calls onSuccess after ACK (or immediately when unchanged or there is nothing to re-bake), onFailure on NACK.
  * @param {function():boolean} deps.shouldFetchNow True when a non-forced refresh is due.
  * @param {function():void} deps.refreshHolidays Ensure holiday data is cached; new data comes back through onHolidaysUpdated.
- * @param {function():void} deps.checkForUpdate Once-per-day appstore update check.
+ * @param {function():void} deps.onTick The app's own jobs of the minute, run at the end of every tick.
  * @param {function():void} deps.clearClayCache Forget the last-sent Clay so the next send goes through.
  * @param {function():void} deps.clearWeatherCaches Forget the last-sent weather categories.
  * @param {function(Function=, Function=):void} [deps.clearNoticeOnWatch] Push the NOTICE_TEXT still due once a pure OK on a notice's warning took its line off ('' clears the watch overlay): at the config close, or over the settings page's line (onNoticeAcked); calls onSuccess after ACK (or immediately when unchanged), onFailure on NACK.
@@ -563,7 +563,7 @@ function createChannelScheduler(deps) {
      * already carried the flipped theme this tick — one Clay send per tick
      * keeps the half-duplex channel clean), send countdown entries and a notice
      * line still owed once the channel is free, attempt a non-forced weather
-     * fetch when due, run the daily update check, then re-arm one minute out.
+     * fetch when due and run the app's own jobs, re-armed one minute out.
      *
      * @returns {void}
      */
@@ -592,7 +592,7 @@ function createChannelScheduler(deps) {
         if (deps.shouldFetchNow()) {
             deps.startFetch(false);
         }
-        deps.checkForUpdate();
+        deps.onTick();
     }
 
     /**

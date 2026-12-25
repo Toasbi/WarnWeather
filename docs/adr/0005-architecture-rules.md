@@ -44,7 +44,7 @@ of their own, separate from edits.
 | Health | steps and heart rate (the watch reads them; the settings page previews them) |
 | Settings | stored settings, migrations, the settings message |
 | Wire transport | outbox, change detector, channel scheduler, battery saver, packing and units |
-| App notices | release notification, news, update check, watch notifications |
+| App notices | release notification, news, watch notifications |
 | Telemetry | snapshot, upload, ingest, diagnostics |
 
 Two homes are not contexts:
@@ -90,9 +90,10 @@ checks that no other module queries Supabase.
   the layers, not in `windows/` (`appendix/view_spec.h`, and the clock's ink model in
   `appendix/clock_seat.h`). HealthService calls stay in `services/health.c`, and the SDK's
   persist calls in `appendix/persist_store.{c,h}`, the one writer of the store, whose RAM
-  copy of it on emery only its own writes keep exact. No include cycles. Aplite twins and
-  contract files follow ADR 0001. Inside each layer, files group by domain context where the
-  code has one (chart and graph, radar and rain, status row, calendar, palette and theme).
+  copy of it (on every watch but aplite) only its own writes keep exact. No include cycles.
+  Aplite twins and contract files follow ADR 0001. Inside each layer, files group by domain
+  context where the code has one (chart and graph, radar and rain, status row, calendar,
+  palette and theme).
 - Settings page: `config-ui/` is the engine (rendering, show-when, controls) and knows
   nothing of WarnWeather's settings; `src/pkjs/page/<context>/` holds the schema, pages and
   previews that use it, grouped by context. A module both the page and the phone app use (a

@@ -31,7 +31,7 @@ const SPAN_H = read('src/c/appendix/forecast_span.h');
 const EMERY = platform.computeEnv({ platform: 'emery' });
 // A custom layout of one view, the health graph in the top band over the forecast body: the
 // two share the screen, each graph past its own labels' strip (bottom_view.h), and the forecast
-// starts at the screen's edge with the numbers On graph or Off (forecast_layer.c graph_left).
+// starts at the screen's edge with the numbers On graph or Off (forecast_layer.c plot_place).
 const SHARED_VIEW = {
   layoutPreset: 'custom', healthMode: 'all', viewCount: '1', viewTop0: 'health', viewBody0: 'forecast'
 };
@@ -96,7 +96,7 @@ test('the geometry is the watch\'s', () => {
   // A forecast with no left axis starts at the screen's edge on every view, the health graph on
   // its screen or not.
   assert.match(forecastC,
-    /graph_left = axis_on \? bottom_view_graph_inset\(BOTTOM_VIEW_SRC_FORECAST\) : screen_left;/);
+    /p->left = p->axis_on \? bottom_view_graph_inset\(BOTTOM_VIEW_SRC_FORECAST\) : p->screen_left;/);
   // The long class's pitch.
   assert.equal(spanHours.PITCH_MIN, cDefine(SPAN_H, 'FORECAST_SPAN_LONG_PITCH_MIN'));
   assert.equal(spanHours.PITCH_MAX, cDefine(SPAN_H, 'FORECAST_SPAN_LONG_PITCH_MAX'));

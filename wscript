@@ -272,6 +272,17 @@ def build(ctx):
         # -68 B on aplite. The loader's relocations stay the .rel.data ones it already
         # had; .rel.text holds no absolute relocation either way.
         ctx.env.CFLAGS += ['-include', ctx.path.find_node('src/c/hidden_visibility.h').abspath()]
+        # The app is compiled as one program (link-time optimization, one partition), so the
+        # compiler drops and shares code across files: the image is 4356 B smaller on basalt,
+        # 4218 B on diorite and flint and 6290 B on emery, and every byte of it is heap.
+        # -fno-inline-functions-called-once goes with it: without it GCC folds whole call chains
+        # into one function whose frame holds every local at once. The app's stack went 264 B
+        # deeper that way and ran past its 2 KB on flint, which crashed; with it the stack is no
+        # deeper than without LTO. aplite keeps its frozen image (docs/adr/0001).
+        if platform != 'aplite':
+            ctx.env.CFLAGS += ['-flto', '-fno-inline-functions-called-once']
+            ctx.env.LINKFLAGS += ['-flto', '-flto-partition=none',
+                                  '-fno-inline-functions-called-once', '-Os']
         # Rain radar is a rich feature aplite cannot afford: on the 24 KB Pebble
         # Classic the extra layer + drawing code starved the boot heap and the
         # watchface OOM-faulted before first paint. Every other platform defines

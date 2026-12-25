@@ -42,7 +42,7 @@
 // the health graph's strip alone (bottom_view.h). The hi/lo labels are taken as two digits, the
 // common case: 176 px with Larger graph fonts, 180 px without; 174 px and 178 px in bold. With
 // the numbers On graph or Off the forecast claims no strip and spans the whole 200 px screen on
-// every view (forecast_layer.c forecast_update_proc).
+// every view (forecast_layer.c plot_place).
 // What only the watch knows moves W a little: a one-digit, negative or three-digit temperature
 // moves the count by an hour or so (docs/adr/0004-forecast-span-is-the-data.md, "The long
 // option names the hours it shows").

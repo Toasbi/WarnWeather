@@ -159,11 +159,10 @@ function installIndexRuntime(opts) {
   };
   /**
    * Pre-boot state that keeps the first ticks off the network: a fetch-success
-   * marker an hour ahead (no weather fetch) and a fresh update-check stamp.
+   * marker an hour ahead (no weather fetch).
    */
   h.quietNetwork = function () {
     store.lastFetchSuccess = JSON.stringify({ time: new RealDate(clock.now + 3600e3).toISOString() });
-    store.last_update_check = String(clock.now);
   };
   h.restore = function () {
     h.purge();

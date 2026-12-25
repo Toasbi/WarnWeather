@@ -8,7 +8,8 @@
 // white, with the rounded corners: WW_LINE_CURVE; the curves' cases alone, the bars and the
 // re-shade being the colour watches' pictures) and as emery is (colour, with the corners). A
 // line's strokes the canvas records point by point instead, each with its colour (a slanted
-// stroke is the SDK's to draw).
+// stroke is the SDK's to draw). How chart.c inks a curve, most of its columns by rects of its own,
+// is held to the firmware's strokes pixel by pixel (test_curve_strokes).
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -72,11 +73,75 @@ void graphics_context_set_stroke_width(GContext *ctx, uint8_t stroke_width) {
     s_stroke_width = stroke_width;
 }
 
-void graphics_fill_rect(GContext *ctx, GRect rect, uint16_t corner_radius, GCornerMask corner_mask) {
+// A line's strokes, recorded: each from the point the last one ended on, in its colour.
+#define MAX_STROKES 64
+static GPoint s_stroke_from[MAX_STROKES], s_stroke_to[MAX_STROKES];
+static uint8_t s_stroke_ink[MAX_STROKES];
+static int s_strokes;
+static bool s_record;
+
+static void record_stroke(GPoint p0, GPoint p1, GColor color) {
+    if (s_strokes < MAX_STROKES) {
+        s_stroke_from[s_strokes] = p0;
+        s_stroke_to[s_strokes] = p1;
+        s_stroke_ink[s_strokes] = color.argb;
+    }
+    s_strokes++;
+}
+
+// A 1 px curve's columns in one row, which chart.c fills (chart_draw_curve), as the strokes they
+// stand for: the step of one row from where the last stroke ended, and one level stroke a column.
+static void record_row(GPoint p, int w) {
+    if (s_strokes > 0 && s_strokes <= MAX_STROKES) {
+        const GPoint end = s_stroke_to[s_strokes - 1];
+        if (end.x == p.x - 1 && abs(end.y - p.y) == 1) { record_stroke(end, p, s_fill); }
+    }
+    for (int i = 1; i < w; ++i) {
+        record_stroke(GPoint(p.x + i - 1, p.y), GPoint(p.x + i, p.y), s_fill);
+    }
+}
+
+#if defined(WW_LINE_CURVE)
+static bool s_firmware;   // strokes are inked and a colour's fill dithered as on the watch
+static void firmware_stroke(GPoint a, GPoint b);
+#endif
+
+// A black-and-white screen fills a colour in a pattern of black and white, though it strokes one
+// plain: only so in a curve's pixels (the pictures show a colour by its letter there too).
+static GColor dithered(int x, int y, GColor color) {
+#if defined(WW_LINE_CURVE) && !defined(PBL_COLOR)
+    if (s_firmware && color.argb != BLACK && color.argb != WHITE) {
+        return (x + y) % 2 ? GColorWhite : GColorBlack;
+    }
+#endif
+    (void) x; (void) y;
+    return color;
+}
+
+// A radius of 1 leaves out the corner's own pixel, on a screen that doesn't antialias.
+void graphics_fill_rect(GContext *ctx, GRect rect, uint16_t corner_radius,
+                        GCornerMask corner_mask) {
     (void) ctx;
-    if (corner_radius != 0 || corner_mask != GCornerNone) { unmodelled("a rounded rect"); }
-    for (int y = rect.origin.y; y < rect.origin.y + rect.size.h; ++y) {
-        for (int x = rect.origin.x; x < rect.origin.x + rect.size.w; ++x) { plot(x, y, s_fill); }
+    if (corner_radius > 1) { unmodelled("a corner of more than 1 px"); }
+#if defined(PBL_COLOR)
+    if (corner_radius) { unmodelled("an antialiased corner"); }
+#endif
+    const GCornerMask cut = corner_radius ? corner_mask : GCornerNone;
+    const int x0 = rect.origin.x, x1 = x0 + rect.size.w - 1;
+    const int y0 = rect.origin.y, y1 = y0 + rect.size.h - 1;
+    if (s_record) {
+        if (rect.size.h != 1) { unmodelled("a rect of more than one row in a 1 px line"); }
+        record_row(rect.origin, rect.size.w);
+        return;
+    }
+    for (int y = y0; y <= y1; ++y) {
+        for (int x = x0; x <= x1; ++x) {
+            if ((x == x0 && y == y0 && (cut & GCornerTopLeft))
+                    || (x == x1 && y == y0 && (cut & GCornerTopRight))
+                    || (x == x0 && y == y1 && (cut & GCornerBottomLeft))
+                    || (x == x1 && y == y1 && (cut & GCornerBottomRight))) { continue; }
+            plot(x, y, dithered(x, y, s_fill));
+        }
     }
 }
 
@@ -85,24 +150,18 @@ void graphics_draw_pixel(GContext *ctx, GPoint point) {
     plot(point.x, point.y, s_stroke);
 }
 
-// A line's strokes, recorded: each from the point the last one ended on, in its colour.
-#define MAX_STROKES 64
-static GPoint s_stroke_from[MAX_STROKES], s_stroke_to[MAX_STROKES];
-static uint8_t s_stroke_ink[MAX_STROKES];
-static int s_strokes;
-static bool s_record;
-
 void graphics_draw_line(GContext *ctx, GPoint p0, GPoint p1) {
     (void) ctx;
     if (s_record) {
-        if (s_strokes < MAX_STROKES) {
-            s_stroke_from[s_strokes] = p0;
-            s_stroke_to[s_strokes] = p1;
-            s_stroke_ink[s_strokes] = s_stroke.argb;
-        }
-        s_strokes++;
+        record_stroke(p0, p1, s_stroke);
         return;
     }
+#if defined(WW_LINE_CURVE)
+    if (s_firmware) {
+        firmware_stroke(p0, p1);
+        return;
+    }
+#endif
     if (s_stroke_width != 1) { unmodelled("a line wider than 1 px"); }
     if (p0.x != p1.x && p0.y != p1.y) { unmodelled("a slanted line"); }
     const int x0 = p0.x < p1.x ? p0.x : p1.x, x1 = p0.x < p1.x ? p1.x : p0.x;
@@ -764,6 +823,220 @@ static void test_curved_lines(void) {
     }
 #endif
 }
+
+// --- A curve's pixels ------------------------------------------------------------------------
+// chart.c inks most of a curve itself (chart_draw_curve) and leaves the firmware's line the rest:
+// pixel for pixel the curve that one of the firmware's strokes per column draws.
+
+// What such a stroke inks, 3 px wide (as the firmware draws 2 px too), from (x, y) to the next
+// column: columns x - 1 to x + 2, rows from y - 1 on, or from y - 2 for a step up. # is the line's
+// colour, 2 two thirds of it over what is there (black and white: the colour). Read off the
+// firmware's own drawing code, built for a colour and for a black-and-white screen.
+static const char *const STROKE_INK[3][4] = {
+    { ".2#.", "2###", "###.", ".#2." },   // a row up
+    { ".##.", "####", ".##.", "...." },   // level
+    { ".#2.", "###.", "2###", ".2#." },   // a row down
+};
+
+static void ink(int x, int y, GColor color, char how) {
+    if (how == '.' || x < 0 || x >= CANVAS_W || y < 0 || y >= CANVAS_H) { return; }
+#if defined(PBL_COLOR)
+    if (how == '2') {
+        uint8_t mixed = 0xC0;
+        for (int channel = 0; channel < 6; channel += 2) {
+            const int under = s_px[y][x] >> channel & 3, over = color.argb >> channel & 3;
+            mixed |= (uint8_t) ((under + 2 * over) / 3 << channel);
+        }
+        color.argb = mixed;
+    }
+#endif
+    s_px[y][x] = color.argb;
+}
+
+static int s_firmware_strokes;
+static void firmware_stroke(GPoint a, GPoint b) {
+    s_firmware_strokes++;
+    const int d = b.y - a.y, top = a.y - (d < 0 ? 2 : 1);
+    if (abs(d) <= 1 && s_stroke_width == 1) {
+        ink(a.x, a.y, s_stroke, '#');
+        ink(b.x, b.y, s_stroke, '#');
+    } else if (abs(d) <= 1 && s_stroke_width <= 3 && a.x > 0 && top >= 0) {
+        for (int k = 0; k < 16; ++k) {
+            ink(a.x - 1 + k % 4, top + k / 4, s_stroke, STROKE_INK[d + 1][k / 4][k % 4]);
+        }
+    } else {
+        // A steeper or a wider stroke, or one at the left or top edge, is a shape of the firmware's
+        // own. A box with a blended border stands in for it here, so chart.c shows other pixels
+        // where it inks such a stroke itself, and other blends where it draws one out of turn.
+        const int y0 = (d < 0 ? b.y : a.y) - 1, y1 = (d < 0 ? a.y : b.y) + 1;
+        for (int y = y0; y <= y1; ++y) {
+            for (int x = a.x - 1; x <= b.x + 1; ++x) {
+                const bool border = y == y0 || y == y1 || x < a.x || x > b.x;
+                ink(x, y, s_stroke, border ? '2' : '#');
+            }
+        }
+    }
+}
+
+// emery's bitmap of a step's blended pixels, a byte each, its rows without padding as the SDK
+// keeps them, and a heap that can be full.
+struct GBitmap {
+    GSize size;
+    uint32_t data[4];
+};
+static bool s_heap_full;
+static int s_bitmaps;
+
+GBitmap *gbitmap_create_blank(GSize size, GBitmapFormat format) {
+    static GBitmap bitmap;
+    if (format != GBitmapFormat8Bit || size.w * size.h > (int) sizeof(bitmap.data)) {
+        unmodelled("another bitmap");
+    }
+    if (s_heap_full) { return NULL; }
+    memset(&bitmap, 0, sizeof(bitmap));
+    bitmap.size = size;
+    s_bitmaps++;
+    return &bitmap;
+}
+
+uint8_t *gbitmap_get_data(const GBitmap *bitmap) {
+    return (uint8_t *) bitmap->data;
+}
+
+void gbitmap_destroy(GBitmap *bitmap) {
+    if (bitmap) { s_bitmaps--; }
+}
+
+static GCompOp s_compositing;
+void graphics_context_set_compositing_mode(GContext *ctx, GCompOp mode) {
+    (void) ctx;
+    s_compositing = mode;
+}
+
+void graphics_draw_bitmap_in_rect(GContext *ctx, const GBitmap *bitmap, GRect rect) {
+    (void) ctx;
+    if (s_compositing != GCompOpSet || rect.size.w != bitmap->size.w
+            || rect.size.h != bitmap->size.h) { unmodelled("a bitmap another way"); }
+    const uint8_t *data = (const uint8_t *) bitmap->data;
+    for (int k = 0; k < rect.size.w * rect.size.h; ++k) {
+        const int alpha = data[k] >> 6;
+        if (alpha == 1) { unmodelled("a pixel of one third"); }
+        ink(rect.origin.x + k % rect.size.w, rect.origin.y + k / rect.size.w,
+            (GColor){ .argb = (uint8_t) (data[k] | 0xC0) }, ".?2#"[alpha]);
+    }
+}
+
+// One column of a curve as chart.c left it all to the firmware: a stroke, cut where it crosses a
+// row the line changes its colour on (chart_line_piece).
+static void old_piece(const ChartLineLayer *l, int floor, const GPoint *p) {
+    GColor color = l->color;
+#if defined(PBL_COLOR)
+    for (int i = 0; i < 2; ++i) {
+        if (l->steps.under[i].argb == color.argb) { continue; }
+        const int row = floor - l->steps.under_h[i];
+        const int a = p[0].y - row, b = p[1].y - row;
+        if (a * b < 0) {
+            const int x = p[0].x + (p[1].x - p[0].x) * a / (a - b);
+            const GPoint half[] = { p[0], GPoint(x, row), p[1] };
+            old_piece(l, floor, half);
+            old_piece(l, floor, half + 1);
+            return;
+        }
+        if (a + b > 0) { color = l->steps.under[i]; }
+    }
+#else
+    (void) floor;
+#endif
+    s_stroke = color;
+    firmware_stroke(p[0], p[1]);
+}
+
+static uint32_t s_seed = 1;
+static int any(int from, int to) {   // a number of a fixed series, from `from` to `to`
+    s_seed = s_seed * 1103515245u + 12345u;
+    return from + (int) ((s_seed >> 16) % (uint32_t) (to - from + 1));
+}
+
+static GColor any_color(void) {
+#if defined(PBL_COLOR)
+    return (GColor){ .argb = (uint8_t) (0xC0 | any(0, 63)) };
+#else
+    // Black or white, and seldom a colour, which a black-and-white screen's fill dithers.
+    return any(0, 9) ? any(0, 1) ? GColorWhite : GColorBlack : (GColor){ .argb = 0xC7 };
+#endif
+}
+
+// 40,000 lines of every width a style has and a wider one, level, gentle and steep, standing and
+// hanging, in one colour and in three, over the canvas's edges and over any ground.
+static void test_curve_strokes(void) {
+    int strokes = 0, columns = 0;   // of the level and the gentle ones chart.c may draw
+    s_firmware = true;
+    for (int n = 0; n < 40000; ++n) {
+        const int pad = any(0, 1), bar = any(1, 6);
+        const ChartDef def = { .num_slots = 6, .tick_w = 1, .bar_pad = pad, .bar_w = bar };
+        const GRect outer = GRect(any(-3, 3), any(-3, 3), 6 * (1 + 2 * pad + bar) + 1, any(6, 12));
+        const int swing = any(0, 3) ? any(0, 30) : 100;
+        int16_t values[6];
+        values[0] = (int16_t) any(0, 100);
+        for (int i = 1; i < 6; ++i) {
+            const int v = values[i - 1] + any(-swing, swing);
+            values[i] = (int16_t) (v < 0 ? 0 : v > 100 ? 100 : v);
+        }
+        GPoint pts[6];
+        ChartLayer l = { CHART_LAYER_LINE, .line = {
+            .values = values, .points = pts, .count = (uint8_t) any(2, 6), .lo = 0, .hi = 100,
+            .color = any_color(), .width = (uint8_t) any(1, 4), .style = CHART_LINE_SOLID,
+            .zero_absent = CHART_ZERO_DATA } };
+        l.from_top = any(0, 1);
+#if defined(PBL_COLOR)
+        for (int i = 0; i < 2; ++i) {
+            l.line.steps.under_h[i] = (uint8_t) any(0, 12);
+            l.line.steps.under[i] = any(0, 1) ? any_color() : l.line.color;
+        }
+#endif
+        uint8_t ground[CANVAS_H][CANVAS_W], drawn[CANVAS_H][CANVAS_W];
+        for (int k = 0; k < CANVAS_W * CANVAS_H; ++k) {
+            ground[k / CANVAS_W][k % CANVAS_W] = any_color().argb;
+        }
+        memcpy(s_px, ground, sizeof(s_px));
+        s_config.theme = THEME_DARK;
+        s_unmodelled = NULL;
+        s_compositing = GCompOpAssign;
+        s_heap_full = any(0, 15) == 0;
+        ChartRender r;
+        chart_begin(&r, NULL, &def, outer);
+        s_firmware_strokes = 0;
+        chart_layer(&r, &l);
+        const int left = s_firmware_strokes;
+        memcpy(drawn, s_px, sizeof(s_px));
+        memcpy(s_px, ground, sizeof(s_px));
+        const int last = l.line.count - 1;
+        const int floor = r.geo.content.origin.y + r.geo.content.size.h;
+        if (swing <= 10 && l.line.width <= 3 && !s_heap_full && outer.origin.x > 0
+                && outer.origin.y > 1) {
+            strokes += left;
+            columns += pts[last].x - pts[0].x;
+        }
+        for (int x = pts[0].x; x < pts[last].x; ++x) {
+            GPoint p[2];
+            curve_points(p, pts, last + 1, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x, x + 1);
+            old_piece(&l.line, floor, p);
+        }
+        if (s_unmodelled || s_bitmaps || s_compositing != GCompOpAssign
+                || memcmp(drawn, s_px, sizeof(s_px)) != 0) {
+            printf("FAIL curve %d, %d px wide: %s\n", n, l.line.width,
+                   s_unmodelled ? s_unmodelled : "other pixels, or a bitmap or a mode left");
+            s_failures++;
+            break;
+        }
+    }
+    s_firmware = false;
+    // Most of their columns are chart.c's own, or a graph costs what the strokes always did.
+    if (columns == 0 || strokes * 4 > columns) {
+        printf("FAIL curves: the firmware strokes %d of %d columns\n", strokes, columns);
+        s_failures++;
+    }
+}
 #else
 // --- Straight lines (Pebble Time: no WW_LINE_CURVE) --------------------------------------------
 // A SOLID line's strokes run from vertex to vertex, as the SDK's open path strokes them.
@@ -852,6 +1125,7 @@ int main(void) {
 #if defined(WW_LINE_CURVE)
     test_curved_area();
     test_curved_lines();
+    test_curve_strokes();
 #else
     test_straight_line();
 #endif

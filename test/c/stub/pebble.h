@@ -4,6 +4,7 @@
 // the layout module must stay pure (see docs/superpowers/specs/2026-07-04-layout-…).
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <time.h>   // time_t — health_build.* signatures need it (layout.c did not)
 
 typedef struct { int16_t x; int16_t y; } GPoint;
@@ -45,11 +46,14 @@ typedef enum {
     GCornerTopRight = 1 << 1,
     GCornerBottomLeft = 1 << 2,
     GCornerBottomRight = 1 << 3,
+    GCornersLeft = GCornerTopLeft | GCornerBottomLeft,
+    GCornersRight = GCornerTopRight | GCornerBottomRight,
 } GCornerMask;
 void graphics_context_set_fill_color(GContext *ctx, GColor color);
 void graphics_fill_rect(GContext *ctx, GRect rect, uint16_t corner_radius, GCornerMask corner_mask);
 void graphics_draw_pixel(GContext *ctx, GPoint point);
 bool gcolor_equal(GColor8 x, GColor8 y);
+#define GSize(w, h) ((GSize){ (int16_t)(w), (int16_t)(h) })
 typedef struct GPath {
     uint32_t num_points;
     GPoint *points;
@@ -78,6 +82,8 @@ void graphics_draw_text(GContext *ctx, const char *text, GFont const font, const
                         GTextAttributes *text_attributes);
 
 Layer *layer_create(GRect frame);
+Layer *layer_create_with_data(GRect frame, size_t data_size);
+void *layer_get_data(const Layer *layer);
 void layer_set_update_proc(Layer *layer, LayerUpdateProc update_proc);
 void layer_add_child(Layer *parent, Layer *child);
 GRect layer_get_bounds(const Layer *layer);
@@ -87,6 +93,37 @@ void layer_set_frame(Layer *layer, GRect frame);
 GRect layer_get_frame(const Layer *layer);
 void layer_set_hidden(Layer *layer, bool hidden);
 bool layer_get_hidden(const Layer *layer);
+
+// --- Images (layers/clock_glyphs.c, and the blended pixels chart.c makes in memory on emery),
+// as in SDK 4.44: each test defines the ones it needs ---------------------------
+typedef struct GBitmap GBitmap;
+typedef enum GBitmapFormat {
+    GBitmapFormat1Bit = 0,
+    GBitmapFormat8Bit,
+    GBitmapFormat1BitPalette,
+    GBitmapFormat2BitPalette,
+    GBitmapFormat4BitPalette,
+    GBitmapFormat8BitCircular,
+} GBitmapFormat;
+typedef enum {
+    GCompOpAssign,
+    GCompOpAssignInverted,
+    GCompOpOr,
+    GCompOpAnd,
+    GCompOpClear,
+    GCompOpSet,
+} GCompOp;
+GBitmap *gbitmap_create_with_resource(uint32_t resource_id);
+GBitmap *gbitmap_create_blank(GSize size, GBitmapFormat format);
+void gbitmap_destroy(GBitmap *bitmap);
+GRect gbitmap_get_bounds(const GBitmap *bitmap);
+GBitmapFormat gbitmap_get_format(const GBitmap *bitmap);
+GColor *gbitmap_get_palette(const GBitmap *bitmap);
+uint8_t *gbitmap_get_data(const GBitmap *bitmap);
+uint16_t gbitmap_get_bytes_per_row(const GBitmap *bitmap);
+void graphics_context_set_compositing_mode(GContext *ctx, GCompOp mode);
+void graphics_draw_bitmap_in_rect(GContext *ctx, const GBitmap *bitmap, GRect rect);
+size_t heap_bytes_free(void);
 
 // --- UnobstructedArea (services/quick_view.c's whole surface), as in SDK 4.44 ----
 typedef int32_t AnimationProgress;
@@ -224,7 +261,7 @@ void vibes_double_pulse(void);
 // --- night_light_persist_test.c additions -----------------------------------
 // The persistent-storage syscalls, so appendix/persist.c itself can be
 // host-compiled against a RAM-backed fake (the test supplies the bodies:
-// test/c/fake_persist.h, or radar_notice_persist_test.c its own).
+// test/c/fake_persist.h).
 // Signatures copied from the firmware's applib/persist.h; status_t is
 // system/status_codes.h's int32_t. E_DOES_NOT_EXIST is what the reads return
 // for an unset key — persist.c's own short-read guards compare against it.

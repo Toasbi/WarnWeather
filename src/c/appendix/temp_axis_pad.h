@@ -137,6 +137,33 @@ static inline bool temp_axis_edges_add(TempAxisEdges *e, const int16_t *values, 
     return true;
 }
 
+// The stripe bands of a graph whose hour axis is on row `axis_y`. The plot takes the rows
+// between them: its first row is `top_band`, its zero line `stripe_band` rows over the hour axis.
+//
+// Bottom stripes live BELOW the plot's zero line, in a band of their own between it and the hour
+// axis, so bars, fills and lines can never paint over them. The first hangs flush under the zero
+// line, further ones stack below it with a 1 px gap between stripes, and the old axis row stays
+// free for the ticks. The plot's baseline lifts by the band.
+//
+// Top stripes get a band of their own ABOVE the plot, as bottom stripes get one below it: stacked
+// from the top edge with a 1 px gap between them, and a 2 px gap under the last so even a full
+// rain bar never touches them. The plot starts below the band, so no fill, bar or line maps into
+// it, and every line maps its values as if the graph began there: a UV 11 or a full rain bar ends
+// just under the stripes, the temperature axis's highest value (the air's or a feels-like peak's)
+// its margin below them.
+typedef struct {
+    int stripe_h, top_band, stripe_band;
+} ForecastBands;
+
+static inline ForecastBands forecast_stripe_bands(TempAxisEdges e, int axis_y) {
+    const int stripe_h = FORECAST_STRIPE_H(axis_y);
+    return (ForecastBands){
+        .stripe_h    = stripe_h,
+        .top_band    = forecast_stripe_band(e.top_stripes, stripe_h, FORECAST_TOP_BAND_GAP),
+        .stripe_band = forecast_stripe_band(e.bottom_stripes, stripe_h,
+                                            FORECAST_BOTTOM_BAND_GAP) };
+}
+
 // The temperature curve's margin at one edge: `today` (its inset), or, on an anchored edge,
 // the share of the plot's content height `plot_h` (0 .. the screen's height) where that is
 // more: an eighth of it, or from the knee on (64 rows) its square over
@@ -387,7 +414,7 @@ static inline bool temp_labels_lo_shown(int hi_y, int lo_y, int h) {
 // left axis's options can take the hi/lo numbers off the label strip: "On graph" puts the hi
 // number under the point it names and the lo number over its point, "Off" draws none, and
 // either way the left axis goes: no strip, no axis line, and the plot starts at the screen's
-// left edge (forecast_layer.c forecast_update_proc).
+// left edge (forecast_layer.c plot_place).
 // The point is the temperature curve's highest and lowest vertex or, with "High and low from all
 // lines" (GRAPH_OPT_SCALE_NUMS), the highest and lowest of every line on the
 // temperature's scale (THE SCALE: the feels-like and dew point lines too), over every hour

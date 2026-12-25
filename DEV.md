@@ -150,6 +150,40 @@ Run it after C changes:
 mise check-64k-size
 ```
 
+CI builds the app and runs both size checks on every pull request that can change the watch app
+(`.github/workflows/watch-size.yml`). A dev and a release build make the same images, so the
+ceilings hold for either.
+
+### Pictures and battery
+
+Two checks need the emulators, so CI doesn't run them. Both build in a temporary copy of the repo and
+start emulators of their own, which they stop again: the working files, `build/` and an emulator that
+is already running stay as they are. Each takes a few minutes.
+
+After a change that must not change what the watch shows (a refactoring, a faster drawing), compare it
+with an older ref, by default where the branch left `origin/main`:
+```bash
+mise compare-watch
+mise compare-watch v3.9.0 --fixture heap-heaviest --watches basalt emery
+```
+It runs both apps through the same minutes, flicks, Quick View, battery, Bluetooth and notification
+events, compares every picture pixel by pixel, names what differs and leaves the pictures in
+`build/compare-watch/`. A fixture with several screens gets more flicks. The emery emulator sometimes
+shows the computer's own date and time for a minute; when that is what differs, run it again.
+
+See what a minute tick costs on each watch, in processor instructions and flash reads, which functions
+they go to, and how much of the app's stack the deepest call leaves unused:
+```bash
+mise watch-cost
+mise watch-cost v3.9.0 --watches flint
+```
+
+Before a pull request that changes what the watch does every minute or how it draws, check those
+values against their ceilings (`scripts/watch-rig/ceilings.py`, which says how to record new ones):
+```bash
+mise check-watch-cost
+```
+
 ### Build
 
 Dev profile (default):
@@ -601,7 +635,6 @@ Fields supported in `fixtures/<name>.json`:
 | `forceShowReleaseNotificationOnBoot` | `'1.26.0'` | Shows the release notification for that version key on every boot, whatever the upgrade state. The string must match a key in `release-notifications.json` exactly. Use it to work on the next entry's copy while `package.json` is still on an older version; remove it (or comment it out) when testing normal upgrade behavior |
 | `owmApiKey` | `'abc123'` | Preloads OpenWeatherMap API key |
 | `maxNotifiedVersion` | `'1.26.0'` | Seeds the release-notification "max notified version" marker (simulate skipped-version upgrades) |
-| `resetUpdateNotifiedVersion` | `true/false` | Clears the update-notification "already notified" version marker and the last-check timestamp, so the daily update check re-runs on next boot |
 
 These flags are local only: they are not committed or written to Clay settings. Set one as
 an export, e.g. `module.exports.clearPkjsStorageOnBoot = true;`.

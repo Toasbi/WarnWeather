@@ -40,9 +40,8 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   };
   const KEYS = require('../../../src/pkjs/settings/domain/storage-keys.js');
   const pkg = require('../../../package.json');
-  // Same seeding as index-boot.test.js: no fetch and no update check on the first tick.
+  // Same seeding as index-boot.test.js: no fetch on the first tick.
   store.lastFetchSuccess = JSON.stringify({ time: new Date(now + 60 * 60 * 1000).toISOString(), name: 'Berlin' });
-  store.last_update_check = String(now);
 
   // A full 7-day diagnostics window at the shortest (5 min) update interval, every
   // send carrying all six weather categories, plus a settings send per hour.

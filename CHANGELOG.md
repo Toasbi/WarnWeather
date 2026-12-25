@@ -5,6 +5,19 @@ release's `public.news` row body (the settings page's News popup) and, with plai
 headings, its appstore release notes. Write the next entry like these (RELEASE.md, Changelog
 style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.md`).
 
+## 3.9.1 (2026-12-25)
+
+```
+**Changed**
+- Lower battery use*
+- No more update notices on the watch
+
+**Fixed**
+- Minor fixes
+
+* Not on Pebble Classic or Steel
+```
+
 ## 3.9.0 (2026-12-25)
 
 ```

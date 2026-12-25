@@ -200,8 +200,8 @@ README.md.
     not, air quality, pollen), the town's name and the settings' place search, the public
     holidays (Nager.Date), Buy Me a Coffee (the Support me link: only linked, declared at
     the owner's wish) and the app's own backend. Optional: LocationIQ (a location entered
-    by hand), the update check, notifications, Health and Calendar (a calendar complication
-    in the Plugin value slot).
+    by hand), notifications, Health and Calendar (a calendar complication in the Plugin
+    value slot).
   - A settings-page link to another site opens through `Pebble.openUrl` where the app
     offers it, declared or not (`config-ui/lib/links.js`).
   - `test/repo/uses-permissions.test.js` fails on a URL in `src/pkjs` that is neither declared
@@ -313,6 +313,12 @@ CHANGELOG. The watchface doesn't get its weather from them (it reads other apps'
   (`src/c/layers/*.c`) that exposes `_create()` / `_destroy()` / `_refresh()` around a
   file-scope `s_*_layer`. The window calls these from its load, unload and tick handlers,
   and children are added under the window's root layer.
+- The window's layers are its parts, and only the parts that changed draw
+  (`src/c/appendix/paint.h`, `docs/adr/0020-only-the-parts-that-changed-draw.md`). Create one
+  with `paint_create()`, and when what it shows changed, and only then, mark it with
+  `paint_mark()`, never `layer_mark_dirty()`: a part that is not marked stays as it was on
+  screen. Frame, show and hide parts in the render of a view (`main_window.c`
+  `render_active_view`), which draws the whole window (`paint_all()`).
 - Toggle visibility with `layer_set_hidden()`; never destroy and recreate layers at
   runtime. Create every layer, GPath and bitmap in `_load` and destroy each one in
   `_unload`. Pre-allocate GPaths in `window_load`.
@@ -324,12 +330,14 @@ CHANGELOG. The watchface doesn't get its weather from them (it reads other apps'
   keys at the end and leave retired slots in place.
 - Write persist only when the value changed, to avoid flash-write churn and redundant
   redraws. The `persist_set_*()` helpers compare first and return whether they wrote; gate
-  `layer_mark_dirty` on that result. The phone side does the same through the outbox's
+  `paint_mark` on that result. The phone side does the same through the outbox's
   change-detector, so both ends suppress no-op writes and sends.
 - Call the SDK's persist API from `src/c/appendix/persist_store.{c,h}` only
   (`test/architecture/c-includes.test.js`); `persist.c` goes through its `store_*` calls. On
-  emery it keeps a RAM copy of the store that only its own writes keep exact, so a read or a
-  write anywhere else would go around it.
+  every watch but aplite it keeps a RAM copy of the store that only its own writes keep exact,
+  so a read or a write anywhere else would go around it. The copy holds every stored value at
+  its longest: a new key, or a longer value, joins `test/c/persist_store_test.c`, which fails
+  while the copy is too small for it.
 
 ### Constraints
 
@@ -441,12 +449,13 @@ Third-party weather and geocoding APIs (met.no, DWD, Open-Meteo, LocationIQ, tom
   `perf`, `style`), optionally scoped, e.g. `feat(forecast):` or `fix(config-ui):`. Don't
   commit bare subjects like `wip` or `nudge`.
 - release-please cuts the releases from these commits, so the prefixes decide the version
-  bump. Every release, patches included, needs a row in the `public.news` Supabase table, and
-  a feature release (`x.y.0`) also needs a `release-notifications.json` toast entry, its body
-  about 160 characters. In a feature release, a feature the user has to switch on also gets a
-  tip on the settings page's "New in this update" card (`src/pkjs/notices/domain/feature-tips.js`),
-  grouped with the release's other features by the place the user goes to, where they reach the
-  same watches: three or four tips a release at most. A patch release gets no tip.
+  bump. Every release, patches included, needs a row in the `public.news` Supabase table. No
+  release gets a `release-notifications.json` toast, the message the watch shows after an
+  update, unless the owner asks for one. In a feature release, a feature the user has to
+  switch on also gets a tip on the settings page's "New in this update" card
+  (`src/pkjs/notices/domain/feature-tips.js`), grouped with the release's other features by the
+  place the user goes to, where they reach the same watches: three or four tips a release at
+  most. A patch release gets no tip.
   The release steps, the toast, tip and news rules and the changelog style are in `RELEASE.md`;
   every release's notes, the style's examples, are in `CHANGELOG.md`.
 - Brainstorming spec and plan files (under `docs/`, which git ignores apart from `docs/adr/`

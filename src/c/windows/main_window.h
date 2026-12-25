@@ -37,7 +37,7 @@ void main_window_sync_health(void);
 // whenever the graph is REACHABLE (health renderable AND a graph view in the
 // configured cycle) — hidden view included, on purpose: the compute also
 // re-measures the graph's own left-axis strip (bottom_view.h), and the repaint
-// half is free while hidden (a mark_dirty on a hidden layer is a no-op).
+// half costs nothing while hidden (paint_mark draws nothing then).
 void main_window_refresh_health_graph(void);
 #endif
 

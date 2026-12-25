@@ -28,35 +28,27 @@ before the `.pbw` is uploaded, whether by merging the release PR or to the appst
 
 ## Release notification requirements
 
-### Boot toast (feature releases only)
+### Boot toast (only when the owner asks)
 
-A feature release needs a `release-notifications.json` entry keyed by the exact new version
-string (e.g. `"1.4.0"`), with a non-empty `title` and `body`. It is the upgrade "what's new"
-toast. The toast interrupts the user on first launch after
-an upgrade, so it is kept for releases that give them something to do, and kept short (the
-owner, 5 Dec 2026: "keep it short"): a title that names the main features, and a body of one or
-two sentences, about 160 characters, that names the watches a feature is not on and ends on
-"Open the settings to see what's new." when the release brings tips:
+The boot toast is the message the watch shows once after an update: an entry in
+`release-notifications.json` keyed by the exact new version string (e.g. `"1.4.0"`). No release
+gets one by default, feature releases included. Write one only when the owner asks for it (the
+owner, 25 Dec 2026: "only create it if I ask for it"), and don't add one to a release PR unasked.
 
-| Release | Version shape | Toast entry |
-|---------|---------------|-------------|
-| Feature (`feat:`) | `x.y.0` | **Required**: the release PR fails CI without one |
-| Fix-only (`fix:`) | `x.y.z`, z > 0 | **Optional**: omit it and nothing shows |
+When the owner asks, keep it short (the owner, 5 Dec 2026: "keep it short"): a title that names
+the main features, and a body of one or two sentences, about 160 characters, that names the
+watches a feature is not on and ends on "Open the settings to see what's new." when the release
+brings tips.
 
 The *Release Notification Required* workflow
 (`.github/workflows/release-notification-required.yml`, running
-`scripts/check-release-notification.js`) enforces this. It validates an entry that is
-present at any version: a half-filled one fails, because `prepare-package.sh` throws on it.
+`scripts/check-release-notification.js`) asks no release for an entry. It fails on a half-filled
+one, at any version, because `prepare-package.sh` throws on it.
 
-Leaving the entry out of a patch is safe: `prepare-package.sh` injects
-`pkg.releaseNotification` only when the manifest holds the version being built, and
-the watch shows the newest *unseen* entry at or below the running version. So
-1.13.1 → 1.13.2 shows nothing, while 1.13.0 → 1.13.2 still shows the 1.13.1 toast
-that user never saw.
-
-Watch for `Release-As:` pinning a feature to a patch version. The check reads the version,
-not the commits, so it does not ask for a toast on that release, which needs one most. Add
-the entry by hand then.
+The watch shows the newest *unseen* entry at or below the running version. So with an entry for
+1.13.1 and none for 1.13.2, 1.13.1 → 1.13.2 shows nothing, while 1.13.0 → 1.13.2 still shows the
+1.13.1 toast that user never saw. That is why the entries up to 3.9.0 were taken out on
+25 Dec 2026: an update from an older version would still have shown one of them. Git has them.
 
 A `Release-As: x.y.z` trailer pins the next version. Its commit has to change a file outside
 `plugins/`: release-please skipped an empty one (`git commit --allow-empty`, 3.2.4's first
@@ -70,8 +62,8 @@ Preview the copy locally with `forceShowReleaseNotificationOnBoot` in `src/pkjs/
 The settings page opens on a card, "New in this update", that names what is new and says how
 to switch it on, with a Show me button that opens the dialog it is set in, or its tab with the
 card it is set in brought into view. It is for a feature the user only gets by changing a
-setting, such as the watch battery's days left. What changes on its own needs no tip: the toast
-and the news row say that.
+setting, such as the watch battery's days left. What changes on its own needs no tip: the
+news row says that.
 
 The card is kept for feature releases (`x.y.0`). A patch release brings no tip, even for a
 switch it adds; its changelog and news row name it (the owner, 12 Dec 2026: "this is reserved
@@ -145,10 +137,9 @@ so release news is also the nudge to update. An exact version string like `'1.9.
 row to watches on that build; use it only for version-specific notices, e.g. "this build
 broke X, update".
 
-The toast is one or two sentences of about 160 characters; the news `body_md` is the release's
-changelog list (the changelog style below). Title it `"What's new in <version>"` and use only the supported
-markdown subset (`**bold**` section headers, `- ` bullets, `*italic*`, `[text](https://…)`
-links; see `src/pkjs/page/notices/news.js`). The schema is in `supabase/schemas/news.sql`.
+The news `body_md` is the release's changelog list (the changelog style below). Title it
+`"What's new in <version>"` and use only the supported markdown subset (`**bold**` section
+headers, `- ` bullets, `*italic*`, `[text](https://…)` links; see `src/pkjs/page/notices/news.js`). The schema is in `supabase/schemas/news.sql`.
 
 To add it (Supabase project `uorytkglrxbafryiugpu`): insert one row per release with
 `execute_sql`, title `What's new in <version>`, `target_version` NULL, and the body in dollar

@@ -1,19 +1,23 @@
 #include "loading_layer.h"
+#include "status_sig.h"
 #include "c/appendix/persist.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/theme.h"
 #include "c/services/watch_services.h"
 
 #define FORECAST_MAX_AGE_S (SECONDS_PER_HOUR * 12)  // older than this => show "No data :("
+#define NO_DATA_TEXT "No data :("
 #if defined(WW_FETCH_NOTICE)
 #define NOTICE_TEXT_MAX 48   // matches the phone-side ~32 B cap + NUL, with headroom
 #endif
 
 static Layer *s_loading_layer;
-// What the overlay says (loading_layer_refresh): the notice, or "No data :(".
+// What the overlay says (loading_layer_refresh): the notice, or NO_DATA_TEXT.
 static const char *s_text;
 #if defined(WW_FETCH_NOTICE)
 static char s_notice_text[NOTICE_TEXT_MAX];
+static uint16_t s_text_sig;   // s_text as last marked
 #endif
 
 bool loading_layer_data_is_fresh() {
@@ -44,29 +48,30 @@ static void loading_update_proc(Layer *layer, GContext *ctx) {
 }
 
 void loading_layer_create(Layer* parent_layer, GRect frame) {
-    s_loading_layer = layer_create(frame);
-    layer_set_update_proc(s_loading_layer, loading_update_proc);
+    s_loading_layer = paint_create(frame);
+    paint_set_draw(s_loading_layer, loading_update_proc);
     layer_add_child(parent_layer, s_loading_layer);
     loading_layer_refresh();   // pick notice vs "No data :(" vs hidden from persist
     MEMORY_LOG_HEAP("after_loading_layer_create");
 }
 
 void loading_layer_refresh() {
-    // Repaint: the text or the theme it is drawn in may have changed.
-    layer_mark_dirty(s_loading_layer);
-
 #if defined(WW_FETCH_NOTICE)
-    int notice_len = persist_get_notice_text(s_notice_text, sizeof(s_notice_text));
-    if (notice_len > 0) {
-        // A pushed notice (e.g. "API key error") overrides the freshness fallback.
-        s_text = s_notice_text;
-        layer_set_hidden(s_loading_layer, false);
-        return;
+    // A pushed notice (e.g. "API key error") overrides the freshness fallback. Asked every
+    // minute, so the overlay is marked only when it says something else.
+    const bool pushed = persist_get_notice_text(s_notice_text, sizeof(s_notice_text)) > 0;
+    s_text = pushed ? s_notice_text : NO_DATA_TEXT;
+    const uint16_t sig = sig_fold(0, (const uint8_t *) s_text, strlen(s_text));
+    if (sig != s_text_sig) {
+        s_text_sig = sig;
+        paint_mark(s_loading_layer);
     }
+    paint_show(s_loading_layer, pushed || !loading_layer_data_is_fresh());
+#else
+    paint_mark(s_loading_layer);
+    s_text = NO_DATA_TEXT;
+    paint_show(s_loading_layer, !loading_layer_data_is_fresh());
 #endif
-
-    s_text = "No data :(";
-    layer_set_hidden(s_loading_layer, loading_layer_data_is_fresh());
 }
 
 void loading_layer_destroy() {

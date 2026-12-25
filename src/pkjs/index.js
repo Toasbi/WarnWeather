@@ -18,7 +18,6 @@ var pkg = require('../../package.json');
 var activeFixture = require('./weather/adapter/active-fixture.generated.js');
 var pebbleColors = require('./theme/domain/pebble-colors.js');
 var releaseNotifications = require('./notices/domain/release-notifications.js');
-var updateCheckRunner = require('./notices/adapter/update-check-runner.js');
 var themeSchedule = require('./theme/domain/theme-schedule.js');
 var locationLib = require('./weather/adapter/location.js');
 var SunCalc = require('suncalc');
@@ -86,14 +85,6 @@ var releaseNotificationsManifest = loadReleaseNotificationsManifest();
  */
 var app = {};  // Namespace for global app variables
 var KEY_MAX_NOTIFIED_VERSION = storageKeys.MAX_NOTIFIED_VERSION_KEY;
-var KEY_UPDATE_NOTIFIED_VERSION = storageKeys.UPDATE_NOTIFIED_VERSION_KEY;
-var KEY_LAST_UPDATE_CHECK = storageKeys.LAST_UPDATE_CHECK_KEY;
-// Public appstore APIs; latest version lives at data[0].latest_release.version.
-// Announce the min across stores so the target is installable from either one.
-var UPDATE_CHECK_STORES = [
-    'https://appstore-api.repebble.com/api/v1/apps/id/67d6f1fcdb264341b850f79a',
-    'https://appstore-api.rebble.io/api/v1/apps/id/6a3645239d979d000abc99db'
-];
 // Read here only for the settings page's userData; the fetch cycle owns them.
 var KEY_LAST_FETCH_SUCCESS = storageKeys.LAST_FETCH_SUCCESS_KEY;
 var KEY_LAST_FETCH_ATTEMPT = storageKeys.LAST_FETCH_ATTEMPT_KEY;
@@ -151,7 +142,7 @@ var scheduler = createChannelScheduler({
     resendStatus: statusRebake.resendStatus,
     shouldFetchNow: fetchCycle.shouldFetchNow,
     refreshHolidays: refreshHolidays,
-    checkForUpdate: onSchedulerTick,
+    onTick: onSchedulerTick,
     clearClayCache: outbox.clearClayCache,
     clearWeatherCaches: outbox.clearWeatherCaches,
     // OK on a notice's warning took its line off: the watch shows the line still due, if any
@@ -783,13 +774,10 @@ function maybeShowReleaseNotification(hadExistingInstall, forceVersionSpec) {
 /**
  * Everything index.js owns that must happen on every 60 s scheduler tick.
  *
- * The scheduler calls this as its `checkForUpdate` dep, which it invokes once
- * per tick unconditionally — so it is the tick hook, and hanging the status
- * re-bake's tick here (the battery sends the Night battery saver's window
- * swallowed, the day/night turn) keeps this at ONE timer instead of arming a
- * second one. The update check throttles itself to once a day
- * (update-check-runner.js — the XHR/notify half; update-check.js stays the
- * pure decision), so the extra work per tick is a flag test.
+ * The scheduler calls this as its `onTick` dep, once per tick
+ * unconditionally: hanging the status re-bake's tick here (the battery sends
+ * the Night battery saver's window swallowed, the day/night turn) keeps this
+ * at ONE timer instead of arming a second one.
  *
  * It runs after the tick's fetch decision, so a fetch due this minute is in
  * flight by then: the re-bake's sends wait for a tick without one, as that
@@ -805,15 +793,6 @@ function onSchedulerTick() {
     runTickJob('plugin-value', function () { pluginValueSource.onTick(); });
     runTickJob('countdown', function () { countdownSource.onTick(); });
     runTickJob('status-rebake', function () { statusRebake.onTick(fetchCycle.isInFlight()); });
-    runTickJob('update-check', function () {
-        updateCheckRunner.runDailyUpdateCheck({
-            stores: UPDATE_CHECK_STORES,
-            appVersion: pkg.version,
-            devConfig: app.devConfig,
-            isWatchConnected: isWatchConnected,
-            notify: notifyWatch
-        });
-    });
 }
 
 /**
@@ -854,12 +833,6 @@ function maybeHandleDevStorageReset(devConfig) {
     if (forcedMaxNotifiedVersion !== '') {
         console.log('[dev] maxNotifiedVersion=' + forcedMaxNotifiedVersion + ', setting release notification marker');
         localStorage.setItem(KEY_MAX_NOTIFIED_VERSION, forcedMaxNotifiedVersion);
-    }
-
-    if (Boolean(devConfig && devConfig.resetUpdateNotifiedVersion)) {
-        console.log('[dev] resetUpdateNotifiedVersion=true, clearing update notification marker');
-        localStorage.removeItem(KEY_UPDATE_NOTIFIED_VERSION);
-        localStorage.removeItem(KEY_LAST_UPDATE_CHECK);
     }
 }
 

@@ -6,7 +6,7 @@
 // stays until the user taps Got it.
 //
 // A tip is for something the user has to switch on to get. What changes on its own needs
-// none: the release's toast and its news row say that (RELEASE.md).
+// none: the release's news row says that (RELEASE.md).
 //
 // Which tips an install has not seen is kept by id (adapter/feature-tips-seen.js), not by
 // version: a fresh install has seen them all, since nothing is new to it, and an install

@@ -18,7 +18,8 @@ static time_t s_sleep_read_at;
 static time_t s_synced_minute = -1;
 static uint8_t s_synced;
 
-// Re-read the readings in `kinds`; true iff one changed at display resolution.
+// Re-read the readings in `kinds`; true iff one changed. Distance by the metre: a slot shows tenths of a
+// kilometre or of a mile, which step at different metres, and a bar draws only when its text changed.
 static bool refresh(uint8_t kinds, time_t now) {
     bool changed = false;
     if (kinds & HEALTH_SUMMARY_STEPS) {
@@ -28,10 +29,7 @@ static bool refresh(uint8_t kinds, time_t now) {
     }
     if (kinds & HEALTH_SUMMARY_DISTANCE) {
         const int distance_m = health_distance_today_m();
-        if ((distance_m < 0) != (s_distance_m < 0)
-                || (distance_m >= 0 && distance_m / 100 != s_distance_m / 100)) {
-            changed = true;
-        }
+        if (distance_m != s_distance_m) { changed = true; }
         s_distance_m = distance_m;
     }
     // Sleep at minute resolution: the row shows "%dh%02d", so a change of a few
