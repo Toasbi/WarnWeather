@@ -113,7 +113,7 @@ test('a layer is marked in appendix/paint.{c,h} only, the aplite twins apart', (
 
 // A part that moves, comes or goes leaves its old place to the others, so the whole window has to
 // draw: the render of a view (windows/main_window.c render_active_view) does, and each of these
-// belongs to it, or to a layer's creation.
+// belongs to it, or to a layer's creation. No host test compiles main_window.c, so its half is read here.
 test('layers are framed, shown and hidden in the render of a view only', () => {
   const callers = FILES.filter((f) => /\blayer_set_(frame|bounds|hidden)\s*\(/.test(code(f)));
   assert.deepEqual(callers, [
@@ -122,8 +122,26 @@ test('layers are framed, shown and hidden in the render of a view only', () => {
     'layers/forecast_layer.c',                // forecast_layer_set_frame
     'layers/rain_radar_layer.c',              // created hidden
     'layers/status_bar.c',                    // status_bar_apply_view
-    'windows/main_window.c',                  // render_active_view
+    'windows/main_window.c',                  // place_view, for render_active_view
   ]);
+  const window = code('windows/main_window.c');
+  const start = window.indexOf('static bool place_view(void) {');
+  const end = window.indexOf('\n}\n', start);
+  assert.ok(start >= 0 && end > start, 'place_view is where the bands are placed');
+  assert.match(window.slice(start, end), /^static bool place_view\(void\) \{\s*paint_all\(\);/,
+    'the whole window draws once the bands moved');
+  assert.doesNotMatch(window.slice(0, start) + window.slice(end), /\blayer_set_(frame|bounds|hidden)\s*\(/,
+    'nothing outside place_view frames, shows or hides a band');
+});
+
+// What a part reads off the clock as it draws (a days graph's past steps, a band bar's date) moves with
+// the hour or the day, and nothing marks the part for it.
+test('the whole window draws on a new hour and a new day', () => {
+  const window = code('windows/main_window.c');
+  const start = window.indexOf('static void minute_handler(struct tm *tick_time, TimeUnits units_changed) {');
+  assert.ok(start >= 0, 'minute_handler is where the clock ticks');
+  assert.match(window.slice(start, window.indexOf('\n}\n', start)),
+    /if \(units_changed & \(HOUR_UNIT \| DAY_UNIT\)\) \{ paint_all\(\); \}/);
 });
 
 test('the watchface ticks by the minute (and the day), never by the second', () => {
