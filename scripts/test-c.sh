@@ -245,7 +245,7 @@ cc $CFLAGS -DPBL_COLOR test/c/faded_pixel_test.c -o build/host/faded_pixel_test
 build/host/faded_pixel_test
 # The clock's glyph images, which stay loaded while the heap has room (layers/clock_glyphs.c):
 # what each draw loads and frees, a heap without room, a failed allocation, and every pixel as the
-# firmware would blend it. basalt, and emery.
+# firmware would blend it. basalt, and emery, whose images take a byte a pixel.
 cc $CFLAGS -DPBL_COLOR -DPBL_PLATFORM_BASALT -DWW_THEME_POLARITY test/c/clock_glyphs_test.c \
    src/c/appendix/theme.c -o build/host/clock_glyphs_test
 build/host/clock_glyphs_test

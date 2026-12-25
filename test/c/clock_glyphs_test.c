@@ -1,7 +1,8 @@
 // Host tests for layers/clock_glyphs.c: the clock's glyph images, which stay loaded between
 // draws while the heap has room. Over a fake SDK: images made of every alpha level in a shuffled
 // palette, as the SDK may pack them, a heap that counts them, and a screen to compare with what
-// the firmware's own blending (GCompOpSet) would have drawn. Built for basalt and for emery.
+// the firmware's own blending (GCompOpSet) would have drawn. Built for basalt and for emery,
+// whose kept images take a byte a pixel.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -34,7 +35,11 @@ struct GBitmap {
     uint8_t data[];
 };
 enum { PLENTY = 40000, HEADER = 40 };
-enum { PER_GLYPH = 1 };   // the allocations a glyph takes
+#if defined(PBL_PLATFORM_EMERY)
+enum { PER_GLYPH = 2 };   // the allocations a glyph takes: emery's image, and its copy
+#else
+enum { PER_GLYPH = 1 };
+#endif
 static int s_heap, s_heap_low;   // free now, and the least since reset()
 static int s_loads, s_live, s_live_most;
 static int s_fail_from;          // allocations before they start to fail; negative: none fails

@@ -108,6 +108,30 @@ static Shades shades_of(GColor ink) {
     return shades;
 }
 
+#if defined(PBL_PLATFORM_EMERY)
+// emery: `glyph` at a byte a pixel, which the firmware draws in half the time; its heap has room
+// for the four times larger image. `glyph` itself when there is none for it now.
+static GBitmap *unpacked(GBitmap *glyph) {
+    const GSize size = gbitmap_get_bounds(glyph).size;
+    GBitmap *wide = gbitmap_create_blank(size, GBitmapFormat8Bit);
+    if (!wide) { return glyph; }
+    const GColor *palette = gbitmap_get_palette(glyph);
+    const uint8_t *from = gbitmap_get_data(glyph);
+    uint8_t *to = gbitmap_get_data(wide);
+    const int from_row = gbitmap_get_bytes_per_row(glyph);
+    const int to_row = gbitmap_get_bytes_per_row(wide);
+    for (int y = 0; y < size.h; y++, from += from_row, to += to_row) {
+        for (int x = 0; x < size.w; x++) {
+            to[x] = palette[(from[x / 4] >> (6 - 2 * (x % 4))) & 3].argb;
+        }
+    }
+    gbitmap_destroy(glyph);
+    return wide;
+}
+#else
+#define unpacked(glyph) (glyph)
+#endif
+
 // The image of glyph `i` of `face` in `shades`, or NULL when it fails to load.
 static GBitmap *load(const ClockGlyphFace *face, int i, Shades shades) {
     GBitmap *glyph = gbitmap_create_with_resource(face->first_id + (uint32_t)i);
@@ -117,7 +141,7 @@ static GBitmap *load(const ClockGlyphFace *face, int i, Shades shades) {
     if (!glyph || gbitmap_get_format(glyph) != GBitmapFormat2BitPalette) { return glyph; }
     GColor *palette = gbitmap_get_palette(glyph);
     for (int k = 0; k < 4; k++) { palette[k].argb = shades.level[palette[k].argb >> 6]; }
-    return glyph;
+    return unpacked(glyph);
 }
 
 void clock_glyphs_draw(GContext *ctx, int16_t time_font, const char *text, GPoint origin,

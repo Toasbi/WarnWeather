@@ -30,7 +30,7 @@ int16_t clock_glyphs_width(int16_t time_font, const char *text);
 // where the edges snap to 1-bit like a B&W watch's.
 //
 // The image of each glyph in `text` stays loaded for the next draw, so most minutes load one
-// digit at most. That takes up to 1.3 KB of heap on basalt and 2 KB on emery, and only while
+// digit at most. That takes up to 1.3 KB of heap on basalt and 7 KB on emery, and only while
 // enough stays free (HEAP_ROOM): else a glyph loads, draws and is freed before the next, 0.3 KB
 // at a time on basalt. A glyph that fails to load even then ends the digits there for this
 // frame (no crash): the clock is cut short, never drawn with a gap that a later glyph could make
