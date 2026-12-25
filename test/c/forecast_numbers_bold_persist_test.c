@@ -11,9 +11,8 @@
 //      value again costs no flash write and reports false, so handle_line_style marks nothing
 //      dirty;
 //   4. a flag stored before a relaunch reads back on (text_labels_refresh's read).
-// Built twice by scripts/test-c.sh with WW_LINE_STYLE, which declares the accessors (every
-// platform but aplite): as basalt, diorite and flint store a bool (persist_write_bool), and as
-// emery does, through persist_store.c's RAM copy (one byte of persist_write_data).
+// Built by scripts/test-c.sh with WW_LINE_STYLE, which declares the accessors (every platform
+// but aplite).
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -39,11 +38,6 @@ static void expect(const char *name, int got, int want) {
     }
 }
 
-// The writes that reached flash: a bool on every watch but emery, its byte as data on emery.
-static int flash_writes(void) {
-    return s_data_writes + s_bool_writes;
-}
-
 static void absent_reads_regular(void) {
     flash_reset();
     expect("absent.regular", persist_get_forecast_numbers_bold(), 0);
@@ -51,7 +45,7 @@ static void absent_reads_regular(void) {
     for (int i = 0; i < 3; i++) {
         expect("absent.off_no_change", persist_set_forecast_numbers_bold(false), 0);
     }
-    expect("absent.no_write", flash_writes(), 0);
+    expect("absent.no_write", s_data_writes, 0);
     expect("absent.no_delete", s_deletes, 0);
     expect("absent.slot", s_present[NUMBERS_BOLD_SLOT], 0);
 }
@@ -59,7 +53,7 @@ static void absent_reads_regular(void) {
 static void on_lands_in_slot_70_alone(void) {
     flash_reset();
     expect("on.changed", persist_set_forecast_numbers_bold(true), 1);
-    expect("on.one_write", flash_writes(), 1);
+    expect("on.one_write", s_data_writes, 1);
     expect("on.slot", s_present[NUMBERS_BOLD_SLOT], 1);
     expect("on.one_byte", (int) s_len[NUMBERS_BOLD_SLOT], 1);
     expect("on.reads_bold", persist_get_forecast_numbers_bold(), 1);
@@ -73,7 +67,7 @@ static void on_lands_in_slot_70_alone(void) {
     for (int i = 0; i < 3; i++) {
         expect("on.again_no_change", persist_set_forecast_numbers_bold(true), 0);
     }
-    expect("on.again_no_write", flash_writes(), 1);
+    expect("on.again_no_write", s_data_writes, 1);
 }
 
 static void off_deletes_the_slot(void) {
@@ -82,7 +76,7 @@ static void off_deletes_the_slot(void) {
     expect("off.changed", persist_set_forecast_numbers_bold(false), 1);
     expect("off.deleted", s_present[NUMBERS_BOLD_SLOT], 0);
     expect("off.one_delete", s_deletes, 1);
-    expect("off.no_write", flash_writes(), 1);
+    expect("off.no_write", s_data_writes, 1);
     expect("off.reads_regular", persist_get_forecast_numbers_bold(), 0);
     expect("off.again_no_change", persist_set_forecast_numbers_bold(false), 0);
     expect("off.again_no_delete", s_deletes, 1);
@@ -97,7 +91,7 @@ static void stored_flag_reads_after_a_relaunch(void) {
     flash_seed(NUMBERS_BOLD_SLOT, &on, 1);   // stored before the relaunch: nothing cached
     expect("relaunch.reads_bold", persist_get_forecast_numbers_bold(), 1);
     expect("relaunch.same_no_change", persist_set_forecast_numbers_bold(true), 0);
-    expect("relaunch.no_write", flash_writes(), 0);
+    expect("relaunch.no_write", s_data_writes, 0);
 }
 
 int main(void) {

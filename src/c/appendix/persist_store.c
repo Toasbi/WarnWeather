@@ -1,61 +1,80 @@
 #include <string.h>
 
 #include "persist_store.h"
-#include "forecast_span.h"   // FORECAST_MAX_ENTRIES
 
+#if !defined(PBL_PLATFORM_APLITE)
+// What each key's first read found, while the arena has room: its bytes, that it is not
+// stored, or that only the flash has its bytes (the arena had no room for them, or they are
+// more than a record's length can say). Only this module calls the SDK's persist API, so
+// every write and delete passes here and keeps the copy exact; a write the firmware refuses,
+// or a read that fails, leaves the key to the flash. There is no eviction: once the arena is
+// full, a key it never noted asks the flash each time.
 #if defined(PBL_PLATFORM_EMERY)
-// emery: what each key's first read found, while the arena has room: its bytes, that it
-// is not stored, or that it is stored with its bytes left in flash (a value past
-// STORE_VALUE_MAX, or one the arena had no room for). Only this module calls the SDK's
-// persist API, so every write and delete passes here and keeps the copy exact; a write
-// the firmware refuses, or a read that fails, leaves the key to the flash. There is no
-// eviction: once the arena is full, a key it never noted asks the flash, as every key did
-// before. 1536 B holds every value the face reads while it runs, the long span's trends
-// and bars 4 to 6's lines among them.
-#if !defined(STORE_CACHE_BYTES)
-#define STORE_CACHE_BYTES 1536   // the host test also builds a small one, to fill it
+// emery: the long span's trends, bars 4 to 6's lines, and the countdown entries, up to the
+// 256 B a value can hold, which the bars read every second while one counts seconds.
+typedef uint16_t StoreLen;
+#define STORE_ARENA_BYTES 2560
+#else
+typedef uint8_t StoreLen;
+#define STORE_ARENA_BYTES 1088
 #endif
-#define STORE_VALUE_MAX FORECAST_MAX_ENTRIES   // the longest value: a long-span trend
-_Static_assert(STORE_VALUE_MAX <= 255, "a record's length is one byte");
+// Room for every value the face stores, each at its longest (test/c/persist_store_test.c
+// every_value_at_its_longest_fits). The host test also builds a small arena, to fill it.
+#if !defined(STORE_CACHE_BYTES)
+#define STORE_CACHE_BYTES STORE_ARENA_BYTES
+#endif
 
-// On a record's key byte: the key is stored, its bytes only in flash. persist.c's keys
-// are all below it.
+// On a record's key: the value is stored, its bytes only in flash. persist.c's keys are all
+// below it.
 #define STORE_IN_FLASH 0x80
+
+// len 0: a key not stored, or, with STORE_IN_FLASH on its key, one whose bytes are only in
+// flash.
+typedef struct __attribute__((__packed__)) {
+    uint8_t key;
+    StoreLen len;
+    uint8_t bytes[];
+} StoreRecord;
 
 static struct {
     uint16_t used;
-    // [key][len][len bytes] records, packed. len 0: a key not stored, or, with
-    // STORE_IN_FLASH on its key byte, one whose bytes are only in flash.
-    uint8_t arena[STORE_CACHE_BYTES];
+    uint8_t arena[STORE_CACHE_BYTES];   // records, one after the other
 } s_store;
 
-static uint8_t *find(uint32_t key) {
-    for (uint8_t *rec = s_store.arena; rec < s_store.arena + s_store.used; rec += 2 + rec[1]) {
-        if ((rec[0] & ~STORE_IN_FLASH) == key) { return rec; }
+static StoreRecord *record_at(uint16_t offset) {
+    return (StoreRecord *) &s_store.arena[offset];
+}
+
+static StoreRecord *find(uint32_t key) {
+    for (uint16_t at = 0; at < s_store.used; at += sizeof(StoreRecord) + record_at(at)->len) {
+        if ((record_at(at)->key & ~STORE_IN_FLASH) == key) { return record_at(at); }
     }
     return NULL;
+}
+
+// Whether a new record of `len` bytes has room.
+static bool fits(int len) {
+    return len <= (StoreLen) ~0 && s_store.used + sizeof(StoreRecord) + len <= STORE_CACHE_BYTES;
 }
 
 // The store now holds `len` bytes of `data` for `key` (0: nothing; `data` NULL: bytes not
 // to copy), or only the flash knows (len < 0). Returns the key's record, NULL when the
 // arena keeps none.
-static uint8_t *note(uint32_t key, const void *data, int len) {
-    uint8_t *rec = find(key);
+static StoreRecord *note(uint32_t key, const void *data, int len) {
+    StoreRecord *rec = find(key);
     if (rec) {
-        const uint16_t size = 2 + rec[1];
-        s_store.used -= size;
-        memmove(rec, rec + size, s_store.used - (uint16_t) (rec - s_store.arena));
+        uint8_t *const next = rec->bytes + rec->len;
+        const size_t after = s_store.arena + s_store.used - next;
+        s_store.used -= sizeof(StoreRecord) + rec->len;
+        memmove(rec, next, after);
     }
-    if (len < 0 || key >= STORE_IN_FLASH || s_store.used + 2 > STORE_CACHE_BYTES) {
-        return NULL;
-    }
-    int copied = (data && len > 0 && len <= STORE_VALUE_MAX) ? len : 0;
-    if (s_store.used + 2 + copied > STORE_CACHE_BYTES) { copied = 0; }
-    rec = &s_store.arena[s_store.used];
-    rec[0] = (uint8_t) (key | (len > copied ? STORE_IN_FLASH : 0));
-    rec[1] = (uint8_t) copied;
-    if (copied) { memmove(rec + 2, data, (size_t) copied); }   // a first read already sits there
-    s_store.used += 2 + copied;
+    if (len < 0 || key >= STORE_IN_FLASH || !fits(0)) { return NULL; }
+    const int copied = data && fits(len) ? len : 0;
+    rec = record_at(s_store.used);
+    rec->key = (uint8_t) (key | (len > copied ? STORE_IN_FLASH : 0));
+    rec->len = (StoreLen) copied;
+    if (copied) { memmove(rec->bytes, data, (size_t) copied); }   // a first read already sits there
+    s_store.used += sizeof(StoreRecord) + copied;
     return rec;
 }
 
@@ -64,20 +83,18 @@ static uint8_t *note(uint32_t key, const void *data, int len) {
 // when RAM knows nothing (a key past the flag, no room left to note one, or a length
 // read that failed).
 static int peek(uint32_t key, const uint8_t **val) {
-    uint8_t *rec = find(key);
-    if (!rec && key < STORE_IN_FLASH && s_store.used + 2 <= STORE_CACHE_BYTES) {
+    StoreRecord *rec = find(key);
+    if (!rec && key < STORE_IN_FLASH && fits(0)) {
         const int len = persist_get_size(key);   // the one search: whether it is stored, how long
         if (len < 0 && len != E_DOES_NOT_EXIST) { return -2; }
-        uint8_t *tail = &s_store.arena[s_store.used + 2];
-        const bool read = len > 0 && len <= STORE_VALUE_MAX
-                && s_store.used + 2 + len <= STORE_CACHE_BYTES
-                && persist_read_data(key, tail, (size_t) len) == len;
-        rec = note(key, read ? tail : NULL, len > 0 ? len : 0);   // read into its record's place
+        uint8_t *const tail = record_at(s_store.used)->bytes;   // read into its record's place
+        const bool read = len > 0 && fits(len) && persist_read_data(key, tail, (size_t) len) == len;
+        rec = note(key, read ? tail : NULL, len > 0 ? len : 0);
     }
     if (!rec) { return -2; }
-    if (rec[0] & STORE_IN_FLASH) { return -1; }
-    *val = rec + 2;
-    return rec[1];
+    if (rec->key & STORE_IN_FLASH) { return -1; }
+    *val = rec->bytes;
+    return rec->len;
 }
 
 bool store_exists(uint32_t key) {
@@ -145,7 +162,7 @@ void store_cache_drop(void) {
     s_store.used = 0;
 }
 #else
-// Every other watch forwards each call to the SDK (persist_store.h). Keep the translation
-// unit non-empty so a -pedantic build never warns on an empty TU.
+// aplite forwards each call to the SDK (persist_store.h). Keep the translation unit
+// non-empty so a -pedantic build never warns on an empty TU.
 typedef int persist_store_forwards_only;
-#endif  // PBL_PLATFORM_EMERY
+#endif  // !PBL_PLATFORM_APLITE

@@ -328,8 +328,10 @@ CHANGELOG. The watchface doesn't get its weather from them (it reads other apps'
   change-detector, so both ends suppress no-op writes and sends.
 - Call the SDK's persist API from `src/c/appendix/persist_store.{c,h}` only
   (`test/architecture/c-includes.test.js`); `persist.c` goes through its `store_*` calls. On
-  emery it keeps a RAM copy of the store that only its own writes keep exact, so a read or a
-  write anywhere else would go around it.
+  every watch but aplite it keeps a RAM copy of the store that only its own writes keep exact,
+  so a read or a write anywhere else would go around it. The copy holds every stored value at
+  its longest: a new key, or a longer value, joins `test/c/persist_store_test.c`, which fails
+  while the copy is too small for it.
 
 ### Constraints
 

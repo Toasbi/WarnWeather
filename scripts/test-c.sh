@@ -543,15 +543,10 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_ON_DEMAND -DWW_COUNTDOWNS -DWW_
    -o build/host/alert_flick_persist_test
 build/host/alert_flick_persist_test
 # Bold values for the forecast graph's high and low, through a relaunch (WW_LINE_STYLE: every
-# watch but aplite): slot 70, absent while off, change gating. Built as the 144 px watches store
-# a bool and as emery stores it, in persist_store.c's RAM copy.
+# watch but aplite): slot 70, absent while off, change gating.
 cc $CFLAGS -DWW_LINE_STYLE test/c/forecast_numbers_bold_persist_test.c src/c/appendix/persist.c \
    src/c/appendix/persist_store.c -o build/host/forecast_numbers_bold_persist_test
 build/host/forecast_numbers_bold_persist_test
-cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/forecast_numbers_bold_persist_test.c \
-   src/c/appendix/persist.c src/c/appendix/persist_store.c \
-   -o build/host/forecast_numbers_bold_persist_test_emery
-build/host/forecast_numbers_bold_persist_test_emery
 # The temperature line's three colors through a relaunch (PBL_COLOR): slot 74, the defaults of an
 # absent or short one in each theme, change gating. Built as basalt is and as emery is.
 cc $CFLAGS -DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE test/c/temp_colors_persist_test.c \
@@ -575,12 +570,23 @@ cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DWW_LINE_STYLE test/c/graph_style_v
    src/c/appendix/graph_style_view.c src/c/appendix/persist.c src/c/appendix/persist_store.c \
    -o build/host/graph_style_view_test
 build/host/graph_style_view_test
-# persist_store.c's RAM copy of the store (emery only): a key's second read costs no flash
-# call, absent keys too, and every write keeps the copy exact. Built again with an arena the
-# test fills, so the way back to the flash runs too.
-cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR test/c/persist_store_test.c src/c/appendix/persist_store.c \
-   -o build/host/persist_store_test_emery
+# persist_store.c's RAM copy of the store (every watch but aplite): a key's second read costs no
+# flash call, absent keys too, every write keeps the copy exact, and it holds every value
+# persist.c stores (the test includes persist.c), each at its longest. Built as basalt is, which
+# stores the most of the 64 KB watches, as emery is, and again with an arena the values fill, so
+# the way back to the flash runs too.
+STORE_DEFS="-DPBL_COLOR -DWW_THEME_POLARITY -DWW_LINE_STYLE -DWW_RAIN_RADAR -DWW_ON_DEMAND
+            -DWW_THRESHOLD_HIGHLIGHT -DWW_CURVE_INSET"
+STORE_EMERY="-DPBL_PLATFORM_EMERY -DWW_COUNTDOWNS -DWW_VIEW_CYCLE -DWW_ALERT_FLICK"
+STORE_EMERY_SRC="src/c/appendix/status_line.c src/c/appendix/alert_flick.c src/c/appendix/countdown.c
+                 src/c/appendix/time_until.c src/c/appendix/status_row_layout.c"
+cc $CFLAGS $STORE_DEFS test/c/persist_store_test.c src/c/appendix/persist_store.c \
+   src/c/appendix/theme.c -o build/host/persist_store_test
+build/host/persist_store_test
+cc $CFLAGS $STORE_DEFS $STORE_EMERY test/c/persist_store_test.c src/c/appendix/persist_store.c \
+   src/c/appendix/theme.c $STORE_EMERY_SRC -o build/host/persist_store_test_emery
 build/host/persist_store_test_emery
-cc $CFLAGS -DPBL_PLATFORM_EMERY -DPBL_COLOR -DSTORE_CACHE_BYTES=384 test/c/persist_store_test.c \
-   src/c/appendix/persist_store.c -o build/host/persist_store_test_small
+cc $CFLAGS $STORE_DEFS $STORE_EMERY -DSTORE_CACHE_BYTES=384 test/c/persist_store_test.c \
+   src/c/appendix/persist_store.c src/c/appendix/theme.c $STORE_EMERY_SRC \
+   -o build/host/persist_store_test_small
 build/host/persist_store_test_small

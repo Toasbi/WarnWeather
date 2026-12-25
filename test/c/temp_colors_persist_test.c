@@ -10,7 +10,7 @@
 //      colors again cost no flash write and report false, so handle_line_style marks nothing
 //      dirty.
 // Built twice by scripts/test-c.sh with the watches' theme (theme.c, over the config below): as
-// basalt, and as emery, through persist_store.c's RAM copy.
+// basalt, and as emery.
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>

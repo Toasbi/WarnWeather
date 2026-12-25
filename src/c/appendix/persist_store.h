@@ -6,13 +6,13 @@
 // SDK's persist API (test/architecture/c-includes.test.js). Each store_* call keeps its SDK
 // call's contract: the same results, the same bytes on flash.
 //
-// emery keeps a RAM copy of the store (persist_store.c). The firmware finds a key by
-// walking the settings file record by record in flash from where its last search stopped,
-// a key that is not there costs a walk of the whole file, and a read of a value searches
-// twice (its length, then its bytes); the face asks for the same few dozen keys on every
-// paint and every minute. Every other watch forwards each call to the SDK: there each RAM
-// byte is a heap byte (scripts/check-aplite-size.sh, scripts/check-64k-size.sh).
-#if defined(PBL_PLATFORM_EMERY)
+// Every watch but aplite keeps a RAM copy of the store (persist_store.c). The firmware finds
+// a key by walking the settings file record by record in flash from where its last search
+// stopped, a key that is not there costs a walk of the whole file, and a read of a value
+// searches twice (its length, then its bytes); the face asks for the same few dozen keys on
+// every paint and every minute. aplite forwards each call to the SDK: the copy's bytes would
+// come out of its last 1.5 KB of heap (scripts/check-aplite-size.sh).
+#if !defined(PBL_PLATFORM_APLITE)
 bool store_exists(uint32_t key);
 int store_get_size(uint32_t key);
 int32_t store_read_int(uint32_t key);

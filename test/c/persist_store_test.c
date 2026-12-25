@@ -1,9 +1,10 @@
-// Host tests for persist_store.c's RAM copy of the store (emery only; built for emery, and
-// again with a 384-byte arena that the full-arena case fills). After a key's first read,
-// reading it again costs no flash call; a key that is not stored is remembered too; every
-// write keeps the copy exact (a write, a delete, a 0-byte write, a length that changes, a
-// write the firmware refuses); a length read that fails is not remembered; and every read
-// answers what the flash would.
+// Host tests for persist_store.c's RAM copy of the store (every watch but aplite; built as
+// basalt and as emery, and again with a 384-byte arena that the values below fill). After a
+// key's first read, reading it again costs no flash call; a key that is not stored is
+// remembered too; every write keeps the copy exact (a write, a delete, a 0-byte write, a length
+// that changes, a write the firmware refuses); a length read that fails is not remembered; and
+// every read answers what the flash would. Then the arena against the face itself: every value
+// appendix/persist.c stores, each at its longest, fits it, the countdown entries on emery too.
 //
 // The fake flash below follows the firmware's applib/persist.c and settings_file.c: a
 // 0-byte write deletes the key, persist_read_data copies at most the buffer and returns
@@ -12,7 +13,17 @@
 #include <stdio.h>
 #include <string.h>
 
+// The small arena's build: its size, which persist_store.c takes in place of the watch's.
+#if defined(STORE_CACHE_BYTES)
+#define SMALL_ARENA 1
+#endif
+
 #include "c/appendix/persist_store.h"
+#include "c/appendix/persist.c"   // its accessors, and the keys, which only it names
+#include "c/appendix/alert_set.h"
+#include "c/appendix/days_series.h"
+#include "c/appendix/palette.h"
+#include "c/appendix/radar_sky.h"
 
 static int s_failures;
 static void expect(const char *name, long got, long want) {
@@ -305,20 +316,35 @@ static void reads_answer_as_the_flash_would(void) {
     expect("reads.second_pass_from_ram", s_calls, 0);
 }
 
-// A value past the copy's cap keeps its bytes in flash; that it is stored is still known.
-static void a_value_past_the_cap_keeps_its_bytes_in_flash(void) {
+// The longest value the firmware stores, 256 bytes, is a byte more than a record's length can
+// say on the 64 KB watches: its bytes stay in flash there, and that it is stored is still known.
+// emery keeps it like any other.
+static void the_longest_value_the_firmware_stores(void) {
     flash_clear();
-    uint8_t big[100];
-    for (int i = 0; i < 100; i++) { big[i] = (uint8_t) i; }
+    uint8_t big[FAKE_MAX], out[FAKE_MAX];
+    for (size_t i = 0; i < sizeof(big); i++) { big[i] = (uint8_t) (i * 7); }
     store_write_data(0, big, sizeof(big));
+    for (int pass = 0; pass < 2; pass++) {   // as written, then as a relaunch first reads it
+        s_calls = 0;
+        expect("longest.exists", store_exists(0), 1);
+        expect("longest.exists_from_ram", s_calls > 0, pass);
+        s_calls = 0;
+        memset(out, 0, sizeof(out));
+        expect("longest.read", store_read_data(0, out, sizeof(out)), (long) sizeof(big));
+        expect("longest.bytes", memcmp(out, big, sizeof(big)), 0);
+        expect("longest.size", store_get_size(0), (long) sizeof(big));
+#if defined(PBL_PLATFORM_EMERY)
+        expect("longest.emery_from_ram", s_calls, 0);
+#else
+        expect("longest.from_flash", s_calls > 0, 1);
+#endif
+        relaunch();
+    }
+    // Shorter again, it fits every watch's record.
+    store_write_data(0, big, 40);
     s_calls = 0;
-    expect("cap.exists", store_exists(0), 1);
-    expect("cap.exists_from_ram", s_calls, 0);
-    uint8_t out[100];
-    expect("cap.read", store_read_data(0, out, sizeof(out)), 100);
-    expect("cap.bytes", memcmp(out, big, sizeof(big)), 0);
-    expect("cap.size", store_get_size(0), 100);
-    expect("cap.read_from_flash", s_calls > 0, 1);
+    expect("longest.shorter", store_read_data(0, out, sizeof(out)), 40);
+    expect("longest.shorter_from_ram", s_calls, 0);
 }
 
 // A key past the store's key flag is never copied: every call asks the flash, and answers
@@ -348,7 +374,7 @@ static void a_full_arena_falls_back_to_the_flash(void) {
     expect("full.first_from_ram", s_calls, 0);
     expect("full.last", store_read_data(23, out, sizeof(out)), 48);
     expect("full.last_bytes", out[47], 0x40 + 23);
-#if defined(STORE_CACHE_BYTES)
+#if defined(SMALL_ARENA)
     // The small arena filled up with the first keys: the last is read from the flash.
     expect("full.last_from_flash", s_calls > 0, 1);
 #endif
@@ -364,6 +390,176 @@ static void a_full_arena_falls_back_to_the_flash(void) {
     }
 }
 
+// --- The face's own values --------------------------------------------------------------
+
+static Config s_config;
+const Config *config_get(void) { return &s_config; }   // for theme.c, which persist.c's defaults read
+
+// Every value the face stores, each at its longest, through the setters the messages use.
+static void store_every_value_at_its_longest(void) {
+    uint8_t bytes[2 * FAKE_MAX];
+    int16_t hours[MAX_BOTTOM_VIEW_ENTRIES];
+    char text[FAKE_MAX];
+    time_t suns[2] = { 1, 2 };
+    for (size_t i = 0; i < sizeof(bytes); i++) { bytes[i] = (uint8_t) (i * 3 + 1); }
+    for (int i = 0; i < MAX_BOTTOM_VIEW_ENTRIES; i++) { hours[i] = (int16_t) (100 + i); }
+    memset(text, 'x', sizeof(text));
+    const GColor ink = { .argb = 0xC3 };
+
+    persist_migrate_trend_encoding();
+    persist_migrate_status_line_encoding();
+    memset(&s_config, 1, sizeof(s_config));
+    persist_set_config(s_config);
+    persist_set_view_cursor(2);
+    persist_set_watchface_unload_epoch(9);
+
+    persist_set_forecast_start(9);
+    persist_set_num_entries(FORECAST_MAX_ENTRIES);
+    persist_set_temp_trend(bytes, FORECAST_MAX_ENTRIES);
+    persist_set_temp_min(3);
+    persist_set_temp_max(4);
+    for (int s = 0; s < SERIES_COUNT; s++) {
+        persist_series_set_trend((SeriesId) s, bytes, FORECAST_MAX_ENTRIES);
+        persist_series_set_color((SeriesId) s, ink);
+    }
+    persist_set_fill_color(ink);
+    persist_set_line_fill(true);
+    persist_set_line_styles(bytes);
+    persist_set_fifth_line_style(2);
+    persist_set_forecast_numbers_bold(true);
+    persist_set_curve_insets(bytes);
+    persist_set_night_colors(bytes);
+    persist_set_temp_colors(bytes);
+    persist_set_bar_palette(bytes, 3 * PALETTE_MAX_STOPS);
+    persist_set_radar_palette(bytes, 3 * PALETTE_MAX_STOPS);
+    persist_set_sun_event_start_type(1);
+    persist_set_sun_event_times(suns, 2);
+
+    persist_set_rain_radar_trend(bytes, 24);
+    persist_set_rain_radar_trend_area(bytes, 24);
+    persist_set_rain_radar_start(9);
+    persist_set_radar_sky(bytes, RADAR_SKY_MAX_BYTES);
+    persist_set_radar_snooze(true);
+    text[NORAIN_TEXT_BUF_BYTES - 1] = '\0';
+    persist_set_norain_text(text);
+    text[NORAIN_TEXT_BUF_BYTES - 1] = 'x';
+    text[RADAR_NOTICE_BUF_BYTES - 1] = '\0';
+    persist_set_radar_notice(text);
+    text[RADAR_NOTICE_BUF_BYTES - 1] = 'x';
+    text[47] = '\0';   // layers/loading_layer.c NOTICE_TEXT_MAX
+    persist_set_notice_text(text);
+
+    for (uint8_t line = 0; line < STATUS_LINE_COUNT; line++) {
+        persist_set_status_line(line, bytes, STATUS_LINE_MAX_BYTES);
+    }
+    StatusBatteryDaysMark mark = { .len = STATUS_TEXT_EDGE_MAX, .text = "12345678" };
+    persist_set_battery_days_mark(&mark);
+    persist_set_status_levels(7);
+    persist_set_threshold_settings(bytes, THRESH_SETTINGS_BYTES);
+    persist_set_alert_entries(bytes, ALERT_ENTRIES_MAX_BYTES);
+    persist_set_is_sleeping(true);
+    persist_set_holiday_anchor(8);
+    persist_set_holiday_mask(9);
+
+    persist_set_health_cache_steps(hours, MAX_BOTTOM_VIEW_ENTRIES);
+    persist_set_health_cache_hr(hours, MAX_BOTTOM_VIEW_ENTRIES);
+    persist_set_health_cache_sleep(bytes, MAX_BOTTOM_VIEW_ENTRIES);
+    persist_set_health_cache_end_hour(9);
+#if defined(PBL_PLATFORM_EMERY)
+    persist_series_set_trend(SERIES_SPARE, bytes, FORECAST_MAX_ENTRIES);
+    persist_set_night_light(bytes);
+    for (uint8_t k = 0; k < GRAPH_STYLE_COUNT; k++) {
+        persist_set_graph_style(k, bytes, GRAPH_STYLE_MAX_BYTES);
+    }
+    persist_set_od_extra_cells(bytes, THRESH_OD_EXTRA_BYTES);
+    persist_set_countdown_entries(bytes, COUNTDOWN_ENTRIES_MAX_BYTES);
+    AlertFlickStore flicked = { .rain_state = ALERT_ICON };
+    persist_set_alert_flick(&flicked);
+    persist_set_days_series(bytes, DAYS_SERIES_MAX_BYTES);
+    persist_set_daily_summary(bytes, DAILY_SUMMARY_MAX_BYTES);
+#endif
+}
+
+// Whether the watch never stores `key`: a retired slot, or on the 64 KB watches one of emery's.
+static bool never_stored(uint32_t key) {
+    switch (key) {
+        case PRECIP_TREND: case CITY: case CURRENT_TEMP: case RAIN_TREND: case RADAR_LIMITED:
+            return true;
+#if !defined(PBL_PLATFORM_EMERY)
+        case NIGHT_LIGHT: case GRAPH_STYLE_1: case GRAPH_STYLE_2: case GRAPH_STYLE_3:
+        case SPARE_LINE_TREND: case STATUS_LINE_5: case STATUS_LINE_6: case STATUS_LINE_7:
+        case OD_EXTRA_CELLS: case COUNTDOWN_ENTRIES: case ALERT_FLICK: case DAYS_SERIES:
+        case DAYS_SERIES_TAIL: case DAILY_SUMMARY:
+            return true;
+#endif
+        default: return false;
+    }
+}
+
+// The arena holds the whole store: a relaunched face reads each value from the flash once, and
+// never again, whatever its settings and its weather are. The small arena holds what fits, and
+// the rest reads the same from the flash.
+static void every_value_at_its_longest_fits(void) {
+    flash_clear();
+    store_every_value_at_its_longest();
+    relaunch();
+    uint8_t out[FAKE_MAX];
+    for (int pass = 0; pass < 2; pass++) {
+        s_calls = 0;
+        for (uint32_t key = 0; key < KEY_COUNT; key++) {
+            if (never_stored(key)) { continue; }
+            if (!stored(key)) { printf("key %u is not stored\n", (unsigned) key); }
+            expect("fits.every_key_is_stored", stored(key), 1);
+            const int n = store_read_data(key, out, sizeof(out));
+            expect("fits.length", n, (long) s_len[key]);
+            expect("fits.bytes", n > 0 && memcmp(out, s_blob[key], (size_t) n) == 0, 1);
+        }
+    }
+#if defined(SMALL_ARENA)
+    expect("fits.small_arena_asks_the_flash", s_calls > 0, 1);
+#else
+    expect("fits.no_flash_calls_after_the_first", s_calls, 0);
+#endif
+}
+
+#if defined(WW_COUNTDOWNS)
+// emery: the bars read the countdown entries each second while one counts seconds. The longest
+// set is read from RAM, and a write, a clear and a write the firmware refuses keep it exact.
+static void the_countdown_entries_are_read_from_ram(void) {
+    flash_clear();
+    uint8_t entries[COUNTDOWN_ENTRIES_MAX_BYTES], out[COUNTDOWN_ENTRIES_MAX_BYTES];
+    memset(entries, 0x21, sizeof(entries));
+    expect("countdown.none", persist_get_countdown_entries(out, sizeof(out)), 0);
+    expect("countdown.changed", persist_set_countdown_entries(entries, sizeof(entries)), 1);
+    relaunch();
+    persist_get_countdown_entries(out, sizeof(out));
+    s_calls = 0;
+    memset(out, 0, sizeof(out));
+    expect("countdown.read", persist_get_countdown_entries(out, sizeof(out)), (long) sizeof(entries));
+    expect("countdown.bytes", memcmp(out, entries, sizeof(entries)), 0);
+    expect("countdown.same_again", persist_set_countdown_entries(entries, sizeof(entries)), 0);
+    expect("countdown.no_flash_calls", s_calls, 0);
+
+    // The phone sends one entry fewer, with other bytes.
+    memset(entries, 0x33, sizeof(entries));
+    expect("countdown.shorter", persist_set_countdown_entries(entries, 200), 1);
+    s_calls = 0;
+    expect("countdown.shorter_read", persist_get_countdown_entries(out, sizeof(out)), 200);
+    expect("countdown.shorter_bytes", memcmp(out, entries, 200), 0);
+    expect("countdown.shorter_from_ram", s_calls, 0);
+
+    s_refuse = true;
+    persist_set_countdown_entries(entries, sizeof(entries));
+    expect("countdown.refused", persist_get_countdown_entries(out, sizeof(out)), 200);
+
+    expect("countdown.cleared", persist_set_countdown_entries(NULL, 0), 1);
+    s_calls = 0;
+    expect("countdown.none_again", persist_get_countdown_entries(out, sizeof(out)), 0);
+    expect("countdown.none_from_ram", s_calls, 0);
+    expect("countdown.none_on_flash", s_present[COUNTDOWN_ENTRIES], 0);
+}
+#endif
+
 int main(void) {
     a_second_read_costs_no_flash_call();
     an_absent_key_is_remembered();
@@ -373,9 +569,13 @@ int main(void) {
     a_failed_length_read_is_not_remembered();
     a_value_that_changes_length();
     reads_answer_as_the_flash_would();
-    a_value_past_the_cap_keeps_its_bytes_in_flash();
+    the_longest_value_the_firmware_stores();
     a_key_past_the_flag_asks_the_flash();
     a_full_arena_falls_back_to_the_flash();
+    every_value_at_its_longest_fits();
+#if defined(WW_COUNTDOWNS)
+    the_countdown_entries_are_read_from_ram();
+#endif
     if (s_failures) { printf("%d persist_store failure(s)\n", s_failures); return 1; }
     printf("persist_store OK\n");
     return 0;

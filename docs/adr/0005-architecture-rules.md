@@ -90,7 +90,7 @@ checks that no other module queries Supabase.
   the layers, not in `windows/` (`appendix/view_spec.h`, and the clock's ink model in
   `appendix/clock_seat.h`). HealthService calls stay in `services/health.c`, and the SDK's
   persist calls in `appendix/persist_store.{c,h}`, the one writer of the store, whose RAM
-  copy of it on emery only its own writes keep exact. No include cycles. Aplite twins and
+  copy of it (on every watch but aplite) only its own writes keep exact. No include cycles. Aplite twins and
   contract files follow ADR 0001. Inside each layer, files group by domain context where the
   code has one (chart and graph, radar and rain, status row, calendar, palette and theme).
 - Settings page: `config-ui/` is the engine (rendering, show-when, controls) and knows
