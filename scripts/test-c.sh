@@ -408,6 +408,10 @@ build/host/status_bar_test_emery
 cc -std=c11 -Wall -Wextra -Werror -Itest/c/stub -Isrc -DPBL_PLATFORM_APLITE \
    test/c/status_bar_test.c src/c/layers/status_bar.c -o build/host/status_bar_test_aplite
 build/host/status_bar_test_aplite
+# Which parts of the window draw (appendix/paint.c): what they leave on screen, against a full
+# draw of the same state, over random windows and changes.
+cc $CFLAGS test/c/paint_test.c src/c/appendix/paint.c -o build/host/paint_test
+build/host/paint_test
 
 # Header-only pure predicate (static inline in persist.h, no .c file — the
 # date_format_test pattern): the acceptance rule for the inbound

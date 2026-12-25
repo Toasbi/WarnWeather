@@ -4,6 +4,7 @@
 // the layout module must stay pure (see docs/superpowers/specs/2026-07-04-layout-…).
 #include <stdint.h>
 #include <stdbool.h>
+#include <stddef.h>
 #include <time.h>   // time_t — health_build.* signatures need it (layout.c did not)
 
 typedef struct { int16_t x; int16_t y; } GPoint;
@@ -90,6 +91,8 @@ void graphics_draw_text(GContext *ctx, const char *text, GFont const font, const
                         GTextAttributes *text_attributes);
 
 Layer *layer_create(GRect frame);
+Layer *layer_create_with_data(GRect frame, size_t data_size);
+void *layer_get_data(const Layer *layer);
 void layer_set_update_proc(Layer *layer, LayerUpdateProc update_proc);
 void layer_add_child(Layer *parent, Layer *child);
 GRect layer_get_bounds(const Layer *layer);
