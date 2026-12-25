@@ -428,13 +428,17 @@ static void chart_draw_bar_marks(const ChartRender *r, const ChartLineLayer *l) 
 }
 
 #if defined(WW_LINE_CURVE)
+// A curve, as chart_corner_row takes it (chart_corner.h).
+typedef struct {
+    const GPoint *pts;
+    int count, tail, before, after;
+} ChartCurve;
+
 // The curve's row at absolute pixel x (chart_corner.h THE WALK), one copy for its callers: a curved
 // line's columns, and a contour's (the area's fill, its night re-shade and its bw-theme dither), so
 // the line over the area rides the area's very rows.
-__attribute__((noinline)) static int16_t chart_curve_y_for_x(const GPoint *pts, int count,
-                                                             int tail, int before, int after,
-                                                             int16_t x) {
-    return chart_corner_row(pts, count, tail, before, after, x);
+__attribute__((noinline)) static int16_t chart_curve_row(const ChartCurve *c, int16_t x) {
+    return chart_corner_row(c->pts, c->count, c->tail, c->before, c->after, x);
 }
 #endif
 
@@ -467,6 +471,111 @@ static __attribute__((noinline)) void chart_line_piece(const ChartRender *r,
 }
 #else
 #define chart_line_piece(r, l, p) graphics_draw_line((r)->ctx, (p)[0], (p)[1])
+#endif
+
+#if defined(WW_LINE_CURVE)
+#if defined(PBL_COLOR)
+// emery: the color a line's steps give a level piece in row y (chart_line_piece's rule).
+static GColor chart_line_row_color(const ChartRender *r, const ChartLineLayer *l, int y) {
+    GColor color = l->color;
+    for (int i = 0; i < 2; ++i) {
+        if (y > r->geo.content.origin.y + r->geo.content.size.h - l->steps.under_h[i]) {
+            color = l->steps.under[i];
+        }
+    }
+    return color;
+}
+#endif
+
+// THE STROKE of a curve: pixel for pixel what the firmware's line inks from each column to the next
+// (test/c/chart_raster_test.c test_curve_strokes). For a piece one column long that line spends
+// thousands of instructions on its round ends, a third to a half of a graph's redraw in all, so it
+// draws only the pieces that need it. The others, level or a step of one row, are inked by RUNS,
+// the columns the curve stays in one row: a 1 px line's run is that row; a wider one's (the
+// firmware draws 2 px as 3) has a row on either side too, and its middle one reaches a column
+// further at both ends. Two runs of a 3 px line with a step up between them:
+//
+//     . . . 2 # # # # .      #  the runs
+//     . # # # # # # # #      2  a pixel the step inks beside each: in full on black and white,
+//     # # # # # # # # .         where the run's rect keeps its corners at a step; on emery two
+//     . # # # 2 . . . .         thirds of it over what is there, as the firmware antialiases
+//
+// Left to the firmware: a steeper piece, a step with no run before it, one at the layer's left or
+// top edge (where the firmware's own is another shape), a step into another of the line's colors, a
+// line wider than 3 px, and on black and white a color that is neither, which a fill dithers.
+static __attribute__((noinline)) void chart_draw_curve(const ChartRender *r,
+                                                       const ChartLineLayer *l,
+                                                       const ChartCurve *c) {
+    GContext *const ctx = r->ctx;
+    const int side = l->width > 1 ? 1 : 0;   // the rows on either side of the curve's own
+#if defined(PBL_COLOR)
+    // emery: the pixels a step blends, from the column before it on.
+    GBitmap *const blend = gbitmap_create_blank(GSize(3, 4), GBitmapFormat8Bit);
+    const bool runs = l->width <= 3 && blend;
+#else
+    const bool runs = l->width <= 3 && ((l->color.argb + 1) & 0x3E) == 0;   // black or white
+    graphics_context_set_fill_color(ctx, l->color);
+#endif
+    const int last = c->pts[c->count - 1].x;
+    int x = c->pts[0].x, y = chart_curve_row(c, x), next;
+    int from = x;      // the run's first column
+    int joined = 0;    // 1: a step joins it to the run before
+    for (;; ++x, y = next) {
+        next = chart_curve_row(c, x + 1);
+        const int rise = next - y;
+        const bool inked = x > from || joined;
+        int joins = 0;    // 1: a step joins it to the next
+        if (runs && x < last && x > 0 && y > 1 && rise >= -1 && rise <= 1) {
+            if (rise == 0) { continue; }
+            joins = inked;
+        }
+#if defined(PBL_COLOR)
+        const GColor color = chart_line_row_color(r, l, y);
+        if (chart_line_row_color(r, l, next).argb != color.argb) { joins = 0; }
+#endif
+        // The run ends in this column.
+        if (inked) {
+#if defined(PBL_COLOR)
+            graphics_context_set_fill_color(ctx, color);
+            chart_fill(ctx, from - side, y, x - from + 1 + 2 * side, 1);
+            if (side) { chart_fill(ctx, from, y - 1, x - from + 1, 3); }
+#else
+            graphics_fill_rect(ctx, GRect(from - side, y - side, x - from + 1 + 2 * side,
+                                          1 + 2 * side), side,
+                               (GCornersLeft & (joined - 1)) | (GCornersRight & (joins - 1)));
+#endif
+        }
+        if (x == last) { break; }
+        if (!joins) {
+            const GPoint piece[] = { GPoint(x, y), GPoint(x + 1, next) };
+            chart_line_piece(r, l, piece);
+        }
+#if defined(PBL_COLOR)
+        else if (side) {
+            // emery: a step down's  . . 2  and a step up's  . 2 .  three bytes a row, the first in
+            //                       . . .                   2 . .  a word's lowest. The run's own
+            //                       2 . .                   # . .  pixel stays what it is.
+            //                       . 2 .                   . . 2
+            const uint32_t two = (color.argb & 0x3F) | 0x80;
+            const bool up = rise < 0;
+            uint32_t *const px = (uint32_t *) gbitmap_get_data(blend);
+            px[0] = px[1] = px[2] = two << 16;
+            if (up) {
+                px[0] = two << 24 | two << 8;
+                px[2] = two << 24;
+            }
+            graphics_context_set_compositing_mode(ctx, GCompOpSet);
+            graphics_draw_bitmap_in_rect(ctx, blend, GRect(x - 1, y - 1 - up, 3, 4));
+            graphics_context_set_compositing_mode(ctx, GCompOpAssign);
+        }
+#endif
+        from = x + 1;
+        joined = joins;
+    }
+#if defined(PBL_COLOR)
+    gbitmap_destroy(blend);
+#endif
+}
 #endif
 
 static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
@@ -533,7 +642,7 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
         i = start + run;
         if (run >= 2) {
 #if defined(WW_LINE_CURVE)
-            // Column by column along the curve (chart_curve_y_for_x) through the run's own
+            // Column by column along the curve (chart_curve_row) through the run's own
             // vertices, every point a whole pixel: the stroke passes through the very rows the
             // area under it fills, from the run's first column (on its first vertex's corner,
             // where it has one). Past each end of the run the vertex beside it gives that end its
@@ -545,16 +654,8 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
             const int end = start + run;
             const int b_row = start == 0 ? before : join ? pts[start - 1].y : CHART_CURVE_NO_END;
             const int e_row = end == count ? after : join ? pts[end].y : CHART_CURVE_NO_END;
-            const GPoint *const own = &pts[start];
-            const int16_t last = own[run - 1].x;
-            GPoint p[2];   // a column's piece
-            p[0] = GPoint(own[0].x, chart_curve_y_for_x(own, run, 0, b_row, e_row, own[0].x));
-            while (p[0].x < last) {
-                const int16_t x = p[0].x + 1;
-                p[1] = GPoint(x, chart_curve_y_for_x(own, run, 0, b_row, e_row, x));
-                chart_line_piece(r, l, p);
-                p[0] = p[1];
-            }
+            const ChartCurve curve = { &pts[start], run, 0, b_row, e_row };
+            chart_draw_curve(r, l, &curve);
 #else
             // Straight from vertex to vertex, a segment a call, as gpath_draw_outline_open
             // strokes an open path: on aplite its transient transformed-points buffer OOMs
@@ -577,11 +678,10 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
 
 #if defined(WW_LINE_CURVE)
 // A contour's row at absolute pixel x where the watch rounds corners: the curve's
-// (chart_curve_y_for_x), its last `tail` points joined straight (the area's closing vertex), which
+// (chart_curve_row), its last `tail` points joined straight (the area's closing vertex), which
 // chart_contour_columns takes there only. Every other watch's preprocessed chart.c is the
 // straight one's, as the store build has it.
-#define CHART_CONTOUR_Y(pts, count, tail, x) \
-    chart_curve_y_for_x(pts, count, tail, CHART_CURVE_NO_END, CHART_CURVE_NO_END, x)
+#define CHART_CONTOUR_Y(pts, count, tail, x) chart_curve_row(&curve, x)
 #define CHART_TAIL_PARAM , int tail
 #define CHART_TAIL_ARG(n) , (n)
 #elif defined(PBL_COLOR) || defined(PBL_PLATFORM_APLITE)
@@ -622,6 +722,9 @@ static void chart_contour_columns(const ChartRender *r, const GPoint *pts, int c
                                   int stride) {
     const int zero = CHART_ZERO(r);
     const int dir  = CHART_DIR(r);
+#if defined(WW_LINE_CURVE)
+    const ChartCurve curve = { pts, count, tail, CHART_CURVE_NO_END, CHART_CURVE_NO_END };
+#endif
     graphics_context_set_fill_color(r->ctx, base);
     for (int16_t x = x0; x < x1; ++x) {
         int h = chart_flip_h(zero, dir, CHART_CONTOUR_Y(pts, count, tail, x));
