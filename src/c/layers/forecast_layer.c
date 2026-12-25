@@ -257,7 +257,7 @@ static void apply_line_style(SeriesLine *line, uint8_t style_byte, int solid_wid
 #endif
 
 #if defined(PBL_PLATFORM_EMERY)
-// emery: graph style record rec's look over the first style's, which load_dataset loaded: the
+// emery: graph style record rec's look over the first style's, which load_looks loaded: the
 // curve insets, each line's colour, style and the trend it reads, the area fill and the night
 // colours (graph_style.h), and the trends on the temperature's scale it draws no line of.
 static void style_apply(ForecastDataset *ds, const uint8_t *rec) {
@@ -330,13 +330,10 @@ static void load_days(ForecastDataset *ds, const uint8_t *rec, int days) {
 }
 #endif
 
-static void load_dataset(ForecastDataset *ds) {
-    memset(ds, 0, sizeof(*ds));
-    const int raw = persist_get_num_entries();
-    const int n = raw > FORECAST_MAX_ENTRIES ? FORECAST_MAX_ENTRIES : (raw < 0 ? 0 : raw);
-    ds->num_entries = n;
-    ds->forecast_start = persist_get_forecast_start();
-
+// Each series' look as the phone stored it: its inset, colors, width and style, and the night's
+// colors. Read on every paint, so it is always the last the phone sent. emery: the first graph
+// style's; another's goes over it (style_apply).
+static void load_looks(ForecastDataset *ds) {
     // The temp axis owns the vertical inset: a temperature-axis metric line
     // (feels-like, dew point) maps on the temp curve's scale (fit_temp_axis), while
     // every other metric keeps the full-height mapping. The watch stays
@@ -357,20 +354,14 @@ static void load_dataset(ForecastDataset *ds) {
     const uint8_t curve_insets[3] = { BOTTOM_VIEW_PRIMARY_LINE_INSET_Y, 0, 0 };
 #endif
 
-    // Same read-persist-inline cadence as the insets above: load_dataset runs at
-    // the top of every paint, so the night colours are always the last ones the
-    // phone sent. B&W builds never reference s_night_ink, so this compiles out.
+    // B&W builds never reference s_night_ink, so this compiles out.
 #if defined(PBL_COLOR)
     persist_get_night_colors(s_night_ink);
 #endif
 
-    // The memset above cleared every series; each sets only what it draws with. The
-    // metric lines' colours are the raw per-metric ones (the SDK reduces them on B&W).
-    for (SeriesId s = SERIES_SECOND; s < SERIES_COUNT; ++s) {
-        ds->series[s].present = persist_series_present(s);
-    }
+    // load_dataset cleared every series; each sets only what it draws with. The metric lines'
+    // colours are the raw per-metric ones (the SDK reduces them on B&W).
     SeriesLine *const first = &ds->series[SERIES_FIRST].line;
-    ds->series[SERIES_FIRST].present = (n > 0);
 #if defined(PBL_COLOR)
     uint8_t ink[TEMP_COLOR_BYTES];
     load_temp_ink(ink);
@@ -429,6 +420,20 @@ static void load_dataset(ForecastDataset *ds) {
     fifth->inset_y = curve_insets[SERIES_FIFTH];
     apply_line_style(fifth, persist_get_fifth_line_style(), 1);
 #endif
+}
+
+// What the graph draws: the hours sent, each series' look and its values.
+static void load_dataset(ForecastDataset *ds) {
+    memset(ds, 0, sizeof(*ds));
+    const int raw = persist_get_num_entries();
+    const int n = raw > FORECAST_MAX_ENTRIES ? FORECAST_MAX_ENTRIES : (raw < 0 ? 0 : raw);
+    ds->num_entries = n;
+    ds->forecast_start = persist_get_forecast_start();
+    ds->series[SERIES_FIRST].present = (n > 0);
+    for (SeriesId s = SERIES_SECOND; s < SERIES_COUNT; ++s) {
+        ds->series[s].present = persist_series_present(s);
+    }
+    load_looks(ds);
 
 #if defined(PBL_PLATFORM_EMERY)
     // emery: a graph style with a record restyles the lines, routes each to its trend and
