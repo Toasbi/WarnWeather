@@ -47,7 +47,8 @@ one, at any version, because `prepare-package.sh` throws on it.
 
 The watch shows the newest *unseen* entry at or below the running version. So with an entry for
 1.13.1 and none for 1.13.2, 1.13.1 → 1.13.2 shows nothing, while 1.13.0 → 1.13.2 still shows the
-1.13.1 toast that user never saw.
+1.13.1 toast that user never saw. That is why the entries up to 3.9.0 were taken out on
+25 Dec 2026: an update from an older version would still have shown one of them. Git has them.
 
 A `Release-As: x.y.z` trailer pins the next version. Its commit has to change a file outside
 `plugins/`: release-please skipped an empty one (`git commit --allow-empty`, 3.2.4's first
