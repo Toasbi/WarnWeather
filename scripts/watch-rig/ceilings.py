@@ -17,15 +17,17 @@ makes the tick cheaper; raise one only for something worth its battery, and say 
 """
 import math
 
-INSTRUCTIONS_MARGIN = 0.03   # of the measured instructions
+# Of the measured instructions. Two runs of one build differed by 2% on flint, 5% on emery, 8% on basalt and 27%
+# on diorite: a tick that draws the clock alone is so little work that the digits it draws show. One that draws
+# a bar as well takes at least twice as much, so the check still sees it.
+INSTRUCTIONS_MARGIN = 0.30
 STACK_MARGIN = 32            # bytes: an interrupt at the deepest moment takes up to about that much more
 
-# Zero: not recorded yet, so the check fails.
 CEILINGS = {
-    'basalt': {'instructions': 0, 'flash_reads': 0, 'stack_left': 0},
-    'diorite': {'instructions': 0, 'flash_reads': 0, 'stack_left': 0},
-    'flint': {'instructions': 0, 'flash_reads': 0, 'stack_left': 0},
-    'emery': {'instructions': 0, 'flash_reads': 0, 'stack_left': 0},
+    'basalt': {'instructions': 420_000, 'flash_reads': 1, 'stack_left': 184},
+    'diorite': {'instructions': 410_000, 'flash_reads': 0, 'stack_left': 184},
+    'flint': {'instructions': 190_000, 'flash_reads': 0, 'stack_left': 104},
+    'emery': {'instructions': 460_000, 'flash_reads': 1, 'stack_left': 1_880},
 }
 
 
