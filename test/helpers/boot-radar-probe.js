@@ -30,8 +30,6 @@ global.localStorage = {
     setItem: function (k, v) { store[k] = String(v); },
     removeItem: function (k) { delete store[k]; }
 };
-// Keep the daily update check throttled (no XHR of its own).
-store.last_update_check = String(Date.now());
 if (opts.settings) { store['clay-settings'] = JSON.stringify(opts.settings); }
 
 // A production-style build: the Rainbow proxy endpoint is set.

@@ -29,7 +29,7 @@ _Avoid_: module, feature (for the whole context).
 | Theme | palettes, night light | theme schedule | previews colours | – |
 | Settings | reads the settings message | stores, migrates, sends them | the schema and pages | – |
 | Wire transport | AppMessage inbox, persist | outbox, change detector, scheduler, battery saver | – | – |
-| App notices | release toast | news, update check, feature tips, warnings | news panel, new-features card, warnings list | `news` |
+| App notices | release toast | news, feature tips, warnings | news panel, new-features card, warnings list | `news` |
 | Health | reads the watch's health data | – | previews it | – |
 | Telemetry | – | snapshot and upload | – | `telemetry-ingest` |
 

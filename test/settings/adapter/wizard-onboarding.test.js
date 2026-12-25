@@ -41,7 +41,6 @@ function bootAndOpenSettings(store) {
   };
   // Keep the scheduler's first tick off the network (see test/shell/index-boot.test.js).
   store.lastFetchSuccess = JSON.stringify({ time: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
-  store.last_update_check = String(Date.now());
 
   const listeners = {};
   let opened = null;

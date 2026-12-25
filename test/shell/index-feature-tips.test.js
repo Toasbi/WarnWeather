@@ -35,9 +35,8 @@ function boot(t, store, pebbleExtras, platform) {
     clear: () => { Object.keys(store).forEach((k) => { delete store[k]; }); }
   };
   const KEYS = require('../../src/pkjs/settings/domain/storage-keys.js');
-  // Same seeding as index-boot.test.js: no fetch and no update check on the first tick.
+  // Same seeding as index-boot.test.js: no fetch on the first tick.
   store[KEYS.LAST_FETCH_SUCCESS_KEY] = JSON.stringify({ time: new Date(Date.now() + 60 * 60 * 1000).toISOString(), name: 'Berlin' });
-  store.last_update_check = String(Date.now());
   const listeners = {};
   const opened = [];
   global.Pebble = Object.assign({

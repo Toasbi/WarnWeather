@@ -3111,19 +3111,8 @@
         "required": false
       },
       {
-        "name": "Internet",
-        "parameters": {
-          "domains": [
-            "appstore-api.rebble.io",
-            "appstore-api.repebble.com"
-          ]
-        },
-        "reason": "Pebble app store: tells you when an update is out",
-        "required": false
-      },
-      {
         "name": "ShowNotifications",
-        "reason": "What's new and update notices on your watch",
+        "reason": "What's new after an update, on your watch",
         "required": false
       },
       {

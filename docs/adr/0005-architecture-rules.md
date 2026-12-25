@@ -44,7 +44,7 @@ of their own, separate from edits.
 | Health | steps and heart rate (the watch reads them; the settings page previews them) |
 | Settings | stored settings, migrations, the settings message |
 | Wire transport | outbox, change detector, channel scheduler, battery saver, packing and units |
-| App notices | release notification, news, update check, watch notifications |
+| App notices | release notification, news, watch notifications |
 | Telemetry | snapshot, upload, ingest, diagnostics |
 
 Two homes are not contexts:

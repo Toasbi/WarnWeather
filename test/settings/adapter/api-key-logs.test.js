@@ -132,9 +132,8 @@ test('settings open/close and provider construction never log an API key', (t) =
     setItem: (k, v) => { store[k] = String(v); },
     removeItem: (k) => { delete store[k]; },
   };
-  // Same seeding as index-boot.test.js: no fetch and no update check on the first tick.
+  // Same seeding as index-boot.test.js: no fetch on the first tick.
   store.lastFetchSuccess = JSON.stringify({ time: new Date(Date.now() + 60 * 60 * 1000).toISOString() });
-  store.last_update_check = String(Date.now());
   const listeners = {};
   const opened = [];
   global.Pebble = {

@@ -548,9 +548,9 @@ test('the boot restore discards a non-object parking slot too, not laundered int
 });
 
 test('boot-only dev-config keys never persist into the settings blob', () => {
-  // The denylist had drifted before: four boot-only keys (the update-check trio
-  // and devPhoneBattery) leaked into the persisted blob, where they stayed even
-  // after being deleted from dev-config.js. Pin every known boot-only key.
+  // The denylist had drifted before: a boot-only key (devPhoneBattery) leaked into
+  // the persisted blob, where it stayed even after being deleted from
+  // dev-config.js. Pin every known boot-only key.
   installFakeStorage();
   delete require.cache[require.resolve('../../../src/pkjs/settings/adapter/clay-settings')];
   const claySettings = require('../../../src/pkjs/settings/adapter/clay-settings');
@@ -559,16 +559,12 @@ test('boot-only dev-config keys never persist into the settings blob', () => {
     clearPkjsStorageOnBoot: true,
     forceShowReleaseNotificationOnBoot: '1.0.0',
     maxNotifiedVersion: '1.0.0',
-    resetUpdateNotifiedVersion: true,
-    forceUpdateCheckOnBoot: true,
-    overrideLatestStoreVersions: ['9.9.9'],
     devPhoneBattery: { level: 62 },
     provider: 'dwd',            // a REAL Clay key still applies
   });
   const blob = claySettings.read();
   assert.equal(blob.provider, 'dwd');
   ['clearPkjsStorageOnBoot', 'forceShowReleaseNotificationOnBoot', 'maxNotifiedVersion',
-    'resetUpdateNotifiedVersion', 'forceUpdateCheckOnBoot', 'overrideLatestStoreVersions',
     'devPhoneBattery'].forEach((k) => {
     assert.ok(!(k in blob), k + ' must stay boot-only, never persisted');
   });

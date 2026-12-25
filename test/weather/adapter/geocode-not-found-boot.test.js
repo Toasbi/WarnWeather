@@ -31,10 +31,8 @@ function bootWithUnresolvableAddress(t, answer, ticks) {
     setItem: (k, v) => { store[k] = String(v); },
     removeItem: (k) => { delete store[k]; },
   };
-  // An existing install with a typo for its location and no successful fetch
-  // yet; a fresh update-check stamp keeps the daily check off the network.
+  // An existing install with a typo for its location and no successful fetch yet.
   store['clay-settings'] = JSON.stringify({ location: 'Muenchnxq' });
-  store.last_update_check = String(Date.now());
 
   const listeners = {};
   global.Pebble = {

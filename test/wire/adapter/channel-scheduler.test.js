@@ -20,7 +20,7 @@ function resetStore() { for (var k in store) { delete store[k]; } }
 //
 // resendStatus answers at once, as the real one does with no snapshot or an
 // unchanged status category, unless opts.holdResend keeps its callbacks for the
-// test to answer (ackResend/nackResend), and opts.checkForUpdate runs inside the
+// test to answer (ackResend/nackResend), and opts.onTick runs inside the
 // tick's last job. opts.countdowns gives the scheduler the countdown message, as
 // index.js does: its sends wait for the test to answer (ackCountdowns/nackCountdowns),
 // and setInFlight says how many sends wait for theirs. The notice line's sends wait for theirs
@@ -32,7 +32,7 @@ function makeHarness(opts) {
     var clock = { value: new Date(2026, 6, 7, 12, 0, 0) }; // month index 6 = July
     var calls = {
         sendClay: [], startFetch: [], resendStatus: [], order: [],
-        refreshHolidays: 0, checkForUpdate: 0,
+        refreshHolidays: 0, onTick: 0,
         clearClayCache: 0, clearWeatherCaches: 0,
         clearNoticeOnWatch: 0, noticeSends: [],
         sendCountdowns: [], clearCountdownCache: 0
@@ -51,9 +51,9 @@ function makeHarness(opts) {
         },
         shouldFetchNow: function () { return shouldFetch; },
         refreshHolidays: function () { calls.refreshHolidays++; },
-        checkForUpdate: function () {
-            calls.checkForUpdate++;
-            if (opts.checkForUpdate) { opts.checkForUpdate(); }
+        onTick: function () {
+            calls.onTick++;
+            if (opts.onTick) { opts.onTick(); }
         },
         clearClayCache: function () { calls.clearClayCache++; },
         clearWeatherCaches: function () { calls.clearWeatherCaches++; },
@@ -349,7 +349,7 @@ test('scenario 6f: clearNotice with no clearNoticeOnWatch dep -> does not throw'
         resendStatus: function (reason, onSuccess) { if (onSuccess) { onSuccess(); } },
         shouldFetchNow: function () { return false; },
         refreshHolidays: function () {},
-        checkForUpdate: function () {},
+        onTick: function () {},
         clearClayCache: function () {},
         clearWeatherCaches: function () {},
         // clearNoticeOnWatch intentionally omitted
@@ -561,20 +561,20 @@ test('scenario 7: start() runs a tick immediately and re-arms every 60s', functi
     localStorage.setItem(KEYS.LAST_HOLIDAY_DAY_KEY, '2026-6-7');
 
     h.scheduler.start();
-    assert.equal(h.calls.checkForUpdate, 1, 'first tick runs immediately');
+    assert.equal(h.calls.onTick, 1, 'first tick runs immediately');
     assert.equal(h.timers.length, 1, 'tick re-arms a timer');
     assert.equal(h.timers[0].ms, 60 * 1000, 're-arm interval is 60s');
     assert.equal(h.calls.startFetch.length, 0, 'shouldFetchNow false -> no fetch');
 
     h.flushTimers();
-    assert.equal(h.calls.checkForUpdate, 2, 'the re-armed timer runs the next tick');
+    assert.equal(h.calls.onTick, 2, 'the re-armed timer runs the next tick');
     assert.equal(h.timers.length, 1, 'each tick re-arms exactly one timer');
 });
 
 test('scenario 7a: a tick whose job throws still re-arms, so no later minute is lost', function () {
     resetStore();
     var failing = true;
-    var h = makeHarness({ checkForUpdate: function () { if (failing) { throw new Error('a job broke'); } } });
+    var h = makeHarness({ onTick: function () { if (failing) { throw new Error('a job broke'); } } });
     h.setNow(new Date(2026, 6, 7, 12, 0, 0));
     localStorage.setItem(KEYS.LAST_HOLIDAY_DAY_KEY, '2026-6-7');
 
@@ -583,7 +583,7 @@ test('scenario 7a: a tick whose job throws still re-arms, so no later minute is 
     assert.equal(h.timers[0].ms, 60 * 1000);
     failing = false;
     h.flushTimers();
-    assert.equal(h.calls.checkForUpdate, 2, 'the next tick runs');
+    assert.equal(h.calls.onTick, 2, 'the next tick runs');
     assert.equal(h.timers.length, 1, 'and re-arms');
 });
 
@@ -606,7 +606,7 @@ function makeThemeHarness() {
     var timers = [];
     var themeId = { value: null };
     var clock = { value: new Date(2026, 6, 7, 12, 0, 0) };
-    var calls = { sendClay: [], startFetch: [], refreshHolidays: 0, checkForUpdate: 0 };
+    var calls = { sendClay: [], startFetch: [], refreshHolidays: 0, onTick: 0 };
     var deps = {
         sendClay: function (onSuccess, onFailure) {
             calls.sendClay.push({ onSuccess: onSuccess, onFailure: onFailure });
@@ -615,7 +615,7 @@ function makeThemeHarness() {
         resendStatus: function (reason, onSuccess) { if (onSuccess) { onSuccess(); } },
         shouldFetchNow: function () { return false; },
         refreshHolidays: function () { calls.refreshHolidays++; },
-        checkForUpdate: function () { calls.checkForUpdate++; },
+        onTick: function () { calls.onTick++; },
         clearClayCache: function () {},
         clearWeatherCaches: function () {},
         effectiveThemeId: function () { return themeId.value; },
