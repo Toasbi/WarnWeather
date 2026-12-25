@@ -255,5 +255,8 @@ void time_layer_refresh() {
 void time_layer_destroy() {
     MEMORY_LOG_HEAP("time_layer_destroy:before");
     layer_destroy(s_container_layer);
+#if defined(PBL_COLOR)
+    clock_glyphs_release();
+#endif
     MEMORY_LOG_HEAP("time_layer_destroy:after");
 }

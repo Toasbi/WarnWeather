@@ -243,6 +243,15 @@ build/host/status_on_demand_countdown_test
 # colour watches (layers/faded_pixel.h).
 cc $CFLAGS -DPBL_COLOR test/c/faded_pixel_test.c -o build/host/faded_pixel_test
 build/host/faded_pixel_test
+# The clock's glyph images, which stay loaded while the heap has room (layers/clock_glyphs.c):
+# what each draw loads and frees, a heap without room, a failed allocation, and every pixel as the
+# firmware would blend it. basalt, and emery.
+cc $CFLAGS -DPBL_COLOR -DPBL_PLATFORM_BASALT -DWW_THEME_POLARITY test/c/clock_glyphs_test.c \
+   src/c/appendix/theme.c -o build/host/clock_glyphs_test
+build/host/clock_glyphs_test
+cc $CFLAGS -DPBL_COLOR -DPBL_PLATFORM_EMERY -DWW_THEME_POLARITY test/c/clock_glyphs_test.c \
+   src/c/appendix/theme.c -o build/host/clock_glyphs_test_emery
+build/host/clock_glyphs_test_emery
 # Every height a bar asks for has its pixel drawing (status_icon_size.h, the generated tables),
 # on the colour 144-px watch, the black and white ones (PBL_BW) and the Pebble Time 2.
 cc $CFLAGS test/c/status_icon_drawings_test.c -o build/host/status_icon_drawings_test

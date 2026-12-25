@@ -6,11 +6,9 @@ digits on a colour screen have hard, stair-stepped edges. This script rasterises
 digits ONCE, here, grid-fitted (see fit_glyph) and with FreeType's anti-aliasing, and
 quantises each pixel's coverage to the 2-bit alpha a GColor8 carries (0, 1/3, 2/3,
 opaque). The SDK packs each glyph image as a 2-bit palette whose entries are those
-alpha levels; the watch recolours
-the entries to the clock colour (keeping each one's alpha) and draws with GCompOpSet,
-which blends every pixel at its alpha — so one image serves every clock colour and
-theme, and the blend against whatever sits underneath is the firmware's own
-(src/c/layers/clock_glyphs.c).
+alpha levels; as the watch loads one, it turns each entry into the clock colour mixed
+into the theme's background at that alpha, as the firmware's own blending would — so one
+image serves every clock colour and theme (src/c/layers/clock_glyphs.c).
 
 Outputs, all committed (run by hand after changing a face or size, like the other
 generators in scripts/):
@@ -18,8 +16,8 @@ generators in scripts/):
       platform, n = 0..9 for the digits and 10 for ':' (package.template.json lists them
       as the consecutive resources CLOCK_<FACE>_0..10): the glyph cropped to its own ink
       columns, at the digits' union ink rows. One image per glyph rather than one strip
-      per face, so the watch holds only the glyph it is drawing (basalt's Roboto strip
-      took 2.1 KB of heap for the whole paint; its widest glyph takes 0.3 KB). RGB is
+      per face, so the watch holds only the glyphs the time shows (basalt's Roboto strip
+      took 2.1 KB of heap; its widest glyph takes 0.3 KB). RGB is
       black everywhere (the watch replaces it); only alpha carries the glyph, in at most
       four levels, so the SDK packs it as a 2-bit palette (memoryFormat 2BitPalette,
       which is exact: a glyph with fewer levels still gets 2 bits and 4 entries).
