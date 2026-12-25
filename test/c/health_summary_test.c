@@ -47,7 +47,9 @@ static void distance_snapshot_uses_unavailable_sentinel_before_refresh(void) {
     expect_int("summary.distance.before_refresh", health_summary_distance_m(), -1);
 }
 
-static void distance_changes_only_at_display_resolution(void) {
+// Tenths of a kilometre and tenths of a mile step at different metres, so any metre counts: 1605 m
+// to 1650 m is 0.9 to 1.0 mi within one tenth of a kilometre.
+static void distance_changes_by_the_metre(void) {
     s_steps = 1000;
     s_sleep = 3600;
     s_hr = 70;
@@ -55,13 +57,13 @@ static void distance_changes_only_at_display_resolution(void) {
     expect_int("summary.distance.first_changed", health_summary_sync(ALL, later()), true);
     expect_int("summary.distance.first_value", health_summary_distance_m(), 1000);
 
-    s_distance = 1099;
-    expect_int("summary.distance.same_tenth", health_summary_sync(ALL, later()), false);
-    expect_int("summary.distance.same_tenth_value", health_summary_distance_m(), 1099);
+    expect_int("summary.distance.stands", health_summary_sync(ALL, later()), false);
 
-    s_distance = 1100;
-    expect_int("summary.distance.next_tenth", health_summary_sync(ALL, later()), true);
-    expect_int("summary.distance.next_tenth_value", health_summary_distance_m(), 1100);
+    s_distance = 1605;
+    expect_int("summary.distance.walks", health_summary_sync(ALL, later()), true);
+    s_distance = 1650;
+    expect_int("summary.distance.next_tenth_mile", health_summary_sync(ALL, later()), true);
+    expect_int("summary.distance.next_tenth_mile_value", health_summary_distance_m(), 1650);
 }
 
 static void inaccessible_transition_changes_once(void) {
@@ -184,7 +186,7 @@ static void each_reading_is_read_once_a_minute(void) {
 
 int main(void) {
     distance_snapshot_uses_unavailable_sentinel_before_refresh();
-    distance_changes_only_at_display_resolution();
+    distance_changes_by_the_metre();
     inaccessible_transition_changes_once();
     only_the_readings_asked_for_are_read();
     sleep_is_read_at_most_every_period();
