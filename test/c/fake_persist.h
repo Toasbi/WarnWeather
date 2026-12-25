@@ -13,7 +13,6 @@
 // case the getters' short-read guards exist for. Each test is one translation
 // unit, so each gets its own flash. A bool arrives as its byte, through
 // persist_write_data (persist_store.c), as the firmware stores it.
-// radar_notice_persist_test.c keeps a fake of its own.
 #define FAKE_KEYS 75u   // one past persist.c's last key
 #define FAKE_MAX 64u
 

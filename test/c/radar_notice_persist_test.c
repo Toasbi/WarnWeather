@@ -21,7 +21,7 @@
 #include <string.h>
 
 #include "c/appendix/persist.h"
-#include "c/appendix/persist_store.h"
+#include "fake_persist.h"
 
 // Pinned by NUMBER on purpose: an insertion above RADAR_NOTICE in the enum would
 // move it onto some other key's slot on every installed watch.
@@ -35,77 +35,6 @@ static void expect(const char *name, int got, int want) {
         printf("FAIL %s: got %d want %d\n", name, got, want);
         s_failures++;
     }
-}
-
-// --- Fake persistent storage --------------------------------------------------
-// Keyed by slot, with the firmware's conventions: an unset key reads as
-// E_DOES_NOT_EXIST (data) or false/0 (bool/int). Every write and delete counts.
-#define FAKE_KEYS 64u
-#define FAKE_MAX 64u
-
-static bool s_present[FAKE_KEYS];
-static uint8_t s_blob[FAKE_KEYS][FAKE_MAX];
-static size_t s_len[FAKE_KEYS];
-static bool s_bool[FAKE_KEYS];
-static int s_writes;    // persist_write_* calls that reached flash
-static int s_deletes;   // persist_delete calls on a present key
-
-static void flash_reset(void) {
-    memset(s_present, 0, sizeof(s_present));
-    memset(s_blob, 0, sizeof(s_blob));
-    memset(s_len, 0, sizeof(s_len));
-    memset(s_bool, 0, sizeof(s_bool));
-    s_writes = 0;
-    s_deletes = 0;
-    store_cache_drop();   // persist_store.c's RAM copy of the flash cleared above
-}
-
-bool persist_exists(const uint32_t key) {
-    return key < FAKE_KEYS && s_present[key];
-}
-
-int persist_get_size(const uint32_t key) {
-    if (!persist_exists(key)) { return E_DOES_NOT_EXIST; }
-    return (int) s_len[key];
-}
-
-bool persist_read_bool(const uint32_t key) {
-    return persist_exists(key) && s_bool[key];
-}
-
-int32_t persist_read_int(const uint32_t key) { (void) key; return 0; }
-
-int persist_read_data(const uint32_t key, void *buffer, const size_t buffer_size) {
-    if (!persist_exists(key)) { return E_DOES_NOT_EXIST; }
-    size_t n = s_len[key] < buffer_size ? s_len[key] : buffer_size;
-    memcpy(buffer, s_blob[key], n);
-    return (int) n;
-}
-
-status_t persist_write_bool(const uint32_t key, const bool value) {
-    s_writes++;
-    s_present[key] = true;
-    s_bool[key] = value;
-    s_len[key] = sizeof(bool);
-    return 0;
-}
-
-status_t persist_write_int(const uint32_t key, const int32_t value) {
-    (void) key; (void) value; return 0;
-}
-
-int persist_write_data(const uint32_t key, const void *data, const size_t size) {
-    s_writes++;
-    s_present[key] = true;
-    memcpy(s_blob[key], data, size);
-    s_len[key] = size;
-    return (int) size;
-}
-
-status_t persist_delete(const uint32_t key) {
-    if (persist_exists(key)) { s_deletes++; }
-    if (key < FAKE_KEYS) { s_present[key] = false; s_len[key] = 0; s_bool[key] = false; }
-    return 0;
 }
 
 // --- Cases --------------------------------------------------------------------
@@ -122,7 +51,7 @@ static void absent_reads_no_notice(void) {
     // Every window on an install that never had a notice ends it: no write.
     expect("absent.end_no_change", persist_set_radar_notice(NULL), 0);
     expect("absent.empty_no_change", persist_set_radar_notice(""), 0);
-    expect("absent.end_no_write", s_writes, 0);
+    expect("absent.end_no_write", s_data_writes, 0);
     expect("absent.end_no_delete", s_deletes, 0);
 }
 
@@ -130,7 +59,7 @@ static void raise_lands_in_slot_58_alone(void) {
     flash_reset();
     char buf[RADAR_NOTICE_BUF_BYTES];
     expect("raise.reports_change", persist_set_radar_notice(COVERAGE), 1);
-    expect("raise.one_write", s_writes, 1);
+    expect("raise.one_write", s_data_writes, 1);
     expect("raise.slot_58", persist_exists(RADAR_NOTICE_SLOT), 1);
     expect("raise.has", persist_has_radar_notice(), 1);
     expect("raise.length", persist_get_radar_notice(buf, sizeof(buf)), (int) strlen(COVERAGE));
@@ -146,7 +75,8 @@ static void raise_lands_in_slot_58_alone(void) {
 static void a_stale_limited_bool_reads_as_nothing(void) {
     flash_reset();
     // An install upgraded while the old bool notice was up: the slot stays, unread.
-    persist_write_bool(RETIRED_LIMITED_SLOT, true);
+    const uint8_t on = 1;
+    flash_seed(RETIRED_LIMITED_SLOT, &on, 1);
     expect("stale.no_notice", persist_has_radar_notice(), 0);
 }
 
@@ -159,7 +89,7 @@ static void repeats_are_free_and_a_new_line_replaces(void) {
     for (int i = 0; i < 5; i++) {
         expect("repeat.no_change", persist_set_radar_notice(LIMIT), 0);
     }
-    expect("repeat.no_write", s_writes, 1);
+    expect("repeat.no_write", s_data_writes, 1);
     expect("replace.reports_change", persist_set_radar_notice(COVERAGE), 1);
     persist_get_radar_notice(buf, sizeof(buf));
     expect("replace.text", strcmp(buf, COVERAGE), 0);
@@ -193,6 +123,18 @@ static void long_text_is_bounded_on_a_character(void) {
     expect("bounded.text", strncmp(buf, text, 30), 0);
 }
 
+// The watch reads a notice it stored before it was closed.
+static void a_stored_notice_reads_after_a_relaunch(void) {
+    flash_reset();
+    flash_seed(RADAR_NOTICE_SLOT, (const uint8_t *) COVERAGE, strlen(COVERAGE) + 1);
+    char buf[RADAR_NOTICE_BUF_BYTES];
+    expect("relaunch.up", persist_has_radar_notice(), 1);
+    expect("relaunch.length", persist_get_radar_notice(buf, sizeof(buf)), (int) strlen(COVERAGE));
+    expect("relaunch.text", strcmp(buf, COVERAGE), 0);
+    expect("relaunch.same_no_change", persist_set_radar_notice(COVERAGE), 0);
+    expect("relaunch.no_write", s_data_writes, 0);
+}
+
 int main(void) {
     absent_reads_no_notice();
     raise_lands_in_slot_58_alone();
@@ -200,6 +142,7 @@ int main(void) {
     repeats_are_free_and_a_new_line_replaces();
     ending_deletes_the_slot();
     long_text_is_bounded_on_a_character();
+    a_stored_notice_reads_after_a_relaunch();
 
     if (s_failures) {
         printf("radar_notice_persist_test: %d failure(s)\n", s_failures);
