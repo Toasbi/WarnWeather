@@ -12,7 +12,7 @@ function readJson(filePath) {
 }
 
 /**
- * Validate required release notification fields for a version key.
+ * Whether a version's release notification is complete.
  * @param {Object} notifications release-notifications.json object.
  * @param {string} version Version string from package.template.json.
  * @returns {boolean} True when entry exists with non-empty title/body.
@@ -22,32 +22,6 @@ function hasValidNotification(notifications, version) {
   const title = entry && typeof entry.title === 'string' ? entry.title.trim() : '';
   const body = entry && typeof entry.body === 'string' ? entry.body.trim() : '';
   return Boolean(title && body);
-}
-
-/**
- * Whether a version is a FEATURE release, and so owes a boot toast.
- *
- * The toast interrupts the user on first launch after an upgrade, so it is spent
- * on releases that give them something to do — not on fix-only patches. Release
- * Please bumps a `feat:` commit to x.(y+1).0 and a `fix:` to x.y.(z+1), so a ZERO
- * patch component already IS the feature/patch discriminator: no extra metadata,
- * and nothing that can fall out of sync with the version it describes.
- *
- * Fails CLOSED — a version that does not parse counts as a feature release —
- * because a spurious failure costs one line of JSON while a miss ships a feature
- * with no "what's new" at all.
- *
- * CAVEAT: a `Release-As:` trailer pinning a FEATURE to a patch version (as 1.13.1
- * did) reads as a patch here, so the toast stops being *required* for exactly the
- * release that most wants one. Add it by hand there — a present entry is always
- * honoured and always validated, whatever shape the version has.
- *
- * @param {string} version Version string from package.template.json.
- * @returns {boolean} True when a release notification is required.
- */
-function isFeatureRelease(version) {
-  const parts = /^(\d+)\.(\d+)\.(\d+)$/.exec(String(version).trim());
-  return parts ? Number(parts[3]) === 0 : true;
 }
 
 /**
@@ -80,9 +54,8 @@ function main() {
     throw new Error('release-notifications.json must be a JSON object keyed by version');
   }
 
-  // A present-but-broken entry fails whatever the version shape — and whatever
-  // the version it is keyed by: prepare-package.sh throws on one, so waving it
-  // through here would only move the same failure to the build.
+  // A broken entry fails whatever version it is keyed by: prepare-package.sh throws
+  // on one, so waving it through here would only move the same failure to the build.
   const broken = brokenNotificationKeys(notifications);
   if (broken.length) {
     throw new Error(
@@ -92,18 +65,11 @@ function main() {
     );
   }
 
-  const present = Object.prototype.hasOwnProperty.call(notifications, version);
-
-  if (!present) {
-    if (isFeatureRelease(version)) {
-      throw new Error(
-        `Missing release notification for feature release ${version}. ` +
-        `Add release-notifications.json["${version}"] with non-empty "title" and "body".`
-      );
-    }
+  // No release owes one: the owner asks for it (RELEASE.md, Boot toast).
+  if (!Object.prototype.hasOwnProperty.call(notifications, version)) {
     console.log(
-      `No release notification for patch release ${version} — not required. ` +
-      `The boot toast is for feature releases; the public.news row still is not optional.`
+      `No release notification for ${version}, so its update shows no message of its own on the watch. ` +
+      `The public.news row still is not optional.`
     );
     return;
   }
@@ -122,7 +88,6 @@ if (require.main === module) {
 
 module.exports = {
   hasValidNotification: hasValidNotification,
-  isFeatureRelease: isFeatureRelease,
   brokenNotificationKeys: brokenNotificationKeys,
   readJson: readJson,
   main: main

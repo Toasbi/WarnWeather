@@ -449,12 +449,13 @@ Third-party weather and geocoding APIs (met.no, DWD, Open-Meteo, LocationIQ, tom
   `perf`, `style`), optionally scoped, e.g. `feat(forecast):` or `fix(config-ui):`. Don't
   commit bare subjects like `wip` or `nudge`.
 - release-please cuts the releases from these commits, so the prefixes decide the version
-  bump. Every release, patches included, needs a row in the `public.news` Supabase table, and
-  a feature release (`x.y.0`) also needs a `release-notifications.json` toast entry, its body
-  about 160 characters. In a feature release, a feature the user has to switch on also gets a
-  tip on the settings page's "New in this update" card (`src/pkjs/notices/domain/feature-tips.js`),
-  grouped with the release's other features by the place the user goes to, where they reach the
-  same watches: three or four tips a release at most. A patch release gets no tip.
+  bump. Every release, patches included, needs a row in the `public.news` Supabase table. No
+  release gets a `release-notifications.json` toast, the message the watch shows after an
+  update, unless the owner asks for one. In a feature release, a feature the user has to
+  switch on also gets a tip on the settings page's "New in this update" card
+  (`src/pkjs/notices/domain/feature-tips.js`), grouped with the release's other features by the
+  place the user goes to, where they reach the same watches: three or four tips a release at
+  most. A patch release gets no tip.
   The release steps, the toast, tip and news rules and the changelog style are in `RELEASE.md`;
   every release's notes, the style's examples, are in `CHANGELOG.md`.
 - Brainstorming spec and plan files (under `docs/`, which git ignores apart from `docs/adr/`
