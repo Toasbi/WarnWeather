@@ -1111,27 +1111,13 @@ static void plot_rows(ForecastPlot *p, ForecastPaint *paint) {
                             p->bars_top);
     }
     p->anchors = edges.anchors;
-    const int stripe_h = FORECAST_STRIPE_H(p->axis_y);
-    p->stripe_h = stripe_h;
-    // Bottom stripes live BELOW the plot's zero line, in a band of their own
-    // between it and the hour axis, so bars, fills and lines can never paint
-    // over them. The first hangs flush under the zero line, further ones stack
-    // below it with a 1 px gap between stripes, and the old axis row stays free
-    // for the ticks. The plot's baseline lifts by the band.
-    const int stripe_band = forecast_stripe_band(edges.bottom_stripes, stripe_h,
-                                                 FORECAST_BOTTOM_BAND_GAP);
-    p->zero_y = p->axis_y - stripe_band;
-    // Top stripes get a band of their own ABOVE the plot, as bottom stripes get one
-    // below it: stacked from the top edge with a 1 px gap between them, and a 2 px gap
-    // under the last so even a full rain bar never touches them. The plot starts below
-    // the band, so no fill, bar or line maps into it, and every line maps its values
-    // as if the graph began there: a UV 11 or a full rain bar ends just under the
-    // stripes, the temperature axis's highest value (the air's or a feels-like peak's)
-    // its margin below them (fit_temp_axis). Only the night shading runs on up through
-    // the band (draw_nights' extend_top), and the stripe cells, drawn after
-    // the plot and opaque, cover it wherever they draw.
-    const int top_band = forecast_stripe_band(edges.top_stripes, stripe_h, FORECAST_TOP_BAND_GAP);
-    p->top = top_band;
+    // The plot takes the rows between the two stripe bands. Only the night shading runs on up
+    // through the top one (draw_nights' extend_top), and the stripe cells, drawn after the plot
+    // and opaque, cover it wherever they draw.
+    const ForecastBands bands = forecast_stripe_bands(edges, p->axis_y);
+    p->stripe_h = bands.stripe_h;
+    p->top = bands.top_band;
+    p->zero_y = p->axis_y - bands.stripe_band;
 #else
     // aplite: no stripes, the plot is the whole graph.
     p->top = 0;
