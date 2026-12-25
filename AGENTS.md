@@ -313,6 +313,12 @@ CHANGELOG. The watchface doesn't get its weather from them (it reads other apps'
   (`src/c/layers/*.c`) that exposes `_create()` / `_destroy()` / `_refresh()` around a
   file-scope `s_*_layer`. The window calls these from its load, unload and tick handlers,
   and children are added under the window's root layer.
+- The window's layers are its parts, and only the parts that changed draw
+  (`src/c/appendix/paint.h`, `docs/adr/0020-only-the-parts-that-changed-draw.md`). Create one
+  with `paint_create()`, and when what it shows changed, and only then, mark it with
+  `paint_mark()`, never `layer_mark_dirty()`: a part that is not marked stays as it was on
+  screen. Frame, show and hide parts in the render of a view (`main_window.c`
+  `render_active_view`), which draws the whole window (`paint_all()`).
 - Toggle visibility with `layer_set_hidden()`; never destroy and recreate layers at
   runtime. Create every layer, GPath and bitmap in `_load` and destroy each one in
   `_unload`. Pre-allocate GPaths in `window_load`.

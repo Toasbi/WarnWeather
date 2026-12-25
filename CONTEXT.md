@@ -169,6 +169,14 @@ status tier and line id) flow one way: view spec → window → owning layer →
 consumed state (a layer static or a per-instance row field). Layers never read
 tier facts from config; config's `top_view_mode` exists only for wire and flash compatibility.
 
+**Part (of the window)**:
+One layer of the watch's window that draws on its own: the strip, the clock, the calendar, a status
+bar, the radar, a graph, Daily summary, the loading overlay (`src/c/appendix/paint.h`; not on
+aplite). A part is **marked** when what it shows changed. A render draws the marked parts and those
+that share rows with them, and the others keep their pixels
+(`docs/adr/0020-only-the-parts-that-changed-draw.md`).
+_Avoid_: dirty layer. The user's word for what a screen is made of is piece.
+
 ## Settings pipeline
 
 **Clay bundle**:

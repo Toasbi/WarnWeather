@@ -6,6 +6,7 @@
 #include "c/appendix/palette.h"
 #include "c/appendix/hatch.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/slot_geometry.h"
 #include "c/appendix/display_width.h"
 #include "c/appendix/chart.h"
@@ -527,15 +528,15 @@ static void radar_update_proc(Layer *layer, GContext *ctx) {
 }
 
 void rain_radar_layer_create(Layer *parent, GRect frame) {
-    s_radar_layer = layer_create(frame);
-    layer_set_update_proc(s_radar_layer, radar_update_proc);
+    s_radar_layer = paint_create(frame);
+    paint_set_draw(s_radar_layer, radar_update_proc);
     layer_set_hidden(s_radar_layer, true);  // starts hidden; visibility owned by main_window apply_top_view()
     layer_add_child(parent, s_radar_layer);
     MEMORY_LOG_HEAP("after_rain_radar_layer_create");
 }
 
 void rain_radar_layer_refresh(void) {
-    layer_mark_dirty(s_radar_layer);
+    paint_mark(s_radar_layer);
 }
 
 bool rain_radar_layer_tick(time_t now) {

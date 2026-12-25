@@ -18,6 +18,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "c/appendix/paint.h"
 #include "c/windows/layout.h"
 #include "c/appendix/status_line.h"
 #include "c/layers/status_row.h"
@@ -116,16 +117,7 @@ void layer_destroy(Layer *layer) {
     free(layer);
 }
 
-void layer_set_frame(Layer *layer, GRect frame) {
-    // The real SDK marks a layer dirty when its frame actually changes; a bar whose
-    // band moves relies on exactly that for its repaint, so the stub reproduces it.
-    if (frame.origin.x != layer->frame.origin.x || frame.origin.y != layer->frame.origin.y
-            || frame.size.w != layer->frame.size.w || frame.size.h != layer->frame.size.h) {
-        int id = line_of_layer(layer);
-        if (id >= 0) { s_dirty_count[id]++; }
-    }
-    layer->frame = frame;
-}
+void layer_set_frame(Layer *layer, GRect frame) { layer->frame = frame; }
 
 GRect layer_get_frame(const Layer *layer) { return layer->frame; }
 bool grect_equal(const GRect *const a, const GRect *const b) {
@@ -135,6 +127,13 @@ bool grect_equal(const GRect *const a, const GRect *const b) {
 
 void layer_set_hidden(Layer *layer, bool hidden) { layer->hidden = hidden; }
 bool layer_get_hidden(const Layer *layer) { return layer->hidden; }
+
+#if defined(PAINT_PARTS)
+// The bars' parts, here plain layers (paint_test.c has the real ones).
+Layer *paint_create(GRect frame) { return layer_create(frame); }
+void paint_set_draw(Layer *part, LayerUpdateProc draw) { layer_set_update_proc(part, draw); }
+void paint_mark(Layer *part) { layer_mark_dirty(part); }
+#endif
 
 // --- StatusRow stubs ---------------------------------------------------------
 
@@ -326,8 +325,7 @@ static void tier_and_full_date_are_change_gated(void) {
     expect_int("new_tier.dirty", s_dirty_count[fc] >= 1, 1);
 
     // Changed tier with UNCHANGED content => applies + refreshes but must not
-    // repaint (the forecast bar has no geometry tracking; the SDK's own
-    // layer_set_frame dirty covers a real band move).
+    // repaint (a new view draws the whole window: main_window.c render_active_view).
     s_refresh_changed = false;
     reset_records();
     ViewSpec compact = spec_of(2, STATUS_SRC_FORECAST, STATUS_SRC_NONE, LAYOUT_TIER_COMPACT);
@@ -542,9 +540,7 @@ static void radar_bar_is_a_first_class_bar(void) {
 
 #if defined(PBL_HEALTH)
 // The Health bar sits in its band like every other bar: 3.0.0 dropped the 2 px it used to
-// give up in the dual-row compact view. A band that moves still repaints through the SDK's
-// own frame-change dirty (emulated by the stub's layer_set_frame), and the row's bounds are
-// exactly layer_get_bounds().
+// give up in the dual-row compact view. The row's bounds are exactly layer_get_bounds().
 static void health_bar_sits_in_its_band(void) {
     Layer parent = {0};
     s_refresh_changed = true;
@@ -577,14 +573,13 @@ static void health_bar_sits_in_its_band(void) {
     expect_int("health.lower.frame_h", s_layer_of[hl]->frame.size.h, forecast_lower.size.h);
     expect_int("health.lower.band_y", forecast_lower.origin.y, 90);
 
-    // A band that really moves re-seats the row and repaints it through the frame change.
+    // A band that really moves re-seats the row.
     status_bar_apply_view(&dense, &L);
     reset_records();
     MainLayout moved = layout_of(GRect(0, 6, 144, 18), GRect(0, 90, 144, 16));
     status_bar_apply_view(&dense, &moved);
     expect_int("health.moved.frame_y", s_layer_of[hl]->frame.origin.y, 6);
     expect_int("health.moved.bounds_h", s_last_bounds[hl].size.h, 18);
-    expect_int("health.moved.dirties", s_dirty_count[hl] >= 1, 1);
 
     // Re-applying the same view must not repaint, or even re-seat, again.
     reset_records();

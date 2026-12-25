@@ -7,6 +7,7 @@
 #include "c/appendix/forecast_grid.h"
 #include "c/appendix/series.h"          // MAX_BOTTOM_VIEW_ENTRIES
 #include "c/appendix/display_width.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/bottom_view.h"
 #include "c/services/health.h"
 #include "c/services/health_cache.h"
@@ -466,8 +467,8 @@ static void health_graph_update_proc(Layer *layer, GContext *ctx) {
 }
 
 void health_graph_layer_create(Layer *parent_layer, GRect frame) {
-    s_health_graph_layer = layer_create(frame);
-    layer_set_update_proc(s_health_graph_layer, health_graph_update_proc);
+    s_health_graph_layer = paint_create(frame);
+    paint_set_draw(s_health_graph_layer, health_graph_update_proc);
     // No compute here: the cache populates on reset (boot/enable); the update
     // proc paints the loading state until health_cache_ready().
     layer_add_child(parent_layer, s_health_graph_layer);
@@ -479,14 +480,14 @@ Layer *health_graph_layer_get_root(void) {
 
 void health_graph_layer_refresh(void) {
     if (!health_cache_ready()) {
-        layer_mark_dirty(s_health_graph_layer);   // paints the loading state
+        paint_mark(s_health_graph_layer);   // paints the loading state
         // Report nothing while the (re)build runs: the loading frame draws no
         // left axis, and the last known width is the best guess for the strip
         // the build lands with.
         return;
     }
     health_graph_compute();   // copy from the cache + report the width
-    layer_mark_dirty(s_health_graph_layer);
+    paint_mark(s_health_graph_layer);
 }
 
 void health_graph_layer_destroy(void) {

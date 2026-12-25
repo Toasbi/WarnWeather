@@ -19,6 +19,7 @@
 #include "c/appendix/config.h"
 #include "c/layers/clock_ink.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/status_line.h"
 #include "c/appendix/theme.h"
 #include "c/appendix/bottom_view.h"
@@ -218,6 +219,7 @@ static void daily_summary_seat(const ViewSpec *spec, const MainLayout *L, bool b
 // the layout each time rather than only toggling visibility. Layers are reframed, never
 // destroyed/recreated. Text re-measurement is the caller's main_window_refresh().
 static void render_active_view(void) {
+    paint_all();   // the bands move, come and go
     Layer *root_layer = window_get_root_layer(s_main_window);
     GRect bounds = layer_get_bounds(root_layer);
     ViewSpec spec = current_view_spec();
@@ -391,8 +393,8 @@ void main_window_sync_health(void) {
 // 24-bucket health compute plus its label measurements on all three — most visibly on
 // every wrist flick. No visibility gate on purpose: the compute re-measures the graph's
 // left-axis labels (its own strip, bottom_view.h), and a settings apply that changed the
-// label font must refresh that even while the health view is hidden; the repaint half is
-// free while hidden. health_graph_renderable() gates it: an unreachable graph (health
+// label font must refresh that even while the health view is hidden; the repaint half costs
+// nothing then (paint_mark). health_graph_renderable() gates it: an unreachable graph (health
 // off, no sensors, or no graph view in the configured cycle) has nothing to compute, and
 // current_view_spec() resolves the graph away in exactly those cases, so this can never
 // skip a visible graph's repaint.
@@ -502,6 +504,7 @@ static void main_window_load(Window *window) {
     Layer *window_layer = window_get_root_layer(window);
     GRect bounds = layer_get_bounds(window_layer);
     main_window_apply_theme();
+    paint_start(window_layer);
 #if defined(PBL_HEALTH)
     // Before any health read: the hourly reads borrow the paint scratch for their
     // minute records (paint_scratch.h), instead of 720 B of their own.
@@ -548,7 +551,8 @@ static void main_window_load(Window *window) {
     // the bands overlap (on the 144px watches at compact tier the calendar spans
     // [15,45) and the upper status band [29,46)) and both sides paint opaque fills,
     // so the bars must be added AFTER the body graphs and BEFORE the calendar, clock,
-    // radar and strip. See layers/status_bar.h. A bar no configured view shows is never
+    // radar and strip; a part takes those it overlaps along when it draws (paint.h), in this
+    // order. See layers/status_bar.h. A bar no configured view shows is never
     // read.
 #if defined(WW_VIEW_CYCLE)
     status_bar_set_in_use(config_bar_sources());
@@ -652,6 +656,7 @@ static void main_window_unload(Window *window) {
     health_cache_persist_save();   // only while kept: no config here to ask
 #endif
     MEMORY_LOG_HEAP("before_window_unload");
+    paint_stop();
     time_layer_destroy();
     status_bar_destroy_all();
     forecast_layer_destroy();
@@ -671,6 +676,9 @@ static void main_window_unload(Window *window) {
 }
 
 static void minute_handler(struct tm *tick_time, TimeUnits units_changed) {
+    // Every part follows its own data; what one reads off the clock as it draws (a days graph's
+    // past steps, a date in a band bar) moves with the hour or the day.
+    if (units_changed & (HOUR_UNIT | DAY_UNIT)) { paint_all(); }
 #if defined(WW_ALERT_FLICK)
     // emery: what a flick left of the rain alert follows its spell before the bars read it.
     rain_countdown_follow(watch_services_now());

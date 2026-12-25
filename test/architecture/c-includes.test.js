@@ -1,7 +1,8 @@
 // The watchface's layering (docs/adr/0005-architecture-rules.md, section 4), checked over its
 // #include graph: windows -> layers -> appendix and services, never upward; no include cycles;
 // HealthService only in services/health.c; the persist API only in appendix/persist_store.{c,h};
-// minute ticks only.
+// layers marked through appendix/paint.{c,h}, and framed in the render of a view; minute ticks
+// only.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('node:fs');
@@ -101,6 +102,28 @@ test('the persist API is called from appendix/persist_store.{c,h} only', () => {
   const sdk = /\bpersist_(exists|get_size|read_\w+|write_\w+|delete)\s*\(/;
   const callers = FILES.filter((f) => sdk.test(code(f)));
   assert.deepEqual(callers, ['appendix/persist_store.c', 'appendix/persist_store.h']);
+});
+
+// The SDK's mark draws every layer; appendix/paint.c draws the parts that changed (docs/adr/0020).
+// The aplite twins mark as the SDK does.
+test('a layer is marked in appendix/paint.{c,h} only, the aplite twins apart', () => {
+  const callers = FILES.filter((f) => /\blayer_mark_dirty\s*\(/.test(code(f)) && !f.endsWith('_aplite.c'));
+  assert.deepEqual(callers, ['appendix/paint.c', 'appendix/paint.h']);
+});
+
+// A part that moves, comes or goes leaves its old place to the others, so the whole window has to
+// draw: the render of a view (windows/main_window.c render_active_view) does, and each of these
+// belongs to it, or to a layer's creation.
+test('layers are framed, shown and hidden in the render of a view only', () => {
+  const callers = FILES.filter((f) => /\blayer_set_(frame|bounds|hidden)\s*\(/.test(code(f)));
+  assert.deepEqual(callers, [
+    'appendix/paint.c', 'appendix/paint.h',   // paint_show
+    'layers/daily_summary_layer.c',           // daily_summary_layer_place
+    'layers/forecast_layer.c',                // forecast_layer_set_frame
+    'layers/rain_radar_layer.c',              // created hidden
+    'layers/status_bar.c',                    // status_bar_apply_view
+    'windows/main_window.c',                  // render_active_view
+  ]);
 });
 
 test('the watchface ticks by the minute (and the day), never by the second', () => {

@@ -7,6 +7,7 @@
 // their resources (status_row_icons_draw). No background: the window's shows through.
 #include "c/appendix/daily_summary.h"
 #include "c/appendix/days_series.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/status_line.h"
 #include "c/appendix/theme.h"
 #include "c/services/watch_services.h"
@@ -188,16 +189,16 @@ void daily_summary_layer_place(GRect frame, bool shown, DailyLook look, bool bol
     s_graph_days = (uint8_t) graph_days;
     layer_set_frame(s_layer, frame);
     layer_set_hidden(s_layer, !shown);
-    layer_mark_dirty(s_layer);
+    paint_mark(s_layer);
 }
 
 void daily_summary_layer_refresh(void) {
-    layer_mark_dirty(s_layer);
+    paint_mark(s_layer);
 }
 
 void daily_summary_layer_create(Layer *parent_layer) {
-    s_layer = layer_create(GRectZero);
-    layer_set_update_proc(s_layer, daily_summary_update_proc);
+    s_layer = paint_create(GRectZero);
+    paint_set_draw(s_layer, daily_summary_update_proc);
     layer_set_hidden(s_layer, true);
     layer_add_child(parent_layer, s_layer);
 }

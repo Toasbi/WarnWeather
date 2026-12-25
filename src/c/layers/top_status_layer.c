@@ -4,6 +4,7 @@
 #include "status_row.h"
 #include "c/appendix/config.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/status_line.h"
 #include "c/services/disconnect_vibe.h"
 #include "c/services/watch_services.h"
@@ -61,7 +62,7 @@ static void top_status_update_proc(Layer *layer, GContext *ctx) {
 void top_status_layer_create(Layer* parent_layer, GRect frame) {
     MemoryHeapProbe probe = MEMORY_HEAP_PROBE_START("top_status_layer_create");
 
-    s_top_status_layer = layer_create(frame);
+    s_top_status_layer = paint_create(frame);
     MEMORY_HEAP_PROBE_SAMPLE("after_layer_create", &probe);
 
     // The app-wide connection handler: the disconnect vibe, and the Bluetooth item.
@@ -79,7 +80,7 @@ void top_status_layer_create(Layer* parent_layer, GRect frame) {
     seat_row();
     top_status_layer_refresh();
 
-    layer_set_update_proc(s_top_status_layer, top_status_update_proc);
+    paint_set_draw(s_top_status_layer, top_status_update_proc);
     MEMORY_HEAP_PROBE_SAMPLE("after_update_proc_set", &probe);
 
     layer_add_child(parent_layer, s_top_status_layer);
@@ -131,7 +132,7 @@ void top_status_layer_tick() {
     // scan itself runs only on data change), and folds them into the row signature,
     // so "Rain in 12'" -> "11'" and a Quiet Time window's start repaint here.
     if (status_row_refresh(s_row)) {
-        layer_mark_dirty(s_top_status_layer);
+        paint_mark(s_top_status_layer);
     }
 }
 
@@ -153,7 +154,7 @@ void top_status_layer_refresh() {
     // (a theme change reaches it through here), and the row refresh keeps its
     // signature current.
     status_row_refresh(s_row);
-    layer_mark_dirty(s_top_status_layer);
+    paint_mark(s_top_status_layer);
 }
 
 #if defined(PBL_HEALTH)

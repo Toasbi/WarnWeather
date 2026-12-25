@@ -1,6 +1,7 @@
 #include "time_layer.h"
 #include "c/appendix/config.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/theme.h"
 #include "c/layers/clock_glyphs.h"
 #include "c/layers/clock_ink.h"
@@ -150,8 +151,8 @@ static ClockInk time_layer_ink(void) {
 }
 
 void time_layer_create(Layer* parent_layer, GRect frame) {
-    s_container_layer = layer_create(frame);
-    layer_set_update_proc(s_container_layer, container_update);
+    s_container_layer = paint_create(frame);
+    paint_set_draw(s_container_layer, container_update);
     layer_add_child(parent_layer, s_container_layer);
     MEMORY_LOG_HEAP("after_time_layer_create");
 }
@@ -217,7 +218,7 @@ void time_layer_tick() {
                                     am_pm_text_w);
         s_am_pm_box = GRect(am_pm_x, am_pm_y, AM_PM_BOX_W, AM_PM_CONTENT_H);
     }
-    layer_mark_dirty(s_container_layer);
+    paint_mark(s_container_layer);
 }
 
 void time_layer_refresh() {

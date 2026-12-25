@@ -5,6 +5,7 @@
 #include "c/appendix/persist.h"
 #include "c/appendix/config.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/palette.h"
 #include "c/appendix/slot_geometry.h"
 #include "c/appendix/display_width.h"
@@ -1325,6 +1326,12 @@ void forecast_layer_set_frame(GRect frame)
     frame.origin.y = 0;
     layer_set_frame(s_forecast_layer, frame);
 }
+
+// emery: the clip is the window's part (paint.h); the layer inside it draws while the clip does.
+static void clipped_update_proc(Layer *layer, GContext *ctx)
+{
+    if (paint_drawing(s_forecast_clip)) { forecast_update_proc(layer, ctx); }
+}
 #endif
 
 void forecast_layer_create(Layer *parent_layer, GRect frame)
@@ -1336,14 +1343,15 @@ void forecast_layer_create(Layer *parent_layer, GRect frame)
     // own rows widened to the window's left edge: the plot reaches columns 0 and 1, and every
     // row outside the frame stays clipped as before, the row above it too (a bold stroke's
     // spill row and a hanging fill's zero row, chart_flip.h, with no top stripe band).
-    s_forecast_clip = layer_create(GRectZero);
+    s_forecast_clip = paint_create(GRectZero);
     s_forecast_layer = layer_create(GRectZero);
     layer_set_clips(s_forecast_layer, false);
     forecast_layer_set_frame(frame);   // the bounds follow each frame (layer_set_frame)
+    layer_set_update_proc(s_forecast_layer, clipped_update_proc);
 #else
-    s_forecast_layer = layer_create(frame);
+    s_forecast_layer = paint_create(frame);
+    paint_set_draw(s_forecast_layer, forecast_update_proc);
 #endif
-    layer_set_update_proc(s_forecast_layer, forecast_update_proc);
 #if defined(PBL_PLATFORM_EMERY)
     // emery: the first style until main_window renders a view (forecast_layer_set_style).
     graph_style_view_load(&s_style, 0);
@@ -1366,7 +1374,7 @@ void forecast_layer_set_style(uint8_t k)
 {
     if (!graph_style_view_load(&s_style, k)) { return; }
     text_labels_refresh();
-    layer_mark_dirty(s_forecast_layer);
+    paint_mark(s_forecast_clip);
 }
 
 // emery: the days the graph on screen draws (style_days): 0 for an hourly graph.
@@ -1383,7 +1391,7 @@ void forecast_layer_set_weekdays(bool on)
 {
     if (on == s_weekdays) { return; }
     s_weekdays = on;
-    layer_mark_dirty(s_forecast_layer);
+    paint_mark(s_forecast_clip);
 }
 
 // emery: the line at midnight's colour (day_lines_draw): the night colours of the style on
@@ -1409,7 +1417,7 @@ void forecast_layer_refresh()
     graph_style_view_load(&s_style, s_style.k);
 #endif
     text_labels_refresh();
-    layer_mark_dirty(s_forecast_layer);
+    paint_mark(forecast_layer_get_root());
 #ifdef WW_ENABLE_MEMORY_LOGGING
     APP_LOG(APP_LOG_LEVEL_DEBUG, "MEM|forecast_refresh|entries=%d|free=%lu|used=%lu",
             persist_get_num_entries(),
@@ -1429,5 +1437,9 @@ void forecast_layer_destroy()
 }
 
 Layer *forecast_layer_get_root(void) {
+#if defined(PBL_PLATFORM_EMERY)
+    return s_forecast_clip;   // emery: the layer goes with its clip
+#else
     return s_forecast_layer;
+#endif
 }

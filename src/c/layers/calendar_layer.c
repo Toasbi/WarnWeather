@@ -2,6 +2,7 @@
 #include "c/layers/calendar_metrics.h"
 #include "c/appendix/config.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/persist.h"
 #include "c/appendix/theme.h"
 #include "c/services/watch_services.h"
@@ -182,8 +183,8 @@ static void calendar_update_proc(Layer *layer, GContext *ctx) {
 }
 
 void calendar_layer_create(Layer* parent_layer, GRect frame) {
-    s_calendar_layer = layer_create(frame);
-    layer_set_update_proc(s_calendar_layer, calendar_update_proc);
+    s_calendar_layer = paint_create(frame);
+    paint_set_draw(s_calendar_layer, calendar_update_proc);
     calendar_layer_refresh();
     layer_add_child(parent_layer, s_calendar_layer);
     MEMORY_LOG_HEAP("after_calendar_layer_create");
@@ -191,7 +192,7 @@ void calendar_layer_create(Layer* parent_layer, GRect frame) {
 
 
 void calendar_layer_refresh() {
-    layer_mark_dirty(s_calendar_layer);
+    paint_mark(s_calendar_layer);
 }
 
 void calendar_layer_destroy() {

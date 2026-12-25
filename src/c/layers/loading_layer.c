@@ -1,6 +1,7 @@
 #include "loading_layer.h"
 #include "c/appendix/persist.h"
 #include "c/appendix/memory_log.h"
+#include "c/appendix/paint.h"
 #include "c/appendix/theme.h"
 #include "c/services/watch_services.h"
 
@@ -44,8 +45,8 @@ static void loading_update_proc(Layer *layer, GContext *ctx) {
 }
 
 void loading_layer_create(Layer* parent_layer, GRect frame) {
-    s_loading_layer = layer_create(frame);
-    layer_set_update_proc(s_loading_layer, loading_update_proc);
+    s_loading_layer = paint_create(frame);
+    paint_set_draw(s_loading_layer, loading_update_proc);
     layer_add_child(parent_layer, s_loading_layer);
     loading_layer_refresh();   // pick notice vs "No data :(" vs hidden from persist
     MEMORY_LOG_HEAP("after_loading_layer_create");
@@ -53,20 +54,20 @@ void loading_layer_create(Layer* parent_layer, GRect frame) {
 
 void loading_layer_refresh() {
     // Repaint: the text or the theme it is drawn in may have changed.
-    layer_mark_dirty(s_loading_layer);
+    paint_mark(s_loading_layer);
 
 #if defined(WW_FETCH_NOTICE)
     int notice_len = persist_get_notice_text(s_notice_text, sizeof(s_notice_text));
     if (notice_len > 0) {
         // A pushed notice (e.g. "API key error") overrides the freshness fallback.
         s_text = s_notice_text;
-        layer_set_hidden(s_loading_layer, false);
+        paint_show(s_loading_layer, true);
         return;
     }
 #endif
 
     s_text = "No data :(";
-    layer_set_hidden(s_loading_layer, loading_layer_data_is_fresh());
+    paint_show(s_loading_layer, !loading_layer_data_is_fresh());
 }
 
 void loading_layer_destroy() {
