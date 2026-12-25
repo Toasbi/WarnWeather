@@ -3,6 +3,7 @@
 #include "health_graph_layer.h"
 #include "paint_scratch.h"
 #include "layer_util.h"
+#include "status_sig.h"
 #include "c/appendix/chart.h"
 #include "c/appendix/forecast_grid.h"
 #include "c/appendix/series.h"          // MAX_BOTTOM_VIEW_ENTRIES
@@ -80,6 +81,7 @@ static int    s_step_marks[2];     // step values of the labeled dotted lines, t
 static int    s_step_mark_n;       // number of marks in use (1 or 2)
 static time_t s_end_hour;          // hour boundary the last visible slot ends at
 static int    s_hr_lo, s_hr_hi;    // resolved HR scale for this refresh
+static uint16_t s_shown_sig;       // what the graph shows, folded (shown_sig)
 
 // What the sleep stripe draws.
 typedef struct {
@@ -478,15 +480,29 @@ Layer *health_graph_layer_get_root(void) {
     return s_health_graph_layer;
 }
 
+// What the graph draws of the computed numbers, folded: the bars' scale and marks follow from
+// the steps, and the settings draw the whole window (paint_all). Never 0, the loading message's.
+static uint16_t shown_sig(void) {
+    uint16_t sig = sig_fold(5381, (const uint8_t *) s_steps, sizeof(s_steps));
+    sig = sig_fold(sig, (const uint8_t *) s_hr, sizeof(s_hr));
+    sig = sig_fold(sig, s_sleep, sizeof(s_sleep));
+    sig = sig_fold(sig, s_hr_clamp, sizeof(s_hr_clamp));
+    sig = sig_fold(sig, (const uint8_t *) &s_visible_slots, sizeof(s_visible_slots));
+    sig = sig_fold(sig, (const uint8_t *) &s_end_hour, sizeof(s_end_hour));
+    return sig ? sig : 1;
+}
+
+// Every minute while the graph is on screen, so it is marked only when it shows something else.
 void health_graph_layer_refresh(void) {
-    if (!health_cache_ready()) {
-        paint_mark(s_health_graph_layer);   // paints the loading state
-        // Report nothing while the (re)build runs: the loading frame draws no
-        // left axis, and the last known width is the best guess for the strip
-        // the build lands with.
-        return;
+    // Report no label width while the (re)build runs: the loading frame draws no left axis,
+    // and the last known width is the best guess for the strip the build lands with.
+    uint16_t sig = 0;
+    if (health_cache_ready()) {
+        health_graph_compute();   // copy from the cache + report the width
+        sig = shown_sig();
     }
-    health_graph_compute();   // copy from the cache + report the width
+    if (sig == s_shown_sig) { return; }
+    s_shown_sig = sig;
     paint_mark(s_health_graph_layer);
 }
 

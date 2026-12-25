@@ -131,9 +131,7 @@ void top_status_layer_tick() {
     // warn level and the rain alert from the cached countdown (flash-free; the radar
     // scan itself runs only on data change), and folds them into the row signature,
     // so "Rain in 12'" -> "11'" and a Quiet Time window's start repaint here.
-    if (status_row_refresh(s_row)) {
-        paint_mark(s_top_status_layer);
-    }
+    top_status_layer_refresh();
 }
 
 #if defined(WW_COUNTDOWNS)
@@ -150,11 +148,9 @@ uint32_t top_status_layer_flick_shown(void) {
 
 void top_status_layer_refresh() {
     // Date formatting lives in status_row.c's format_status_date (SLOT_LIVE_DATE); the
-    // On demand items are read by the row itself. A refresh always repaints the strip
-    // (a theme change reaches it through here), and the row refresh keeps its
-    // signature current.
-    status_row_refresh(s_row);
-    paint_mark(s_top_status_layer);
+    // On demand items are read by the row itself. The strip draws again when its signature
+    // moved; the settings, which it does not hold, draw the whole window (paint_all).
+    if (status_row_refresh(s_row)) { paint_mark(s_top_status_layer); }
 }
 
 #if defined(PBL_HEALTH)
