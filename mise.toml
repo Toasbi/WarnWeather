@@ -143,3 +143,15 @@ run = "scripts/check-aplite-size.sh"
 [tasks.check-64k-size]
 description = "Fail when a 64 KB watch's image (basalt, diorite, flint; text+data+bss, which the heap shares) grows past its recorded ceiling. Builds first if needed. CI runs it on every pull request that can change the watch app (watch-size.yml)."
 run = "scripts/check-64k-size.sh"
+
+[tasks.compare-watch]
+description = "Check that the watchface still draws the same: builds an older ref (default: where this branch left origin/main) and the working files, runs both on the emulators through the same events and compares every picture pixel by pixel (args: [ref] [--fixture berlin] [--watches basalt diorite flint emery])"
+run = "scripts/watch-rig.sh compare"
+
+[tasks.watch-cost]
+description = "Measure what a minute tick costs on each watch, in instructions and flash reads, where they go, and how much of the app's stack stays unused (args: [ref] [--watches basalt diorite flint emery])"
+run = "scripts/watch-rig.sh cost"
+
+[tasks.check-watch-cost]
+description = "Fail when a minute tick costs more, or the stack has less room, than scripts/watch-rig/ceilings.py allows (args as watch-cost)"
+run = "scripts/watch-rig.sh cost --check"
