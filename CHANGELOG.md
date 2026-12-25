@@ -5,6 +5,22 @@ release's `public.news` row body (the settings page's News popup) and, with plai
 headings, its appstore release notes. Write the next entry like these (RELEASE.md, Changelog
 style). The weather plugins keep changelogs of their own (`plugins/*/CHANGELOG.md`).
 
+## 3.9.0 (2026-12-25)
+
+```
+**Added**
+- Edit button for each screen's clock, calendar and rain radar*
+
+**Changed**
+- Fewer tabs on the settings page, with Status bars and Graphs under Watchface
+- Shorter texts on the settings page
+
+**Fixed**
+- Minor fixes
+
+* Not on Pebble Classic or Steel
+```
+
 ## 3.8.0 (2026-12-23)
 
 ```
