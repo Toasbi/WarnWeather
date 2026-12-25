@@ -13,19 +13,25 @@
 _Static_assert(sizeof(ChartLayer) <= 28, "ChartLayer grew: narrow the new field (chart.h)");
 #endif
 
+// A plain rect from its numbers. Out of line where the curves are (WW_LINE_CURVE): a GRect built
+// at each of the calls costs those watches' image about 150 bytes more.
+#if defined(WW_LINE_CURVE)
+static __attribute__((noinline)) void chart_fill(GContext *ctx, int x, int y, int w, int h) {
+    graphics_fill_rect(ctx, GRect(x, y, w, h), 0, GCornerNone);
+}
+#else
+#define chart_fill(ctx, x, y, w, h) graphics_fill_rect(ctx, GRect(x, y, w, h), 0, GCornerNone)
+#endif
+
 static void graph_frame_draw(GContext *ctx, ChartFrameLayer f, GRect outer) {
     if (f.left == 0 && f.bottom == 0) { return; }
     graphics_context_set_fill_color(ctx, f.color);
     if (f.left > 0) {
-        graphics_fill_rect(ctx,
-            GRect(outer.origin.x, outer.origin.y, f.left, outer.size.h),
-            0, GCornerNone);
+        chart_fill(ctx, outer.origin.x, outer.origin.y, f.left, outer.size.h);
     }
     if (f.bottom > 0) {
-        graphics_fill_rect(ctx,
-            GRect(outer.origin.x, outer.origin.y + outer.size.h - f.bottom,
-                  outer.size.w, f.bottom),
-            0, GCornerNone);
+        chart_fill(ctx, outer.origin.x, outer.origin.y + outer.size.h - f.bottom, outer.size.w,
+                   f.bottom);
     }
 }
 
@@ -197,9 +203,7 @@ static int chart_scale_h(int v, int lo, int hi, int plot_h) {
 // rain nearby, the health graph's sleep stripe and step lines).
 static void chart_bar_halo(const ChartRender *r, int bar_x, int w, int bar_h, int zero, int dir) {
     graphics_context_set_fill_color(r->ctx, theme_bg());
-    graphics_fill_rect(r->ctx,
-        GRect(bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1),
-        0, GCornerNone);
+    chart_fill(r->ctx, bar_x - 1, chart_flip_span_y(zero, dir, 0, bar_h + 1), w + 2, bar_h + 1);
 }
 
 // Bars in height space (chart_flip.h): a bar h px tall covers rows 1..h out from the
@@ -239,9 +243,7 @@ static void chart_render_bars(const ChartRender *r, const ChartBarsLayer *b) {
             if (h0 < 0)     h0 = 0;
             if (h1 <= h0) continue;
             graphics_context_set_fill_color(r->ctx, b->stops[k].color);
-            graphics_fill_rect(r->ctx,
-                GRect(bar_x, chart_flip_span_y(zero, dir, h0, h1), w, h1 - h0),
-                0, GCornerNone);
+            chart_fill(r->ctx, bar_x, chart_flip_span_y(zero, dir, h0, h1), w, h1 - h0);
         }
 
         if (!dark) {
@@ -389,12 +391,10 @@ static void chart_draw_bar_marks(const ChartRender *r, const ChartLineLayer *l) 
                 // box's own columns, or each x would erase its left neighbour's arm. At
                 // pitch 8 or wider it is the 1 px border above.
                 const int mx = (r->geo.slots.pitch > 2 * half + 2) ? 1 : 0;
-                graphics_fill_rect(r->ctx, GRect(cx - half - mx, cy - half - 1,
-                                                 2 * half + 1 + 2 * mx, 2 * half + 3),
-                                   0, GCornerNone);
+                chart_fill(r->ctx, cx - half - mx, cy - half - 1, 2 * half + 1 + 2 * mx,
+                           2 * half + 3);
 #else
-                graphics_fill_rect(r->ctx, GRect(cx - half - 1, cy - half - 1,
-                                                 2 * half + 3, 2 * half + 3), 0, GCornerNone);
+                chart_fill(r->ctx, cx - half - 1, cy - half - 1, 2 * half + 3, 2 * half + 3);
 #endif
             }
             graphics_draw_line(r->ctx, GPoint(cx - half, cy - half), GPoint(cx + half, cy + half));
@@ -419,10 +419,10 @@ static void chart_draw_bar_marks(const ChartRender *r, const ChartLineLayer *l) 
                 // empty background) is a no-op, so this reads as "black behind the dot
                 // on the area fill, unchanged over the bars" for free.
                 graphics_context_set_fill_color(r->ctx, theme_bg());
-                graphics_fill_rect(r->ctx, GRect(x - 1, top - 1, w + 2, bot - top + 2), 0, GCornerNone);
+                chart_fill(r->ctx, x - 1, top - 1, w + 2, bot - top + 2);
                 graphics_context_set_fill_color(r->ctx, l->color);
             }
-            graphics_fill_rect(r->ctx, GRect(x, top, w, bot - top), 0, GCornerNone);
+            chart_fill(r->ctx, x, top, w, bot - top);
         }
     }
 }
@@ -570,9 +570,7 @@ static void chart_render_line(const ChartRender *r, const ChartLineLayer *l) {
             // never gets here: its lone reading is a peak down to the zeros beside it.)
             const int w = l->width < 1 ? 1 : l->width;
             graphics_context_set_fill_color(r->ctx, l->color);
-            graphics_fill_rect(r->ctx,
-                               GRect(pts[start].x - w / 2, pts[start].y - w / 2, w, w),
-                               0, GCornerNone);
+            chart_fill(r->ctx, pts[start].x - w / 2, pts[start].y - w / 2, w, w);
         }
     }
 }
@@ -740,7 +738,7 @@ static void chart_render_area(const ChartRender *r, const ChartAreaLayer *a) {
     for (int16_t x = x_lo; x <= x_hi; ++x) {
         const int16_t y = chart_contour_y_for_x(pts, count, x);
         if (y < plot_bottom) {
-            graphics_fill_rect(r->ctx, GRect(x, y, 1, plot_bottom - y), 0, GCornerNone);
+            chart_fill(r->ctx, x, y, 1, plot_bottom - y);
         }
     }
 #else
@@ -796,7 +794,7 @@ void chart_stripe_fill_cell(GContext *ctx, GRect cell, GColor color, int level) 
         graphics_context_set_fill_color(ctx, color);
         for (int px = cell.origin.x; px < cell.origin.x + cell.size.w; ++px) {
             if (chart_stripe_line_on(level, px)) {
-                graphics_fill_rect(ctx, GRect(px, cell.origin.y, 1, cell.size.h), 0, GCornerNone);
+                chart_fill(ctx, px, cell.origin.y, 1, cell.size.h);
             }
         }
     }
