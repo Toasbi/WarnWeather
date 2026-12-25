@@ -64,8 +64,7 @@
     // needs makes the settle open at the finger's own speed wherever the
     // clamp binds, and where it does not bind the answer is CARRY_SLOPE
     // again, i.e. the curve below, unchanged.
-    var EASE_CARRY = 'cubic-bezier(0.16, 1, 0.3, 1)';
-    var CARRY_SLOPE = 6.14;            // its speed at t=0, x the average
+    var CARRY_SLOPE = 6.14;            // cubic-bezier(0.16, 1, 0.3, 1)'s speed at t=0, x the average
     var CARRY_MIN_MS = 160;
     var CARRY_MAX_MS = 700;
     var CARRY_MIN_V = 0.2;             // px/ms — 200 px a second
@@ -106,13 +105,6 @@
     function settleMs() { return settle.ms; }
 
     /**
-     * Clamp a duration into a range.
-     * @param {number} ms Raw duration.
-     * @param {number} lo Floor.
-     * @param {number} hi Ceiling.
-     * @returns {number} Whole ms inside [lo, hi].
-     */
-    /**
      * The carry curve that opens at a given slope: cubic-bezier(x1, 1, x2,
      * 1) with x1 = 1/slope, x2 interpolated so the two ends are exactly the
      * curves named above. Slopes outside [REST_SLOPE, CARRY_SLOPE] are
@@ -146,6 +138,13 @@
         return 'cubic-bezier(' + x1.toFixed(3) + ', 1, ' + x2.toFixed(3) + ', 1)';
     }
 
+    /**
+     * Clamp a duration into a range.
+     * @param {number} ms Raw duration.
+     * @param {number} lo Floor.
+     * @param {number} hi Ceiling.
+     * @returns {number} Whole ms inside [lo, hi].
+     */
     function boundMs(ms, lo, hi) {
         if (!(ms > lo)) { return lo; }
         if (ms > hi) { return hi; }

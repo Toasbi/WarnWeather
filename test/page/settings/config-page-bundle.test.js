@@ -16,6 +16,9 @@ const assert = require('node:assert');
 const fs = require('fs');
 const path = require('path');
 
+const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { placeOf } = require('../../helpers/schema-places.js');
+
 const ROOT = path.join(__dirname, '..', '..', '..');
 const GENERATED = path.join(ROOT, 'src/pkjs/settings/page.generated.js');
 
@@ -65,22 +68,46 @@ function page() {
   return fs.readFileSync(GENERATED, 'utf8');
 }
 
-test('every defaults-policy rule id reaches the generated settings page', () => {
-  const policy = require('../../../src/pkjs/page/settings/defaults-policy.js');
-  const src = page();
-  assert.ok(policy.RULES.length > 0, 'the rule table is empty — nothing to pin');
-  policy.RULES.forEach((rule) => {
-    assert.ok(src.indexOf(rule.id) !== -1,
-      'rule "' + rule.id + '" is not in page.generated.js: defaults-policy.js is probably ' +
-      'missing from APP_FILES in scripts/build-config-page.js, which makes the wizard\'s ' +
-      'defaults a silent no-op on a real phone');
-  });
-});
 
-test('the generated page installs the DefaultsPolicy global the wizard reads', () => {
-  const src = page();
-  assert.ok(src.indexOf('window.DefaultsPolicy') !== -1,
-    'nothing assigns window.DefaultsPolicy — the wizard would resolve undefined and apply nothing');
+// The registry (PConf) each name in the schema is looked up in, by the property that holds it:
+// {resolver: name}, or the name itself.
+const REGISTRIES = {
+  resolver: { titleFrom: 'displayResolvers', displayFrom: 'displayResolvers', optionsFrom: 'optionsResolvers',
+    defaultFrom: 'defaultsResolvers', hintFrom: 'hintResolvers', hintTailFrom: 'hintResolvers',
+    navNoteFrom: 'hintResolvers', editSheetFrom: 'sheetResolvers', editBadgeFrom: 'badgeResolvers',
+    pictureFrom: 'pictureResolvers', rangeFrom: 'rangeResolvers', attentionFrom: 'attentionResolvers' },
+  name: { block: 'blocks', blockBefore: 'blocks', blockAfter: 'blocks', pinBlock: 'blocks', when: 'whenResolvers',
+    onChange: 'onChange', writeWith: 'checkWriters', recommendFrom: 'recommendResolvers' }
+};
+
+/**
+ * Every name the schema looks up in a registry.
+ * @returns {Object<string, Set<string>>} The names, by registry.
+ */
+function namesInSchema() {
+  const names = {};
+  const add = (registry, name) => (names[registry] = names[registry] || new Set()).add(name);
+  (function walk(node) {
+    if (!node || typeof node !== 'object') { return; }
+    Object.keys(node).forEach((key) => {
+      const value = node[key];
+      if (REGISTRIES.resolver[key] && value && value.resolver) { add(REGISTRIES.resolver[key], value.resolver); }
+      if (REGISTRIES.name[key]) {
+        [].concat(value).filter((name) => typeof name === 'string').forEach((name) => add(REGISTRIES.name[key], name));
+      }
+      walk(value);
+    });
+  })(require('../../../src/pkjs/page/settings/schema.js'));
+  return names;
+}
+
+test('every name the schema looks up is registered in the generated page', () => {
+  const { PConf } = bootGeneratedPage({}, 'emery').window;
+  const names = namesInSchema();
+  assert.ok(names.hintResolvers.has('calendarSummary') && names.blocks.has('watchPreview'), 'premise');
+  const missing = Object.keys(names).flatMap((registry) => Array.from(names[registry])
+    .filter((name) => typeof PConf[registry].get(name) !== 'function').map((name) => registry + ': ' + name));
+  assert.deepEqual(missing, [], 'its file is missing from APP_FILES in scripts/build-config-page.js');
 });
 
 // on-demand.js reads window.VIEW_CYCLE while its own body runs and status-thresholds.js
@@ -100,17 +127,6 @@ test('the On demand contract is bundled after view-cycle and before status-thres
     'on-demand.js must precede status-thresholds.js');
   assert.ok(assignedAt(page(), 'window.OnDemand') !== -1,
     'nothing assigns window.OnDemand in the generated page');
-});
-
-test('defaults-policy is bundled BEFORE the wizard part that binds it', () => {
-  const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
-  const idx = (suffix) => appFiles.findIndex((f) => f.endsWith('/' + suffix));
-  const policyAt = idx('page/settings/defaults-policy.js');
-  const finishAt = idx('page/settings/wizard/wizard-finish.js');
-  assert.notEqual(policyAt, -1, 'defaults-policy.js is not in APP_FILES at all');
-  assert.notEqual(finishAt, -1, 'wizard-finish.js is not in APP_FILES at all');
-  assert.ok(policyAt < finishAt,
-    'defaults-policy.js must be concatenated before wizard-finish.js, which binds it while its body runs');
 });
 
 // The wizard's parts are the same silent shape: wizard.js binds each one's window global while its
@@ -163,7 +179,7 @@ test('the weather condition vocabulary reaches the page ahead of the Status bars
 });
 
 // plugin-value-page.js binds window.KnownValues while its body runs: out of order, or missing, the
-// Status bars tab throws on a real phone while Node (require()) passes.
+// status bars throw on a real phone while Node (require()) passes.
 test('the plugin values WarnWeather knows reach the page ahead of the Plugin value dialog', () => {
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
   const idx = (suffix) => {
@@ -179,7 +195,7 @@ test('the plugin values WarnWeather knows reach the page ahead of the Plugin val
 // The status slots' Icon picks (window.SlotIcons) bind StatusLineCatalog and PluginValues while their
 // body runs, and the Plugin value's dialog (its None), preview-status-bars.js and the Icon rows' file
 // (window.SlotIconPage, which binds PluginValuePage) bind them while theirs do: out of order, or
-// missing, the Status bars tab throws on a real phone, or the Icon rows list nothing, while Node
+// missing, the status bars throw on a real phone, or the Icon rows list nothing, while Node
 // (require()) passes.
 test('the status slots\' Icon picks reach the page after the Plugin value\'s rules, the Icon rows after its dialog', () => {
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
@@ -466,22 +482,22 @@ test('the when resolvers are bundled after the modules they ask', () => {
     assert.notEqual(at, -1, suffix + ' is not in APP_FILES at all');
     return at;
   };
-  ['forecast-graphs/domain/line-style.js', 'forecast-graphs/domain/draw-from.js', 'status-bars/domain/on-demand.js', 'layout/domain/view-cycle.js',
-    'forecast-graphs/domain/forecast-axis.js', 'weather/domain/pollen-days.js'].forEach((dep) =>
+  ['forecast-graphs/domain/line-style.js', 'forecast-graphs/domain/draw-from.js', 'status-bars/domain/on-demand.js',
+    'layout/domain/view-cycle.js', 'weather/domain/pollen-days.js'].forEach((dep) =>
     assert.ok(idx(dep) < idx('page/settings/when-resolvers.js'), dep + ' must precede when-resolvers.js'));
   const src = page();
-  ['lineRow', 'onDemandPlaced', 'defaultViewLacksOnDemand', 'tempAxisLineDrawn', 'pollenSource'].forEach((id) =>
+  ['lineRow', 'onDemandPlaced', 'defaultViewLacksOnDemand', 'pollenSource'].forEach((id) =>
     assert.ok(src.indexOf(".whenResolvers.register('" + id + "'") !== -1,
       'nothing registers the ' + id + ' when resolver in the generated page'));
 });
 
-// forecast-hints.js holds the Forecast tab's line resolvers: the metric and style pickers'
+// forecast-hints.js holds the graphs' line resolvers: the metric and style pickers'
 // options and the hints of the rows under them. It binds window.LineStyle, window.LineAlert,
 // window.DrawFrom and window.StripeLevels while its own body runs (the stripe hints are
 // written at load), so it follows all four. Out of the page, nothing throws: the pickers
 // offer no options and those rows lose their hints on a real phone, while every Node test
 // passes through blocks.js' require(). The ids come from the schema: every resolver the
-// forecast lines' rows name (each line's dialog on the Graphs tab, its colours row aside —
+// forecast lines' rows name (each line's dialog, its colours row aside —
 // that one is blocks.js's), each registered by forecast-hints.js's own part of the page.
 test('the forecast line resolvers are bundled after the line modules they read', () => {
   const appFiles = require('../../../scripts/build-config-page.js').APP_FILES;
@@ -492,7 +508,7 @@ test('the forecast line resolvers are bundled after the line modules they read',
   };
   ['forecast-graphs/domain/line-style.js', 'alerts/domain/line-alert.js', 'forecast-graphs/domain/draw-from.js', 'forecast-graphs/domain/stripe-levels.js'].forEach((dep) =>
     assert.ok(idx(dep) < idx('page/forecast-graphs/forecast-hints.js'), dep + ' must precede forecast-hints.js'));
-  const lines = require('../../../src/pkjs/page/settings/schema.js').tabs.find((t) => t.id === 'graphs').sections
+  const lines = placeOf(require('../../../src/pkjs/page/settings/schema.js'), 'watchface:graphs').sections
     .filter((sec) => /^line(Main|Second|Third|Fourth)$/.test(sec.sheetId))
     .map((sec) => sec.items.filter((item) => item.label !== 'Colors'));
   assert.equal(lines.length, 4, 'one dialog per forecast line');
@@ -1006,7 +1022,7 @@ test('where the weather comes from: each module is bundled ahead of the ones tha
 // StatusSlotIcons binds StatusLineCatalog and ConditionIcons while their own do), and
 // preview-status-bars.js binds window.PluginValuePage, StatusSlotIcons and PixelIcon while its own
 // does (PixelIcon binds StatusPixels and StatusLineCatalog), and blocks.js binds StatusSlotIcons
-// (the Moon phase's list of every phase): out of order, or missing, the Status bars tab throws on
+// (the Moon phase's list of every phase): out of order, or missing, the status bars throw on
 // a real phone while every Node test passes through require(). The phone's own parts stay off the
 // page, whose URL every byte rides.
 test('the Plugin value slot\'s rules and dialog reach the page ahead of the Status bars preview', () => {

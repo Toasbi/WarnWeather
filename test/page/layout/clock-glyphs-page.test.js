@@ -14,6 +14,7 @@ const gen = require('../../../scripts/gen-clock-glyphs-page.js');
 const GLYPHS = require('../../../src/pkjs/page/layout/clock-glyphs.generated.js');
 const vc = require('../../../src/pkjs/layout/domain/view-cycle.js');
 const pw = require('../../../src/pkjs/page/layout/preview-watch.js');
+const WT = require('../../../src/pkjs/page/layout/watch-text.js');
 
 test('the committed module is what the watch\'s glyph images and headers make now', () => {
   // A re-run of scripts/gen-clock-glyphs.py (new images, headers) or an edit to clock_ink.c
@@ -71,6 +72,41 @@ test('Roboto and Bitham are the watch\'s glyphs, seated as time_layer.c seats th
     /height="46" preserveAspectRatio="none" href="data:image\/png;base64,/, 'emery takes its own');
 });
 
+test('AM/PM follows the digits on their first row, and moves them only where it has no room', () => {
+  // The label's font and its gap are time_layer.c's.
+  const C = fs.readFileSync(path.join(__dirname, '../../../src/c/layers/time_layer.c'), 'utf8');
+  assert.match(C, /#define AM_PM_FONT_KEY FONT_KEY_GOTHIC_18\n/);
+  const gap = Number(/#define AM_PM_GAP (\d+)/.exec(C)[1]);
+  const labelW = WT.width(18, false, 'PM'), moved = [];
+  [['basalt', true, 144], ['diorite', false, 144], ['emery', true, 200]].forEach(([platform, color, w]) => {
+    ['roboto', 'leco', 'bitham'].forEach((timeFont) => {
+      const name = platform + ' ' + timeFont, env = { platform, color };
+      const f = platform === 'emery' ? 1 : 0, system = { roboto: 'ROBOTO_BOLD_SUBSET_49', bitham: 'BITHAM_42_MEDIUM_NUMBERS',
+        leco: f ? 'LECO_60_NUMBERS_AM_PM' : 'LECO_42_NUMBERS' };
+      const generated = color && timeFont !== 'leco';
+      const advances = generated ? GLYPHS.faces[f][timeFont].glyphs.map((g) => g[2])
+        : GLYPHS.system[system[timeFont]].glyphs.map((g) => g[4]);
+      const digitsW = [1, 5, 10, 0, 0].reduce((sum, i) => sum + advances[i], 0);
+      const firstX = (S) => Number(/<image x="([^"]+)"/.exec(clock(S, env).svg)[1]);
+      const on = clock({ timeFont, timeShowAmPm: true }, env);
+      const label = /<text x="([^"]+)" y="([^"]+)" font-size="([^"]+)" fill="#FFFFFF"[^>]*>PM<\/text>/.exec(on.svg);
+      assert.ok(label, name + ': PM at 15:00, in the text color');
+      const centred = Math.floor(w / 2) - Math.floor(digitsW / 2);
+      const shift = firstX({ timeFont }) - firstX({ timeFont, timeShowAmPm: true });
+      assert.equal(shift, Math.min(centred, Math.max(0, centred + digitsW + labelW - w)),
+        name + ': the digits move by what the label lacks, never off the left edge');
+      if (shift) { moved.push(name); }
+      const after = centred - shift + digitsW;
+      assert.equal(Number(label[1]), Math.max(after, Math.min(after + gap, w - labelW)), name + ': after the digits');
+      const inkTop = on.band.y + Math.floor(on.band.h / 2) + GLYPHS.ink[f][timeFont].centreOff
+        - Math.floor((generated ? GLYPHS.faces[f][timeFont].inkH : GLYPHS.system[system[timeFont]].inkH) / 2);
+      assert.equal(Number(label[2]) - Number(label[3]) + 7, inkTop, name + ': its capitals on the digits\' first row');
+    });
+  });
+  assert.ok(moved.length > 0 && moved.length < 9, 'premise: some faces have the room, some don\'t: ' + moved);
+  assert.doesNotMatch(clock({ timeFont: 'roboto' }, { platform: 'emery', color: true }).svg, />PM</, 'off, no label');
+});
+
 test('a black-and-white theme or watch cuts every alpha at half', () => {
   const cut = /<feFuncA type="discrete" tableValues="0 0 1 1">/;
   assert.match(clock({ timeFont: 'roboto', theme: 'bw' }, { platform: 'basalt', color: true }).svg, cut);
@@ -108,14 +144,14 @@ test('LECO everywhere, and every face on a B/W watch, is the watch\'s system fon
   uses({ timeFont: 'bitham' }, { platform: 'diorite', color: false }, 'BITHAM_42_MEDIUM_NUMBERS');
 });
 
-test('the Clock font picker draws the time in each face, as the watch would', () => {
+test('the clock\'s Font picker draws the time in each face, as the watch would', () => {
   const pic = (value, env) => global.PConf.pictureResolvers.get('timeFontPicture')(
     { timeFont: 'roboto', colorTime: '#FFAA00' }, env, { messageKey: 'timeFont', value: value }, {});
   const basalt = { platform: 'basalt', color: true };
   const faces = ['roboto', 'leco', 'bitham'].map((f) => pic(f, basalt));
   faces.forEach((svg) => {
     assert.match(svg, /^<svg class="wpv-scr" viewBox="-9 -9 162 67"/);
-    assert.equal((svg.match(/<image /g) || []).length, 5);
+    assert.equal((svg.match(/<image /g) || []).length, 4, '9:41');
     assert.match(svg, /flood-color="#F1AA86"/, 'in the time colour, as the screen shows #FFAA00');
   });
   assert.equal(new Set(faces).size, 3, 'three different faces');

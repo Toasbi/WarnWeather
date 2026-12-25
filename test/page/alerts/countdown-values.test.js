@@ -375,8 +375,8 @@ test('a countdown\'s card offers every icon in the Icon look, and keeps one that
     assert.deepEqual([p.S.countdownFlightsPluginValueLook, p.S.countdownFlightsPluginValueIcon], ['icon', 'plane']);
   });
 
-test('More options open by themselves for a countdown of your own; Show in\'s while Replace slot text is off', () => {
-  const values = { key: 'countdownFlights', card: 'values' };
+test('More options open by themselves for a countdown of your own', () => {
+  const values = { key: 'countdownFlights' };
   assert.equal(page.own({}, EMERY, values), false, 'as the kind starts');
   const keys = catalog.pluginValueKeys('countdownFlights');
   const own = (over) => page.own(Object.assign({}, over), EMERY, values);
@@ -391,10 +391,7 @@ test('More options open by themselves for a countdown of your own; Show in\'s wh
   const preset = {};
   page.presetPicked('countdownFlights/2', preset);
   assert.equal(own(preset), false, 'another preset is the kind\'s');
-  assert.equal(page.own({}, EMERY, { key: 'countdownFlights', card: 'showIn' }), false);
-  assert.equal(page.own(packed('flights', (c) => { c.replace = false; }), EMERY,
-    { key: 'countdownFlights', card: 'showIn' }), true);
-  assert.equal(page.own({}, EMERY, { key: 'nope', card: 'values' }), false);
+  assert.equal(page.own({}, EMERY, { key: 'nope' }), false);
   const fold = (p) => /data-more="dlg:countdown:countdownFlights\/1#more" aria-expanded="(\w+)"/.exec(p.modal.innerHTML)[1];
   assert.equal(fold(dialog('flights')), 'false');
   assert.equal(fold(dialog('flights', packed('flights', (c) => { c.seconds = 'always'; }))), 'true');
@@ -507,7 +504,7 @@ test('a countdown\'s values show none of what a Plugin value slot read: the coun
   const slot = bootGeneratedPage(Object.assign({ provider: 'dwd', statusTopLeft: 'pluginValue' },
     pluginValuePick('statusTopLeft', { plugin: CALENDAR.uuid, id: 'calendar/event/name' })), 'emery',
   { env: { plugins: true }, userData: { plugins: [CALENDAR], pluginValues: read } });
-  slot.clickTab('watch');
+  slot.clickTab('watchface:bars');
   slot.openEditSheet(catalog.editSheet('pluginValue', 'statusTopLeft'));
   assert.ok(slot.modal.innerHTML.includes('Team sync'));
 });

@@ -27,7 +27,5 @@ function isPlausiblePressure(v) {
 }
 
 module.exports = {
-    PRESSURE_MIN_VALID: PRESSURE_MIN_VALID,
-    PRESSURE_MAX_VALID: PRESSURE_MAX_VALID,
     isPlausiblePressure: isPlausiblePressure
 };

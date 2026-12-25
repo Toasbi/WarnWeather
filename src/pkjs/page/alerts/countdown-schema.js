@@ -13,7 +13,7 @@
 // refused the permission its plugin's read asks for, where to allow it), its kind's presets, with
 // Count down to, the text card (its Look, Icon and Alert text, plugin-value-schema.js cardItems)
 // and Show seconds under More options; Show in, the bars and their slots in the order
-// ticked, with Replace slot text under More options; Show when, with a big alert's After a flick
+// ticked, and Replace slot text; Show when, with a big alert's After a flick
 // where the watch's big alerts answer a flick (docs/adr/0012); then Updates, only where you
 // choose when your phone checks (countdown-plugins.js updates: not the timers, which always check
 // by themselves, nor Calendar, which is always up to date): the read line (what its plugin was
@@ -94,7 +94,7 @@ function valuesCard() {
     return [{
         type: 'subheader',
         text: 'Values',
-        moreOpenWhen: {when: 'countdownOwn', args: {key: '@', card: 'values'}}
+        moreOpenWhen: {when: 'countdownOwn', args: KEY}
     }, {
         // Where the page's read of its plugin was refused the permission the Pebble app asks for,
         // where to allow it; nothing else.
@@ -156,7 +156,7 @@ function cardRow(kind) {
 }
 
 /**
- * The Countdowns card, after About alerts: a row for each countdown kept, in the list's order
+ * The Countdowns card, after Your alerts: a row for each countdown kept, in the list's order
  * (the catalog's: countdown-page.js keeps the list in it), Add a plugin countdown, the line that
  * countdowns come from plugins, and the list itself (hidden; not set: the kinds a new install
  * starts with).
@@ -192,8 +192,7 @@ function dialogSection() {
             // Disable, a tick under the dialog's intro (the canvas, rounds 38 and 41).
             {type: 'block', block: 'countdownOff', blockArgs: KEY}
         ].concat(valuesCard(), [
-            // Its More options open by themselves while Replace slot text is off.
-            {type: 'subheader', text: 'Show in', moreOpenWhen: {when: 'countdownOwn', args: {key: '@', card: 'showIn'}}},
+            {type: 'subheader', text: 'Show in'},
             // The bars the watch draws, each a Left, Middle and Right tick numbered in the order
             // ticked, then the note on what the order does and what no tick means.
             {type: 'block', block: 'countdownShowIn', blockArgs: KEY},
@@ -205,7 +204,6 @@ function dialogSection() {
                 label: 'Replace slot text',
                 hint: 'On: while it shows, it covers the slot’s own text. Off: it sits beside that text.',
                 defaultValue: true,
-                more: true,
                 onChange: 'countdownField',
                 onChangeArgs: {key: '@', field: 'replace'}
             },
@@ -349,7 +347,7 @@ function pickerSections() {
 }
 
 /**
- * @returns {Object[]} The Countdowns card's section (alerts-schema.js puts it after About alerts).
+ * @returns {Object[]} The Countdowns card's section (alerts-schema.js puts it after Your alerts).
  */
 function cardSections() {
     return [cardSection()];

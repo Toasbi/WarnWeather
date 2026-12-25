@@ -23,7 +23,7 @@ var INHG_TO_HPA = 33.8639;
  * API feels_like AND humidity (hourly rh, the observation's relativeHumidity), so
  * feelsTrend/currentFeels are WU's raw values (null per missing reading) beside
  * humidityTrend/currentHumidity/currentWindKmh: adoptMapped applies the fetchFeels
- * gate and the Units tab's formula to them, and the fetchUv gate to uvTrend. The
+ * gate and the feels-like formula to them, and the fetchUv gate to uvTrend. The
  * weather condition now is the observation's (its iconCode).
  *
  * @param {Object[]} forecast Anchored v1 hourly buckets (wuCache.anchorForecast); non-empty.
@@ -281,8 +281,8 @@ WundergroundProvider.prototype.withWundergroundCurrent = function(lat, lon, apiK
 
             // units=e → °F and mph. temperatureFeelsLike may be null on some
             // station feeds; null → FEELS_CURRENT omitted, temp slot degrades.
-            // relativeHumidity (%) and windSpeed feed the Units tab's Steadman
-            // option; a missing reading stays null (never "calm" / "dry").
+            // relativeHumidity (%) and windSpeed feed the Steadman
+            // formula; a missing reading stays null (never "calm" / "dry").
             // iconCode (0..47, part of the default response) is the weather
             // condition now; a missing or unknown code reads null.
             callback({

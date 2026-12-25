@@ -195,7 +195,7 @@
     }
 
     /**
-     * A time of day in the user's clock format (the Axis time format: 12h or 24h).
+     * A time of day in the user's clock format (the clock's Time format: 12h or 24h).
      * @param {number} h 0..23. @param {number} m 0..59. @param {?Object} S Settings.
      * @returns {string} '08:10', or '8:10 AM'.
      */
@@ -474,7 +474,7 @@
     /** How a slot's warning says what the watch shows, in the slot's own dialog (present: here). */
     var THIS_SLOT = 'This slot shows <b>--</b> on your watch';
 
-    // Setup's Location card, where the place is entered (page/settings/schema.js 'location').
+    // Setup's Location card, where the place is entered (page/settings/setup-schema.js LOCATION).
     var PLACE_FIX = { label: 'Enter a place', section: 'location' };
     var PROVIDER_FIX = { label: 'Select another provider', sheet: 'weatherSources' };
 

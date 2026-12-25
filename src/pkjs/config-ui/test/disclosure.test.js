@@ -1,7 +1,7 @@
 // src/pkjs/config-ui/test/disclosure.test.js — the page's progressive disclosure: info
 // text in view by default, or (the '?' mode, schema.infoIconsKey) a row's info text behind
 // its '?' and a card's intro behind its header's '?'; subheaders
-// splitting a section into cards, "More options", nav and link rows, From–To rows,
+// splitting a section into cards, "More options", nav rows, From–To rows,
 // panes with a pinned header, page-only (uiOnly) items, and the full-screen dialog's
 // header. Pure renders only; the boot-time wiring (taps, the dialog stack and its
 // revert) is driven through the real page in test/page/settings/settings-restructure.test.js.
@@ -140,6 +140,20 @@ const MORE = { tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', i
   { type: 'toggle', messageKey: 'z', label: 'Z', defaultValue: false, more: true, showWhen: { key: 'main', eq: true } }
 ] }] }] };
 
+test('a card with no row to show drops out, unless its header acts on what its intro is about', () => {
+  const RESET = { action: 'resetAll', label: 'Reset to defaults' };
+  const card = (sec) => {
+    const schema = { tabs: [{ id: 't', label: 'T', sections: [Object.assign({ id: 'sec', title: 'One', items: [
+      { type: 'toggle', messageKey: 'q', label: 'Q', showWhen: { key: 'never', eq: true } }] }, sec)] }] };
+    return E.renderBody(schema, 't', cxFor(E.hydrate(schema, {})));
+  };
+  assert.equal(card({ intro: 'About one.' }).indexOf('One'), -1, 'an intro alone says nothing on its own');
+  assert.equal(card({ labelAction: RESET }).indexOf('One'), -1, 'nor does a reset alone');
+  const both = card({ intro: 'About one.', labelAction: RESET });
+  assert.ok(both.indexOf('<span class="ttl">One</span>') !== -1 && both.indexOf('data-action="resetAll"') !== -1
+    && both.indexOf('<div class="intro">About one.</div>') !== -1, both);
+});
+
 test('more items wait behind a More options row that counts the ones it would show', () => {
   const S = E.hydrate(MORE, {});
   const moreOpen = {};
@@ -193,7 +207,7 @@ test('a page-only more item counts against its own default', () => {
   assert.equal(moreOpen['t:s/0#more'], true);
 });
 
-// ── nav, link and From–To rows ──────────────────────────────────────────────
+// ── nav and From–To rows ────────────────────────────────────────────────────
 
 test('sheet rows are nav rows: summary in view, swatch and note before the chevron', () => {
   global.PConf.hintResolvers.register('discSummary', () => 'Warn 6 · Danger 8');
@@ -201,8 +215,7 @@ test('sheet rows are nav rows: summary in view, swatch and note before the chevr
   const schema = { tabs: [{ id: 't', label: 'T', sections: [{ id: 'sec', items: [
     { type: 'sheet', sheetId: 'dlg', label: 'Levels', navNote: 'Alerts', hintFrom: { resolver: 'discSummary' },
       editBadgeFrom: { resolver: 'discBadge' }, summaryFaintFrom: { key: 'off', eq: true } },
-    { type: 'button', label: 'Go', gotoTab: { tab: 'other' }, hint: 'To the other tab.' },
-    { type: 'button', label: 'Reset all', action: 'resetAll', style: 'link', indent: true }] },
+    { type: 'button', label: 'Go', gotoTab: { tab: 'other' }, hint: 'To the other tab.' }] },
     { sheetOnly: true, sheetId: 'dlg', title: 'Dlg', items: [{ type: 'toggle', messageKey: 'q', label: 'Q' }] }] }] };
   const S = { off: false };
   const body = E.renderBody(schema, 't', cxFor(S));
@@ -213,7 +226,6 @@ test('sheet rows are nav rows: summary in view, swatch and note before the chevr
   assert.equal(body.indexOf('thr-btn'), -1, 'no Edit button on a nav row');
   assert.ok(body.indexOf('data-goto-tab="other" role="button"') !== -1, 'gotoTab: a nav row to a tab');
   assert.ok(body.indexOf('<div class="hint">To the other tab.</div>') !== -1, 'its static hint is the summary');
-  assert.ok(body.indexOf('<div class="row linkrow indent"><button type="button" class="txt-link" data-action="resetAll">Reset all</button></div>') !== -1);
   const faint = E.renderBody(schema, 't', cxFor({ off: true }));
   assert.ok(faint.indexOf('<div class="hint faint">Warn 6 · Danger 8</div>') !== -1, 'summaryFaintFrom dims it');
 });
@@ -245,7 +257,7 @@ test('an inline group with a groupLabel is one From–To row', () => {
 
 // ── panes and pinned headers ────────────────────────────────────────────────
 
-test('a tab with panes pins its switcher and the active pane\'s block; other panes\' cards stay out', () => {
+test('a tab with panes shows its switcher first, then the active pane\'s pinned block and cards alone', () => {
   global.PConf.blocks.register('discPinA', () => '<i>preview A</i>');
   global.PConf.blocks.register('discPinB', () => '<i>preview B</i>');
   const schema = { tabs: [{ id: 'g', label: 'G', panes: [
@@ -257,8 +269,8 @@ test('a tab with panes pins its switcher and the active pane\'s block; other pan
   const activePane = {};
   const body = E.renderBody(schema, 'g', cxFor(S, { activePane: activePane }));
   // The switcher scrolls away above the sticky header; only the preview is pinned.
-  assert.ok(body.indexOf('<div class="seg pane-seg" role="tablist">') === 0, body);
-  assert.ok(body.indexOf('</div><div class="pin"><div class="pin-blk"><i>preview A</i></div></div>') !== -1, body);
+  assert.ok(body.indexOf('<div class="seg pane-seg" role="tablist" aria-label="G">') === 0, body);
+  assert.ok(body.indexOf('<div role="tabpanel" id="panePanel" aria-labelledby="paneTab"><div class="pin"><div class="pin-blk"><i>preview A</i></div></div>') !== -1, body);
   assert.ok(body.indexOf('data-pane="g:a"') !== -1 && body.indexOf('data-pane="g:b"') !== -1);
   assert.equal(body.indexOf('data-pane="g:c"'), -1, 'a gated pane is not offered');
   assert.ok(body.indexOf('<div class="pin-blk"><i>preview A</i></div>') !== -1);
@@ -266,6 +278,38 @@ test('a tab with panes pins its switcher and the active pane\'s block; other pan
   assert.equal(activePane.g, 'a', 'the first shown pane is remembered');
   const b = E.renderBody(schema, 'g', cxFor(S, { activePane: { g: 'b' } }));
   assert.ok(b.indexOf('preview B') !== -1 && b.indexOf('data-k="kb"') !== -1 && b.indexOf('data-k="ka"') === -1);
+});
+
+test('Tab reaches the shown pane\'s segment alone, which names the panel under the switcher', () => {
+  const card = (id, pane) => ({ id: id, pane: pane, items: [{ type: 'toggle', messageKey: 'k' + id, label: 'K' }] });
+  const schema = { tabs: [{ id: 'g', label: 'G', panes: [{ id: 'a', label: 'Alpha' }, { id: 'b', label: 'Beta' }],
+    sections: [card('one', 'a'), card('two', 'b')] }] };
+  const segments = (body) => body.match(/<button type="button" role="tab"[^>]*>/g);
+  const [a, b] = segments(E.renderBody(schema, 'g', cxFor({}, { activePane: { g: 'b' } })));
+  assert.match(a, /aria-selected="false" data-pane="g:a" tabindex="-1">/);
+  assert.match(b, /aria-selected="true" data-pane="g:b" id="paneTab" aria-controls="panePanel">/);
+});
+
+test('each pane has a pin of its own: how it is drawn and how far it stays; its beforePin card under the switcher', () => {
+  global.PConf.blocks.register('discPaneBare', () => '<i>bare</i>');
+  global.PConf.blocks.register('discPaneCard', () => '<i>carded</i>');
+  const card = (id, pane, extra) => Object.assign({ id: id, pane: pane,
+    items: [{ type: 'toggle', messageKey: 'k' + id, label: 'K' + id }] }, extra);
+  const schema = { tabs: [{ id: 'g', label: 'G', panes: [
+    { id: 'a', label: 'Alpha', pinBlock: 'discPaneBare', pinBare: true, pinThrough: 'one' },
+    { id: 'b', label: 'Beta', pinBlock: 'discPaneCard' }, { id: 'c', label: 'Gamma' }],
+    sections: [card('lead', 'a', { beforePin: true }), card('one', 'a'), card('two', 'a'), card('three', 'b'),
+      card('four', 'c')] }] };
+  const body = (pane) => E.renderBody(schema, 'g', cxFor({}, { activePane: { g: pane } }));
+  const order = (html, parts) => {
+    const at = parts.map((p) => html.indexOf(p));
+    assert.ok(at.every((n) => n >= 0) && at.join() === at.slice().sort((x, y) => x - y).join(), html);
+  };
+  order(body('a'), ['pane-seg', 'data-k="klead"', '<div class="pin-scope"><div class="pin"><div class="pin-blk bare"><i>bare</i>',
+    'data-k="kone"', 'data-k="ktwo"']);
+  order(body('b'), ['pane-seg', '<div class="pin"><div class="pin-blk"><i>carded</i>', 'data-k="kthree"']);
+  assert.equal(body('b').indexOf('pin-scope'), -1, 'the other pane\'s pinThrough ends with it');
+  assert.equal(body('c').indexOf('class="pin'), -1, 'a pane without a pin has none');
 });
 
 test('a pinned header lets go while a colour palette is open, on a tab and in a dialog', () => {
@@ -303,6 +347,7 @@ test('a tab pinBlock pins without a switcher; one shown pane has none either', (
   const body = E.renderBody(schema, 't', cxFor({}));
   assert.ok(body.indexOf('<div class="pin"><div class="pin-blk"><b>tab preview</b></div></div>') === 0, body);
   assert.equal(body.indexOf('pane-seg'), -1);
+  assert.equal(body.indexOf('tabpanel'), -1, 'no switcher, no panel of one');
 });
 
 test('tab.pinThrough scopes the pinned header to the cards up to that section, then it scrolls away', () => {

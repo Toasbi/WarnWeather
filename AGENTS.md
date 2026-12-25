@@ -168,7 +168,7 @@ README.md.
     known aplite's bundle. Only a known emery's bundle carries the graph styles' records
     (`CLAY_GRAPH_STYLE_1..3_UINT8`), bars 4 to 6's On demand cells
     (`CLAY_OD_EXTRA_UINT8`) and each screen's Daily summary (`CLAY_DAILY_SUMMARY`). Check `test/repo/inbox-size.test.js` either way.
-- On emery a graph (the Graphs tab, `graph-styles.js`) holds what its forecast graph draws: its
+- On emery a graph (Watchface › Graphs, `graph-styles.js`) holds what its forecast graph draws: its
   lines and their styles, the rain bars, the graph colors and the line alerts. Each screen holds
   how it shows that graph, in the screen editor: the Forecast length on the graph's row, and High
   and low, Grid lines, Grid line values and Day / night shading in the sheet the row's Edit opens
@@ -199,8 +199,8 @@ README.md.
   - Required: every weather service the app can fetch from (forecast and radar, keyed or
     not, air quality, pollen), the town's name and the settings' place search, the public
     holidays (Nager.Date), Buy Me a Coffee (the Support me link: only linked, declared at
-    the owner's wish) and the app's own backend. Optional: LocationIQ (a typed Manual
-    location), the update check, notifications, Health and Calendar (a calendar complication
+    the owner's wish) and the app's own backend. Optional: LocationIQ (a location entered
+    by hand), the update check, notifications, Health and Calendar (a calendar complication
     in the Plugin value slot).
   - A settings-page link to another site opens through `Pebble.openUrl` where the app
     offers it, declared or not (`config-ui/lib/links.js`).
@@ -286,8 +286,8 @@ in this update") follow the content style of PatternFly, Red Hat's open source d
 The weather plugins are plugin-only pbws for the Pebble app's plugin system, which is on for
 everyone from Pebble app 2.0.0.
 They are released separately from the watchface, with their own UUID, version and
-CHANGELOG. The watchface doesn't read plugins yet. `plugins/README.md` has the layout,
-build and release steps.
+CHANGELOG. The watchface doesn't get its weather from them (it reads other apps' plugins, through
+`plugin-reader.js` above). `plugins/README.md` has the layout, build and release steps.
 
 - Plugin code is not bound by the ES5 rule. It runs in the Pebble app's plugin engine,
   never on aplite's JavaScriptCore, so syntax up to ES2017 is fine. It has `fetch`, not

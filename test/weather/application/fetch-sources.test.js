@@ -270,7 +270,7 @@ function damage(mod, change) {
 }
 
 test('a drop while a source answers keeps nothing asked before it, so the fetch it forces asks again', () => {
-  // Force weather fetch drops the store, and its fetch waits for one already on its way.
+  // Update weather on save drops the store, and its fetch waits for one already on its way.
   const drop = whileAsking((mod) => { mod('weather/adapter/forecast-snapshots.js').clear(); });
   const [during, forced, after] = fetchesOf('dwd', [{ before: drop }, { at: MIN }, { at: 2 * MIN }]);
   assert.equal(during.outcome, 'ok', 'the fetch on its way still delivers');

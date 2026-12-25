@@ -1,6 +1,6 @@
 // src/pkjs/page/status-bars/preview-status-bars.js — ES5, WebView (+ Node for tests). The status bars'
 // pictures: one bar's three slots as sample values, left, middle and right (barPicture: the
-// Status bars tab's Your status bars card draws each bar with it inside the row a tap on which
+// Status bars pane's Your status bars card draws each bar with it inside the row a tap on which
 // opens the bar's dialog, and a bar's dialog draws its bar large), and the preview pinned above
 // every slot dialog (block 'statusBarsPreview'): the bar the dialog was opened from, else every
 // bar the watch draws right now, one line each. They are pictures alone: no slot takes a tap of
@@ -8,14 +8,14 @@
 //
 // The readings are SAMPLES (a fixed afternoon: 18°, wind 12 now / 30 at its peak, UV 3 …),
 // but the TEXT is the watch's: each sample goes through the code that prints the real
-// reading — slot-text.js and status-pair.js for the phone-baked kinds (Value selection,
-// Order, Separator and its spacing, Show unit and whether it fits the slot's bytes, the
+// reading — slot-text.js and status-pair.js for the phone-baked kinds (Shows,
+// Order, Separator and its spacing, Unit and whether it fits the slot's bytes, the
 // unit giving way to the wind arrow), date-format.js' copy of the watch's date formats
 // for the date slot (month + year where the bar's view shows a calendar, the full date
 // where it doesn't), and the watch's own shapes for the kinds it renders itself (steps
 // '6.2k', sleep '7h12'). Which item a slot holds is the catalog's own resolution
 // (status-line-catalog.js resolveSelection — defaults and availability included), and
-// which bars exist is on-demand.js barExists, the rule the Status bars tab gates its
+// which bars exist is on-demand.js barExists, the rule the Status bars pane gates its
 // cards by — for the Watch and Forecast bars only where a view of the layout seats
 // them, for the Radar and Health bars wherever a screen shows them. The
 // watch draws an icon beside most items; the preview shows the page's copy of each
@@ -148,7 +148,7 @@
 
     /**
      * A day-max kind's sample numbers as wire-units' dayMaxShown would pick them for
-     * the kind's Value selection: the reading (Now, the default), the day's peak alone
+     * the kind's Shows mode: the reading (Now, the default), the day's peak alone
      * (Day max) or both (Both). The sample's peak is today's, so it carries no mark.
      * @param {string} code 'uv' | 'wind' | 'gust' | 'aqi'.
      * @param {Object} S Settings.
@@ -168,7 +168,7 @@
 
     /**
      * Whether a wind or gust slot draws its direction arrow (status-lines.js
-     * arrowSector, the sample having a bearing): its Show wind direction toggle is on,
+     * arrowSector, the sample having a bearing): its Direction arrow toggle is on,
      * the slot shows the current reading (Day max alone prints the peak, not the wind
      * the arrow describes), and the watch has the arrow at all (not aplite). The slot's
      * unit leaves the arrow its byte; packLine then appends it only into a free one.
@@ -359,7 +359,7 @@
 
     /**
      * The glyph a slot's text follows on this watch: the page's copy of the watch's icon
-     * (status-slot-icons.js), where the watch draws one. The Status bars tab's rows and the
+     * (status-slot-icons.js), where the watch draws one. The Status bars pane's rows and the
      * watch pictures (preview-watch.js) both ask here.
      * @param {string} code The slot's item.
      * @param {Object} [env] Platform env.
@@ -456,7 +456,7 @@
 
     /**
      * One bar's three slots as the watch prints them: the item each holds (barCodes), its
-     * sample text and whether the wind arrow follows it. The Status bars tab's rows and the
+     * sample text and whether the wind arrow follows it. The Status bars pane's rows and the
      * Watchface tab's watch (preview-watch.js) both read their slots here.
      * @param {Object} S Settings.
      * @param {Object} env Platform env.
@@ -632,17 +632,6 @@
     }
 
     /**
-     * One bar's picture: its three slots as the watch prints them (barSlots), the date slot as
-     * the first view showing the bar shows it. The Your status bars card draws each bar with it,
-     * dimmed while no screen shows the bar (opts.dim); a bar's dialog draws its bar large
-     * (opts.big).
-     * @param {Object} S Settings.
-     * @param {Object} env Platform env.
-     * @param {string} bar An on-demand.js BARS bar.
-     * @param {{big: boolean, dim: boolean}} [opts] How it is drawn.
-     * @returns {string} HTML ('' for an unknown bar)
-     */
-    /**
      * A bar's slots with the text the watch shows in each: the short forms swapped in where
      * the watch's row would cut a text (preview-watch.js barLabels, the watch pictures' own
      * layout), so a picture never prints a name the watch has shortened.
@@ -660,6 +649,17 @@
         });
     }
 
+    /**
+     * One bar's picture: its three slots as the watch prints them (barSlots), the date slot as
+     * the first view showing the bar shows it. The Your status bars card draws each bar with it,
+     * dimmed while no screen shows the bar (opts.dim); a bar's dialog draws its bar large
+     * (opts.big).
+     * @param {Object} S Settings.
+     * @param {Object} env Platform env.
+     * @param {string} bar An on-demand.js BARS bar.
+     * @param {{big: boolean, dim: boolean}} [opts] How it is drawn.
+     * @returns {string} HTML ('' for an unknown bar)
+     */
     function barPicture(S, env, bar, opts) {
         var st = S || {}, o = opts || {}, b = null;
         BARS.forEach(function (x) { if (x.bar === bar) { b = x; } });

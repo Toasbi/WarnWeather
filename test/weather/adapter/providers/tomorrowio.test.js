@@ -398,7 +398,7 @@ test('withProviderData carries the condition now to the payload, and a reused in
   }
 });
 
-// --- the Units tab's feels-like formula ----------------------------------------
+// --- the feels-like formula ---------------------------------------------------
 // tomorrow.io's temperatureApparent is the US heat-index / wind-chill value (equal to
 // the air temperature between roughly 5 °C and 27 °C), so the Steadman option needs the
 // Core-tier humidity field on the same single call; adoptMapped resolves it.

@@ -120,7 +120,7 @@ test('dew-point route: null propagation matches the humidity route, never 0', ()
   assert.equal(feelsLikeFromDewF('68', 50, 10), null, 'numeric strings are rejected, not coerced');
 });
 
-// --- the Units tab's feelsFormula resolvers -----------------------------------
+// --- the feelsFormula setting's resolvers -----------------------------------
 // 'provider' ships the API's own series (hour gaps → that hour's temp); 'steadman'
 // computes from temp + RH + wind wherever all three are numeric and falls back to
 // the API value, then the temp, per hour. Current: never the temp (→ null → omitted).

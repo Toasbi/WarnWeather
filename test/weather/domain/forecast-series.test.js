@@ -1252,7 +1252,7 @@ test('a 48-hour payload bakes 48-byte wire trends on every line, stripes and ale
   });
 });
 
-// ---- The left axis's 'High/low includes feels-like & dew point' (emery) -----------------------
+// ---- The left axis's High and low from all lines (emery) --------------------------------------
 // On a KNOWN emery with forecastAxisScale on, TEMP_MIN/TEMP_MAX name the temperature scale's
 // ends: the air and every drawn feels-like / capped dew point value (forecast-axis.js
 // bakesScale), the joint band the bytes are scaled against (forecast-series.js

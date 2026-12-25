@@ -1,7 +1,8 @@
 // src/pkjs/page/alerts/alerts-page.js — ES5, WebView. The Alerts tab's resolvers, split out of
 // blocks.js: what the Alerts tab's rows print (their live summaries and badges), the rows
-// of every item's Shows on grid (onDemandBars, a checklist's options), and the icons a
-// bar's Alerts row on the Status bars tab shows (onDemandBarIcons). The tab's reset
+// of every item's Shows on grid (onDemandBars, a checklist's options), the note on an alert's
+// default levels (levelNote), and the icons a
+// bar's Alerts row on the Status bars pane shows (onDemandBarIcons). The tab's reset
 // (resetOnDemand) stays among blocks.js's reset actions, beside the Status bars reset,
 // which restores the same side lists.
 //
@@ -92,7 +93,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * dots at all otherwise) — the warn pip in the kind's warn look (no pip for 'none', a
      * ring for 'outline', a dot for 'fill' — warnPip, shared with the slot's Edit-button
      * badge) and a dot in the danger colour (the filled box). Only the colours: Bold values
-     * (Watchface › Screens) says how its value prints. The
+     * (Watchface › Style) says how its value prints. The
      * placement decides, not the slot's Highlight switch: the entries take the kind's colours
      * either way.
      * @param {Object} S Live settings state.
@@ -151,8 +152,25 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.hintResolvers.register('alertLevelsHint', alertLevelsHint);
 
+    /**
+     * The note under an alert's level slider: where the default levels for the unit, AQI scale, or
+     * pollen source in effect come from (level-notes-schema.js, whose gates let exactly one hold).
+     * @param {Object} S Live settings state.
+     * @param {Object} env Platform env.
+     * @param {{notes: Array<{text: string, showWhen: (Object|undefined)}>}} args The kind's notes.
+     * @returns {?string} The note, or null where none holds.
+     */
+    function levelNote(S, env, args) {
+        var ctx = Object.assign({}, S, {env: env});
+        for (var i = 0; i < args.notes.length; i++) {
+            if (PConf.showWhen.isVisible(args.notes[i], ctx)) { return args.notes[i].text; }
+        }
+        return null;
+    }
+    PConf.hintResolvers.register('levelNote', levelNote);
+
     // The label of a stored value in a [label, value] option list, or null when the list
-    // has no such value (blocks.js publishes it; the Graphs tab's line summaries use it too).
+    // has no such value (blocks.js publishes it; the graph dialog's line summaries use it too).
     var optionLabel = PConf.optionLabel;
 
     /**
@@ -257,7 +275,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     PConf.hintResolvers.register('alertFlickHint', alertFlickHint);
 
     /**
-     * Double flick to dismiss's label, on the About alerts card (label resolver
+     * Double flick to dismiss's label, on the Your alerts card (label resolver
      * 'alertFlickDismissLabel'; docs/adr/0012-big-alerts-answer-a-flick.md, the amendments of
      * 2026-12-06): the flicks in a row that dismiss a big alert (dismissFlicks).
      * @param {Object} S Live settings state.
@@ -280,7 +298,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The rows of an item's Shows on grid (alerts-schema.js showsOnRows; a checklist): one per
-     * status bar the watch draws (on-demand.js barExists, the rule the Status bars tab's
+     * status bar the watch draws (on-demand.js barExists, the rule the Status bars pane's
      * bar gates RADAR_BAR_WHEN / HEALTH_BAR_WHEN state), in the page's order. Each row
      * names its two side lists in meta.keys (Left, Right), the lists its ticks read and
      * write (reset-status-defaults.js onDemandTick). A bar no screen shows keeps an inert
@@ -329,7 +347,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     PConf.optionsResolvers.register('onDemandBars', onDemandBars);
 
     /**
-     * A bar's Alerts nav row on the Status bars tab (its summary; a tap opens the Alerts
+     * A bar's Alerts nav row on the Status bars pane (its summary; a tap opens the Alerts
      * tab): per side, the icons of the placed items that can show, in priority order (the
      * Alerts tab's), each side one unbreakable run ("Left" + icons, "Right" + icons;
      * shell.html .ico-run), so a narrow phone wraps between the sides, never inside one.
@@ -408,7 +426,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.hintResolvers.register('onDemandBatteryText', onDemandBatteryText);
 
-    // The Bluetooth row's rule per btIcons value (the Show row's choice).
+    // The Bluetooth row's rule per btIcons value (its dialog's Show when).
     var BT_SHOW_TEXT = {disconnected: 'When disconnected', connected: 'When connected',
         both: 'Always', none: 'Never'};
 
@@ -461,7 +479,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function onDemandSleepText(S, env) {
         var st = S || {};
         if (!onDemand.placedAnywhere(st, 'snooze', env)) { return NOT_PLACED; }
-        if (st.sleepNightEnabled === false) { return 'Battery saver is off (Watchface › Theme & night)'; }
+        if (st.sleepNightEnabled === false) { return 'Battery saver is off (Watchface › Style)'; }
         return withPlacement('During the Battery saver hours, ' + hourText(st.sleepStartHour, 0) + '–'
             + hourText(st.sleepEndHour, 7), st, 'snooze', env);
     }

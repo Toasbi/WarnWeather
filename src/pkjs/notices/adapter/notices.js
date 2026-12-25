@@ -5,7 +5,8 @@
 // a `whenStale` one only once the watch's forecast is too old to show, so it never
 // covers a good forecast — fetch-cycle.js decides), and every notice (error or info)
 // is a warning on the settings page (notices/domain/warnings.js), which reads its key,
-// its provider, its reason and its watch line. Deduped by `key`, capped.
+// its provider, its reason and its watch line, and says the rest in its own words
+// (warning-texts.js). Deduped by `key`, capped.
 // Watch-runtime PKJS: ES5 only (var/function, no ES6 built-ins).
 
 var storageKeys = require('../../settings/domain/storage-keys.js');
@@ -44,7 +45,7 @@ function writeList(list) {
 
 /**
  * Upsert a notice by `key` (first `since` preserved on recurrence); caps the list.
- * @param {{key: string, type: string, html: string, watch?: string, since: number}} notice
+ * @param {{key: string, type: string, watch?: string, since: number}} notice
  * @returns {void}
  */
 function add(notice) {
@@ -155,15 +156,6 @@ function watchText(forecastFresh) {
     return '';
 }
 
-/**
- * @param {string} code Failure code (e.g. 'owm_status_401').
- * @returns {string} "HTTP 401" style label, or 'auth error' when no HTTP code.
- */
-function httpLabel(code) {
-    var m = /status_(\d+)/.exec(code);
-    return m ? 'HTTP ' + m[1] : 'auth error';
-}
-
 // A weather provider failure on the provider's side or on the way to it: a server
 // error (HTTP 5xx), an answer that cannot be read (an outage sends error pages
 // between its 5xx), no answer in time, or no connection. Provider codes carry the
@@ -187,28 +179,6 @@ function isServerFailure(failure) {
 }
 
 /**
- * The plain reason a server failure gives, for the settings panel.
- * @param {string} code Failure code (e.g. 'openmeteo_status_503').
- * @returns {string} "HTTP 503", "an unreadable answer", "no answer in time" or "no connection".
- */
-function serverReason(code) {
-    if (/status_\d+$/.test(code)) { return httpLabel(code); }
-    if (/parse_error$/.test(code)) { return 'an unreadable answer'; }
-    return /timeout$/.test(code) ? 'no answer in time' : 'no connection';
-}
-
-/**
- * When a provider's own retry delay ends, as the panel says it ("in about an hour").
- * @param {number} ms The delay (failure.retryAfterMs).
- * @returns {string} The phrase.
- */
-function retryPhrase(ms) {
-    var min = Math.round(ms / 60000);
-    if (min >= 55 && min <= 65) { return 'in about an hour'; }
-    return min >= 2 ? 'in about ' + min + ' minutes' : 'in a minute';
-}
-
-/**
  * A watch line that names the provider, within WATCH_TEXT_MAX_BYTES.
  * @param {string} label The provider's watch label (its short name, else its name).
  * @param {string} says The rest of the line (' not answering').
@@ -220,33 +190,14 @@ function providerWatchText(label, says, generic) {
     return label && utf8.byteLength(text) <= WATCH_TEXT_MAX_BYTES ? text : generic;
 }
 
-// The no-location notice's text per reason (location.js gpsFailure): the watch line
-// (within WATCH_TEXT_MAX_BYTES) and the panel's.
-var LOCATION_NOTICE_TEXT = {
-    refused: {
-        watch: 'No location access',
-        html: '<b>No location:</b> your phone refused the watchface its location, so the weather '
-            + 'cannot update. In the Pebble app, allow location for this watchface; in your phone\'s '
-            + 'settings, set the Pebble app\'s location access to “Allow all the time”. '
-            + 'Or enter a manual location in Setup › Location.'
-    },
-    // The Pebble app's "Location not available": the phone gave no position at all —
-    // location off, or no fix in time and none from before, as when the Pebble app may
-    // only use location while it is open.
-    off: {
-        watch: 'Location unavailable',
-        html: '<b>No location:</b> your phone had no position to give, so the weather cannot '
-            + 'update. Location may be off, or the Pebble app may only use location while it is '
-            + 'open. Turn location on, and in your phone\'s settings set the Pebble app\'s location '
-            + 'access to “Allow all the time” (iPhone: “Always”). '
-            + 'Or enter a manual location in Setup › Location.'
-    },
-    timeout: {
-        watch: 'Location not found',
-        html: '<b>No location:</b> your phone could not find a position in time, so the weather '
-            + 'cannot update. It tries again at the next update; if this keeps happening, check '
-            + 'that location is on. Or enter a manual location in Setup › Location.'
-    }
+// The no-location notice's watch line per reason (location.js gpsFailure), within
+// WATCH_TEXT_MAX_BYTES. `off` is the Pebble app's "Location not available": location is off,
+// or there was no fix in time and none from before, as when the Pebble app may only use
+// location while it is open.
+var LOCATION_WATCH_TEXT = {
+    refused: 'No location access',
+    off: 'Location unavailable',
+    timeout: 'Location not found'
 };
 
 /**
@@ -258,15 +209,13 @@ var LOCATION_NOTICE_TEXT = {
  * it once a fetch gets past the GPS step.
  * @param {{reason?: string}} failure The coordinates failure (location.js gpsFailure).
  * @param {number} now Timestamp (Date.now()).
- * @returns {?{key: string, type: string, reason: string, html: string, watch: string, whenStale: boolean,
+ * @returns {?{key: string, type: string, reason: string, watch: string, whenStale: boolean,
  *   since: number}} null for a coordinates failure with no GPS reason (e.g. unknown_error).
  */
 function locationNotice(failure, now) {
-    var text = Object.prototype.hasOwnProperty.call(LOCATION_NOTICE_TEXT, failure.reason)
-        ? LOCATION_NOTICE_TEXT[failure.reason] : null;
-    if (!text) { return null; }
-    return { key: LOCATION_NOTICE_KEY, type: 'error', reason: failure.reason, watch: text.watch, whenStale: true,
-        html: text.html, since: now };
+    if (!Object.prototype.hasOwnProperty.call(LOCATION_WATCH_TEXT, failure.reason)) { return null; }
+    return { key: LOCATION_NOTICE_KEY, type: 'error', reason: failure.reason,
+        watch: LOCATION_WATCH_TEXT[failure.reason], whenStale: true, since: now };
 }
 
 /**
@@ -298,7 +247,7 @@ function mayBeGpsStep(failure) {
  * - 429: the rate-limit info (panel only).
  * - A failure the provider gives its own retry delay (failure.retryAfterMs: Weather
  *   Underground refusing even a freshly scraped key — the user has no key to blame):
- *   the neutral "not answering" notice (panel) at once, naming when it tries again.
+ *   the neutral "not answering" notice (panel) at once.
  * - A server failure (isServerFailure): the neutral "not answering" notice (panel),
  *   from the second update in a row that failed that way (`failedUpdates`) — a one-off
  *   outage raises nothing.
@@ -314,14 +263,13 @@ function mayBeGpsStep(failure) {
  *   countFailureRun); read only for those two.
  * @param {string} [watchName] The provider's short name for the watch line (provider.shortName),
  *   when its display name is too long there; defaults to providerName.
- * @returns {?{key: string, type: string, provider: string, html: string, watch?: string, whenStale?: boolean,
+ * @returns {?{key: string, type: string, provider: string, watch?: string, whenStale?: boolean,
  *   since: number}} `provider` is providerName: its warning on the settings page names it.
  */
 function noticeForFailure(failure, providerName, now, failedUpdates, watchName) {
     if (failure && failure.stage === 'coordinates') { return locationNotice(failure, now); }
     if (!failure || failure.stage !== 'provider_data') { return null; }
     var code = typeof failure.code === 'string' ? failure.code : '';
-    var name = providerName || 'The weather provider';
     var label = watchName || providerName;
     var run = Math.floor(Number(failedUpdates)) || 0;
     if (failure.noCoverage === true) {
@@ -331,8 +279,6 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
             provider: providerName || '',
             type: 'error',
             watch: providerWatchText(label, ' has no data here', 'No weather data here'),
-            html: '<b>' + name + '</b> has no weather data for this place. Pick another weather '
-                + 'provider in Setup › Data sources.',
             since: now
         };
     }
@@ -343,8 +289,6 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
             type: 'error',
             watch: providerWatchText(label, ' not answering', 'Weather not answering'),
             whenStale: true,
-            html: '<b>' + name + '</b> is not answering. The watch tries again '
-                + retryPhrase(failure.retryAfterMs) + '.',
             since: now
         };
     }
@@ -356,8 +300,6 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
             type: 'error',
             watch: providerWatchText(label, ' not answering', 'Weather not answering'),
             whenStale: true,
-            html: '<b>' + name + '</b> is not answering: the last ' + run + ' updates failed ('
-                + serverReason(code) + '). The watch tries again at the next update.',
             since: now
         };
     }
@@ -367,8 +309,6 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
             provider: providerName || '',
             type: 'error',
             watch: 'API key error',
-            html: '<b>' + name + '</b> rejected the request (' + httpLabel(code)
-                + '). Your API key may be missing, wrong, or expired — check it in Setup › Data sources.',
             since: now
         };
     }
@@ -377,8 +317,6 @@ function noticeForFailure(failure, providerName, now, failedUpdates, watchName) 
             key: 'ratelimit',
             provider: providerName || '',
             type: 'info',
-            html: '<b>' + name + '</b> is rate-limiting requests (HTTP 429). '
-                + 'Weather updates may be delayed until the limit resets.',
             since: now
         };
     }

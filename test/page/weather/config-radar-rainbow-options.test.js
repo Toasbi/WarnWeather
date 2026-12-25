@@ -1,5 +1,5 @@
-// test/page/weather/config-radar-rainbow-options.test.js — the Radar provider picker (Graphs tab, Rain radar
-// pane) offers Rainbow twice, one option per radar source: "Rainbow (limited)" ('rainbow', the
+// test/page/weather/config-radar-rainbow-options.test.js — the Rain radar source picker (Setup, Data
+// sources) offers Rainbow twice, one option per radar source: "Rainbow (limited)" ('rainbow', the
 // shared proxy) and "Rainbow (own key)" ('rainbowkey', the user's own key). The blob stores the
 // pick as radarProvider, the own key included; the 1.23.x pair ('rainbow' plus rainbowOwnKey) is
 // the boot migration's to fold in (settings/domain/migrations/radar.js, test/settings/adapter/clay-migrations.test.js), so the
@@ -82,15 +82,15 @@ test('the sheet lists both Rainbow options, each with its own desc', () => {
   const rows = openPickerRows({ holidayCountry: 'DE' });
   assert.deepEqual(Object.keys(rows), ['off', 'dwd', 'metno', 'rainbow', 'rainbowkey', 'tomorrowio'],
     'Off first, then the sources');
-  assert.match(rows.rainbow, /ssel-opt-name">Rainbow \(limited\)<\/span><span class="ssel-opt-desc">Worldwide satellite \+ radar nowcast · no key, every 30 min</);
-  assert.match(rows.rainbowkey, /ssel-opt-name">Rainbow \(own key\)<\/span><span class="ssel-opt-desc">Worldwide satellite \+ radar nowcast · needs a free key</);
+  assert.match(rows.rainbow, /ssel-opt-name">Rainbow \(limited\)<\/span><span class="ssel-opt-desc">Worldwide, every 30 minutes · no key</);
+  assert.match(rows.rainbowkey, /ssel-opt-name">Rainbow \(own key\)<\/span><span class="ssel-opt-desc">Worldwide, at every update · needs a free key</);
 });
 
 test('recommended marker: a country\'s Rainbow pick is "Rainbow (limited)", the marker on its desc line', () => {
   const rows = openPickerRows({ holidayCountry: 'US' });
   assert.match(rows.rainbow, /<span class="ssel-opt-name">Rainbow \(limited\)<\/span>/, 'no "(Recommended)" after "(limited)"');
   assert.match(rows.rainbow,
-    /<span class="ssel-opt-desc"><b class="ssel-rec">Recommended<\/b> · Worldwide satellite \+ radar nowcast · no key, every 30 min<\/span>/);
+    /<span class="ssel-opt-desc"><b class="ssel-rec">Recommended<\/b> · Worldwide, every 30 minutes · no key<\/span>/);
   Object.keys(rows).filter((v) => v !== 'rainbow').forEach((v) => {
     assert.doesNotMatch(rows[v], /ssel-rec/, v + ' carries no marker');
   });
@@ -203,7 +203,7 @@ test('onLoad, the heal and onSubmit pass radarProvider through as stored and wri
 
 /**
  * A stored blob booted through the whole migration ledger with `marked` set, then the
- * page opened on the result, on the Graphs tab's Rain radar pane.
+ * page opened on the result, on Setup's Data sources.
  * @param {Object} stored The blob the install holds.
  * @param {string[]} marked Markers the install holds.
  * @returns {Object} The page (page-harness).

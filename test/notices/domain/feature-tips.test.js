@@ -11,6 +11,7 @@ const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalo
 const { sectionOf } = require('../../../src/pkjs/config-ui/lib/section-links.js');
 const { computeEnv } = require('../../../src/pkjs/config-ui/lib/platform.js');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { placeOf } = require('../../helpers/schema-places.js');
 const { TEST_APP_PRESET, handOver } = require('../../helpers/app-presets.js');
 
 const BASALT = { platform: 'basalt', plugins: true };
@@ -87,9 +88,9 @@ test('Show me lands where its tip shows: the card it names shows, on its tab and
     presets: 'watchface › presets',
     dailySummary: 'watchface › screens',
     countdowns: 'alerts › countdowns',
-    skySlots: 'watch › yourBars',
-    pluginValueSlots: 'watch › yourBars',
-    blackTheme: 'setup › advanced'
+    skySlots: 'watchface › yourBars',
+    pluginValueSlots: 'watchface › yourBars',
+    blackTheme: 'setup › settingsPage'
   });
 });
 
@@ -228,9 +229,9 @@ test('the page gets plain data, and nothing when there is nothing to show', () =
   assert.ok(forPage.find((tip) => tip.id === 'batteryDays').html.indexOf('<a href=\'' + batteryDays.MUNINN_URL
     + '\'>Muninn app</a>') !== -1);
   assert.deepEqual(open('batteryIconText'), { sheet: 'bar-top' }, 'the same dialog');
-  assert.deepEqual(open('blackTheme'), { section: 'advanced' }, 'the Setup tab\'s Advanced card');
+  assert.deepEqual(open('blackTheme'), { section: 'settingsPage' }, 'the Setup tab\'s Settings page card');
   assert.deepEqual(open('weatherFrom'), { sheet: 'weatherSources' }, 'the Weather dialog');
-  assert.deepEqual(open('pluginValueSlots'), { section: 'yourBars' }, 'the Status bars tab\'s card: any bar');
+  assert.deepEqual(open('pluginValueSlots'), { section: 'yourBars' }, 'Your status bars: any bar');
   assert.deepEqual(open('skySlots'), { section: 'yourBars' }, 'the same card');
   assert.deepEqual(open('pollenAndModels'), { sheet: 'weatherSources' }, 'the Weather dialog');
   assert.deepEqual(open('countdowns'), { section: 'countdowns' }, 'the Alerts tab\'s Countdowns card');
@@ -336,7 +337,7 @@ test('the two watch battery tips name the page\'s own labels, and say the way to
   // Icon + text: where the slot is and what to pick, in the dialog's words.
   assert.ok(html.batteryIconText.indexOf('Set ' + look.label + ' to ' + option(look, 'both') + '.') !== -1,
     html.batteryIconText);
-  // Days left: in either look that prints text, then the Value selection that shows them.
+  // Days left: in either look that prints text, then the Shows option that shows them.
   assert.ok(html.batteryDays.indexOf('set ' + look.label + ' to ' + option(look, 'both') + ' or ' + option(look, 'text') + ',')
     !== -1, html.batteryDays);
   assert.ok(html.batteryDays.indexOf('set ' + display.label + ' to ' + option(display, 'days') + ' or '
@@ -406,7 +407,7 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   // alone.
   assert.equal(tip.html.toLowerCase().indexOf(label('highLow').toLowerCase()), -1, tip.html);
   // The Sun dialog's Shows row names dawn and dusk, which a Sunrise/sunset slot's Edit opens.
-  const [showsRow] = nodes((node) => node.messageKey === catalog.sunShowsKey('@'), schema.tabs.find((t) => t.id === 'watch'));
+  const [showsRow] = nodes((node) => node.messageKey === catalog.sunShowsKey('@'), placeOf(schema, 'watchface:bars'));
   const twilight = showsRow.options.find((option) => option[1] === 'twilight')[0];
   assert.ok(tip.html.indexOf('For ' + twilight.toLowerCase() + ', set a slot to ' + label('sun') + ' and tap Edit,')
     !== -1, tip.html);
@@ -418,25 +419,25 @@ test('the weather, sun and moon tip names the slots, dawn and dusk, and the moon
   assert.ok(dialog, 'the Moon phase dialog is on the Alerts tab');
   assert.ok(tip.html.indexOf('For the moon at a bar\'s edge, open ' + dialog.title + ' on the ' + alertsTab.label
     + ' tab.') !== -1, tip.html);
-  // A slot's Icon row, in the dialog its Edit button opens (schema.js slotIconRow): under its card's
+  // A slot's Icon row, in the dialog its Edit button opens (status-bars-schema.js slotIconRow): under its card's
   // More options in some dialogs (Temperature's), in view in others (Humidity's), so the step stops at
   // the Edit button. Many slots have one, but not every slot: not the tip's own Moon phase and
   // Sunrise/sunset, and with the app slots in the lists, fewer than half do. So the step says many
   // slots, never a slot's, or most.
-  const watchTab = schema.tabs.find((t) => t.id === 'watch');
-  const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', watchTab);
-  const [inView] = nodes((node) => node.messageKey === 'humiditySlotIcon', watchTab);
+  const bars = placeOf(schema, 'watchface:bars');
+  const [icon] = nodes((node) => node.messageKey === 'tempSlotIcon', bars);
+  const [inView] = nodes((node) => node.messageKey === 'humiditySlotIcon', bars);
   assert.deepEqual([icon.label, icon.more, inView.label, inView.more], ['Icon', true, 'Icon', undefined]);
   assert.ok(tip.html.indexOf(' and tap Edit, and to pick the ' + icon.label.toLowerCase()
     + ' of many slots, tap Edit too.') !== -1, tip.html);
-  const slotIcons = require('../../../src/pkjs/status-bars/domain/slot-icons.js');
-  assert.deepEqual(['humidity', 'rainAmount', 'dayLength', 'moon', 'sun'].map(slotIcons.takesPick),
+  const takesPick = (code) => catalog.byCode(code).iconPick === true;
+  assert.deepEqual(['humidity', 'rainAmount', 'dayLength', 'moon', 'sun'].map(takesPick),
     [true, true, true, false, false], 'the slots the tip names: an Icon row in three dialogs, none in two');
   [{ platform: 'basalt' }, { platform: 'emery', highLow: true, plugins: true }].forEach((env) => {
     const codes = catalog.slotOptions({}, env, { slotKey: 'statusTopMid', position: 'mid' })
       .filter((option) => !(option[2] && option[2].disabled) && option[1] && option[1] !== 'empty')
       .map((option) => option[1]);
-    const picks = codes.filter(slotIcons.takesPick).length;
+    const picks = codes.filter(takesPick).length;
     assert.ok(picks >= 10 && picks < codes.length, env.platform + ': many slots have an Icon row, not every one ('
       + picks + ' of ' + codes.length + ')');
   });

@@ -214,29 +214,23 @@ test('renderControl color: every picker offers all 64', () => {
   assert.equal(full.split('data-color-pick=').length - 1, 64, 'the shared PALETTE is untouched');
 });
 
-test('renderRow: stacked for text/radio/open-color, wrap when multi-line hinted, inline otherwise; hintByValue wins', () => {
-  // Rows with a multi-line (long) hint use the wrap layout (control floated right,
-  // hint flows around it).
-  const longHint = 'A hint long enough to span more than one row of text in the settings page.';
-  const wrapped = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag', hint: longHint }, { value: false });
-  assert.ok(wrapped.indexOf('class="row wrap"') >= 0 && wrapped.indexOf('lft') === -1);
-  // Short one-line hints and un-hinted rows keep the two-column flex layout.
-  const shortHinted = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag', hint: 'h' }, { value: false });
-  assert.ok(shortHinted.indexOf('class="row"') >= 0 && shortHinted.indexOf('lft') >= 0);
-  const inline = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag' }, { value: false });
-  assert.ok(inline.indexOf('class="row"') >= 0 && inline.indexOf('lft') >= 0);
+test('renderRow: a hint beside a switch, across the row under a wider control, stacked for a text field; hintByValue wins', () => {
+  const hint = 'A hint long enough to span more than one row of text in the settings page.';
+  const beside = /^<div class="row"><div class="lft"><div class="lbl">Flag<\/div><div class="hint">[^<]*<\/div><\/div><div class="rgt">/;
+  assert.match(E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag', hint }, { value: false }), beside);
+  assert.match(E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag', hint: 'h' }, { value: false }), beside,
+    'a short one too');
+  const under = /^<div class="row"><div class="lft"><div class="lbl">M<\/div><\/div><div class="rgt">.*<\/div><div class="hint">[^<]*<\/div><\/div>$/;
+  const options = [['A', 'a'], ['B', 'b']];
+  [{ type: 'segmented', options }, { type: 'select', options }, { type: 'color' }].forEach((it) => {
+    const item = Object.assign({ messageKey: 'm', label: 'M', hint }, it);
+    assert.match(E.renderRow(item, { value: 'a' }), under, it.type);
+    assert.match(E.renderRow(Object.assign({}, item, { hint: 'h' }), { value: 'a' }), under, it.type + ', a short one');
+  });
+  const plain = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'Flag' }, { value: false });
+  assert.ok(plain.indexOf('class="row"') >= 0 && plain.indexOf('hint') === -1);
   const stacked = E.renderRow({ type: 'text', messageKey: 'q', label: 'Q' }, { value: '' });
   assert.ok(stacked.indexOf('class="row stack"') >= 0);
-  // A wide segmented control (4+ options) uses the .segwide layout: control stays on the
-  // label's line (label in .lft wraps into the leftover width), hint on its own line below.
-  const wideSeg = E.renderRow({ type: 'segmented', messageKey: 'reset', label: 'Reset',
-    hint: longHint, options: [['Never', '0'], ['1m', '1'], ['2m', '2'], ['5m', '5'], ['10m', '10']] }, { value: '2' });
-  assert.ok(wideSeg.indexOf('class="row segwide"') >= 0 && wideSeg.indexOf('wrap') === -1);
-  assert.ok(wideSeg.indexOf('<div class="lft">') >= 0 && wideSeg.indexOf('class="hint"') >= 0);
-  // A narrow segmented control (2-3 options) keeps the float/inline layouts.
-  const narrowSeg = E.renderRow({ type: 'segmented', messageKey: 'm', label: 'M',
-    hint: longHint, options: [['A', 'a'], ['B', 'b']] }, { value: 'a' });
-  assert.ok(narrowSeg.indexOf('class="row wrap"') >= 0 && narrowSeg.indexOf('segwide') === -1);
   const byVal = E.renderRow({ type: 'toggle', messageKey: 'flag', label: 'F', hint: 'base', hintByValue: { 'on': 'special' } }, { value: 'on' });
   assert.ok(byVal.indexOf('special') >= 0 && byVal.indexOf('base') === -1);
   const odd = E.renderRow({ type: 'select', messageKey: 'm', label: 'M', hint: 'base', hintByValue: { a: 'special' },
@@ -1594,11 +1588,6 @@ test('boot(): a value the page stamps itself (item.stamp) never lights Save, and
   assert.equal(r.getValue('seenAt'), 456, 'the stamp stays as the page last wrote it');
 });
 
-test('renderTabBar: a short label rides beside the whole one, for the CSS to pick on a narrow phone', () => {
-  assert.match(E.renderTabBar({ tabs: [{ id: 'w', label: 'Status bars', short: 'Status', sections: [] }] }, 'w'),
-    /<span class="tab-lbl"><span class="tab-full">Status bars<\/span><span class="tab-short">Status<\/span><\/span>/);
-});
-
 test('renderTabBar: a tab with an icon draws it over its label, the attention dot on its corner', () => {
   const P = global.PConf;
   P.icons.register('t-ico', '<svg viewBox="0 0 24 24"><path d="M1 1"/></svg>');
@@ -2078,8 +2067,8 @@ test('boot(): a tab switch closing an openSheet() sheet runs its onClose; no lat
 });
 
 // One `expanded` variable serves palettes on BOTH surfaces — the tab body and an edit
-// sheet — so this card deliberately mixes a color row with a select row (the shipped
-// Layout tab does exactly that) and adds a sheet holding a color row of its own.
+// sheet — so this card deliberately mixes a color row with a select row (as the shipped
+// page's cards do) and adds a sheet holding a color row of its own.
 const COLOR_SURFACE_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
   tabs: [{ id: 't', label: 'T', sections: [
@@ -2220,6 +2209,19 @@ test('boot(): on a toggle row the switch flips in place and the Edit button open
   assert.ok(r.modal.innerHTML.indexOf('UV index alert') >= 0, 'the Edit button opened the sheet');
   assert.ok(r.modal.innerHTML.indexOf('data-k="uvWarn"') >= 0, 'with its fields');
   assert.equal(r.getValue('alertUv'), true, 'opening the sheet left the switch alone');
+});
+
+test('boot(): a switch whose setting is stored as text shows and stores its two values', () => {
+  const r = bootWithCapturedListeners({ tabs: [{ id: 't', label: 'T', sections: [{ id: 's', title: 'S', items: [
+    { type: 'toggle', messageKey: 'bars', label: 'Bars', values: ['rain', 'off'], defaultValue: 'rain' }
+  ] }] }] }, {});
+  const tap = () => clickMatching(r.listeners.click, '[data-toggle]', { 'data-k': 'bars', 'data-toggle': '1' });
+  const shown = () => /data-k="bars" data-toggle="1" role="switch" aria-checked="(true|false)"/.exec(r.scroll.innerHTML)[1];
+  assert.deepEqual([r.getValue('bars'), shown()], ['rain', 'true']);
+  tap();
+  assert.deepEqual([r.getValue('bars'), shown()], ['off', 'false'], 'its own word for off, which reads as off');
+  tap();
+  assert.deepEqual([r.getValue('bars'), shown()], ['rain', 'true']);
 });
 
 // A `select` row inside a dialog opens its options in a sheet that rises over the dialog
@@ -3002,7 +3004,7 @@ test('boot(): a disabled option in a dialog\'s list is inert', () => {
 
 // An open list lives only while its row renders live. The controls that hide a sheet's
 // select (showWhen) or mute it (disabledWhen) sit in the same sheet, one tap away: the
-// UV index slot sheet's Value selection over its Separator, an alert sheet's switch over
+// UV index slot sheet's Shows over its Separator, an alert sheet's switch over
 // its Tomorrow's mark.
 const LIVE_ROW_SCHEMA = {
   appName: 'X', versionLabel: 'v0',
@@ -3010,7 +3012,7 @@ const LIVE_ROW_SCHEMA = {
     { id: 's', title: 'S', items: [{ type: 'sheet', sheetId: 'uv', label: 'UV index' }] },
     { sheetOnly: true, sheetId: 'uv', title: 'UV index', items: [
       { type: 'toggle', messageKey: 'alert', label: 'Alert', defaultValue: true },
-      { type: 'segmented', messageKey: 'pick', label: 'Value selection', defaultValue: 'both',
+      { type: 'segmented', messageKey: 'pick', label: 'Shows', defaultValue: 'both',
         options: [['Now', 'now'], ['Both', 'both']] },
       { type: 'select', messageKey: 'sep', label: 'Separator', defaultValue: 'slash',
         showWhen: { key: 'pick', eq: 'both' }, options: [['3/7', 'slash'], ['3|7', 'bar']] },
@@ -3688,7 +3690,7 @@ test('titleBy / sheetTitleBy: a card header and a picker named by the settings; 
 
 test('noteFrom: a short note on the right of a card header, what it means behind a \'?\' that always shows', () => {
   PConf.displayResolvers.register('countNote', function (S) {
-    return S.n ? { text: S.n + '/5', label: S.n + ' of 5 in use', info: S.info } : null;
+    return S.n ? { text: S.n + ' of 5 in use', info: S.info } : null;
   });
   const SCH = (extra) => ({ appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T', sections: [Object.assign({
     id: 'cnt', title: 'Counted', noteFrom: { resolver: 'countNote' },
@@ -3697,10 +3699,9 @@ test('noteFrom: a short note on the right of a card header, what it means behind
   const mkCx = (S, infoOpen, more) => Object.assign({ S, ENV: {}, USERDATA: {}, openColor: null, collapsed: {},
     infoOpen: infoOpen || {}, evalCtx: Object.assign({}, S, { env: {} }) }, more || {});
   const S = { n: 4, info: 'Four <b>of</b> five.' };
-  // After the title: the text for the eye, its label for a screen reader, its '?' closed. The info
-  // waits behind it.
-  const closed = '<span class="ttl">Counted</span></span><span class="hdr-note"><span aria-hidden="true">4/5</span>'
-    + '<span class="sr-only">4 of 5 in use</span><button type="button" class="info-q" data-info="n:t:cnt/0"'
+  // After the title: the text, its '?' closed. The info waits behind it.
+  const closed = '<span class="ttl">Counted</span></span><span class="hdr-note">4 of 5 in use'
+    + '<button type="button" class="info-q" data-info="n:t:cnt/0"'
     + ' aria-expanded="false" aria-label="Info about 4 of 5 in use">?</button></span></div>';
   let html = E.renderBody(SCH(), 't', mkCx(S));
   assert.ok(html.indexOf(closed) !== -1, html);
@@ -3713,8 +3714,7 @@ test('noteFrom: a short note on the right of a card header, what it means behind
   assert.ok(E.renderBody(SCH(), 't', mkCx(S, {}, { infoIcons: true })).indexOf(closed) !== -1);
   // No info: the note alone. Text escaped.
   html = E.renderBody(SCH(), 't', mkCx({ n: '<i>' }));
-  assert.ok(html.indexOf('<span class="hdr-note"><span aria-hidden="true">&lt;i&gt;/5</span><span class="sr-only">&lt;i&gt; of'
-    + ' 5 in use</span></span>') !== -1, html);
+  assert.ok(html.indexOf('<span class="hdr-note">&lt;i&gt; of 5 in use</span>') !== -1, html);
   assert.equal(html.indexOf('data-info'), -1);
   // No answer, an unknown resolver, a collapsible card (its header is one button): no note.
   assert.equal(E.renderBody(SCH(), 't', mkCx({ n: 0 })).indexOf('hdr-note'), -1);
@@ -3947,39 +3947,20 @@ test('boot(): a link inside an open sheet closes the sheet and switches; a hidde
   assert.match(r.scroll.innerHTML, /data-k="tb"/);
 });
 
-test('boot(): each tab keeps its scroll offset, and a switch scrolls an off-screen tab into the bar', () => {
-  // A 360px bar with 18px side padding over tabs at fixed x, less the bar's scrollLeft:
-  // A at 18-58 (where it rests), B at 400-460 (off screen to the right).
-  const X = { a: [18, 58], b: [400, 460] };
-  const bar = { scrollLeft: 0 };
-  const onTab = () => (/class="tab on" data-tab="(\w+)"/.exec(bar.self.innerHTML) || [])[1];
-  Object.assign(bar, {
-    getBoundingClientRect: () => ({ left: 0, right: 360 }),
-    querySelector: (sel) => (sel !== '.tab.on' ? null : { getBoundingClientRect: () => ({
-      left: X[onTab()][0] - bar.self.scrollLeft, right: X[onTab()][1] - bar.self.scrollLeft }) })
-  });
-  global.getComputedStyle = () => ({ paddingLeft: '18px' });
-  try {
-    const r = bootWithCapturedListeners(TAB_LINK_SCHEMA, {}, { tabs: bar });
-    bar.self = r.tabs;
-    r.scroll.scrollTop = 120;
-    goTo(r.listeners.click, 'b');
-    assert.equal(r.tabs.scrollLeft, 460 - (360 - 18), 'B comes into view, the bar\'s padding clear of the edge');
-    assert.equal(r.scroll.scrollTop, 0, 'a tab not visited yet opens at its top');
-    r.scroll.scrollTop = 40;
-    tapTab(r, 'a');
-    assert.equal(r.activeTab(), 'a');
-    assert.equal(r.tabs.scrollLeft, 0, 'the first tab lands where it rests');
-    assert.equal(r.scroll.scrollTop, 120, 'A comes back where it was left');
-    tapTab(r, 'b');
-    assert.equal(r.scroll.scrollTop, 40, 'and so does B');
-    r.scroll.scrollTop = 70;
-    tapTab(r, 'b');
-    assert.equal(r.tabs.scrollLeft, 118, 'a tab already in view leaves the bar where it is');
-    assert.equal(r.scroll.scrollTop, 70, 'and a tap on the tab showing leaves the page where it is');
-  } finally {
-    delete global.getComputedStyle;
-  }
+test('boot(): each tab keeps its scroll offset', () => {
+  const r = bootWithCapturedListeners(TAB_LINK_SCHEMA, {});
+  r.scroll.scrollTop = 120;
+  goTo(r.listeners.click, 'b');
+  assert.equal(r.scroll.scrollTop, 0, 'a tab not visited yet opens at its top');
+  r.scroll.scrollTop = 40;
+  tapTab(r, 'a');
+  assert.equal(r.activeTab(), 'a');
+  assert.equal(r.scroll.scrollTop, 120, 'A comes back where it was left');
+  tapTab(r, 'b');
+  assert.equal(r.scroll.scrollTop, 40, 'and so does B');
+  r.scroll.scrollTop = 70;
+  tapTab(r, 'b');
+  assert.equal(r.scroll.scrollTop, 70, 'a tap on the tab showing leaves the page where it is');
 });
 
 // A link to a section (data-goto-section) brings its tab and its pane and opens its fold; one the
@@ -4344,4 +4325,18 @@ test('repaintPin: the open dialog\'s pinned block drawn again in place, over the
   other.page.openDialog('bare');
   other.page.repaintPin();
   assert.equal(bare.innerHTML, 'before', 'a dialog with no pin: nothing');
+});
+
+test('valueLabel: what a setting\'s value is called, by the first of its controls that offers it', () => {
+  const schema = { tabs: [{ id: 'a', sections: [{ items: [
+    { type: 'segmented', messageKey: 'look', options: [['Bars', 'bars'], ['Lines', 'lines']] },
+    { type: 'select', messageKey: 'look', options: [['Lines and dots', 'lines'], ['Dots', 'dots']] },
+    { type: 'searchSelect', messageKey: 'region', optionsFrom: { byKey: 'country', map: { DE: [['Bavaria', 'DE-BY']] } } }
+  ] }] }] };
+  const S = { look: 'lines', country: 'DE', region: 'DE-BY' };
+  assert.equal(E.valueLabel(schema, S, 'look'), 'Lines');
+  assert.equal(E.valueLabel(schema, S, 'look', 'dots'), 'Dots', 'only the second one offers it');
+  assert.equal(E.valueLabel(schema, S, 'region'), 'Bavaria', 'options that follow another setting');
+  assert.equal(E.valueLabel(schema, S, 'look', 'gone'), '');
+  assert.equal(E.valueLabel(schema, S, 'nope'), '');
 });

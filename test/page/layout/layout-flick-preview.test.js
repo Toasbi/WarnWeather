@@ -1,7 +1,7 @@
 // test/page/layout/layout-flick-preview.test.js
-// The Watchface tab pins the watch preview at its top: one card per screen of the resolved
+// The Screens pane pins the watch preview at its top: one card per screen of the resolved
 // view cycle (Default, Flick 1, Flick 2), each a button that opens its editor off aplite.
-// Drive the real engine over the Watchface tab and assert the cards track the cycle — a
+// Drive the real engine over the pane and assert the cards track the cycle — a
 // screen a preset's modes leave out simply isn't in the cycle, so there's no card to dim.
 // Also covers the engine capability that a staticText item may host a blockBefore.
 const test = require('node:test');
@@ -18,13 +18,13 @@ const schema = require('../../../src/pkjs/page/settings/schema.js');
 const onbuild = require('../../../src/pkjs/page/settings/onbuild.js');
 
 /**
- * The Watchface tab rendered through the real engine, every card's More options open.
+ * The Screens pane rendered through the real engine, every card's More options open.
  * @param {Object} overrides Stored values over the hydrated defaults.
  * @param {string} [platformName] Platform (basalt by default).
- * @returns {{body: string, pin: string}} The whole tab body and its pinned header (the
- *   watch preview, which sits above every card).
+ * @returns {{body: string, pin: string}} The whole body and its pinned header (the watch
+ *   preview, which sits above every card).
  */
-function watchfaceTab(overrides, platformName) {
+function screensPane(overrides, platformName) {
   const S = Object.assign(eng.hydrate(schema, {}), overrides);
   const ENV = plat.computeEnv({ platform: platformName || 'basalt' });
   onbuild.onHeal(S, ENV);
@@ -35,19 +35,19 @@ function watchfaceTab(overrides, platformName) {
     moreOpen: new Proxy({}, { get: () => true }),
   };
   const body = eng.renderBody(schema, 'watchface', cx);
-  assert.equal(body.indexOf('<div class="pin-scope"><div class="pin">'), 0,
-    'the tab opens on its pinned preview, scoped to the screens\' cards');
-  return { body: body, pin: body.slice(0, body.indexOf('<div class="card')) };
+  const pin = body.indexOf('<div class="pin">');
+  assert.ok(pin !== -1 && pin < body.indexOf('<div class="card'), 'the pane opens on its pinned preview, over its cards');
+  return { body: body, pin: body.slice(pin, body.indexOf('<div class="card')) };
 }
 
 /**
- * The watch preview the Watchface tab pins above its cards.
+ * The watch preview the Screens pane pins above its cards.
  * @param {Object} overrides Stored values over the hydrated defaults.
  * @param {string} [platformName] Platform (basalt by default).
  * @returns {string} The pinned header's HTML.
  */
 function layoutBody(overrides, platformName) {
-  return watchfaceTab(overrides, platformName).pin;
+  return screensPane(overrides, platformName).pin;
 }
 
 /**
@@ -83,13 +83,13 @@ test('compactDense all + radar shows three cards incl. Health graph', () => {
 
 test('aplite normalizes stale enabled settings to a single Default view', () => {
   const stale = { layoutPreset: 'compactDense', radarMode: 'graph', healthMode: 'all' };
-  const tab = watchfaceTab(stale, 'aplite');
-  const body = tab.pin;
+  const pane = screensPane(stale, 'aplite');
+  const body = pane.pin;
   assert.deepEqual(views(body).map((d) => d.split(':')[0]), ['Default'], 'the Default card alone');
   // The Screen switching card (Back to Default after) is hidden on aplite; on basalt the
   // same state, three screens, shows it.
-  assert.equal(tab.body.indexOf('Back to Default after'), -1, 'reset control is hidden');
-  assert.ok(watchfaceTab(stale).body.indexOf('>Back to Default after<') >= 0, 'premise: basalt shows the reset control');
+  assert.equal(pane.body.indexOf('Back to Default after'), -1, 'reset control is hidden');
+  assert.ok(screensPane(stale).body.indexOf('>Back to Default after<') >= 0, 'premise: basalt shows the reset control');
 });
 
 test('engine renders a blockBefore hosted on a staticText item', () => {

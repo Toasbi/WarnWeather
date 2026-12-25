@@ -2,7 +2,7 @@
 #include <string.h>
 #include "on_demand_fixtures.h"
 
-// Host test for the Rain alert's "Replaces the slot" (on_demand.h od_replace_slots): a
+// Host test for the Rain alert's "Replace slot text" (on_demand.h od_replace_slots): a
 // side with an active rain alert is laid out as though its own slot were empty, so its
 // items start at the bar's edge however much room the bar has, while the middle and the
 // far slot keep their places. Only rain takes a slot: the metric alerts and the system

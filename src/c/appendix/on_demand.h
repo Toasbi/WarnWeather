@@ -277,7 +277,7 @@ void od_layout(int16_t content_w, const OdSlotIn slots[3], const OdSideIn sides[
                const int8_t bleed[2], uint8_t battery_slots, OdLayout *out);
 
 // The rain alert takes the place of the slot on its side while it shows (the Rain alert
-// dialog's "Replaces the slot", on by default, status_threshold_rain_replaces): a side
+// dialog's "Replace slot text", on by default, status_threshold_rain_replaces): a side
 // with an active rain alert is laid out as though its own slot were empty, so its items
 // start at the bar's edge whatever room the bar has, and the slot is back once the rain
 // alert ends. Switched off, every slot is the make-room ladder's above. Only rain takes a

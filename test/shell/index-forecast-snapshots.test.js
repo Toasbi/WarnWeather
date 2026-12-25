@@ -1,6 +1,6 @@
 // test/shell/index-forecast-snapshots.test.js — the forecast snapshots through the REAL
 // index.js: a settings save later in the same refresh slot sends the watch what the save
-// changed without asking the provider again, and Force weather fetch asks it again, as its
+// changed without asking the provider again, and Update weather on save asks it again, as its
 // hint says, even while a fetch is on its way (weather/domain/forecast-snapshot.js).
 'use strict';
 const test = require('node:test');
@@ -34,7 +34,7 @@ test('a save in the same refresh slot re-renders from the slot\'s forecast, aski
   assert.equal(h.requestsTo(MAIN_REQUEST), 1, 'from the snapshot');
 });
 
-test('Force weather fetch asks the provider again in the same slot', (t) => {
+test('Update weather on save asks the provider again in the same slot', (t) => {
   const h = bootFetched(t);
   h.saveSettings({ fetch: true });
   h.advance(5 * 1000);
@@ -42,7 +42,7 @@ test('Force weather fetch asks the provider again in the same slot', (t) => {
   assert.equal(h.requestsTo(MAIN_REQUEST), 2, 'a real re-fetch, as the toggle\'s hint says');
 });
 
-test('Force weather fetch asks the provider again while a fetch is on its way', (t) => {
+test('Update weather on save asks the provider again while a fetch is on its way', (t) => {
   const h = bootIndex(t, { latencyMs: 1000,
     store: { lastFetchSuccess: JSON.stringify({ time: new Date(HARNESS_NOW - 2 * HOUR_MS).toISOString() }) } });
   h.ready();

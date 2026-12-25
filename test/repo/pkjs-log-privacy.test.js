@@ -74,7 +74,7 @@ test('the check sees the names a console call prints, not its strings, comments 
   assert.ok(prints('console.info("for " + request.query);'), 'a typed place');
   assert.ok(prints('console.error(this.location);'));
   assert.ok(prints('console.log(JSON.stringify(locationOverride));'));
-  assert.ok(prints('console.log(app.settings.location);'), 'the Manual location setting');
+  assert.ok(prints('console.log(app.settings.location);'), 'the location entered by hand');
   assert.ok(prints('console.log(f(g(x), latitude));'), 'inside a nested call');
   assert.ok(!prints('console.log("lat: n/a (no fix)");'), 'a string');
   assert.ok(!prints('console.log(n /* lat ) */ + 1);'), 'a comment');

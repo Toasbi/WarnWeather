@@ -548,9 +548,9 @@ test('start: IS_SLEEPING reflects the sleep window when the extras are built', (
 
 test('success: records the START time, resets the counter, commits the carried sleep state, clears errors, tracks telemetry', () => {
     resetStore();
-    notices.add({ key: 'auth', type: 'error', watch: 'API key error', html: 'rejected', since: 1 });
-    notices.add({ key: 'ratelimit', type: 'info', html: 'slow down', since: 1 });
-    notices.add({ key: 'other', type: 'info', html: 'an info of another kind', since: 1 });
+    notices.add({ key: 'auth', type: 'error', watch: 'API key error', since: 1 });
+    notices.add({ key: 'ratelimit', type: 'info', since: 1 });
+    notices.add({ key: 'other', type: 'info', since: 1 });
     store[KEYS.FETCH_ATTEMPT_KEY] = '2';   // two failures before this one
     const settings = Object.assign({ fetchIntervalMin: '60' }, sleepWindowCovering(new Date(T0)));
     const h = makeHarness({ settings: settings });
@@ -1039,7 +1039,7 @@ test('failure: a server failure stays quiet on the first update and shows from t
     const list = notices.list();
     assert.deepEqual(list.map(function (n) { return n.key; }), ['server'], 'the second one in a row shows');
     assert.equal(list[0].type, 'error');
-    assert.match(list[0].html, /<b>fake weather<\/b> is not answering: the last 2 updates failed \(no answer in time\)/);
+    assert.equal(list[0].provider, 'fake weather');
     assert.deepEqual(h.calls.sendWeather, [{ NOTICE_TEXT: 'fake weather not answering' }], 'the overlay text alone');
 
     h.advance(MIN);
@@ -1073,7 +1073,7 @@ test('failure: the run counts one provider\'s server failures in a row — anoth
     failOnce(h, { stage: 'provider_data', code: 'other_network_error' });
     assert.deepEqual(notices.list().map(function (n) { return n.key; }), ['server'],
         'a missing fix neither counts nor ends the run');
-    assert.match(notices.list()[0].html, /<b>other weather<\/b> is not answering: the last 2 updates failed \(no connection\)/);
+    assert.equal(notices.list()[0].provider, 'other weather');
 });
 
 test('failure: an unreadable answer counts as the provider not answering, so an outage mixing it with 5xx shows', () => {
@@ -1083,7 +1083,6 @@ test('failure: an unreadable answer counts as the provider not answering, so an 
     failOnce(h, { stage: 'provider_data', code: 'fake_status_503' });
     failOnce(h, { stage: 'provider_data', code: 'fake_parse_error' });
     assert.deepEqual(notices.list().map(function (n) { return n.key; }), ['server'], 'the second one in a row shows');
-    assert.match(notices.list()[0].html, /the last 2 updates failed \(an unreadable answer\)/);
     assert.deepEqual(h.calls.sendWeather, [{ NOTICE_TEXT: 'fake weather not answering' }]);
 
     // Our own reading of an answer is not the provider failing: it ends the run.
@@ -1117,7 +1116,7 @@ test('failure: a provider with no data for the place raises the coverage notice 
     h.advance(MIN);
     failOnce(h, noData);
     assert.deepEqual(notices.list().map(function (n) { return n.key; }), ['coverage'], 'the second one in a row shows');
-    assert.match(notices.list()[0].html, /^<b>Brightsky \(Deutscher Wetterdienst\)<\/b> has no weather data for this place\./);
+    assert.equal(notices.list()[0].provider, 'Brightsky (Deutscher Wetterdienst)');
     assert.deepEqual(h.calls.sendWeather, [{ NOTICE_TEXT: 'DWD has no data here' }],
         'over the fresh forecast: waiting does not bring DWD data to this place');
     assert.equal(authBackoff.isActive(), false);

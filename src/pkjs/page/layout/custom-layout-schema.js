@@ -207,11 +207,11 @@ var dailySection = {
 // editor sets from what the screen's forecast graph shows as it opens: each change lands on the
 // screen's forecast block as its own (onChange 'screenGraphPicked', args.key the graph's key:
 // graph-display.js), and the rows' options and hints read the screen's graph (args.screen:
-// forecast-hints.js). Under More options High/low includes feels-like & dew point, which every
-// screen shares (graph-styles.js SHARED: it left the graph's dialog with High and low), saying so;
-// then Edit graph, which opens the graph's dialog over this one (its lines, rain bars and colors).
+// forecast-hints.js). Then High and low from all lines, which every screen shares (graph-styles.js
+// SHARED: it left the graph's dialog with High and low), saying so, and Edit graph, which opens the
+// graph's dialog over this one (its lines, rain bars and colors).
 // Larger graph fonts, the other row that left with them, sets every graph's labels, the rain
-// radar's and the health graph's too, so it went to the Watchface tab's Screens card (schema.js),
+// radar's and the health graph's too, so it is in Watchface › Style (theme-schema.js),
 // which shows whether a screen has a forecast graph or not. schema.js gates the sheet to the
 // watches with graph styles; every other watch keeps Day / night shading in the graph's dialog.
 var graphSection = {
@@ -254,7 +254,6 @@ var graphSection = {
         uiOnly: true,
         label: 'Grid lines',
         defaultValue: false,
-        hint: 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.',
         hintFrom: {resolver: 'gridLinesHint'},
         onChange: 'screenGraphPicked',
         onChangeArgs: {key: forecastAxis.KEYS.gridLines}
@@ -276,7 +275,6 @@ var graphSection = {
         optionsFrom: {resolver: 'gridValuesOptions', args: {screen: true}},
         dormantValues: [forecastAxis.GRID_AUTO, 'left', 'both'],
         displayFrom: {resolver: 'gridValuesShown', args: {screen: true}},
-        hint: 'Where the lines\' values stand. Off draws the lines alone.',
         hintFrom: {resolver: 'gridValuesHint', args: {screen: true}},
         disabledWhen: {key: 'screenGraphGridLines', ne: true},
         onChange: 'screenGraphPicked',
@@ -291,8 +289,7 @@ var graphSection = {
         defaultValue: true,
         hint: 'Hatches the hours between sunset and sunrise and draws a line at midnight.',
         hintFrom: {resolver: 'colorNoteHint', args: {
-            colorNote: 'Set their colors under Edit graph › Graph colors › Night shading. '
-                + 'A color that matches the background hides it.'
+            colorNote: 'Set the colors in Edit graph › Graph colors › Night shading.'
         }},
         onChange: 'screenGraphPicked',
         onChangeArgs: {key: 'dayNightShading'}
@@ -304,16 +301,14 @@ var graphSection = {
         // line) is kept, its option bit sent as the default's (forecast-axis.js DORMANT VALUES).
         type: 'toggle',
         messageKey: forecastAxis.KEYS.scale,
-        label: 'High/low includes feels-like & dew point',
+        label: 'High and low from all lines',
         defaultValue: false,
-        hint: 'The high and low values come from all temperature lines on the graph, not '
-            + 'only the air temperature.',
+        hint: 'Counts the feels-like and dew point lines too, not only the air temperature.',
         hintTailFrom: {resolver: 'screenGraphShared'},
-        more: true,
         showWhen: {all: [{env: 'platform', eq: 'emery'}, {key: 'screenGraphHighLow', ne: forecastAxis.OFF},
             {when: 'screenGraphTempLine'}]}
     }, {type: 'subheader', text: ''}, {
-        // The graph's own dialog (schema.js graphDialog) over this one, drawing the graph as this
+        // The graph's own dialog (graphs-schema.js graphDialog) over this one, drawing the graph as this
         // screen shows it (screens-page.js editGraphHere); a template's graph becomes one of yours.
         type: 'button',
         action: 'screenGraphEditGraph',
@@ -323,7 +318,6 @@ var graphSection = {
 };
 
 module.exports = {
-    customViewItems: customViewItems,
     storageSection: storageSection,
     dailySection: dailySection,
     graphSection: graphSection

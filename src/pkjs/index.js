@@ -841,10 +841,6 @@ function runTickJob(name, job) {
  */
 function maybeHandleDevStorageReset(devConfig) {
     var shouldClear = Boolean(devConfig && devConfig.clearPkjsStorageOnBoot);
-    var shouldResetV134WeekendHolidayColorMigration = Boolean(
-        devConfig &&
-        devConfig.resetV134WeekendHolidayColorMigration
-    );
     var forcedMaxNotifiedVersion = devConfig &&
         typeof devConfig.maxNotifiedVersion === 'string'
         ? devConfig.maxNotifiedVersion.trim()
@@ -858,16 +854,6 @@ function maybeHandleDevStorageReset(devConfig) {
     if (forcedMaxNotifiedVersion !== '') {
         console.log('[dev] maxNotifiedVersion=' + forcedMaxNotifiedVersion + ', setting release notification marker');
         localStorage.setItem(KEY_MAX_NOTIFIED_VERSION, forcedMaxNotifiedVersion);
-    }
-
-    if (shouldResetV134WeekendHolidayColorMigration) {
-        console.log('[dev] resetV134WeekendHolidayColorMigration=true, clearing migration marker');
-        localStorage.removeItem(storageKeys.WEEKEND_HOLIDAY_COLOR_MIGRATION_KEY);
-    }
-
-    if (Boolean(devConfig && devConfig.resetV140HolidayRegionKeyMigration)) {
-        console.log('[dev] resetV140HolidayRegionKeyMigration=true, clearing migration marker');
-        localStorage.removeItem(storageKeys.HOLIDAY_REGION_KEY_MIGRATION_KEY);
     }
 
     if (Boolean(devConfig && devConfig.resetUpdateNotifiedVersion)) {

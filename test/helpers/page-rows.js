@@ -166,6 +166,16 @@ function activeTab(page) {
 }
 
 /**
+ * The pane on screen, by the pane switcher's highlighted button.
+ * @param {Object} page A bootGeneratedPage handle.
+ * @returns {?string} "<tab>:<pane>", null on a tab without panes.
+ */
+function activePane(page) {
+  const m = /role="tab" class="on" aria-selected="true" data-pane="([^"]+)"/.exec(page.scroll.innerHTML);
+  return m ? m[1] : null;
+}
+
+/**
  * Asserts that markup shows each text, each after the one before it.
  * @param {string} html Rendered markup.
  * @param {string[]} texts What it shows, in its order.
@@ -201,4 +211,4 @@ function splitRings(rects) {
   return { rings: rects.filter(ring), others: rects.filter((r) => !ring(r)) };
 }
 
-module.exports = { rowOf, hintOf, editorBody, editorTitle, editorRows, editorAddChips, editorAddGroups, editorRow, sheetTitle, sheetOptions, activeTab, inOrder, svgRects, splitRings };
+module.exports = { rowOf, hintOf, editorBody, editorTitle, editorRows, editorAddChips, editorAddGroups, editorRow, sheetTitle, sheetOptions, activeTab, activePane, inOrder, svgRects, splitRings };

@@ -102,6 +102,10 @@
      showing. */
   .news-hdr-left, .bmc-hdr-left { min-width: 0; }
   .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { flex: none; }
+  /* The small buttons take a tap beside them too: the header's icons as tall as the header, the
+     others as far as their neighbors leave room. 24 px is WCAG's least (2.2, 2.5.8). */
+  .hdr #newsHint::after, .hdr #bmcHint::after, .hdr #warnHint::after, .ssel-modal-close::after,
+  .rng-max-edit::after, .vchip .vx::after { content: ''; position: absolute; top: -10px; right: -5px; bottom: -10px; left: -5px; }
   /* Save is quiet (.idle) while it would send nothing new, and the accent once a setting
      has changed; Revert shows only then. An inset ring, not a border, so the two looks
      are the same size. */
@@ -117,7 +121,7 @@
      tab in the accent with a soft pill behind its icon, as the setup marks its picks.
      Margins, not flex gap, which old Android WebViews do not lay out. */
   .tabs { flex: none; display: flex; padding: 5px 4px 6px; padding-bottom: calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--card-line); background: var(--bg); }
-  .tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 3px 1px 2px; border: none; border-radius: 12px; background: transparent; color: var(--muted); font: 600 10.5px 'Inter', sans-serif; letter-spacing: -.005em; cursor: pointer; transition: color .15s; }
+  .tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; padding: 3px 1px 2px; border: none; border-radius: 12px; background: transparent; color: var(--muted); font: 600 12px 'Inter', sans-serif; letter-spacing: -.005em; cursor: pointer; transition: color .15s; }
   .tab-ico { position: relative; display: flex; align-items: center; justify-content: center; width: 50px; height: 28px; margin-bottom: 3px; border-radius: 14px; transition: background .15s; }
   .tab-ico svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
   .tab-lbl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -129,7 +133,6 @@
   .tab-dot { position: absolute; top: 2px; right: 10px; width: 8px; height: 8px; border-radius: 4px; background: var(--info-rule); box-shadow: 0 0 0 2px var(--bg); }
   /* the label alone (a tab the app gives no icon): it still centres in its slot */
   .tab-dot.solo { position: static; display: inline-block; margin-left: 4px; vertical-align: 1px; }
-  .tab-short { display: none; }
   /* Below 420 px the header's three icons, Revert and Save don't fit at full size beside the
      title: the icons close up and the title shrinks a step at each width. */
   @media (max-width: 419px) {
@@ -137,14 +140,12 @@
     .hdr h1 { font-size: 19px; }
     .hdr #newsHint, .hdr #bmcHint, .hdr #warnHint { margin-left: 6px; }
   }
-  /* Narrow phones (320–374 px): the header makes room for Revert beside Save, and the bar's
-     labels shrink — a tab with a short label (tab.short) shows it below 341 px. */
+  /* Narrow phones (320–374 px): the header makes room for Revert beside Save. */
   @media (max-width: 374px) {
     .hdr { padding-left: 14px; padding-right: 14px; }
     .hdr h1 { font-size: 18px; }
     .saveBtn { padding: 9px 15px; }
     .revertBtn { width: 34px; margin-right: 6px; }
-    .tab { font-size: 10px; }
   }
   @media (max-width: 349px) {
     .hdr { padding-left: 12px; padding-right: 12px; }
@@ -153,11 +154,6 @@
     .hdr-acts { margin-left: 6px; }
     .saveBtn { padding: 9px 12px; }
     .revertBtn { width: 32px; margin-right: 4px; }
-  }
-  @media (max-width: 340px) {
-    .tab { padding-left: 0; padding-right: 0; font-size: 9.5px; letter-spacing: -.02em; }
-    .tab-full { display: none; }
-    .tab-short { display: inline; }
   }
   /* no top padding: a sticky preview pins at top:0, and any top padding here would leave a band
      above it where rows scrolling up paint through (the "few px of content above the preview"). */
@@ -205,7 +201,7 @@
   .cardHdr .ttl { font-size: 11.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ttl); }
   /* the collapsed-card value (section titleFrom) — right-aligned beside the chevron */
   .cardHdr .ttlval { margin-left: auto; margin-right: 10px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
-  /* a section's note (noteFrom, e.g. the Your graphs card's "4/5 metrics active"): muted on
+  /* a section's note (noteFrom, e.g. the Your graphs card's "All 5 metrics in use"): muted on
      the right, the '?' that explains it after it */
   .cardHdr .hdr-note { flex: none; display: inline-flex; align-items: center; margin-left: 12px; font-size: 13px; font-weight: 600; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
   /* the red chevrons (lib/ui.js): the ▸/▾ of anything that folds open in place (a collapsible
@@ -235,10 +231,9 @@
   .info-q:focus-visible { outline: 2px solid var(--fg); outline-offset: -4px; }
   .card.nohdr .intro { padding-top: 14px; }
   .intro a { color: var(--link); }
-  /* an inline text button (schema-gates.js linkRow: the About alerts card's reset;
-     sectionLink: a link in copy to a card), drawn like the links in hints
-     (the Telemetry hint's "Telemetry section"): link colour, underline, the copy's own font.
-     A <button> only so it carries a [data-action] or a place (html.js placeAttrs) instead of a URL. */
+  /* an inline text button (schema-gates.js sectionLink: a link in copy to a card), drawn like the
+     links in hints: link colour, underline, the copy's own font. A <button> only so it carries a
+     [data-action] or a place (html.js placeAttrs) instead of a URL. */
   .txt-link { -webkit-appearance: none; appearance: none; display: inline; margin: 0; padding: 0; border: none; background: none; color: var(--link); font: inherit; line-height: inherit; text-align: inherit; text-decoration: underline; cursor: pointer; }
   .txt-link:active { opacity: .6; }
   /* in-card sub-header for grouped sections (groupCard): the same muted-gray, tracked
@@ -268,7 +263,7 @@
   .subhdr.grp .lbl-act + .sw { margin-left: 12px; }
   /* A group's button (a text card's Add value) at the head's right end, as its switch would be. */
   .subhdr.grp .thr-btn { margin-left: auto; }
-  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 18px; padding: 14px 16px; border-bottom: 1px solid var(--row-line); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 14px 16px; border-bottom: 1px solid var(--row-line); }
   /* stacked rows are a column, so the .row flex `gap` would space label/hint/control far apart;
      zero it and let the hint's own margin-top own the label→hint gap (matching non-stacked rows).
      nowrap: a column never needs to wrap, and .row's wrap made Chrome size the row before an
@@ -276,6 +271,9 @@
      palette spilled over the rows below it (an alert dialog's warn colour). */
   .row.stack { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 0; }
   .row.stack > div:last-child { margin-top: 11px; }
+  /* a slider's row: its hint under it (engine renderRow .under) */
+  .row.under > .lbl + div { margin-top: 11px; }
+  .row.under > div.hint:last-child { margin-top: 9px; }
   .row.nb { border-bottom: none; }
   .card .row:last-child, .card .static:last-child, .card .blockrow:last-child { border-bottom: none; }
   .row.nb, .static.nb { padding-bottom: 5px; }
@@ -300,10 +298,6 @@
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .nav-note { font: 600 13px 'Inter', sans-serif; color: var(--muted); }
   .row .hint.faint, .hint-faint { color: var(--faint); }
-  /* a link row (button style 'link'): a reset or outside link as a line of link text; a value's
-     read line (.row.vread, below) sets its Refresh in the same font */
-  .row.linkrow { padding-top: 12px; padding-bottom: 12px; }
-  .row.linkrow .txt-link, .row.vread .txt-link { font: 400 12.5px 'Inter', sans-serif; }
   /* a card's More options / Fewer options row (items flagged more: true) */
   .row.more-row { width: 100%; background: transparent; border-left: none; border-right: none; border-top: none;
     font: inherit; text-align: left; cursor: pointer; padding-top: 13px; padding-bottom: 13px; }
@@ -312,39 +306,39 @@
   /* a From–To row (an inline group with a groupLabel): the two pickers joined by a dash */
   .row.hours .rgt.hrs { display: inline-flex; align-items: center; gap: 6px; }
   .hrs-dash { color: var(--muted); font-weight: 600; }
-  /* its hint runs full width under the label and pickers (as .segwide's does); the
-     pickers drop under the label on a phone too narrow for both (the .row rule below) */
-  .row.hours { column-gap: 14px; }
-  .row.hours > .hint { flex-basis: 100%; margin-top: 0; }
-  /* a tab's pinned header (engine renderPin): the preview that stays in view while the
-     cards scroll under it, on the page ground (the pane switcher sits above it and scrolls) */
+  /* the switcher of a tab's panes (engine renderPanes): its segments share the width by their
+     labels' length, so the longest still fits a 320 px phone, each tall enough for a thumb */
+  .seg.pane-seg { display: flex; width: 100%; margin-bottom: 14px; padding: 4px; border-radius: 12px; }
+  .seg.pane-seg button { flex: 1 1 auto; min-height: 40px; padding: 7px 6px; border-radius: 9px; line-height: 1.2; }
+  /* the preview pinned over a tab's or a pane's cards (engine renderPin): it stays in view while
+     they scroll under it, on the page ground */
   .pin { position: sticky; top: 0; z-index: 6; background: var(--bg); margin: 0 -16px; padding: 0 16px 14px; -webkit-transform: translateZ(0); transform: translateZ(0); }
   /* …except while a colour palette is open (engine pinClass): then it scrolls away with the
      page, so the 64-swatch grid is never partly under it on a short screen */
   .pin.loose { position: relative; }
-  /* a tab's pinThrough wraps the header and the cards up to that section in an unstyled
-     .pin-scope: a sticky element never leaves its parent, so past them the header scrolls away */
+  /* pinThrough wraps the header and the cards up to that section in an unstyled .pin-scope: a
+     sticky element never leaves its parent, so past them the header scrolls away */
   /* the pinned block bleeds to its own rounded frame: a preview SVG cancels a .blockrow's
      padding with negative margins (preview-svg.js svgFrame), so the frame carries it */
   .pin-blk { padding: 12px 16px 14px; border-radius: 12px; overflow: hidden; border: 1px solid var(--card-line); background: var(--card); }
   .pin-blk .preview { padding: 0; }
-  /* tab.pinBare: the pinned block draws its own cards on the page background */
+  /* pinBare: the pinned block draws its own cards on the page background */
   .pin-blk.bare { padding: 0; border: none; border-radius: 0; background: none; overflow: visible; }
-  .pane-seg { display: flex; width: 100%; margin-bottom: 12px; }
-  .pane-seg button { flex: 1 1 0; padding: 7px 8px; }
   /* inline group: consecutive `inline`-grouped items rendered side by side in one row (e.g. sleep From/To) */
   .row.inline { gap: 14px; }
   .row.inline .icell { display: flex; align-items: center; gap: 10px; }
   .row.inline .icell .lbl { white-space: nowrap; }
   .row .lbl { font-size: 14.5px; font-weight: 600; line-height: 1.3; color: var(--lbl); }
   .row .hint { font-size: 12.5px; color: var(--hint); line-height: 1.55; margin-top: 4px; }
+  /* a hint that isn't beside its control runs across the row, under the label and the control
+     (engine renderRow, a From–To row's too) */
+  .row:not(.stack) > div.hint { flex-basis: 100%; margin-top: 0; }
   .row .hint a { color: var(--link); }
-  .row .lft { min-width: 0; flex: 1; }
+  .row .lft { min-width: 0; flex: 1 1 88px; }
   .row .rgt { flex: none; }
-  /* A label + control row (.row wraps): when the control leaves the label less room than
-     its longest word (and the '?' riding it), the control drops onto a line of its own,
-     right-aligned under the label, instead of sliding over the text — a narrow phone, or
-     a full-screen dialog's inset card. Wide enough, nothing changes. */
+  /* A label + control row (.row wraps): when the control leaves the label less than 88px, or
+     less than its longest word (and the '?' riding it), the control drops onto a line of its
+     own, right-aligned under the label: on a narrow phone, or in a full-screen dialog's card. */
   .row > .lft { min-width: -webkit-min-content; min-width: min-content; }
   .row > .rgt { margin-left: auto; }
   /* A switch is an inline box on its cell's text baseline, so the line's descent (the
@@ -352,17 +346,6 @@
      a 28px switch, centred 2px high, and anything under it sat 4px further off. Top-
      aligned, the switch IS the line, so the cell is exactly the switch. */
   .row .rgt .sw { vertical-align: top; }
-  .row.wrap { display: block; }
-  .row.wrap::after { content: ''; display: block; clear: both; }
-  .row.wrap .rgt { float: right; margin: 2px 0 8px 14px; }
-  /* wide segmented control: control keeps the label's line, the label wraps into the
-     leftover width, and the (long) hint drops to its own full-width line below. The label
-     needs flex-basis 0 (`flex: 1`, not `1 1 auto`) so its intrinsic text width doesn't
-     count toward line-breaking and push the control onto its own line below the label. */
-  .row.segwide { flex-wrap: wrap; column-gap: 14px; row-gap: 8px; }
-  .row.segwide .lft { flex: 1; min-width: 0; min-width: -webkit-min-content; min-width: min-content; }
-  .row.segwide > .rgt { margin-left: auto; }
-  .row.segwide .hint { flex-basis: 100%; margin-top: 0; }
   /* free-form text rendered verbatim from a staticText schema item */
   .static { padding: 14px 16px; font-size: 13.5px; color: var(--static); line-height: 1.5; border-bottom: 1px solid var(--row-line); }
   .static a { color: var(--link); }
@@ -391,7 +374,7 @@
   .intro + .static.info { padding-top: 2px; }              /* + the intro's 12px */
   .row.nbl + .static.info { padding-top: 0; }              /* the row's own 14px is the gap */
   .static.info.nbl + .row { padding-top: 0; }              /* the box's own 14px is the gap */
-  /* inline data block attached to a control (e.g. last-fetch under Force weather fetch) */
+  /* inline data block attached to a control (e.g. last-fetch under Update weather on save) */
   .blockrow { padding: 12px 16px 14px; font-size: 12.5px; color: var(--hint); line-height: 1.55; border-bottom: 1px solid var(--row-line); }
   .blockrow a { color: var(--link); }
   .blockrow b { color: var(--static-strong); font-weight: 700; }
@@ -490,7 +473,8 @@
   /* inline scale-max editor on unbounded kinds (steps, distance …): a tiny pencil
      beside the max bound label, swapped for a numeric field while editing */
   .rng-max { display: inline-flex; align-items: center; gap: 5px; }
-  .rng-max-edit { border: none; background: none; padding: 2px; margin: -2px 0; color: var(--link); cursor: pointer; line-height: 0; }
+  .rng-max-edit { position: relative; border: none; background: none; padding: 2px; margin: -2px 0; color: var(--link); cursor: pointer; line-height: 0; }
+  .rng-max-edit::after { top: -6px; right: -16px; bottom: -14px; left: -10px; }
   .rng-max-edit svg { width: 12px; height: 12px; }
   .rng-max-input { width: 78px; background: var(--ctl); border: 1px solid var(--ctl-line); border-radius: 7px; padding: 3px 8px; color: var(--lbl); font: 600 12px 'Inter', sans-serif; outline: none; }
   .rng-max-input:focus { border-color: #FA4A35; }
@@ -556,15 +540,16 @@
   .value-field:focus { border-color: #FA4A35; }
   .vchip { display: inline-flex; align-items: center; gap: 5px; padding: 0 2px 0 8px; border-radius: 999px; white-space: nowrap; background: rgba(250,74,53,0.14); border: 1px solid rgba(250,74,53,0.5); color: var(--lbl); font: 600 12.5px/1.7 'Inter', sans-serif; }
   .vchip .vp { color: var(--muted); font-weight: 600; }
-  .vchip .vx { border: none; background: none; color: var(--muted); font: 700 14px/1 'Inter', sans-serif; padding: 0 5px; cursor: pointer; }
+  .vchip .vx { position: relative; border: none; background: none; color: var(--muted); font: 700 14px/1 'Inter', sans-serif; padding: 0 5px; cursor: pointer; }
+  .vchip .vx::after { top: -7px; right: -5px; bottom: -7px; left: -2px; }
   /* A value's row, and its chip's name, open the value's screen: Select by, the line about the
      plugin's read with Refresh, a row for each place (its name, the entry there now, what the
      value shows of it), then Format and Decimals as chips. Refresh is a link at the line's own
-     size, in the link rows' font (their rule above), on the line's baseline. */
+     size, on its baseline. */
   .vchip .vo, .row.vrow.nav { cursor: pointer; }
   .row.vread { flex-wrap: nowrap; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 16px; }
   .row.vread .hint { margin-top: 0; }
-  .row.vread .txt-link { flex: none; line-height: 1.55; }
+  .row.vread .txt-link { flex: none; font: 400 12.5px/1.55 'Inter', sans-serif; }
   .row.vread .spin { margin-right: 7px; vertical-align: -2px; }
   .vplaces .vpl { flex: 1; min-width: 0; color: var(--lbl); }
   .vplaces .vnow { margin-left: 6px; color: var(--hint); font-weight: 400; font-size: 12.5px; }
@@ -720,7 +705,8 @@
   @keyframes sheet-fade { from { opacity: 0; } to { opacity: 1; } }
   .ssel-modal-hdr { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; }
   .ssel-modal-ttl { font: 800 15px 'Inter', sans-serif; color: var(--fg); }
-  .ssel-modal-close { flex: none; border: none; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px 2px; }
+  .ssel-modal-close { position: relative; flex: none; border: none; background: none; color: var(--muted); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 2px 2px; }
+  .ssel-modal-close::after { right: -14px; left: -14px; }
   /* The spacing is the WRAPPER's padding, never a margin on the input: a child's margin
      leaves the dialog's own box showing, and a tap there hits the <dialog> itself — the
      same target a ::backdrop tap has — so it light-dismissed the sheet. */
@@ -770,6 +756,8 @@
   .dlg-ttlline { display: flex; align-items: center; min-width: 0; }
   /* the title wraps rather than cut a metric's name short; its '?' rides the last word */
   .dlg-ttl { font: 800 19px 'Inter', sans-serif; letter-spacing: -.02em; color: var(--lbl); line-height: 1.2; overflow-wrap: break-word; word-wrap: break-word; min-width: 0; }
+  /* The longest word of a title ("OpenWeatherMap") fits beside Done on the narrowest phones. */
+  @media (max-width: 349px) { .dlg-ttl { font-size: 16px; } }
   .dlg-ttl .nw { white-space: nowrap; display: inline-flex; align-items: center; }
   .dlg-ttl .info-q { margin-left: 3px; letter-spacing: 0; }
   .dlg-done { flex: none; padding: 9px 18px; border: none; border-radius: 11px; background: var(--accent-fill); color: #FFFFFF; font: 700 14px 'Inter', sans-serif; box-shadow: 0 4px 14px rgba(250,74,53,0.35); cursor: pointer; }
@@ -800,8 +788,9 @@
      one line */
   .ui-new { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 14px 16px; border: none; background: none; text-align: left; font: inherit; cursor: pointer; -webkit-appearance: none; appearance: none; }
   .ui-new .ui-ic { flex: none; color: var(--link); }
-  .ui-new .ui-n { flex: 1 0 auto; color: var(--link); }
-  .ui-new .ui-d { flex: 0 1 auto; min-width: 0; text-align: right; }
+  /* The side note wraps before the name does, and no word of either is cut. */
+  .ui-new .ui-n { flex: 1 1 auto; color: var(--link); }
+  .ui-new .ui-d { flex: 0 100 auto; text-align: right; }
   /* a list's row that opens something (listRow): its words, the red arrow, then the × that
      takes it out where it can go; a row without one ends 16px in, as it starts */
   .ui-item { display: flex; align-items: center; }
@@ -844,7 +833,7 @@
   .ui-pop-hdr { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 4px 16px 0; }
   .ui-pop-hdr h2 { font-size: 17px; margin: 12px 0 4px; }
   .ui-pop-x { border: none; background: none; color: var(--muted); font-size: 20px; cursor: pointer; padding: 8px 0 0 8px; }
-  /* a dialog's intro card (engine dialogIntroHtml): the intro, then its notes as paragraphs */
+  /* a dialog's intro card (engine dialogIntro): the intro, then its notes as paragraphs */
   dialog#modal .esheet .dlg-intro .intro { padding: 12px 16px; }
   .intro .intro-more { margin: 8px 0 0; }
   dialog#modal .dlg-pin { margin: 0 -16px; padding: 0 16px 12px; }

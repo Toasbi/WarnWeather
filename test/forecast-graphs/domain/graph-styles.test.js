@@ -162,17 +162,6 @@ test('wireCycle: a view keeps its style only on a watch with styles, where the s
   assert.equal(cycle[1].graphStyle, 1, 'the cycle itself is left as it was');
 });
 
-test('slotsFor: a shown style 1 to 3 keeps its slot, a style 4 to 6 takes a free one', () => {
-  assert.deepEqual(GS.slotsFor([0, 1, 2]), { 0: 0, 1: 1, 2: 2 }, 'three graphs or fewer: as before');
-  assert.deepEqual(GS.slotsFor([1]), { 1: 1 });
-  assert.deepEqual(GS.slotsFor([0, 4, 5]), { 0: 0, 4: 1, 5: 2 });
-  assert.deepEqual(GS.slotsFor([1, 3]), { 1: 1, 3: 0 }, 'the first slot is free');
-  assert.deepEqual(GS.slotsFor([2, 4, 5]), { 2: 2, 4: 0, 5: 1 });
-  assert.deepEqual(GS.slotsFor([3, 4, 5]), { 3: 0, 4: 1, 5: 2 });
-  assert.deepEqual(GS.slotsFor([0, 1, 2, 3]), { 0: 0, 1: 1, 2: 2 }, 'never more than the watch keeps');
-  assert.deepEqual(GS.slotsFor([]), {});
-});
-
 test('wireCycle: graphs 4 to 6 reach the watch in the slots the shown graphs leave free', () => {
   const six = JSON.stringify({ names: ['', '', '', '', '', ''], styles: [null, {}, {}, {}, {}, {}] });
   const S = layout(['1', '5', '6'], { graphStyles: six });

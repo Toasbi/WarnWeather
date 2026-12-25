@@ -7,7 +7,7 @@
 // this file requires the four registering ones, so requiring blocks.js registers
 // every block and not just its own (the webview concatenates every file instead —
 // see scripts/build-config-page.js APP_FILES). It requires the schema's when resolvers
-// (when-resolvers.js) and the Forecast tab's line resolvers (forecast-hints.js: the
+// (when-resolvers.js) and the forecast graph's line resolvers (forecast-hints.js: the
 // metric and style pickers' options and every forecast line row's hint) the same way,
 // and, at its end, the Alerts tab's resolvers (alerts-page.js), which read this file's
 // PConf.thresholdLevels.
@@ -42,7 +42,7 @@ if (typeof require !== 'undefined') {
     var radarCoverage = (typeof require !== 'undefined')
         ? require('../../weather/domain/radar/radar-coverage.js') : window.RadarCoverage;
     // Whether the graph a dialog edits is a days graph (Forecast length 3 days or 5 days): the
-    // Rain bars hint names its 3-hour bars (colorNoteHint's daysHint).
+    // Rain bars hint names its 3-hour bars (rainBarsHint).
     var spanHours = (typeof require !== 'undefined')
         ? require('../../weather/domain/forecast-span-hours.js') : window.ForecastSpanHours;
     // The update-interval ladder under every active budget guard, shared with onbuild.js's
@@ -142,7 +142,7 @@ if (typeof require !== 'undefined') {
     /**
      * The AQI slot's Day max / Both hint while its source note applies: the row's own
      * by-value hint for the shown mode (args.staticHint, which the engine hands every hint
-     * resolver: its hintByValue entry, the schema.js dayMaxHints copy, so the two cannot
+     * resolver: its hintByValue entry, the status-bars-schema.js dayMaxHints copy, so the two cannot
      * drift) closed on the source's note — WAQI and Auto have no forecast to take a peak
      * from (args.notes). A non-null answer REPLACES hintByValue (engine renderRow), so
      * this returns the whole text; null for Now and whenever no note applies, so
@@ -252,13 +252,18 @@ if (typeof require !== 'undefined') {
     }
 
     /**
-     * Readable text color on a chip filled with the given color.
+     * The text color on a chip filled with the given color: black or white, the one with the higher
+     * contrast. That is 4.5:1 or more on every color (WCAG 2.2, 1.4.3).
      * @param {string} hex '#RRGGBB'.
-     * @returns {string} Dark ink on light fills, white on dark fills.
+     * @returns {string} '#000000' or '#FFFFFF'.
      */
     function chipTextOn(hex) {
         var c = hexRgb(hex);
-        return (c.r * 299 + c.g * 587 + c.b * 114) / 1000 > 150 ? '#20232A' : '#FFFFFF';
+        var lit = [c.r, c.g, c.b].map(function (v) {
+            return v / 255 <= 0.04045 ? v / 255 / 12.92 : Math.pow((v / 255 + 0.055) / 1.055, 2.4);
+        });
+        var ground = 0.2126 * lit[0] + 0.7152 * lit[1] + 0.0722 * lit[2] + 0.05;
+        return ground / 0.05 > 1.05 / ground ? '#000000' : '#FFFFFF';
     }
 
     /**
@@ -276,7 +281,7 @@ if (typeof require !== 'undefined') {
     // status-thresholds.js compares against at bake/pack time), keyed by the
     // contract's scaleVariant — the same key its seed table uses, so the slider and
     // the seeds cannot read the unit and AQI-scale pickers apart. Looked up per render
-    // (rangeOf) so the Setup › Units pickers reshape the scales live. fixedMax
+    // (rangeOf) so Setup's unit pickers reshape the scales live. fixedMax
     // marks the naturally-bounded kinds (no inline scale-max editor). The SEED pairs
     // are not here: they live in the contract (status-thresholds.js SEEDS /
     // seedPair) — the one table the phone bake resolves a blank pair against too, so
@@ -514,10 +519,6 @@ if (typeof require !== 'undefined') {
         for (var d = 0; d < keys.length; d++) {
             S['thresh' + stem + keys[d]] = defaultOf('thresh' + stem + keys[d]);
         }
-        // The first-run wizard's defaults-policy table has no row for any of these
-        // keys (its one threshold row is a weather kind's highlight switch, outside
-        // this group), so the schema defaults ARE the
-        // out-of-box state and nothing else lands here.
         return true;
     };
 
@@ -580,7 +581,7 @@ if (typeof require !== 'undefined') {
         return graphNightTintHex(S, args.scope, args.suffix);
     });
 
-    // Row badge for the Graph colors dialog (schema.js' GRAPH_COLOR_ROWS): the preview
+    // Row badge for the Graph colors dialog (graphs-schema.js GRAPH_COLOR_ROWS): the preview
     // between a row's label and its chevron.
     //
     // ONE DOT PER PICKER in that row's sheet — three for a metric (line, fill, night
@@ -631,7 +632,7 @@ if (typeof require !== 'undefined') {
     });
 
     // Row badge for a `sheet` row whose sheet holds ONE rgb control — schema.js'
-    // Theme & night card, whose "Dim backlight color" row opens the dim-backlight
+    // Night card, whose "Backlight color" row opens the dim-backlight
     // sliders. It reports a `chip`, not `dots`: the engine prints that as the full
     // swatch-and-hex readout the sheet itself shows above the sliders (html.js
     // swatchReadout, one builder for both), so the row names the colour it is set to
@@ -691,10 +692,9 @@ if (typeof require !== 'undefined') {
     // (vibe) and icon (btIcons) — elsewhere those keys belong to the Alerts tab.
     // Deliberately untouched: thresholds, colors, warn looks and scale maxes (every sheet
     // has its own reset button), Bold values (a Watchface setting), the On demand items' own
-    // settings (the About alerts
-    // card's reset, resetOnDemand below), and the countdown companion dates (inert once a
-    // slot leaves 'countdown'). Silent beyond the re-render, like resetThresholds above —
-    // the engine has no shared toast for [data-action] buttons.
+    // settings (the Alerts tab's reset, resetOnDemand below), and the countdown companion dates
+    // (inert once a slot leaves 'countdown'). Silent beyond the re-render, like resetThresholds
+    // above — the engine has no shared toast for [data-action] buttons.
     /**
      * @param {*} arg Unused (the engine passes the button's data-action-arg).
      * @param {Object} S Live settings state (mutated in place).
@@ -725,7 +725,7 @@ if (typeof require !== 'undefined') {
             // the catalog's one list of them (slotCompanions: its phone battery's Look and its
             // Plugin value's), but the countdown's date (the header says why).
             .concat(statusLineCatalog.batterySettingKeys())
-            // ...and Today's high and low's separator rows (its Show unit is with the others below)...
+            // ...and Today's high and low's separator rows (its Unit is with the others below)...
             .concat(statusLineCatalog.highLowSettingKeys())
             // ...and every item's Icon pick (its dialog's Icon row)...
             .concat(statusLineCatalog.slotIconKeys())
@@ -748,7 +748,7 @@ if (typeof require !== 'undefined') {
         // derivation the wizard applies (country-defaults.js, the one home
         // for that rule).
         S.dateSlotFullFormat = CD.mapCountry(S.holidayCountry).dateSlotFullFormat;
-        // The "Show unit" keys come from the catalog's table — the same
+        // The Unit keys come from the catalog's table — the same
         // list the baker and renderSignature derive from.
         for (var u = 0; u < statusLineCatalog.UNIT_TOGGLES.length; u++) {
             schemaKeys.push(statusLineCatalog.UNIT_TOGGLES[u].key);
@@ -799,13 +799,13 @@ if (typeof require !== 'undefined') {
         return keys;
     }
 
-    // Reset-to-defaults for the Alerts tab (the link row under the About alerts card's
-    // intro — schema-gates.js linkRow, alerts-schema.js cardSections): the items' own settings back to their
+    // Reset-to-defaults for the Alerts tab (beside the Your alerts card's title, which asks
+    // first: .ask below): the items' own settings back to their
     // schema defaults, via the engine's resolver like resetStatusSlots above — on-demand.js
     // DEFAULTS (the Battery item's warn level and Look, the Moon phase's Show, Days and
     // tomorrow mark, and where each item shows: every bar's side lists, which its sheets' Shows on
-    // grids write), the Bluetooth item's Show and vibration, the rain alert's window, look,
-    // Replaces the slot and After a flick, Double flick to dismiss (the card's own switch), and
+    // grids write), the Bluetooth item's Show when and vibration, the rain alert's window, look,
+    // Replace slot text and After a flick, Double flick to dismiss (the card's own switch), and
     // each metric alert's Look, Days and tomorrow mark (the contract's ALERT_KINDS, the five the
     // tab lists). The Status bars reset restores the side lists too: the same settings, shown on
     // both tabs. Deliberately untouched: the levels,
@@ -831,6 +831,20 @@ if (typeof require !== 'undefined') {
             S[keys[n]] = defaultOf(keys[n]);
         }
         return true;
+    };
+    /**
+     * @param {Object} env Platform env.
+     * @returns {{title: string, body: string, actionLabel: string, confirmLabel: string}} The dialog.
+     */
+    PConf.actions.resetOnDemand.ask = function (env) {
+        return {
+            title: 'Reset alerts to defaults?',
+            body: 'Every alert goes back to its default place and settings. '
+                + (env && env.countdowns ? 'Alert levels, colors, and your countdowns don’t change.'
+                    : 'Alert levels and colors don’t change.'),
+            actionLabel: 'Reset',
+            confirmLabel: 'Cancel'
+        };
     };
 
     /**
@@ -1074,7 +1088,7 @@ if (typeof require !== 'undefined') {
 
     // Update-interval ladder for fetchIntervalMin: the entries that fit every active
     // budget guard (tomorrow.io, Rainbow own key) — the intersection. A guard is active
-    // while its "Fit update interval" toggle is on and its provider makes calls; with
+    // while its "Stay within the free plan" toggle is on and its provider makes calls; with
     // none active (or its toggle off) the full ladder passes through, and the info
     // block shows the red warning instead. If the stored interval drops out, the
     // engine's resolveRowItem snaps it to the item default ('15') — but only while the
@@ -1197,7 +1211,7 @@ if (typeof require !== 'undefined') {
     // alert's Alerts-tab row draws too.
     PConf.thresholdLevels = {rangeOf: rangeOf, levelDots: levelDots};
 
-    // ---- The Graphs tab's line rows and dialogs ----
+    // ---- The forecast graph's line rows and dialogs ----
 
     // The graph metrics (forecast-metrics.js, their one table, which loads ahead of this file)
     // and the line styles in picker order, as the line pickers offer them (forecast-hints.js,
@@ -1276,7 +1290,7 @@ if (typeof require !== 'undefined') {
 
     /**
      * The colours row in a line's dialog opens the Graph colors sheet of the metric the
-     * line draws (args.sheets: schema.js GRAPH_COLOR_SHEETS); none for a line that is off.
+     * line draws (args.sheets: graphs-schema.js GRAPH_COLOR_SHEETS); none for a line that is off.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env (unused).
      * @param {{messageKey: string, sheets: Object}} args The line's picker key and the
@@ -1316,25 +1330,34 @@ if (typeof require !== 'undefined') {
     }
 
     /**
-     * A row's static hint plus the sentence for how the page draws: colorNote on a colour
-     * theme, bwNote otherwise. A note can be left out, and a value with no static hint
-     * gets none (null). On a days graph (forecast-span-hours.js storedDays) a row's daysHint,
-     * where it has one, stands in for its static hint: the Rain bars' bars are 3-hour sums there.
+     * A row's static hint plus, on a colour theme, the note on its colours.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env.
-     * @param {{staticHint: string, colorNote: string, bwNote: string, daysHint: (string|undefined)}}
-     *     args The row's hint, its notes and its days graph's hint.
-     * @returns {?string} The hint, or null.
+     * @param {{staticHint: string, colorNote: string}} args The row's hint and its note.
+     * @returns {?string} The hint, or null for the row's own.
      */
     function colorNoteHint(S, env, args) {
-        var note = colorThemeOn(S, env) ? args.colorNote : args.bwNote;
-        var hint = args.staticHint && args.daysHint && spanHours.storedDays(S, env) ? args.daysHint : args.staticHint;
-        return hint && note ? hint + ' ' + note : null;
+        return colorThemeOn(S, env) ? args.staticHint + ' ' + args.colorNote : null;
     }
     PConf.hintResolvers.register('colorNoteHint', colorNoteHint);
 
     /**
-     * The Radar color row's info text: the colour's own words (args.staticHint, the row's
+     * The Rain bars switch's hint: what a bar stands for, 3 hours of rain on a days graph
+     * (forecast-span-hours.js storedDays), and while the bars are on, how their height reads.
+     * @param {Object} S Live settings state.
+     * @param {Object} env Platform env.
+     * @param {{value: string, staticHint: string, daysHint: string, scaleNote: string}} args The
+     *     stored value, the row's hint, a days graph's and the scale note.
+     * @returns {string} The hint.
+     */
+    function rainBarsHint(S, env, args) {
+        var what = spanHours.storedDays(S, env) ? args.daysHint : args.staticHint;
+        return args.value === 'rain' ? what + ' ' + args.scaleNote : what;
+    }
+    PConf.hintResolvers.register('rainBarsHint', rainBarsHint);
+
+    /**
+     * The radar's Bar color row's info text: the colour's own words (args.staticHint, the row's
      * hintByValue entry the engine hands every hint resolver), then the bar scale note.
      * @param {Object} S Live settings state.
      * @param {Object} env Platform env (unused).
@@ -1366,16 +1389,8 @@ if (typeof require !== 'undefined') {
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = {
-            radarProviderNote: radarProviderNote,
-            lineSummary: lineSummary,
             lineSwatch: lineSwatch,
-            lineColorSheet: lineColorSheet,
-            lineColorLabel: lineColorLabel,
-            radarColorHint: radarColorHint,
-            tomorrowioBudgetBlock: tomorrowioBudgetBlock,
-            tomorrowioUsageLine: tomorrowioUsageLine,
             rainbowBudgetBlock: rainbowBudgetBlock,
-            rainbowUsageLine: rainbowUsageLine,
             thresholdRangeCfg: thresholdRangeCfg
         };
     }

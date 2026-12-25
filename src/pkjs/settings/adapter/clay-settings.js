@@ -251,7 +251,7 @@ function getDefaults(colors) {
     d.colorTime = colors.white;
     d.colorSunday = colors.folly;
     d.colorSaturday = colors.folly;
-    // Holiday highlight is intentionally decoupled from the weekend accent:
+    // The holidays' color is intentionally decoupled from the weekend accent:
     // weekends stay Folly (red), holidays default to Blue Moon.
     d.colorUSFederal = colors.holiday;
     return d;
@@ -369,8 +369,6 @@ function applyDevConfig(devConfig) {
         clearPkjsStorageOnBoot: true,
         forceShowReleaseNotificationOnBoot: true,
         maxNotifiedVersion: true,
-        resetV134WeekendHolidayColorMigration: true,
-        resetV140HolidayRegionKeyMigration: true,
         // index.js's update-check runner (boot/tick only):
         resetUpdateNotifiedVersion: true,
         forceUpdateCheckOnBoot: true,

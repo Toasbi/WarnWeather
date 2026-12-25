@@ -11,7 +11,7 @@ const E = require('../../../src/pkjs/config-ui/lib/engine.js');
 const ICONS = require('../../../src/pkjs/page/status-bars/status-slot-icons.js').ICONS;
 
 // The six weather glyphs, the Alert settings card's four System info glyphs and the Sky
-// card's moon (also the Status slots tab's read-only Alerts rows, by on-demand.js ITEMS
+// card's moon (also a bar's Alerts row, by on-demand.js ITEMS
 // icon), and the rest of the slot items the watch draws a glyph for.
 const IDS = ['rain', 'uv', 'wind', 'gust', 'aqi', 'pollen', 'battery', 'bluetooth', 'quiet', 'snooze', 'moon',
   'temp', 'dew', 'countdown', 'phoneBattery', 'distance', 'steps', 'sleep', 'hr', 'sun', 'dusk', 'dayLength'];
@@ -116,7 +116,7 @@ test('every slot item the watch draws a glyph for has the page copy, and no othe
   assert.equal(slotIcon('phoneBattery', basalt, { statusTopLeftPhoneBatteryLook: 'text' }, 'statusTopMid'),
     ICONS.phoneBattery, 'another slot keeps its own look');
   // The watch battery is its own drawn glyph on the bars (preview-watch.js batteryGlyph);
-  // its registered outline is the Alerts rows' and the Status bars tab's.
+  // its registered outline is the Alerts rows' and the bars'.
   assert.equal(slotIcon('battery', basalt), ICONS.battery);
   // The sun and moon slots: Sunrise/sunset by its Shows, the sun's arrow or the sample's dusk, the
   // Clear sun, and the sample's waning gibbous moon by its Look (slot-text.js moonIcon): the full

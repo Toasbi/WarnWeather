@@ -99,9 +99,3 @@ test('a Pebble app without events, or one that refuses this one, is not listened
   assert.equal(pageMessages.init({}, {}), false);
   assert.equal(pageMessages.init({ addEventListener: () => { throw new Error('unknown event'); } }, {}), false);
 });
-
-test('available says whether the Pebble app has the line', () => {
-  assert.equal(pageMessages.available(fakePebble()), true);
-  assert.equal(pageMessages.available({ addEventListener: () => {} }), false);
-  assert.equal(pageMessages.available(null), false);
-});

@@ -27,7 +27,7 @@
 // does (swipeEnd; the owner, 13 Dec). The hint under the watch says so while a swipe goes somewhere
 // (when-resolver presetSwipes, which preview-watch.js asks).
 //
-// THE PRESETS CARD (schema.js, section 'presets'): My presets with how many there are and Discover
+// THE PRESETS CARD (presets-schema.js PRESETS): My presets with how many there are and Discover
 // presets, which open their windows, and New preset (block 'presetsNew'), which keeps how the watch
 // looks under a name: its name field takes the row's place, on the next free "Preset <n>". Where the
 // list is full, or has no room for the look, the card says so in its place (roomNow). My presets' top
@@ -76,7 +76,7 @@
     var esc = html.esc;
 
     var PRESETS_KEY = privateSettings.PRESETS_KEY;
-    /** The windows' dialogs (schema.js sheetId). */
+    /** The windows' dialogs (presets-schema.js sheetId). */
     var MINE = 'myPresets', DISCOVER = 'discoverPresets';
 
     var YOURS = 'Your settings';

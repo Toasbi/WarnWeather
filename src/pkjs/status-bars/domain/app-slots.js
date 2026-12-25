@@ -571,7 +571,6 @@
         startOf: startOf,
         slotOf: slotOf,
         needsStart: needsStart,
-        appOfPlugin: appOfPlugin,
         ownSlotOf: ownSlotOf,
         everyDefault: everyDefault,
         fixedEvery: fixedEvery,

@@ -3,7 +3,7 @@
 // reads a stored value by, in one place. ES5 (README "ES5 constraint").
 //
 // A row takes its default always (engine.js storedDefault), and else, by its type:
-//  - toggle: a boolean;
+//  - toggle: a boolean, or one of its own two values (item.values);
 //  - color: one of the swatches its picker offers (engine.js palette, without its excludeColors),
 //    '#RRGGBB' as the picker stores it;
 //  - select, searchSelect, radio, segmented: one of its options over the settings the value lands
@@ -96,7 +96,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   var BY_TYPE = {
-    toggle: function (item, v) { return typeof v === 'boolean'; },
+    toggle: function (item, v) { return (item.values || [true, false]).indexOf(v) !== -1; },
     color: colorTakes,
     select: choiceTakes,
     searchSelect: choiceTakes,

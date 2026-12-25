@@ -25,7 +25,7 @@ npm ci
 
 node scripts/prepare-fixture.js
 node scripts/build-config-page.js
-# WW_SKIP_TESTS=1 skips the unit suites — used by batch screenshot/time-lapse
+# WW_SKIP_TESTS=1 skips the unit suites — used by batch screenshot
 # captures that build dozens of fixtures back-to-back after the suites have already
 # been run once, so a flake can't abort the whole capture and each build is fast.
 if [[ "${WW_SKIP_TESTS:-0}" == "1" ]]; then

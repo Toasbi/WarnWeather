@@ -25,9 +25,9 @@
                 + encodeURIComponent(k);
         },
         messages: {
-            401: '\u2717 Rejected (401). The key is invalid \u2014 copy it from Development \u2192 API Keys in your tomorrow.io dashboard.',
-            403: '\u2717 Rejected (403). The key can\'t access this data \u2014 check the key\'s restrictions in your tomorrow.io dashboard.',
-            429: '\u2717 Rate limited (429). The key is valid but over its allowance right now \u2014 try again next hour.'
+            401: '\u2717 Rejected (401). The key is invalid. Copy it again from Development \u203a API Keys in your Tomorrow.io account.',
+            403: '\u2717 Rejected (403). The key can\'t access this data. Check its restrictions in your Tomorrow.io account.',
+            429: '\u2717 Rate limited (429). The key is valid but over its allowance right now. Try again in an hour.'
         }
     });
 

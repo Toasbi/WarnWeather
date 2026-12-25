@@ -205,7 +205,7 @@ build/host/on_demand_merge_test
 cc $CFLAGS $OD_FIXTURE_GAP -DWW_ON_DEMAND -DOD_TEST_PROBES test/c/on_demand_short_test.c src/c/appendix/on_demand.c \
    src/c/appendix/status_row_layout.c -o build/host/on_demand_short_test
 build/host/on_demand_short_test
-# The Rain alert's "Replaces the slot" (on_demand.h od_replace_slots): a side with a rain
+# The Rain alert's "Replace slot text" (on_demand.h od_replace_slots): a side with a rain
 # alert lays out as though its own slot were empty; the metric alerts never take it.
 cc $CFLAGS $OD_FIXTURE_GAP -DWW_ON_DEMAND -DOD_TEST_PROBES test/c/on_demand_replace_test.c src/c/appendix/on_demand.c \
    src/c/appendix/status_row_layout.c -o build/host/on_demand_replace_test

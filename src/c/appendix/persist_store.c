@@ -116,13 +116,6 @@ bool store_read_bool(uint32_t key) {
     return byte != 0;
 }
 
-// The firmware's: the bytes read, the last of them made the terminator.
-int store_read_string(uint32_t key, char *buffer, size_t size) {
-    const int n = store_read_data(key, buffer, size);
-    if (n > 0) { buffer[n - 1] = '\0'; }
-    return n;
-}
-
 // The firmware stores the first `r` bytes it reports (0 deletes the key).
 int store_write_data(uint32_t key, const void *data, size_t size) {
     const int r = persist_write_data(key, data, size);
@@ -130,9 +123,9 @@ int store_write_data(uint32_t key, const void *data, size_t size) {
     return r;
 }
 
-// An int, a bool or a string goes in as its bytes: the firmware's persist_write_int,
-// persist_write_bool and persist_write_string store exactly what persist_write_data does
-// with them, and report the same count (applib/persist.c: each is one settings_file_set).
+// An int or a bool goes in as its bytes: the firmware's persist_write_int and
+// persist_write_bool store exactly what persist_write_data does with them, and report the
+// same count (applib/persist.c: each is one settings_file_set).
 status_t store_write_int(uint32_t key, int32_t value) {
     return store_write_data(key, &value, sizeof(value));
 }
@@ -140,10 +133,6 @@ status_t store_write_int(uint32_t key, int32_t value) {
 status_t store_write_bool(uint32_t key, bool value) {
     const uint8_t byte = value;
     return store_write_data(key, &byte, 1);
-}
-
-int store_write_string(uint32_t key, const char *text) {
-    return store_write_data(key, text, strlen(text) + 1);
 }
 
 status_t store_delete(uint32_t key) {

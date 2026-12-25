@@ -3,10 +3,11 @@
 // graph" (src/pkjs/page/forecast-graphs/graph-styles-page.js, Pebble Time 2): the swap that puts the picked
 // graph's values in the flat keys while its dialog is open and the first graph's otherwise, the
 // settings as Save stores them, the Your graphs card (a row per graph with its picture, its
-// screens, its metrics and the room left; New graph from a template or as a copy; the Undo of a
-// Delete), a graph's dialog behind its row (renamed in its title, its settings, Show on and
-// Delete), the screen editor's graph chips (a chip per graph, the row named after its graph), and
-// the five-series limit with its count in the card's header ("4/5 metrics active" and its '?').
+// screens and its metrics, the rain radar and the health graph after them; New graph from a
+// template or as a copy; the Undo of a Delete), a graph's dialog behind its row (renamed in its
+// title, its settings, Show on and Delete), the screen editor's graph chips (a chip per graph, the
+// row named after its graph), and the five-series limit, which the card's header says once it is
+// reached ("All 5 metrics in use" and its '?').
 // The module first, then the REAL generated page (test/helpers/page-harness.js).
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -27,6 +28,7 @@ const { editorRows, editorRow, editorAddChips } = require('../../helpers/page-ro
 const PC = global.PConf;
 const EMERY = platform.computeEnv({ platform: 'emery' });
 const BASALT = platform.computeEnv({ platform: 'basalt' });
+const APLITE = platform.computeEnv({ platform: 'aplite' });
 
 /**
  * Graph k's row on the Your graphs card (listRows).
@@ -105,19 +107,19 @@ test('the swap: the picked style in the flat keys, the first style held; normali
 
 test('onRender: a graph\'s dialog shows the picked style, anywhere else the first', () => {
   const S = Object.assign({}, TWO, { graphStylePick: '2' });
-  GSP.onRender({ S, env: EMERY, tab: 'graphs', pane: 'forecast', dialog: 'graph' });
+  GSP.onRender({ S, env: EMERY, tab: 'watchface', pane: 'graphs', dialog: 'graph' });
   assert.equal(S.thirdLine, 'cloud');
-  GSP.onRender({ S, env: EMERY, tab: 'graphs', pane: 'forecast', dialog: null });
+  GSP.onRender({ S, env: EMERY, tab: 'watchface', pane: 'graphs', dialog: null });
   assert.equal(S.thirdLine, 'off', 'the dialog closed: the first style, on the pane too');
-  GSP.onRender({ S, env: EMERY, tab: 'graphs', pane: 'forecast', dialog: 'graph' });
+  GSP.onRender({ S, env: EMERY, tab: 'watchface', pane: 'graphs', dialog: 'graph' });
   S.thirdLine = 'wind';
-  GSP.onRender({ S, env: EMERY, tab: 'statusbars', pane: null, dialog: 'barWeather' });
+  GSP.onRender({ S, env: EMERY, tab: 'watchface', pane: 'bars', dialog: 'barWeather' });
   assert.equal(S.thirdLine, 'off', 'another dialog: the first style');
   assert.equal(GS.parse(S).styles[1].thirdLine, 'wind', 'the edit kept in the style');
   // A pick that names no style (a graph just deleted) reads as the first, and its dialog shows
   // nothing, so it closes.
   const T = Object.assign({}, TWO, { graphStylePick: '3' });
-  GSP.onRender({ S: T, env: EMERY, tab: 'graphs', pane: 'forecast', dialog: 'graph' });
+  GSP.onRender({ S: T, env: EMERY, tab: 'watchface', pane: 'graphs', dialog: 'graph' });
   assert.equal(T.thirdLine, 'off');
   assert.equal(GSP.graphShown(T, EMERY), false);
   assert.equal(GSP.graphShown(S, EMERY), true);
@@ -131,13 +133,13 @@ test('onRender: a graph\'s dialog shows the picked style, anywhere else the firs
   });
   // A watch without styles: nothing moves.
   const B = Object.assign({}, TWO, { graphStylePick: '2', [GSP.AT]: '120' });
-  GSP.onRender({ S: B, env: BASALT, tab: 'graphs', pane: 'forecast', dialog: 'graph' });
+  GSP.onRender({ S: B, env: BASALT, tab: 'watchface', pane: 'graphs', dialog: 'graph' });
   assert.equal(B.forecastHours, '24');
   assert.equal(B[GSP.SWAP], undefined);
 });
 
 test('onRender: the dialog draws its graph at the length it was opened at, and never stores it (ADR 0016)', () => {
-  // From the Graphs tab (no length written): 24 hours, though Long stores the long span.
+  // From Watchface › Graphs (no length written): 24 hours, though Long stores the long span.
   const S = Object.assign({}, TWO, { graphStylePick: '2' });
   GSP.onRender({ S, env: EMERY, dialog: 'graph' });
   assert.deepEqual([S.thirdLine, S.forecastHours], ['cloud', '24']);
@@ -211,7 +213,7 @@ test('onRender: the dialog over a screen\'s forecast graph sheet draws its graph
   assert.deepEqual([F.forecastAxisNumbers, 'gridValues' in F], ['off', false]);
   GSP.onRender({ S: F, env: EMERY, dialog: null, dialogs: [] });
   assert.deepEqual([F.forecastAxisNumbers, 'gridValues' in F, F[GSP.SWAP]], ['axis', false, undefined], 'closed: as stored');
-  // From the Graphs tab (openGraph writes none): the graph's own.
+  // From Watchface › Graphs (openGraph writes none): the graph's own.
   const G = Object.assign({}, TWO, { graphStylePick: '2', forecastAxisNumbers: 'axis', [GSP.LOOK]: null });
   GSP.onRender({ S: G, env: EMERY, dialog: 'graph', dialogs: ['graph'] });
   assert.deepEqual([G.thirdLine, G.forecastAxisNumbers], ['cloud', 'axis']);
@@ -258,7 +260,7 @@ test('the page: Show on keeps the display a screen showed, as its own (docs/adr/
   const S = layout(['1', '1'], { provider: 'dwd', forecastHours: '24', forecastAxisNumbers: 'axis', gridLines: true,
     viewHighLow1: 'off', graphStyles: stylesItem({ forecastHours: '48', forecastAxisNumbers: 'graph' }) });
   const p = bootGeneratedPage(S, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('openGraph', 2);
   p.tapAction('graphOnScreen', 0, 'modal');
   p.tapAction('graphOnScreen', 1, 'modal');
@@ -283,7 +285,7 @@ test('over the limit: a pick is taken, and the line\'s dialog offers each line t
   // The owner's ask, 2026-11-10: adding a metric past the five lets you choose which line of
   // which graph goes. Graph 2's fourth metric becomes pressure, a sixth.
   const p = bootGeneratedPage(FULL_FIVE, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('openGraph', 2);
   p.openNestedSheet('lineFourth');
   assert.equal(p.modal.innerHTML.indexOf('class="gl-over"'), -1, 'five: no note');
@@ -307,10 +309,10 @@ test('over the limit: a pick is taken, and the line\'s dialog offers each line t
   p.backDialog();
   p.doneDialog();
   assert.equal(GSP.normalize(p.S).thirdLine, 'off', 'kept through Done');
-  assert.equal(GSP.metricsNote(p.S, EMERY).text, '5/5 metrics active');
+  assert.equal(GSP.metricsNote(p.S, EMERY).text, 'All 5 metrics in use');
   // Undo puts the pick back.
   const u = bootGeneratedPage(FULL_FIVE, 'emery');
-  u.clickTab('graphs');
+  u.clickTab('watchface:graphs');
   u.tapAction('openGraph', 2);
   u.openNestedSheet('lineFourth');
   u.openModalSelect('fifthLine');
@@ -369,12 +371,14 @@ test('the cards\' line: the screens a graph shows on, each after the length it d
   assert.equal(line(layout(['1'], { graphStyles: TWO.graphStyles }), 1), 'No screen', 'a graph has no length of its own');
   assert.equal(line(layout(['1', '3'], { graphStyles: TWO.graphStyles }), 0), '24 h · Default, Flick 1',
     'a screen on a style that does not exist draws the first');
-  assert.equal(row(TWO, BASALT, 0).where, '', 'one graph: no screens line');
+  assert.equal(row(TWO, BASALT, 0).where, 'Default, Flick 1', 'one graph for every screen: their names alone');
+  assert.equal(row(layout(['1'], { viewBody0: 'none' }), BASALT, 0).where, 'No screen');
+  assert.equal(row(TWO, APLITE, 0).where, '', 'aplite\'s one screen has no name');
 });
 
-test('the Graphs tab draws each graph off the screens: at 24 hours on a Pebble Time 2, a template at its own (ADR 0016)', () => {
-  // Long stores 5 days and Flick 1 draws it at 5 days; the Graphs tab has no screen, so its card's
-  // picture and the pickers' copy of it draw 24 hours, the length a graph comes on a screen at.
+test('the Your graphs card draws each graph off the screens: at 24 hours on a Pebble Time 2, a template at its own (ADR 0016)', () => {
+  // Long stores 5 days and Flick 1 draws it at 5 days; the card has no screen, so its picture and
+  // the pickers' copy of it draw 24 hours, the length a graph comes on a screen at.
   const S = layout(['1', '2'], { graphStyles: stylesItem({ forecastHours: '120' }), viewLength1: '120' });
   assert.equal(GS.screenLength(S, 1), '120', 'premise: its screen draws it at 5 days');
   assert.equal(row(S, EMERY, 1).Sk.forecastHours, '24', 'its picture on the card');
@@ -463,19 +467,28 @@ test('the five-series limit: a pick that would make a sixth series says so on a 
 });
 
 /**
- * The Your graphs rows in the page: [arg, name, where, metrics, room] per row, where '' on a row
- * that names no screens (a watch with one graph). Every row draws its graph.
+ * The Your graphs rows in the page: [what a tap opens, name, where it shows, metrics, why it is
+ * full] per row, '' for a line the row doesn't have. Every row draws its graph.
+ * @param {string} html The page's HTML.
+ * @returns {Array<Array<string>>} A forecast graph opens by its number, another by its dialog's id.
+ */
+function allRows(html) {
+  const line = '(?:<span class="ui-d">([^<]*)</span>)?';
+  const re = new RegExp('<div class="ui-row gl-row" role="listitem"><button type="button" class="gl-open"'
+    + ' (?:data-action="openGraph" data-action-arg|data-edit-sheet)="(\\w+)"><span class="ssel-pic gl-pic"'
+    + ' aria-hidden="true">(<svg [\\s\\S]*?)</span><span class="gl-txt"><span class="ui-n">([^<]*)</span>' + line
+    + '(?:<span class="ui-d gl-met">([^<]*)</span>)?' + line
+    + '</span><span class="chev nav" aria-hidden="true">&#8250;</span></button></div>', 'g');
+  return [...html.matchAll(re)].map((m) => [m[1]].concat(m.slice(3).map((text) => text || '')));
+}
+
+/**
+ * The forecast graphs' rows of them.
  * @param {string} html The page's HTML.
  * @returns {Array<Array<string>>}
  */
 function rows(html) {
-  const out = [], re = /<div class="ui-row gl-row" role="listitem"><button type="button" class="gl-open" data-action="openGraph" data-action-arg="(\d)"><span class="ssel-pic gl-pic" aria-hidden="true">([\s\S]*?)<\/span><span class="gl-txt"><span class="ui-n">([^<]*)<\/span>(?:<span class="ui-d">([^<]*)<\/span>)?<span class="ui-d gl-met">([^<]*)<\/span><span class="ui-d">([^<]*)<\/span><\/span><span class="chev nav" aria-hidden="true">&#8250;<\/span><\/button><\/div>/g;
-  let m;
-  while ((m = re.exec(html))) {
-    assert.match(m[2], /^<svg class="wiz-graph-scr" /, 'the row\'s picture of its graph');
-    out.push([m[1], m[3], m[4] || '', m[5], m[6]]);
-  }
-  return out;
+  return allRows(html).filter((r) => /^\d$/.test(r[0]));
 }
 
 /**
@@ -505,71 +518,74 @@ function chips(html) {
   return out;
 }
 
-test('the page: Your graphs lists each graph with its picture, where it shows, its metrics and the room left', () => {
+test('the page: Your graphs lists each graph with its picture, where it shows and its metrics, then the radar and health', () => {
   const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   const html = p.scroll.innerHTML;
-  assert.ok(html.indexOf('<span class="ttl" data-title-by="graphStyle">Your graphs</span>') !== -1, 'the card\'s title');
+  assert.deepEqual(cardTitles(html), ['Your graphs'], 'the pane\'s one card');
   assert.ok(html.indexOf('pane-seg') < html.indexOf('data-action="openGraph"'), 'under the pane switcher');
   assert.equal(html.indexOf('pin-blk'), -1, 'no pinned preview: each row draws its graph, its dialog pins it');
   const r = rows(html);
   assert.deepEqual(r.map((x) => [x[0], x[1], x[3], x[4]]), [
-    ['1', 'Graph 1', 'Precipitation %', 'Room for 3 more metrics'],
-    ['2', 'Long', 'Precipitation %, Cloud cover % (stripe)', 'Room for 2 more metrics']], 'a row per graph, a tap opens it');
+    ['1', 'Graph 1', 'Precipitation %', ''],
+    ['2', 'Long', 'Precipitation %, Cloud cover % (stripe)', '']], 'a row per graph, a tap opens it');
   assert.equal(r[0][2], '24 h · Default', 'its length and its screens');
   assert.match(r[1][2], /^\d+ h · Flick 1$/);
+  assert.deepEqual(allRows(html).slice(2), [['radarGraph', 'Rain radar', 'No screen', '', ''],
+    ['healthGraph', 'Health graph', 'No screen', '', '']], 'the graphs the watch has one of, each to its dialog');
   assert.ok(html.indexOf('id="nh-gl0"') !== -1 && html.indexOf('id="nh-gl1"') !== -1, 'each picture\'s ids its own');
-  assert.equal(html.indexOf('gl-lead'), -1, 'two graphs: no lead');
   ['pickGraph', 'renameGraph', 'ui-pen', 'deleteGraphStyle', 'graphOnScreen'].forEach((gone) =>
     assert.equal(html.indexOf(gone), -1, gone + ': the dialog\'s, not the list\'s'));
   assert.ok(html.indexOf('<button type="button" class="ui-row ui-new" data-action="newGraph">') !== -1,
     'New graph while a slot is free');
-  assert.ok(html.indexOf('<span class="ui-n">New graph</span><span class="ui-d">2 of 6 graphs</span>') !== -1, 'its count');
-  // A watch without graphs of its own: its one graph, untitled, named Forecast graph.
-  const b = bootGeneratedPage(TWO, 'basalt');
-  b.clickTab('graphs');
-  const bh = b.scroll.innerHTML;
-  assert.deepEqual(rows(bh), [['1', 'Forecast graph', '', 'Precipitation %', 'Room for 3 more metrics']]);
-  ['Your graphs', 'hdr-note', 'newGraph', 'gl-lead'].forEach((gone) => assert.equal(bh.indexOf(gone), -1, gone));
-  // One graph: the lead says what New graph is for.
-  const one = bootGeneratedPage(layout(['1', '1'], { provider: 'dwd' }), 'emery');
-  one.clickTab('graphs');
-  assert.equal(rows(one.scroll.innerHTML).length, 1);
-  assert.ok(one.scroll.innerHTML.indexOf('<div class="gl-lead">New graph gives a screen a graph of its own.</div>') !== -1);
-  assert.ok(one.scroll.innerHTML.indexOf('<span class="ui-n">New graph</span><span class="ui-d">1 of 6 graphs</span>') !== -1);
+  // A watch without graphs of its own: its one forecast graph, no New graph, and a health graph
+  // only where the page has settings for it (a heart-rate watch).
+  const list = (cfg, watch) => {
+    const page = bootGeneratedPage(cfg, watch);
+    page.clickTab('watchface:graphs');
+    assert.equal(page.scroll.innerHTML.indexOf('newGraph'), -1, watch);
+    return allRows(page.scroll.innerHTML);
+  };
+  const forecast = ['1', 'Forecast graph', 'Default, Flick 1', 'Precipitation %', ''];
+  assert.deepEqual(list(TWO, 'basalt'), [forecast, ['radarGraph', 'Rain radar', 'No screen', '', '']]);
+  assert.deepEqual(list(TWO, 'diorite').map((x) => x[1]), ['Forecast graph', 'Rain radar', 'Health graph']);
+  assert.deepEqual(list(TWO, 'aplite'), [['1', 'Forecast graph', '', 'Precipitation %', '']]);
+  // Where each shows, and the radar switched off.
+  const shown = { layoutPreset: 'custom', viewCount: '2', viewTop0: 'cal', viewBody0: 'forecast', viewTop1: 'none',
+    viewBody1: 'radar', provider: 'dwd' };
+  assert.deepEqual(list(Object.assign({}, shown, { radarMode: 'graph' }), 'basalt').map((x) => x[2]), ['Default', 'Flick 1']);
+  assert.equal(list({ radarEnabled: false }, 'basalt')[1][2], 'Off');
   // Six graphs: why there is no New graph.
   const full = bootGeneratedPage(Object.assign({}, TWO, { graphStyles: JSON.stringify({ names: [],
     styles: [null, { forecastHours: '48' }, { forecastHours: '12' }, {}, {}, {}] }) }), 'emery');
-  full.clickTab('graphs');
+  full.clickTab('watchface:graphs');
   assert.equal(rows(full.scroll.innerHTML).length, 6, 'a row per graph');
   assert.equal(full.scroll.innerHTML.indexOf('ui-new'), -1);
-  assert.ok(full.scroll.innerHTML.indexOf('You have 6 graphs, the most there can be. Delete one to make another.') !== -1);
+  assert.ok(full.scroll.innerHTML.indexOf('You have 6 forecast graphs, the most there can be. Delete one to make another.') !== -1);
 });
 
-test('a row\'s room: the graph\'s free lines, and on a graph the screens show no more than their five metrics leave', () => {
+test('a row says why its graph is full: every line taken, or the screens\' five metrics used up; nothing with room left', () => {
   assert.equal(GS.linesDrawn(EMERY), 4);
   assert.equal(GS.linesDrawn(BASALT), 4);
   assert.equal(GS.linesDrawn(null), 4, 'an unknown watch reads as one that draws them all');
-  const APLITE = platform.computeEnv({ platform: 'aplite' });
   assert.equal(GS.linesDrawn(APLITE), 2, 'aplite draws two lines');
-  const room = (S, env, k) => row(S, env, k).room;
-  assert.equal(room(layout(['1'], { secondaryLine: 'precip_prob', thirdLine: 'off', fourthLine: 'uv' }), APLITE, 0),
-    'Room for 1 more metric', 'a third line aplite does not draw leaves room in its two');
+  const full = (S, env, k) => row(S, env, k).full;
+  const aplite = (over) => full(layout(['1'], Object.assign({ secondaryLine: 'precip_prob' }, over)), APLITE, 0);
+  assert.equal(aplite({ thirdLine: 'off', fourthLine: 'uv' }), '', 'a third line aplite does not draw leaves room in its two');
+  assert.equal(aplite({ thirdLine: 'uv' }), 'Full: 2 metrics');
   // Graph 1 draws four metrics on the Default, Long the fifth on Flick 1.
   const four = layout(['1', '2'], { secondaryLine: 'precip_prob', thirdLine: 'uv', fourthLine: 'wind', fifthLine: 'gust',
     graphStyles: stylesItem({ secondaryLine: 'cloud', thirdLine: 'off', fourthLine: 'off', fifthLine: 'off' }) });
-  assert.equal(room(four, EMERY, 0), 'Full: 4 metrics', 'every line taken');
-  assert.equal(room(four, EMERY, 1), 'Full: the screens show 5 metrics', 'three lines free, the screens full');
-  assert.equal(room(Object.assign({}, four, { viewStyle1: '1' }), EMERY, 1), 'Room for 3 more metrics',
-    'a graph no screen shows: its free lines');
+  assert.equal(full(four, EMERY, 0), 'Full: 4 metrics', 'every line taken');
+  assert.equal(full(four, EMERY, 1), 'Full: the screens show 5 metrics', 'three lines free, the screens full');
+  assert.equal(full(Object.assign({}, four, { viewStyle1: '1' }), EMERY, 1), '', 'a graph no screen shows has its free lines');
   const three = Object.assign({}, four, { fifthLine: 'off' });
-  assert.equal(room(three, EMERY, 0), 'Room for 1 more metric');
-  assert.equal(room(three, EMERY, 1), 'Room for 1 more metric', 'the one the screens leave');
+  assert.deepEqual([full(three, EMERY, 0), full(three, EMERY, 1)], ['', ''], 'one more fits');
 });
 
 test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Done keeps them, × puts them back, Save stores them', async () => {
   const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   const revert = p.window.document.getElementById('revert');
   // Long's row picture: the card draws every graph at 24 hours (ADR 0016).
   const pic = () => /data-action-arg="2"><span class="ssel-pic gl-pic" aria-hidden="true">([\s\S]*?)<\/span>/
@@ -577,24 +593,24 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   p.tapAction('openGraph', 2);
   assert.equal(p.S.graphStylePick, '2');
   assert.equal(p.S.thirdLine, 'cloud', 'Long\'s values in the flat keys');
-  assert.equal(p.S.forecastHours, '24', 'at 24 hours, opened from the Graphs tab, though Long stores the long span');
+  assert.equal(p.S.forecastHours, '24', 'at 24 hours, opened from the list, though Long stores the long span');
   const dlg = p.modal.innerHTML;
   assert.ok(dlg.indexOf('<span class="dlg-kick">Your graphs</span>') !== -1, 'the list it came from, over the title');
   assert.ok(dlg.indexOf('id="esheet-ttl-graph">Long</span>') !== -1, 'the graph\'s name as the title');
   assert.ok(dlg.indexOf('<div class="pin dlg-pin">') !== -1, 'its preview pinned at the top');
-  assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Show on'],
-    'no Other card, no Axis values and no Shading and colors: the length and the display are each screen\'s');
+  assert.deepEqual(cardTitles(dlg), ['Lines', 'Show on'],
+    'no Axis values: the length and the display are each screen\'s');
   assert.equal(dlg.indexOf('data-k="forecastHours"'), -1, 'no Forecast length row');
   ['forecastAxisNumbers', 'gridLines', 'gridValues', 'dayNightShading', 'forecastAxisScale', 'largeGraphFont'].forEach((key) =>
     assert.equal(dlg.indexOf('data-k="' + key + '"'), -1, 'no ' + key + ' row: the screen\'s (docs/adr/0017)'));
-  assert.ok(cardsOf(dlg).some((c) => c[0] === '' && c[1].indexOf('data-edit-sheet="graphColors"') !== -1),
-    'Graph colors, a card of its own');
+  assert.deepEqual(cardsOf(dlg).map((c) => c[0]), ['Lines', '', '', 'Show on'], 'the rain bars\' card and the colors\'');
+  assert.ok(cardsOf(dlg)[1][1].indexOf('>Rain bars<') !== -1 && cardsOf(dlg)[2][1].indexOf('data-edit-sheet="graphColors"') !== -1);
   assert.ok(dlg.endsWith('</div></div></div></div><button type="button" class="ui-del" data-action="deleteGraphStyle">Delete Long'
     + '</button></div>'), 'Delete under the last card, by the graph\'s name');
   assert.equal(revert.hidden, true, 'opening a graph is no change');
   const listBefore = rows(p.scroll.innerHTML), picBefore = pic();
   assert.equal(listBefore.length, 2);
-  p.tapSegment('barSource', 'off', 'modal');
+  p.clickModalToggle('barSource');
   assert.equal(p.S.barSource, 'off');
   assert.equal(revert.hidden, false, 'an edit is');
   assert.equal(pic(), picBefore,
@@ -612,7 +628,7 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   // × puts back what the dialog changed.
   p.tapAction('openGraph', 2);
   assert.equal(p.S.barSource, 'off', 'Long with its edit, in the flat keys while its dialog is open');
-  p.tapSegment('barSource', 'rain', 'modal');
+  p.clickModalToggle('barSource');
   p.cancelDialog();
   assert.equal(p.S.barSource, 'rain', 'the first graph\'s');
   assert.equal(GS.parse(p.S).styles[1].barSource, 'off', 'Long keeps the edit Done stored');
@@ -626,6 +642,18 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
   assert.equal(blob[GSP.AT], undefined, 'the dialog\'s length is the page\'s own too');
 });
 
+test('the page: a graph\'s dialog links to the screens, which leaves it with its edits kept', () => {
+  const p = bootGeneratedPage(TWO, 'emery');
+  p.clickTab('watchface:graphs');
+  p.tapAction('openGraph', 2);
+  p.clickModalToggle('barSource');
+  p.tapLink({ 'data-goto-section': 'screens' }, 'modal');
+  assert.equal(p.modal.innerHTML, '', 'the dialog closed');
+  assert.match(p.scroll.innerHTML, /aria-selected="true" data-pane="watchface:screens"/, 'on Screens');
+  assert.deepEqual([p.S.barSource, p.S[GSP.SWAP]], ['rain', undefined], 'the first graph back in the flat keys');
+  assert.equal(GS.parse(p.S).styles[1].barSource, 'off', 'Long keeps its edit');
+});
+
 /**
  * The cards of an open dialog's HTML, each split at its title: [title, its HTML] ('' for an
  * untitled card).
@@ -633,7 +661,7 @@ test('the page: a row opens its graph\'s dialog; its edits are that graph\'s, Do
  * @returns {Array<Array<string>>}
  */
 function cardsOf(html) {
-  return html.split('<div class="card').slice(1).map((card) => {
+  return html.split(/<div class="card(?!Hdr)/).slice(1).map((card) => {
     const m = /<span class="ttl">([^<]*)<\/span>/.exec(card.split('<div class="row')[0]);
     return [m ? m[1] : '', card];
   });
@@ -641,18 +669,15 @@ function cardsOf(html) {
 
 test('the page: the one graph\'s dialog on a watch without graphs of its own', () => {
   const b = bootGeneratedPage(TWO, 'basalt');
-  b.clickTab('graphs');
+  b.clickTab('watchface:graphs');
   b.tapAction('openGraph', 1);
   const dlg = b.modal.innerHTML;
-  assert.ok(dlg.indexOf('<span class="dlg-kick">Graphs</span>') !== -1, 'the tab over the title');
+  assert.ok(dlg.indexOf('<span class="dlg-kick">Your graphs</span>') !== -1, 'the list it came from, over the title');
   assert.ok(dlg.indexOf('id="esheet-ttl-graph">Forecast graph</span>') !== -1);
-  assert.deepEqual(cardTitles(dlg), ['Lines', 'Rain bars', 'Other']);
-  // As before grid lines: the shading in Other, Graph colors in an untitled card of its own.
-  const other = cardsOf(dlg).find((c) => c[0] === 'Other')[1];
-  assert.ok(other.indexOf('Day / night shading') !== -1, 'the shading in Other');
-  assert.equal(other.indexOf('graphColors'), -1);
-  assert.ok(cardsOf(dlg).some((c) => c[0] === '' && c[1].indexOf('data-edit-sheet="graphColors"') !== -1),
-    'Graph colors, a card of its own');
+  assert.deepEqual(cardsOf(dlg).map((c) => c[0]), ['Lines', '', '']);
+  const look = cardsOf(dlg)[2][1];
+  assert.ok(look.indexOf('Day / night shading') !== -1
+    && look.indexOf('Day / night shading') < look.indexOf('data-edit-sheet="graphColors"'), 'the shading over the colors');
   ['data-k="gridLines"', 'data-k="gridValues"', 'data-k="forecastAxisNumbers"', 'data-k="largeGraphFont"', 'Axis values']
     .forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
   ['data-dlg-rename', 'deleteGraphStyle', 'graphOnScreen'].forEach((gone) => assert.equal(dlg.indexOf(gone), -1, gone));
@@ -660,7 +685,7 @@ test('the page: the one graph\'s dialog on a watch without graphs of its own', (
 
 test('the page: the temperature\'s colors are each graph\'s own; a graph stored before them starts on the defaults', async () => {
   const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   // A graph's Temperature colors, two dialogs in from its own.
   const openTemp = (page, n) => {
     if (n) { page.tapAction('openGraph', n); }
@@ -706,7 +731,7 @@ test('the page: the temperature\'s colors are each graph\'s own; a graph stored 
   assert.deepEqual([blob].concat(GS.parse(blob).styles.filter(Boolean)).map((s) => [s.colorByTemp, s.gcTempColdDark]),
     [[true, '#FFFFFF'], [false, '#00AAFF'], [false, '#00AAFF']], 'stored by graph');
   const q = bootGeneratedPage(Object.assign({}, TWO, { colorByTemp: false }), 'emery');
-  q.clickTab('graphs');
+  q.clickTab('watchface:graphs');
   q.tapAction('newGraph');
   q.pickOption('graphStyleNewFrom', 'clean');
   openTemp(q);
@@ -719,9 +744,9 @@ test('the page: Revert puts every graph back, the pick too', () => {
   const opened = p.S.graphStyles;
   assert.deepEqual(GS.valuesOf(p.S, 1), GS.valuesOf(Object.assign({}, p.S, { graphStyles: TWO.graphStyles }), 1),
     'premise: Long draws as stored');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('openGraph', 2);
-  p.tapSegment('barSource', 'off', 'modal');
+  p.clickModalToggle('barSource');
   p.doneDialog();
   assert.notEqual(p.S.graphStyles, TWO.graphStyles, 'premise: Long edited');
   p.window.document.getElementById('revert').dispatch('click', { target: {} });
@@ -736,11 +761,11 @@ test('the page: Revert puts every graph back, the pick too', () => {
 test('the page: New graph from a template opens the new graph\'s dialog, its name ready to type; a seventh is not offered', async () => {
   const WF = require('../../../src/pkjs/page/settings/wizard/wizard-forecast.js');
   const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('newGraph');
   const sheet = p.modal.innerHTML;
   assert.match(sheet, /New graph/);
-  assert.ok(sheet.indexOf('<div class="ssel-lead">Start from a template. You get your own copy, and the template stays as it is.</div>') !== -1);
+  assert.ok(sheet.indexOf('<div class="ssel-lead">Select a template to start from. You can change everything later.</div>') !== -1);
   assert.equal(sheet.indexOf('ssel-chk'), -1, 'nothing ticked');
   assert.deepEqual([...sheet.matchAll(/data-select-pick="([a-z0-9]+)"/g)].map((m) => m[1]),
     WF.LOOKS.map((look) => look.id).concat(['copy1', 'copy2']), 'the templates in their order, then a copy of each graph');
@@ -785,7 +810,7 @@ test('the page: New graph from a template opens the new graph\'s dialog, its nam
   assert.ok(p.modal.innerHTML.indexOf('data-dlg-rename-in maxlength="24" autocomplete="off" aria-label="Graph name"'
     + ' placeholder="Graph 3" value="Graph 3">') !== -1, 'its dialog, the name field open');
   // The template's values, in the flat keys while it shows (wizard-forecast.js LOOKS, the one
-  // definition of a template), drawn at 24 hours, as from the Graphs tab every graph is.
+  // definition of a template), drawn at 24 hours, as from the list every graph is.
   const clean = WF.lookOf('clean');
   assert.equal(p.S.forecastHours, '24');
   Object.keys(clean.over).forEach((k) => assert.equal(p.S[k], clean.over[k], k));
@@ -794,8 +819,6 @@ test('the page: New graph from a template opens the new graph\'s dialog, its nam
   assert.equal(GS.name(p.S, 2), 'Weekend', 'named as it is made');
   p.doneDialog();
   const html = p.scroll.innerHTML;
-  assert.ok(html.indexOf('<span class="ui-n">New graph</span><span class="ui-d">3 of 6 graphs</span>') !== -1,
-    'three graphs: room for three more');
   assert.deepEqual(rows(html).map((x) => x[1]), ['Graph 1', 'Long', 'Weekend']);
   assert.equal(rows(html)[2][2], 'No screen', 'a new graph is on no screen yet');
   const blob = await p.save();
@@ -806,7 +829,7 @@ test('the page: New graph from a template opens the new graph\'s dialog, its nam
 
 test('the page: New graph as a copy of a graph; a renamed graph keeps its default name from a new one', () => {
   const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('newGraph');
   p.pickOption('graphStyleNewFrom', 'copy2');
   const N = GSP.normalize(p.S);
@@ -826,7 +849,7 @@ test('the page: New graph as a copy of a graph; a renamed graph keeps its defaul
 
 test('the page: a graph\'s name is its dialog\'s title; OK, Enter and leaving the field store it, Escape keeps it, × puts it back', () => {
   const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('openGraph', 2);
   assert.ok(p.modal.innerHTML.indexOf('<button type="button" class="ui-pen" data-dlg-rename aria-label="Rename Long">') !== -1,
     'the title\'s pencil');
@@ -879,7 +902,7 @@ test('the page: a graph\'s name is its dialog\'s title; OK, Enter and leaving th
 
 test('the page: Delete in a graph\'s dialog closes it and moves its screens to the first graph; Undo on the list brings both back', () => {
   const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('openGraph', 1);
   assert.equal(p.modal.innerHTML.indexOf('deleteGraphStyle'), -1, 'the first graph has no Delete');
   p.doneDialog();
@@ -904,7 +927,7 @@ test('the page: Delete in a graph\'s dialog closes it and moves its screens to t
 test('Revert takes a deleted graph\'s Undo with it: a tap on Undo then brings back nothing Revert put back', () => {
   const p = bootGeneratedPage(TWO, 'emery', { dialog: true });
   const opened = p.stored();
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('openGraph', 2);
   p.tapAction('deleteGraphStyle', undefined, 'modal');
   assert.match(p.scroll.innerHTML, /Long deleted\./);
@@ -930,7 +953,7 @@ test('the screen editor: with several graphs a chip per graph adds the forecast 
     + ui.dropdown('66 h', { 'data-se': 'len', 'data-j': fc(), 'aria-haspopup': 'dialog',
       'aria-label': 'Forecast length: 66 h' })
     + ui.dropdown('Fill', { 'data-se': 'size', 'data-j': fc(), 'aria-haspopup': 'dialog', 'aria-label': 'Size: Fill' })
-    + ui.editButton('Edit', { 'data-se': 'editgraph', 'data-j': fc(), 'aria-haspopup': 'dialog', 'aria-label': 'Edit Long' })
+    + ui.editButton('Edit', { 'data-se': 'edit', 'data-j': fc(), 'aria-haspopup': 'dialog', 'aria-label': 'Edit Long' })
     + '</span></div>') !== -1, editorRow(body(), fc()));
   ['data-se="style"', 'editstyle', 'se-graph'].forEach((gone) => assert.equal(body().indexOf(gone), -1, gone));
   // ✕ it: a chip per graph by its name, in the forecast graph's place.
@@ -981,7 +1004,7 @@ test('the screen editor: a graph that would make the screens show a sixth metric
   assert.deepEqual(editorAddChips(body()).filter((c) => /^(Graph 1|Long|Sky)/.test(c)), ['Graph 1', 'Long (off)', 'Sky']);
   assert.ok(body().indexOf(ui.chip('Long', { 'data-se': 'add', 'data-k': 'fc', 'data-g': 1, 'aria-disabled': 'true' },
     { icon: 'plus', dim: true })) !== -1, 'greyed out, still a tap');
-  assert.equal(body().indexOf('The watch can show 5 metrics'), -1, 'no note under the chips: the Graphs tab explains the limit');
+  assert.equal(body().indexOf('The watch can show 5 metrics'), -1, 'no note under the chips: the Your graphs card explains the limit');
   // A tap on it says why and adds nothing.
   const toast = p.editor().querySelector('[data-se-toast]');
   p.tapEditor({ se: 'add', k: 'fc', g: 1 });
@@ -1107,7 +1130,7 @@ test('the page: Show on in a graph\'s dialog puts the graph on a screen or takes
   const S = layout(['1', '1', '1'], { provider: 'dwd', forecastHours: '24', viewBody2: 'none', viewTop2: 'cal',
     graphStyles: stylesItem({ forecastHours: '48', thirdLine: 'cloud', thirdLineStyle: 'stripeTop' }) });
   const p = bootGeneratedPage(S, 'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   // Graph 1: its ticks stay (a screen draws it unless it has another graph).
   p.tapAction('openGraph', 1);
   assert.deepEqual(chips(p.modal.innerHTML), [['Default', 'kept'], ['Flick 1', 'kept'], ['Flick 2', 'dim']]);
@@ -1144,7 +1167,7 @@ test('the page: Show on in a graph\'s dialog puts the graph on a screen or takes
   assert.equal(blob.forecastHours, '24', 'the first graph back in the flat keys');
   // One graph: nothing to show on.
   const one = bootGeneratedPage(layout(['1', '1'], { provider: 'dwd' }), 'emery');
-  one.clickTab('graphs');
+  one.clickTab('watchface:graphs');
   one.tapAction('openGraph', 1);
   assert.equal(cardTitles(one.modal.innerHTML).indexOf('Show on'), -1);
   assert.equal(one.modal.innerHTML.indexOf('ui-chip'), -1);
@@ -1153,7 +1176,7 @@ test('the page: Show on in a graph\'s dialog puts the graph on a screen or takes
     secondaryLine: 'precip_prob', thirdLine: 'uv', fourthLine: 'wind', fifthLine: 'gust',
     graphStyles: stylesItem({ secondaryLine: 'cloud', thirdLine: 'pressure', fourthLine: 'off', fifthLine: 'off' }) });
   const q = bootGeneratedPage(busy, 'emery');
-  q.clickTab('graphs');
+  q.clickTab('watchface:graphs');
   q.tapAction('openGraph', 2);
   // Graph 1 draws four series on the other screen, so Long's cloud and pressure would make six
   // on either.
@@ -1166,92 +1189,72 @@ test('the page: Show on in a graph\'s dialog puts the graph on a screen or takes
 });
 
 /**
- * The Your graphs card's header note: how many metrics the screens use ("2/5"), its words for a
- * screen reader, and whether its '?' is on.
+ * The Your graphs card's header note, and whether its '?' is on.
  * @param {string} html The page's HTML.
- * @returns {?{text: string, label: string, open: boolean}} null when the header has none
+ * @returns {?{text: string, open: boolean}} null when the header has none
  */
 function headerNote(html) {
-  const m = /<span class="ttl" data-title-by="graphStyle">Your graphs<\/span><\/span><span class="hdr-note"><span aria-hidden="true">([^<]*)<\/span><span class="sr-only">([^<]*)<\/span><button type="button" class="info-q( on)?" data-info="n:graphs:graphStyle\/0" aria-expanded="(true|false)"/.exec(html);
-  return m ? { text: m[1], label: m[2], open: m[4] === 'true' } : null;
+  const m = /<span class="ttl">Your graphs<\/span><\/span><span class="hdr-note">([^<]*)<button type="button" class="info-q( on)?" data-info="n:watchface:graphStyle\/0" aria-expanded="(true|false)"/.exec(html);
+  return m ? { text: m[1], open: m[3] === 'true' } : null;
 }
 
-// What the note's '?' says after the metrics active (metricsNote).
+// What the note's '?' says after the metrics in use (metricsNote).
 const COUNTS = '<p class="intro-more">The graphs on your screens can show 5 metrics between them, up to 4 in one graph.'
   + ' A metric in two graphs counts once, or twice when they draw it differently: as a line and as a stripe, or with all'
   + ' values and with alerts only. Temperature, the rain bars, and a graph no screen shows don&#39;t count.</p>';
 
-test('the page: Your graphs\' header counts the metrics the screens use, "2/5 metrics active"; its \'?\' says which', () => {
-  // Graph 1 draws the rain chance on the Default; Long the rain chance too and the cloud stripe
-  // on Flick 1: the rain chance counts once.
-  const p = bootGeneratedPage(TWO, 'emery');
-  p.clickTab('graphs');
-  let html = p.scroll.innerHTML;
-  // The count and what it counts, on the title's right (the owner's, 2026-11-09); what it
-  // means waits behind the '?'.
-  assert.deepEqual(headerNote(html), { text: '2/5 metrics active', label: '2 of 5 metrics active', open: false });
-  assert.equal(html.indexOf('Active:'), -1);
-  p.toggleInfo('n:graphs:graphStyle/0');
-  html = p.scroll.innerHTML;
+test('the page: Your graphs\' header says when the screens use all five metrics; its \'?\' says which and how to make room', () => {
+  // Graph 1 draws four metrics on the Default, Long the rain chance too and a fifth on Flick 1.
+  const five = Object.assign({}, TWO, { secondaryLineStyle: 'line', thirdLine: 'uv', fourthLine: 'wind', fifthLine: 'gust',
+    graphStyles: stylesItem({ secondaryLine: 'precip_prob', secondaryLineStyle: 'line', thirdLine: 'cloud',
+      thirdLineStyle: 'line', fourthLine: 'off', fifthLine: 'off' }) });
+  const p = bootGeneratedPage(five, 'emery');
+  p.clickTab('watchface:graphs');
+  assert.deepEqual(headerNote(p.scroll.innerHTML), { text: 'All 5 metrics in use', open: false });
+  assert.equal(p.scroll.innerHTML.indexOf('In use:'), -1);
+  p.toggleInfo('n:watchface:graphStyle/0');
+  const html = p.scroll.innerHTML;
   assert.equal(headerNote(html).open, true);
-  const info = '<div class="intro">Active: Precipitation %, Cloud cover % (stripe).' + COUNTS + '</div>';
-  assert.ok(html.indexOf(info) !== -1, 'the metrics active, then what counts');
+  const info = '<div class="intro">In use: Precipitation %, UV Index, Wind speed, Wind gusts, Cloud cover %. To make room,'
+    + ' turn off a line in one of your graphs.' + COUNTS + '</div>';
+  assert.ok(html.indexOf(info) !== -1, 'the metrics in use, how to make room, then what counts');
   assert.ok(html.indexOf(info) < html.indexOf('data-action="openGraph"'), 'first in the card');
-  p.toggleInfo('n:graphs:graphStyle/0');
-  assert.equal(p.scroll.innerHTML.indexOf('Active:'), -1, 'the \'?\' again hides it');
+  p.toggleInfo('n:watchface:graphStyle/0');
+  assert.equal(p.scroll.innerHTML.indexOf('In use:'), -1, 'the \'?\' again hides it');
   // It follows the screens: Long off Flick 1 draws Graph 1 there, and a graph no screen shows
   // does not count.
   p.tapAction('openGraph', 2);
   p.tapAction('graphOnScreen', 1, 'modal');
   p.doneDialog();
   assert.equal(p.S.viewStyle1, '1');
-  assert.equal(headerNote(p.scroll.innerHTML).text, '1/5 metrics active');
-  // And the lines: a third metric on Long while it is back on Flick 1.
-  p.tapAction('openGraph', 2);
-  p.tapAction('graphOnScreen', 1, 'modal');
-  p.openNestedSheet('lineThird');
-  p.pickOption('fourthLine', 'gust');
-  p.backDialog();
-  p.doneDialog();
-  assert.equal(GS.settingsFor(GSP.normalize(p.S), 1).fourthLine, 'gust', 'Long\'s');
-  assert.equal(headerNote(p.scroll.innerHTML).text, '3/5 metrics active');
+  assert.equal(headerNote(p.scroll.innerHTML), null, 'four: nothing to say');
   // The same on a page with every info text behind a '?' (Hide info text).
-  const hidden = bootGeneratedPage(Object.assign({}, TWO, { hideInfoText: true }), 'emery');
-  hidden.clickTab('graphs');
-  assert.deepEqual(headerNote(hidden.scroll.innerHTML), { text: '2/5 metrics active', label: '2 of 5 metrics active',
-    open: false });
-  // A watch without graphs of its own has no card, so no count.
-  const b = bootGeneratedPage(TWO, 'basalt');
-  b.clickTab('graphs');
-  assert.equal(b.scroll.innerHTML.indexOf('hdr-note'), -1);
+  const hidden = bootGeneratedPage(Object.assign({}, five, { hideInfoText: true }), 'emery');
+  hidden.clickTab('watchface:graphs');
+  assert.deepEqual(headerNote(hidden.scroll.innerHTML), { text: 'All 5 metrics in use', open: false });
 });
 
-test('the metrics count: a line and a stripe of one metric count twice; all five active says how to make room', () => {
+test('the metrics in use: a line and a stripe of one metric count twice, and so do all values and alerts only', () => {
   const note = PC.displayResolvers.get('graphMetricsNote');
   assert.equal(note, GSP.metricsNote, 'the Your graphs card\'s note');
-  const both = layout(['1', '2'], { secondaryLine: 'cloud', secondaryLineStyle: 'line', thirdLine: 'off', fourthLine: 'off',
-    fifthLine: 'off', graphStyles: stylesItem({ secondaryLine: 'cloud', secondaryLineStyle: 'stripeTop' }) });
-  assert.deepEqual(note(both, EMERY), { text: '2/5 metrics active', label: '2 of 5 metrics active',
-    info: 'Active: Cloud cover %, Cloud cover % (stripe).' + COUNTS });
-  const full = layout(['1', '2'], { secondaryLine: 'precip_prob', thirdLine: 'uv', fourthLine: 'wind', fifthLine: 'gust',
-    graphStyles: stylesItem({ secondaryLine: 'cloud', thirdLine: 'off', fourthLine: 'off', fifthLine: 'off' }) });
-  assert.deepEqual(note(full, EMERY), { text: '5/5 metrics active', label: '5 of 5 metrics active',
-    info: 'Active: Precipitation %, UV Index, Wind speed, Wind gusts, Cloud cover %. To make room, turn off a line in one of'
-      + ' your graphs.' + COUNTS });
-  // All values in one graph and alerts only in another count twice, each named (the owner's,
-  // 2026-11-10: each graph its own Visible values).
-  const shows = layout(['1', '2'], { secondaryLine: 'uv', thirdLine: 'off', fourthLine: 'off', fifthLine: 'off',
-    uvLineShow: 'all', graphStyles: stylesItem({ secondaryLine: 'uv', uvLineShow: 'alert' }) });
-  assert.equal(note(shows, EMERY).info.split('.')[0], 'Active: UV Index, UV Index (alerts only)');
-  // No screen with a forecast graph: nothing active.
-  const none = layout(['1'], { viewBody0: 'none' });
-  assert.deepEqual(note(none, EMERY), { text: '0/5 metrics active', label: '0 of 5 metrics active',
-    info: 'No screen shows a forecast graph yet.' + COUNTS });
-  // While the pane shows another graph (the swap), the count is the stored settings'.
-  const W = Object.assign({}, full);
+  const inUse = (one, two) => {
+    const n = note(layout(['1', '2'], Object.assign({ secondaryLineStyle: 'line', thirdLine: 'uv', fourthLine: 'wind',
+      fifthLine: 'off' }, one, { graphStyles: stylesItem(two) })), EMERY);
+    return n && n.info.split('.')[0];
+  };
+  const others = { thirdLine: 'gust', fourthLine: 'off' };
+  assert.equal(inUse({ secondaryLine: 'cloud' }, Object.assign({ secondaryLine: 'cloud', secondaryLineStyle: 'line' }, others)),
+    null, 'cloud as a line in both: four');
+  assert.equal(inUse({ secondaryLine: 'cloud' }, Object.assign({ secondaryLine: 'cloud', secondaryLineStyle: 'stripeTop' },
+    others)), 'In use: Cloud cover %, UV Index, Wind speed, Cloud cover % (stripe), Wind gusts');
+  assert.equal(inUse({ secondaryLine: 'pressure', uvLineShow: 'all' }, { secondaryLine: 'uv', uvLineShow: 'alert',
+    thirdLine: 'gust', fourthLine: 'off' }), 'In use: Air pressure (hPa), UV Index, Wind speed, UV Index (alerts only), Wind gusts');
+  // While a dialog shows another graph (the swap), the note is the stored settings'.
+  const W = Object.assign({}, FULL_FIVE);
   GSP.swapIn(W, 1);
-  assert.equal(note(W, EMERY).text, '5/5 metrics active');
-  assert.equal(note(full, BASALT), null, 'a watch without graphs of its own');
+  assert.equal(note(W, EMERY).text, 'All 5 metrics in use');
+  assert.equal(note(layout(['1'], { viewBody0: 'none' }), EMERY), null, 'no screen with a forecast graph');
+  assert.equal(note(FULL_FIVE, BASALT), null, 'a watch without graphs of its own');
 });
 
 test('a screen picture draws its forecast graph with the screen\'s style', () => {
@@ -1275,33 +1278,28 @@ test('a screen picture draws its forecast graph with the screen\'s style', () =>
 
 test('a shared row says every graph shares it, while more than one graph exists; a screen\'s sheet says every screen does', () => {
   // The rows of the keys every graph shares (graph-styles.js SHARED): the Wind and Pressure graph
-  // scales in a line's dialog and Larger graph fonts in the Watchface tab's Screens card say every
-  // graph shares them; the scale went to a screen's forecast graph sheet with High and low
-  // (docs/adr/0017), and says every screen does (screens-page.js 'screenGraphShared',
-  // test/page/layout/config-screens-page.test.js).
+  // scales in a line's dialog say every graph shares them, and the scale in a screen's forecast graph
+  // sheet (docs/adr/0017) that every screen does (screens-page.js 'screenGraphShared',
+  // test/page/layout/config-screens-page.test.js). Larger graph fonts is in the Style pane, where
+  // every setting is every screen's, so it says nothing.
   const schema = require('../../../src/pkjs/page/settings/schema.js');
   const tails = {};
   require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(schema, (it) => {
-    if (GS.SHARED.indexOf(it.messageKey) !== -1) { (tails[it.messageKey] = tails[it.messageKey] || new Set()).add(it.hintTailFrom.resolver); }
+    if (GS.SHARED.indexOf(it.messageKey) !== -1) { (tails[it.messageKey] = tails[it.messageKey] || new Set()).add((it.hintTailFrom || {}).resolver); }
   });
   assert.deepEqual(Object.keys(tails).sort(), GS.SHARED.slice().sort(), 'every shared key has a row');
   assert.deepEqual(Object.keys(tails).sort().map((k) => [k, [...tails[k]]]), [['forecastAxisScale', ['screenGraphShared']],
-    ['largeGraphFont', ['graphStyleShared']], ['pressureScale', ['graphStyleShared']], ['windScale', ['graphStyleShared']]]);
+    ['largeGraphFont', [undefined]], ['pressureScale', ['graphStyleShared']], ['windScale', ['graphStyleShared']]]);
   assert.equal(GSP.sharedHint(TWO, EMERY), 'Every graph shares this.');
   assert.equal(GSP.sharedHint(layout(['1']), EMERY), '', 'one style: no tail');
   assert.equal(GSP.sharedHint(TWO, BASALT), '', 'a watch without styles: none');
   // On the page: Long's wind line shows the Wind graph scale, with the tail.
   const p = bootGeneratedPage(Object.assign({}, TWO, { graphStyles: stylesItem({ forecastHours: '48', thirdLine: 'wind' }) }),
     'emery');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.tapAction('openGraph', 2);
   p.openNestedSheet('lineSecond');
   p.openAllMore('modal');
   assert.match(p.modal.innerHTML, /data-k="windScale"/);
   assert.ok(p.modal.innerHTML.indexOf('Every graph shares this.') !== -1, 'the Wind graph scale says so');
-});
-
-test('the card\'s lead: with one graph what New graph is for; with more the rows speak for themselves', () => {
-  assert.equal(GSP.cardHint(TWO), '');
-  assert.equal(GSP.cardHint(layout(['1', '1'])), 'New graph gives a screen a graph of its own.');
 });

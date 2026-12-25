@@ -1,5 +1,5 @@
-// test/page/settings/settings-restructure.test.js — the six-tab settings page (Weather · Watchface ·
-// Status bars · Alerts · Graphs · Setup) as a user drives it: the shared Night hours and
+// test/page/settings/settings-restructure.test.js — the settings page's four tabs (Weather · Watchface ·
+// Alerts · Setup) and Watchface's four panes as a user drives them: the shared Night hours and
 // its Separate hours, the full-screen dialogs' Done / × / ‹, and a page that saves the
 // same values however much of it was opened. Through the real generated page (the
 // harness boots page.generated.js against a fake DOM).
@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
+const { activePane } = require('../../helpers/page-rows.js');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 // The engine reads the shared dual-use modules off global.PConf: load them first.
 require('../../../src/pkjs/config-ui/lib/schema-walk.js');
@@ -19,11 +20,30 @@ const nightHours = require('../../../src/pkjs/page/theme/night-hours.js');
 const PAIRS = [['backlightDimStartHour', 'backlightDimEndHour'], ['themeAutoStartHour', 'themeAutoEndHour'],
   ['sleepStartHour', 'sleepEndHour']];
 
-test('the six tabs, in order; Watchface opens', () => {
-  assert.deepEqual(schema.tabs.map(t => t.id), ['weather', 'watchface', 'watch', 'alerts', 'graphs', 'setup']);
-  assert.deepEqual(schema.tabs.map(t => t.label), ['Weather', 'Watchface', 'Status bars', 'Alerts', 'Graphs', 'Setup']);
+test('the four tabs, in order; Watchface opens, on its first pane', () => {
+  assert.deepEqual(schema.tabs.map(t => t.label), ['Weather', 'Watchface', 'Alerts', 'Setup']);
+  assert.deepEqual(schema.tabs.filter(t => t.panes).map(t => [t.id, t.panes.map(pane => pane.label)]),
+    [['watchface', ['Screens', 'Status bars', 'Graphs', 'Style']]]);
+  assert.equal(activePane(bootGeneratedPage({ provider: 'dwd' }, 'emery')), 'watchface:screens');
   assert.equal(E.initialTab(schema, {}), 'watchface');
   assert.equal(E.initialTab(schema, { startOnWeatherTab: true }), 'weather');
+});
+
+test('the arrow keys go from pane to pane, round the ends; Home and End to the first and the last', () => {
+  const page = bootGeneratedPage({ provider: 'dwd' }, 'emery');
+  /** Press a key on the shown pane's segment: the pane shown then, and whether the page took the key. */
+  const press = (key) => {
+    const ids = [...page.scroll.innerHTML.matchAll(/data-pane="([^"]+)"/g)].map((m) => m[1]);
+    const all = ids.map((id) => ({ click: () => page.clickPane(...id.split(':')) }));
+    const on = all[ids.indexOf(activePane(page))];
+    let taken = false;
+    on.parentNode = { querySelectorAll: () => all };
+    on.closest = (sel) => (sel === '[data-pane]' ? on : null);
+    page.scroll.dispatch('keydown', { key, target: on, preventDefault() { taken = true; } });
+    return [activePane(page).split(':')[1], taken];
+  };
+  assert.deepEqual(['ArrowRight', 'End', 'ArrowRight', 'ArrowLeft', 'Home', 'x'].map(press),
+    [['bars', true], ['style', true], ['screens', true], ['style', true], ['screens', true], ['screens', false]]);
 });
 
 test('page-only keys are never stored: the Night hours, Separate hours and the Rain radar picker', () => {
@@ -64,24 +84,25 @@ test('page-only keys are never stored: the Night hours, Separate hours and the R
     [], 'nor each slot\'s Updates rows, as its dialog binds them');
 });
 
-test('the info text shows by default; Misc\'s Hide info text puts it behind ? buttons, page-only', async () => {
+test('the info text shows by default; Setup\'s Hide info text puts it behind ? buttons, page-only', async () => {
+  const hint = 'Auto matches the Pebble app\'s light or dark theme.';
   const p = bootGeneratedPage({ provider: 'dwd' }, 'basalt');
   p.clickTab('setup');
   let html = p.scroll.innerHTML;
   assert.equal(html.indexOf('info-q'), -1, 'no ? by default');
-  assert.ok(html.indexOf('Open this settings page on the Weather tab instead of Watchface.') !== -1, 'hints in view');
-  assert.ok(/<span class="ttl">Misc<\/span>[\s\S]*?data-k="hideInfoText"/.test(html), 'the toggle sits in Misc');
+  assert.ok(html.indexOf(hint) !== -1, 'hints in view');
   p.clickToggle('hideInfoText');
   html = p.scroll.innerHTML;
-  assert.ok(html.indexOf('data-info="k:startOnWeatherTab"') !== -1, 'the ? buttons appear at once');
-  assert.equal(html.indexOf('Open this settings page on the Weather tab instead of Watchface.'), -1, 'and the text goes');
-  p.toggleInfo('k:startOnWeatherTab');
-  assert.ok(p.scroll.innerHTML.indexOf('Open this settings page on the Weather tab instead of Watchface.') !== -1);
+  assert.ok(html.indexOf('data-info="k:configTheme"') !== -1, 'the ? buttons appear at once');
+  assert.equal(html.indexOf('data-info="k:startOnWeatherTab"'), -1, 'but on a row whose label says it all');
+  assert.equal(html.indexOf(hint), -1, 'and the text goes');
+  p.toggleInfo('k:configTheme');
+  assert.ok(p.scroll.innerHTML.indexOf(hint) !== -1);
   const blob = await p.save();
   assert.equal(blob.hideInfoText, true, 'the choice is kept with the page\'s settings');
   const again = bootGeneratedPage({ provider: 'dwd', hideInfoText: true }, 'basalt');
   again.clickTab('setup');
-  assert.ok(again.scroll.innerHTML.indexOf('data-info="k:startOnWeatherTab"') !== -1, 'and the page reopens that way');
+  assert.ok(again.scroll.innerHTML.indexOf('data-info="k:configTheme"') !== -1, 'and the page reopens that way');
 });
 
 test('Separate hours reads the pairs the night features use, ignoring the ones they do not', () => {
@@ -103,7 +124,7 @@ test('shared Night hours: one pick writes all three pairs; the page shows one ro
   // on custom hours that match theirs.
   const p = bootGeneratedPage({ provider: 'dwd', themeAuto: true, themeAutoMode: 'manual', themeAutoStartHour: '0',
     themeAutoEndHour: '7' }, 'emery');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   assert.ok(p.scroll.innerHTML.indexOf('<div class="lbl">Night hours</div>') !== -1, 'the one shared row');
   ['backlightDimStartHour', 'themeAutoStartHour', 'sleepStartHour'].forEach(k =>
     assert.equal(p.scroll.innerHTML.indexOf('data-select="' + k + '"'), -1, k + ' has no row of its own'));
@@ -131,7 +152,7 @@ test('a night feature switched on in shared mode takes the Night hours on Save',
   // The theme's own hours are its defaults (20–7): nothing the user set, so it joins.
   const p = bootGeneratedPage({ provider: 'dwd', sleepStartHour: '22', sleepEndHour: '6', themeAutoMode: 'manual' },
     'basalt');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   assert.equal(p.S.nightHoursFrom, '22', 'the Night hours open on the saver\'s hours');
   p.clickToggle('themeAuto');
   assert.equal(p.S.nightHoursSeparate, false, 'still one shared row');
@@ -143,7 +164,7 @@ test('a night feature switched on in shared mode takes the Night hours on Save',
 test('a feature that is off keeps its own stored hours, whatever the Night hours do', async () => {
   // The Night theme is on but follows the sun: its custom hours are not in use.
   const p = bootGeneratedPage({ provider: 'dwd', themeAuto: true }, 'basalt');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   p.openSelect('nightHoursFrom');
   p.pickOption('nightHoursFrom', '22');
   p.clickToggle('sleepNightEnabled');
@@ -157,7 +178,7 @@ test('a feature that is off keeps its own stored hours, whatever the Night hours
 test('a feature switched on with hours the user set keeps them: Separate hours turns on', async () => {
   const p = bootGeneratedPage({ provider: 'dwd', themeAuto: false, themeAutoMode: 'manual', themeAutoStartHour: '22',
     themeAutoEndHour: '6' }, 'basalt');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   assert.equal(p.S.nightHoursSeparate, false, 'the theme is off, so one shared row (the saver\'s 0–7)');
   p.clickToggle('themeAuto');
   assert.equal(p.S.nightHoursSeparate, true, 'switched on, its own 22–6 would be lost: the hours split');
@@ -172,13 +193,12 @@ test('a feature switched on with hours the user set keeps them: Separate hours t
 test('Separate hours: on at load when the pairs differ, a From–To per feature; off copies one into all', () => {
   const p = bootGeneratedPage({ provider: 'dwd', themeAuto: true, themeAutoMode: 'manual', themeAutoStartHour: '21',
     themeAutoEndHour: '6', sleepStartHour: '0', sleepEndHour: '7' }, 'basalt');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   assert.equal(p.S.nightHoursSeparate, true);
   const html = p.scroll.innerHTML;
   assert.equal(html.indexOf('<div class="lbl">Night hours</div>'), -1, 'no shared row');
   assert.ok(html.indexOf('data-select="themeAutoStartHour"') !== -1 && html.indexOf('data-select="sleepStartHour"') !== -1);
-  assert.ok(html.indexOf('data-k="nightHoursSeparate" data-toggle="1"') !== -1,
-    'the card opened with its More options out (Separate hours is on)');
+  assert.ok(html.indexOf('data-k="nightHoursSeparate" data-toggle="1"') !== -1, 'Separate hours is in view');
   p.clickToggle('nightHoursSeparate');
   assert.equal(p.S.nightHoursSeparate, false);
   // The first feature in use is the Night theme (21–6): every pair takes it.
@@ -191,7 +211,7 @@ test('Separate hours: on at load when the pairs differ, a From–To per feature;
 test('a forecast line that picks a later line\'s metric clears it, though the two sit in different dialogs', async () => {
   const p = bootGeneratedPage({ provider: 'dwd', secondaryLine: 'precip_prob', thirdLine: 'wind', fourthLine: 'gust' },
     'basalt');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   p.openEditSheet('lineMain');
   const pick = { getAttribute: n => (n === 'data-k' ? 'secondaryLine' : (n === 'data-select-pick' ? 'gust' : null)),
     closest: sel => (sel === '[data-select-pick]' ? pick : null) };
@@ -206,7 +226,7 @@ test('a forecast line that picks a later line\'s metric clears it, though the tw
 
 test('a dialog\'s × puts back everything it changed, nested dialogs included; Done keeps', () => {
   const p = bootGeneratedPage({ provider: 'dwd' }, 'basalt');
-  p.clickTab('graphs');
+  p.clickTab('watchface:graphs');
   const before = { fill: p.S.secondaryLineFill, line: p.S.gcPrecipLineDark };
   p.openEditSheet('lineMain');
   assert.ok(p.modal.innerHTML.indexOf('data-dlg-close') !== -1, 'a dialog opened from a tab has ×');
@@ -232,11 +252,11 @@ test('a dialog\'s × puts back everything it changed, nested dialogs included; D
 
 test('a slot dialog opens its alert\'s levels on top of it, and ‹ comes back', () => {
   const p = bootGeneratedPage({ provider: 'dwd', statusForecastRight: 'uv' }, 'basalt');
-  p.clickTab('watch');
+  p.clickTab('watchface:bars');
   p.openEditSheet('threshUv');
   // The harness's tap has no card around it, so the kicker falls back to the tab's label
-  // (in the page it is the tapped row's card title, e.g. "Forecast Status Bar").
-  assert.ok(p.modal.innerHTML.indexOf('<span class="dlg-kick">Status bars</span>') !== -1);
+  // (in the page it is the tapped row's card title, e.g. "Your status bars").
+  assert.ok(p.modal.innerHTML.indexOf('<span class="dlg-kick">Watchface</span>') !== -1);
   assert.ok(p.modal.innerHTML.indexOf('data-edit-sheet="alertUv"') !== -1, 'the Alert levels and colors row');
   p.openNestedSheet('alertUv');
   assert.ok(p.modal.innerHTML.indexOf('id="esheet-ttl-alertUv"') !== -1);
@@ -251,10 +271,14 @@ test('the page saves the same values however much of it was opened', async () =>
       statusBoldAll: true, firstWeek: 'curr', secondaryLine: 'wind', fourthLine: 'pressure' };
     const quick = await bootGeneratedPage(cfg, plat).save();
     const p = bootGeneratedPage(cfg, plat);
-    schema.tabs.forEach(t => { p.clickTab(t.id); p.openAllMore('scroll'); });
-    p.clickTab('graphs');
-    ['radar', 'health'].forEach(pane => { if (p.scroll.innerHTML.indexOf('data-pane="graphs:' + pane + '"') !== -1) { p.clickPane('graphs', pane); } });
-    schema.tabs.forEach(t => t.sections.forEach(sec => {
+    // aplite has no Alerts tab.
+    const offered = schema.tabs.filter(t => p.tabs.innerHTML.includes('data-tab="' + t.id + '"'));
+    assert.equal(offered.length, plat === 'aplite' ? 3 : 4, plat);
+    offered.forEach(t => (t.panes ? t.panes.map(pane => t.id + ':' + pane.id) : [t.id]).forEach(place => {
+      p.clickTab(place);
+      p.openAllMore('scroll');
+    }));
+    offered.forEach(t => t.sections.forEach(sec => {
       if (!sec.sheetOnly || !sec.sheetId) { return; }
       p.clickTab(t.id);
       try { p.openEditSheet(sec.sheetId); } catch (e) { return; }
@@ -280,10 +304,10 @@ test('a choice made on another watch survives a save it was not drawn in, as on 
   // Drawn, the row shows what this watch can do and saves that — the old page's rule. The
   // slot's row is in the Watch bar's dialog.
   const shown = bootGeneratedPage({ provider: 'dwd', statusTopLeft: 'hr' }, 'basalt');
-  shown.clickTab('watch');
+  shown.clickTab('watchface:bars');
   assert.equal((await shown.save()).statusTopLeft, 'hr', 'the tab alone draws no slot row');
   const opened = bootGeneratedPage({ provider: 'dwd', statusTopLeft: 'hr' }, 'basalt');
-  opened.clickTab('watch');
+  opened.clickTab('watchface:bars');
   opened.openEditSheet('bar-top');
   opened.doneDialog();
   assert.notEqual((await opened.save()).statusTopLeft, 'hr');
@@ -291,7 +315,7 @@ test('a choice made on another watch survives a save it was not drawn in, as on 
 
 test('with no night feature in use there is no Night hours row to pick in', () => {
   const p = bootGeneratedPage({ provider: 'dwd', sleepNightEnabled: false, themeAuto: false }, 'basalt');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   assert.equal(p.scroll.innerHTML.indexOf('data-select="nightHoursFrom"'), -1, 'nothing reads the hours');
   assert.equal(p.scroll.innerHTML.indexOf('data-k="nightHoursSeparate"'), -1, 'nor Separate hours');
   p.clickToggle('sleepNightEnabled');
@@ -301,7 +325,7 @@ test('with no night feature in use there is no Night hours row to pick in', () =
 test('the one feature switched on brings its own hours: the Night hours become them', async () => {
   const p = bootGeneratedPage({ provider: 'dwd', sleepNightEnabled: false, themeAuto: false, themeAutoMode: 'manual',
     themeAutoStartHour: '22', themeAutoEndHour: '6' }, 'basalt');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   p.clickToggle('themeAuto');
   assert.equal(p.S.nightHoursSeparate, false, 'nothing else uses hours: no need to split');
   assert.equal(p.S.nightHoursFrom, '22');
@@ -316,7 +340,7 @@ test('Separate hours off and straight back on gives every feature its own hours 
   const cfg = { provider: 'dwd', backlightDimStartHour: '21', backlightDimEndHour: '5', themeAuto: true,
     themeAutoMode: 'manual', themeAutoStartHour: '23', themeAutoEndHour: '8', sleepStartHour: '1', sleepEndHour: '6' };
   const p = bootGeneratedPage(cfg, 'emery');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   assert.equal(p.S.nightHoursSeparate, true);
   p.clickToggle('nightHoursSeparate');
   assert.equal(p.S.sleepStartHour, '21', 'off: one set of hours for all');
@@ -326,7 +350,7 @@ test('Separate hours off and straight back on gives every feature its own hours 
   assert.deepEqual([blob.backlightDimEndHour, blob.themeAutoEndHour, blob.sleepEndHour], ['5', '8', '6']);
   // A Night hours pick in between is a choice: back on, the features keep it.
   const q = bootGeneratedPage(cfg, 'emery');
-  q.clickTab('watchface');
+  q.clickTab('watchface:style');
   q.clickToggle('nightHoursSeparate');
   q.openSelect('nightHoursFrom');
   q.pickOption('nightHoursFrom', '22');
@@ -334,32 +358,26 @@ test('Separate hours off and straight back on gives every feature its own hours 
   assert.equal((await q.save()).sleepStartHour, '22');
 });
 
-test('More options stays folded for colours the light theme set and alert colours the page filled in', async () => {
-  // Pick Light (the theme conversion rewrites the time colour, behind the Time card's More
-  // options), save, save once more (the page writes the alerts' automatic colours back), reopen.
+test('More options stays folded for the alert colours the page filled in, and opens for one the user picked', async () => {
+  // Pick Light, save, save once more (the page writes the alerts' automatic colours back), reopen.
   const p = bootGeneratedPage({ provider: 'dwd' }, 'basalt');
-  p.clickTab('watchface');
+  p.clickTab('watchface:style');
   p.openSelect('theme');
   p.pickOption('theme', 'light');
   const once = await p.save();
   assert.equal(once.colorTime, '#000000', 'the theme conversion ran');
   const twice = await bootGeneratedPage(once, 'basalt').save();
-  const r = bootGeneratedPage(twice, 'basalt');
-  r.clickTab('watchface');
-  assert.ok(r.scroll.innerHTML.indexOf('data-more="watchface:time/0#more" aria-expanded="false"') !== -1, 'Time');
-  r.clickTab('alerts');
-  r.openEditSheet('alertGust');
-  assert.ok(/data-more="dlg:alertGust\/\d+#more" aria-expanded="false"/.test(r.modal.innerHTML), 'the gust alert');
-  // A colour the user picked still opens them.
-  const own = bootGeneratedPage(Object.assign({}, twice, { colorTime: '#FF0000' }), 'basalt');
-  own.clickTab('watchface');
-  assert.ok(own.scroll.innerHTML.indexOf('data-more="watchface:time/0#more" aria-expanded="true"') !== -1);
+  const moreOf = (cfg) => {
+    const r = bootGeneratedPage(cfg, 'basalt');
+    r.clickTab('alerts');
+    r.openEditSheet('alertGust');
+    return /data-more="dlg:alertGust\/\d+#more" aria-expanded="(true|false)"/.exec(r.modal.innerHTML)[1];
+  };
+  assert.equal(moreOf(twice), 'false');
+  assert.equal(moreOf(Object.assign({}, twice, { threshGustDangerColor: '#00FF00' })), 'true');
 });
 
-test('the graph dialog folds no row behind More options: its display settings went to the screens, so '
-  + 'every row it keeps shows', () => {
-  // The owner, 12 Dec: "the graph settings can be all extended.. since a lot of settings moved out of
-  // there we can extend for example the rain bar colors again". Bar color and Bars from were the last.
+test('the graph dialog folds no row behind More options: every row shows', () => {
   const { graphDialog } = require('../../helpers/graph-dialog.js');
   const folded = graphDialog(schema).items.filter((it) => it.more);
   assert.deepEqual(folded.map((it) => it.messageKey || it.label || it.type), []);

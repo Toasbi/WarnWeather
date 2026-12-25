@@ -3107,7 +3107,7 @@
             "us1.locationiq.com"
           ]
         },
-        "reason": "LocationIQ: finds the place you type as your Manual location",
+        "reason": "LocationIQ: finds the city or address you enter",
         "required": false
       },
       {

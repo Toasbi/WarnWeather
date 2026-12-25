@@ -356,7 +356,7 @@ test('OWM withSunEvents falls back to SunCalc when its daily times make no usabl
   assert.notEqual(got[0].type, got[1].type);
 });
 
-// --- the Units tab's feels-like formula ----------------------------------------
+// --- the feels-like formula ---------------------------------------------------
 // One Call carries hourly + current humidity (%) and wind (mph under units=imperial),
 // so 'steadman' recomputes from the same response; a missing humidity hour keeps the
 // API feels_like, a missing current wind stays null (never "calm").

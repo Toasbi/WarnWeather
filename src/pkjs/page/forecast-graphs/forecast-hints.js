@@ -1,4 +1,4 @@
-// src/pkjs/page/forecast-graphs/forecast-hints.js — ES5, WebView. The Forecast tab's line resolvers,
+// src/pkjs/page/forecast-graphs/forecast-hints.js — ES5, WebView. The forecast graph's line resolvers,
 // split out of blocks.js: the metric and line-style pickers' options (forecastMetric,
 // lineStyleOptions) and the hints of every row a forecast line carries — the scale copy
 // under its metric and style pickers (forecastMetricHint, lineStyleHint), its Visible
@@ -157,8 +157,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var HEIGHT_SCALE = {
         precip_prob: 'Half height is a 50% chance of rain, full height is 100%.',
         cloud: 'Half height is half the sky covered, full height is overcast.',
-        wind: 'The height follows the Wind graph scale setting.',
-        gust: 'The height follows the Wind graph scale setting.',
+        wind: 'The height follows the Wind graph scale.',
+        gust: 'The height follows the Wind graph scale.',
         uv: 'Half height is UV 5.5, full height is UV 11 (extreme).',
         pressure: 'Shows sea-level pressure. The height follows the Pressure graph scale below.',
         feels: 'Uses the same scale as the temperature curve.',
@@ -201,8 +201,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var STRIPE_SCALE = {
         precip_prob: 'The color gets stronger in four steps: ' + stripeStepsText('rain') + ' chance of rain.',
         cloud: 'The color gets stronger in four steps: ' + stripeStepsText('cloud') + ' of the sky covered.',
-        wind: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
-        gust: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
+        wind: 'The color gets stronger with the wind and is full from 90% of the Wind graph scale.',
+        gust: 'The color gets stronger with the wind and is full from 90% of the Wind graph scale.',
         uv: 'The color steps up at ' + lineAlert.levelText({}, 'uv', stripeStepValue(2, 0, UV_TOP))
             + ' and ' + stripeStepValue(3, 0, UV_TOP) / 10 + ', with full color from '
             + lineAlert.levelText({}, 'uv', stripeStepValue(4, 0, UV_TOP)) + '.'
@@ -528,7 +528,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function gridValuesHint(S, env, args) {
         if (!forecastAxis.gridLines(graphOf(S, env, args))) { return 'To show values here, turn on Grid lines.'; }
         return onAxis(S, env, args) ? 'With High and low set to On axis, values show on the right.'
-            : 'Where the lines\' values stand. Off draws the lines alone.';
+            : 'The side the values show on. Off shows the lines alone.';
     }
     PConf.hintResolvers.register('gridValuesHint', gridValuesHint);
 
@@ -566,7 +566,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
     PConf.displayResolvers.register('gridValuesShown', gridValuesShown);
 
-    // The line styles' picker vocabulary, for the Graphs tab's line summaries (blocks.js
+    // The line styles' picker vocabulary, for the graph dialog's line summaries (blocks.js
     // lineSummary), which load after this file; the metrics' is forecast-metrics.js.
     PConf.forecastLineOptions = {styles: LINE_STYLE_OPTIONS};
 
@@ -577,11 +577,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             lineShowHint: lineShowHint,
             lineFromHint: lineFromHint,
             windScaleHint: windScaleHint,
-            gridLinesHint: gridLinesHint,
-            gridValuesHint: gridValuesHint,
-            gridValuesOptions: gridValuesOptions,
-            gridValuesShown: gridValuesShown,
-            highLowOptions: highLowOptions,
             STRIPE_SCALE: STRIPE_SCALE
         };
     }

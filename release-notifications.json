@@ -238,5 +238,9 @@
   "3.8.0": {
     "title": "New temperature colors",
     "body": "On color watches, the temperature line is now white below freezing (black in light themes) and magenta in the heat. Pick your own colors in the settings."
+  },
+  "3.9.0": {
+    "title": "Fewer tabs in the settings",
+    "body": "Status bars and Graphs are now on the Watchface tab. The clock, calendar, and night settings are there too, under Style."
   }
 }

@@ -62,7 +62,7 @@ test('parseArgs with no args uses defaults', () => {
 // real shipped page), and they used to do it from two hand-kept lists. A file
 // added to one and forgotten in the other rendered fine through whichever
 // entrypoint got the fix and silently threw in the webview through the other —
-// exactly how the Layout tab broke, and later how the preview came to load the
+// exactly how a tab broke once, and later how the preview came to load the
 // Weather tab's stylesheet before the module whose settle curve it bakes in.
 // The preview now READS the build's list, so the fix is structural and the
 // assertion is identity: comparing contents would pass against a re-introduced

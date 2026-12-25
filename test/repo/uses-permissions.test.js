@@ -31,8 +31,8 @@ const NOT_REQUESTED = {
   'developer.rainbow.ai': 'the Rainbow signup and profile links',
   'rainbow.ai': 'the Powered by Rainbow link',
   'www.tomorrow.io': 'the Powered by Tomorrow.io link',
-  'locationiq.com': 'the Search by LocationIQ.com link in the Manual location hint',
-  'creativecommons.org': 'the CC BY 4.0 licence link in Setup › Privacy & data sources',
+  'locationiq.com': 'the Search by LocationIQ.com link in the location field\'s hint',
+  'creativecommons.org': 'the CC BY 4.0 licence link in Setup › Privacy & credits',
   'openweathermap.org': 'the OpenWeatherMap signup and plan links',
   'yandex.com': 'the Yandex Weather API key link',
   'apps.repebble.com': 'store listing links: the news panel, and Muninn\'s in the battery slot\'s hint',
@@ -148,7 +148,7 @@ test('every declared domain is one the code requests (or, Buy Me a Coffee, links
 // own backend (the build adds its entry, required). Installing then waits for an answer on all of
 // them, so switching services or opening settings never meets a first request that fails while
 // the phone asks; a "no" is an answer too, and the install goes on. Optional, asked about when
-// first used: LocationIQ (only a typed Manual location uses it), the update check, notifications
+// first used: LocationIQ (only a location entered by hand uses it), the update check, notifications
 // and Health.
 test('every weather service, place name, holidays and Buy Me a Coffee are required; the rest is not', () => {
   ['api.weather.com', 'www.wunderground.com', 'api.open-meteo.com', 'api.met.no', 'api.brightsky.dev',

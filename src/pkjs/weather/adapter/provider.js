@@ -21,7 +21,6 @@ var failure = http.failure;
 // Location storage/parse helpers (GPS cache, geocode cache + backoff, override
 // parser) live in location.js; the orchestration below keeps their names.
 var locationLib = require('./location.js');
-var readStoredJson = locationLib.readStoredJson;
 var parseLocationOverride = locationLib.parseLocationOverride;
 var readGeocodeCache = locationLib.readGeocodeCache;
 var writeGeocodeCache = locationLib.writeGeocodeCache;
@@ -130,25 +129,6 @@ var WeatherProvider = function() {
     // (forecast-model.js MAPPED_KEYS). Transient: never wired as they are.
     this.conditionTrend = [];
     this.dailyForecast = null;
-};
-
-/**
- * Switch the provider back to GPS-based location (clears any override).
- *
- * @returns {void}
- */
-WeatherProvider.prototype.gpsEnable = function() {
-    this.location = null;
-};
-
-/**
- * Override the provider's location with a manual query (coordinates or address).
- *
- * @param {string} location Location override query.
- * @returns {void}
- */
-WeatherProvider.prototype.gpsOverride = function(location) {
-    this.location = location;
 };
 
 /**
@@ -806,10 +786,10 @@ WeatherProvider.prototype.adoptMapped = function(mapped) {
 };
 
 /**
- * Compute the geolocation maximumAge (ms) from the GPS-cache and update-interval settings.
+ * Compute the geolocation maximumAge (ms) from the GPS interval and Update interval settings.
  * The reuse window never drops below the interval — re-acquiring GPS more often than we fetch
  * wastes battery. Missing/garbage values parse to 0 so the caller's `|| 10000` floor applies.
- * @param {string|number} gpsCacheMin GPS cache, minutes.
+ * @param {string|number} gpsCacheMin GPS interval, minutes.
  * @param {string|number} fetchIntervalMin Update interval, minutes.
  * @returns {number} maximumAge in milliseconds.
  */

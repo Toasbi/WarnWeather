@@ -120,24 +120,6 @@
     }
 
     /**
-     * The interval ladder filtered to budget-fitting entries. With no
-     * tomorrow.io selection the full ladder passes through; a degenerate
-     * everything-filtered result also returns the full ladder (never empty,
-     * so the select always has options).
-     *
-     * @param {Object} S Settings state.
-     * @returns {Array.<Array>} [label, value] pairs.
-     */
-    function fittingOptions(S) {
-        if (callsPerCycle(S) === 0) { return INTERVAL_LADDER.slice(); }
-        var out = [];
-        for (var i = 0; i < INTERVAL_LADDER.length; i += 1) {
-            if (fits(S, parseInt(INTERVAL_LADDER[i][1], 10))) { out.push(INTERVAL_LADDER[i]); }
-        }
-        return out.length ? out : INTERVAL_LADDER.slice();
-    }
-
-    /**
      * Smallest whole-hour night pause that makes an interval fit the DAILY
      * ceiling at the current calls-per-cycle (the sleep->cadence unlock rule,
      * derived — not hardcoded). Returns null when the hourly ceiling alone
@@ -177,7 +159,6 @@
         dailyCalls: dailyCalls,
         hourlyCalls: hourlyCalls,
         fits: fits,
-        fittingOptions: fittingOptions,
         minSleepHoursFor: minSleepHoursFor
     };
 

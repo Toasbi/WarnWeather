@@ -80,8 +80,7 @@ function mapCountry(cc) {
 var COUNTRY_DEFAULTS = {
     countryFromTimezone: countryFromTimezone,
     countryFromLocale: countryFromLocale,
-    mapCountry: mapCountry,
-    METNO_COUNTRIES: METNO_COUNTRIES
+    mapCountry: mapCountry
 };
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = COUNTRY_DEFAULTS;

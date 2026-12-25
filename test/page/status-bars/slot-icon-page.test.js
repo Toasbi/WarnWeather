@@ -1,5 +1,5 @@
 // test/page/status-bars/slot-icon-page.test.js — the status slots' Icon rows on the settings page
-// (schema.js slotIconRow, slot-icon-page.js): which dialogs have one and where it sits, the list
+// (status-bars-schema.js slotIconRow, slot-icon-page.js): which dialogs have one and where it sits, the list
 // (Default, None, then the Plugin value's icons with one form, in its groups), the pictures and the
 // grid they open in, and the pictures of the bars and of the watch drawing the pick
 // (preview-status-bars.js, preview-watch.js), None as no icon.
@@ -26,10 +26,10 @@ const PConf = global.PConf;
 const I = catalog.ICONS;
 const BASALT = platform.computeEnv({ platform: 'basalt' });
 const EMERY = platform.computeEnv({ platform: 'emery' });
-// The Icon rows that are their card's only row, so they show in view: Humidity's, Precipitation
-// amount's, the Sun's while a Day length slot opens it and Heart rate's, each its dialog's only row,
-// and Pollen's, above its Alert highlighting.
-const IN_VIEW = ['humidity', 'rainAmount', 'dayLength', 'hr', 'pollen'];
+// The Icon rows in view, where a fold would hide them alone: Humidity's, Precipitation amount's, the
+// Sun's while a Day length slot opens it and Heart rate's, each its dialog's only row, Pollen's, above
+// its Alert highlighting, and Air pressure's, Dew point's and the high and low's, below their units.
+const IN_VIEW = ['humidity', 'rainAmount', 'dayLength', 'hr', 'pollen', 'pressure', 'dew', 'highLow'];
 // The goal kinds' Icon rows: under their Goals' More options while the Goals show (schema-gates.js
 // HEALTH_SLOT_WHEN), in view while healthMode hides them, which leaves the Icon row alone.
 const GOALS = ['steps', 'sleep', 'distance'];
@@ -67,7 +67,7 @@ function rowsOf(key) {
   return out;
 }
 
-test('each item with one fixed drawing has one Icon row, in its dialog: in view where it is its card\'s only row', () => {
+test('each item with one fixed drawing has one Icon row, in its dialog: in view where a fold would hide it alone', () => {
   catalog.slotIconKeys().forEach((key) => {
     const code = key.replace(/SlotIcon$/, '');
     const found = rowsOf(key);
@@ -80,14 +80,14 @@ test('each item with one fixed drawing has one Icon row, in its dialog: in view 
     const title = sheet.title.replace(/ slot$/, '');
     // Day length's is in the Sun's dialog, which Sunrise/sunset's slots open too. It fits every
     // choice, None too.
-    assert.equal(row.hint, 'Your choice applies to every slot set to ' + (code === 'dayLength' ? 'Day length' : title)
-      + '.', key + ': its hint names the item as its dialog does');
+    assert.equal(row.hint, 'For every slot set to ' + (code === 'dayLength' ? 'Day length' : title) + '.',
+      key + ': its hint names the item as its dialog does');
     assert.equal(row.hintByValue, undefined, key + ': one hint for every choice');
     if (GOALS.includes(code)) {
       assert.deepEqual(row.more, GOALS_SHOW, key + ': under More options while the Goals show');
     } else {
       assert.equal(row.more, IN_VIEW.includes(code) ? undefined : true,
-        key + (IN_VIEW.includes(code) ? ': in view, its card\'s only row' : ': under More options'));
+        key + (IN_VIEW.includes(code) ? ': in view' : ': under More options'));
     }
     assert.equal(editSheet(code).split(':')[0], sheet.sheetId, key + ': in the dialog its slot\'s Edit button opens');
   });
@@ -221,7 +221,7 @@ test('the pictures of the bars draw no icon for a slot on None, with the text De
   assert.deepEqual(none.map((c) => [c.code, c.icon, c.drawing]), [['temp', null, null], ['pressure', null, null],
     ['steps', null, null]], 'a text slot and a live slot alike');
   assert.deepEqual(none.map((c) => c.text), plain.map((c) => c.text), 'the same text');
-  // The Status bars tab's row: Default puts the thermometer and the steps before their texts.
+  // The bar's row: Default puts the thermometer and the steps before their texts.
   const icons = (html) => (html.match(/class="sbp-ico/g) || []).length;
   assert.equal(icons(preview.barPicture(own, BASALT, 'top')), 2, 'premise');
   assert.equal(icons(preview.barPicture(S, BASALT, 'top')), 0);

@@ -52,7 +52,7 @@ function currentConditionOf(current) {
 /**
  * Map a One Call 3.0 response (units=imperial) onto the mapped-forecast
  * vocabulary (WeatherProvider.MAPPED_KEYS). Pure: it reads no options and no
- * instance state — adoptMapped applies the feels/uv gates and the Units tab's
+ * instance state — adoptMapped applies the feels/uv gates and the
  * feels-like formula. The unit work lives here: wind/gust mph → km/h,
  * rain.1h + snow.1h in mm, pressure 0 per missing hour (0 hPa is impossible,
  * so forecast-series reads it as a gap), dew point and bearing null per missing
@@ -109,7 +109,7 @@ function mapOneCall(json) {
         // Feels-like inputs, all from the same response: the API's feels_like
         // (already °F under units=imperial, null per missing hour), humidity (%)
         // and the km/h windTrend above. adoptMapped's resolvers pick per hour
-        // between the API value and Steadman under the Units tab's formula; a
+        // between the API value and Steadman under the feels-like formula; a
         // missing hour falls back to the actual temp so the series stays numeric
         // (a feels of 0 °F is real).
         feelsTrend: hourlyTrend(hourly, 'feels_like', null),

@@ -27,7 +27,7 @@
 // env). A watch the page doesn't know ('', as the phone names one whose platform it can't tell)
 // gets the presets made on such a page: the page reads it as capable, as everywhere. Then come the
 // elegant ones (ELEGANT: the owner, 13 Dec: "Also add a few presets that are more elegant.. The
-// other clock font, and no bold values"): a few of those above, each with the Clock font Bitham and
+// other clock font, and no bold values"): a few of those above, each with the clock's Font Bitham and
 // Bold values off, set on the page after the look as a user sets them, where the watch has the
 // preset each is made from.
 //
@@ -90,7 +90,7 @@ const ELEGANT = [
   { id: 'elegant-no-calendar', name: 'Elegant, no calendar', of: 'no-calendar' },
   { id: 'elegant-health-radar', name: 'Elegant + Health + Radar', of: 'hours-24-health-radar' }
 ];
-// What an elegant preset sets over the look, as the Watchface tab sets it: the Clock font's Bitham
+// What an elegant preset sets over the look, as the Watchface tab sets it: the clock's Font Bitham
 // (Montserrat Medium on the colour watches, Bitham 42 Medium on the black and white ones; Roboto Bold
 // is the default) and Bold values off.
 const ELEGANT_LOOK = { timeFont: 'bitham', statusBoldAll: false };
@@ -250,7 +250,7 @@ function addCard(page, card, into) {
 
 /**
  * An elegant preset's look over the page's (ELEGANT_LOOK), set as the Watchface tab's controls set
- * it (the engine's setValue: the setting, then its onChange hooks): Bitham as the Clock font, and Bold
+ * it (the engine's setValue: the setting, then its onChange hooks): Bitham as the clock's Font, and Bold
  * values off. A screen with Daily summary would show its own Bold values, which none of them has (the
  * generator stops at one).
  * @param {Object} page The page, its screens made.

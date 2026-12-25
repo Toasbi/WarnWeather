@@ -1251,19 +1251,6 @@
     }
 
     /**
-     * The hour strip: the tab's shared time axis, like the app's icon row —
-     * condition icons every 3 h over night shading, the hour ruler with
-     * labels, a weekday marker at each midnight, and the Measured|Forecast
-     * split at the now line. Pans with the panels.
-     * @param {Object} view Prepared view.
-     * @param {?{lat: number, lon: number}} loc Active location (night shading).
-     * @param {Object} pal Palette.
-     * @param {?Object} SunCalcLib The vendored SunCalc, or null (no shading).
-     * @param {number} [idx] Highlighted hour for the chip (the crosshair,
-     *   else the viewed day's anchor); out of range → the now hour.
-     * @returns {{main: string, overlay: ?string, H: number, bandH: number}} Panel spec.
-     */
-    /**
      * The strip's per-hour icon ids with the night twins applied: an hour
      * whose sun sits below the horizon (SunCalc altitude at the hour, at
      * the location) swaps a sun-bearing glyph for its moon variant — no
@@ -1288,6 +1275,19 @@
         return out;
     }
 
+    /**
+     * The hour strip: the tab's shared time axis, like the app's icon row —
+     * condition icons every 3 h over night shading, the hour ruler with
+     * labels, a weekday marker at each midnight, and the Measured|Forecast
+     * split at the now line. Pans with the panels.
+     * @param {Object} view Prepared view.
+     * @param {?{lat: number, lon: number}} loc Active location (night shading).
+     * @param {Object} pal Palette.
+     * @param {?Object} SunCalcLib The vendored SunCalc, or null (no shading).
+     * @param {number} [idx] Highlighted hour for the chip (the crosshair,
+     *   else the viewed day's anchor); out of range → the now hour.
+     * @returns {{main: string, overlay: ?string, H: number, bandH: number}} Panel spec.
+     */
     function timeStripSvg(view, loc, pal, SunCalcLib, idx) {
         // The app's stripe layout, top to bottom: a shaded BAND holding the
         // condition icons and the hour labels, then the tick ruler on its
@@ -1983,15 +1983,9 @@
         stripTickX: stripTickX,
         sunMoonPanelSvg: sunMoonPanelSvg,
         moonPhasePath: moonPhasePath,
-        sunGlyph: sunGlyph,
-        iconSvg: icons.iconSvg,
         dailyStripHtml: dailyStripHtml,
-        // The per-hour text builders live in weather-tab-readouts.js;
-        // re-exported here so consumers keep one charts-facing API.
+        // The per-hour texts weather-tab.js draws (weather-tab-readouts.js).
         agoText: readouts.agoText,
-        compass: readouts.compass,
-        compassWord: readouts.compassWord,
-        tipText: readouts.tipText,
         tipHtml: readouts.tipHtml
     };
 

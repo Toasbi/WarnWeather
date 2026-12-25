@@ -3,11 +3,11 @@
 
 // Showcase fixtures: eight static scenes (no scrolling) demonstrating different layouts
 // and functions — five on the Berlin base, three Miami scenes backed by fixtures of their
-// own (`fixture`). Duplicated in spirit from gen-timelapse-fixtures.js but far simpler —
-// each scene is one frame, defined by claySettings overrides + a crafted rain-radar
-// segment (for the countdown scenes) + how many wrist-flicks capture-showcase.sh must
-// send to reach the intended view. The TABLE ORDER is the showcase and reel order; ids
-// only name the frames (scene_<id>.png), so a frame keeps its id when scenes move.
+// own (`fixture`). Each scene is one frame, defined by claySettings overrides + a crafted
+// rain-radar segment (for the countdown scenes) + how many wrist-flicks
+// capture-showcase.sh must send to reach the intended view. The TABLE ORDER is the
+// showcase order; ids only name the frames (scene_<id>.png), so a frame keeps its id when
+// scenes move.
 // Health numbers come from the compile-time health_fixture.c twin (WW_HEALTH_FIXTURE),
 // not from these files.
 // On demand: every scene's Watch Status Bar right side ticks only Battery, pinned in
@@ -85,13 +85,13 @@ const RAIN_NOW_AREA = segment(0, 5, 1.8);
 // scenes don't pin the health-row slots, so packLine bakes the *base* health-right default
 // (walked distance) on every platform — so a plain capture shows distance, not the heart
 // rate a real Pebble Time 2 renders. Scenes needing per-platform slots declare a
-// `variants: {<platform>: clayOverrides}` map (mirroring gen-reel-fixtures.js): each
-// variant writes its own showcase-<id>-<platform>.json layered on the scene clay, and
-// capture-showcase.sh shoots that platform from it while the rest use the base fixture.
+// `variants: {<platform>: clayOverrides}` map: each variant writes its own
+// showcase-<id>-<platform>.json layered on the scene clay, and capture-showcase.sh shoots
+// that platform from it while the rest use the base fixture.
 const HR_EMERY = { statusHealthMid: 'sleep', statusHealthRight: 'hr' };
 
 // The platforms the showcase is captured on, and the colour ones among them. A scene
-// with `platforms` is captured, shown and put in the reel intro only there.
+// with `platforms` is captured and shown only there.
 const SHOWCASE_PLATFORMS = ['aplite', 'basalt', 'flint', 'emery'];
 const COLOUR_PLATFORMS = ['basalt', 'flint', 'emery'];
 
@@ -128,7 +128,7 @@ function feelsFrom(weather) {
 }
 // Clock fonts (user call): 1+2 roboto, 4 leco, 5+6 bitham; the Miami scenes (7-9)
 // keep the default roboto. Roboto and Bitham draw from the anti-aliased glyph strips on
-// basalt/emery; leco stays on the system font. The reel intro previews all three.
+// basalt/emery; leco stays on the system font.
 const SCENES = [
   {
     // Full top view (classic 3-row calendar) with a quiet top strip: calendar week
@@ -159,10 +159,10 @@ const SCENES = [
     // The countdown is baked (countdown block) and flicks stay 0, so the radar view
     // never shows. largeGraphFont off (emery-only toggle): the smaller axis labels
     // match the dense status rows.
-    // No threshold highlighting here (user call: too busy for the intro scenes);
+    // No threshold highlighting here (user call: too busy);
     // the left slot stays wind to match the scene's wind+gust graph.
-    // Captured only (inShowcase: false): out of the GIF and the reel since 1.23.0, which
-    // show 1, the Miami scenes and 6 (user call: too many pictures).
+    // Captured only (inShowcase: false): the GIF shows 1, the Miami scenes and 6 (user
+    // call: too many pictures).
     id: 2, flicks: 0, variants: { emery: HR_EMERY }, inShowcase: false,
     clay: {
       layoutPreset: 'compactDense', healthMode: 'status',
@@ -178,7 +178,7 @@ const SCENES = [
   // Miami, from the fixtures of the same name (live OpenWeatherMap data, pinned): UV as
   // dots, cloud cover and rain chance as top stripes, feels-like as a curve. Colour
   // watches only — aplite has no stripes, fourth line, radar or custom layout. Ids 7-9
-  // are new; the table ORDER (not the id) is the showcase and reel order.
+  // are new; the table ORDER (not the id) is the showcase order.
   { id: 7, flicks: 0, fixture: 'miami-stripes-cal', platforms: COLOUR_PLATFORMS },
   // The custom flick view: no top bar, a 3-row radar with the no-rain text and sky rows.
   { id: 8, flicks: 1, fixture: 'miami-radar-flick', platforms: COLOUR_PLATFORMS },
@@ -224,11 +224,9 @@ const SCENES = [
     // health_fixture.c twin, whose HR curve spans 54–85 bpm: hrScale '50-100' (the
     // setting's 50-bpm minimum span) makes the line use the plot instead of hugging
     // the floor of the 40–150 default.
-    // reelIntro: false — the reel intro reuses the showcase scenes in THIS table's
-    // order (gen-reel-fixtures.js derives its INTRO_SCENES from here); this one is
-    // skipped there (flick-gated). Not on aplite, which has no health graph.
-    // Captured only (inShowcase: false) since 1.23.0 — see scene 2.
-    id: 5, flicks: 1, reelIntro: false, variants: { emery: HR_EMERY }, platforms: COLOUR_PLATFORMS,
+    // Not on aplite, which has no health graph.
+    // Captured only (inShowcase: false), like scene 2.
+    id: 5, flicks: 1, variants: { emery: HR_EMERY }, platforms: COLOUR_PLATFORMS,
     inShowcase: false,
     clay: {
       layoutPreset: 'noCal', healthMode: 'all',
@@ -258,7 +256,7 @@ const SCENES = [
     countdown: { mins: 20, raining: true, tier: 3 },
   },
   // The Miami scenes again in the Light theme: captured with the showcase (for the store
-  // and the README) but left out of the GIF and the reel intro (inShowcase: false).
+  // and the README) but left out of the GIF (inShowcase: false).
   { id: 10, flicks: 0, fixture: 'miami-stripes-cal', clay: { theme: 'light' },
     platforms: COLOUR_PLATFORMS, inShowcase: false },
   { id: 11, flicks: 1, fixture: 'miami-radar-flick', clay: { theme: 'light' },

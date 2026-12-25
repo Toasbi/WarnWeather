@@ -605,25 +605,6 @@
   }
 
   /**
-   * Whether another slot of slotKey's own line already shows `code`. Non-slot
-   * keys belong to no line and always answer false. THE row-sibling scan: the
-   * wizard's policy guard, the availability resets and the pick-dedupe hook
-   * all ask this instead of re-walking LINES themselves.
-   * @param {Object} S Live settings state.
-   * @param {string} slotKey Slot messageKey.
-   * @param {*} code Candidate item code.
-   * @returns {boolean} True when a same-line sibling holds it.
-   */
-  function siblingHolds(S, slotKey, code) {
-    var line = lineOf(slotKey);
-    if (!line) { return false; }
-    for (var s = 0; s < line.slots.length; s++) {
-      if (line.slots[s] !== slotKey && S[line.slots[s]] === code) { return true; }
-    }
-    return false;
-  }
-
-  /**
    * The slots of a line that hold a health item, an absent slot read as its default (as
    * the bake reads it): the 2.6 modes' 'slot' rule (screens.js deriveModes) and the
    * migration's emptied slots (settings/domain/migrations/screens.js) ask this.
@@ -641,9 +622,9 @@
   }
 
   /**
-   * The per-kind "Show unit" toggles: settings key + shipped default, in ONE
+   * The per-kind Unit toggles: settings key + shipped default, in ONE
    * table. Four consumers used to restate these pairs independently — the
-   * baker's formatValue arms, schema.js's unitRow calls, resetStatusSlots'
+   * baker's formatValue arms, status-bars-schema.js unitRow calls, resetStatusSlots'
    * key list, and renderSignature's — with nothing pinning the schema default
    * to the baker default. The seven kinds are exactly the ones whose slot text
    * the PHONE bakes and that print a unit (the watch-formatted kinds would need
@@ -705,7 +686,7 @@
   /**
    * The slot kinds with a day max (the Now / Day max / Both pills), and the settings
    * each owns on its Edit sheet: kind + suffix, e.g. 'windSlotOrder'. ONE table
-   * for the keys schema.js' dayMaxRows builds, resetStatusSlots clears and
+   * for the keys status-bars-schema.js dayMaxRows builds, resetStatusSlots clears and
    * renderSignature watches, so a new kind or pair setting cannot be left out of
    * one of them.
    */
@@ -741,7 +722,7 @@
 
   /**
    * The settings that shape Today's high and low's pair: its separator, its custom separator
-   * and the spaces around it (status-pair.js formatHighLow; its Show unit is in UNIT_TOGGLES).
+   * and the spaces around it (status-pair.js formatHighLow; its Unit is in UNIT_TOGGLES).
    * The item's own, like the watch battery's (batterySettingKeys): ONE list for the keys
    * resetStatusSlots clears and the ones renderSignature watches.
    * @returns {string[]}
@@ -852,7 +833,7 @@
   }
 
   // The phone battery's Look in a slot that has none set: the phone's icon before its charge
-  // (the Look row's default, schema.js phoneBatterySlotSheet; slot-text.js phoneBatteryLook
+  // (the Look row's default, status-bars-schema.js phoneBatterySlotSheet; slot-text.js phoneBatteryLook
   // reads anything but 'text' as it too).
   var PHONE_BATTERY_LOOK_DEFAULT = 'both';
 
@@ -952,7 +933,7 @@
     byCode: byCode, holdsValues: holdsValues, itemAvailable: itemAvailable, slotOptions: slotOptions,
     selectedCodes: selectedCodes, resolveSelection: resolveSelection,
     everySlotKey: everySlotKey, slotDefault: slotDefault,
-    lineOf: lineOf, textCapAt: textCapAt, textCapOf: textCapOf, siblingHolds: siblingHolds, healthSlots: healthSlots,
+    lineOf: lineOf, textCapAt: textCapAt, textCapOf: textCapOf, healthSlots: healthSlots,
     UNIT_TOGGLES: UNIT_TOGGLES, unitToggleDefault: unitToggleDefault,
     unitToggleAbsent: unitToggleAbsent,
     DAY_MAX_KINDS: DAY_MAX_KINDS, dayMaxSettingKeys: dayMaxSettingKeys, dayMaxInUse: dayMaxInUse,

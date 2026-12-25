@@ -1,4 +1,4 @@
-// src/pkjs/page/status-bars/slot-icon-page.js — ES5, WebView. The status slots' Icon rows (schema.js
+// src/pkjs/page/status-bars/slot-icon-page.js — ES5, WebView. The status slots' Icon rows (status-bars-schema.js
 // slotIconRow): one per item with one fixed drawing (status-line-catalog.js iconPick), in the item's
 // dialog, which picks the drawing every slot set to the item draws (slot-icons.js).
 //
@@ -41,7 +41,7 @@
      * one rule): its own glyph for a null pick, else None's, as Today's high and low draws none
      * until one is picked; None's too where the item draws no icon of its own (Air pressure). For
      * None and the icons, the Plugin value's picture. The row shows only on a watch that draws a
-     * pick (schema.js slotIconRow), the one pickOf answers for.
+     * pick (status-bars-schema.js slotIconRow), the one pickOf answers for.
      * @param {Object} S Settings. @param {Object} env Platform env.
      * @param {{value: string, code: string}} args The option's value and the row's item.
      * @returns {string} Its markup.

@@ -17,13 +17,13 @@
 // THE WATCH'S SLOTS. The watch keeps three styles (WATCH_SLOTS: three records, a 2-bit code
 // in the view word's ext bits 9-10), one per screen at most, while the phone keeps up to six
 // to switch between. Only the styles the screens show reach the watch (see ONLY WHAT IS SHOWN
-// COUNTS below), and three screens show three at most, so each gets a slot (slotsFor): a shown
+// COUNTS below), and three screens show three at most, so each gets a slot (graphsIn): a shown
 // style 1 to 3 keeps its own slot, so a setup with three graphs or fewer sends what it sent
 // before there could be more, and a shown style 4 to 6 takes a slot no shown style needs.
 // wireCycle writes the slots into the views the watch is sent; graph-style-wire.js sends each
 // record in its slot.
 //
-// WHAT A STYLE HOLDS (GOVERNED): everything in a graph's dialog (Graphs › Forecast) that draws
+// WHAT A STYLE HOLDS (GOVERNED): everything in a graph's dialog (Watchface › Graphs) that draws
 // the graph — the four lines' metric and style, the Draw from keys, the Main metric's fill, the
 // rain bars (on/off, colour, Bars from), Day / night shading, High and low, Grid lines and Grid
 // line values (ADR 0013),
@@ -595,33 +595,13 @@
     }
 
     /**
-     * The watch slot each shown style draws from (see THE WATCH'S SLOTS above): a style below
-     * WATCH_SLOTS keeps its own, the others take the free ones in order. A style past the
-     * slots (more shown than the watch keeps, which three screens cannot show) gets none.
-     * @param {number[]} shown The shown styles, ascending (stylesShown).
-     * @returns {Object<string, number>} style index -> slot
-     */
-    function slotsFor(shown) {
-        var out = {}, taken = [], next = 0;
-        shown.forEach(function (k) {
-            if (k < WATCH_SLOTS) { out[k] = k; taken.push(k); }
-        });
-        shown.forEach(function (k) {
-            if (k < WATCH_SLOTS) { return; }
-            while (taken.indexOf(next) !== -1) { next++; }
-            if (next < WATCH_SLOTS) { out[k] = next; taken.push(next); }
-        });
-        return out;
-    }
-
-    /**
      * The graphs a drawn cycle's forecast graphs draw (THE LENGTH, THE DISPLAY): each pair of a
      * style and a Forecast length once per display (graph-display.js sameLook), with the views that
      * draw it and, where its first screen has a display of its own, that (display), ascending by
      * style and, within a style, in the order of the first screen that draws each. Each has its
      * watch slot (see THE WATCH'S SLOTS above): a style below WATCH_SLOTS keeps its own for its
-     * first graph, every other graph takes the free ones in order (so a style at one length takes
-     * the slot slotsFor gives it). Three screens draw three graphs at most, and each gets a slot.
+     * first graph, every other graph takes the free ones in order. Three screens draw three graphs
+     * at most, and each gets a slot.
      * @param {?Object} S Settings.
      * @param {Array<?Object>} drawn drawnCycle's result.
      * @returns {Array<{style: number, length: string, views: number[], slot: number,
@@ -929,7 +909,6 @@
         MAX_STYLES: MAX_STYLES,
         TEMPLATES: TEMPLATES,
         ALL_STYLES: ALL_STYLES,
-        WATCH_SLOTS: WATCH_SLOTS,
         TRENDS: TRENDS,
         ROWS: ROWS,
         GOVERNED: GOVERNED,
@@ -963,7 +942,6 @@
         graphSettings: graphSettings,
         pairSettings: pairSettings,
         drawnCycle: drawnCycle,
-        slotsFor: slotsFor,
         graphsIn: graphsIn,
         wireCycle: wireCycle,
         stylesShown: stylesShown,

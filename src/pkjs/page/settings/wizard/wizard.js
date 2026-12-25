@@ -1,6 +1,6 @@
 // src/pkjs/page/settings/wizard/wizard.js — ES5, WebView. The first-run setup wizard: its steps, the picker they
 // share and the overlay they run in. It opens by itself until onboarding is done (shouldShow), and
-// again from Setup › Misc › Run setup again. Its parts live beside it: the styles (wizard-css.js),
+// again from Setup › Help & support › Run setup again. Its parts live beside it: the styles (wizard-css.js),
 // the Screens step's data (wizard-screens.js), the forecast step's looks and preview
 // (wizard-forecast.js), the finishing defaults (wizard-finish.js) and the Tomorrow.io card
 // (wizard-upsell.js). Driven in the tests through its real handlers on a fake DOM
@@ -99,8 +99,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // options should come last... first compact"; screen-presets.js CARD_RANK).
     var LAYOUT_OPTS = [['Compact', 'compactCal'], ['Full calendar', 'fullCal'], ['No calendar', 'noCal']];
     var LAYOUT_DESC = {
-        fullCal: 'Shows a three-row calendar above the forecast, with today highlighted.',
-        compactCal: 'Shows a two-row calendar, which leaves more room for the forecast.',
+        fullCal: 'Shows a calendar with 3 rows above the forecast.',
+        compactCal: 'Shows a calendar with 2 rows, which leaves more room for the forecast.',
         noCal: 'Shows a big clock and the date above a full-size forecast.'
     };
     // The layouts of a 3- or 5-day graph (the owner's, 11 Dec: "the 5 day with the daily summary or
@@ -109,15 +109,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // screen's 3-day and 5-day cards (the owner's, 11 Dec: "first compact and then daily summary").
     var DAYS_LAYOUT_OPTS = [['Compact', 'compactCal'], ['Daily summary', 'daily'], ['Summary on top', 'dailyTop'],
         ['Full calendar', 'fullCal']];
-    // schema.js' two theme selects: colour watches get four, black-and-white ones dark and light.
-    var THEME_OPTS_COLOR = [['Dark', 'dark'], ['Light', 'light'], ['B&W', 'bw'], ['B&W inverted', 'bw-light']];
-    var THEME_OPTS_BW = [['Dark', 'dark'], ['Light', 'light']];
-    var THEME_DESC = {
-        dark: 'Shows white text and lines on a black background. This is the default.',
-        light: 'Shows black text and lines on a white background.',
-        bw: 'Looks like a black-and-white Pebble: white on black, with patterns instead of colors.',
-        'bw-light': 'Looks like a black-and-white Pebble: black on white, with patterns instead of colors.'
-    };
 
     /**
      * The pickers. `options` and `desc` read the run; `selected` is read off the settings (the
@@ -134,8 +125,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             write: pickLayout
         },
         theme: {
-            options: function () { return run.env.color ? THEME_OPTS_COLOR : THEME_OPTS_BW; },
-            desc: function () { return THEME_DESC; },
+            options: function () { return themeRow().options; },
+            desc: function () { return themeRow().hintByValue; },
             write: pickTheme
         },
         forecastLook: {
@@ -155,7 +146,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         // editor's words (screens-page.js LENGTH_DESC).
         forecastHours: {
             options: function () { return FORECAST.setupSpanOptions(lookSettings(), run.env); },
-            desc: function () { return Object.assign({}, SP.LENGTH_DESC, FORECAST.SPAN_DESC); },
+            desc: function () { return SP.LENGTH_DESC; },
             selected: function () { return FORECAST.spanOf(lookSettings(), run.env); },
             write: writeLength,
             graph: true
@@ -210,19 +201,25 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return '';
     }
     /**
-     * A setting's value as the settings page names it (the schema's own option label), so the
-     * summary reads like the tabs it points to: the first of the key's items that names it ('theme'
-     * has two selects, and only the colour one names bw / bw-light).
+     * The Theme row this watch shows (theme-schema.js: one for the color watches, one for the black and
+     * white ones): setup offers its options in its words.
+     * @returns {?Object} Schema item.
+     */
+    function themeRow() {
+        var row = null;
+        PConf.schemaWalk.eachItem(run.ctx.schema, function (it) {
+            if (it.messageKey === 'theme' && PConf.showWhen.isVisible(it, { env: run.env })) { row = it; }
+        });
+        return row;
+    }
+    /**
+     * A setting's value as the settings page names it, so the summary reads like the tabs it points to.
      * @param {string} key Setting messageKey.
      * @param {*} value Stored value.
      * @returns {string} The label, or '' when the schema has none for it.
      */
     function settingLabel(key, value) {
-        var items = FINISH.itemsOf(run.ctx.schema, key), label = '';
-        for (var i = 0; i < items.length && !label; i += 1) {
-            label = labelFor(PConf.engine.resolveOptionsFrom(items[i], run.ctx.S) || [], value);
-        }
-        return label;
+        return PConf.engine.valueLabel(run.ctx.schema, run.ctx.S, key, value);
     }
     /**
      * A picker's value as the picker named it (the summary repeats what was tapped): the option it
@@ -339,7 +336,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     /**
      * Write values of the forecast step's graph the way the settings page does: the first
      * graph's through its own keys, as its controls write them (their hooks run), another
-     * graph's into its record, as the Graphs tab stores it; on the Pebble Time 2 their display
+     * graph's into its record, as the Graphs pane stores it; on the Pebble Time 2 their display
      * onto the step's screen too (writeDisplay). "Your own" shows the display as the step's screen
      * did (lookSettings), which may be the screen's own (docs/adr/0017), so it puts back each as it
      * was when setup opened: the graph's display as the graph stored it, and the screen's own.
@@ -599,7 +596,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      *   and whether it is a screen.
      */
     function forecastPicture() {
-        var at = forecastScreen(), list = at.list, i = at.i;
+        var at = forecastScreen(), i = at.i;
         return {
             svg: i >= 0 ? screenPic(run.ctx.S, i, 'wf' + i + '-', at.cycle).svg
                 : FORECAST.previewSvg(run.ctx.S, run.env, run.ctx.USERDATA),
@@ -1044,7 +1041,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + '<div class="wiz-card"><div class="wiz-card-hd">Your country</div>'
             + selectRow('holidayCountry');
         if (region && PConf.engine.resolveOptionsFrom(region, run.ctx.S).length) { h += selectRow('holidayRegion'); }
-        return h + '<p class="wiz-note">Your country sets the ' + (radar ? 'weather and radar service' : 'weather service')
+        return h + '<p class="wiz-note">Your country sets the ' + (radar ? 'weather and radar providers' : 'weather provider')
             + ' for your area, your units, the holidays, and the first day of the week.</p></div>';
     }
     /**
@@ -1075,11 +1072,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + '<div class="wiz-flick">' + bigScreenHtml(list, cycle) + '</div>'
             + '<div class="wiz-scrs" role="group" aria-label="Your screens">' + smallScreensHtml(list, cycle) + '</div>'
             + '<p class="wiz-fine">Rain alerts stay on the Watch bar whichever screens you add. '
-            + 'You can change the screens later on the Watchface tab.</p>';
+            + 'You can change the screens later in Watchface › Screens.</p>';
     }
     function stepTheme() {
         return stepHead('theme') + pickerHtml('theme')
-            + (run.env.color ? '<p class="wiz-fine">You can change any color later in Settings.</p>' : '');
+            + (run.env.color ? '<p class="wiz-fine">You can change any color later in Watchface.</p>' : '');
     }
     /**
      * The forecast step: the screen with the forecast graph (the Default), drawn live in the picked
@@ -1094,8 +1091,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             + esc(pic.label) + '">' + pic.svg + '</div>'
             + '</div>' + optsHtml('forecastLook', 'wiz-title')
             + (spanShown() ? '<h3 class="wiz-sub" id="wiz-span">Forecast length</h3>' + optsHtml('forecastHours', 'wiz-span') : '')
-            + '<p class="wiz-fine">You can change every line of the graph later on the Graphs tab'
-            + (spanShown() ? ', and the forecast length on the Watchface tab.' : '.') + '</p>';
+            + '<p class="wiz-fine">You can change the graph\'s lines later in Watchface › Graphs'
+            + (spanShown() ? ', and its length in Watchface › Screens.' : '.') + '</p>';
     }
     function welcomeRows() {
         var S = run.ctx.S, country = settingLabel('holidayCountry', S.holidayCountry);
@@ -1147,7 +1144,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return '<div class="wiz-badge">' + CSS.ICON_DONE + '</div>'
             + stepHead('done')
             + '<p class="wiz-lead">Save to send these settings to your watch. To run setup again later, go to '
-            + '<b>Setup&nbsp;›&nbsp;Misc&nbsp;›&nbsp;Run&nbsp;setup&nbsp;again</b>.</p>'
+            + 'Setup › Help &amp; support › Run setup again.</p>'
             + summaryHtml()
             + ((item && UPSELL.offered(run.ctx.S)) ? UPSELL.html(item, run.ctx.S) : '')
             + '<p class="wiz-fine">If you like WarnWeather, a ♥ on the Pebble appstore helps a lot. For questions or ideas, '
@@ -1252,9 +1249,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     function onNav(nav) {
         // The finishing defaults are applied BEFORE the exit, so they ride the save (or show on the
         // settings page the user is dropped onto); applyWizardDefaults decides which navs finish
-        // setup. Their health rule reads the health mode the screens gave (a Health screen added
-        // turns it on, screens-page.js applyModes).
-        FINISH.applyWizardDefaults(run.ctx, nav);
+        // setup.
+        FINISH.applyWizardDefaults(run.ctx.S, nav);
         if (nav === 'back') { run.idx = Math.max(0, run.idx - 1); renderStep('back'); }
         else if (nav === 'next') { run.idx = Math.min(run.steps.length - 1, run.idx + 1); renderStep('next'); }
         // Picks commit as they are made, so returning straight to the summary is safe.

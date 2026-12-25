@@ -111,12 +111,11 @@ test('dailyCalls/hourlyCalls match the spec worked example (17 active hours, 5 m
   assert.equal(budget.hourlyCalls(s, 5), 24);
 });
 
-test('fittingOptions filters the ladder; full ladder when no tomorrow.io selection; never returns empty', () => {
-  assert.deepEqual(budget.fittingOptions(S()).map((o) => o[1]), ['10', '15', '30', '60']);
-  assert.deepEqual(budget.fittingOptions(S({ provider: 'dwd', radarMode: 'off' })).map((o) => o[1]),
-    ['5', '10', '15', '30', '60']);
-  assert.deepEqual(
-    budget.fittingOptions(S({ sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '4' })).map((o) => o[1]),
+test('the intervals that fit: from 10 minutes, every one without tomorrow.io or with a 4 h pause', () => {
+  const fitting = (s) => budget.INTERVAL_LADDER.map((o) => o[1]).filter((min) => budget.fits(s, Number(min)));
+  assert.deepEqual(fitting(S()), ['10', '15', '30', '60']);
+  assert.deepEqual(fitting(S({ provider: 'dwd', radarMode: 'off' })), ['5', '10', '15', '30', '60']);
+  assert.deepEqual(fitting(S({ sleepNightEnabled: true, sleepStartHour: '0', sleepEndHour: '4' })),
     ['5', '10', '15', '30', '60']);
 });
 
@@ -137,7 +136,6 @@ test('STATE_KEYS lists every settings key the budget math reads', () => {
     const spy = new Proxy(S(Object.assign({ radarMode: 'graph', sleepNightEnabled: true }, over)), {
       get: (target, k) => { if (typeof k === 'string') { read.add(k); } return target[k]; }
     });
-    budget.fittingOptions(spy);
     budget.fits(spy, 5);
     budget.minSleepHoursFor(spy, 5);
   });

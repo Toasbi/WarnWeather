@@ -494,6 +494,5 @@ module.exports = {
     mapResponse: mapResponse,
     hourlyTail: hourlyTail,
     buildForecastUrl: buildForecastUrl,
-    hourCondition: hourCondition,
     MetnoProvider: MetnoProvider
 };

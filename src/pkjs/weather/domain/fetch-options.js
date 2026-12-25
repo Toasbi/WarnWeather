@@ -60,7 +60,7 @@ var DEFAULTS = {
     // caller that forgets to set it wastes a few hundred multiplications, where
     // the fail-closed default would silently blank the feels curve.
     fetchFeels: true,
-    // Which feels-like the Units tab picked ('provider' | 'steadman', the
+    // Which feels-like formula is set ('provider' | 'steadman', the
     // FORMULA_* constants in feels-like.js). The resolvers apply it wherever a
     // provider sources humidity — WeatherProvider#adoptMapped for every adapter,
     // plus Open-Meteo's dew-point adoptFeels. Phone-side only: no wire bytes, the
@@ -203,7 +203,7 @@ function build(settings, watchInfo, env) {
         // Today's high and low does (day-peaks.js TEMP_RANGE).
         dayPeakCodes: withDayRecord(forecastSeries.dayPeakCodes(settings, watchInfo), days),
         days: days,
-        // The Units tab's feels-like formula: it changes the baked FEELS_* values,
+        // The feels-like formula: it changes the baked FEELS_* values,
         // so it is in renderSignature too.
         feelsFormula: (settings && settings.feelsFormula) || DEFAULTS.feelsFormula,
         windUnits: (settings && settings.windUnits) || DEFAULTS.windUnits,

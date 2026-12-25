@@ -227,7 +227,7 @@
      * (tempSlotOrder, absent = actual first), joined by the user's separator (absent =
      * the bar, defaultSeparator), spaced or tight (tempSlotSeparatorSpaced, absent =
      * tight). The separator form is settled on the bare readings, exactly as without
-     * a unit; the unit (the degree, while Show unit is on) then marks both readings
+     * a unit; the unit (the degree, while Unit is on) then marks both readings
      * when the pair still fits the cap in that same form, and the pair prints bare
      * when it doesn't -- a unit never costs the user's separator or its spaces.
      * @param {string} actual the formatted actual temperature

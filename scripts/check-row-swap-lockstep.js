@@ -9,7 +9,7 @@
 // slots its sweep stands for, settled as the watch settles them (status_text_marks.h
 // status_slot_swap_form): the short form each brings and its own bit, which
 // src/pkjs/page/status-bars/preview-status-bars.js swapForm must settle the same way. Run by
-// scripts/test-c.sh; a disagreement fails it, so the Status bars tab's pictures never show a
+// scripts/test-c.sh; a disagreement fails it, so the settings page's pictures never show a
 // short form where the watch draws the whole name, or a slot where the watch doesn't.
 'use strict';
 const fs = require('fs');

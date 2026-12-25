@@ -22,6 +22,7 @@ const { sample, barSlots } = require('../../../src/pkjs/page/status-bars/preview
 const pluginReads = require('../../../src/pkjs/status-bars/domain/plugin-reads.js');
 const { pluginValuePick } = require('../../helpers/status-slots.js');
 const { inOrder } = require('../../helpers/page-rows.js');
+const { placeOf } = require('../../helpers/schema-places.js');
 const { PREFERENCES, UNPRINTABLE, ICON_FORMS, iconsThat, MAX_POSITION } =
   require('../../../src/pkjs/status-bars/domain/plugin-values.js');
 const { reading } = require('../../helpers/plugin-host.js');
@@ -242,7 +243,7 @@ test('the Edit button opens each slot\'s own dialog, in every bar, not on aplite
     const S = { [slotKey]: 'pluginValue' };
     const sheet = resolve(S, { thresholds: true }, { messageKey: slotKey });
     assert.equal(sheet, catalog.editSheet('pluginValue', slotKey), slotKey);
-    const dialog = walk.sectionsOf(schema.tabs.find((tab) => tab.id === 'watch')).find((sec) => sec.sheetId === sheet);
+    const dialog = walk.sectionsOf(placeOf(schema, 'watchface:bars')).find((sec) => sec.sheetId === sheet);
     assert.ok(dialog, slotKey + ': its dialog is in the schema');
     assert.ok(dialog.items.some((it) => it.messageKey === catalog.pluginValueKeys(slotKey).look),
       slotKey + ': its Look row is the slot\'s');
@@ -615,7 +616,7 @@ test('the bars\' pictures draw the icon picked, in the form the value read last 
   assert.equal(drawingOf(S), 'WIFI', 'on');
   const slot = barSlots(S, BASALT, 'top', true, new Date(NOW))[1];
   assert.deepEqual([slot.code, slot.text, slot.drawing], ['pluginValue', 'Home', 'WIFI'], 'the watch pictures\' drawing');
-  assert.equal(slot.icon, OUTLINES.wifi, 'the Status bars tab\'s glyph: its outline');
+  assert.equal(slot.icon, OUTLINES.wifi, 'the bars\' glyph: its outline');
   const timer = Object.assign({}, S, { [MID.icon]: 'timer' });
   const timerSlot = () => barSlots(timer, BASALT, 'top', true, new Date(NOW))[1];
   assert.deepEqual([timerSlot().drawing, timerSlot().icon], ['TIMER', OUTLINES.timer], 'the Stopwatch on');
@@ -906,7 +907,7 @@ test('Updates for the Pebble app\'s own plugins alone: a note in place of the ro
   assert.equal(page.updatesNote(onValues([NEXT_EVENT, BATTERY], '{1} {2}'), BASALT, slotArgs), 'As soon as a value changes. '
     + 'Calendar and Phone are part of the Pebble app and send changes directly, which uses almost no battery.');
   const html = dialogHtml(calendar, MID);
-  assert.ok(html.indexOf('<div class="lbl">Updates</div><div class="rgt"></div><div class="hint">As soon as an event '
+  assert.ok(html.indexOf('<div class="lft"><div class="lbl">Updates</div><div class="hint">As soon as an event '
     + 'starts') !== -1, 'a row like the others, its line in the hint\'s grey');
   assert.equal(html.indexOf('data-select="' + MID + 'PluginValueUpdates'), -1, 'nothing to pick');
   assert.equal(page.updatesNoted(onValues([]), BASALT, slotArgs), false, 'no value, no note');
@@ -1996,7 +1997,7 @@ test('Add values over the slot\'s dialog: its kicker and title, the Plugin row, 
   userData(t, { plugins: TICKERS.concat([ALL_LISTED[ALL_LISTED.length - 1]]), pluginInstances: TICKERS_NAMED });
   let html = addHtml(openAdd(onValues([PRICE]), STOCKS));
   inOrder(html, ['<span class="dlg-kick">Plugin value slot</span>', '>Add values<', 'data-dlg-done>Done<', '>Plugin<',
-    'Select a plugin to see its values.', '>Stocks<', '<span class="ttl">Values</span>', '<span class="vpl">1st</span>',
+    '>Stocks<', 'Select a plugin to see its values.', '<span class="ttl">Values</span>', '<span class="vpl">1st</span>',
     'Share price', 'More options', '4 more']);
   assert.equal(html.indexOf('Select by'), -1, 'the values wait under More options');
   html = addHtml(openAdd(onValues([NAME_VALUE]), STOCKS));

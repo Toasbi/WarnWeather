@@ -609,6 +609,19 @@
     });
   }
 
+  /**
+   * The screens that show a kind of row, by their names.
+   * @param {Object} S Settings.
+   * @param {?Object} env Platform env.
+   * @param {string} k The kind (KINDS).
+   * @returns {string[]} "Default", "Flick 1", … in their order
+   */
+  function screensWith(S, env, k) {
+    var names = [];
+    screensOf(S, env).forEach(function (list, i) { if (idxOf(list, k) >= 0) { names.push(nameOf(i)); } });
+    return names;
+  }
+
   // The Pebble Time 2 as the fit check compiles a screen for it: Daily summary counts
   // (view-cycle.js buildCustomCycle reads it on env.graphStyles), bars 4 to 6 too.
   var FIT_EMERY = { platform: 'emery', graphStyles: true, extraBars: true };
@@ -723,7 +736,7 @@
   // unmakes one, and every screen that showed it drops the row.
   // Every bar but the Watch bar.
   var MAX_BARS = onDemand.BARS.length - 1;
-  // The settings page opens each bar in a dialog of its own (schema.js barDialog): its sheet id
+  // The settings page opens each bar in a dialog of its own (status-bars-schema.js barDialog): its sheet id
   // is BAR_SHEET + the bar ('bar-forecast').
   var BAR_SHEET = 'bar-';
 
@@ -747,7 +760,7 @@
   }
 
   /**
-   * Your status bars on this watch (YOUR STATUS BARS above), in the Status bars tab's order (on-demand.js
+   * Your status bars on this watch (YOUR STATUS BARS above), in the Status bars pane's order (on-demand.js
    * PAGE_BARS).
    * @param {?Object} S Settings.
    * @param {?Object} env Platform env.
@@ -873,7 +886,6 @@
 
   var api = {
     KINDS: KINDS,
-    ADD_ORDER: ADD_ORDER,
     MAX_SCREENS: MAX_SCREENS,
     NAMES: NAMES,
     NAME_MAX: NAME_MAX,
@@ -881,11 +893,9 @@
     GRAPH_SIZES: GRAPH_SIZES,
     WATCH_BAR_FIRST: WATCH_BAR_FIRST,
     CAL_GRAPH_BOTTOM: CAL_GRAPH_BOTTOM,
-    ONE_GRAPH_BOTTOM: ONE_GRAPH_BOTTOM,
     DAILY_DAYS: DAILY_DAYS,
     NEW_LENGTH: NEW_LENGTH,
     isDaily: isDaily,
-    BAR_OF_KIND: BAR_OF_KIND,
     KIND_OF_BAR: KIND_OF_BAR,
     cleanName: cleanName,
     freeName: freeName,
@@ -913,6 +923,7 @@
     compileKeys: compileKeys,
     listFromSpec: listFromSpec,
     screensOf: screensOf,
+    screensWith: screensWith,
     placesWhere: placesWhere,
     fits: fits,
     overBy: overBy,

@@ -4,8 +4,8 @@
 // the popup it opens. Same shape as news.js: pure render helpers exported for
 // unit tests, webview wiring at the bottom guarded on PConf + document.
 //
-// The More → Links tab keeps the official BMC button badge; this file does NOT
-// reuse bmc-badge.js, which schema.js bakes into the injected schema JSON and
+// Setup › Help & support keeps the official BMC button badge; this file does NOT
+// reuse bmc-badge.js, which setup-schema.js bakes into the injected schema JSON and
 // which is absent from the flat concatenated page.
 (function () {
     var BMC_URL = 'https://buymeacoffee.com/toaster2';
@@ -93,7 +93,7 @@
                 + '.bmc-hdr-left { display: flex; align-items: center; }'
                 // 0.65 is news.js's #newsHint.muted — the mug has no unread state
                 // to announce, so it holds the bell's resting grey permanently.
-                + '#bmcHint { box-sizing: border-box; width: 23px; height: 23px; margin: 0 0 0 10px;'
+                + '#bmcHint { position: relative; box-sizing: border-box; width: 23px; height: 23px; margin: 0 0 0 10px;'
                 +   ' padding: 0; border: none; background: none; color: var(--fg);'
                 +   ' line-height: 1; cursor: pointer; opacity: 0.65; }'
                 // All three numbers follow from the 23px width (a 23/24 scale on
@@ -202,7 +202,6 @@
             STEAM_RISE_UNITS: STEAM_RISE_UNITS,
             STEAM_STROKE: STEAM_STROKE,
             STEAM_PATHS: STEAM_PATHS,
-            renderCoffeeSvgHtml: renderCoffeeSvgHtml,
             renderCoffeeIconHtml: renderCoffeeIconHtml,
             renderSupportModalHtml: renderSupportModalHtml
         };

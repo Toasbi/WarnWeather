@@ -147,7 +147,7 @@ var ASKS = {
 
 /**
  * The snapshots one fetch reads from, loaded once. A keep loads them again, since a source's
- * answer takes a network wait in which the store can change: Force weather fetch drops it, and
+ * answer takes a network wait in which the store can change: Update weather on save drops it, and
  * then nothing this fetch asked for before the drop is kept, so the fetch it forces asks again.
  * @param {Object} ports The source ports.
  * @returns {{entries: Object[], drops: number, keep: function(Object): void}}

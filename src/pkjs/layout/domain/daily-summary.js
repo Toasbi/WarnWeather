@@ -31,53 +31,7 @@
 (function () {
     var VC = typeof require !== 'undefined' ? require('./view-cycle.js') : window.VIEW_CYCLE;
 
-    var KEYS = VC.DAILY_KEYS;
-    var DAYS = [3, 5];
-    var DEFAULT_DAYS = 5;
     var WIRE = VC.DAILY_WIRE;
-
-    /**
-     * Whether a screen's Daily summary draws the weather icons (view-cycle.js dailyIconsOf): on
-     * unless stored false, the first builds' setting for every screen while the screen has none.
-     * @param {?Object} S Settings.
-     * @param {number} i The screen, 0 to 2.
-     * @returns {boolean}
-     */
-    function icons(S, i) {
-        return VC.dailyIconsOf(S, i);
-    }
-
-    /**
-     * Whether a screen's Daily summary draws the weekdays: on unless stored false.
-     * @param {?Object} S Settings.
-     * @param {number} i The screen, 0 to 2.
-     * @returns {boolean}
-     */
-    function weekdays(S, i) {
-        return !(S && S[KEYS.weekdays + i] === false);
-    }
-
-    /**
-     * Whether a screen's Daily summary prints its weekdays, highs and lows bold (view-cycle.js
-     * dailyBoldOf): its own Bold values, else the Bold values switch as stored.
-     * @param {?Object} S Settings.
-     * @param {number} i The screen, 0 to 2.
-     * @returns {boolean}
-     */
-    function bold(S, i) {
-        return VC.dailyBoldOf(S, i);
-    }
-
-    /**
-     * Whether a screen's Daily summary prints each day's high over its low (view-cycle.js
-     * dailyStackOf): its Stack high and low, off unless stored true.
-     * @param {?Object} S Settings.
-     * @param {number} i The screen, 0 to 2.
-     * @returns {boolean}
-     */
-    function stack(S, i) {
-        return VC.dailyStackOf(S, i);
-    }
 
     /**
      * The views of the cycle the watch runs (view-cycle.js resolveViewCycle); null for a screen
@@ -175,19 +129,11 @@
     }
 
     var api = {
-        KEYS: KEYS,
-        WIRE: WIRE,
-        DAYS: DAYS,
-        DEFAULT_DAYS: DEFAULT_DAYS,
-        bold: bold,
         clayWord: clayWord,
         days: days,
-        icons: icons,
         places: places,
         shown: shown,
-        stack: stack,
-        telemetryCodes: telemetryCodes,
-        weekdays: weekdays
+        telemetryCodes: telemetryCodes
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.DailySummary = api; }

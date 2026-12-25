@@ -491,6 +491,23 @@ test('type:sheet honors showWhen like any other row', () => {
   assert.ok(E.renderBody(SCH, 't', cx).indexOf('Graph colors') !== -1, 'shown on a color watch');
 });
 
+test('a dialog\'s intro notes: each a paragraph after the intro while its showWhen holds; without an intro, the first is it', () => {
+  const notes = [{ text: 'Always.' }, { showWhen: { env: 'color' }, text: 'On color.' }];
+  const introOf = (sec, color) => {
+    const SCH = { appName: 'X', versionLabel: 'v0', tabs: [{ id: 't', label: 'T',
+      sections: [Object.assign({ sheetOnly: true, sheetId: 'd', title: 'D', items: [] }, sec)] }] };
+    const cx = cxFor(E.hydrate(SCH, {}), { openEdit: 'd' });
+    cx.evalCtx.env = { color: color };
+    const found = /<div class="card nohdr dlg-intro"><div class="intro">([\s\S]*?)<\/div><\/div>/.exec(E.renderEditModal(SCH, cx));
+    return found && found[1];
+  };
+  assert.equal(introOf({ intro: 'What it is.', introNotes: notes }, true),
+    'What it is.<p class="intro-more">Always.</p><p class="intro-more">On color.</p>');
+  assert.equal(introOf({ intro: 'What it is.', introNotes: notes }, false), 'What it is.<p class="intro-more">Always.</p>');
+  assert.equal(introOf({ introNotes: notes }, true), 'Always.<p class="intro-more">On color.</p>');
+  assert.equal(introOf({ introNotes: notes.slice(1) }, false), null, 'no note holds: nothing to open');
+});
+
 test('a sheet renders a checklist in place: plain rows under its one header, a gated row inert with its ticks', () => {
   global.PConf.optionsResolvers.register('sheetChecklist', () => [
     ['One', 'a', { keys: ['l1', 'r1'] }], ['Two', 'b', { keys: ['l2', 'r2'], disabled: true, desc: 'Not here' }]]);

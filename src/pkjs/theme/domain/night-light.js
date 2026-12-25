@@ -17,11 +17,11 @@ var parseHour = require('../../wire/domain/battery-saver.js').parseHour;   // TH
 
 // The three channels, in wire order. 8 bits each: the LED driver takes 0-255 per
 // channel and scales it by the watch's own brightness setting, so the value carries
-// the hue AND how deep the dim goes (schema.js's backlightDimColor).
+// the hue AND how deep the dim goes (theme-schema.js's backlightDimColor).
 var CHANNELS = ['r', 'g', 'b'];
 var CHANNEL_MIN = 0, CHANNEL_MAX = 255;
 
-// The schema's BACKLIGHT_COLOR_DEFAULT ('40,10,0' — page/settings/schema.js), as channels.
+// The schema's BACKLIGHT_COLOR_DEFAULT ('40,10,0' — page/theme/theme-schema.js), as channels.
 // Unparseable storage falls back HERE rather than to black: black is a colour the
 // sliders can legitimately produce (backlight off), so falling back to it would turn a
 // bruised value into a plausible-looking setting nobody chose.
@@ -48,7 +48,7 @@ var NIGHT_LIGHT_BYTES = 5;
 
 /**
  * Is the Dim backlight switch on? ABSENT reads as ON — the toggle ships on
- * (schema.js's backlightDim defaultValue), so a blob that predates it, or one a
+ * (theme-schema.js's backlightDim defaultValue), so a blob that predates it, or one a
  * fixture built by hand, must not read as off. Same rule as telemetry-settings.js's
  * boolDefaultOn, which reports the same toggle.
  *

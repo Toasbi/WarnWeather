@@ -3,7 +3,7 @@
 // white), with a margin of that ground all round. The round corners of the card that holds a
 // picture then clip only the margin, never a slot or a label on the screen's edge rows, and the
 // card reads as one black (or white) screen with no grey or bezel round it. Every screen picture
-// draws through it: the Watchface tab's views, the Clock font pictures, the screen editor and
+// draws through it: the Watchface tab's views, the clock's Font pictures, the screen editor and
 // Add a screen (preview-watch.js), and the setup wizard's screens and forecast graph (wizard.js,
 // wizard-forecast.js). The card round a picture is its caller's.
 //

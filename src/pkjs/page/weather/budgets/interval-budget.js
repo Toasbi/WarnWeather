@@ -3,7 +3,7 @@
 // The update-interval ladder under EVERY active free-tier budget guard (tomorrow.io,
 // Rainbow own key): the intersection of what each one affords, and the interval Save
 // stores from it (fitInterval). Every consumer reads them from here — the
-// fetchIntervalBudget options resolver in blocks.js (what the General tab's Update
+// fetchIntervalBudget options resolver in blocks.js (what the Setup tab's Update
 // interval row offers), onbuild.js's save-time fit (fitIntervalToBudget) and the budget
 // read-outs in blocks.js (the interval they compute with) — so the page, the save clamp
 // and the read-outs can't drift apart. No DOM, no watch-runtime use.
@@ -20,7 +20,7 @@
     var tio = hasRequire ? require('./tomorrowio-budget.js') : PConf.tomorrowioBudget;
     var rb = hasRequire ? require('./rainbow-budget.js') : PConf.rainbowBudget;
     var LADDER = tio.INTERVAL_LADDER;
-    // One entry per free-tier guard: its budget module and its "Fit update interval" toggle key.
+    // One entry per free-tier guard: its budget module and its "Stay within the free plan" toggle key.
     var GUARDS = [{ budget: tio, toggleKey: 'tomorrowioFitBudget' }, { budget: rb, toggleKey: 'rainbowFitBudget' }];
 
     /**
@@ -42,10 +42,8 @@
     }
 
     /**
-     * LADDER entries that fit EVERY active guard. Tested with each guard's fits(), NOT its
-     * fittingOptions(): those fall back to the full ladder when nothing fits, which would
-     * poison an intersection. No active guard, or an empty intersection -> LADDER.slice()
-     * (the select is never empty).
+     * LADDER entries that fit EVERY active guard. No active guard, or an empty intersection ->
+     * LADDER.slice() (the select is never empty).
      *
      * @param {Array.<Object>} guards Guard entries ({budget, toggleKey}).
      * @param {Object} S Settings state.
@@ -139,8 +137,8 @@
 
     /**
      * The interval a read-out computes with: the one Save will store (fitInterval), not the raw
-     * stored value. With a "Fit update interval" guard on, a stored interval the budget no
-     * longer affords (radar picked in Graphs › Rain radar, the interval set in Setup › Data
+     * stored value. With a "Stay within the free plan" guard on, a stored interval the budget no
+     * longer affords (the radar source or the interval picked before the other, in Setup › Data
      * sources) is replaced at Save; warning "over budget" about it would contradict the toggle.
      * @param {Object} state Settings state (readoutState).
      * @returns {number} Minutes.

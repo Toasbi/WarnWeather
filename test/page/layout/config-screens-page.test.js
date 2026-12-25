@@ -339,7 +339,7 @@ test('a new install: the Default screen alone; + Add screen adds a screen and op
   ed = editorOf(page);
   assert.deepEqual(editorRows(ed.body), ['Watch bar', 'Clock']);
   assert.ok(editorRow(ed.body, 0).indexOf('<span class="se-grip off" aria-hidden="true"></span><div class="se-mid">'
-    + '<span class="se-name">Watch bar</span><span class="se-ctl">' + ui.editButton('Edit', { 'data-se': 'editbar',
+    + '<span class="se-name">Watch bar</span><span class="se-ctl">' + ui.editButton('Edit', { 'data-se': 'edit',
       'data-j': 0, 'aria-haspopup': 'dialog', 'aria-label': 'Edit Watch bar' }) + '</span></div>') !== -1,
   'the Watch bar has no handle; its Edit opens its dialog');
   assert.ok(ed.body.indexOf('aria-label="Remove Clock"') !== -1, 'a flick screen may drop its Clock');
@@ -578,7 +578,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s row, its Edit, its ≡ any
   const row = editorRow(ed.body, 3);
   assert.ok(row.indexOf('<div class="se-mid"><span class="se-name">Daily summary</span><span class="se-ctl">'
     + ui.dropdown('5 days', { 'data-se': 'size', 'data-j': 3, 'aria-haspopup': 'dialog', 'aria-label': 'Days: 5 days' })
-    + ui.editButton('Edit', { 'data-se': 'editdaily', 'data-j': 3, 'aria-haspopup': 'dialog',
+    + ui.editButton('Edit', { 'data-se': 'edit', 'data-j': 3, 'aria-haspopup': 'dialog',
       'aria-label': 'Edit Daily summary' }) + '</span></div>') !== -1, row);
   assert.notEqual(row.indexOf('data-grip="3"'), -1, 'it moves by its ≡');
   assert.notEqual(row.indexOf('aria-label="Remove Daily summary"'), -1);
@@ -593,7 +593,7 @@ test('the editor on a Pebble Time 2: Daily summary\'s row, its Edit, its ≡ any
   page.tapEditor({ se: 'size', j: 3 });
   page.pickOption('screenRowSize', '5');
   assert.deepEqual(dailyKeys(page), ['2', '5', true, true]);
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   page.openModalSelect('dailyEditDays');
   page.pickOption('dailyEditDays', '3');
   page.doneDialog();
@@ -643,7 +643,7 @@ test('Daily summary\'s Edit opens its editor over the editor: its screen\'s pict
   const page = bootGeneratedPage(THREE, 'emery');
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   let dlg = page.modal.innerHTML;
   assert.ok(dlg.indexOf('id="esheet-ttl-' + SP.DAILY_SHEET + '">Daily summary</span>') !== -1, 'its dialog');
   assert.ok(dlg.indexOf('<span class="dlg-kick">Default</span>') !== -1, 'opened from the screen');
@@ -678,14 +678,14 @@ test('Daily summary\'s Edit opens its editor over the editor: its screen\'s pict
   assert.ok(page.editor(), 'back in the editor');
   assert.deepEqual(dailyKeys(page), ['2', '5', true, true]);
   // Done keeps it, the editor repainted.
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   page.clickModalToggle('dailyEditWeekdays');
   page.doneDialog();
   assert.deepEqual(dailyKeys(page), ['2', '5', true, false]);
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days',
     'Forecast graph · 66 h · Fill']);
   // Opened again, it reads the screen's row.
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   dlg = page.modal.innerHTML;
   assert.ok(dlg.indexOf('aria-label="Days: 5 days"') !== -1);
   assert.deepEqual(dialogToggle(page, 'dailyEditWeekdays'), [false, false, '']);
@@ -696,7 +696,7 @@ test('Daily summary\'s editor greys out what the watch has no room for, each say
   const page = bootGeneratedPage(THREE_REGULAR, 'emery');
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   page.openModalSelect('dailyEditDays');
   page.pickOption('dailyEditDays', '3');
   page.clickModalToggle('dailyEditWeekdays');
@@ -706,7 +706,7 @@ test('Daily summary\'s editor greys out what the watch has no room for, each say
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Forecast bar',
     'Daily summary · 3 days', 'Forecast graph · 66 h · Fill']);
   // Beside its 2 rows, with the forecast graph 2 rows tall, the screen leaves 41 px: 5 days fit (38).
-  page.tapEditor({ se: 'editdaily', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   page.openModalSelect('dailyEditDays');
   assert.deepEqual(sheetOptions(page), ['5 days', '3 days ✓']);
   page.pickOption('dailyEditDays', '3');
@@ -715,7 +715,7 @@ test('Daily summary\'s editor greys out what the watch has no room for, each say
   page.tapEditor({ se: 'size', j: 1 });
   page.pickOption('screenRowSize', '3');
   assert.deepEqual(editorRows(editorOf(page).body)[1], 'Calendar · 3 rows');
-  page.tapEditor({ se: 'editdaily', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   page.openModalSelect('dailyEditDays');
   assert.deepEqual(sheetOptions(page), ['5 days (off: Too tall for the watch)', '3 days ✓']);
   page.pickOption('dailyEditDays', '5');
@@ -742,7 +742,7 @@ test('Daily summary\'s editor on a screen too tall already: the screen editor\'s
   page.tapAction('openScreen', 0);
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Calendar · 3 rows', 'Clock', 'Forecast bar',
     'Daily summary · 5 days', 'Forecast graph · 66 h · Fill']);
-  page.tapEditor({ se: 'editdaily', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   assert.ok(page.modal.innerHTML.indexOf(ui.note(SP.TOO_TALL)) > page.modal.innerHTML.indexOf('ds-pin'));
   // What makes it shorter is never greyed out, though the screen stays too tall: it is how to
   // make room.
@@ -784,7 +784,7 @@ test('Daily summary\'s editor: Bold values as the screen has it, stored at once,
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days',
     'Forecast graph · 66 h · Fill']);
   assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '5', true, true, true], 'bold, as stored');
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   const dlg = page.modal.innerHTML;
   assert.ok(dlg.indexOf('data-k="dailyEditWeekdays"') < dlg.indexOf('data-k="dailyEditBold"'), 'its last row');
   assert.ok(dlg.indexOf('<div class="lbl">Bold values</div>') !== -1);
@@ -805,7 +805,7 @@ test('Daily summary\'s editor greys out Bold values where the icon beside each h
   const page = bootGeneratedPage(THREE_REGULAR, 'emery');
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   page.openModalSelect('dailyEditDays');
   page.pickOption('dailyEditDays', '3');
   page.clickModalToggle('dailyEditWeekdays');
@@ -815,7 +815,7 @@ test('Daily summary\'s editor greys out Bold values where the icon beside each h
   page.pickOption('screenRowSize', '3');
   // Beside the 3-row calendar 3 days without their weekdays have 28 px, the forecast graph 2 rows
   // tall; bold, with the icons, they count 35.
-  page.tapEditor({ se: 'editdaily', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [false, true, 'Too tall for the watch']);
   page.clickModalToggle('dailyEditBold');
   assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['3', '3', true, false, false], 'never taken');
@@ -844,7 +844,7 @@ test('Daily summary\'s editor: Stack high and low, off until the screen turns it
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Daily summary · 5 days',
     'Forecast graph · 66 h · Fill']);
   assert.equal(page.S.viewDailyStack0, undefined, 'a new screen\'s Daily summary stores none: off');
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   let dlg = page.modal.innerHTML;
   assert.ok(dlg.indexOf('data-k="dailyEditBold"') < dlg.indexOf('data-k="dailyEditStack"'), 'its last row');
   assert.ok(dlg.indexOf('<div class="lbl">Stack high and low</div>') !== -1);
@@ -866,7 +866,7 @@ test('Daily summary\'s editor: Stack high and low, off until the screen turns it
   page.tapEditor({ se: 'add', k: 'radarbar' });
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar',
     'Daily summary · 5 days', 'Forecast graph · 66 h · Fill']);
-  page.tapEditor({ se: 'editdaily', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   // 5 days with their weekdays stacked (55 px): room for them, stored at once and drawn.
   assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [false, false, HINT]);
   before = picture();
@@ -892,7 +892,7 @@ test('Daily summary\'s editor: Stack high and low, off until the screen turns it
   assert.equal(page.S.viewDailyStack0, true);
   page.doneDialog();
   // Opened again, it reads the screen's row; × puts back what it changed.
-  page.tapEditor({ se: 'editdaily', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, false, HINT]);
   page.clickModalToggle('dailyEditStack');
   assert.equal(page.S.viewDailyStack0, false);
@@ -907,7 +907,7 @@ test('Daily summary\'s editor: Stack high and low, off until the screen turns it
   const cal = bootGeneratedPage(Object.assign({}, THREE_REGULAR, { layoutPreset: 'custom', viewCount: '1' },
     M.compileKeys(calList, 0)), 'emery');
   cal.tapAction('openScreen', 0);
-  cal.tapEditor({ se: 'editdaily', j: 3 });
+  cal.tapEditor({ se: 'edit', j: 3 });
   assert.equal(cal.modal.innerHTML.indexOf('ui-note'), -1, 'premise: the screen fits');
   assert.deepEqual(dialogToggle(cal, 'dailyEditStack'), [false, true, 'Too tall for the watch']);
   cal.clickModalToggle('dailyEditStack');
@@ -921,7 +921,7 @@ test('Daily summary\'s editor: Stack high and low reads on and greyed out with B
   const ANYWAY = 'Always on with Bold values and Weather icons.';
   page.tapAction('openScreen', 0);
   page.tapEditor({ se: 'add', k: 'daily' });
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   page.openModalSelect('dailyEditDays');
   page.pickOption('dailyEditDays', '3');
   assert.deepEqual(dailyKeys(page).concat(page.S.viewDailyBold0), ['2', '3', true, true, true]);
@@ -973,7 +973,7 @@ test('Daily summary\'s editor: Bold values off at 5 days with the icons and the 
   page.tapAction('openScreen', 0);
   assert.deepEqual(editorRows(editorOf(page).body), ['Watch bar', 'Clock', 'Forecast bar', 'Radar bar',
     'Daily summary · 5 days', 'Forecast graph · 66 h · Fill']);
-  page.tapEditor({ se: 'editdaily', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   assert.equal(page.modal.innerHTML.indexOf('ui-note'), -1, 'premise: the screen fits');
   assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, true, ANYWAY]);
   assert.deepEqual(dialogToggle(page, 'dailyEditBold'), [true, false, '']);
@@ -1012,7 +1012,7 @@ test('Daily summary\'s chip on a screen that stacks its numbers: 3 days, then Bo
   assert.deepEqual([page.S.viewTop0].concat(dailyKeys(page), page.S.viewDailyStack0), ['none', '2', '5', true, true,
     true]);
   // Its editor opens on the screen's own Stack high and low: on.
-  page.tapEditor({ se: 'editdaily', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   assert.deepEqual(dialogToggle(page, 'dailyEditStack'), [true, false,
     'Shows each day\'s high above its low instead of <b>21|14</b>.']);
   page.doneDialog();
@@ -1150,7 +1150,7 @@ test('the editor on a Pebble Time 2: the forecast graph\'s Edit opens its sheet 
   const page = bootGeneratedPage(THREE, 'emery');
   page.tapAction('openScreen', 0);
   assert.deepEqual(displayKeys(page, 0), [undefined, undefined, undefined, undefined], 'premise: none of its own');
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   let dlg = page.modal.innerHTML;
   assert.ok(dlg.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '">Forecast graph</span>') !== -1, 'its sheet');
   assert.ok(dlg.indexOf('<span class="dlg-kick">Default</span>') !== -1, 'opened from the screen');
@@ -1194,7 +1194,7 @@ test('the editor on a Pebble Time 2: the forecast graph\'s Edit opens its sheet 
   assert.equal(page.S.layoutPreset, 'compactCal');
   // Done keeps it, the editor repainted: On axis gives the long span fewer hours (its axis strip).
   assert.equal(editorRows(editorOf(page).body)[4], 'Forecast graph · 66 h · Fill');
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   page.tapSegment('screenGraphHighLow', 'axis', 'modal');
   page.clickModalToggle('screenGraphGridLines');
   page.doneDialog();
@@ -1202,7 +1202,7 @@ test('the editor on a Pebble Time 2: the forecast graph\'s Edit opens its sheet 
   assert.deepEqual(displayKeys(page, 0), ['axis', true, 'right', '']);
   assert.equal(editorRows(editorOf(page).body)[4], 'Forecast graph · 58 h · Fill');
   // Opened again, it reads the screen's own.
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   assert.deepEqual(sheetRow(page, 'screenGraphHighLow').options.filter((o) => o[2]).map((o) => o[1]), ['axis']);
   assert.deepEqual([sheetRow(page, 'screenGraphGridLines').on, sheetRow(page, 'screenGraphGridValues').muted], [true, false]);
   page.doneDialog();
@@ -1212,13 +1212,13 @@ test('the forecast graph\'s sheet: High and low\'s options follow the screen\'s 
   + 'a stored On axis stays stored and shows as On graph (ADR 0014)', () => {
   const page = bootGeneratedPage(Object.assign({}, THREE, { forecastAxisNumbers: 'axis' }), 'emery');
   page.tapAction('openScreen', 0);
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   assert.deepEqual(sheetRow(page, 'screenGraphHighLow').options.map((o) => o[0]), ['On axis', 'On graph', 'Off']);
   page.doneDialog();
   // At 5 days: On graph and Off, the graph's On axis shown as On graph, which the watch draws.
   page.tapEditor({ se: 'len', j: 4 });
   page.pickOption('screenRowSize', '120');
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   let row = sheetRow(page, 'screenGraphHighLow');
   assert.deepEqual(row.options, [['On graph', 'graph', true], ['Off', 'off', false]]);
   assert.equal(row.hint, 'Shows the temperature\'s high and low on the graph, without an axis.');
@@ -1228,13 +1228,13 @@ test('the forecast graph\'s sheet: High and low\'s options follow the screen\'s 
   page.cancelDialog();
   assert.deepEqual([page.S.viewHighLow0, page.S.forecastAxisNumbers], ['', 'axis'], 'On axis stays stored, the graph\'s');
   // Off is the screen's own; back at 24 hours the three again, Off picked.
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   page.tapSegment('screenGraphHighLow', 'off', 'modal');
   page.doneDialog();
   assert.equal(page.S.viewHighLow0, 'off');
   page.tapEditor({ se: 'len', j: 4 });
   page.pickOption('screenRowSize', '24');
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   assert.deepEqual(sheetRow(page, 'screenGraphHighLow').options, [['On axis', 'axis', false], ['On graph', 'graph', false],
     ['Off', 'off', true]]);
   page.doneDialog();
@@ -1244,7 +1244,7 @@ test('the forecast graph\'s sheet: High and low\'s options follow the screen\'s 
   const d = bootGeneratedPage(days, 'emery');
   d.tapAction('openScreen', 0);
   const j = M.idxOf(M.screensOf(d.S, platform.computeEnv({ platform: 'emery' }))[0], 'fc');
-  d.tapEditor({ se: 'editgraph', j: j });
+  d.tapEditor({ se: 'edit', j: j });
   assert.deepEqual(sheetRow(d, 'screenGraphHighLow').options, [['On graph', 'graph', true], ['Off', 'off', false]]);
   d.clickModalToggle('screenGraphShading');
   d.doneDialog();
@@ -1255,7 +1255,7 @@ test('the forecast graph\'s sheet: Grid line values greyed out until Grid lines 
   + 'leaves free; the grid\'s steps in the watch\'s unit', () => {
   const page = bootGeneratedPage(THREE, 'emery');
   page.tapAction('openScreen', 0);
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   const side = () => sheetRow(page, 'screenGraphGridValues').options.filter((o) => o[2]).map((o) => o[1]);
   let values = sheetRow(page, 'screenGraphGridValues');
   assert.deepEqual([values.muted, values.hint], [true, 'To show values here, turn on Grid lines.']);
@@ -1263,7 +1263,7 @@ test('the forecast graph\'s sheet: Grid line values greyed out until Grid lines 
   assert.equal(sheetRow(page, 'screenGraphGridLines').hint, 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
   page.clickModalToggle('screenGraphGridLines');
   values = sheetRow(page, 'screenGraphGridValues');
-  assert.deepEqual([values.muted, values.hint], [false, 'Where the lines\' values stand. Off draws the lines alone.']);
+  assert.deepEqual([values.muted, values.hint], [false, 'The side the values show on. Off shows the lines alone.']);
   assert.equal(page.S.viewGridValues0, '', 'turning the lines on picks no side');
   // High and low Off: Auto follows to Left. A tap on the side Auto shows stores it.
   page.tapSegment('screenGraphHighLow', 'off', 'modal');
@@ -1277,7 +1277,7 @@ test('the forecast graph\'s sheet: Grid line values greyed out until Grid lines 
   // °F: the steps double.
   const f = bootGeneratedPage(Object.assign({}, THREE, { temperatureUnits: 'f' }), 'emery');
   f.tapAction('openScreen', 0);
-  f.tapEditor({ se: 'editgraph', j: 4 });
+  f.tapEditor({ se: 'edit', j: 4 });
   assert.equal(sheetRow(f, 'screenGraphGridLines').hint, 'Draws a dotted line every 10°, and a dashed one at 0° and every 40°.');
 });
 
@@ -1288,7 +1288,7 @@ test('the forecast graph\'s sheet: beside High and low On axis Grid line values 
   const ON_AXIS_HINT = 'With High and low set to On axis, values show on the right.';
   const page = bootGeneratedPage(THREE, 'emery');
   page.tapAction('openScreen', 0);
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   const values = () => sheetRow(page, 'screenGraphGridValues');
   page.clickModalToggle('screenGraphGridLines');
   page.tapSegment('screenGraphGridValues', 'left', 'modal');
@@ -1305,7 +1305,7 @@ test('the forecast graph\'s sheet: beside High and low On axis Grid line values 
   assert.deepEqual(displayKeys(page, 0), ['graph', true, 'right', '']);
   assert.deepEqual(values().options.map((o) => o[1]), ['left', 'right', 'both', 'off']);
   assert.deepEqual(values().options.filter((o) => o[2]).map((o) => o[1]), ['right']);
-  assert.equal(values().hint, 'Where the lines\' values stand. Off draws the lines alone.');
+  assert.equal(values().hint, 'The side the values show on. Off shows the lines alone.');
   page.tapSegment('screenGraphGridValues', 'both', 'modal');
   page.tapSegment('screenGraphHighLow', 'off', 'modal');
   assert.deepEqual(displayKeys(page, 0), ['off', true, 'both', ''], 'High and low Off leaves Both where it is');
@@ -1331,7 +1331,7 @@ test('the forecast graph\'s sheet: beside High and low On axis Grid line values 
   const opened = (saved) => {
     const p = bootGeneratedPage(saved, 'emery');
     p.tapAction('openScreen', 0);
-    p.tapEditor({ se: 'editgraph', j: M.idxOf(M.screensOf(p.S, env)[0], 'fc') });
+    p.tapEditor({ se: 'edit', j: M.idxOf(M.screensOf(p.S, env)[0], 'fc') });
     return p;
   };
   [Object.assign({ viewHighLow0: 'axis', viewGridValues0: 'left' }, custom),
@@ -1360,7 +1360,7 @@ test('the forecast graph\'s sheet: beside High and low On axis Grid line values 
   const row = sheetRow(days, 'screenGraphGridValues');
   assert.deepEqual(row.options.map((o) => o[1]), ['left', 'right', 'both', 'off']);
   assert.deepEqual(row.options.filter((o) => o[2]).map((o) => o[1]), ['left']);
-  assert.equal(row.hint, 'Where the lines\' values stand. Off draws the lines alone.');
+  assert.equal(row.hint, 'The side the values show on. Off shows the lines alone.');
   days.doneDialog();
 });
 
@@ -1374,7 +1374,7 @@ test('the forecast graph\'s sheet: each screen its own display, saved on the scr
   const opened = GS.parse(page.S).styles[1];
   page.tapAction('openScreen', 1);
   const j = M.idxOf(M.screensOf(page.S, platform.computeEnv({ platform: 'emery' }))[1], 'fc');
-  page.tapEditor({ se: 'editgraph', j: j });
+  page.tapEditor({ se: 'edit', j: j });
   page.clickModalToggle('screenGraphGridLines');
   page.tapSegment('screenGraphGridValues', 'both', 'modal');
   page.doneDialog();
@@ -1403,7 +1403,7 @@ test('the forecast graph\'s sheet: opened on each screen, its rows show what tha
   const picked = (key) => sheetRow(page, key).options.filter((o) => o[2]).map((o) => o[1]);
   const open = (i) => {
     page.tapAction('openScreen', i);
-    page.tapEditor({ se: 'editgraph', j: M.idxOf(M.screensOf(page.S, env)[i], 'fc') });
+    page.tapEditor({ se: 'edit', j: M.idxOf(M.screensOf(page.S, env)[i], 'fc') });
   };
   open(1);
   assert.deepEqual([picked('screenGraphHighLow'), sheetRow(page, 'screenGraphGridLines').on, picked('screenGraphGridValues'),
@@ -1423,7 +1423,7 @@ test('the forecast graph\'s sheet: Change layout keeps what the screen showed of
   const env = platform.computeEnv({ platform: 'emery' });
   const page = bootGeneratedPage(THREE, 'emery');
   page.tapAction('openScreen', 0);
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   page.tapSegment('screenGraphHighLow', 'off', 'modal');
   page.clickModalToggle('screenGraphGridLines');
   page.doneDialog();
@@ -1435,15 +1435,13 @@ test('the forecast graph\'s sheet: Change layout keeps what the screen showed of
   assert.deepEqual(displayKeys(page, 0), ['off', true, '', ''], 'kept');
 });
 
-test('the forecast graph\'s sheet: the scale every screen shares, under More options, says so while there are several '
-  + 'screens; Larger graph fonts is the Screens card\'s', () => {
-  const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
+test('the forecast graph\'s sheet: the scale every screen shares says so while there are several screens; Larger graph '
+  + 'fonts is the Style pane\'s', () => {
   const page = bootGeneratedPage(Object.assign({}, THREE, { secondaryLine: 'feels' }), 'emery');
   page.tapAction('openScreen', 0);
-  page.tapEditor({ se: 'editgraph', j: 4 });
-  page.openAllMore('modal');
+  page.tapEditor({ se: 'edit', j: 4 });
   let html = page.modal.innerHTML;
-  assert.ok(html.indexOf('not only the air temperature. Every screen shares this.') !== -1, 'the scale, with a feels-like line');
+  assert.ok(html.indexOf('not only the air temperature. All your screens share this setting.') !== -1, 'the scale, with a feels-like line');
   assert.ok(html.indexOf('data-k="forecastAxisScale"') > html.indexOf('data-k="screenGraphShading"'));
   assert.equal(html.indexOf('data-k="largeGraphFont"'), -1, 'Larger graph fonts is not the sheet\'s');
   // One setting: a tap stores it for every screen, and × puts it back.
@@ -1455,40 +1453,27 @@ test('the forecast graph\'s sheet: the scale every screen shares, under More opt
   assert.equal(html.indexOf('data-k="forecastAxisScale"'), -1);
   page.cancelDialog();
   assert.equal(page.S.forecastAxisScale, false);
-  // One screen: no tail; a graph without a feels-like or dew point line: no scale, and no More options.
+  // One screen: no tail; a graph without a feels-like or dew point line: no scale.
   const emery = platform.computeEnv({ platform: 'emery' });
   const openSheet = (S) => {
     const one = bootGeneratedPage(S, 'emery');
     one.tapAction('openScreen', 0);
-    one.tapEditor({ se: 'editgraph', j: M.idxOf(M.screensOf(one.S, emery)[0], 'fc') });
-    one.openAllMore('modal');
+    one.tapEditor({ se: 'edit', j: M.idxOf(M.screensOf(one.S, emery)[0], 'fc') });
     return one.modal.innerHTML;
   };
   html = openSheet({ provider: 'dwd', secondaryLine: 'feels' });
   assert.ok(html.indexOf('not only the air temperature.') !== -1);
-  assert.equal(html.indexOf('Every screen shares this.'), -1);
+  assert.equal(html.indexOf('All your screens share this setting.'), -1);
   html = openSheet({ provider: 'dwd' });
   assert.equal(html.indexOf('data-k="forecastAxisScale"'), -1);
-  assert.equal(html.indexOf('More options'), -1);
-  // Larger graph fonts, every graph's labels on every screen, is behind the Screens card's More
-  // options, with or without a forecast graph; with several graphs it says every graph shares it.
-  const card = (S) => {
-    const p = bootGeneratedPage(S, 'emery');
-    p.openAllMore();
-    const html = p.scroll.innerHTML, at = html.indexOf('data-k="largeGraphFont"');
-    // Its row: the label and the hint, beside the switch or, with a long hint, under it.
-    return at === -1 ? '' : html.slice(html.lastIndexOf('<div class="row', at), html.indexOf('class="row more-row"', at));
+  // Larger graph fonts, every graph's labels on every screen, is beside the theme, on the Pebble Time 2 alone.
+  const style = (watch) => {
+    const p = bootGeneratedPage(THREE, watch);
+    p.clickTab('watchface:style');
+    return p.scroll.innerHTML;
   };
-  assert.match(card(THREE), /Larger graph fonts[\s\S]*Draw the graph axis labels in bigger type\.</);
-  const radarOnly = { provider: 'dwd', layoutPreset: 'custom', radarMode: 'graph', healthMode: 'off', viewCount: '1',
-    viewTop0: 'cal', viewBody0: 'radar' };
-  assert.equal(M.idxOf(M.screensOf(bootGeneratedPage(radarOnly, 'emery').S, emery)[0], 'fc'), -1, 'premise: no forecast graph');
-  assert.match(card(radarOnly), /Draw the graph axis labels in bigger type\./);
-  const two = Object.assign({}, THREE, { graphStyles: GS.withStyle({}, 1, { forecastHours: '24' }) });
-  assert.match(card(two), /Draw the graph axis labels in bigger type\. Every graph shares this\./);
-  const basalt = bootGeneratedPage(THREE, 'basalt');
-  basalt.openAllMore();
-  assert.equal(basalt.scroll.innerHTML.indexOf('data-k="largeGraphFont"'), -1, 'the Pebble Time 2\'s alone');
+  assert.match(style('emery'), /Larger graph fonts[\s\S]*For the times and values on every graph\.</);
+  assert.equal(style('basalt').indexOf('data-k="largeGraphFont"'), -1);
 });
 
 test('the editor on a Pebble Time 2: the sheet\'s Edit graph opens the screen\'s graph over the sheet as the screen shows it, '
@@ -1504,7 +1489,7 @@ test('the editor on a Pebble Time 2: the sheet\'s Edit graph opens the screen\'s
   e.tapAction('openScreen', 1);
   const j = M.idxOf(M.screensOf(e.S, platform.computeEnv({ platform: 'emery' }))[1], 'fc');
   assert.equal(editorRows(editorOf(e).body)[j], 'Long · 5 days · Fill');
-  e.tapEditor({ se: 'editgraph', j: j });
+  e.tapEditor({ se: 'edit', j: j });
   assert.ok(sheetRow(e, 'screenGraphHighLow').hint, 'its sheet');
   assert.ok(e.modal.innerHTML.indexOf('Change the graph’s lines, rain bars, and colors, on every screen that shows it.') !== -1);
   e.tapSegment('screenGraphHighLow', 'off', 'modal');
@@ -1518,7 +1503,7 @@ test('the editor on a Pebble Time 2: the sheet\'s Edit graph opens the screen\'s
     'every row of it reads the screen\'s 5 days and display');
   ['forecastAxisNumbers', 'gridLines', 'gridValues', 'dayNightShading', 'forecastHours'].forEach((key) =>
     assert.equal(dlg.indexOf('data-k="' + key + '"'), -1, 'no ' + key + ' row'));
-  e.tapSegment('barSource', 'off', 'modal');
+  e.clickModalToggle('barSource');
   e.backDialog();
   assert.ok(e.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '"') !== -1, 'back on the sheet');
   assert.deepEqual([e.S.forecastHours, e.S[GSP.SWAP]], ['24', undefined], 'the first graph back in the flat keys');
@@ -1533,10 +1518,10 @@ test('the editor on a Pebble Time 2: the sheet\'s Edit graph opens the screen\'s
   assert.deepEqual([e.S.viewLength1, e.S.viewHighLow1, e.S.viewGridLines1], ['120', 'off', true]);
   assert.equal(editorRows(editorOf(e).body)[j], 'Long · 5 days · Fill');
   // × on the graph's dialog puts back the sheet's changes and its own, and closes both.
-  e.tapEditor({ se: 'editgraph', j: j });
+  e.tapEditor({ se: 'edit', j: j });
   e.clickModalToggle('screenGraphShading');
   e.tapAction('screenGraphEditGraph', undefined, 'modal');
-  e.tapSegment('barSource', 'rain', 'modal');
+  e.clickModalToggle('barSource');
   e.cancelDialog();
   assert.equal(e.modal.innerHTML, '', 'both closed');
   assert.ok(e.editor(), 'back in the editor');
@@ -1574,34 +1559,34 @@ test('Add: a chip per status bar, by its name, in the bars\' place; a tap puts t
   assert.equal(M.screensOf(page.S, BASALT)[1].length, 5);
 });
 
-test('the editor\'s rows: the calendar\'s rows and a graph\'s size are dropdowns, a bar and the forecast graph have Edit; nothing folds or shows twice', () => {
+test('the editor\'s rows: the calendar\'s rows and a graph\'s size are dropdowns, every piece has an Edit; nothing folds or shows twice', () => {
   const page = bootGeneratedPage(THREE);
   page.tapAction('openScreen', 0);
   const body = editorOf(page).body;
-  // The Calendar: its name, its rows as the page's dropdown (which opens its picker), its ✕.
+  // The Calendar: its name, its rows as the page's dropdown (which opens its picker), its Edit, its ✕.
   assert.ok(editorRow(body, 1).indexOf('<div class="se-mid"><span class="se-name">Calendar</span><span class="se-ctl">'
     + ui.dropdown('2 rows', { 'data-se': 'size', 'data-j': 1, 'aria-haspopup': 'dialog', 'aria-label': 'Rows: 2 rows' })
+    + ui.editButton('Edit', { 'data-se': 'edit', 'data-j': 1, 'aria-haspopup': 'dialog', 'aria-label': 'Edit Calendar' })
     + '</span></div>') !== -1, editorRow(body, 1));
   // A graph: its size the same way (no graph picker on a watch with one graph), then the
-  // forecast graph's Edit, which opens its dialog over the editor (the owner's ask, 2026-11-10).
+  // forecast graph's Edit, which opens its dialog over the editor.
   assert.ok(editorRow(body, 4).indexOf('<span class="se-ctl">'
     + ui.dropdown('Fill', { 'data-se': 'size', 'data-j': 4, 'aria-haspopup': 'dialog', 'aria-label': 'Size: Fill' })
-    + ui.editButton('Edit', { 'data-se': 'editgraph', 'data-j': 4, 'aria-haspopup': 'dialog',
+    + ui.editButton('Edit', { 'data-se': 'edit', 'data-j': 4, 'aria-haspopup': 'dialog',
       'aria-label': 'Edit ' + editorRows(body)[4].split(' · ')[0] })
     + '</span>') !== -1, editorRow(body, 4));
-  // A bar: its Edit, which opens the bar's dialog over the editor (the owner's pick, B,
-  // 2026-11-10). Its Add chip picked which bar.
+  // A bar: its Edit, which opens the bar's dialog over the editor. Its Add chip picked which bar.
   assert.ok(editorRow(body, 3).indexOf('<div class="se-mid"><span class="se-name">Forecast bar</span><span class="se-ctl">'
-    + ui.editButton('Edit', { 'data-se': 'editbar', 'data-j': 3, 'aria-haspopup': 'dialog', 'aria-label': 'Edit Forecast bar' })
+    + ui.editButton('Edit', { 'data-se': 'edit', 'data-j': 3, 'aria-haspopup': 'dialog', 'aria-label': 'Edit Forecast bar' })
     + '</span></div>') !== -1, editorRow(body, 3));
-  // The Clock: its name alone.
-  assert.ok(editorRow(body, 2).indexOf('<div class="se-mid"><span class="se-name">Clock</span></div>') !== -1);
-  // Nothing folds, nothing is said twice, no move buttons, no graph picker; Edit on the bars and the graph.
+  // The Clock: its name and its Edit.
+  assert.ok(editorRow(body, 2).indexOf('<div class="se-mid"><span class="se-name">Clock</span><span class="se-ctl">'
+    + ui.editButton('Edit', { 'data-se': 'edit', 'data-j': 2, 'aria-haspopup': 'dialog', 'aria-label': 'Edit Clock' })
+    + '</span></div>') !== -1, editorRow(body, 2));
+  // Nothing folds, nothing is said twice, no move buttons, no graph picker.
   ['class="chev', 'aria-expanded', 'se-val', 'se-more', 'Also on', 'Move up', 'Move down', 'data-se="style"'].forEach((gone) => {
     assert.equal(body.indexOf(gone), -1, gone);
   });
-  assert.deepEqual([...body.matchAll(/data-se="editbar" data-j="(\d+)"/g)].map((m) => Number(m[1])), [0, 3],
-    'the Watch bar and the Forecast bar');
   // The ≡ is a button the arrow keys move; the Watch bar has none.
   assert.ok(editorRow(body, 1).indexOf('<button type="button" class="se-grip" data-grip="1" title="Drag to move" '
     + 'aria-label="Move Calendar (arrow keys)">' + ui.icon('grip') + '</button>') !== -1, editorRow(body, 1));
@@ -1611,7 +1596,7 @@ test('the editor\'s rows: the calendar\'s rows and a graph\'s size are dropdowns
 test('the editor: a bar\'s Edit opens its dialog over the editor, which shows what Done kept and nothing × put back', () => {
   const page = bootGeneratedPage(THREE);
   page.tapAction('openScreen', 0);
-  page.tapEditor({ se: 'editbar', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   let dlg = page.modal.innerHTML;
   assert.ok(dlg.indexOf('id="esheet-ttl-bar-forecast">Forecast bar</span>') !== -1, 'the Forecast bar\'s dialog');
   assert.ok(dlg.indexOf('<span class="dlg-kick">Default</span>') !== -1, 'opened from the screen');
@@ -1624,36 +1609,30 @@ test('the editor: a bar\'s Edit opens its dialog over the editor, which shows wh
   assert.equal(page.S.statusForecastName, 'Commute');
   assert.deepEqual(editorRows(editorOf(page).body).slice(3, 4), ['Commute'], 'the row says the name Done kept');
   // × puts back what the dialog changed, and the editor shows it.
-  page.tapEditor({ se: 'editbar', j: 3 });
+  page.tapEditor({ se: 'edit', j: 3 });
   page.renameDialog();
   page.enterRename('Errands');
   page.cancelDialog();
   assert.equal(page.S.statusForecastName, 'Commute');
   assert.deepEqual(editorRows(editorOf(page).body).slice(3, 4), ['Commute']);
   // The Watch bar's Edit opens the Watch bar's dialog.
-  page.tapEditor({ se: 'editbar', j: 0 });
+  page.tapEditor({ se: 'edit', j: 0 });
   dlg = page.modal.innerHTML;
   assert.ok(dlg.indexOf('id="esheet-ttl-bar-top">Watch bar</span>') !== -1, 'the Watch bar\'s dialog');
   page.doneDialog();
-  // A forged Edit on a row that shows no bar (the Clock) opens nothing.
-  page.tapEditor({ se: 'editbar', j: 2 });
-  assert.equal(page.modal.innerHTML, '');
 });
 
 test('the editor: the forecast graph\'s Edit opens the graph the screen draws in its dialog over the editor', () => {
   // A watch with one graph: its one graph's dialog, opened from the screen.
   const page = bootGeneratedPage(THREE);
   page.tapAction('openScreen', 0);
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   let dlg = page.modal.innerHTML;
   assert.ok(dlg.indexOf('id="esheet-ttl-graph"') !== -1, 'the graph\'s dialog');
   assert.ok(dlg.indexOf('<span class="dlg-kick">Default</span>') !== -1, 'opened from the screen');
   page.doneDialog();
   assert.equal(page.modal.innerHTML, '', 'the dialog closed');
   assert.ok(page.editor(), 'back in the editor');
-  // A forged Edit on a row that is no forecast graph (the Clock) opens nothing.
-  page.tapEditor({ se: 'editgraph', j: 2 });
-  assert.equal(page.modal.innerHTML, '');
   // The Pebble Time 2: the graph the screen draws, here the second of two.
   const GS = require('../../../src/pkjs/forecast-graphs/domain/graph-styles.js');
   const two = { provider: 'dwd', layoutPreset: 'custom', radarMode: 'off', healthMode: 'off', forecastHours: '24',
@@ -1662,9 +1641,9 @@ test('the editor: the forecast graph\'s Edit opens the graph the screen draws in
   const e = bootGeneratedPage(two, 'emery');
   e.tapAction('openScreen', 1);
   const j = M.idxOf(M.screensOf(e.S, platform.computeEnv({ platform: 'emery' }))[1], 'fc');
-  assert.match(editorOf(e).body, new RegExp('data-se="editgraph" data-j="' + j + '"'));
+  assert.match(editorOf(e).body, new RegExp('data-se="edit" data-j="' + j + '"'));
   // There its Edit opens the screen's sheet (docs/adr/0017), whose Edit graph opens the graph.
-  e.tapEditor({ se: 'editgraph', j: j });
+  e.tapEditor({ se: 'edit', j: j });
   assert.ok(e.modal.innerHTML.indexOf('id="esheet-ttl-' + SP.GRAPH_SHEET + '">Forecast graph</span>') !== -1, 'its sheet');
   assert.ok(e.modal.innerHTML.indexOf('<span class="dlg-kick">Flick 1</span>') !== -1, 'opened from the screen');
   e.tapAction('screenGraphEditGraph', undefined, 'modal');
@@ -1675,10 +1654,56 @@ test('the editor: the forecast graph\'s Edit opens the graph the screen draws in
   assert.equal(e.modal.innerHTML, '', 'closed');
   assert.equal(e.S.forecastHours, '24', 'closed: the first graph back in the flat keys');
   // A watch with one graph has no sheet: the shading stays in its graph's dialog.
-  page.tapEditor({ se: 'editgraph', j: 4 });
+  page.tapEditor({ se: 'edit', j: 4 });
   assert.ok(page.modal.innerHTML.indexOf('data-k="dayNightShading"') !== -1);
   assert.equal(page.modal.innerHTML.indexOf('screenGraph'), -1);
   page.doneDialog();
+});
+
+test('the editor: Edit on the clock, the calendar, the radar and the health graph opens its dialog, for every screen', () => {
+  const page = bootGeneratedPage(THREE, 'diorite');
+  const DIORITE = platform.computeEnv({ platform: 'diorite' });
+  const edit = (i, k) => {
+    page.tapAction('openScreen', i);
+    page.tapEditor({ se: 'edit', j: M.idxOf(M.screensOf(page.S, DIORITE)[i], k) });
+    return page.modal.innerHTML;
+  };
+  [[0, 'clock', 'clock', 'Clock', 'Default'], [0, 'cal', 'calendar', 'Calendar', 'Default'],
+    [1, 'health', 'healthGraph', 'Health graph', 'Flick 1'], [2, 'radar', 'radarGraph', 'Rain radar', 'Flick 2']]
+    .forEach(([i, k, sheet, title, from]) => {
+      const dlg = edit(i, k);
+      assert.ok(dlg.indexOf('id="esheet-ttl-' + sheet + '">' + title + '</span>') !== -1, title + '\'s dialog');
+      assert.ok(dlg.indexOf('<span class="dlg-kick">' + from + '</span>') !== -1, title + ': opened from its screen');
+      assert.ok(dlg.indexOf('All your screens share these settings.') !== -1, title + ': says whose settings they are');
+      page.doneDialog();
+      assert.equal(page.modal.innerHTML, '', title + ': Done closes it');
+      assert.ok(page.editor(), title + ': back in the editor');
+      page.tapEditor({ se: 'close' });
+    });
+  // Done keeps what the dialog changed, × puts it back, and the editor's picture follows both.
+  edit(0, 'clock');
+  page.tapSegment('timeFont', 'leco', 'modal');
+  page.doneDialog();
+  page.tapEditor({ se: 'close' });
+  assert.equal(page.S.timeFont, 'leco');
+  edit(0, 'clock');
+  page.tapSegment('timeFont', 'bitham', 'modal');
+  page.cancelDialog();
+  assert.equal(page.S.timeFont, 'leco');
+  // One screen: nobody shares.
+  const one = bootGeneratedPage({ provider: 'dwd', radarMode: 'off', healthMode: 'off' }, 'basalt');
+  one.tapAction('openScreen', 0);
+  one.tapEditor({ se: 'edit', j: M.idxOf(M.screensOf(one.S, BASALT)[0], 'clock') });
+  assert.ok(one.modal.innerHTML.indexOf('id="esheet-ttl-clock"') !== -1);
+  assert.equal(one.modal.innerHTML.indexOf('All your screens share these settings.'), -1);
+  // A health graph has nothing to set on a watch without a heart-rate sensor: no Edit, and a tap
+  // that asks for one anyway opens nothing.
+  const basalt = bootGeneratedPage(THREE);
+  basalt.tapAction('openScreen', 1);
+  const health = M.idxOf(M.screensOf(basalt.S, BASALT)[1], 'health');
+  assert.doesNotMatch(editorRow(editorOf(basalt).body, health), /data-se="edit"/);
+  basalt.tapEditor({ se: 'edit', j: health });
+  assert.equal(basalt.modal.innerHTML, '');
 });
 
 test('the editor\'s ≡ and the arrow keys: a row moves a place, keeps the focus, and a move that breaks a rule stays with why', (t) => {
@@ -1722,7 +1747,7 @@ test('the editor is a modal dialog of its own: the page under it is out of reach
   assert.equal(page.editor(), ed, 'Change layout went, the editor stays');
   assert.equal(ed.open, true);
   // A dialog over it takes the key itself.
-  page.tapEditor({ se: 'editbar', j: 0 });
+  page.tapEditor({ se: 'edit', j: 0 });
   assert.equal(page.modal.open, true, 'premise: the bar\'s dialog');
   assert.equal(escape(), false);
   assert.equal(page.editor(), ed);
@@ -1737,12 +1762,12 @@ test('a repaint of the editor keeps the focus; a dialog over it hands it back to
   const page = bootGeneratedPage(THREE, 'basalt', { dialog: true });
   page.tapAction('openScreen', 0);
   const ed = page.editor(), way = ed.querySelector('.dlg-x');
-  const edit = { tagName: 'BUTTON', attributes: [{ name: 'data-se', value: 'editbar' }, { name: 'data-j', value: '0' }],
-    getAttribute: (n) => ({ 'data-se': 'editbar', 'data-j': '0' }[n] || null), closest: () => edit, focuses: 0,
+  const edit = { tagName: 'BUTTON', attributes: [{ name: 'data-se', value: 'edit' }, { name: 'data-j', value: '0' }],
+    getAttribute: (n) => ({ 'data-se': 'edit', 'data-j': '0' }[n] || null), closest: () => edit, focuses: 0,
     focus() { edit.focuses += 1; } };
   let there = [edit];
   ed.contains = (x) => x === edit;
-  ed.querySelectorAll = (sel) => (sel === 'button[data-se="editbar"][data-j="0"]' ? there : []);
+  ed.querySelectorAll = (sel) => (sel === 'button[data-se="edit"][data-j="0"]' ? there : []);
   ed.dispatch('click', { target: edit });
   assert.equal(page.modal.open, true, 'premise: the bar\'s dialog');
   page.modal.dispatch('cancel', { preventDefault() {} });

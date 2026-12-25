@@ -1,8 +1,7 @@
 'use strict';
 // test/scripts/print-defaults.test.js — the defaults overview (`mise defaults`) is only worth
-// reading if it cannot drift from the code. These tests pin the two joins that would let
-// it lie: every rule in the policy table must reach the printed page, and the columns it
-// prints for a finished wizard must equal what the REAL wizard writes on that watch.
+// reading if it cannot drift from the code: what it prints for a finished setup must equal what
+// the REAL wizard leaves on that watch, and no key nothing seeds may be missing.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -18,47 +17,19 @@ const eng = require('../../src/pkjs/config-ui/lib/engine.js');
 const platformLib = require('../../src/pkjs/config-ui/lib/platform.js');
 const { deriveDefaults } = require('../../src/pkjs/config-ui/lib/defaults.js');
 const { eachItem } = require('../../src/pkjs/config-ui/lib/schema-walk.js');
-const policy = require('../../src/pkjs/page/settings/defaults-policy.js');
 const FINISH = require('../../src/pkjs/page/settings/wizard/wizard-finish.js');
 const report = require('../../scripts/print-defaults.js');
 
 const OUT = report.render();
 
-test('every policy rule reaches the printed overview — id, why and all of its keys', () => {
-  assert.ok(policy.RULES.length > 0, 'the policy table is empty; nothing to pin');
-  policy.RULES.forEach((rule) => {
-    assert.ok(OUT.includes(rule.id), 'rule id missing from the overview: ' + rule.id);
-    // The first few words of `why` are enough: the renderer wraps the sentence.
-    const whyHead = String(rule.why).split(' ').slice(0, 4).join(' ');
-    assert.ok(OUT.includes(whyHead), 'rule why missing from the overview: ' + rule.id);
-    Object.keys(rule.set || {}).forEach((key) => {
-      assert.ok(OUT.includes(key), 'key ' + key + ' of rule ' + rule.id + ' missing from the overview');
-    });
-  });
-});
-
-test('the wizard columns equal what the real wizard writes, on every platform', () => {
+test('the "setup finished" column is what the real wizard leaves, on every platform', () => {
+  const setup = report.SCENARIOS[1];
   report.PLATFORMS.forEach((platform) => {
-    const env = platformLib.computeEnv({ platform: platform });
-    report.SCENARIOS.filter((sc) => sc.wizard).forEach((sc) => {
-      // The real code path: hydrate a fresh install of this watch, make the wizard's
-      // health pick, then press the finish button.
-      const S = eng.hydrate(schema, {}, env);
-      S.healthMode = sc.healthMode;
-      const written = FINISH.applyWizardDefaults({ S: S, ENV: env, schema: schema }, 'save');
-      assert.deepEqual(report.policyOverrides(platform, sc), written,
-        'overview disagrees with the wizard on ' + platform + ' / ' + sc.id);
-    });
-  });
-});
-
-test('a fresh install (no wizard) gets no situational overrides at all', () => {
-  const fresh = report.SCENARIOS.filter((sc) => !sc.wizard);
-  assert.ok(fresh.length > 0, 'there is no non-wizard scenario to compare against');
-  report.PLATFORMS.forEach((platform) => {
-    fresh.forEach((sc) => {
-      assert.deepEqual(report.policyOverrides(platform, sc), {},
-        'a rule fires without the wizard on ' + platform + ' / ' + sc.id);
+    const S = eng.hydrate(schema, {}, platformLib.computeEnv({ platform: platform }));
+    FINISH.applyWizardDefaults(S, 'save');
+    Object.keys(setup.sets).forEach((key) => {
+      assert.equal(report.resolveScenario(platform, setup)[key], S[key], key + ' on ' + platform);
+      assert.ok(OUT.includes(key), key + ' is missing from the overview');
     });
   });
 });

@@ -551,7 +551,6 @@ test('a pan carries the tips with their values and drops them at the viewport ed
     tab.weatherGraphsBlock(state, {}, SEED);
     respond(fixture(), null);
     tab.weatherGraphsBlock(state, {}, SEED);
-    const view = tab._fetchState().view;
     const svg = panelStub(390);
     const px = (h) => h * charts.HOUR_W / charts.DAY_W * 390;
 
@@ -876,7 +875,6 @@ test('a settling pan eases the tips home, and holds back the ones that left the 
     tab.weatherGraphsBlock(state, {}, SEED);
     respond(fixture(), null);
     tab.weatherGraphsBlock(state, {}, SEED);
-    const view = tab._fetchState().view;
     const svg = panelStub(390);
     const px = (h) => h * charts.HOUR_W / charts.DAY_W * 390;
 
@@ -997,7 +995,6 @@ test('tip horizontal clamps: wide tips stay centered; edge hours pin inside the 
     tab.weatherGraphsBlock(state, {}, SEED);
     respond(fx, null);
     tab.weatherGraphsBlock(state, {}, SEED);
-    const view = tab._fetchState().view;
     const svg = panelStub(390);
     // A client x in the MIDDLE of hour h's bar, so the scrub selects h.
     const px = (h) => (h + 0.5) * charts.HOUR_W / charts.DAY_W * 390;
@@ -1265,11 +1262,11 @@ test('async completions repaint only while the Weather tab is showing', () => {
     let rendered = 0;
     tab._setCtx({ S: state, USERDATA: SEED, activeTab: () => shown, render: () => { rendered += 1; } });
 
-    // The fetch starts on the Weather tab; the user moves to General before it lands.
+    // The fetch starts on the Weather tab; the user moves to another tab before it lands.
     assert.match(tab.weatherGraphsBlock(state, {}, SEED), /Loading Berlin/);
     shown = 'general';
     respond(fixture(), null);
-    assert.equal(rendered, 0, 'the fetch completion does not rebuild the General tab');
+    assert.equal(rendered, 0, 'the fetch completion does not rebuild the other tab');
     // Back on Weather, the tab-switch render shows what landed — without a second fetch.
     shown = 'weather';
     const html = tab.weatherGraphsBlock(state, {}, SEED);
@@ -1540,18 +1537,6 @@ test('a refresh with a saved slot active never touches the GPS', () => {
     data.getGpsFix = realGps;
     tab._resetState();
   }
-});
-
-test('snapTargetDay: rounds to the nearest day, flicks advance one, clamps at the ends', () => {
-  const vw = 400;
-  assert.equal(tab.snapTargetDay(1, -100, vw, 5, 800), 1, 'a slow quarter-drag springs back');
-  assert.equal(tab.snapTargetDay(1, -240, vw, 5, 800), 2, 'past halfway rounds forward');
-  assert.equal(tab.snapTargetDay(1, 240, vw, 5, 800), 0, 'and backward');
-  assert.equal(tab.snapTargetDay(1, -60, vw, 5, 150), 2, 'a quick flick advances one day');
-  assert.equal(tab.snapTargetDay(1, 60, vw, 5, 150), 0, 'a quick flick goes back one day');
-  assert.equal(tab.snapTargetDay(0, 300, vw, 5, 100), 0, 'clamped at the first day');
-  assert.equal(tab.snapTargetDay(4, -300, vw, 5, 100), 4, 'clamped at the last day');
-  assert.equal(tab.panPct(2, 5), -40, 'day 2 of 5 pans to -40% of the wide element');
 });
 
 test('the tile row is a panned track, not a scroll container', () => {

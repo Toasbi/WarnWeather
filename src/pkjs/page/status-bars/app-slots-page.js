@@ -867,7 +867,7 @@
 
     var api = { ACTS: ACTS, UPDATES_PART: UPDATES_PART, LEAD_PART: LEAD_PART, WORDS: WORDS, missingWhen: missingWhen,
         cardHtml: cardHtml, leadOptions: leadOptions, leadHint: leadHint, leadPicked: leadPicked,
-        appCard: appCard, pickByPicked: pickByPicked, placePicked: placePicked, readAgain: readAgain,
+        pickByPicked: pickByPicked, placePicked: placePicked, readAgain: readAgain,
         showPicked: showPicked, decimalsPicked: decimalsPicked, settle: settle, updatesHint: updatesHint,
         updatesPicked: updatesPicked };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

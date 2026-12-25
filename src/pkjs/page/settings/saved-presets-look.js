@@ -7,18 +7,18 @@
 // (saved-presets-on.js). It reads the page's schema and settings, and draws nothing.
 //
 // WHAT A PRESET HOLDS (lookKeys, the one place that says it): how the watch looks, and nothing
-// else (the owner, 12 Dec: "just the looks"). That is the settings of the rows on the Watchface,
-// Status bars and Graphs tabs, and of the dialog of each bar's On demand items (Alerts,
-// odLists), as each watch has them: the screens and their order, Daily summary, the graphs, the
-// status bars and their slots, the theme and colors, Bold values, the fonts, and the radar's and
-// the rain bars' looks. Left out:
+// else (the owner, 12 Dec: "just the looks"). That is the settings of the rows on the Watchface
+// tab, all four of its panes, and of the dialog of each bar's On demand items (Alerts, odLists),
+// as each watch has them: the screens and their order, Daily summary, the graphs, the status bars
+// and their slots, the theme and colors, Bold values, the fonts, and the radar's and the rain
+// bars' looks. Left out:
 //  - every private setting (settings/domain/private-settings.js HIDDEN_KEYS: the API keys, the
 //    location and saved places, a Plugin value slot's values, text, instance and label, the
 //    plugins' Updates, each countdown's text card, the presets themselves);
 //  - what isn't the look (NOT_LOOK): the warnings' and tips' answers, which ride a Save once;
 //    where the user lives and how they read the time (the holidays' Country and Region, the
 //    week's first day, the graphs' 12h or 24h); the radar's source (radarEnabled,
-//    radarProvider), a data source; how the watch behaves (Vibrate on bluetooth disconnect,
+//    radarProvider), a data source; how the watch behaves (Vibrate on Bluetooth disconnect,
 //    Double flick to switch, Back to Default after, the battery saver and the dim backlight with
 //    their hours, and the night theme's hours: the night theme itself is the look); and the
 //    user's own values: each slot's Countdown date, which says when the user's own event is, as
@@ -74,13 +74,13 @@
     /** The setting that holds the graphs beyond the first (graph-styles.js): its JSON text. */
     var GRAPHS_KEY = 'graphStyles';
 
-    /** The tabs whose rows' settings a preset holds: Watchface, Status bars and Graphs. */
-    var LOOK_TABS = ['watchface', 'watch', 'graphs'];
+    /** The tab whose rows' settings a preset holds. */
+    var LOOK_TAB = 'watchface';
     /** The dialogs elsewhere whose settings it holds: each bar's On demand items (Alerts). */
     var LOOK_SHEETS = ['odLists'];
     /** A goal's settings, after 'thresh' and its kind's key: whether a slot shows it, and its values. */
     var GOAL_PARTS = ['On', 'Warn', 'Danger', 'Max'];
-    /** Settings on those tabs that aren't the look (the header). */
+    /** Settings on that tab that aren't the look (the header). */
     var NOT_LOOK = [
         // Answers that ride one Save.
         'warningsAck', 'featureTipsAck',
@@ -154,7 +154,7 @@
         var map = {};
         walk.eachItem(schema, function (it, sec, tab, pane) {
             var k = it.messageKey;
-            if (LOOK_TABS.indexOf(tab.id) === -1 && LOOK_SHEETS.indexOf(sec.sheetId) === -1) { return; }
+            if (tab.id !== LOOK_TAB && LOOK_SHEETS.indexOf(sec.sheetId) === -1) { return; }
             if (!k || it.uiOnly || it.type === 'staticText' || privateSettings.isHidden(k)
                 || NOT_LOOK.indexOf(k) !== -1) { return; }
             if (!has(map, k)) { map[k] = []; }
@@ -260,7 +260,7 @@
 
     /**
      * A setting's default on a watch, as the page holds it, for any setting of the schema (a
-     * graph's values are the Graphs tab's, which a watch may not hold as its own settings): its
+     * graph's values are the Graphs pane's, which a watch may not hold as its own settings): its
      * first row's (engine storedDefault).
      * @param {Object} schema The schema. @param {string} k The setting. @param {Object} env The env.
      * @returns {*} The default, undefined for a setting the schema doesn't have.

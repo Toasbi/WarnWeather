@@ -3,13 +3,12 @@
 // lib/show-when.js): row gates that a module the page loads already answers, so the
 // schema asks that module instead of rebuilding its rule as a tree of showWhen leaves
 // that tests then have to keep equal to it.
-//  - lineRow: the Forecast tab's rows that follow a metric from picker to picker (Draw
+//  - lineRow: the forecast graph's rows that follow a metric from picker to picker (Draw
 //    from, Visible values, the Wind and the Pressure graph scales) sit under one picker.
 //  - onDemandPlaced: an Alerts item shows on a status bar (on-demand.js).
 //  - defaultViewLacksOnDemand: the Default view shows no Alerts item at all (view-cycle.js
 //    and on-demand.js).
-//  - tempAxisLineDrawn: a feels-like or dew point line is drawn, the Left axis card's
-//    'High/low includes feels-like & dew point' gate: forecast-axis.js' own function, registered as is.
+//  - calendarHidden: no screen shows the calendar (screens.js).
 //  - pollenSource: the Provider reads the pollen source args names (pollen-days.js sourceOf),
 //    so the pollen slot's and alert's dialogs describe only the source in use.
 // Each gets (S, env, args): S is the showWhen context, the settings plus their env.
@@ -32,10 +31,9 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.whenR
     var onDemand = (typeof require !== 'undefined') ? require('../../status-bars/domain/on-demand.js') : window.OnDemand;
     // view-cycle.js exposes its API as one top-level VIEW_CYCLE object in the webview.
     var VC = (typeof require !== 'undefined') ? require('../../layout/domain/view-cycle.js') : VIEW_CYCLE;
-    var forecastAxis = (typeof require !== 'undefined')
-        ? require('../../forecast-graphs/domain/forecast-axis.js') : window.ForecastAxis;
     var pollenDays = (typeof require !== 'undefined')
         ? require('../../weather/domain/pollen-days.js') : window.PollenDays;
+    var screens = (typeof require !== 'undefined') ? require('../../layout/domain/screens.js') : window.Screens;
 
     /**
      * The picker a row that follows its metric sits under. With `from` (a Draw from key):
@@ -118,11 +116,21 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.whenR
         return pollenDays.sourceOf(S.provider) === source;
     }
 
+    /**
+     * calendarHidden: no screen shows the calendar.
+     * @param {Object} S Settings (the showWhen context).
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function calendarHidden(S, env) {
+        return !screens.screensWith(S, env, 'cal').length;
+    }
+
     PConf.whenResolvers.register('lineRow', lineRow);
     PConf.whenResolvers.register('onDemandPlaced', onDemandPlaced);
     PConf.whenResolvers.register('defaultViewLacksOnDemand', defaultViewLacksOnDemand);
-    PConf.whenResolvers.register('tempAxisLineDrawn', forecastAxis.tempAxisLineDrawn);
     PConf.whenResolvers.register('pollenSource', pollenSource);
+    PConf.whenResolvers.register('calendarHidden', calendarHidden);
 
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = {
@@ -130,7 +138,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.whenR
             lineRow: lineRow,
             onDemandPlaced: onDemandPlaced,
             defaultViewLacksOnDemand: defaultViewLacksOnDemand,
-            pollenSource: pollenSource
+            pollenSource: pollenSource,
+            calendarHidden: calendarHidden
         };
     }
 })();

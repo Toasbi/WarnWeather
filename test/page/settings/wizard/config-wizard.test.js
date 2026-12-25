@@ -75,23 +75,19 @@ test('shouldShow: gated on onboardingDone, not on an empty config', () => {
   assert.equal(W.shouldShow({ provider: 'wunderground', holidayCountry: 'DE', onboardingDone: false }), true);
 });
 
-// --- finishing the wizard applies the situational defaults (page/settings/defaults-policy.js) ---
+// --- finishing the wizard sets what a finished setup gets (wizard-finish.js SETUP_SETS) ---
 //
-// The table itself is tested in test/page/settings/defaults-policy.test.js; these tests cover the WIRING:
-// which navigations count as finishing, what lands on the live state, and the two clauses
-// that keep the policy off a value the user placed themselves.
+// Which navigations count as finishing, what lands on the live state, and that a value the user
+// changed stays.
 
-// The Forecast row is bolded everywhere; the strip beside the clock only on emery,
-// the one display whose strip ships three readings (status-line-catalog.js). The
-// table itself pins that split — here it decides which keys each context expects.
 // Bold is one setting, Bold values. Setup leaves it as it is (the owner, 2026-11-06: it made
 // the status bars bold), on for a new install (the owner, 11 Dec).
 const BOLD_KEYS = ['statusBoldAll'];
 
 /**
  * A stand-in for the engine's onReady ctx: the real schema, hydrated the way boot() does. Health
- * is on unless `saved` says otherwise: the mode a Health screen added in setup gives (the health
- * rules read the mode the screens work out; a new install's is off).
+ * is on unless `saved` says otherwise: the mode a Health screen added in setup gives (a new
+ * install's is off).
  * @param {Object} [over] {platform: string, saved: Object} — watch platform and stored settings.
  * @returns {{S: Object, ENV: Object, schema: Object}} Wizard context.
  */
@@ -101,12 +97,24 @@ function wizCtx(over) {
   return { S: eng.hydrate(schema, Object.assign({ healthMode: 'all' }, o.saved || {}), ENV), ENV, schema };
 }
 
+/**
+ * Press a footer button of the wizard, as far as its finishing defaults go.
+ * @param {{S: Object}} ctx Wizard context.
+ * @param {string} nav The button ('save'|'tweak'|'skip'|'next'|'back').
+ * @returns {string[]} The settings it changed.
+ */
+function finish(ctx, nav) {
+  const before = Object.assign({}, ctx.S);
+  FINISH.applyWizardDefaults(ctx.S, nav);
+  return Object.keys(ctx.S).filter((k) => ctx.S[k] !== before[k]);
+}
+
 test('finishing the wizard on emery hands AQI a warn signal, moves no slot and leaves Bold alone', () => {
   const ctx = wizCtx({ platform: 'emery' });
   const before = {};
   BOLD_KEYS.forEach((k) => { before[k] = ctx.S[k]; });
 
-  const written = FINISH.applyWizardDefaults(ctx, 'save');
+  const written = finish(ctx, 'save');
 
   BOLD_KEYS.forEach((k) => assert.equal(ctx.S[k], before[k], k + ' keeps its own default'));
   assert.equal(ctx.S.statusBoldAll, true, 'Bold values stays on, a new install\'s default');
@@ -114,7 +122,7 @@ test('finishing the wizard on emery hands AQI a warn signal, moves no slot and l
   assert.equal(ctx.S.threshAqiWarnLook, 'fill', 'AQI warn box: the colour watch\'s default look');
   assert.equal(ctx.S.statusTopRight, 'aqi', 'the Watch bar keeps air quality in its corner');
   assert.equal(ctx.S.statusHealthLeft, 'steps', 'the Health bar keeps its steps');
-  assert.deepEqual(Object.keys(written), ['threshAqiOn'], 'the report names exactly the keys it wrote');
+  assert.deepEqual(written, ['threshAqiOn'], 'the one setting it changes');
 });
 
 test('finishing the wizard on a narrow watch moves no slot and leaves Bold alone', () => {
@@ -123,20 +131,20 @@ test('finishing the wizard on a narrow watch moves no slot and leaves Bold alone
   const before = {};
   BOLD_KEYS.forEach((k) => { before[k] = ctx.S[k]; });
 
-  const written = FINISH.applyWizardDefaults(ctx, 'save');
+  const written = finish(ctx, 'save');
 
   BOLD_KEYS.forEach((k) => assert.equal(ctx.S[k], before[k], k + ' keeps its own default'));
   assert.equal(ctx.S.statusBoldAll, true, 'Bold values stays on, a new install\'s default');
   assert.equal(ctx.S.statusTopLeft, 'aqi');
   assert.equal(ctx.S.statusTopRight, 'battery', 'the battery keeps its corner');
   assert.equal(ctx.S.statusHealthLeft, 'steps');
-  assert.deepEqual(Object.keys(written), ['threshAqiOn'], 'the report names exactly the keys it wrote');
+  assert.deepEqual(written, ['threshAqiOn'], 'the one setting it changes');
 });
 
 test('the wizard\'s AQI highlight == a hand flip: the switch alone, the pair left blank', () => {
   const thresholds = require('../../../../src/pkjs/alerts/domain/status-thresholds.js');
   const ctx = wizCtx();
-  FINISH.applyWizardDefaults(ctx, 'save');
+  finish(ctx, 'save');
 
   // What flipping the highlight switch by hand on the settings page produces: the
   // switch carries no hook, so the stored switch and nothing else.
@@ -165,45 +173,42 @@ test('the wizard\'s AQI highlight == a hand flip: the switch alone, the pair lef
 test('no health mode moves a status slot: steps stays in the Health bar (the owner\'s, 2026-11-09)', () => {
   ['all', 'status', 'slot', 'off'].forEach((mode) => {
     const ctx = wizCtx({ saved: { healthMode: mode } });
-    FINISH.applyWizardDefaults(ctx, 'save');
+    finish(ctx, 'save');
     assert.equal(ctx.S.statusTopLeft, 'aqi', mode);
     assert.equal(ctx.S.statusHealthLeft, 'steps', mode);
-    assert.equal(ctx.S.threshAqiOn, true, 'the AQI rule applies: ' + mode);
+    assert.equal(ctx.S.threshAqiOn, true, 'air quality highlights: ' + mode);
 
     const emery = wizCtx({ platform: 'emery', saved: { healthMode: mode } });
-    FINISH.applyWizardDefaults(emery, 'save');
+    finish(emery, 'save');
     assert.equal(emery.S.statusTopRight, 'aqi', 'emery: ' + mode);
     assert.equal(emery.S.statusHealthLeft, 'steps', 'emery: ' + mode);
   });
 
   // aplite has no health at all; the AQI key is still written (inert there by design).
   const aplite = wizCtx({ platform: 'aplite' });
-  FINISH.applyWizardDefaults(aplite, 'save');
+  finish(aplite, 'save');
   assert.equal(aplite.S.statusHealthLeft, 'steps');
   assert.equal(aplite.S.threshAqiOn, true);
 });
 
 test('"Keep customizing" (nav tweak) finishes the wizard too — Skip and the step buttons do not', () => {
   const tweak = wizCtx();
-  assert.notEqual(Object.keys(FINISH.applyWizardDefaults(tweak, 'tweak')).length, 0);
+  assert.deepEqual(finish(tweak, 'tweak'), ['threshAqiOn']);
   assert.equal(tweak.S.threshAqiOn, true);
 
   ['skip', 'next', 'back'].forEach((nav) => {
     const ctx = wizCtx();
-    const before = JSON.stringify(ctx.S);
-    assert.deepEqual(FINISH.applyWizardDefaults(ctx, nav), {}, nav + ' writes nothing');
-    assert.equal(JSON.stringify(ctx.S), before, nav + ' leaves the state untouched');
+    assert.deepEqual(finish(ctx, nav), [], nav + ' leaves the state untouched');
   });
 });
 
 test('the slots the user picked survive setup', () => {
   const ctx = wizCtx({ platform: 'emery', saved: { statusTopRight: 'battery', statusHealthLeft: 'sleep' } });
 
-  const written = FINISH.applyWizardDefaults(ctx, 'save');
+  assert.deepEqual(finish(ctx, 'save'), ['threshAqiOn']);
 
   assert.equal(ctx.S.statusTopRight, 'battery');
   assert.equal(ctx.S.statusHealthLeft, 'sleep');
-  assert.deepEqual(Object.keys(written), ['threshAqiOn'], 'another rule is unaffected');
 });
 
 // --- the wizard DOM controller: opening must never rewrite stored settings ------------
@@ -300,17 +305,16 @@ test('the Screens step\'s screens: a second forecast, Health and Rain radar wher
 
 test('finishing setup without a Health screen leaves the slots to the screens: a new install\'s health is off', () => {
   const ctx = wizCtx({ saved: { healthMode: 'off' } });
-  FINISH.applyWizardDefaults(ctx, 'save');
+  finish(ctx, 'save');
   assert.equal(ctx.S.statusTopLeft, 'aqi', 'the Watch bar keeps its default');
-  assert.equal(ctx.S.threshAqiOn, true, 'the AQI rule still applies');
+  assert.equal(ctx.S.threshAqiOn, true, 'air quality highlights all the same');
 });
 
 // --- the tomorrow.io upsell on the "All set" step -----------------------------------------
 // It renders the settings page's own tomorrow.io key row. Both copies of that row sit in key
-// sheets titled "Tomorrow.io" (the weather provider's on the General tab, the radar-only one on
-// the Radar tab) and read just "API key"; the upsell has no sheet title above it, so it names
-// the provider itself. The field is pinned to the exact markup it had while the Radar tab's
-// copy was a page row labelled "Tomorrow.io API key".
+// sheets titled "Tomorrow.io" (the weather provider's and the radar-only one, both opened from the
+// Setup tab) and read just "API key"; the upsell has no sheet title above it, so it names the
+// provider itself. The field is pinned to its exact markup, labelled "Tomorrow.io API key".
 
 /**
  * Re-run setup for `saved` and walk to the last step ("All set").
@@ -330,13 +334,10 @@ test('the tomorrow.io upsell shows the key row: "Tomorrow.io API key", its hint 
   PConf.schemaWalk.eachItem(schema, (it) => { if (it.messageKey === 'tomorrowioApiKey') { copies.push(it); } });
   assert.equal(copies.length, 2, 'the weather provider\'s and the radar-only key sheet\'s copies');
   copies.forEach((it) => assert.equal(it.label, 'API key', 'each copy is labelled by its sheet\'s title'));
-  // The settings sheets show the call budget under the key and the wizard doesn't, so its copy of
-  // the hint stops short of pointing at it. Pinned, so a later hint edit can't bring it back.
-  const sheetHint = hint(copies);
-  assert.ok(sheetHint.indexOf('The free plan is enough. See the call budget below.') !== -1,
-    'guard: the sheets\' hint still says it');
-  const wizardHint = sheetHint.replace(' See the call budget below.', '');
-  const field = '<div class="row stack"><div class="lbl">Tomorrow.io API key</div><div class="hint">' + wizardHint
+  // The sheets show the call budget under the key and the wizard doesn't, so the hint they share
+  // must not point at it.
+  assert.doesNotMatch(hint(copies), /below/);
+  const field = '<div class="row stack"><div class="lbl">Tomorrow.io API key</div><div class="hint">' + hint(copies)
     + '</div><div><div class="txt-act"><input type="text" data-k="tomorrowioApiKey" value="" placeholder=""'
     + ' aria-label="Tomorrow.io API key">'
     + '<button class="txt-act-btn" data-action="testTomorrowioKey">Test</button></div>'

@@ -14,7 +14,7 @@
 //   aqi    -> STATUS_AQI.pdc     (leaf)
 //   pollen -> STATUS_POLLEN.pdc  (four-petal flower on a curved stem)
 // and the Alert settings card's System info rows (these and the Sky card's moon also draw
-// the Status slots tab's read-only Alerts rows, by on-demand.js ITEMS icon):
+// a bar's Alerts row, by on-demand.js ITEMS icon):
 //   battery   -> battery_item.c (a battery body with its nub and a low charge bar;
 //                the watch draws it procedurally, filled by the charge)
 //   bluetooth -> STATUS_BT.pdc      (the Bluetooth rune)
@@ -22,7 +22,7 @@
 //   snooze    -> snooze_draw        (two Z's, the Battery saver hours' glyph)
 //   moon      -> condition-icons.js' moon (Tabler's crescent: the Moon phase item, whose
 //                                    watch drawing is the phase of the day, STATUS_ICON_MOON_*)
-// and the rest of the slot items the watch draws a glyph for, so the Status bars tab's
+// and the rest of the slot items the watch draws a glyph for, so the Status bars pane's
 // preview shows every one of them. The pictures of the watch (preview-watch.js) draw the
 // watch's own drawings instead (pixel-icon.js), at each bar's box and seat. These
 // are the PDCs' own polylines, points rounded to 0.1 px (the 25-unit health glyphs
@@ -48,7 +48,7 @@
 //                   MOON_WAN_CRES), drawn as the watch draws them: the moon's outline with its lit
 //                   part filled, the new moon a dotted ring
 // and the Plugin value's icons in each form the slot draws them in (plugin-value-page.js reads
-// them here: the Icon row's pictures and the Status bars tab's rows), each from the icon the
+// them here: the Icon row's pictures and the Status bars pane's rows), each from the icon the
 // watch's drawings of it started from (scripts/pixel-icons/THIRD_PARTY.md); its Bluetooth on,
 // Phone and Calendar are bluetooth, phoneBattery and countdown above:
 //   switchOn, switchOff -> Tabler's toggle-right and toggle-left (SWITCH, SWITCH_OFF)

@@ -2,9 +2,9 @@
 
 set -euo pipefail
 
-# Captures the four curated store screenshot configs on every supported
-# platform and files them per-platform, so each platform ends up with all
-# four shots (the Pebble appstore wants at least one screenshot per platform).
+# Captures the curated store screenshot configs (`fixtures` below) on every supported
+# platform and files them per platform, so each platform ends up with every
+# shot (the Pebble appstore wants at least one screenshot per platform).
 #
 # Each config is a fixture that bundles its own Clay settings + weather/radar
 # data. capture-screenshots.sh shoots all platforms for one fixture into

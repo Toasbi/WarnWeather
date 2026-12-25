@@ -31,7 +31,7 @@
 #endif
 
 // HR scale fallback (resting..high): 40..180 BPM. The user can narrow or widen this
-// per install (Health tab -> "Heart-rate scale", packed into config.hr_scale); these
+// per install (the health graph's Heart-rate scale, packed into config.hr_scale); these
 // are what an unset value resolves to, and the phone-side default mirrors them.
 #define HEALTH_HR_LO              40
 #define HEALTH_HR_HI             150

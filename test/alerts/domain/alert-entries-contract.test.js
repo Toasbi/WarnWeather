@@ -65,7 +65,7 @@ test('the day codes are in lockstep with alert_set.h, and name the slot\'s marks
   });
   // Every code fits the 3-bit day field.
   assert.ok(th.ALERT_NEXT_DAY_MARKS.length <= cDefine('STATUS_ALERT_DAY_MASK'));
-  // The same marks the slot's "Tomorrow's peak mark" offers (status-pair.js).
+  // The same marks the slot's "Tomorrow's mark" offers (status-pair.js).
   const pair = require('../../../src/pkjs/status-bars/domain/status-pair.js');
   assert.deepEqual(th.ALERT_NEXT_DAY_MARKS.slice().sort(), Object.keys(pair.NEXT_DAY_MARKS).sort());
   // A tomorrow UV entry at danger, marked '>', icon only.

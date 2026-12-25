@@ -1,7 +1,6 @@
 // src/pkjs/page/settings/schema-gates.js — ES5, PKJS-parsed. The gates and copy links the
-// settings schema's modules share, split out of schema.js so the modules that build parts
-// of the schema (schema.js, level-rows-schema.js, alerts-schema.js and
-// forecast-lines-schema.js) can read them without requiring each other: the named
+// settings schema's modules share (page/<context>/*-schema.js), so that they can read them
+// without requiring each other: the named
 // showWhen predicates (the capability gates and the setting gates several rows repeat),
 // the one-pass gateAll and its siblings that combine predicates (bothWhen, alsoWhen), the
 // link that brings a card into view, the link row a reset rides and the After a flick row
@@ -34,12 +33,12 @@ var HEALTH_ITEM_WHEN = {env: 'health'};
 // health-capable watches without a heart-rate sensor). Its dialog's Icon row, the dialog's only
 // row, so the dialog has it wherever the slot's Edit button opens it (blocks.js ICON_ONLY).
 var HR_SLOT_WHEN = {all: [HEALTH_ITEM_WHEN, {env: 'hr'}]};
-// "This watch draws a slot's Icon pick" — every slot dialog's Icon row (schema.js slotIconRow).
+// "This watch draws a slot's Icon pick" — every slot dialog's Icon row (status-bars-schema.js slotIconRow).
 // aplite's lean status row draws each slot's own icon and its line walk refuses a pick
 // (platform.js SLOT_ICON_PLATFORMS, wscript WW_SLOT_ICONS), and a watch that didn't say draws none.
 var SLOT_ICONS_WHEN = {env: 'slotIcons'};
 // "This watch can draw a threshold highlight at all" — a section-level gate on every
-// threshold edit sheet, and the gate of Bold values (Watchface › Screens), since the
+// threshold edit sheet, and the gate of Bold values (Watchface › Style), since the
 // watch bolds a value by the same machinery. aplite compiles the feature out (no
 // WW_THRESHOLD_HIGHLIGHT: its lean status-row twin has no highlight code and its image has
 // no room), so offering the settings there would be a sheet that silently does nothing. The
@@ -52,6 +51,9 @@ var THRESHOLD_WHEN = {env: 'thresholds'};
 // Bluetooth indicators and the low-battery takeover, whose rows its Watch Status Bar
 // keeps under the opposite gate.
 var ON_DEMAND_WHEN = {env: 'onDemand'};
+// "This watch has screens to add, build and flick through": aplite has no flick cycle
+// (WW_VIEW_CYCLE is compiled out), so it keeps one screen and a plain Layout choice.
+var SCREENS_WHEN = {env: 'platform', ne: 'aplite'};
 /**
  * A link in copy that brings the card its words name into view (engine.js [data-goto-section]),
  * on its tab and pane, opened where it folds: from the tab body or from inside a dialog, which
@@ -64,6 +66,18 @@ var ON_DEMAND_WHEN = {env: 'onDemand'};
 function sectionLink(section, label) {
     return '<button type="button" class="txt-link" ' + placeAttrs({section: section}) + '>' + label + '</button>';
 }
+// The links the copy of several modules ends on: where the radar, the air quality and the weather
+// come from, and where a piece goes onto a screen.
+var DATA_SOURCES_LINK = sectionLink('dataSources', 'Setup › Data sources');
+var SCREENS_LINK = sectionLink('screens', 'Watchface › Screens');
+/**
+ * The first line of a piece's dialog (the clock's, the calendar's, a graph's), which a screen's own
+ * row opens too: what changes here changes on every screen. A fresh object per call, like every item.
+ * @returns {Object} Schema item.
+ */
+function sharedByScreens() {
+    return {type: 'staticText', text: 'All your screens share these settings.', showWhen: {when: 'manyScreens'}};
+}
 // "This watch reports its battery charge in 5 % steps" (emery): the Battery item's warn
 // level steps by 5 there and by 10 everywhere else.
 var FINE_BATTERY_WHEN = {env: 'fineBattery'};
@@ -71,7 +85,7 @@ var FINE_BATTERY_WHEN = {env: 'fineBattery'};
 // (the THRESHOLD_WHEN precedent) so a bar's visibility rule lives in one
 // constant instead of six inline copies across its slots and countdown rows.
 // Whether the watch draws the bar at all (aplite: neither). Since 3.0 a bar no screen shows
-// keeps its card on the Status bars tab (it says so): any bar can go onto any screen.
+// keeps its card in Watchface › Status bars (it says so): any bar can go onto any screen.
 var RADAR_BAR_WHEN = {env: 'radar'};
 var HEALTH_BAR_WHEN = {env: 'health'};
 // "This watch has bars 4 to 6" (platform.js env.extraBars: the Pebble Time 2): New status bar and the
@@ -86,9 +100,8 @@ var EXTRA_BARS_WHEN = {env: 'extraBars'};
 function extraBarWhen(prefix) {
     return {all: [EXTRA_BARS_WHEN, {key: prefix + 'Made', eq: true}]};
 }
-// "The theme actually renders color choices" — inlined ~10 times before it had
-// a name. (The compound "effectively B&W" check is the BW_LEGEND rows' showWhen in
-// schema.js.)
+// "The theme draws colors". The opposite, "drawn in black and white" (a B&W theme or watch), is the
+// showWhen of the radar's own scale note (radar-schema.js).
 var COLOR_THEME_WHEN = {key: 'theme', nin: ['bw', 'bw-light']};
 // "This watch draws the third metric line and selectable styles at all" — the
 // WW_LINE_STYLE mirror (platform.js), one gate for the Third- and Fourth-metric rows
@@ -96,10 +109,6 @@ var COLOR_THEME_WHEN = {key: 'theme', nin: ['bw', 'bw-light']};
 // the same fact). Fails open for an unknown platform, like every feature-absence
 // capability.
 var LINE_STYLES_WHEN = {env: 'lineStyles'};
-// "This watch is an emery" — emery-only rows whose watch code no other platform carries
-// (the forecast's Left axis card, src/pkjs/forecast-graphs/domain/forecast-axis.js). Fails closed: an
-// unknown platform (no watchInfo) hides them, like largeGraphFont's row.
-var EMERY_WHEN = {env: 'platform', eq: 'emery'};
 // "This watch has graph styles" (platform.js env.graphStyles: emery) — the Graph style card,
 // its sheets and the screen editor's style picker (src/pkjs/forecast-graphs/domain/graph-styles.js). Fails closed.
 var GRAPH_STYLES_WHEN = {env: 'graphStyles'};
@@ -146,17 +155,6 @@ function alsoWhen(items, gate) {
     });
     return items;
 }
-/**
- * A link row (a `button` drawn as a line of link text, engine.js chevronRow): a reset,
- * e.g. the About alerts card's.
- * @param {string} action A registered PConf.actions id, e.g. 'resetOnDemand'.
- * @param {string} label The link's text.
- * @returns {Object} Schema item.
- */
-function linkRow(action, label) {
-    return {type: 'button', style: 'link', action: action, label: label};
-}
-
 /**
  * A note above a dialog's rows: its own card in the info look (a title and its text), shown
  * while `when` holds, then the start of the rows' card, plain and untitled (the dialog's
@@ -258,22 +256,23 @@ module.exports = {
     SLOT_ICONS_WHEN: SLOT_ICONS_WHEN,
     THRESHOLD_WHEN: THRESHOLD_WHEN,
     ON_DEMAND_WHEN: ON_DEMAND_WHEN,
+    SCREENS_WHEN: SCREENS_WHEN,
     FINE_BATTERY_WHEN: FINE_BATTERY_WHEN,
     RADAR_BAR_WHEN: RADAR_BAR_WHEN,
     HEALTH_BAR_WHEN: HEALTH_BAR_WHEN,
-    EXTRA_BARS_WHEN: EXTRA_BARS_WHEN,
     extraBarWhen: extraBarWhen,
     pollenSourceWhen: pollenSourceWhen,
     feedWhen: feedWhen,
     COLOR_THEME_WHEN: COLOR_THEME_WHEN,
     LINE_STYLES_WHEN: LINE_STYLES_WHEN,
-    EMERY_WHEN: EMERY_WHEN,
     GRAPH_STYLES_WHEN: GRAPH_STYLES_WHEN,
     DAILY_SUMMARY_WHEN: DAILY_SUMMARY_WHEN,
     gateAll: gateAll,
     alsoWhen: alsoWhen,
     bothWhen: bothWhen,
     sectionLink: sectionLink,
-    linkRow: linkRow,
+    DATA_SOURCES_LINK: DATA_SOURCES_LINK,
+    SCREENS_LINK: SCREENS_LINK,
+    sharedByScreens: sharedByScreens,
     noteCards: noteCards
 };

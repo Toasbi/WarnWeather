@@ -799,19 +799,17 @@
     }
 
     /**
-     * Whether a card of a countdown's dialog opens with its More options out (when resolver
-     * 'countdownOwn'): Values while the text card is none of the kind's presets, its Look or icon
-     * is not the kind's, or it counts down to another time, or shows seconds otherwise than the
-     * kind starts; Show in while Replace slot text is off.
+     * Whether a countdown's Values card opens with its More options out (when resolver
+     * 'countdownOwn'): the text card is none of the kind's presets, its Look or icon is not the
+     * kind's, or it counts down to another time, or shows seconds otherwise than the kind starts.
      * @param {Object} S Settings. @param {Object} env Platform env.
-     * @param {{key: string, card: string}} args The countdown, and the card: 'values' or 'showIn'.
+     * @param {{key: string}} args The countdown.
      * @returns {boolean}
      */
     function own(S, env, args) {
         var countdown = countdownAt(S, args.key);
         var start;
         if (!countdown) { return false; }
-        if (args.card === 'showIn') { return !countdown.replace; }
         start = settings.storedPreset(countdown.kind, 0);
         return presetAt(countdown) === -1 || countdown.text.look !== start.look || countdown.text.icon !== start.icon
             || countdown.to.id !== countdown.kind.to[0].id || countdown.seconds !== settings.SECONDS_DEFAULT;
@@ -1808,7 +1806,7 @@
                 : n === 0 ? 'These hours are all in your Battery saver hours, so your phone checks '
                     + timesText(checks.quietChecks(sleep)) + ' a day at other times, and in these hours only while '
                     + 'the countdown shows. To check in these hours, change your Battery saver hours (Watchface › '
-                    + 'Theme &amp; night).'
+                    + 'Style).'
                 : 'It checks ' + timesText(n) + (countdown.days.every(Boolean) ? ' a day' : ' on each day you set')
                     + ', only in these hours' + (n !== scheduleChecks(countdown, null)
                         ? ' and not in your Battery saver hours unless it shows then.' : '.');
@@ -1948,19 +1946,19 @@
 
     var api = {
         ACTS: ACTS, ADD_KEY: ADD_KEY, SHOWS: SHOWS, INTROS: INTROS, SHOW_WHEN: SHOW_WHEN,
-        spanText: spanText, everyText: everyText, clockText: clockText,
+        clockText: clockText,
         summary: summary, listed: listed, wanted: wanted, has: has, syncMirrors: syncMirrors, fieldPicked: fieldPicked,
-        title: title, intro: intro, offBlock: offBlock, showInBlock: showInBlock, daysBlock: daysBlock,
-        hoursBlock: hoursBlock, addRowBlock: addRowBlock, addOptions: addOptions, addPicked: addPicked,
-        removePicked: removePicked, offPicked: offPicked, tickPicked: tickPicked, dayPicked: dayPicked,
+        title: title, intro: intro,
+        addOptions: addOptions,
+        removePicked: removePicked, tickPicked: tickPicked,
         rangeAdded: rangeAdded, rangeRemoved: rangeRemoved, timeOptions: timeOptions, timePicked: timePicked,
-        leadOptions: leadOptions, showWhenHint: showWhenHint, whileOnHint: whileOnHint, checkOptions: checkOptions,
+        leadOptions: leadOptions, showWhenHint: showWhenHint, checkOptions: checkOptions,
         checkHint: checkHint, everyLabel: everyLabel, everyOptions: everyOptions, everyHint: everyHint,
-        CARD_WORDS: CARD_WORDS, TIME_LEFT: TIME_LEFT, SECONDS_HINTS: SECONDS_HINTS, presetsBlock: presetsBlock,
+        TIME_LEFT: TIME_LEFT, SECONDS_HINTS: SECONDS_HINTS, presetsBlock: presetsBlock,
         presetPicked: presetPicked, presetAt: presetAt, cardDefault: cardDefault, own: own, toOptions: toOptions,
-        toHint: toHint, secondsHint: secondsHint, flickHint: flickHint, cardCap: cardCap,
+        toHint: toHint, secondsHint: secondsHint, cardCap: cardCap,
         cardName: cardName,
-        cardFoot: cardFoot, timesText: timesText, planBlock: planBlock, scheduleChecks: scheduleChecks,
+        cardFoot: cardFoot, planBlock: planBlock, scheduleChecks: scheduleChecks,
         updatesFoot: updatesFoot, readLine: readLine, permissionNow: permissionNow, allowNow: allowNow
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }

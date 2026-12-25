@@ -175,4 +175,4 @@ function uninstallHost() {
   });
 }
 
-module.exports = { MemoryStorage, installHost, uninstallHost, weatherLocation, unitsInstance };
+module.exports = { installHost, uninstallHost, weatherLocation };

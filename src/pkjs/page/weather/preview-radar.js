@@ -162,7 +162,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     }
 
     // The preview's vertical budget, in its 200-wide viewBox units. It sits pinned above the
-    // Rain radar pane, so it stays short (owner, 2026-10-04): the time axis at AXIS_Y, a
+    // Rain radar dialog, so it stays short (owner, 2026-10-04): the time axis at AXIS_Y, a
     // PLOT_H plot, one legend row — NO_SKY_H in all — plus the rain alert band on top.
     var AXIS_Y = 12, PLOT_H = 45, NO_SKY_H = AXIS_Y + 7 + PLOT_H + 17, ALERT_BAND_H = 14;
 
@@ -181,7 +181,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
     }
 
     /**
-     * Whether the radar draws its sky rows (Radar tab -> Clouds, sun & lightning): on, as a
+     * Whether the radar draws its sky rows (its dialog's Clouds, sun, and lightning): on, as a
      * graph, and never on aplite.
      * @param {Object} state Settings.
      * @param {?Object} env Platform env.
@@ -243,7 +243,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var local = [0, 0, 0, 0.2, 0.6, 1.5, 3, 7, 14, 10, 5, 2, 0.8, 0.3, 0.1, 0, 0.3, 1, 3, 8, 12, 6, 2, 0.5];
         var add = [0.4, 0.5, 0.7, 1, 1.5, 2, 3, 4, 3, 2, 1.5, 1, 0.8, 0.5, 0.4, 0.3, 0.5, 1.5, 3, 4, 3, 2, 1, 0.5];
         var isAplite = Boolean(env && env.platform === 'aplite');
-        // The sky rows (Radar tab -> Clouds, sun & lightning) take a band under the
+        // The sky rows (the dialog's Clouds, sun, and lightning) take a band under the
         // axis ticks, and the bars keep the rest — rain_radar_layer.c's sky band. The
         // sample is a received radar window with a received sky over it, so the
         // watch's gates (a sky blob, a radar start, the two overlapping —
@@ -262,7 +262,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         var unit = step / WATCH_PITCH, topY = AXIS_Y;
         var skyBand = sky ? (2 * SKY_H + 2) * unit : 0;
         // The plot keeps its height with the sky rows on: they and their legend row grow
-        // the frame instead (owner, 2026-10-04: a short pinned preview leaves the pane room).
+        // the frame instead (owner, 2026-10-04: a short pinned preview leaves the settings room).
         var PT = topY + 7 + skyBand, PB = PT + PLOT_H, plotH = PLOT_H;
         var frameH = sky ? Math.ceil(NO_SKY_H + skyBand + 10) : NO_SKY_H;
         var e = rect(0, 0, 200, frameH, ink.bg);
@@ -393,9 +393,22 @@ var PConf = (typeof global !== 'undefined' && global.PConf && global.PConf.block
         return svgFrame(band + '<g transform="translate(0,' + bandH + ')">' + e + '</g>', frameH + bandH);
     }
 
-    PConf.blocks.register('radarPreview', radarPreview);
+    /**
+     * The rain radar's graph as a screen that has it shows it, also while none does: pinned over its
+     * dialog (block 'radarGraph') and in its row of Your graphs (graph-styles-page.js).
+     * @param {Object} state Live settings. @param {Object} env Platform env.
+     * @param {Object} [userData] Page userData. @param {{bare: boolean}} [opts] radarPreview's.
+     * @returns {string} SVG markup.
+     */
+    function radarGraph(state, env, userData, opts) {
+        return radarPreview(Object.assign({}, state, { radarMode: 'graph' }), env, userData, opts);
+    }
 
-    var api = { radarPreview: radarPreview, legend: radarLegend, boltGlyph: boltGlyph, skyLevel: skyLevel };
+    PConf.blocks.register('radarPreview', radarPreview);
+    PConf.blocks.register('radarGraph', radarGraph);
+
+    var api = { radarPreview: radarPreview, radarGraph: radarGraph, legend: radarLegend, boltGlyph: boltGlyph,
+        skyLevel: skyLevel };
     if (typeof module !== 'undefined' && module.exports) {
         module.exports = api;
     }

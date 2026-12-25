@@ -29,7 +29,7 @@ test('Clay payload carries the threshold settings blob, at its full width', () =
   assert.ok(Array.isArray(payload.CLAY_THRESHOLDS_UINT8));
   assert.equal(payload.CLAY_THRESHOLDS_UINT8.length, wire.SETTINGS_BYTES);
   assert.equal(payload.CLAY_THRESHOLDS_UINT8[0], 0); // nothing configured
-  assert.equal(payload.CLAY_THRESHOLDS_UINT8[34], wire.RAIN_REPLACE_BIT); // rain look text; Replaces the slot on
+  assert.equal(payload.CLAY_THRESHOLDS_UINT8[34], wire.RAIN_REPLACE_BIT); // rain look text; Replace slot text on
   assert.equal(payload.CLAY_THRESHOLDS_UINT8[35], 10); // the Battery item: 10 %, Icon
   // Warn looks: the colour-watch defaults (weather fill, goal outline).
   assert.deepEqual(payload.CLAY_THRESHOLDS_UINT8.slice(36, 38), [0xAA, 0x95]);

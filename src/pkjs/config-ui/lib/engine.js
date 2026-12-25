@@ -31,22 +31,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   // The range/threshold slider (numeric rules + renderers + drag wiring) lives
   // in lib/range-control.js; same alias discipline as the date picker above.
   var rangeControl = (typeof require !== 'undefined') ? require('./range-control.js') : PConf.rangeControl;
-  var snapToStep = rangeControl.snapToStep;
-  var formatRange = rangeControl.formatRange;
-  var parseRange = rangeControl.parseRange;
-  var moveThumb = rangeControl.moveThumb;
-  var thresholdValues = rangeControl.thresholdValues;
-  var paintThresholdRange = rangeControl.paintThresholdRange;
   var renderRange = rangeControl.renderRange;
   // The three-channel colour control (type: 'rgb') lives in lib/rgb-control.js: the
   // slider's single-thumb track, composed three times. Same alias discipline.
   var rgbControl = (typeof require !== 'undefined') ? require('./rgb-control.js') : PConf.rgbControl;
-  var parseRgb = rgbControl.parseRgb;
-  var formatRgb = rgbControl.formatRgb;
-  var rgbHex = rgbControl.rgbHex;
-  var setRgbChannel = rgbControl.setRgbChannel;
   var renderRgb = rgbControl.renderRgb;
-  var paintRgb = rgbControl.paintRgb;
   // The checklist control (type: 'checklist', a grid of ticks for one code) renders in
   // lib/checklist.js; its tap stays here (controlClick's [data-check] case). Same alias
   // discipline.
@@ -597,10 +586,22 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return out;
   }
   /**
+   * What a switch stores: true and false, or a setting's own two words (item.values).
+   * @param {Object} item Toggle schema item.
+   * @returns {Array} [on, off].
+   */
+  function switchValues(item) { return item.values || [true, false]; }
+  /**
+   * @param {Object} item Toggle schema item.
+   * @param {*} v Its value.
+   * @returns {boolean} Whether the switch is on.
+   */
+  function switchOn(item, v) { return item.values ? v === item.values[0] : Boolean(v); }
+  /**
    * The .sw switch control — the ONLY producer of the switch markup; row toggles
    * and subheader-hosted toggles both render through here, named after their label.
    * @param {Object} item Toggle schema item.
-   * @param {*} v Current value (truthy renders the switch on).
+   * @param {*} v Current value (switchOn).
    * @param {boolean} [disabled] Render the switch inert (a subheader-hosted toggle
    *   whose item.disabledWhen holds — a row toggle mutes with its row instead:
    *   renderControl). The `disabled` attribute is what controlClick checks, so a switch
@@ -608,8 +609,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * @returns {string} Switch button HTML.
    */
   function renderToggle(item, v, disabled) {
-    return '<button class="sw' + (v ? ' on' : '') + '" data-k="' + esc(item.messageKey)
-      + '" data-toggle="1" role="switch" aria-checked="' + (v ? 'true' : 'false')
+    var on = switchOn(item, v);
+    return '<button class="sw' + (on ? ' on' : '') + '" data-k="' + esc(item.messageKey)
+      + '" data-toggle="1" role="switch" aria-checked="' + (on ? 'true' : 'false')
       + '" aria-label="' + esc(item.label || 'Enable') + '"'
       + (disabled ? ' disabled' : '') + '><i></i></button>';
   }
@@ -685,6 +687,24 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       if (ladder[i] > interval) { values.push(ladder[i]); }
     }
     return values.map(function (min) { return [formatMinutesLabel(min), String(min)]; });
+  }
+
+  /**
+   * What the page calls a setting's value: its option's label, from the first of the setting's
+   * controls that offers it (a setting can have several, e.g. one for each kind of watch).
+   * @param {Object} schema Config schema.
+   * @param {Object} S Settings state.
+   * @param {string} key The setting's messageKey.
+   * @param {*} [value] The value, by default the one S holds.
+   * @returns {string} '' when no control offers it.
+   */
+  function valueLabel(schema, S, key, value) {
+    var v = value === undefined ? S[key] : value, label = '';
+    eachItem(schema, function (it) {
+      if (label || it.messageKey !== key) { return; }
+      resolveOptionsFrom(it, S).forEach(function (o) { if (!label && o[1] === v) { label = o[0]; } });
+    });
+    return label;
   }
 
   // True if any [label, value] option carries value v.
@@ -1554,7 +1574,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * the dialog header (× or ‹, the kicker: the section's kickerBy answer, else cx.editKicker;
    * the section title with its '?', Done), the section's pinBlock, what a page module
    * says at its top (PConf.hooks.onDialogTop), its intro while
-   * open (dialogIntro: its introBy answer, else its intro), then its cards
+   * open (dialogIntro), then its cards
    * (buildCards, untitled first card) through the same item renderer the tab body uses,
    * so showWhen/joins/hints and the color-palette state all behave identically.
    * '' when nothing is open, the sheetId is unknown, or the section is gated off.
@@ -1617,37 +1637,27 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     return dialogHeader(titleId, title, resolvedTitle(sec.kickerBy, cx) || cx.editKicker || '', Boolean(cx.editNested),
         introId ? infoButtonHtml(introId, introOpen, title) : '', rename, Boolean(sec.closeKeeps))
       + '<div class="ssel-list esheet">' + pin + top
-      + (introOpen ? dialogIntroHtml(sec, cx, intro) : '')
+      // The intro reads as a card like the rest of the dialog (owner, 2026-10-04).
+      + (introOpen ? '<div class="card nohdr dlg-intro"><div class="intro">' + intro + '</div></div>' : '')
       + body + '</div>' + renderPickSheet(schema, cx);
   }
 
   /**
    * A dialog's intro: its introBy answer, a display resolver's HTML for an intro that follows the
    * settings (one dialog written once for several things, each with words of its own: a
-   * countdown's, by its plugin), else its intro.
+   * countdown's, by its plugin), else its intro; then each of its introNotes ({text, showWhen?})
+   * whose showWhen holds, as a paragraph of its own (the pollen slot's note on the source its
+   * Provider reads). Without an intro, the first of those notes is it.
    * @param {Object} sec The dialog's sheetOnly section.
    * @param {Object} cx Render context.
    * @returns {string} HTML ('' for none).
    */
   function dialogIntro(sec, cx) {
-    return resolvedTitle(sec.introBy, cx) || sec.intro || '';
-  }
-
-  /**
-   * A dialog's intro card (owner, 2026-10-04: the intro reads as a card like the rest of the
-   * dialog): the section's intro, then each of its introNotes ({text, showWhen?}) whose
-   * showWhen holds, as a paragraph of its own — e.g. an alert dialog's note on its default
-   * levels for the unit in effect. The notes go behind the title's '?' with the intro.
-   * @param {Object} sec The dialog's sheetOnly section (optional introNotes).
-   * @param {Object} cx Render context (evalCtx).
-   * @param {string} intro Its intro's HTML (dialogIntro).
-   * @returns {string} The card HTML.
-   */
-  function dialogIntroHtml(sec, cx, intro) {
     var notes = (sec.introNotes || []).filter(function (n) {
       return !n.showWhen || PConf.showWhen.isVisible(n, cx.evalCtx);
-    }).map(function (n) { return '<p class="intro-more">' + n.text + '</p>'; }).join('');
-    return '<div class="card nohdr dlg-intro"><div class="intro">' + intro + notes + '</div></div>';
+    }).map(function (n) { return n.text; });
+    var intro = resolvedTitle(sec.introBy, cx) || sec.intro || notes.shift() || '';
+    return intro + notes.map(function (text) { return '<p class="intro-more">' + text + '</p>'; }).join('');
   }
 
   /**
@@ -1850,12 +1860,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       && Boolean(shownLabelText);
     var infoBtn = infoTip ? infoButtonHtml(infoIdOf(item), Boolean(view.infoOpen), shownLabelText) : '';
     if (infoTip && !view.infoOpen) { hint = ''; }
-    // A segmented control with many options is a wide pill row that can't float beside the
-    // label without stranding it above (2-3-option segmenteds stay narrow and keep the
-    // inline/float layouts). It gets its own flex row (.segwide): the control keeps the
-    // label's line and the label wraps into the width the control leaves, then the hint
-    // drops to a full-width line below.
-    var wideSegmented = item.type === 'segmented' && item.options && item.options.length > 3 && !item.full;
     var stacked = item.type === 'text' || item.type === 'radio' || item.type === 'range'
       || item.type === 'rgb' || item.type === 'checklist'
       || (item.type === 'color' && view.openColor === item.messageKey);
@@ -1894,7 +1898,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var isCompact = isStatusSlot || item.compact === true;
     // A checklist's grid carries its own header and rows: its row is only their frame.
     var rowCls = 'row' + (stacked ? ' stack' : '') + (item.type === 'checklist' ? ' chk-row' : '')
-      + (wideSegmented ? ' segwide' : '') + nbClass(noDivider) + (item.indent ? ' indent' : '')
+      + nbClass(noDivider) + (item.indent ? ' indent' : '')
       + ((item.type === 'searchSelect' || isCompact) && !stacked ? ' slot' : '')
       // A disabled row (item.disabledWhen) stays visible — showing what WOULD be
       // configurable — but muted and inert (CSS pointer-events, and renderControl's fieldset
@@ -1905,6 +1909,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     if (item.type === 'radio' && view.pictures) {
       return '<div class="' + rowCls + ' picks">' + label + '<div>' + renderControl(item, view) + '</div>'
         + hintHtml + '</div>';
+    }
+    // A slider's hint says what its numbers mean, so it stands under them; a field's comes before
+    // it, where the phone's keyboard can't cover it.
+    if (item.type === 'range') {
+      return '<div class="' + rowCls + ' under">' + label + '<div>' + renderControl(item, view) + '</div>' + hintHtml + '</div>';
     }
     if (stacked) {
       return '<div class="' + rowCls + '">' + label + hintHtml + '<div>' + renderControl(item, view) + '</div></div>';
@@ -1919,26 +1928,18 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // colour swatch leads, the Edit button trails. The control cell is right-aligned and
     // the button is one fixed width, so every row's Edit lands on the same right edge
     // however wide its dropdown's current value happens to be — which is the whole point
-    // of the arrangement. rgtClose is what closes .rgt, so all three row shapes below
-    // pick the button up without repeating it.
-    var rgtOpen = view.editSheet
-      ? '<div class="rgt has-pen">' + editSwatchHtml(view) : '<div class="rgt">';
-    var rgtClose = (view.editSheet ? editPenHtml(item, view) : '') + '</div>';
-    // Wide segmented (.segwide): control on the label's line, label wraps into the leftover
-    // width (.lft flex), hint on its own full-width line below (.segwide .hint flex-basis).
-    if (wideSegmented) {
-      return '<div class="' + rowCls + '"><div class="lft">' + label + '</div>' + rgtOpen + renderControl(item, view) + rgtClose + hintHtml + '</div>';
+    // of the arrangement.
+    var control = renderControl(item, view);
+    if (view.editSheet) {
+      control = '<div class="rgt has-pen">' + editSwatchHtml(view) + control + editPenHtml(item, view) + '</div>';
+    } else if (control) {
+      control = '<div class="rgt">' + control + '</div>';
     }
-    // Rows with a multi-line hint float the control right (.wrap layout) so the
-    // hint flows around it and reclaims the full width below the control instead
-    // of staying confined to a narrow left column; the float sits between label
-    // and hint so the control's top aligns with the hint's first line. Line count
-    // isn't measurable at render time, so "multi-line" is a plain-text length
-    // heuristic — short one-liners keep the centered two-column row.
-    if (hintHtml && String(hint).replace(/<[^>]*>/g, '').length > 64) {
-      return '<div class="' + rowCls + ' wrap">' + label + rgtOpen + renderControl(item, view) + rgtClose + hintHtml + '</div>';
-    }
-    return '<div class="' + rowCls + '"><div class="lft">' + label + hintHtml + '</div>' + rgtOpen + renderControl(item, view) + rgtClose + '</div>';
+    // A switch leaves the hint enough room beside it. Any wider control would squeeze it into a
+    // narrow column, so there it runs across the whole row, under the label and the control.
+    var beside = item.type === 'toggle' || !control;
+    return '<div class="' + rowCls + '"><div class="lft">' + label + (beside ? hintHtml : '') + '</div>' + control
+      + (beside ? '' : hintHtml) + '</div>';
   }
 
   // Render a registered block by id, wrapped in .blockrow ('.blockrow sticky' when sticky).
@@ -2148,13 +2149,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     var faint = item.summaryFaintFrom && cx
       && PConf.showWhen.evaluate(item.summaryFaintFrom, cx.evalCtx);
     var sub = summary ? '<div class="hint' + (faint ? ' faint' : '') + '">' + summary + '</div>' : '';
-    // A link row (style: 'link'): the action as a line of link-coloured text, no chevron —
-    // a reset or an outside link, which leads nowhere inside the page.
-    if (item.style === 'link') {
-      return '<div class="row linkrow' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '">'
-        + '<button type="button" class="txt-link" ' + attrs + '>' + esc(label) + '</button>'
-        + '</div>';
-    }
     return '<div class="row nav' + nbClass(noDivider) + (item.indent ? ' indent' : '') + '" ' + attrs
       + ' role="button" tabindex="0" style="cursor:pointer">'
       + '<div class="lft"><div class="lbl">' + labelIconHtml(item) + esc(label) + '</div>' + sub
@@ -2486,29 +2480,28 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
 
   /**
    * A section's header note (noteFrom): a display resolver fn(S, env, args) answering a short
-   * text for the right of its card's header ("4/5 metrics active"), the words a screen reader
-   * says for it (label) and the info text (HTML) its '?' shows at the top of the card. The '?'
-   * is drawn whatever the page's info mode (infoIconsOn): a note is kept short so it asks for
-   * little attention, and what it means always waits behind it.
+   * text for the right of its card's header ("All 5 metrics in use") and the info text (HTML) its
+   * '?' shows at the top of the card. The '?' is drawn whatever the page's info mode
+   * (infoIconsOn): a note is kept short so it asks for little attention, and what it means always
+   * waits behind it.
    * @param {Object} sec The section.
    * @param {Object} cx Render context.
-   * @returns {?{text: string, label: string, info: string}} The note, or null for none.
+   * @returns {?{text: string, info: string}} The note, or null for none.
    */
   function sectionNote(sec, cx) {
     var v = displayAnswer(sec.noteFrom, cx);
     if (!v || !v.text) { return null; }
-    return { text: String(v.text), label: String(v.label || v.text), info: v.info ? String(v.info) : '' };
+    return { text: String(v.text), info: v.info ? String(v.info) : '' };
   }
 
   /**
-   * A card header's note (sectionNote) on its right: the text for the eye, its label for a
-   * screen reader, then the '?' that shows its info text (buildCards draws the text).
-   * @param {{text: string, label: string, info: string, id: string, open: boolean}} n The note.
+   * A card header's note (sectionNote) on its right: its text, then the '?' that shows its info
+   * text (buildCards draws the text).
+   * @param {{text: string, info: string, id: string, open: boolean}} n The note.
    * @returns {string} HTML
    */
   function headerNoteHtml(n) {
-    return '<span class="hdr-note"><span aria-hidden="true">' + esc(n.text) + '</span><span class="sr-only">'
-      + esc(n.label) + '</span>' + (n.info ? infoButtonHtml(n.id, n.open, n.label) : '') + '</span>';
+    return '<span class="hdr-note">' + esc(n.text) + (n.info ? infoButtonHtml(n.id, n.open, n.text) : '') + '</span>';
   }
 
   /**
@@ -2781,9 +2774,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       var hasRows = mainR.controlCount + mainR.staticCount + moreCount > 0 || blockHtml !== '';
       // A card with no row to show drops out — its title and its '?' would say nothing on
-      // their own. Two stay: an untitled card whose intro IS its content, and one whose
-      // header hosts a master switch (a goal's Goals card with every row gated off).
-      var keeps = (!head.title && head.intro && gi === 0) || Boolean(g.head && g.head.toggleKey && head.toggle);
+      // their own. Three stay: an untitled card whose intro IS its content, one whose header
+      // acts on what its intro is about (the Alerts tab's Reset), and one whose header hosts a
+      // master switch (a goal's Goals card with every row gated off).
+      var keeps = Boolean(head.intro && (head.labelAction || (!head.title && gi === 0)))
+        || Boolean(g.head && g.head.toggleKey && head.toggle);
       if (!hasRows && !keeps) { cards.push({ html: '', isEmpty: true }); continue; }
       // The card's intro is info text: in view, unless the page's '?' buttons are on and
       // the card has a title to hang one on — then behind the header's '?'.
@@ -2934,17 +2929,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    *   false against cx.evalCtx are skipped and attention dots are drawn.
    * @returns {string} Tab-bar buttons HTML.
    */
-  /**
-   * A tab's label in the bar: with a `short` one, both, the CSS showing the short label
-   * on a phone too narrow for the whole one (a screen reader hears the one shown).
-   * @param {Object} tab Schema tab.
-   * @returns {string} HTML.
-   */
-  function tabLabelHtml(tab) {
-    if (!tab.short) { return esc(tab.label); }
-    return '<span class="tab-full">' + esc(tab.label) + '</span><span class="tab-short">' + esc(tab.short) + '</span>';
-  }
-
   function renderTabBar(schema, activeTab, cx) {
     var h = '', i, tab, att, note, aria, svg, dot;
     // The tabs a page module marks (PConf.hooks.onTabDots), beside the attention rows'.
@@ -2965,7 +2949,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       h += '<button class="tab' + (activeTab === tab.id ? ' on' : '') + '" data-tab="' + esc(tab.id) + '" type="button"'
         + (activeTab === tab.id ? ' aria-current="page"' : '') + aria + '>'
         + (svg ? '<span class="tab-ico" aria-hidden="true">' + svg + dot + '</span>' : '')
-        + '<span class="tab-lbl">' + tabLabelHtml(tab) + (svg ? '' : dot) + '</span></button>';
+        + '<span class="tab-lbl">' + esc(tab.label) + (svg ? '' : dot) + '</span></button>';
     }
     return h;
   }
@@ -2992,19 +2976,17 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       t.sections.forEach(function (sec) {
         if (!sec.sheetOnly && !sec.id) { throw new Error('A section of the ' + t.id + ' tab has no id'); }
       });
-      // The tab's panes (tab.panes: a segmented switcher at the top, e.g. Forecast · Rain
-      // radar · Health) and its pinned preview (tab.pinBlock, or the active pane's
-      // pinBlock): the switcher scrolls away, the preview stays in view while the cards
-      // scroll under it. A section with a `pane` renders only in that pane.
-      // tab.pinThrough (a section id) ends that stretch: the header and the sections up to
-      // and including that one share a .pin-scope box, and a sticky element never leaves its
-      // parent, so past that section the header scrolls away with the page.
-      // A section with beforePin renders into `lead` instead: above all of that, first in
-      // the tab, scrolling away with the page (the Watchface tab's feature tips, then its
-      // presets' switcher, a bare section, over the pinned watch).
-      var pane = activePaneOf(t, cx);
-      var scoped = Boolean(t.pinThrough), passedPin = false;
-      var lead = '', pin = renderPin(t, pane, cx), body = '';
+      // From the top: the switcher of the tab's panes (tab.panes, e.g. Screens · Status bars ·
+      // Graphs · Style), in the same place on each; the beforePin sections (`lead`: the
+      // feature tips, the presets' switcher); then the pinned preview, which stays in view while the
+      // cards scroll under it. A section with a `pane` renders only in that pane.
+      // The pin is the shown pane's own, a tab without panes its own (`place`). Its pinThrough (a
+      // section id) says how far it stays: the header and the sections up to and including that
+      // one share a .pin-scope box, and a sticky element never leaves its parent, so past that
+      // section the header scrolls away with the page.
+      var pane = activePaneOf(t, cx), place = pane || t;
+      var scoped = Boolean(place.pinThrough), passedPin = false;
+      var lead = '', body = '';
       for (si = 0; si < t.sections.length; si++) {
         var sec = t.sections[si];
         if (scoped && passedPin) {
@@ -3012,7 +2994,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           scoped = false;
         }
         // Set before the skips below: a hidden or other-pane pinThrough still ends the stretch.
-        if (scoped && sec.id === t.pinThrough) { passedPin = true; }
+        if (scoped && sec.id === place.pinThrough) { passedPin = true; }
         // A sheetOnly section renders only inside the edit-sheet dialog (renderEditModal);
         // its items still hydrate/serialize like any other, they just have no card.
         if (sec.sheetOnly) { continue; }
@@ -3027,7 +3009,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
           var group = [sec];
           while (si + 1 < t.sections.length && t.sections[si + 1].groupCard === sec.groupCard) {
             group.push(t.sections[si + 1]); si++;
-            if (scoped && t.sections[si].id === t.pinThrough) { passedPin = true; }
+            if (scoped && t.sections[si].id === place.pinThrough) { passedPin = true; }
           }
           body += renderSectionGroup(group, cx);
         } else {
@@ -3035,7 +3017,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         }
       }
       if (scoped) { body += '</div>'; }
-      h += lead + (t.pinThrough ? '<div class="pin-scope">' : '') + pin + body;
+      body = lead + (place.pinThrough ? '<div class="pin-scope">' : '') + renderPin(place, cx) + body;
+      var switcher = renderPanes(t, pane, cx);
+      h += switcher ? switcher + '<div role="tabpanel" id="panePanel" aria-labelledby="paneTab">' + body + '</div>' : body;
     }
     return h + '<div class="version">' + (schema.versionLabel || '') + '</div>';
   }
@@ -3044,7 +3028,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
    * The pane a tab shows now: the one the page's UI-only map (cx.activePane) remembers for
    * it while that pane is shown, else the tab's first shown pane. null for a tab without
    * panes. Writes the answer back, so the switcher and the body agree.
-   * @param {Object} tab Schema tab (panes: [{id, label, showWhen?, pinBlock?}]).
+   * @param {Object} tab Schema tab (panes: [{id, label, showWhen?, pinBlock?, pinBare?, pinThrough?}]).
    * @param {Object} cx Render context.
    * @returns {?Object} The active pane.
    */
@@ -3072,37 +3056,36 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   /**
-   * A tab's header: its pane switcher (more than one shown pane), which scrolls with the
-   * page, then the sticky pinned preview block (the active pane's pinBlock, else the tab's).
-   * '' when it has none.
+   * The switcher of a tab's panes: a segment for each pane shown, '' for fewer than two. The ARIA
+   * tabs pattern: Tab reaches the shown pane's segment, the arrow keys the others (paneKey).
    * @param {Object} tab Schema tab.
    * @param {?Object} pane The active pane (activePaneOf).
    * @param {Object} cx Render context.
-   * @returns {string} The header HTML.
+   * @returns {string} HTML.
    */
-  function renderPin(tab, pane, cx) {
-    var seg = '', shown = [], i;
-    if (tab.panes) {
-      shown = tab.panes.filter(function (p) { return !cx || PConf.showWhen.isVisible(p, cx.evalCtx); });
-    }
-    if (shown.length > 1) {
-      seg = '<div class="seg pane-seg" role="tablist">';
-      for (i = 0; i < shown.length; i++) {
-        seg += '<button type="button" role="tab" class="' + (pane && pane.id === shown[i].id ? 'on' : '')
-          + '" aria-selected="' + (pane && pane.id === shown[i].id ? 'true' : 'false') + '" data-pane="'
-          + esc(tab.id + ':' + shown[i].id) + '">' + esc(shown[i].label) + '</button>';
-      }
-      seg += '</div>';
-    }
-    var block = drawnBlock((pane && pane.pinBlock) || tab.pinBlock, cx);
-    // The pane switcher rides above the pinned header, not in it, so it scrolls away and the
-    // pinned preview alone keeps the top of the screen (owner, 2026-10-04).
-    // tab.pinBare: the block draws its own cards (the Watchface tab's watch, one card per view),
-    // so the pin gives it no card of its own.
-    return seg + (block ? '<div class="' + pinClass(cx) + '"><div class="pin-blk' + (tab.pinBare ? ' bare' : '') + '">'
-      + block + '</div></div>' : '');
+  function renderPanes(tab, pane, cx) {
+    var shown = (tab.panes || []).filter(function (p) { return !cx || PConf.showWhen.isVisible(p, cx.evalCtx); });
+    if (shown.length < 2) { return ''; }
+    return '<div class="seg pane-seg" role="tablist" aria-label="' + esc(tab.label) + '">' + shown.map(function (p) {
+      var on = Boolean(pane) && pane.id === p.id;
+      return '<button type="button" role="tab" class="' + (on ? 'on' : '') + '" aria-selected="' + on + '" data-pane="'
+        + esc(tab.id + ':' + p.id) + '"' + (on ? ' id="paneTab" aria-controls="panePanel"' : ' tabindex="-1"') + '>'
+        + esc(p.label) + '</button>';
+    }).join('') + '</div>';
   }
 
+  /**
+   * The preview pinned over a pane's cards, or over a tab's (its pinBlock), '' without one.
+   * @param {Object} place The pane, or the tab without panes: {pinBlock?, pinBare?}. pinBare: the
+   *   block draws its own cards (the Watchface tab's watch, one per screen), so the pin gives it none.
+   * @param {Object} cx Render context.
+   * @returns {string} The header HTML.
+   */
+  function renderPin(place, cx) {
+    var block = drawnBlock(place.pinBlock, cx);
+    return block ? '<div class="' + pinClass(cx) + '"><div class="pin-blk' + (place.pinBare ? ' bare' : '') + '">'
+      + block + '</div></div>' : '';
+  }
 
   /**
    * Page entry point (browser only): hydrate state from the injected schema/config,
@@ -3197,8 +3180,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // What More options measures "customised" against (moreDiffers), once per page.
     var MORE_BASE = moreBaseline(SCHEMA, INITIAL, ENV);
     var activeTab = initialTab(SCHEMA, S);
-    // The tab the page opened on: the phone's Back on another goes back to it (baseBack).
-    var startTab = activeTab;
+    // The tab and the pane the page opened on: the phone's Back elsewhere goes back to them (baseBack).
+    var startTab = activeTab, startPane;
     // The one sheet open in the shared <dialog id="modal">, or null. An opener sets it
     // whole, so two sheets can never be open at once:
     // - {kind: 'select', key, close}: a select/searchSelect's options (key: its messageKey).
@@ -3225,6 +3208,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // its own entry on first render, open when a hidden row was customised), and which
     // pane a tab with panes shows (activePane, by tab id).
     var infoOpen = {}, moreOpen = {}, activePane = {};
+    startPane = shownPaneId(startTab);
     // The open full-screen dialogs, root first: [{id, kicker, snap?, scrollTop?}]. The
     // root (opened from a tab) carries a snapshot of the settings taken as it opened, so
     // its × puts every value back as it was — nested dialogs included; a nested one (opened
@@ -3440,19 +3424,6 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // kind (a confirm sheet's trigger is Save itself).
     var TRIGGER_ATTR = { select: 'data-select', date: 'data-date', edit: 'data-edit-sheet' };
     /**
-     * THE close protocol, run by every dismissal: a pick, the close button, the backdrop,
-     * Escape, a swipe, a second tap on the trigger, and the Save dialog's "Save anyway".
-     * A pending date settle lands first. The sheet goes, and with an edit sheet whatever it
-     * had expanded, which would otherwise come back expanded on reopen; a palette expanded
-     * in the tab body stays, untouched by a select or date sheet closing over its card. The
-     * page repaints, focus returns to the fresh trigger rendered in the old one's place (Save,
-     * for the Save dialog) unless the sheet's close record sends it elsewhere (focusTo) or the
-     * caller asks for none, and the record's onClose runs. A tab switch closes a sheet the same way (switchTab), but
-     * places no focus.
-     * @param {boolean} [noFocus] Place no focus ("Save anyway": the page is leaving).
-     * @returns {void}
-     */
-    /**
      * The trigger a closing sheet hands focus back to: of those carrying its key, the
      * first in the pinned preview when that opened it, else the first outside it (a row),
      * else the first of all.
@@ -3466,6 +3437,20 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       }
       return nodes.length ? nodes[0] : null;
     }
+
+    /**
+     * THE close protocol, run by every dismissal: a pick, the close button, the backdrop,
+     * Escape, a swipe, a second tap on the trigger, and the Save dialog's "Save anyway".
+     * A pending date settle lands first. The sheet goes, and with an edit sheet whatever it
+     * had expanded, which would otherwise come back expanded on reopen; a palette expanded
+     * in the tab body stays, untouched by a select or date sheet closing over its card. The
+     * page repaints, focus returns to the fresh trigger rendered in the old one's place (Save,
+     * for the Save dialog) unless the sheet's close record sends it elsewhere (focusTo) or the
+     * caller asks for none, and the record's onClose runs. A tab switch closes a sheet the same way (switchTab), but
+     * places no focus.
+     * @param {boolean} [noFocus] Place no focus ("Save anyway": the page is leaving).
+     * @returns {void}
+     */
     function closeModal(noFocus) {
       var closing = sheet;
       dateWiring.flushPending();
@@ -3937,19 +3922,25 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
      * an intro, a hint, a note or an open sheet, and the Save dialog's fix (confirmChoice), which
      * opens thenSheet over the tab. It closes whatever is open as closeModal does (a pending date
      * settle lands, render() closes the dialog on that edge, the sheet's onClose runs) but leaves
-     * focus to the caller. A switch keeps the old tab's scroll offset and restores the new one's;
-     * the tab bar then scrolls so the tab shows, unless a fix stays on the tab already showing.
+     * focus to the caller. A switch keeps the old tab's scroll offset and restores the new one's,
+     * or starts at the top on a pane the tab wasn't showing; the tab bar then scrolls so the tab
+     * shows, unless a fix stays on the tab already showing.
      * @param {string} id The tab to bring to the front.
      * @param {?Object} [thenSheet] The sheet to open over it (the `sheet` shape), or none.
+     * @param {?string} [pane] The pane to show, or none for the one the tab showed last.
      * @returns {void}
      */
-    function switchTab(id, thenSheet) {
+    function switchTab(id, thenSheet, pane) {
       var closing = sheet, scroll = document.getElementById('scroll');
-      var switching = id !== activeTab;
+      var switching = id !== activeTab, toPane = Boolean(pane) && shownPaneId(id) !== pane;
       dateWiring.flushPending();
       if (switching) {
         tabScroll[activeTab] = scroll.scrollTop;
         activeTab = id;
+      }
+      if (toPane) {
+        activePane[id] = pane;
+        tabScroll[id] = 0;
       }
       expanded = null;
       renaming = null;
@@ -3960,30 +3951,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         ? [{ id: thenSheet.key, kicker: tabLabel(id), snap: Object.assign({}, S) }] : [];
       nextEditScroll = 0;
       render();
-      if (switching) { scroll.scrollTop = tabScroll[activeTab] || 0; }
-      if (switching || !(closing && closing.kind === 'confirm')) { revealActiveTab(); }
+      if (switching || toPane) { scroll.scrollTop = tabScroll[id] || 0; }
       if (closing && closing.close && closing.close.onClose) { closing.close.onClose(); }
-    }
-    /**
-     * A tab bar wider than the screen scrolls sideways with its scrollbar hidden, so a
-     * switch the bar did not make (a tab link, the Save dialog's fix) can land on a tab
-     * that is off screen. Scroll the bar until the active tab shows, as far from the edge
-     * as the bar's own side padding (so the first and last tabs land where they rest);
-     * a tab already that far in (most taps) leaves the bar where it is. Rect math, not
-     * scrollIntoView({…}), which old webviews lack.
-     * @returns {void}
-     */
-    function revealActiveTab() {
-      var bar = document.getElementById('tabs');
-      var on = (bar && bar.querySelector) ? bar.querySelector('.tab.on') : null;
-      if (!on || !on.getBoundingClientRect || !bar.getBoundingClientRect) { return; }
-      var b = bar.getBoundingClientRect(), r = on.getBoundingClientRect();
-      var pad = (typeof getComputedStyle === 'function' && parseFloat(getComputedStyle(bar).paddingLeft)) || 16;
-      if (r.left < b.left + pad) {
-        bar.scrollLeft -= b.left + pad - r.left;
-      } else if (r.right > b.right - pad) {
-        bar.scrollLeft += r.right - (b.right - pad);
-      }
     }
     /**
      * Put focus on the active tab's button in the tab bar. A tab link re-renders the page
@@ -4035,13 +4004,9 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     function gotoSection(id) {
       var at = sectionLinks.sectionOf(SCHEMA, id, evalCtx());
       if (!at) { return; }
-      var tab = at.tab.id, pane = at.section.pane, scroll = document.getElementById('scroll');
-      var paneMoved = Boolean(pane) && activePane[tab] !== pane;
-      if (paneMoved) { activePane[tab] = pane; tabScroll[tab] = 0; }
       if (at.section.collapsible) { collapsed[id] = false; }
-      switchTab(tab);
-      if (paneMoved) { scroll.scrollTop = 0; }
-      if (!sectionLinks.revealSection(scroll, id)) { focusActiveTab(); }
+      switchTab(at.tab.id, null, at.section.pane);
+      if (!sectionLinks.revealSection(document.getElementById('scroll'), id)) { focusActiveTab(); }
     }
     // Tab bar: a tap switches to its tab.
     function wireTabBar() {
@@ -4138,8 +4103,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         if (t.getAttribute('disabled') != null) { return true; }
         // Toggles fire their onChange like any other control (e.g. themeAutoPreset
         // seeding the night theme when the automatic switch comes on).
-        var tgK = t.getAttribute('data-k');
-        setValue(tgK, !S[tgK]);
+        var tgK = t.getAttribute('data-k'), tgItem = findItem(tgK);
+        setValue(tgK, switchValues(tgItem)[switchOn(tgItem, S[tgK]) ? 1 : 0]);
         render(); return true;
       }
       if ((t = e.target.closest('[data-color-pick]'))) {
@@ -4341,6 +4306,21 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       e.preventDefault();
       t.click();
     }
+    /**
+     * The keys of a tab's pane switcher (renderPanes): the arrow keys show the pane beside the focused
+     * one, round the ends, Home the first and End the last.
+     * @param {KeyboardEvent} e The keydown.
+     * @returns {void}
+     */
+    function paneKey(e) {
+      var at = e.target && e.target.closest ? e.target.closest('[data-pane]') : null;
+      if (!at) { return; }
+      var all = Array.prototype.slice.call(at.parentNode.querySelectorAll('[data-pane]')), i = all.indexOf(at);
+      var to = { ArrowLeft: i + all.length - 1, ArrowRight: i + 1, Home: 0, End: all.length - 1 }[e.key];
+      if (to === undefined) { return; }
+      e.preventDefault();
+      all[to % all.length].click();
+    }
     // Scroll body: click (control interactions incl. opening a select/searchSelect,
     // handled by #modal once open) and input (text fields).
     function wireInputs() {
@@ -4386,6 +4366,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         controlClick(e);
       });
       scroll.addEventListener('keydown', navRowKey);
+      scroll.addEventListener('keydown', paneKey);
       scroll.addEventListener('input', liveTextInput);
       scroll.addEventListener('focusin', captureTextPreEdit);
       scroll.addEventListener('change', commitTextChange);
@@ -4779,15 +4760,19 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       location.href = RETURN_TO;
     }
     /**
-     * The phone's Back with nothing open on the page (its base layer, back-steps.js): on another tab
-     * the tab the page opened on comes back; there, changes not saved yet ask first (Save or Discard,
-     * confirmChoice), and with none the page closes. A page that cannot open a <dialog> closes, as
+     * The phone's Back with nothing open on the page (its base layer, back-steps.js): elsewhere, the
+     * tab and the pane the page opened on come back; there, changes not saved yet ask first (Save or
+     * Discard, confirmChoice), and with none the page closes. A page that cannot open a <dialog> closes, as
      * Back always did.
      * @returns {void}
      */
     function baseBack() {
       if (PConf.hooks.runBack()) { return; }
-      if (activeTab !== startTab) { gotoTab(startTab); return; }
+      if (activeTab !== startTab || shownPaneId(startTab) !== startPane) {
+        switchTab(startTab, null, startPane);
+        focusActiveTab();
+        return;
+      }
       if (!hasChanges()) { leave(); return; }
       askFirst({
         title: 'Save your changes?',
@@ -4826,8 +4811,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         actionLabel: att.actionLabel,
         confirmLabel: att.confirmLabel,
         tab: found.tab,
-        // The tab's pane that holds the row (the Graphs tab's Rain radar for the radar key),
-        // so the fix opens over the row it belongs to, not the tab's first pane.
+        // The tab's pane that holds the row, so the fix opens over the row it belongs to, not
+        // the tab's first pane.
         pane: found.section.pane || null,
         sheet: att.sheet || resolveEditSheet(found.item, S, ENV)
           || (found.section.sheetOnly ? found.section.sheetId : null)
@@ -4852,10 +4837,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         save();
         return;
       }
-      // The pane that holds the row (Graphs › Rain radar for the radar key), so the fix
-      // opens over the row it belongs to, not the tab's first pane.
-      if (cf.pane) { activePane[cf.tab || activeTab] = cf.pane; }
-      switchTab(cf.tab || activeTab, cf.sheet ? { kind: 'edit', key: cf.sheet } : null);
+      switchTab(cf.tab || activeTab, cf.sheet ? { kind: 'edit', key: cf.sheet } : null, cf.pane);
     }
 
     function wireSave() {
@@ -5005,13 +4987,8 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     renderEditModal: renderEditModal,
     formatDateValue: formatDateValue, parseDateParts: parseDateParts,
     dateValueFromParts: dateValueFromParts,
-    parseRange: parseRange, formatRange: formatRange,
-    snapToStep: snapToStep, moveThumb: moveThumb, renderRange: renderRange,
-    thresholdValues: thresholdValues, resolveRangeItem: resolveRangeItem,
-    paintThresholdRange: paintThresholdRange,
-    parseRgb: parseRgb, formatRgb: formatRgb, rgbHex: rgbHex,
-    setRgbChannel: setRgbChannel, renderRgb: renderRgb, paintRgb: paintRgb,
-    renderTabBar: renderTabBar, renderBody: renderBody, resolveOptionsFrom: resolveOptionsFrom,
+    renderRange: renderRange, resolveRangeItem: resolveRangeItem, renderRgb: renderRgb,
+    renderTabBar: renderTabBar, renderBody: renderBody, resolveOptionsFrom: resolveOptionsFrom, valueLabel: valueLabel,
     selectTriggerLabel: selectTriggerLabel, findShownItem: findShownItem,
     resolveDefaultFrom: resolveDefaultFrom, resolveHint: resolveHint,
     resolveTheme: resolveTheme, infoIconsOn: infoIconsOn, snapShownOptions: snapShownOptions,
@@ -5045,20 +5022,13 @@ if (typeof module !== 'undefined' && module.exports) {
     formatDateValue: PConf.engine.formatDateValue,
     parseDateParts: PConf.engine.parseDateParts,
     dateValueFromParts: PConf.engine.dateValueFromParts,
-    parseRange: PConf.engine.parseRange, formatRange: PConf.engine.formatRange,
-    snapToStep: PConf.engine.snapToStep, moveThumb: PConf.engine.moveThumb,
-    renderRange: PConf.engine.renderRange,
-    thresholdValues: PConf.engine.thresholdValues,
-    resolveRangeItem: PConf.engine.resolveRangeItem,
-    paintThresholdRange: PConf.engine.paintThresholdRange,
-    parseRgb: PConf.engine.parseRgb, formatRgb: PConf.engine.formatRgb,
-    rgbHex: PConf.engine.rgbHex, setRgbChannel: PConf.engine.setRgbChannel,
-    renderRgb: PConf.engine.renderRgb, paintRgb: PConf.engine.paintRgb,
+    renderRange: PConf.engine.renderRange, resolveRangeItem: PConf.engine.resolveRangeItem,
+    renderRgb: PConf.engine.renderRgb,
     rangeResolvers: PConf.rangeResolvers, badgeResolvers: PConf.badgeResolvers,
     displayResolvers: PConf.displayResolvers, hintResolvers: PConf.hintResolvers,
     pictureResolvers: PConf.pictureResolvers,
     renderTabBar: PConf.engine.renderTabBar, renderBody: PConf.engine.renderBody,
-    resolveOptionsFrom: PConf.engine.resolveOptionsFrom,
+    resolveOptionsFrom: PConf.engine.resolveOptionsFrom, valueLabel: PConf.engine.valueLabel,
     selectTriggerLabel: PConf.engine.selectTriggerLabel,
     findShownItem: PConf.engine.findShownItem,
     resolveDefaultFrom: PConf.engine.resolveDefaultFrom,

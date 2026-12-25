@@ -28,7 +28,7 @@
 // the page global INJECTED_USERDATA, read at call time (Node tests set global.INJECTED_USERDATA).
 // The time since the read is the Weather tab's (weather-tab-readouts.js agoText), read at call
 // time too: that file loads later. The Icon row's pictures draw the icons' outlines
-// (status-slot-icons.js outlineOfIcon), as the Status bars tab's rows do; the bars' pictures of
+// (status-slot-icons.js outlineOfIcon), as the Status bars pane's rows do; the bars' pictures of
 // the watch draw the watch's own drawings of them (preview-status-bars.js, from barIcon).
 //
 // The icons that turn on and off with a value, and the Icon look that shows one alone, are
@@ -3209,24 +3209,23 @@
         });
     }
 
-    var api = { addOwner: addOwner, holdsCard: holdsCard, owned: owned, MISSING: MISSING, agoText: agoText,
-        drawAgain: drawAgain, userData: userData, listed: listed, pluginOf: pluginOf, emptyWhy: emptyWhy,
+    var api = { addOwner: addOwner, holdsCard: holdsCard, agoText: agoText,
+        drawAgain: drawAgain, userData: userData, listed: listed, pluginOf: pluginOf,
         pageRead: pageRead, readItem: readItem, entriesOf: entriesOf, exactEntry: exactEntry, exactOf: exactOf,
         namesOf: namesOf, readLine: readLine, readingOf: readingOf, drawnNow: drawnNow, ordinal: ordinal,
         listedValueOf: listedValueOf,
-        everyOptions: everyOptions, EVERY_LABELS: EVERY_LABELS, NONE_SHOWN: NONE_SHOWN,
+        everyOptions: everyOptions,
         fitSlot: fitSlot, MUNINN_NOTE: MUNINN_NOTE, labelOf: labelOf, fromMuninn: fromMuninn, iconOptions: iconOptions,
         groupedIcons: groupedIcons,
-        loadPlugins: loadPlugins, pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
-        iconHint: iconHint, iconPicture: iconPicture, iconPicked: iconPicked, NO_ICON: NO_ICON,
+        pluginsLoading: pluginsLoading, EDIT_WAITS: EDIT_WAITS,
+        iconHint: iconHint, iconPicture: iconPicture, NO_ICON: NO_ICON,
         chipOf: chipOf, cardOf: cardOf, textCard: textCard,
-        textTyped: textTyped, takeOutPicked: takeOutPicked, pluralOf: pluralOf,
+        textTyped: textTyped, pluralOf: pluralOf,
         syncUpdates: syncUpdates, updatesShown: updatesShown, updatesLabel: updatesLabel, updatesHint: updatesHint,
         updatesPicked: updatesPicked, updatesNoted: updatesNoted, updatesNote: updatesNote, UPDATES_PART: UPDATES_PART,
-        addPlugins: addPlugins, addPluginPicked: addPluginPicked, ownSlotIn: ownSlotIn, presetsModel: presetsModel,
+        addPlugins: addPlugins, presetsModel: presetsModel,
         valuesModel: valuesModel,
-        presetsCard: presetsCard, valuesCard: valuesCard, addQuick: addQuick, addOwn: addOwn, addTick: addTick,
-        addFold: addFold, addPickBy: addPickBy, addRead: addRead, addFormat: addFormat, addDecimals: addDecimals,
+        presetsCard: presetsCard, valuesCard: valuesCard, addQuick: addQuick,
         addDone: addDone, ADD: ADD, ADD_ACTS: ADD_ACTS, ADD_PLUGIN_PART: ADD_PLUGIN_PART, barText: barText, barIcon: barIcon,
         SCREEN: SCREEN, screenModel: screenModel, valueAt: valueAt, screenCard: screenCard, screenTitle: screenTitle,
         screenKicker: screenKicker, pickByPicked: pickByPicked, placePicked: placePicked, formatPicked: formatPicked,

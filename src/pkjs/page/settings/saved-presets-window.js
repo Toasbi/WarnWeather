@@ -16,7 +16,7 @@
 // once it is there, the chip says so.
 //
 // Apply closes either window, and its × closes it keeping what it changed, as Done does elsewhere
-// (schema.js closeKeeps). What the taps do is saved-presets-page.js's, which preset is on
+// (presets-schema.js closeKeeps). What the taps do is saved-presets-page.js's, which preset is on
 // saved-presets-on.js's.
 //
 // Each part follows the page's own: a row's name with the pencil after it as a dialog's title
@@ -488,7 +488,7 @@
         function discoverRowHtml(preset, arg, on, mine, pics) {
             var add = mine ? kit.chip(IN_MINE, { 'aria-disabled': 'true', 'data-pr-in': arg }, { icon: 'check', on: true })
                 : kit.chip('Add to My presets', { 'data-action': 'presetAdd', 'data-action-arg': arg,
-                    'aria-label': 'Add ' + preset.name + ' to My presets' }, { icon: 'plus' });
+                    'aria-label': 'Add to My presets: ' + preset.name }, { icon: 'plus' });
             return '<div class="ui-row pr-row" role="listitem">' + headHtml(preset, null, on)
                 + bodyHtml(preset, { 'data-action': 'presetTry', 'data-action-arg': arg }, pics)
                 + '<div class="pr-acts"><div class="ui-chips">'

@@ -207,7 +207,6 @@
     var api = {
         COVERAGE: COVERAGE,
         NO_DATA_MISSES: NO_DATA_MISSES,
-        isRegional: isRegional,
         isOutside: isOutside,
         watchText: watchText,
         noDataText: noDataText,

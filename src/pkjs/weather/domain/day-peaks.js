@@ -540,6 +540,5 @@ module.exports = {
     earlierPeak: earlierPeak,
     earlierRange: earlierRange,
     earlierHours: earlierHours,
-    seenToday: seenToday,
     dayRange: dayRange
 };

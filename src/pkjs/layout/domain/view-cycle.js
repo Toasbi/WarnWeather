@@ -1027,7 +1027,7 @@ var MATRIX = {
 
 /**
  * Move a single upper status row to the lower band (compactCal only — the one preset
- * with a movable single row above the clock; see the "Swap clock and status row" toggle).
+ * with a movable single row above the clock; see the "Status row below the clock" switch).
  * A no-op when there's no single upper-only row to move (e.g. a dual view, or NONE).
  * @param {{tier:number,top:number,body:number,statusUpper:number,statusLower:number}} s
  * @returns {{tier:number,top:number,body:number,statusUpper:number,statusLower:number}}
@@ -1089,7 +1089,7 @@ function buildViewCycle(presetKey, healthMode, radarMode, swapClockStatus) {
   // DORMANT: the settings page hides the option and shows "Compact calendar" (and its
   // swap toggle) in its place. Its cycle is already compactCal's, so compile it AS
   // compactCal — swap included — or the watch would ignore the swap the page offers.
-  // Keep in step with schema.js's swapClockStatus gate (aplite's Layout card, the one
+  // Keep in step with screens-schema.js's swapClockStatus gate (aplite's Layout card, the one
   // place a preset is still picked).
   if (presetKey === 'compactDense' && mode === 'off' && !radarShowsView) {
     presetKey = 'compactCal';
@@ -1395,11 +1395,6 @@ var LEGACY_PRESET = {
 };
 
 /**
- * Resolve the effective preset key from a settings object, migrating legacy values.
- * @param {Object} state Clay settings (or config-UI state).
- * @returns {string} one of fullCal|compactCal|compactDense|noCal|weatherOnly
- */
-/**
  * The preset a watch actually runs: resolvePresetKey, with the presets a platform can't
  * draw folded to the one its settings radio shows instead (the dormant value's
  * fallback, compactCal). aplite has no radar and no view without top bar, so a stored
@@ -1415,6 +1410,11 @@ function presetKeyFor(state, env) {
   return key;
 }
 
+/**
+ * Resolve the effective preset key from a settings object, migrating legacy values.
+ * @param {Object} state Clay settings (or config-UI state).
+ * @returns {string} one of fullCal|compactCal|compactDense|noCal|weatherOnly
+ */
 function resolvePresetKey(state) {
   state = state || {};
   var p = state.layoutPreset;
@@ -1433,7 +1433,7 @@ function resolvePresetKey(state) {
 /**
  * The view cycle a watch runs for a settings state: THE one reading, for the Clay payload
  * (clay-payload.js), the settings page's watch preview (page/layout/preview-watch.js) and the Alerts tab's
- * About alerts Default-view note (page/settings/when-resolvers.js). layoutPreset 'custom' compiles the
+ * Default-view note (page/settings/when-resolvers.js). layoutPreset 'custom' compiles the
  * per-view keys (buildCustomCycle), except on an APLITE watch, which folds custom to the
  * explicit compactCal preset: aplite is frozen-lean, its settings screen never offers
  * Custom, and resolvePresetKey pins the fold so a legacy topViewMode value can't redirect
@@ -1472,7 +1472,7 @@ function screensCycle(settings, env) {
 /**
  * The status bars the screens show (screensCycle): the Watch bar on a screen the watch stops
  * on that keeps it, and each source's bar wherever a view seats its row. THE one reading of
- * "the bar is on the watch" for the Status bars tab, On demand (on-demand.js barExists) and
+ * "the bar is on the watch" for the Status bars pane, On demand (on-demand.js barExists) and
  * the modes the screens need (screens.js deriveModes, which has the cycle compiled already:
  * barsIn).
  * @param {Object} settings settings state
@@ -1531,25 +1531,21 @@ var VIEW_CYCLE = {
   TOP_EMPTY: TOP_EMPTY, TOP_CAL: TOP_CAL, TOP_RADAR: TOP_RADAR, TOP_GRAPH: TOP_GRAPH,
   TOP_KIND_FORECAST: TOP_KIND_FORECAST, TOP_KIND_HEALTH: TOP_KIND_HEALTH,
   BODY_FC: BODY_FC, BODY_GRAPH: BODY_GRAPH, BODY_RADAR: BODY_RADAR, BODY_NONE: BODY_NONE,
-  SIZE_DEFAULT: SIZE_DEFAULT, SIZE_2: SIZE_2, SIZE_3: SIZE_3, SIZE_4: SIZE_4, SIZE_FILL: SIZE_FILL,
-  SIZE_CODE: SIZE_CODE, TOP_SIZE_NAME: TOP_SIZE_NAME, BODY_SIZE_NAME: BODY_SIZE_NAME,
+  SIZE_2: SIZE_2, SIZE_3: SIZE_3, SIZE_4: SIZE_4, SIZE_FILL: SIZE_FILL,
+  TOP_SIZE_NAME: TOP_SIZE_NAME, BODY_SIZE_NAME: BODY_SIZE_NAME,
   GRAPH_STYLE_CODE: GRAPH_STYLE_CODE, GRAPH_STYLES: GRAPH_STYLES, GRAPH_TEMPLATES: GRAPH_TEMPLATES,
   GRAPH_STYLE_SLOTS: GRAPH_STYLE_SLOTS, styleCode: styleCode,
-  GRAPH_LENGTH_KEY: GRAPH_LENGTH_KEY, GRAPH_LENGTHS: GRAPH_LENGTHS, hasForecastGraph: hasForecastGraph,
-  GRAPH_DISPLAY: GRAPH_DISPLAY, graphDisplayOf: graphDisplayOf,
+  GRAPH_LENGTH_KEY: GRAPH_LENGTH_KEY, GRAPH_LENGTHS: GRAPH_LENGTHS, GRAPH_DISPLAY: GRAPH_DISPLAY,
+  graphDisplayOf: graphDisplayOf,
   DAILY_WIRE: DAILY_WIRE, DAILY_JOIN_NONE: DAILY_JOIN_NONE, DAILY_JOIN_OVER: DAILY_JOIN_OVER,
   DAILY_JOIN_UNDER: DAILY_JOIN_UNDER, DAILY_LOOK_DAYS: DAILY_LOOK_DAYS, DAILY_LOOK_ICONS: DAILY_LOOK_ICONS,
   DAILY_LOOK_SMALL: DAILY_LOOK_SMALL, DAILY_LOOK_STACKED: DAILY_LOOK_STACKED,
   DAILY_LOOK_NO_WD: DAILY_LOOK_NO_WD, DAILY_LOOK_BESIDE: DAILY_LOOK_BESIDE, DAILY_LOOK_BOLD: DAILY_LOOK_BOLD,
-  DAILY_LOOK_DEFAULT: DAILY_LOOK_DEFAULT, DAILY_PX: DAILY_PX,
-  dailySummaryH: dailySummaryH, dailyLook: dailyLook, DAILY_KEYS: DAILY_KEYS,
-  DAILY_OLD_PLACES: DAILY_OLD_PLACES, BOLD_VALUES_KEY: BOLD_VALUES_KEY, dailyLookOf: dailyLookOf,
+  DAILY_PX: DAILY_PX, dailySummaryH: dailySummaryH, dailyLook: dailyLook, DAILY_KEYS: DAILY_KEYS,
+  BOLD_VALUES_KEY: BOLD_VALUES_KEY, dailyLookOf: dailyLookOf,
   dailyIconsOf: dailyIconsOf, dailyBoldOf: dailyBoldOf, dailyStackOf: dailyStackOf,
-  dailySeq: dailySeq, walkOf: walkOf,
-  bandsShown: bandsShown, placeDaily: placeDaily, dailyPlace: dailyPlace, dailyJoin: dailyJoin,
-  storedDailyPlace: storedDailyPlace,
-  ALIGN_CLOCK: ALIGN_CLOCK, ALIGN_TOP: ALIGN_TOP, ALIGN_CENTER: ALIGN_CENTER,
-  ALIGN_BOTTOM: ALIGN_BOTTOM, ALIGN_CODE: ALIGN_CODE,
+  dailySeq: dailySeq, placeDaily: placeDaily, dailyPlace: dailyPlace, dailyJoin: dailyJoin,
+  ALIGN_CLOCK: ALIGN_CLOCK, ALIGN_TOP: ALIGN_TOP, ALIGN_CENTER: ALIGN_CENTER, ALIGN_BOTTOM: ALIGN_BOTTOM,
   STATUS_SRC_NONE: STATUS_SRC_NONE, STATUS_SRC_FORECAST: STATUS_SRC_FORECAST,
   STATUS_SRC_RADAR: STATUS_SRC_RADAR, STATUS_SRC_HEALTH: STATUS_SRC_HEALTH,
   STATUS_SRC_BAR4: STATUS_SRC_BAR4, STATUS_SRC_BAR5: STATUS_SRC_BAR5, STATUS_SRC_BAR6: STATUS_SRC_BAR6,

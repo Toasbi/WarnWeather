@@ -115,26 +115,6 @@ Capture the curated store configs on every platform (5 configs × 5 platforms):
 scripts/capture-store-shots.sh v1.4.1
 ```
 
-Capture two-phase (forecast + radar/wind) time-lapse frames on all five platforms:
-```bash
-mise capture-timelapse v1.4.1
-```
-
-Assemble a time-lapse GIF from captured frames (args: version platform [fps]):
-```bash
-mise gif v1.4.1 basalt
-```
-
-Composite the README hero shots (from the store captures) into framed PNGs:
-```bash
-mise composite v1.4.1
-```
-
-Composite a single screenshot PNG into an SVG Pebble frame:
-```bash
-mise composite-screenshot
-```
-
 The store banners are `resources/banner-<platform>.png` (720 × 320, one per watch); the
 README shows `resources/banner-emery@2x.png`. They are made outside this repo: replace the
 files to change them.
@@ -304,8 +284,8 @@ A few environment switches stand in for what the phone hands the page as it open
 (`scripts/preview-config-page.js`):
 
 - `PREVIEW_NOTICES=1`: the warnings a failing install sees, as the header's circled "!" and its
-  list (OpenWeatherMap refusing its key, the phone not finding its location), and the Advanced
-  tab's last attempt with its error. They come from the phone's own code (`notices.js`,
+  list (OpenWeatherMap refusing its key, the phone not finding its location), and Setup ›
+  Advanced's last attempt with its error. They come from the phone's own code (`notices.js`,
   `warnings.js`), so their words are the page's.
 - `PREVIEW_TIPS=1`: the "New in this update" card with every tip this watch and phone can use.
 - `PREVIEW_PLUGINS=0`: a Pebble app that can't read plugins.
@@ -457,29 +437,6 @@ The five configs come from fixtures: `1-calendar` (`store-calendar`),
 (`store-wind-radar`) and `5-precip-uv` (`precip-uv`). Upload each platform's five raw
 frames to the store as they are.
 
-#### README hero shots
-
-Composite the README hero shots from the store captures into framed PNGs. `mise composite`
-reads the chosen config per device from `screenshot/<version>/store/<platform>/<config>.png`
-(Pebble Time from flint/calendar, Pebble 2 Duo from flint/wind and Pebble Time 2 from
-emery/radar) and writes them to `screenshot/<version>/composite/`:
-```bash
-mise composite v1.4.1
-```
-
-Composite a single screenshot into a device frame:
-```bash
-mise composite-screenshot <pebble-time-red|pebble2-duo-white|pebble-time2-red> <screenshot.png> <output.png>
-```
-
-The device frames and banner templates come from
-[Appstore Assets](https://developer.rebble.io/guides/appstore-publishing/appstore-assets/) in
-the Pebble docs. Its download links are broken (see
-https://github.com/pebble-dev/developer.rebble.io/issues/37); the files are on the Wayback
-Machine (e.g. [banner templates](https://web.archive.org/web/20161207160612/https://s3.amazonaws.com/developer.getpebble.com/assets/other/banner-templates-design.zip)).
-Some downloaded frame assets have other device names. Rename them: `core-time2-red.svg`
-becomes `pebble-time2-red.svg`, and `pebble2-white.svg` becomes `pebble2-duo-white.svg`.
-
 #### Showcase GIF (README hero)
 
 The README's animated hero is the showcase GIF: a handful of curated scenes (different
@@ -487,12 +444,11 @@ layouts and functions) captured per platform and cross-faded into one looping GI
 live in `scripts/gen-showcase-fixtures.js` (regenerated into `fixtures/showcase-N.json`
 on every capture) and are guarded by `test/settings/adapter/showcase-fixtures.test.js`. Most are built on
 the Berlin base; a scene with `fixture` copies a fixture of its own (the Miami scenes).
-The table's row order is the GIF and reel order. Ids only name the frames
+The table's row order is the GIF's order. Ids only name the frames
 (`scene_<id>.png`), so moving a scene never renames its frame. A scene with `platforms`
-is captured, shown and put in the reel intro only there. A scene with `inShowcase: false` is
-captured with the rest but left out of the GIF and the reel intro (the Light-theme Miami
-scenes 10-12, for the store); a fixture-backed scene's `clay` layers on its fixture's
-settings (their `theme: 'light'`).
+is captured and shown only there. A scene with `inShowcase: false` is captured with the
+rest but left out of the GIF (the Light-theme Miami scenes 10-12, for the store); a
+fixture-backed scene's `clay` layers on its fixture's settings (their `theme: 'light'`).
 
 Health readings and the rain alert are read live on the watch and don't reproduce in a
 static compile-time fixture, so screenshot builds swap in two canned twins (wired in
@@ -525,10 +481,10 @@ each frame to `screenshot/<version>/showcase/frames/<platform>/scene_N.png`. A f
 runs per scene, so after changing watch C code just run it again; run `mise clean` first if a
 stale waf cache would skip the recompile.
 
-Scenes that need per-platform slots declare a `variants` map in `gen-showcase-fixtures.js`
-(as `gen-reel-fixtures.js` does). Each entry writes a platform variant fixture
-(`showcase-N-<platform>.json`) that layers its overrides on the scene clay, and the wrapper
-shoots that platform from it while the rest share the base fixture. Emery uses this because
+Scenes that need per-platform slots declare a `variants` map in `gen-showcase-fixtures.js`.
+Each entry writes a platform variant fixture (`showcase-N-<platform>.json`) that layers its
+overrides on the scene clay, and the wrapper shoots that platform from it while the rest
+share the base fixture. Emery uses this because
 it is the only HR platform in the set and would otherwise bake the base health-right default
 (walked distance) instead of the heart rate a real Pebble Time 2 renders. Aplite uses it
 because it has no health slots and falls back to weather and date slots.
@@ -546,37 +502,17 @@ The health-graph scene (5) and the Miami scenes (7-9: stripes, radar, custom lay
 limited to the colour platforms in the table, so aplite captures and shows only its own
 scenes (1, 2, 4, 6) with no flags. `EXCLUDE_SCENES` still drops further ids by hand.
 
-#### Promo reel (Pebble-store asset)
+#### Store GIF
 
-The reel is a separate, self-contained per-platform GIF for manual app-store upload: the
-intro showcase scenes, then three captioned chapters (Themes, Graph, Status), each filtered
-to the platform's capabilities. It never touches the README hero.
-
-- The chapters, the text-card copy and the capability matrix live in
-  `scripts/gen-reel-fixtures.js` (guarded by `test/scripts/reel-fixtures.test.js`).
-  `scripts/gen-text-cards.py` (Pillow) renders the text cards.
-- Intro frames are reused from the hero capture, so run `capture-showcase.sh <version>`
-  first. The intro scene set and order come from the showcase table in
-  `gen-showcase-fixtures.js` (scenes flagged `reelIntro: false` are skipped), so reordering
-  the showcase reorders the reel intro.
-
-```bash
-scripts/capture-showcase.sh <version>   # once, for the intro frames
-scripts/capture-reel.sh <version>        # captures chapters + assembles per-platform reels
-```
-
-Output: `screenshot/<version>/promo/<platform>-reel.gif`. Per-platform differences are
-automatic: aplite has no themes chapter and no radar or health frames, flint shows 2 themes
-(dark and light) and no HR, and emery shows 4 themes and heart rate. Reels stay on disk
-(not committed) for manual upload. Re-assemble a single reel without recapturing with
-`scripts/assemble-reel.sh <version> <platform> [fps]`.
+The appstore's GIF and the store screenshots of the newer layouts are made in WarnWeatherTools
+(`promo-reel/`), from a pinned commit of this repo.
 
 ### Pixel icons
 
 The status icons are drawn once per watch family and box, in `resources/pixel-icons.json`; each
 drawing carries its size and seat (`docs/adr/0006-status-icons-carry-their-size-and-seat.md`)
 and its faded pixels, which the colour watches draw (`docs/adr/0007-status-icons-draw-faded-pixels.md`).
-The build writes each drawing in as few bytes as it finds (`docs/adr/0008-status-icons-in-fewer-bytes.md`).
+Each is a grid of its pixels the watch reads as it draws (`docs/adr/0009-status-icons-as-pixel-grids.md`).
 After a change there, build them into the watch:
 
 ```bash
@@ -625,6 +561,20 @@ time and battery state are compiled into the app through `watch.now` and `watch.
 `scripts/install-emulator.sh` does not call Pebble's emulator setting controls. While a
 fixture is active, put Clay values that change the rendering in its `claySettings`.
 
+What each one shows:
+
+| Fixture | Shows |
+| --- | --- |
+| `berlin` | The base: the defaults over a rainy June afternoon in Berlin. The showcase scenes build on it |
+| `rainy`, `windy`, `stripes`, `precip-uv`, `feels-curve`, `graph-colors` | The forecast graph's rain bars, wind and gusts, stripe markers, second metric line, feels-like line and own colors |
+| `forecast-48h`, `forecast-long` | The Pebble Time 2's long forecast from a 48-hour and a 68-hour feed |
+| `custom-two-graphs`, `miami-radar-flick`, `miami-stripes`, `miami-stripes-cal` | Screens of your own, and three layouts over a hot evening in Miami |
+| `radar-sky`, `radar-limited`, `radar-limited-rain`, `radar-limited-nowindow` | The rain radar's cloud, sun and lightning rows, and its notes while Rainbow's shared calls are used up |
+| `rain-countdown`, `uv-alert-tomorrow`, `snooze`, `condition` | The rain alert, a UV alert for tomorrow, the sleeping icon, and the weather condition in a slot |
+| `store-calendar`, `store-wind-radar` | Two of the store screenshots (`berlin`, `windy` and `precip-uv` are the others) |
+| `ampm-*`, `clock-cal-*` | The clock in each font with AM/PM, and in 24 hours, for the pixel checks in `src/c/layers/time_layer.c` and `clock_ink.h` |
+| `berlin-health-all`, `heap-heaviest` | The heaviest screens, for heap measurements (`docs/adr/0009-status-icons-as-pixel-grids.md`) |
+
 Fields supported in `fixtures/<name>.json`:
 - `watch.now`: date and time for the C-rendered time and date UI
 - `watch.battery.percent` / `watch.battery.charging`
@@ -640,7 +590,7 @@ Fields supported in `fixtures/<name>.json`:
 - `weather.windKmh` / `weather.gustKmh`: hourly wind and gust speed arrays (km/h); a non-zero gust array turns the gust line on
 - `weather.rainRadarExactMm` / `weather.rainRadarAreaMm`: radar rain per 5-minute frame (mm/h): rain at the exact location, and the strongest rain within 2 km. Supply both or radar is skipped
 - `weather.sky`: optional radar sky rows, `{ cloudPct, sunPct, lightning }`, one entry per 15-minute slot from the quarter hour holding the radar start. The percentages are cloud cover and sun strength against a clear sky, each shaded on its row's own scale in `src/pkjs/forecast-graphs/domain/stripe-levels.js`: under 10 % draws nothing, 10 to 29, 30 to 59 and 60 to 89 % draw the three lighter steps, and 90 % and up draws full colour. Lightning is 0 or 1. Sent as `RADAR_SKY_UINT8` with the radar
-- `weather.radarStartEpoch`: optional Unix-seconds anchor for the radar window (defaults to the forecast start; the time-lapse uses it to scroll radar independently of the forecast)
+- `weather.radarStartEpoch`: optional Unix-seconds anchor for the radar window (defaults to the forecast start)
 - `weather.sunEvents`: next two sun events, authored as local fields `{ type, dayOffset, hour, minute }` and normalized to `{ type, epoch }`
 
 ## Debug flags (`src/pkjs/dev-config.js`)
@@ -651,8 +601,6 @@ Fields supported in `fixtures/<name>.json`:
 | `forceShowReleaseNotificationOnBoot` | `'1.26.0'` | Shows the release notification for that version key on every boot, whatever the upgrade state. The string must match a key in `release-notifications.json` exactly. Use it to work on the next entry's copy while `package.json` is still on an older version; remove it (or comment it out) when testing normal upgrade behavior |
 | `owmApiKey` | `'abc123'` | Preloads OpenWeatherMap API key |
 | `maxNotifiedVersion` | `'1.26.0'` | Seeds the release-notification "max notified version" marker (simulate skipped-version upgrades) |
-| `resetV134WeekendHolidayColorMigration` | `true/false` | Clears the v1.34.0 weekend/holiday color migration marker so it re-runs on next boot |
-| `resetV140HolidayRegionKeyMigration` | `true/false` | Clears the v1.4.0 holiday-region-key migration marker so it re-runs on next boot |
 | `resetUpdateNotifiedVersion` | `true/false` | Clears the update-notification "already notified" version marker and the last-check timestamp, so the daily update check re-runs on next boot |
 
 These flags are local only: they are not committed or written to Clay settings. Set one as
@@ -782,8 +730,8 @@ supabase functions deploy rainbow-nowcast
 ```
 
 Key-check mode is on the endpoint's `/key-check` path. It backs the settings page's *Test*
-button beside the Rainbow API key, in the key dialog of *Rainbow (own key)* (Graphs tab › Rain
-radar). A POST of `{"key":"..."}` as `text/plain` makes one Rainbow call with that key at a fixed,
+button beside the Rainbow API key, in the key dialog of *Rainbow (own key)* (Setup › Data
+sources, Rain radar). A POST of `{"key":"..."}` as `text/plain` makes one Rainbow call with that key at a fixed,
 always-covered point (Berlin) and answers HTTP 200 `{"status": <Rainbow status>}`. Any other
 HTTP status is the proxy's own error, never a key verdict: 400 (missing key, or not shaped like
 a Rainbow key), 413 (body over 1 KB), 429 (more than 5 checks per IP per minute) and 504
@@ -847,4 +795,4 @@ mise install
 | `plugins/` | Weather plugins for the Pebble app, released separately from the watchface |
 | `screenshot/<version>/raw/` | Raw platform screenshots (last capture run) |
 | `screenshot/<version>/store/` | Per-platform store screenshots (5 configs each) |
-| `screenshot/<version>/composite/` | Composited README hero screenshots |
+| `screenshot/<version>/showcase/` | The README's showcase GIFs and their frames |

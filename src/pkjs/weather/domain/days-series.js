@@ -263,9 +263,6 @@ function build(input, settings, watchInfo, nowEpoch) {
 module.exports = {
     VALUES: VALUES,
     HEADER_BYTES: HEADER_BYTES,
-    STEP_HOURS: STEP_HOURS,
-    BIT_TEMP: BIT_TEMP,
-    BIT_BARS: BIT_BARS,
     wanted: wanted,
     valueAt: valueAt,
     bridge: bridge,

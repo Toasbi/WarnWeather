@@ -239,7 +239,7 @@ test('page: "Rainbow (own key)" without a key — the key row reads "No key", th
     body.indexOf('Needs an API key') < body.indexOf('data-edit-sheet="radarKeyRainbow"'),
     'the picker, its note, then the key row');
   assert.match(tabButton(page, 'setup'), /aria-label="Setup \(Rainbow has no API key\)"><span class="tab-ico" aria-hidden="true"><svg[\s\S]*?<\/svg><span class="tab-dot" aria-hidden="true"><\/span><\/span><span class="tab-lbl">Setup<\/span>/);
-  ['weather', 'watchface', 'watch', 'alerts', 'graphs'].forEach((id) =>
+  ['weather', 'watchface', 'alerts'].forEach((id) =>
     assert.doesNotMatch(tabButton(page, id), /tab-dot/, id));
 });
 
@@ -383,7 +383,7 @@ test('page: a missing weather key and a missing radar key dot the Setup tab; the
   const page = bootGeneratedPage(Object.assign({}, STORED_OWN, { provider: 'openweathermap', owmApiKey: '' }),
     'basalt', { dialog: true });
   assert.match(tabButton(page, 'setup'), /tab-dot/);
-  assert.doesNotMatch(tabButton(page, 'graphs'), /tab-dot/);
+  assert.doesNotMatch(tabButton(page, 'watchface'), /tab-dot/);
   page.tapSave();
   assert.ok(page.modal.innerHTML.indexOf('OpenWeatherMap has no API key') !== -1,
     'Weather comes first: it precedes Rain radar in the Data sources card');
@@ -401,7 +401,7 @@ test('page: aplite has no Rain radar picker — no dot and no dialog for a store
 });
 
 // --- Tomorrow.io on the radar picker ----------------------------------------------------------
-// Radar-only, its key lives in the Graphs tab's own Tomorrow.io sheet (radarKeyTomorrowio) and
+// Radar-only, its key lives in the radar source's own Tomorrow.io sheet (radarKeyTomorrowio) and
 // gets everything "Rainbow (own key)" has. Its key is the Tomorrow.io weather provider's key:
 // one key, one verdict. While Tomorrow.io is the weather provider too, the Setup tab's
 // Tomorrow.io sheet (providerKeyTomorrowio) is the one copy of the key, and the Radar row's
@@ -524,7 +524,7 @@ test('page: radar-only Tomorrow.io without a key — the key row reads "No key",
   assert.match(body, /<div class="static join info"><div class="info-box">Needs an API key\. Without one, the watch gets no rain radar\.<\/div><\/div>/);
   assert.equal(body.indexOf('data-k="tomorrowioApiKey"'), -1, 'the key field left the page for the sheet');
   assert.match(tabButton(page, 'setup'), /aria-label="Setup \(Tomorrow\.io has no API key\)"><span class="tab-ico" aria-hidden="true"><svg[\s\S]*?<\/svg><span class="tab-dot" aria-hidden="true"><\/span><\/span><span class="tab-lbl">Setup<\/span>/);
-  ['weather', 'watchface', 'watch', 'alerts', 'graphs'].forEach((id) =>
+  ['weather', 'watchface', 'alerts'].forEach((id) =>
     assert.doesNotMatch(tabButton(page, id), /tab-dot/, id));
 });
 
@@ -552,7 +552,7 @@ test('page: radar-only Tomorrow.io — Save asks; "Add key" opens its sheet on t
   assert.ok(dlg.indexOf('data-confirm="action">Add key</button>') !== -1);
   assert.ok(dlg.indexOf('data-confirm="save">Save anyway</button>') !== -1);
   tapInModal(page, '[data-confirm]', 'data-confirm', 'action');
-  assert.ok(page.modal.innerHTML.indexOf('esheet-ttl-radarKeyTomorrowio">Tomorrow.io<') !== -1, 'the Graphs tab\'s sheet');
+  assert.ok(page.modal.innerHTML.indexOf('esheet-ttl-radarKeyTomorrowio">Tomorrow.io<') !== -1, 'the radar source\'s sheet');
   assert.ok(page.modal.innerHTML.indexOf('data-k="tomorrowioApiKey"') !== -1, 'with the key field');
   assert.match(tabButton(page, 'setup'), /class="tab on"/, 'over the Setup tab');
   assert.equal(await page.saved(), null, 'nothing was saved');
@@ -617,7 +617,7 @@ test('page: Tomorrow.io as weather provider AND radar — one key in the Setup t
   page.clickTab('setup');
   assert.match(keyRowHtml(page, 'providerKeyTomorrowio'), noKey, 'the Weather provider\'s key row');
   assert.match(tabButton(page, 'setup'), /Setup \(Tomorrow\.io has no API key\)/);
-  assert.doesNotMatch(tabButton(page, 'graphs'), /tab-dot/, 'both rows live on the Setup tab');
+  assert.doesNotMatch(tabButton(page, 'watchface'), /tab-dot/, 'both rows live on the Setup tab');
   openRadarPane(page);
   const radarPane = page.scroll.innerHTML;
   assert.ok(new RegExp('data-select="radarSource"[^]*?data-edit-sheet="providerKeyTomorrowio"').test(radarPane),

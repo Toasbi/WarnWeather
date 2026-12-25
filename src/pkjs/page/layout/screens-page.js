@@ -1,27 +1,18 @@
-// src/pkjs/page/layout/screens-page.js — ES5, WebView (+ Node for tests). The Watchface tab's
-// screens: the Screens card (one row per screen, called by its place: Default, Flick 1, Flick 2,
-// screens.js nameOf; ending on the red arrow that opens its editor, dragged by its ≡ or moved with
-// the arrow keys, the top one the Default; a ✕ with Undo on each other; "+ Add screen"), Add a
-// screen (Blank, then a group of cards for each graph, each group a row that scrolls sideways:
-// screen-presets.js; a card's screen big, under it for a screen that picks its forecast graph a
-// roll of your graphs and the templates, the one in its middle on the picture), the screen editor
-// (a full-screen view under a dialog's header: the screen's place, its picture with Change layout
-// under it (Add a screen's cards for this screen, whose pick takes its place), and its rows top to
-// bottom, each by its name, dragged by its ≡ or moved with the arrow keys, the calendar's rows
-// and a graph's size as a dropdown that opens its picker, a status bar's Edit opening the bar's
-// dialog over the editor, the forecast graph's Edit its sheet (its High and low, grid lines and
-// night shading over its screen's picture, and Edit graph, its graph's dialog; on a watch with one
-// graph its graph's dialog), Daily summary's Edit its own (its days, Weather icons and Weekdays
-// over its screen's picture); then the Add chips,
-// one per thing the screen can take: each of your status bars, New status bar, and with
-// several graphs each graph, or, once the screen has its forecast graph, Switch graph's chip
-// per other graph, which puts that one in its place; and Delete screen under the card), the
-// Status bars tab's Your status bars card (each bar's
-// name, the screens that show it, the alerts placed on it and its picture, whose slots a tap
-// changes, the red arrow in the middle of the row; a tap on the name opens the bar's dialog,
-// schema.js barDialog, which pins the bar's picture; New status bar makes an empty bar and opens
-// it), Setup's Rain radar picker (Off keeps the source) and the modes the page works out from
-// the screens. Every arrow, dropdown, Edit, Delete, Undo, chip and header is the page's shared part
+// src/pkjs/page/layout/screens-page.js — ES5, WebView (+ Node for tests). The screens of the watch and
+// what they are built from:
+//   - The Screens card (Watchface › Screens): a row per screen, called by its place (Default, Flick 1,
+//     Flick 2: screens.js nameOf), dragged by its ≡ or moved with the arrow keys, a tap opening its
+//     editor, a ✕ with Undo on every one but the Default; and Add screen.
+//   - Add a screen: Blank, then a group of cards per graph (screen-presets.js), each a row that scrolls
+//     sideways; the picked card's screen drawn big, over a roll of the graphs it can draw.
+//   - The screen editor, full screen under a dialog's header: the screen's picture with Change layout
+//     (Add a screen's cards, whose pick takes its place), its rows top to bottom (rowHtml), each
+//     opening its piece's dialog over the editor with its Edit (openEdit), an Add chip per thing the
+//     screen can take, and Delete screen.
+//   - The Your status bars card (Watchface › Status bars): each bar's name, the screens that show it,
+//     its alerts and its picture; a tap opens its dialog (status-bars-schema.js barDialog).
+//   - Setup's Rain radar picker (Off keeps the source), and the modes worked out from the screens.
+// Every arrow, dropdown, Edit, Delete, Undo, chip and header is the page's shared part
 // (config-ui/lib/ui.js).
 //
 // The screens are read from and written to the custom layout's per-view keys (screens.js
@@ -95,10 +86,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var RADAR_OFF = 'The rain radar is off.';
     // Why a move snaps back: the top screen always shows the clock (the watch keeps it).
     var NO_ROOM_FOR_CLOCK = ' has no room for the clock, which the top screen always shows.';
-    // A template's graph on a screen (graph-styles.js TEMPLATE GRAPHS): what its row says, and
-    // why its sheet's Edit graph cannot make it one of yours.
-    var TEMPLATE_NOTE = 'Not one of your graphs until you edit its lines, rain bars, or colors.';
-    var NO_GRAPH_ROOM = 'You have ' + GS.MAX_STYLES + ' graphs already. Delete one on the Graphs tab to edit this one.';
+    // A template's graph on a screen (graph-styles.js TEMPLATE GRAPHS): what its row and Add a
+    // screen say, and why its sheet's Edit graph cannot make it one of yours.
+    var TEMPLATE_NOTE = 'This graph is a template. When you edit its lines, rain bars, or colors, it becomes one of your graphs.';
+    var NO_GRAPH_ROOM = 'You have ' + GS.MAX_STYLES + ' graphs already. To edit this one, delete one in Watchface › Graphs.';
     // How to reorder, under the Screens card's screens and the screen editor's rows; "Drag ≡" kept
     // on one line (a no-break space).
     var REORDER_HINT = 'Each flick shows the next one. Drag\u00a0≡ to change the order.';
@@ -130,12 +121,15 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var GRAPH_SHEET = 'screenGraphEdit';
     var GRAPH_ED = { forecastAxisNumbers: 'screenGraphHighLow', gridLines: 'screenGraphGridLines',
         gridValues: 'screenGraphGridValues', dayNightShading: 'screenGraphShading' };
+    // The pieces every screen shares and sets up in a dialog of their own (clock-schema.js,
+    // calendar-schema.js, radar-schema.js, health-schema.js), by the row's kind.
+    var PIECE_SHEETS = { clock: 'clock', cal: 'calendar', radar: 'radarGraph', health: 'healthGraph' };
     // Its Edit graph row's line (graphEditHint): what the graph's dialog changes, and for a
     // template's graph that editing makes it one of yours.
     var EDIT_GRAPH = 'Change the graph\u2019s lines, rain bars, and colors, on every screen that shows it.';
     var EDIT_TEMPLATE = 'Change the graph\u2019s lines, rain bars, and colors. This makes it one of your graphs.';
     // Its row every screen shares (graph-styles.js SHARED: the scale), while there are several screens.
-    var SHARED_BY_SCREENS = 'Every screen shares this.';
+    var SHARED_BY_SCREENS = 'All your screens share this setting.';
     // Its Add chip on a screen with the Calendar, where it fits only without it (the owner's pick,
     // 2026-12-07): what a tap does, under the chips.
     var DAILY_FOR_CAL = 'Adding Daily summary removes the Calendar to make room.';
@@ -150,13 +144,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var BAR_UNDO = { v: null, t: null };
     // What a screen brings, under Add a screen's cards: with graph styles (a card with a graph of
     // its own names its template under its name: screen-presets.js CARD GRAPHS), and on a watch
-    // with one graph (screen-presets.js WHAT A SCREEN BRINGS); Blank's line; under a picked
-    // template, what it is; under one of your graphs, why its length cannot be picked here.
-    var ADD_FINE = 'A card with a template’s name under it brings that template’s graph. For the other cards, you pick'
-        + ' the forecast graph next: one of yours or a template. Your status bars keep what they show.';
+    // with one graph (screen-presets.js WHAT A SCREEN BRINGS); then Blank's line.
+    var ADD_FINE = 'A card with a template’s name brings that template’s graph. For the other cards, you select a graph'
+        + ' next. Your status bars keep what they show.';
     var ADD_FINE_ONE_GRAPH = 'A screen brings its rows. Your graph and your status bars stay as they are.';
     var BLANK_LINE = 'The Watch bar and the clock. You add the rest.';
-    var TEMPLATE_FINE = 'A template’s graph becomes one of your graphs only when you edit its lines, rain bars, or colors.';
     // Under a picked card that sets something for every screen (screen-presets.js setsOf), while it
     // changes yours: a Rain radar card's bars from the top (the radar is one graph for all screens).
     var SETS_FINE = { radarBarFrom: 'The rain radar draws its bars from the top on all your screens.' };
@@ -173,8 +165,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     var LENGTH_DESC = {
         '12': 'The next 12 hours, in wider columns.',
         '24': 'The next 24 hours.',
-        '48': 'As many hours as your weather provider\'s hourly forecast covers and the graph can fit, in narrow '
-            + 'columns. The number of hours depends on the provider and the graph\'s layout.',
+        '48': 'As many hours as your weather provider forecasts and the graph can fit, in narrow columns.',
         '72': 'Today and the next 2 days, in 3-hour steps, each day named under it.',
         '120': 'Today and the next 4 days, in 3-hour steps, each day named under it.'
     };
@@ -368,7 +359,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * Open a bar's dialog (schema.js barDialog) over whatever shows: the Status bars tab, or the
+     * Open a bar's dialog (status-bars-schema.js barDialog) over whatever shows: the Status bars pane, or the
      * screen editor, which repaints as it closes. A bar New status bar just made opens with its name
      * field ready.
      * @param {string} bar An on-demand.js BARS bar.
@@ -838,16 +829,6 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // ── New status bar and Delete status bar (Pebble Time 2) ────────────────
 
     /**
-     * How many of your bars there are, of the most a watch with bars 4 to 6 has: "4 of 6 status bars".
-     * @param {Object} S Settings.
-     * @param {?Object} env Platform env.
-     * @returns {string}
-     */
-    function barCount(S, env) {
-        return M.yourBars(S, env).length + ' of ' + M.MAX_BARS + ' status bars';
-    }
-
-    /**
      * A bar's name committed in its dialog's title (onChange 'barRenamed', on each bar's name
      * key): trimmed and cut as names are kept (screens.js cleanName); its own name, or none,
      * stores '' (so it reads as its own name); one another bar has takes a number (freeName).
@@ -886,7 +867,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         return true;
     }
 
-    // ── The Your status bars card and a bar's dialog (the Status bars tab) ───
+    // ── The Your status bars card and a bar's dialog (the Status bars pane) ───
 
     /**
      * The alerts placed on a bar, for its row on the Your status bars card: the icons the bar's dialog's
@@ -903,16 +884,12 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * The Your status bars card (block 'barsList', the owner's pick, 2026-11-09), in the page's shared
-     * parts (kit): a line per bar, the Watch bar first and then your bars (screens.js yourBars),
-     * each its name, the screens that show it (none on aplite, which has one) and the alerts
-     * placed on it (barAlerts; the owner's ask, 2026-11-09: seen without opening the bar); under
-     * it the bar's picture, dimmed while no screen shows it; and the red arrow of a row that
-     * opens a screen of its own, in the middle of the whole row. The whole row is one button that
-     * opens the bar's dialog (schema.js barDialog; the owner's, 2026-11-14: a tap on a slot of
-     * the picture used to open that slot's picker, which hid the bar's other settings). Then New
-     * status bar with how many bars
-     * there are (Pebble Time 2), or with six why there is none, and the Undo after a Delete status bar.
+     * The Your status bars card (block 'barsList'), in the page's shared parts (kit): a row per bar, the
+     * Watch bar first and then your bars (screens.js yourBars): its name, the screens that show it
+     * (none on aplite, which has one), the alerts placed on it (barAlerts), and its picture, dimmed
+     * while no screen shows it. The whole row, a tap on a slot of the picture too, opens the bar's
+     * dialog (status-bars-schema.js barDialog). Then New status bar (Pebble Time 2), or with six bars
+     * why there is none, and the Undo after a Delete status bar.
      * @param {Object} S Live settings.
      * @param {?Object} env Platform env.
      * @returns {string} HTML
@@ -933,7 +910,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
                 + '<span class="bl-go" aria-hidden="true">' + kit.navArrow() + '</span></button></div>';
         }).join('');
         if (M.freeBar(st, env)) {
-            h += kit.newRow('New status bar', barCount(st, env), { 'data-action': 'newBar' });
+            h += kit.newRow('New status bar', '', { 'data-action': 'newBar' });
         } else if (env && env.extraBars) {
             h += '<div class="ui-row ui-foot">' + esc(BARS_FULL) + '</div>';
         }
@@ -1178,7 +1155,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * own (the editor); with two screens or more a ≡ that drags it (the arrow keys move it too)
      * and the line that says so; a ✕ on each flick
      * screen; Add screen while there are fewer than three; why a move snapped back; the Undo
-     * after a delete. The card draws it in its rows' place, above Bold values (schema.js), so it
+     * after a delete. The card draws it in its rows' place, above Bold values (screens-schema.js), so it
      * comes in a .blockrow of its own, the padding its list's rows reach over (shell.html .ui-list),
      * as the engine wraps a section's block.
      * @param {Object} S Live settings.
@@ -1712,7 +1689,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     // that land on the screen's forecast block (screens.js setOption, by the graph's keys:
     // graph-display.js) as each changes, so the picture, the editor and Save see them at once and a
     // value changed becomes the screen's own (On axis picked takes Grid line values Right with it in
-    // place of Left, Both or Auto: graphPicked); under More options the scale every screen shares;
+    // place of Left, Both or Auto: graphPicked); the scale every screen shares;
     // then Edit graph, the graph's dialog over the sheet as the screen shows the graph (its lines,
     // rain bars and colors), a template's graph made one of yours first. Its × puts back what it
     // and the graph's dialog changed (the dialog's own snapshot).
@@ -1880,17 +1857,42 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
     }
 
     /**
-     * One row of the list (the owner's picks, 2026-11-09): its ≡, its name, the calendar's rows
-     * or a graph's size as a dropdown that opens its picker, before a forecast graph's size its
-     * Forecast length the same way (Pebble Time 2, the owner's ask, 2026-12-07: docs/adr/0016),
-     * a status bar's Edit (the Watch bar's too), which opens the bar's dialog over the editor
-     * (the owner's pick, 2026-11-10), the forecast graph's Edit after its size, which opens its
-     * sheet over the editor on the Pebble Time 2 (the owner's ask, 2026-12-11: openGraphSheet, a
-     * template's graph made yours by its Edit graph: editGraphHere), elsewhere the graph's dialog
-     * (the owner's ask, 2026-11-10), Daily summary's Edit, which opens its editor over the editor
-     * (the owner's ask, 2026-12-07: openDaily), and its ✕. Which bar or graph a row is was picked by its Add chip. The ≡
-     * drags the row, and the arrow keys move it while it has the focus. The Watch bar's row does
-     * not move; the Default screen's Clock has no ✕.
+     * Whether a row has an Edit: each does, but for the health graph on a watch without a heart-rate
+     * sensor, which has nothing to set.
+     * @param {?Object} b The row's block, null for no row.
+     * @param {?Object} env Platform env.
+     * @returns {boolean}
+     */
+    function hasEdit(b, env) {
+        return Boolean(b) && (b.k !== 'health' || Boolean(env && env.hr));
+    }
+
+    /**
+     * Open the settings behind a row's Edit over the editor, which repaints as they close: a bar's
+     * dialog, Daily summary's, the forecast graph's sheet on a Pebble Time 2 (docs/adr/0017) and the
+     * one graph's dialog elsewhere, or the piece's own (PIECE_SHEETS).
+     * @param {Object} S Settings.
+     * @param {?Object} env Platform env.
+     * @param {Object} b The row's block.
+     * @returns {void}
+     */
+    function openEdit(S, env, b) {
+        var bar = M.barOfBlock(b), from = M.nameOf(ED.i);
+        if (bar) { openBar(bar, false, from, backInEditor); return; }
+        if (M.isDaily(b)) { openDaily(S, b); return; }
+        if (b.k !== 'fc') {
+            UI.ctx.openDialog(PIECE_SHEETS[b.k], { kicker: from, onClose: backInEditor, overlay: true });
+            return;
+        }
+        if (env && env.graphStyles) { openGraphSheet(S, b); return; }
+        GSP.openGraph(S, 0, false, { kicker: from, onClose: backInEditor, length: lengthNow(S, b) });
+    }
+
+    /**
+     * One row of the list: its ≡, its name, what it is set to as dropdowns that open their picker (the
+     * calendar's rows, a graph's size, and on a Pebble Time 2 the forecast graph's Forecast length:
+     * docs/adr/0016), its Edit (openEdit) and its ✕. The ≡ drags the row, and the arrow keys move it
+     * while it has the focus. The Watch bar's row does not move; the Default screen's Clock has no ✕.
      * @param {Array<Object>} list The screen.
      * @param {number} j The row.
      * @param {Object} S Settings.
@@ -1909,18 +1911,11 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             var shown = sizeLabel(b[size.key], b);
             ctl += kit.dropdown(shown, { 'data-se': 'size', 'data-j': j, 'aria-haspopup': 'dialog',
                 'aria-label': size.cap + ': ' + shown });
-        } else if (M.barOfBlock(b)) {
-            ctl = kit.editButton('Edit', { 'data-se': 'editbar', 'data-j': j, 'aria-haspopup': 'dialog',
-                'aria-label': 'Edit ' + name });
-        }
-        if (M.isDaily(b)) {
-            ctl += kit.editButton('Edit', { 'data-se': 'editdaily', 'data-j': j, 'aria-haspopup': 'dialog',
-                'aria-label': 'Edit ' + name });
         }
         var template = b.k === 'fc' && templateOf(S, env, list) >= 0;
-        if (b.k === 'fc') {
-            ctl += kit.editButton('Edit', { 'data-se': 'editgraph', 'data-j': j,
-                'aria-haspopup': 'dialog', 'aria-label': 'Edit ' + name });
+        if (hasEdit(b, env)) {
+            ctl += kit.editButton('Edit', { 'data-se': 'edit', 'data-j': j, 'aria-haspopup': 'dialog',
+                'aria-label': 'Edit ' + name });
         }
         var h = '<div class="se-row" role="listitem" data-j="' + j + '">';
         h += fixed ? '<span class="se-grip off" aria-hidden="true"></span>'
@@ -2165,7 +2160,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
      * The Add groups under the rows (ADD_GROUPS), each with its caption over a chip per offer
      * (addOffers), and under the chips what a tap does where it does more than add: Daily
      * summary's taking the Calendar's place. A greyed-out graph's chip still takes a tap, which
-     * says why (addTap): the owner's, 2026-11-09, the Graphs tab explains the limit in full.
+     * says why (addTap); the Your graphs card explains the limit in full.
      * @param {Array<Object>} offers What the groups offer.
      * @returns {string} HTML ('' when they offer nothing)
      */
@@ -2473,7 +2468,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * A graph's picture in the roll, by its value (graph-styles-page.js valuePicture: as the
-     * Graphs tab draws it, a template at its own length). It draws no legend: the one under the
+     * Graphs pane draws it, a template at its own length). It draws no legend: the one under the
      * row is the picked graph's (the owner's ask, 2026-11-10: the legend only once, under the row).
      * @param {Object} S Settings.
      * @param {?Object} env Platform env.
@@ -2522,7 +2517,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         foot.innerHTML = h + (c.why ? '<div class="sa-why" role="status">' + esc(c.why) + '</div>' : '')
             + '<button type="button" class="sa-add" data-se="addnow"' + (c.why ? ' disabled' : '') + '>'
             + (ED.into >= 0 ? USE_LAYOUT : 'Add screen') + '</button>' + sets
-            + (c.look ? '<div class="sa-fine">' + esc(TEMPLATE_FINE) + '</div>' : '');
+            + (c.look ? '<div class="sa-fine">' + esc(TEMPLATE_NOTE) + '</div>' : '');
     }
 
     /**
@@ -2973,8 +2968,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
 
     /**
      * The editor's taps: close, Add a screen's pick, remove, an Add chip (addTap), a
-     * row's dropdown (its picker), a bar's Edit (its dialog), turn the radar on, delete the
-     * screen. A tap a drag ends in is no tap.
+     * row's dropdown (its picker), its Edit (openEdit), turn the radar on, delete the screen. A
+     * tap a drag ends in is no tap.
      * @param {MouseEvent} e The click.
      * @returns {void}
      */
@@ -3022,24 +3017,8 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         if (act === 'rm') { commit(M.remove(list, j)); return; }
         if (act === 'add' || act === 'newbar' || act === 'switch') { addTap(S, env, list, t); return; }
         if (act === 'radaron') { setRadarEnabled(S, true, env); renderEditor(); ctx.render(); return; }
-        // The forecast graph's Edit: on the Pebble Time 2 its sheet over the editor (High and low,
-        // the grid lines and the night shading, docs/adr/0017, and Edit graph); elsewhere the one
-        // graph's dialog over the editor. The editor repaints as either closes.
-        if (act === 'editgraph') {
-            if (!list[j] || list[j].k !== 'fc') { return; }
-            if (env && env.graphStyles) { openGraphSheet(S, list[j]); return; }
-            GSP.openGraph(S, 0, false, { kicker: M.nameOf(ED.i), onClose: backInEditor, length: lengthNow(S, list[j]) });
-            return;
-        }
-        // Daily summary's Edit: its editor over the editor, which repaints as it closes.
-        if (act === 'editdaily') {
-            if (M.isDaily(list[j])) { openDaily(S, list[j]); }
-            return;
-        }
-        // A status bar's Edit: the bar's dialog over the editor, which repaints as it closes.
-        if (act === 'editbar') {
-            var bar = M.barOfBlock(list[j]);
-            if (bar) { openBar(bar, false, M.nameOf(ED.i), backInEditor); }
+        if (act === 'edit') {
+            if (hasEdit(list[j], env)) { openEdit(S, env, list[j]); }
             return;
         }
         // A row's Rows or Size, or the forecast graph's Forecast length: its picker opens over the
@@ -3344,7 +3323,7 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
             deleteWithUndo(S, parseInt(arg, 10) || 0, env);
             return true;
         };
-        // New status bar, Delete status bar and its Undo (the Status bars tab, Pebble Time 2): New status bar makes an
+        // New status bar, Delete status bar and its Undo (the Status bars pane, Pebble Time 2): New status bar makes an
         // empty bar and opens its dialog, its name field ready.
         PConf.actions.newBar = function (arg, S, env) {
             var made = makeBar(S, env);
@@ -3442,17 +3421,10 @@ var PConf = (typeof global !== 'undefined' && global.PConf) ? global.PConf
         editorBody: editorBody,
         radarSourceValue: radarSourceValue,
         radarSourcePicked: radarSourcePicked,
-        barRenamed: barRenamed,
-        barsCard: barsCard,
-        dailyDaysOptions: dailyDaysOptions,
-        dailyPicked: dailyPicked,
-        keepDailyBold: keepDailyBold,
         DAILY_SHEET: DAILY_SHEET,
         GRAPH_SHEET: GRAPH_SHEET,
         graphSheetSettings: graphSheetSettings,
-        graphPicked: graphPicked,
-        DAILY_FOR_CAL: DAILY_FOR_CAL,
-        batterySaverPauseHint: batterySaverPauseHint
+        DAILY_FOR_CAL: DAILY_FOR_CAL
     };
     if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
     if (typeof window !== 'undefined') { window.ScreensPage = api; }

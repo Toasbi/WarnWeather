@@ -1,5 +1,5 @@
 // test/page/status-bars/config-named-bars.test.js — 3.0.0's named status bars on the settings page: a bar's
-// name (screens.js barName, the page-only <prefix>Name keys), the Status bars tab's Your status bars
+// name (screens.js barName, the page-only <prefix>Name keys), Your status bars
 // card and each bar's dialog, whose title renames it (a pencil, then a field and OK), the
 // screen editor's bar rows and Add chips (the bar's name), and the names wherever the page
 // speaks of a bar (the slot pickers, the Alerts tab, the previews).
@@ -52,7 +52,7 @@ test('the names are the page\'s own: the watch is sent the same message with or 
   assert.deepEqual(VC.resolveViewCycle(named, BASALT), VC.resolveViewCycle(S, BASALT));
 });
 
-// --- the Status bars tab ------------------------------------------------------------
+// --- Watchface › Status bars --------------------------------------------------------
 
 /**
  * The title of the list a select opens from the bottom of a dialog (engine renderPickSheet).
@@ -82,7 +82,7 @@ function barLine(html, bar) {
 
 test('the Your status bars card names the screen a bar shows on by its place; a screen\'s name stored before is read by nothing', () => {
   const page = bootGeneratedPage(Object.assign({}, THREE, { viewName0: '<i>Mine</i>' }));
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   const line = barLine(page.scroll.innerHTML, 'forecast');
   assert.ok(line.indexOf('<span class="ui-d">Default</span>') !== -1, line);
   assert.equal(line.indexOf('Mine'), -1);
@@ -90,10 +90,10 @@ test('the Your status bars card names the screen a bar shows on by its place; a 
 
 test('the Your status bars card: every bar by its name, where it shows and its slots; a tap anywhere on a bar opens its dialog', () => {
   const page = bootGeneratedPage(THREE);
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   const html = page.scroll.innerHTML;
   assert.ok(html.indexOf('>Your status bars</span>') !== -1, 'the card');
-  assert.ok(html.indexOf('Tap a bar to change its slots and the rest of its settings.') !== -1, 'its lead');
+  assert.ok(html.indexOf('Tap a status bar to choose what its left, middle, and right slot show.') !== -1, 'its lead');
   [['forecast', 'Forecast bar', 'Default'], ['health', 'Health bar', 'Flick 1'],
     ['radar', 'Radar bar', 'Flick 2']].forEach(([bar, name, where]) => {
     const line = barLine(html, bar);
@@ -131,7 +131,7 @@ test('the Your status bars card: every bar by its name, where it shows and its s
 
 test('a bar no screen shows is still one of your bars: listed, dimmed, and it says so', () => {
   const page = bootGeneratedPage({ provider: 'dwd' });   // a new install: the Default screen alone
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   const html = page.scroll.innerHTML;
   ['health', 'radar'].forEach((bar) => {
     const line = barLine(html, bar);
@@ -144,7 +144,7 @@ test('a bar no screen shows is still one of your bars: listed, dimmed, and it sa
 
 test('aplite lists its two bars without screens, each with its dialog; no New status bar', () => {
   const page = bootGeneratedPage({ provider: 'dwd' }, 'aplite');
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   const html = page.scroll.innerHTML;
   assert.deepEqual((html.match(/class="bl-open" data-edit-sheet="bar-[a-z0-9]+"/g) || []), ['class="bl-open" data-edit-sheet="bar-top"',
     'class="bl-open" data-edit-sheet="bar-forecast"'], 'the Watch and Forecast bars');
@@ -161,7 +161,7 @@ test('aplite lists its two bars without screens, each with its dialog; no New st
 
 test('a name typed in a bar\'s dialog title: OK stores it, and the title, the list and the slot pickers say it, escaped', () => {
   const page = bootGeneratedPage(THREE);
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('bar-forecast');
   page.renameDialog();
   let dlg = page.modal.innerHTML;
@@ -195,7 +195,7 @@ test('a name typed in a bar\'s dialog title: OK stores it, and the title, the li
 
 test('a bar\'s dialog: each slot\'s list rises from the bottom over the dialog', () => {
   const page = bootGeneratedPage(THREE);
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('bar-forecast');
   ['Left', 'Mid', 'Right'].forEach((pos) => {
     const key = 'statusForecast' + pos;
@@ -212,7 +212,7 @@ test('a bar\'s dialog: each slot\'s list rises from the bottom over the dialog',
 
 test('a bar\'s name: trimmed and cut, its own name stores none, another bar\'s takes a number; Enter, Escape and leaving the field', () => {
   const page = bootGeneratedPage(THREE);
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('bar-radar');
   page.renameDialog();
   page.enterRename('   A very long name for a bar, too long  ');
@@ -251,11 +251,11 @@ test('the editor: a bar\'s row and its Add chip read by its name; the row has it
   page.tapAction('openScreen', 0);
   assert.deepEqual(editorRows(body(page)), ['Watch bar', 'Calendar · 2 rows', 'Clock', 'Morning', 'Forecast graph · Fill']);
   assert.ok(body(page).indexOf('<div class="se-mid"><span class="se-name">Morning</span><span class="se-ctl">'
-    + ui.editButton('Edit', { 'data-se': 'editbar', 'data-j': 3, 'aria-haspopup': 'dialog', 'aria-label': 'Edit Morning' })
+    + ui.editButton('Edit', { 'data-se': 'edit', 'data-j': 3, 'aria-haspopup': 'dialog', 'aria-label': 'Edit Morning' })
     + '</span></div>') !== -1, 'its Edit, named by the bar (the owner\'s pick, 2026-11-10)');
   assert.ok(body(page).indexOf('aria-label="Remove Morning"') !== -1);
   page.tapEditor({ se: 'close' });
-  // The same bar on Flick 1 too, by its chip: where else it shows is the Status bars tab's to
+  // The same bar on Flick 1 too, by its chip: where else it shows is Your status bars' to
   // say, not the row's.
   page.tapAction('openScreen', 1);
   assert.deepEqual(editorAddChips(body(page)), ['Morning', 'Radar bar', 'Forecast graph', 'Rain radar', 'Calendar']);

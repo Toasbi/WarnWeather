@@ -3,6 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const { eachItem } = require('../../../src/pkjs/config-ui/lib/schema-walk.js');
+const { contrast } = require('../../../src/pkjs/config-ui/test/contrast.js');
 // The two color defaults are owned by the contract module (status-thresholds.js),
 // which also reads these settings back at pack time — assert against the exported
 // constants rather than re-inlining the hex a third time.
@@ -99,14 +100,10 @@ test('every threshold kind has toggle + slider + hidden companions wired up', ()
     // The chips' words ride the args, in the group's voice.
     assert.deepEqual(warn[0].rangeFrom, { resolver: 'thresholdRange', args: { keyStem: stem,
       chips: alert ? { warn: 'Warn', danger: 'Danger' } : { warn: 'Close', danger: 'Goal' } } });
-    // The slider is ALWAYS live: the warn level also sets when the alert icon shows,
-    // whether or not the highlight is on — so no gate, not even a mute.
-    assert.equal(warn[0].disabledWhen, undefined,
-      'thresh' + stem + 'Warn slider must stay editable while the highlight is off');
-    // A goal kind's highlight-only rows still disable (not hide) on the toggle; a
-    // weather kind's are always live — they style its alert icon too, which the
-    // slot's Highlight switch does not touch.
-    ['WarnLook', 'WarnColor', 'DangerColor'].forEach(which => {
+    // A goal kind's slider and look disable (not hide) with its switch: they do nothing while it
+    // is off. A weather kind's are always live: its alert shows from the same levels and in the
+    // same look, which the slot's highlight switch does not touch.
+    ['Warn', 'WarnLook', 'WarnColor', 'DangerColor'].forEach(which => {
       const it = map['thresh' + stem + which];
       assertGroupItem(it, stem, 'thresh' + stem + which);
       assert.deepEqual(it[0].disabledWhen, alert ? undefined : { not: { key: 'thresh' + stem + 'On' } },
@@ -247,7 +244,7 @@ test('resolver direction is above for every kind (the axis is retired)', () => {
   });
 });
 
-test('wind/gust/distance scales follow the Setup › Units pickers', () => {
+test('wind/gust/distance scales follow Setup\'s unit pickers', () => {
   const kph = B.thresholdRangeCfg({}, ENV, { keyStem: 'Wind' });
   assert.deepEqual([kph.max, kph.seedWarn, kph.seedDanger, kph.unit], [120, 40, 60, 'kph']);
   const mph = B.thresholdRangeCfg({ windUnits: 'mph' }, ENV, { keyStem: 'Wind' });
@@ -328,6 +325,14 @@ test('scale max: override honored, garbage ignored, always grows to fit stored v
   assert.equal(sleep.max, 12);
 });
 
+test('the Danger chip\'s text has a contrast of 4.5:1 or more on every color the watch draws', () => {
+  const steps = ['00', '55', 'AA', 'FF'];
+  steps.forEach((r) => steps.forEach((g) => steps.forEach((b) => {
+    const cfg = B.thresholdRangeCfg({ threshWindDangerColor: '#' + r + g + b }, ENV, { keyStem: 'Wind' });
+    assert.ok(contrast(cfg.dangerText, cfg.dangerColor) >= 4.5, cfg.dangerText + ' on ' + cfg.dangerColor);
+  })));
+});
+
 test('resolver colors: auto tracks the theme fg, picks stick, garbage sanitized', () => {
   // Warn look 'none' = no box: the slider draws its warn pieces in the neutral gray
   // (the zone still shows where warn spans). An unset warn colour = auto theme fg;
@@ -337,7 +342,7 @@ test('resolver colors: auto tracks the theme fg, picks stick, garbage sanitized'
   assert.equal(dflt.dangerColor, '#FF0000', 'unset danger colour = red');
   const whiteDanger = B.thresholdRangeCfg({ threshWindDangerColor: '#FFFFFF' }, ENV, { keyStem: 'Wind' });
   assert.equal(whiteDanger.dangerColor, '#FFFFFF', 'a white danger pick = the theme fg');
-  assert.equal(whiteDanger.dangerText, '#20232A', 'white fill takes dark ink');
+  assert.equal(whiteDanger.dangerText, '#000000', 'white fill takes black ink');
   const bwDay = B.thresholdRangeCfg({ theme: 'bw', threshWindWarnColor: '#00AAFF' }, ENV,
     { keyStem: 'Wind' });
   assert.deepEqual([bwDay.warnColor, bwDay.dangerColor], ['#FFFFFF', '#FFFFFF'],
@@ -356,7 +361,7 @@ test('resolver colors: auto tracks the theme fg, picks stick, garbage sanitized'
     { threshWindWarnColor: '#00aaff', threshWindDangerColor: '#FFFF00' }, ENV, { keyStem: 'Wind' });
   assert.equal(picked.warnColor, '#00AAFF');
   assert.equal(picked.warnGlow, 'rgba(0,170,255,0.35)');
-  assert.equal(picked.dangerText, '#20232A', 'light fill takes dark ink');
+  assert.equal(picked.dangerText, '#000000', 'light fill takes black ink');
   const orange = B.thresholdRangeCfg({ threshWindWarnColor: '#FFAA00' }, ENV, { keyStem: 'Wind' });
   assert.equal(orange.warnColor, '#FFAA00', 'orange is a pick, not auto');
   // A hostile stored string must never reach the inline styles (normalizes to auto
@@ -518,20 +523,19 @@ test('a goal kind\'s white pick previews the goal green the watch draws (not whi
 // --- the engine's role/zone mapping -----------------------------------------
 
 test('thresholdValues maps roles to track order by direction and clamps strays', () => {
-  const E = PC.engine;
   const below = { min: 0, max: 20000, dir: 'below', seedWarn: 5000, seedDanger: 2500 };
-  assert.deepEqual(E.thresholdValues(below, '5000', '2500'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(below, '5000', '2500'),
     { lo: 2500, hi: 5000, warn: 5000, danger: 2500 });
   const above = { min: 0, max: 120, dir: 'above', seedWarn: 40, seedDanger: 60 };
-  assert.deepEqual(E.thresholdValues(above, '40', '60'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(above, '40', '60'),
     { lo: 40, hi: 60, warn: 40, danger: 60 });
   // Blanks fall back to the seeds; decimals and comma decimals both parse.
-  assert.deepEqual(E.thresholdValues(above, '', ''),
+  assert.deepEqual(PC.rangeControl.thresholdValues(above, '', ''),
     { lo: 40, hi: 60, warn: 40, danger: 60 });
   const sleep = { min: 0, max: 12, dir: 'below', seedWarn: 7, seedDanger: 6 };
-  assert.equal(E.thresholdValues(sleep, '7,5', '6').warn, 7.5);
+  assert.equal(PC.rangeControl.thresholdValues(sleep, '7,5', '6').warn, 7.5);
   // A stored value beyond the track pins to the bound instead of stranding a thumb.
-  assert.equal(E.thresholdValues(above, '40', '500').danger, 120);
+  assert.equal(PC.rangeControl.thresholdValues(above, '40', '500').danger, 120);
 });
 
 // --- end-to-end: the real generated page against a fake DOM ------------------
@@ -540,9 +544,10 @@ test('thresholdValues maps roles to track order by direction and clamps strays',
 // here would be one more thing to drift.
 const { bootGeneratedPage } = require('../../helpers/page-harness.js');
 
-// A row carrying the given data-k, muted (row class `dis`) — e.g. the warn look's row.
+// A row carrying the given data-k (a slider's data-range), muted (row class `dis`) — e.g. the warn
+// look's row.
 const disabledRowWith = (html, key) => new RegExp('<div class="row[^"]*\\bdis\\b[^"]*">'
-  + '(?:(?!<div class="row)[\\s\\S])*?data-k="' + key + '"').test(html);
+  + '(?:(?!<div class="row)[\\s\\S])*?data-(?:k|range)="' + key + '"').test(html);
 // A card header in a rendered page or dialog: a subheader becomes a card titled by it.
 const cardTitle = title => '<span class="ttl">' + title + '</span>';
 
@@ -560,7 +565,7 @@ function openAlertSheet(page, stem) {
 
 test('the sheets: the levels and look stay live whatever the slot Highlight, which writes no numbers', () => {
   const page = bootGeneratedPage();
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('bar-top');
   assert.ok(page.modal.innerHTML.indexOf('data-edit-sheet="threshAqi"') !== -1,
     'the default AQI slot renders its pencil, in the Watch bar\'s dialog');
@@ -588,7 +593,7 @@ test('the sheets: the levels and look stay live whatever the slot Highlight, whi
     'the warn look is live while the slot highlight is off');
   assert.ok(page.modal.innerHTML.indexOf('Warn 100') !== -1,
     'the slider shows the seed values');
-  assert.ok(page.modal.innerHTML.indexOf('Set the warn and danger levels') !== -1,
+  assert.ok(page.modal.innerHTML.indexOf('The alert shows from the warn level') !== -1,
     'the sheet carries the Alert levels intro');
   const sheet = page.modal.innerHTML;
   assert.ok(sheet.indexOf('data-zone="warn"') !== -1 && sheet.indexOf('data-zone="danger"') !== -1,
@@ -630,12 +635,11 @@ test('the sheets: the levels and look stay live whatever the slot Highlight, whi
 test('the pollen slot dialog\'s intro names only the pollen source the Provider reads', () => {
   const INTRO = '<div class="card nohdr dlg-intro"><div class="intro">Today’s highest pollen level, from 0 (none) '
     + 'to 3 (high).<p class="intro-more">';
-  const DWD = 'It comes from the DWD’s pollen index, with half levels like 1-2. It covers Germany; elsewhere the '
-    + 'slot shows --.';
-  const CAMS = 'It comes from the CAMS forecast (Open-Meteo). It covers Europe; elsewhere the slot shows --.';
+  const DWD = 'The DWD’s pollen index covers Germany and has half levels, like 1-2. Elsewhere, the slot shows --.';
+  const CAMS = 'The CAMS forecast (Open-Meteo) covers Europe. Elsewhere, the slot shows --.';
   [['dwd', DWD], ['openmeteo', CAMS], ['metno', CAMS]].forEach(([provider, note]) => {
     const page = bootGeneratedPage({ provider });
-    page.clickTab('watch');
+    page.clickTab('watchface:bars');
     page.openEditSheet('threshPollen');
     const sheet = page.modal.innerHTML;
     assert.ok(sheet.indexOf(INTRO + note + '</p></div></div>') !== -1, provider + ': the intro, then its source\'s note');
@@ -643,20 +647,23 @@ test('the pollen slot dialog\'s intro names only the pollen source the Provider 
   });
 });
 
-// A goal kind keeps its switch on the Goals header, and its highlight-only rows mute
-// while it is off.
-test('the goal sheet: the switch rides the Goals header and mutes the warn look while off', () => {
+// A goal kind keeps its switch on the Goals header. Its levels do nothing while it is off (a goal has
+// no alert), so its slider mutes with its look.
+test('the goal sheet: the switch rides the Goals header and mutes the slider and the look while off', () => {
   const page = bootGeneratedPage({ healthMode: 'status', statusHealthLeft: 'steps' });
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('threshSteps');
   // The Goals subheader opens a card of its own; the switch sits in that card's header.
   assert.ok(/<div class="cardHdr"><span class="ttlwrap"><span class="ttl">Goals<\/span>(?:(?!<\/div>)[\s\S])*<button class="sw" data-k="threshStepsOn" data-toggle="1"/
     .test(page.modal.innerHTML), 'the switch rides the Goals card header');
-  assert.ok(disabledRowWith(page.modal.innerHTML, 'threshStepsWarnLook'),
-    'the warn look is muted while the goals are off');
+  const rows = ['threshStepsWarn', 'threshStepsWarnLook'];
+  rows.forEach((key) => {
+    assert.ok(disabledRowWith(page.modal.innerHTML, key), key + ' is muted while the goals are off');
+  });
   page.clickModalToggle('threshStepsOn');
-  assert.ok(!disabledRowWith(page.modal.innerHTML, 'threshStepsWarnLook'),
-    'and live once they are on');
+  rows.forEach((key) => {
+    assert.ok(!disabledRowWith(page.modal.innerHTML, key), key + ' is live once they are on');
+  });
 });
 
 test('the page renders an alert sheet: its Shows on grid, the levels, then the Look, and no switch', () => {
@@ -666,23 +673,20 @@ test('the page renders an alert sheet: its Shows on grid, the levels, then the L
   assert.ok(sheet.indexOf('UV index alert') !== -1, 'the sheet carries its title');
   assert.equal(sheet.indexOf('data-k="alertUv"'), -1, 'no switch: its Shows on grid places the alert');
   assert.equal(sheet.indexOf(cardTitle('Alert')), -1, 'and no Alert card');
-  assert.ok(sheet.indexOf('<div class="card nohdr dlg-intro"><div class="intro">Shows the UV icon at the edge of a status bar when the UV index reaches your warn level at any time in the rest of today, so an afternoon peak already shows in the morning.<p class="intro-more">') !== -1,
-    'with its intro, in view');
+  assert.ok(sheet.indexOf('<div class="card nohdr dlg-intro"><div class="intro">Shows the UV icon when the UV index'
+    + ' reaches your warn level now or later today.</div></div>') !== -1, 'with its intro, in view');
   const at = (frag) => {
     const i = sheet.indexOf(frag);
     assert.ok(i !== -1, frag + ' renders');
     return i;
   };
-  // The card on the default levels is a note under the intro, in the intro card
-  // (owner, 2026-10-04), above the Shows on card; the slider has no info text of its own.
-  const card = '<p class="intro-more">By default, warn is at 6';
-  assert.ok(at(card) < at(cardTitle('Shows on')), 'the default-levels note, in the intro card');
   assert.ok(at(cardTitle('Shows on')) < at('aria-label="Shows on"'), 'the Shows on card');
   assert.ok(at('aria-label="Shows on"') < at(cardTitle('Alert levels')), 'the grid first');
   assert.ok(at(cardTitle('Alert levels')) < at('<div class="lbl">Warn · danger</div>'), 'the levels card');
-  assert.equal(sheet.indexOf('data-hint-for="threshUvWarn"'), -1, 'no info text under the slider\'s label');
   assert.ok(at('<div class="lbl">Warn · danger</div>') < at('data-range="threshUvWarn"'), 'the slider\'s label');
-  assert.ok(at('data-range="threshUvWarn"') < at('data-k="alertUvDisplay"'), 'the slider');
+  // The note on the default levels explains the slider's numbers, so it stands right under them.
+  assert.ok(at('data-range="threshUvWarn"') < at('data-hint-for="threshUvWarn">The defaults follow the '), 'the slider');
+  assert.ok(at('data-hint-for="threshUvWarn"') < at('data-k="alertUvDisplay"'), 'its note');
   assert.ok(at('data-k="alertUvDisplay"') < at('data-k="alertUvDays"'), 'then the Look');
   assert.ok(at('data-k="alertUvDays"') < at('data-k="threshUvWarnLook"'), 'then the Days');
   assert.equal(sheet.indexOf('BoldMode'), -1, 'no Bold row: Bold values, on the Watchface tab, sets it');
@@ -819,7 +823,7 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
     provider: 'dwd',
     threshAqiOn: true, threshAqiWarn: '50', threshAqiDanger: '100', threshAqiWarnLook: 'outline'
   });
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('bar-top');
   const html = page.modal.innerHTML;
   // Slice the whole control cell rather than a window around the Edit button: the
@@ -846,7 +850,7 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
   const fillCell = (look) => {
     const p = bootGeneratedPage(Object.assign({ provider: 'dwd',
       threshAqiOn: true, threshAqiWarn: '50', threshAqiDanger: '100' }, look));
-    p.clickTab('watch');
+    p.clickTab('watchface:bars');
     p.openEditSheet('bar-top');
     const h = p.modal.innerHTML;
     const a = h.indexOf('data-edit-sheet="threshAqi"');
@@ -860,7 +864,7 @@ test('an enabled kind shows the ring+dot swatch beside its slot control', () => 
   assert.equal(none.split('pen-dot fill').length - 1, 1, 'none: the danger dot alone');
 
   const off = bootGeneratedPage();
-  off.clickTab('watch');
+  off.clickTab('watchface:bars');
   off.openEditSheet('bar-top');
   // The status bars' slot pencils only: the Alerts tab's Weather alerts card badges the
   // placed alerts' colours of its own (alertLevelBadge), and the bar's Alerts row (a link
@@ -921,16 +925,15 @@ test('hidden Danger/Max companions survive hydrate → serialize', () => {
 // resolve step separates the pair by one span, keeping the danger thumb's stored
 // position wherever possible.
 test('an equal legacy pair renders separated, even pinned at a track end', () => {
-  const E = PC.engine;
   const above = { min: 0, max: 300, dir: 'above', step: 10, minSpan: 10, seedWarn: 100, seedDanger: 150 };
-  assert.deepEqual(E.thresholdValues(above, '300', '300'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(above, '300', '300'),
     { lo: 290, hi: 300, warn: 290, danger: 300 }, 'above-kind at max: warn pushed down');
-  assert.deepEqual(E.thresholdValues(above, '0', '0'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(above, '0', '0'),
     { lo: 0, hi: 10, warn: 0, danger: 10 }, 'above-kind at min: danger pushed up');
   const below = { min: 0, max: 20000, dir: 'below', step: 250, minSpan: 250, seedWarn: 5000, seedDanger: 2500 };
-  assert.deepEqual(E.thresholdValues(below, '20000', '20000'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(below, '20000', '20000'),
     { lo: 19750, hi: 20000, warn: 20000, danger: 19750 }, 'below-kind at max: danger pushed down');
-  assert.deepEqual(E.thresholdValues(below, '0', '0'),
+  assert.deepEqual(PC.rangeControl.thresholdValues(below, '0', '0'),
     { lo: 0, hi: 250, warn: 250, danger: 0 }, 'below-kind at min: warn pushed up');
 });
 
@@ -1256,7 +1259,7 @@ test('closing the scale-max field rebuilds only its slider, so the tap that clos
 // there would be a settings card that silently does nothing.
 test('the real generated page: threshold pencils + sheet on basalt, nothing on aplite', () => {
   const aplite = bootGeneratedPage({ provider: 'dwd' }, 'aplite');
-  aplite.clickTab('watch');
+  aplite.clickTab('watchface:bars');
   aplite.openAllMore('scroll');   // look behind More options too
   // The tab and the Watch and Forecast bars' dialogs (Your status bars opens them).
   const dialog = (bar) => {
@@ -1274,7 +1277,7 @@ test('the real generated page: threshold pencils + sheet on basalt, nothing on a
   // Time/Calendar live in the Watchface tab, so probe an always-shown
   // Watch-Status-Bar toggle instead.
   assert.ok(apliteWatch.indexOf('data-k="showQt"') !== -1,
-    'the rest of the Status bars tab still renders on aplite');
+    'the rest of the status bars still renders on aplite');
 });
 
 // --- the slot sheet's shape: its own rows above its thresholds/goals group ----
@@ -1363,22 +1366,22 @@ test('a goal kind\'s dialog opens on its Goals; an alert kind\'s closes on its A
     assert.equal(sheetFor(stem).items[0], headerFor(stem), stem + ': the Goals header opens the dialog');
   });
   // An alert kind's slot sheet holds its own rows (Pollen has none), then its highlight group
-  // follows as a card of its own: the 'Alert highlighting' header, the switch, then a
+  // follows as a card of its own: the 'Alert highlighting' header with the switch, then a
   // row leading to the kind's alert sheet on the Alerts tab, where its levels and
-  // colours are set (it replaced the info box that pointed there).
+  // colours are set.
   ALERT_STEMS.forEach(stem => {
     const items = sheetFor(stem).items;
     const n = items.length;
     assert.ok(items.slice(0, n - 3).every((it) => it.type !== 'subheader'), stem + ': the slot\'s own rows come first');
-    assert.deepEqual(items[n - 3], { type: 'subheader', text: 'Alert highlighting' },
-      stem + ' the highlight group opens its own card');
-    assert.deepEqual(items[n - 2], {
-      type: 'toggle', messageKey: 'thresh' + stem + 'On', label: 'Alert highlighting',
-      hintByValue: {
-        true: 'Fills this slot when the value reaches the danger level, and draws the warn look when it reaches the warn level.'
-      },
-      defaultValue: false
-    }, stem + ' the highlight group leads with its switch');
+    assert.deepEqual(items[n - 3], {
+      type: 'subheader', text: 'Alert highlighting', toggleKey: 'thresh' + stem + 'On',
+      // Pollen's slot shows today's level alone, so only the others say that tomorrow's never counts.
+      intro: 'Draws the warn look from the warn level and fills the slot from the danger level.'
+        + (stem === 'Pollen' ? '' : ' Only today\'s values count.')
+    }, stem + ' the highlight group opens its own card, its switch in the header');
+    assert.deepEqual(items[n - 2],
+      { type: 'toggle', messageKey: 'thresh' + stem + 'On', label: 'Alert highlighting', defaultValue: false },
+      stem + ' the switch the header hosts');
     const alertDays = levelsSheetFor(stem).items.find(it => it.messageKey === 'alert' + stem + 'Days');
     assert.deepEqual(items[n - 1], {
       type: 'sheet', sheetId: 'alert' + stem, label: 'Alert levels and colors', navNote: 'Alerts',
@@ -1459,8 +1462,8 @@ test('a weather kind levels reset leaves its slot Highlight switch alone', () =>
 });
 
 test('Aqi reset lands on the wizard-seeded fresh-install look, not schema-off', () => {
-  // The wizard's AQI row (defaults-policy 'wizard-aqi-keeps-a-warn-signal') only
-  // switches the highlight on — the warn box is the look's platform default. That
+  // Setup (wizard-finish.js SETUP_SETS) only switches the highlight on — the warn box
+  // is the look's platform default. That
   // switch is the slot sheet's Highlight row, outside this group, so the levels
   // reset leaves it as it was.
   const S = { theme: 'dark', threshAqiOn: false,
@@ -1475,9 +1478,8 @@ test('Aqi reset lands on the wizard-seeded fresh-install look, not schema-off', 
 });
 
 test("a kind's reset never reaches outside that kind", () => {
-  // The defaults-policy table carries rows for other kinds and for the status-bar
-  // layout (the health-slot swap); a Wind-sheet reset writes its own group's schema
-  // defaults and nothing else. Foreign keys must stay ABSENT, not merely unchanged.
+  // A Wind-sheet reset writes its own group's schema defaults and nothing else. Foreign
+  // keys must stay ABSENT, not merely unchanged.
   const S = { theme: 'dark', threshWindOn: true,
     threshWindWarn: '40', threshWindDanger: '60' };
   PC.actions.resetThresholds('Wind', S, ENV, SCHEMA_DEFAULT_OF);
@@ -1544,11 +1546,11 @@ const BOLD_CODES = {
 // The Sun's dialog, which each slot opens for itself, leads with Sunrise/sunset's Shows, the first
 // slot's as walked (sheetFor), and its note that it is the slot's own (a text, no key).
 // Temperature, Air pressure and Day length (the Sun's dialog, while a Day length slot opens it) end
-// on their Icon row (schema.js slotIconRow).
+// on their Icon row (status-bars-schema.js slotIconRow).
 const BOLD_SHEET_ROWS = {
   Temp: ['tempSlotDisplay', 'tempSlotOrder', 'tempSlotSeparator', 'tempSlotSeparatorCustom',
     'tempSlotSeparatorSpaced', 'tempSlotUnit', 'tempSlotIcon'],
-  Sun: ['statusForecastLeftSunShows', 'staticText', 'dayLengthSlotIcon'],
+  Sun: ['statusForecastLeftSunShows', 'dayLengthSlotIcon'],
   Pressure: ['pressureSlotUnit', 'pressureSlotIcon'],
   Countdown: ['countdownSlotUnit'],
   Date: ['dateSlotMonthFormat', 'dateSlotFullFormat'],
@@ -1611,43 +1613,39 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
   assert.deepEqual(sheets.map(s => s.sheetId), ALERT_STEMS.map(stem => 'alert' + stem));
   const SUBJECT = { Uv: 'the UV index', Wind: 'the wind speed', Gust: 'the gust speed',
     Aqi: 'the air quality index', Pollen: 'the pollen level' };
-  // Each intro names the kind's alert icon and where it shows (the owner's glossary).
+  // Each intro names the kind's alert icon (the owner's glossary) and when it shows.
   const ICON = { Uv: 'UV', Wind: 'wind', Gust: 'gust', Aqi: 'air quality', Pollen: 'pollen' };
-  // The slot's "Tomorrow's peak mark" choices, the same list (schema nextDayMarkOptions).
+  // The slot's "Tomorrow's mark" choices, the same list (schema nextDayMarkOptions).
   const MARKS = [['»6', 'raquo'], ['>6', 'gt'], ['+6', 'plus'], ['6*', 'star'], ['No mark', 'none']];
   sheets.forEach((s) => {
     const stem = s.sheetId.slice('alert'.length);
     const key = 'alert' + stem;
     assert.deepEqual(s.showWhen, { env: 'onDemand' }, s.sheetId + ': gated to a watch with On demand');
-    // AQI's look-ahead — later today and tomorrow — depends on its source (WAQI has no
-    // forecast): its intro closes on the note the slot sheet carries too (settings
-    // audit #10), naming where the air quality source is picked (Setup › Data sources).
-    const coda = stem === 'Aqi' ? ' To look ahead to later today and tomorrow, pick Open-Meteo for Air'
-      + ' quality (Setup › Data sources). WAQI, which Auto mostly reads, has no forecast, so with it the alert'
-      + ' uses the current reading.' : '';
-    // Pollen has one level a day (status-wire alertReading reads today's band): its intro and
-    // its Days hint speak of that level, not of the rest of today's peak.
-    const daily = stem === 'Pollen';
-    assert.equal(s.intro, 'Shows the ' + ICON[stem] + ' icon at the edge of a status bar when '
-      + (daily ? 'today’s pollen level reaches your warn level.'
-        : SUBJECT[stem] + ' reaches your warn level at any time in the rest of today, so an afternoon peak'
-          + ' already shows in the morning.') + coda, s.sheetId + ' intro');
+    // AQI's look-ahead — later today and tomorrow — depends on its source: a note says so while the
+    // picked source has none, naming where it is picked (Setup › Data sources).
+    if (stem === 'Aqi') {
+      assert.equal(s.introNotes.length, 1);
+      assert.match(s.introNotes[0].text, /^WAQI, which Auto mostly reads, has no forecast, so with it only the current reading counts\./);
+      assert.match(s.introNotes[0].text, /data-goto-section="dataSources">Setup › Data sources<\/button>\.$/);
+      [[undefined, true], ['auto', true], ['waqi', true], ['openmeteo', false]].forEach(([aqiSource, shown]) =>
+        assert.equal(PC.showWhen.isVisible(s.introNotes[0], { aqiSource }), shown, String(aqiSource)));
+    } else {
+      assert.deepEqual(s.introNotes, [], s.sheetId + ': the intro alone');
+    }
+    // Pollen has one level a day (status-wire alertReading reads today's band): its intro
+    // speaks of that level, not of the rest of today's peak.
+    assert.equal(s.intro, 'Shows the ' + ICON[stem] + ' icon when '
+      + (stem === 'Pollen' ? 'today’s pollen level reaches your warn level.'
+        : SUBJECT[stem] + ' reaches your warn level now or later today.'), s.sheetId + ' intro');
     const lookAt = s.items.findIndex(it => it.messageKey === key + 'Display');
     // The alert's value prints bold where every value does (Bold values, on the Watchface
     // tab): the dialog has no Bold row.
     assert.deepEqual(s.items.slice(lookAt, lookAt + 3), [{
       // Icon + value by default since 2.0.1 (status-thresholds.js enabledAlerts reads an
       // absent Look the same way).
+      // The options say it all, and the tab's first card says what gives way on a full bar.
       type: 'segmented', messageKey: key + 'Display', label: 'Look', defaultValue: 'value',
-      options: [['Icon', 'icon'], ['Icon + value', 'value']],
-      // Only the value look explains itself — and when it gives way (after the status
-      // slot on its side and the middle slot, the owner's order of 2026-09-30); the
-      // icon look has no hint.
-      hintByValue: {
-        value: 'Adds the value that set off the alert after the icon. When the bar runs out of room, the status'
-          + ' slot on the alert’s side and the middle slot first shorten, then hide. Only then does the alert drop'
-          + ' to the icon alone.'
-      }
+      options: [['Icon', 'icon'], ['Icon + value', 'value']]
     }, {
       // Days: "Today + tomorrow" by default (the contract's alertDays on an absent
       // key); only it explains itself — Today is what the intro already says.
@@ -1656,9 +1654,8 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
       options: [['Today', 'today'], ['Today + tomorrow', 'tomorrow']],
       more: true,
       hintByValue: {
-        tomorrow: (daily ? 'If today’s level stays below your warn level but tomorrow’s reaches it'
-          : 'If nothing in the rest of today reaches your warn level but tomorrow does')
-          + ', the alert shows for tomorrow, with the mark set in Tomorrow’s mark.'
+        tomorrow: 'If today stays below your warn level but tomorrow reaches it, the alert shows for tomorrow, with'
+          + ' the mark below.'
       }
     }, {
       // The tomorrow mark: the slot's choices, the » by default, shown only while the
@@ -1671,19 +1668,17 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
       showWhen: { key: key + 'Days', ne: 'today' }
     }], s.sheetId + ': the Look, the Days and the mark, never inert');
     assert.ok(!s.items.some(it => it.messageKey === key), s.sheetId + ': no switch (its Shows on grid places it)');
-    // The owner's order (2026-10-01): the Shows on grid and its note first, then the alert
-    // levels, the info card, the Look, then everything else. The grid opens its own
-    // 'Shows on' card, the note its intro (where items drop first, and how the alert
-    // merges into a slot showing the same value), and the Default view's warning follows it.
+    // The order: the Shows on grid and its note first, then the alert levels, the Look, then
+    // everything else. The grid opens its own 'Shows on' card, the note its intro (one side per
+    // bar, and how the alert merges into a slot showing the same value), and the Default view's
+    // warning follows it.
     assert.deepEqual(s.items[0], { type: 'subheader', text: 'Shows on',
-      intro: 'On each bar, the alert can show on the left or the right, not both. When a bar runs out of'
-        + ' room, the alerts lower in the Alerts tab’s list are hidden first.'
-        + ' If the status slot on the same side shows ' + SUBJECT[stem] + ', the alert shows in that slot,'
-        + ' in the alert’s colors, instead of adding its icon.' }, s.sheetId + ': the Shows on card, its note as intro');
+      intro: 'Select where it shows, one side per bar. If the slot on that side already shows ' + SUBJECT[stem]
+        + ', the alert colors that slot instead.' }, s.sheetId + ': the Shows on card, its note as intro');
     assert.equal(s.items[1].check, stem.toLowerCase(), s.sheetId + ': the Shows on grid first');
     assert.equal(s.items[1].captionsOnly, true, s.sheetId + ': its header row shows the column captions only');
     assert.equal(s.items[2].type, 'staticText', s.sheetId + ': then the Default view note');
-    assert.equal(s.items[2].text, 'Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.');
+    assert.equal(s.items[2].text, 'This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.');
     assert.ok(s.items[2].showWhen, s.sheetId + ': only while that view has no On demand bar');
     const head = s.items[3];
     assert.equal(head.type, 'subheader', s.sheetId + ': the levels group follows');
@@ -1702,15 +1697,11 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
     });
     assert.ok(!s.items.some(it => it.messageKey === 'thresh' + stem + 'On'),
       s.sheetId + ': the slot Highlight is not in this sheet');
-    // The cards on the default levels are notes under the dialog's intro, one per unit, AQI
-    // scale or pollen source (test/page/alerts/config-alert-level-cards.test.js holds their
-    // numbers and gates).
-    const CARDS = { Gust: 3, Wind: 3, Aqi: 2, Uv: 1, Pollen: 2 };
+    // The notes on the default levels are the slider's hint, one per unit, AQI scale or pollen
+    // source (test/page/alerts/level-notes.test.js holds their numbers and gates).
+    const NOTES = { Gust: 3, Wind: 3, Aqi: 2, Uv: 1, Pollen: 2 };
     const at = s.items.indexOf(range);
-    assert.equal(range.hintFrom, undefined, s.sheetId + ': the slider carries no cards');
-    assert.equal(s.introNotes.length, CARDS[stem], s.sheetId + ': one intro note per unit or scale');
-    assert.ok(!s.items.some(it => it.type === 'staticText' && it.style === 'info'
-      && s.introNotes.some(c => c.text === it.text)), s.sheetId + ': no card stands as a row of its own');
+    assert.equal(range.hintFrom.args.notes.length, NOTES[stem], s.sheetId + ': one note per unit or scale');
     assert.equal(at, 4, s.sheetId + ': the slider right under the levels header');
     assert.equal(s.items[at + 1].type, 'hidden', s.sheetId + ': then the hidden companions');
     assert.equal(s.items[at + 2].type, 'hidden');
@@ -1725,12 +1716,9 @@ test('every metric alert sheet: its intro, the Shows on grid, the levels group, 
     assert.equal(s.items.length, 3 + 1 + 1 + 2 + 3 + 3,
       s.sheetId + ': Shows on header + grid + note, levels header, slider, two companions, Look/Days/mark, the look rows');
   });
-  // No slider carries a scale note: pollen's half levels are its DWD card's, so the slider
-  // names no source.
-  ALERT_STEMS.forEach((stem) => assert.equal(itemsByKey()['thresh' + stem + 'Warn'][0].hint, '', stem));
 });
 
-test('the rain alert sheet: the Shows on card (note, radar-off and not-placed boxes, grid), then the time window, the look, Replaces the slot and After a flick', () => {
+test('the rain alert sheet: the Shows on card (note, radar-off and not-placed boxes, grid), then the time window, the look, Replace slot text and After a flick', () => {
   const s = alertSheets().find(x => x.sheetId === 'alertRain');
   assert.ok(s, 'the rain sheet exists');
   assert.equal(s.title, 'Rain alert');
@@ -1738,20 +1726,19 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
   // When the watch shows it: raining now or due within the window, never in the
   // Battery saver hours (rain_countdown.c; settings audit #14). No word on a colour: the
   // icon draws in the foreground like every other (status_icon_size.h status_rain_glyph).
-  assert.equal(s.intro, 'Shows the rain icon at the edge of a status bar while it rains at your location'
-    + ' or when rain is due within the time window. The icon is hidden during the Battery saver hours.');
+  assert.equal(s.intro, 'Shows when rain is due at your location, and while it rains. It stays hidden during the'
+    + ' Battery saver hours.');
   assert.ok(!s.items.some(it => it.messageKey === 'alertRain'), 'no on/off switch: its Shows on grid places Rain');
   // The Shows on card: its note as the card's intro (rain never merges into a slot, so no
   // merge sentence), then the boxes — the radar is off (a link to where it is turned on),
   // or Rain sits on no bar — then the grid they point at, then the Default view's warning.
   assert.deepEqual(s.items[0], { type: 'subheader', text: 'Shows on',
-    intro: 'On each bar, the alert can show on the left or the right, not both. When a bar runs out of'
-      + ' room, the alerts lower in the Alerts tab’s list are hidden first.' });
+    intro: 'Select where it shows, one side per bar.' });
   assert.deepEqual(s.items[1], { type: 'staticText', style: 'info',
     text: 'The rain alert needs the rain radar. Turn it on in <button type="button" class="txt-link"'
       + ' data-goto-section="dataSources">Setup › Data sources</button>.',
     showWhen: { key: 'radarEnabled', eq: false } });
-  assert.equal(s.items[2].text, 'Rain isn’t on any status bar yet, so the rain icon won’t show. Tick a side below.');
+  assert.equal(s.items[2].text, 'The rain alert isn’t on any status bar yet. To show it, select a side below.');
   const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
   const odEnv = { onDemand: true, radar: true, health: true };
   const notPlaced = (od) => PC.showWhen.evaluate(s.items[2].showWhen,
@@ -1763,30 +1750,24 @@ test('the rain alert sheet: the Shows on card (note, radar-off and not-placed bo
     'never doubled with the radar-off box');
   assert.equal(s.items[3].check, 'rain', 'then the grid');
   assert.equal(s.items[3].captionsOnly, true);
-  assert.equal(s.items[4].text, 'Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.');
+  assert.equal(s.items[4].text, 'This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.');
   // Then the Alert card: rain's own row first, then its Look (the owner's order since
   // the restructure; it was the Look first).
   assert.deepEqual(s.items[5], { type: 'subheader', text: 'Alert' });
   assert.deepEqual(s.items[6], {
     type: 'segmented', messageKey: 'rainCountdownHorizon', label: 'Time window', defaultValue: '60',
     options: [['30 min', '30'], ['60 min', '60'], ['2 hours', '120']],
-    hint: 'Rain due later than this doesn’t show the icon. Radar forecasts change often, so a shorter window'
-      + ' gives fewer false alarms.'
+    hint: 'How far ahead to look for rain. Radar forecasts change often, so a shorter window gives fewer false'
+      + ' alarms.'
   });
   assert.deepEqual(s.items[7], {
     type: 'segmented', messageKey: 'rainAlertDisplay', label: 'Look', defaultValue: 'text',
     options: [['Icon', 'icon'], ['Icon + minutes', 'minutes'], ['Text', 'text']],
-    // The icon alone describes itself; the two longer looks say what they print and
-    // when they shrink on a crowded bar (settings audit #7/#13; only after the status
-    // slot on its side and the middle slot, the owner's order of 2026-09-30) — the
-    // default Text look too, because its name does not carry that. While it rains the
-    // '+' number is the minutes until the rain stops (review set-7).
+    // The icon alone describes itself; the two longer looks show what they print. While it rains
+    // the '+' number is the minutes until the rain stops.
     hintByValue: {
-      minutes: 'Shows the rain icon and the minutes until the rain starts. While it rains, it shows + and the'
-        + ' minutes until it stops. When the bar runs out of room, the status slot on the alert’s side and the'
-        + ' middle slot first shorten, then hide. Only then does it drop to the icon alone.',
-      text: 'When the bar runs out of room, the status slot on the alert’s side and the middle slot first'
-        + ' shorten, then hide. Only then does the text shorten to the minutes, and then to the rain icon alone.'
+      minutes: 'For example, <b>12\'</b> until the rain starts, or <b>+20\'</b> until it stops.',
+      text: 'For example, <b>Rain in 12\'</b>, or <b>Rain for 20\'</b> while it rains.'
     }
   });
   // Then whether it takes the place of the slot on its side (the owner's, 2026-11-14).
@@ -1861,26 +1842,24 @@ test('the watch battery\'s sheet holds its Look, so the pencil opens it in every
     null, 'batteryPct is no slot item any more');
 });
 
-test('the Temp sheet leads with its Value selection, and Show unit closes it', () => {
+test('the Temp sheet leads with its Shows, and Unit closes it', () => {
   const items = sheetFor('Temp').items;
   const disp = items[0];
-  assert.equal(disp.messageKey, 'tempSlotDisplay', 'Value selection leads the sheet');
+  assert.equal(disp.messageKey, 'tempSlotDisplay', 'Shows leads the sheet');
   const shown = items.filter((it) => !it.more);
-  assert.equal(shown[shown.length - 1].messageKey, 'tempSlotUnit', 'Show unit closes its rows in view');
+  assert.equal(shown[shown.length - 1].messageKey, 'tempSlotUnit', 'Unit closes its rows in view');
   assert.deepEqual([items[items.length - 1].messageKey, items[items.length - 1].more], ['tempSlotIcon', true],
     'its Icon row last, under More options');
   assert.equal(disp.type, 'segmented');
   assert.equal(disp.defaultValue, 'actual', 'shipped behaviour: the actual temp');
-  assert.equal(disp.label, 'Value selection');
+  assert.equal(disp.label, 'Shows');
   assert.deepEqual(disp.options,
     [['Temp', 'actual'], ['Feels like', 'feels'], ['Both', 'both']]);
-  // One hint per SELECTED mode; the measured temperature (the default) needs none.
+  // Only Feels like needs words: where its formula is set.
   assert.equal(disp.hint, undefined, 'no all-options hint');
-  assert.equal(disp.hintByValue.actual, undefined, 'the default mode has no hint');
-  assert.equal(disp.hintByValue.feels, 'Shows the feels-like temperature, using the formula set under Setup › Units.');
-  // Both shows the pair on the default separator and names the rows that shape it.
-  assert.equal(disp.hintByValue.both,
-    'Shows the temperature and the feels-like temperature, like 12|10. Order and Separator set how the pair looks.');
+  assert.deepEqual(Object.keys(disp.hintByValue), ['feels']);
+  assert.equal(disp.hintByValue.feels.replace(/<[^>]+>/g, ''),
+    'The feels-like temperature. Its formula is in Setup › Data sources › Weather.');
   // No gate of its own: it inherits the sheet's THRESHOLD_WHEN, so aplite (which
   // has no Edit sheets) deliberately never reaches it — feels-like is left out
   // there entirely (slot mode AND graph metric, see the forecastMetric resolver).
@@ -1889,12 +1868,12 @@ test('the Temp sheet leads with its Value selection, and Show unit closes it', (
   assert.equal(disp.disabledWhen, undefined);
 });
 
-test('the UV sheet: the Value selection group, then the highlight group', () => {
+test('the UV sheet: the Shows group, then the highlight group', () => {
   const items = sheetFor('Uv').items;
   const disp = items[0];
-  assert.equal(disp.messageKey, 'uvSlotDisplay', 'Value selection leads the sheet');
+  assert.equal(disp.messageKey, 'uvSlotDisplay', 'Shows leads the sheet');
   assert.equal(disp.type, 'segmented');
-  assert.equal(disp.label, 'Value selection');
+  assert.equal(disp.label, 'Shows');
   assert.equal(disp.defaultValue, 'current', 'shipped behaviour: the current index');
   assert.deepEqual(disp.options, [['Now', 'current'], ['Day max', 'max'], ['Both', 'both']]);
   // A static hint per SELECTED mode (Now, the default, gets none); only AQI adds a
@@ -1910,7 +1889,7 @@ test('the UV sheet: the Value selection group, then the highlight group', () => 
   assert.deepEqual(items.map(it => it.messageKey || it.type),
     ['uvSlotDisplay', 'uvSlotOrder', 'uvSlotSeparator', 'uvSlotSeparatorCustom',
       'uvSlotSeparatorSpaced', 'uvSlotNextDayMark', 'uvSlotIcon', 'subheader', 'threshUvOn', 'sheet'],
-    'Value selection → Order → separator rows → Tomorrow\'s peak mark → Icon, then the highlight group');
+    'Shows → Order → separator rows → Tomorrow\'s mark → Icon, then the highlight group');
   ['uvSlotOrder', 'uvSlotSeparator', 'uvSlotSeparatorCustom', 'uvSlotSeparatorSpaced',
     'uvSlotNextDayMark'].forEach((key) => {
     const row = items.find(it => it.messageKey === key);
@@ -1919,26 +1898,18 @@ test('the UV sheet: the Value selection group, then the highlight group', () => 
   });
   assert.deepEqual([items[6].more, items[6].joinPrevious], [true, undefined],
     'the Icon row waits under More options too, a row of its own after the pair\'s');
-  assert.equal(items[7].text, 'Alert highlighting', 'the highlight group opens its own card');
-  assert.equal(items[8].joinPrevious, undefined, 'its switch leads it');
+  assert.deepEqual([items[7].text, items[7].toggleKey], ['Alert highlighting', items[8].messageKey],
+    'the highlight group opens its own card, its switch in the header');
   assert.equal(items[9].sheetId, 'alertUv', 'the row into the alert sheet (Alerts tab) follows the switch');
   assert.equal(disp.disabledWhen, undefined, 'not muted by the highlight toggle');
-  // Tomorrow's peak mark explains its one value that needs it.
+  // Tomorrow's mark explains its one value that needs it.
   assert.deepEqual(items[5].hintByValue, { none: 'Tomorrow\'s peak then looks the same as today\'s.' });
 });
 
-// --- the Value selection hint: the SELECTED mode's copy, static by value ------------
-
-// Each kind's noun and sample pair, as dayMaxRows builds them.
-const DAY_MAX_COPY = {
-  uv: { noun: 'UV index', sample: '3/7' },
-  wind: { noun: 'wind', sample: '12/30' },
-  gust: { noun: 'gusts', sample: '20/45' },
-  aqi: { noun: 'air quality index', sample: '42/58' }
-};
+// --- the Shows hint: the SELECTED mode's copy, static by value ------------
 
 /**
- * A day-max kind's Value selection hint as the engine shows it: the hintFrom
+ * A day-max kind's Shows hint as the engine shows it: the hintFrom
  * resolver's answer (AQI's source note) when it gives one, else the static
  * hintByValue for the shown value (engine renderRow).
  * @param {string} prefix 'uv' | 'wind' | 'gust' | 'aqi'.
@@ -1952,45 +1923,17 @@ function dayMaxHintOf(prefix, S, value) {
   return derived !== undefined ? derived : item.hintByValue[value];
 }
 
-test('dayMaxHint: Now gets no hint; Day max and Both each explain themselves alone', () => {
-  // Now is the default and the pill says it: no hint (settings audit, owner rule).
-  catalog.DAY_MAX_KINDS.forEach((prefix) => {
-    assert.strictEqual(dayMaxHintOf(prefix, {}, 'current'), undefined, prefix + ' Now: no hint');
-  });
-  assert.equal(dayMaxHintOf('uv', {}, 'max'),
-    'Shows the highest UV index left today while that peak is still ahead or happening now. After'
-    + ' it, the slot shows tomorrow\'s peak with Tomorrow\'s peak mark, or the current reading if'
-    + ' tomorrow\'s isn\'t known. Tomorrow\'s peak never triggers Alert highlighting.');
-  assert.equal(dayMaxHintOf('uv', {}, 'both'),
-    'Shows the UV index now and the highest left today, like 3/7, while that peak is still ahead or'
-    + ' happening now. After it, tomorrow\'s peak takes its place with Tomorrow\'s peak'
-    + ' mark, or the current reading shows alone if tomorrow\'s isn\'t known. Tomorrow\'s peak never'
-    + ' triggers Alert highlighting.');
-});
-
-test('dayMaxHint: every day-max kind carries a static by-value hint on its own noun and samples', () => {
+test('the Shows hints: Now has none; Day max and Both say what the slot shows', () => {
   catalog.DAY_MAX_KINDS.forEach((prefix) => {
     const item = itemsByKey()[prefix + 'SlotDisplay'][0];
-    const copy = DAY_MAX_COPY[prefix];
-    assert.equal(item.label, 'Value selection', prefix);
+    assert.equal(item.label, 'Shows', prefix);
     assert.deepEqual(item.options, [['Now', 'current'], ['Day max', 'max'], ['Both', 'both']], prefix);
-    assert.deepEqual(Object.keys(item.hintByValue).sort(), ['both', 'max'], prefix + ': Now needs none');
-    assert.ok(item.hintByValue.max.indexOf('Shows the highest ' + copy.noun + ' left today while ') === 0,
-      prefix + ' max: ' + item.hintByValue.max);
-    assert.ok(item.hintByValue.both.indexOf('Shows the ' + copy.noun + ' now and the highest left today, like '
-      + copy.sample + ', ') === 0, prefix + ' both: ' + item.hintByValue.both);
-    ['max', 'both'].forEach((mode) => {
-      const h = item.hintByValue[mode];
-      // No warn number: the slot's day max no longer hangs on a level.
-      assert.doesNotMatch(h, /warn|level|\d+ \(/, prefix + ' ' + mode + ': no level');
-      // One sentence about highlighting: tomorrow's peak never triggers it.
-      assert.equal(h.match(/highlight/gi).length, 1, prefix + ' ' + mode + ': one highlighting word');
-      assert.match(h, /Tomorrow's peak never triggers Alert highlighting\.$/, prefix + ' ' + mode);
-      assert.doesNotMatch(h, /is highlighted/, prefix + ' ' + mode + ': no "tomorrow is highlighted"');
-      // The mark is a choice, so the hint names the row instead of quoting one glyph.
-      assert.equal(h.indexOf('»'), -1, prefix + ' ' + mode + ': no hard-coded » mark');
-      assert.match(h, /Tomorrow's peak mark/, prefix + ' ' + mode + ': names the mark row');
-    });
+    // Now is the default and the pill says it (settings audit, owner rule).
+    assert.strictEqual(dayMaxHintOf(prefix, {}, 'current'), undefined, prefix + ' Now: no hint');
+    assert.deepEqual(item.hintByValue, {
+      max: 'The highest value for the rest of today. After the peak, the slot shows tomorrow\'s.',
+      both: 'The value now and the highest for the rest of today. After the peak, the slot shows tomorrow\'s.'
+    }, prefix);
     // Only AQI keeps a resolver (its source note); the rest need none.
     assert.equal(Boolean(item.hintFrom), prefix === 'aqi', prefix + ' hintFrom');
   });
@@ -2002,8 +1945,8 @@ test('dayMaxHint: AQI closes on its source note via the resolver, from the same 
   assert.deepEqual(Object.keys(item.hintFrom.args), ['notes'],
     'one table: the resolver closes the static hint the engine hands it (args.staticHint)');
   assert.equal(item.hintFrom.args.keyStem, undefined, 'the resolver reads no levels');
-  const waqi = ' Your AQI provider (WAQI) has no forecast, so the current reading shows.';
-  const auto = ' Auto mostly reads WAQI, which has no forecast, so the current reading shows.';
+  const waqi = ' WAQI has no forecast, so the slot shows the current value.';
+  const auto = ' Auto mostly reads WAQI, which has no forecast, so the slot shows the current value.';
   ['max', 'both'].forEach((mode) => {
     const full = item.hintByValue[mode];
     // An absent source reads as WAQI, the default.
@@ -2033,15 +1976,15 @@ test('dayMaxHint: the same text whatever the levels, the units or the switch', (
 test('dayMaxHint: the sheet renders the selected mode\'s hint', () => {
   const page = bootGeneratedPage({ provider: 'dwd', uvSlotDisplay: 'max' });
   page.openEditSheet('threshUv');
-  assert.ok(page.modal.innerHTML.indexOf('Shows the highest UV index left today') !== -1, 'the Day max hint');
+  assert.ok(page.modal.innerHTML.indexOf('The highest value for the rest of today.') !== -1, 'the Day max hint');
   assert.equal(page.modal.innerHTML.indexOf('data-range="threshUvWarn"'), -1,
     'no slider here: the slot sheet only points at the alert sheet');
   const aqi = bootGeneratedPage({ provider: 'dwd', aqiSlotDisplay: 'both' });
   aqi.openEditSheet('threshAqi');
   assert.ok(aqi.modal.innerHTML.indexOf('data-hint-for="aqiSlotDisplay"') !== -1,
     'the AQI hint is marked for the in-place repaint');
-  assert.ok(aqi.modal.innerHTML.indexOf('like 42/58') !== -1, 'the AQI Both hint');
-  assert.ok(aqi.modal.innerHTML.indexOf('Your AQI provider (WAQI) has no forecast') !== -1,
+  assert.ok(aqi.modal.innerHTML.indexOf('The value now and the highest for the rest of today.') !== -1, 'the AQI Both hint');
+  assert.ok(aqi.modal.innerHTML.indexOf('WAQI has no forecast') !== -1,
     'with the WAQI note');
 });
 
@@ -2049,10 +1992,10 @@ test('dayMaxHint: picking Day max on a Now slot brings the hint in', () => {
   // Now renders no hint at all, so the pill click itself has to render the Day max hint.
   const page = bootGeneratedPage({ provider: 'dwd' });
   page.openEditSheet('threshUv');
-  assert.equal(page.modal.innerHTML.indexOf('Shows the highest UV index'), -1, 'Now: no hint');
+  assert.equal(page.modal.innerHTML.indexOf('for the rest of today'), -1, 'Now: no hint');
   page.tapSegment('uvSlotDisplay', 'max', 'modal');
   assert.equal(page.S.uvSlotDisplay, 'max');
-  assert.ok(page.modal.innerHTML.indexOf('Shows the highest UV index left today') !== -1,
+  assert.ok(page.modal.innerHTML.indexOf('The highest value for the rest of today.') !== -1,
     'the Day max hint renders');
 });
 
@@ -2100,8 +2043,9 @@ test('the slot pencil of Sunrise/sunset and Day length opens the Sun\'s for its 
 test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only when picked', () => {
   const page = bootGeneratedPage({ statusTopLeft: 'sun', statusTopMid: 'dayLength', statusTopRight: 'sun' });
   page.openEditSheet('threshSun:statusTopLeft');
-  assert.ok(page.modal.innerHTML.indexOf('Each slot has its own Shows') !== -1, 'the note, under Shows');
-  assert.ok(page.modal.innerHTML.indexOf('The next sunrise or sunset.') !== -1, 'the default\'s hint');
+  assert.ok(page.modal.innerHTML.indexOf('The next sunrise or sunset. For this slot only.') !== -1,
+    'the default\'s hint, which says that the pick is this slot\'s');
+  assert.equal(page.modal.innerHTML.indexOf('dlg-intro'), -1, 'no intro: the hint says what the slot shows');
   page.tapSegment('statusTopLeftSunShows', 'twilight', 'modal');
   page.doneDialog();
   assert.equal(page.S.statusTopLeftSunShows, 'twilight');
@@ -2117,21 +2061,20 @@ test('the Sun dialog\'s Shows is each Sunrise/sunset slot\'s own, stored only wh
   assert.deepEqual([page.S.statusTopLeftSunShows, page.S.statusTopRightSunShows], ['twilight', 'both']);
   page.openEditSheet('threshSun:statusTopMid');
   assert.equal(page.modal.innerHTML.indexOf('SunShows'), -1, 'Day length\'s slot: no Shows');
-  assert.equal(page.modal.innerHTML.indexOf('Each slot has its own Shows'), -1, 'nor its note');
-  assert.ok(page.modal.innerHTML.indexOf('Day length shows how long the sun is up today.') !== -1,
+  assert.ok(page.modal.innerHTML.indexOf('<div class="intro">Shows how long the sun is up today.</div>') !== -1,
     'the dialog\'s intro, which says what Day length shows');
 });
 
 test('Bold values hydrates on and rides the save blob, the one Bold key of the slots and alerts', () => {
   const S = PC.engine.hydrate(schema, {}, ENV);
   const blob = PC.engine.serialize(schema, S);
-  // On for a new install (the owner, 11 Dec); an existing install keeps the off it stores.
+  // On for a new install; an existing install keeps the off it stores.
   assert.strictEqual(blob.statusBoldAll, true, 'Bold values must survive hydrate → serialize');
   const off = PC.engine.serialize(schema, PC.engine.hydrate(schema, { statusBoldAll: false }, ENV));
   assert.strictEqual(off.statusBoldAll, false, 'and so must a stored off');
   // Besides it, each screen's Daily summary has a Bold values of its own (ADR 0015): a screen's,
   // no slot's or alert's.
-  assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)),
+  assert.deepEqual(Object.keys(blob).filter((key) => /Bold/.test(key)).sort(),
     ['statusBoldAll', 'viewDailyBold0', 'viewDailyBold1', 'viewDailyBold2'],
     'no slot\'s or alert\'s Bold key is left');
   assert.equal(blob.tempSlotDisplay, 'actual',
@@ -2140,44 +2083,39 @@ test('Bold values hydrates on and rides the save blob, the one Bold key of the s
     'uvSlotDisplay must survive hydrate → serialize');
 });
 
-// --- Bold values (statusBoldAll), the last row of Watchface › Screens ------------------
+// --- Bold values (statusBoldAll), in Watchface › Style ----------------------------------
 // A settings-store key only — it has no AppMessage key of its own: on, the phone packs every
 // kind's bold cell as always and sets the rain, Battery and countdown alerts' bold at blob-build
 // time (status-wire.js buildSettingsBlob, status-thresholds.js boldAll); off, a value prints bold
 // at its warn or danger level alone. The Clay change-detector resends because the blob content
 // changes.
 
-test('Bold values is the last row of Watchface › Screens, on the page, and on no other tab', () => {
+test('Bold values is a row of the Theme & text card, on the page, and nowhere else', () => {
   const page = bootGeneratedPage({ provider: 'dwd', statusTopOnDemandRightItems: 'uv' });
-  page.clickTab('watchface');
+  page.clickTab('watchface:style');
   const html = page.scroll.innerHTML;
   const at = html.indexOf('data-k="statusBoldAll"');
-  assert.ok(at !== -1, 'the switch renders on the Watchface tab');
-  const screens = html.lastIndexOf(cardTitle('Screens'), at);
-  assert.ok(screens !== -1, 'in the Screens card');
-  const list = html.indexOf('class="ui-list scr-list"', screens);
-  assert.ok(list !== -1 && list < at, 'under its list of screens');
-  const next = html.indexOf('<span class="ttl">', screens + 1);
-  assert.ok(next === -1 || at < next, 'its last row, before the next card');
-  assert.ok(html.indexOf('All status bars, alerts, and the forecast graph\'s high and low show their values in bold.')
-    !== -1, 'with its hint');
+  assert.ok(at !== -1, 'the switch renders on the Style pane');
+  const card = html.lastIndexOf(cardTitle('Theme &amp; text'), at);
+  assert.ok(card !== -1 && html.slice(card + 1, at).indexOf('<span class="ttl">') === -1, 'in the Theme & text card');
+  assert.ok(html.indexOf('In status bars, alerts, and the forecast graph\'s high and low.') !== -1, 'with its hint');
   assert.strictEqual(page.S.statusBoldAll, true, 'on by default');
   page.clickToggle('statusBoldAll');
   assert.strictEqual(page.S.statusBoldAll, false, 'a tap turns it off');
-  ['watch', 'alerts'].forEach((tab) => {
-    page.clickTab(tab);
-    assert.equal(page.scroll.innerHTML.indexOf('statusBoldAll'), -1, tab + ': no Bold card');
+  ['watchface:screens', 'watchface:bars', 'watchface:graphs', 'alerts'].forEach((place) => {
+    page.clickTab(place);
+    assert.equal(page.scroll.innerHTML.indexOf('statusBoldAll'), -1, place + ': no Bold values');
   });
   openAlertSheet(page, 'Uv');
   assert.equal(page.modal.innerHTML.indexOf('Bold'), -1, 'the UV alert\'s dialog has no Bold row');
   const aplite = bootGeneratedPage({ provider: 'dwd' }, 'aplite');
-  aplite.clickTab('watchface');
+  aplite.clickTab('watchface:style');
   assert.equal(aplite.scroll.innerHTML.indexOf('data-k="statusBoldAll"'), -1, 'aplite bolds no value: no switch');
 });
 
 test('the generated page renders the Temp display pills and the watch battery sheet', () => {
   const page = bootGeneratedPage({ provider: 'dwd' });
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.openEditSheet('threshTemp');
   assert.ok(page.modal.innerHTML.indexOf('data-k="tempSlotDisplay"') !== -1,
     'the Temp sheet renders the display-mode control');
@@ -2323,7 +2261,7 @@ test('the status bars reset resets a live page\'s slots on click', () => {
     statusForecastLeft: 'uv', statusTopMid: 'week', statusHealthRight: 'steps',
     statusBoldAll: true
   });
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   // The reset button beside the Your status bars title (on a page without <dialog> it runs at
   // once; config-on-demand.test.js has it asking first).
   assert.ok(page.scroll.innerHTML.indexOf('<button type="button" class="lbl-act" data-action="resetStatusSlots"')
@@ -2342,8 +2280,8 @@ test('the status bars reset resets a live page\'s slots on click', () => {
   assert.ok(page.scroll.writes > writesBefore, 'the reset re-rendered the page');
 });
 
-test('the temp slot\'s Value selection and its degree sign never touch each other', () => {
-  // The owner, 2026-10-03: Show unit is separate from Value selection. Both prints the
+test('the temp slot\'s Shows and its degree sign never touch each other', () => {
+  // The owner, 2026-10-03: Unit is separate from Shows. Both prints the
   // degree on both readings while the pair fits (slot-text.js tempText), so neither
   // row steps the other aside any more.
   assert.equal(PConf.onChange.get('tempUnitExclusive'), undefined, 'no coupling hook');

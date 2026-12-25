@@ -125,8 +125,8 @@ function getFixtureWeatherPayload(fixture, settings, watchInfo, now, facts) {
     // numEntries. The fixture's own hours, up to the hours this watch is sent with these
     // settings (graph-style-wire.js hoursSent(): 14 / 24 / 26 / 68): the 68-hour forecast-long
     // fixture sends 68 only on an emery set to the long span (stored '48'; the 48-hour fixture is a
-    // short feed there), and a longer fixture (the 39-hour time-lapse) sends the 24 every
-    // other watch takes, never more than its inbox holds.
+    // short feed there), and a longer fixture sends the 24 every other watch takes, never
+    // more than its inbox holds.
     var span = graphStyleWire.hoursSent(settings, watchInfo);
     provider.numEntries = Array.isArray(weather.temps) ? Math.min(weather.temps.length, span) : 0;
     // A fixture sources every series it carries, whatever the settings select:
@@ -188,11 +188,9 @@ function getFixtureRadarTuples(fixture) {
     };
     // Align radar start with the fixture clock so the watch's hour-axis labels
     // render relative to fixture time, not real wall-clock time. A fixture may
-    // set radarStartEpoch to scroll the radar window independently of the
-    // forecast graph's startEpoch (the time-lapse uses this so the radar
-    // advances per frame while the forecast now-marker keeps sweeping); absent
-    // that, the radar anchors to startEpoch, and falls back to Date.now() if the
-    // fixture predates startEpoch.
+    // set radarStartEpoch to start the radar window at another time than the
+    // forecast graph; absent that, the radar anchors to startEpoch, and falls
+    // back to Date.now() if the fixture predates startEpoch.
     var radarStart;
     if (typeof weather.radarStartEpoch === 'number') {
         radarStart = weather.radarStartEpoch;

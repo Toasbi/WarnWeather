@@ -1,9 +1,9 @@
-// test/helpers/graph-dialog.js — the graph dialog as the schema writes it (schema.js graphDialog):
+// test/helpers/graph-dialog.js — the graph dialog as the schema writes it (graphs-schema.js graphDialog):
 // the dialog's section and its cards, each the items between one subheader and the next, so a
-// test reads a card's rows by its title as it read the Forecast pane's sections before they moved
-// into the dialog.
+// test finds a card by one of its rows.
 'use strict';
 const assert = require('node:assert');
+const { placeOf } = require('./schema-places.js');
 
 /**
  * The graph dialog's section.
@@ -11,9 +11,8 @@ const assert = require('node:assert');
  * @returns {Object} The sheetOnly section.
  */
 function graphDialog(schema) {
-  const graphs = schema.tabs.find((t) => t.id === 'graphs');
-  const sec = graphs.sections.find((s) => s.sheetOnly && s.sheetId === 'graph');
-  assert.ok(sec, 'the Graphs tab has the graph dialog');
+  const sec = placeOf(schema, 'watchface:graphs').sections.find((s) => s.sheetOnly && s.sheetId === 'graph');
+  assert.ok(sec, 'the Graphs pane has the graph dialog');
   return sec;
 }
 
@@ -33,14 +32,14 @@ function dialogCards(schema) {
 }
 
 /**
- * One card of the dialog by its title.
+ * One card of the dialog by a row it holds.
  * @param {Object} schema The settings schema.
- * @param {string} title The subheader's text ('' for the Graph colors card).
+ * @param {string} row The row's messageKey, or a nav row's sheetId.
  * @returns {{head: Object, items: Array<Object>}}
  */
-function dialogCard(schema, title) {
-  const card = dialogCards(schema).find((c) => c.head.text === title);
-  assert.ok(card, 'the graph dialog has a "' + title + '" card');
+function dialogCard(schema, row) {
+  const card = dialogCards(schema).find((c) => c.items.some((it) => it.messageKey === row || it.sheetId === row));
+  assert.ok(card, 'a card of the graph dialog holds ' + row);
   return card;
 }
 

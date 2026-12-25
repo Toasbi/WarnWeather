@@ -4,6 +4,9 @@ const assert = require('node:assert/strict');
 const schema = require('../../../src/pkjs/page/settings/schema.js');
 const showWhen = require('../../../src/pkjs/config-ui/lib/show-when.js');
 const platform = require('../../../src/pkjs/config-ui/lib/platform.js');
+const { andList } = require('../../../src/pkjs/config-ui/lib/html.js');
+const { placeOf, renderPlace } = require('../../helpers/schema-places.js');
+const { graphDialog, dialogCards, dialogCard } = require('../../helpers/graph-dialog.js');
 // The status slots: every bar's slot keys and each slot's Phone battery dialog.
 const slotCatalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
 const appSlots = require('../../../src/pkjs/status-bars/domain/app-slots.js');
@@ -20,12 +23,13 @@ require('../../../src/pkjs/page/settings/blocks.js');
 function allItems(s) { const out = []; require('../../../src/pkjs/config-ui/lib/schema-walk.js').eachItem(s, (it) => out.push(it)); return out; }
 const items = allItems(schema);
 const byKey = (k) => items.filter((i) => i.messageKey === k)[0];
-// The forecast lines' rows: each line's own dialog (Graphs › Forecast › Lines opens them),
-// in line order — the rows the old Forecast tab stacked under each metric picker.
+// The forecast lines' rows: each line's own dialog (a graph's dialog opens them),
+// in line order.
 const LINE_SHEETS = ['lineMain', 'lineSecond', 'lineThird', 'lineFourth'];
-const graphsTab = (s) => (s || schema).tabs.find((t) => t.id === 'graphs');
-const { graphDialog, dialogCards, dialogCard } = require('../../helpers/graph-dialog.js');
+const graphsTab = (s) => placeOf(s || schema, 'watchface:graphs');
 const lineSheetById = (id, s) => graphsTab(s).sections.find((sec) => sec.sheetId === id);
+// The dialog of a piece of a screen: 'clock', 'calendar', 'radarGraph' or 'healthGraph'.
+const pieceSheet = (id) => placeOf(schema, 'watchface').sections.find((sec) => sec.sheetId === id);
 function forecastItems(s) { return LINE_SHEETS.reduce((acc, id) => acc.concat(lineSheetById(id, s).items), []); }
 
 // Threshold highlighting adds six keys per kind (7 kinds: the toggle, the pair, the
@@ -46,9 +50,9 @@ const THRESH_COLOR_KEYS = threshKeys(['WarnColor', 'DangerColor']);
 const THRESH_KEYS = threshKeys(['On', 'WarnLook', 'Warn', 'Danger', 'Max'])
   .concat(THRESH_COLOR_KEYS)
   // Per-kind display rows that ride a threshold sheet: the wind/gust direction arrows,
-  // their "Show unit" toggles, the UV slot's display mode with the rows shaping its
+  // their Unit toggles, the UV slot's display mode with the rows shaping its
   // Both pair and its tomorrow mark (Temp's tempSlotDisplay and pair rows are listed
-  // with the plain keys below, next to the other three "Show unit" keys on bold-only
+  // with the plain keys below, next to the other three Unit keys on bold-only
   // sheets).
   .concat(['windSlotDirection', 'gustSlotDirection', 'windSlotUnit', 'gustSlotUnit',
     'uvSlotDisplay', 'uvSlotSeparator', 'uvSlotSeparatorCustom', 'uvSlotSeparatorSpaced',
@@ -56,12 +60,12 @@ const THRESH_KEYS = threshKeys(['On', 'WarnLook', 'Warn', 'Danger', 'Max'])
     // ...and the same day-max rows on the wind, gust and AQI sheets.
     .concat(['wind', 'gust', 'aqi'].reduce((all, k) => all.concat(['Display', 'Separator',
       'SeparatorCustom', 'SeparatorSpaced', 'Order', 'NextDayMark'].map((f) => k + 'Slot' + f)), [])));
-// The "Show unit" toggles on the BOLD-ONLY sheets. Six kinds have one — the six whose
+// The Unit toggles on the BOLD-ONLY sheets. Six kinds have one — the six whose
 // slot text the phone bakes; the watch-formatted kinds (distance, heart rate, sleep,
 // battery %) would need the flag on the wire and are deliberately absent.
 const UNIT_KEYS = ['tempSlotUnit', 'pressureSlotUnit', 'countdownSlotUnit', 'dewSlotUnit', 'highLowSlotUnit'];
 // The weather alerts' own keys: each alert kind's Look, Days and tomorrow mark and the
-// rain alert's look, Replaces the slot and After a flick, with Double flick to dismiss for every
+// rain alert's look, Replace slot text and After a flick, with Double flick to dismiss for every
 // big alert — and On demand's: each bar's two sides with their ticked items (the
 // side lists every alert sheet's Shows on grid writes, on the Alerts tab) and the Battery
 // item's warn level and Look (on-demand.js DEFAULTS, the one list of them).
@@ -98,7 +102,7 @@ const EXPECTED_KEYS = [
   'windLineShow','gustLineShow','uvLineShow',
   'precipLineFrom','cloudLineFrom','windLineFrom','uvLineFrom','rainBarFrom','radarBarFrom',
   'tempSlotSeparator','tempSlotSeparatorCustom','tempSlotSeparatorSpaced','tempSlotOrder',
-  // Today's high and low's separator rows (Pebble Time 2; its Show unit is in UNIT_KEYS).
+  // Today's high and low's separator rows (Pebble Time 2; its Unit is in UNIT_KEYS).
   'highLowSlotSeparator','highLowSlotSeparatorCustom','highLowSlotSeparatorSpaced',
   'dateSlotMonthFormat','dateSlotFullFormat',
   // The weather condition slot's Look (Icon + text / Text / Icon).
@@ -118,7 +122,7 @@ const EXPECTED_KEYS = [
   'barSource','rainBarColor','provider','openMeteoModel','owmApiKey','yandexApiKey','tomorrowioApiKey','tomorrowioFitBudget','rainbowApiKey','rainbowFitBudget','radarMode','radarProvider','radarColor','radarSky','radarNoRainText','rainCountdownHorizon',
   'layoutPreset','largeGraphFont','forecastHours',
   'forecastAxisNumbers','forecastAxisScale','gridLines','gridValues','doubleFlick','viewResetMin','swapClockStatus','configTheme','showQt','vibe','btIcons','telemetryEnabled','onboardingDone','startOnWeatherTab',
-  // Setup › Misc › Hide info text: page-only like startOnWeatherTab (rides the saved blob,
+  // Setup's Hide info text: page-only like startOnWeatherTab (rides the saved blob,
   // never read watch-side), but a stored key all the same.
   'hideInfoText','devStatsEnabled','devStatsClear','reset',
   // Custom-layout storage (sheetOnly section; see customViewItems in custom-layout-schema.js).
@@ -200,7 +204,7 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   // row is never renamed. themeNight is the same color/B&W split. colorUSFederal:
   // dark-exclude-white vs. light-exclude-black.
   // tomorrowioApiKey/tomorrowioFitBudget: the Setup tab's Tomorrow.io key sheet (weather
-  // provider) vs. the Graphs tab's radar one (radar-only) — mutually-exclusive showWhen,
+  // provider) vs. the radar source's own (radar-only) — mutually-exclusive showWhen,
   // so only one instance ever renders.
   // The five alert kinds' levels live in ONE place, their alert sheet (the slot
   // sheet only points there), so each of their keys appears exactly once.
@@ -209,7 +213,7 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   // Bar rows, gated apart. themeAutoMode: the Night theme's Hours row in the shared Night
   // hours mode vs. with Separate hours (same stored values, relabelled options), gated
   // apart. rainCountdownHorizon is NOT here: the Rain sheet's Time window is its one row
-  // (the Radar tab's copy went, the owner's of 2026-10-02).
+  // (the owner's, 2026-10-02).
   // windLineShow/gustLineShow/uvLineShow: one per metric picker, like
   // pressureScale — the row follows its metric to whichever picker shows it. The four
   // Draw from keys the same way (rainBarFrom/radarBarFrom are one row each).
@@ -245,8 +249,8 @@ test('every Clay messageKey present; theme/windScale/colorUSFederal are the only
   assert.equal(counts.theme, 2, 'theme appears in two slots (color / B&W env)');
   assert.equal(counts.themeNight, 2, 'themeNight appears in two slots (color / B&W env)');
   assert.equal(counts.colorUSFederal, 2, 'colorUSFederal appears in exactly two slots');
-  assert.equal(counts.tomorrowioApiKey, 2, 'tomorrow.io key in the Setup + Graphs tabs\' key sheets');
-  assert.equal(counts.tomorrowioFitBudget, 2, 'tomorrow.io budget guard in the Setup + Graphs tabs\' key sheets');
+  assert.equal(counts.tomorrowioApiKey, 2, 'tomorrow.io key in both of its key sheets');
+  assert.equal(counts.tomorrowioFitBudget, 2, 'tomorrow.io budget guard in both of its key sheets');
   ['batteryLowLevel', 'btIcons', 'vibe', 'themeAutoMode'].forEach((k) =>
     assert.equal(counts[k], 2, k + ' appears in exactly two slots'));
   assert.equal(counts.rainCountdownHorizon, 1, 'the rain window appears once (the Rain sheet)');
@@ -276,7 +280,7 @@ test('every status slot is immediately followed by its own conditional date cont
     assert.equal(date.label, 'Countdown date');
     assert.deepEqual(date.defaultFrom, { resolver: 'todayDate' });
     assert.equal(date.joinPrevious, true);
-    const section = schema.tabs.find((tab) => tab.id === 'watch').sections
+    const section = placeOf(schema, 'watchface:bars').sections
       .find((sec) => sec.items.indexOf(slot) !== -1);
     assert.equal(section.items[section.items.indexOf(slot) + 1], date,
       slotKey + ' date follows its select');
@@ -294,50 +298,33 @@ test('defaults match Clay/clay-settings (not the prototype drift)', () => {
   assert.equal(byKey('fetchIntervalMin').defaultValue, '15');
 });
 
-test('B/W bar-scale hints: the radar legend is a gated staticText, the forecast one rides the Bars hint', () => {
-  const hints = items.filter((i) => i.type === 'staticText' && i.showWhen && i.showWhen.all);
-  // Effective color: real B&W hardware OR the Black & White theme (bw/bw-light) on a color watch.
-  const isBwGated = (h, cond) =>
-    JSON.stringify(h.showWhen.all) === JSON.stringify([{ not: { all: [{ env: 'color' }, { key: 'theme', nin: ['bw', 'bw-light'] }] } }, cond]);
-  assert.ok(hints.some((h) => isBwGated(h, { key: 'radarMode', eq: 'graph' })), 'radar B/W hint missing');
-  // The forecast's scale note and B/W legend folded into the Bars row's own info text:
-  // no staticText of its own any more, the resolver picks the note per effective colour.
-  assert.equal(hints.some((h) => isBwGated(h, { key: 'barSource', eq: 'rain' })), false,
-    'no standalone forecast B/W hint: it rides the Bars row\'s hint');
-  const bars = byKey('barSource');
-  assert.equal(bars.hintFrom.resolver, 'colorNoteHint');
-  assert.match(bars.hintFrom.args.colorNote, /don't scale linearly/);
-  assert.match(bars.hintFrom.args.bwNote, /don't scale linearly/);
-  assert.notEqual(bars.hintFrom.args.colorNote, bars.hintFrom.args.bwNote, 'a colour note and a B/W legend');
-  // No messageKey, so they never serialize into the settings blob.
-  hints.forEach((h) => assert.equal(h.messageKey, undefined));
+test('the bars\' scale note and swatches name the steps the bars are drawn in, the last one open', () => {
+  const { buildPalette, rainPermille } = require('../../../src/pkjs/forecast-graphs/domain/rain-tier.js');
+  const { SCALE_NOTE, MULTICOLOR_HINT } = require('../../../src/pkjs/page/forecast-graphs/rain-bar-hints.js');
+  // The least rain (in tenths of mm/h) whose bar reaches the height each color after the first starts at.
+  const steps = buildPalette('emery').from.slice(1).map((from) => {
+    let tenths = 1;
+    while (rainPermille(tenths) < from) { tenths += 1; }
+    return String(tenths / 10);
+  });
+  assert.ok(SCALE_NOTE.indexOf((steps.length + 1) + ' parts, split at ' + andList(steps) + ' mm/h') !== -1, SCALE_NOTE);
+  assert.deepEqual([...MULTICOLOR_HINT.matchAll(/<\/span>([^<]+)<\/span>/g)].map((m) => m[1]),
+    steps.concat('&gt;' + steps[steps.length - 1]));
 });
 
-test('B/W bar-scale hints actually show for bw-light (not just bw) via the show-when evaluator', () => {
-  const radarHint = items.find((i) => i.type === 'staticText' && i.showWhen && i.showWhen.all
-    && JSON.stringify(i.showWhen.all).indexOf('"radarMode","eq":"graph"') >= 0
-    && JSON.stringify(i.showWhen.all).indexOf('"not"') >= 0);
-  assert.ok(radarHint, 'radar B/W hint item found');
-  assert.equal(showWhen.isVisible(radarHint, { env: { color: true }, theme: 'bw-light', radarMode: 'graph' }), true,
-    'B/W legend shows for bw-light on a color env');
-  assert.equal(showWhen.isVisible(radarHint, { env: { color: true }, theme: 'dark', radarMode: 'graph' }), false,
-    'B/W legend hidden for dark on a color env');
-  // The Bars row's hint answers the same split: the B/W legend for bw-light, the colour
-  // note for dark, and nothing of its own while the bars are off.
-  const bars = byKey('barSource');
-  const resolve = global.PConf.hintResolvers.get(bars.hintFrom.resolver);
-  const args = (value) => Object.assign({ value, staticHint: bars.hintByValue[value] }, bars.hintFrom.args);
-  const bwLightHint = resolve({ theme: 'bw-light' }, { color: true }, args('rain'));
-  const darkHint = resolve({ theme: 'dark' }, { color: true }, args('rain'));
-  assert.ok(bwLightHint.indexOf(bars.hintFrom.args.bwNote) >= 0,
-    'B/W legend in the Bars hint for bw-light on a color env');
-  assert.equal(bwLightHint.indexOf(bars.hintFrom.args.colorNote), -1,
-    'no colour note in the Bars hint for bw-light on a color env');
-  assert.ok(darkHint.indexOf(bars.hintFrom.args.colorNote) >= 0,
-    'colour note in the Bars hint for dark on a color env');
-  assert.equal(darkHint.indexOf(bars.hintFrom.args.bwNote), -1,
-    'B/W legend hidden from the Bars hint for dark on a color env');
-  assert.equal(resolve({ theme: 'dark' }, { color: true }, args('off')), null, 'no scale note with the bars off');
+test('the radar\'s scale note: under its Bar color, or alone where it has none (a B&W watch or theme)', () => {
+  const radarItems = pieceSheet('radarGraph').items;
+  const { SCALE_NOTE } = require('../../../src/pkjs/page/forecast-graphs/rain-bar-hints.js');
+  const color = radarItems.find((i) => i.messageKey === 'radarColor');
+  const alone = radarItems.find((i) => i.type === 'staticText' && i.hinted);
+  assert.equal(color.label, 'Bar color', 'as the forecast graph\'s');
+  assert.deepEqual(color.hintFrom, { resolver: 'radarColorHint', args: { note: SCALE_NOTE } });
+  assert.equal(alone.text, SCALE_NOTE);
+  [['emery', 'dark'], ['emery', 'light'], ['emery', 'bw'], ['emery', 'bw-light'], ['diorite', 'dark']].forEach(([name, theme]) => {
+    const ctx = { env: platform.computeEnv({ platform: name }), theme };
+    const inColor = name === 'emery' && theme.indexOf('bw') !== 0;
+    assert.deepEqual([showWhen.isVisible(color, ctx), showWhen.isVisible(alone, ctx)], [inColor, !inColor], name + ' ' + theme);
+  });
 });
 
 test('COLOR-capability + showWhen wiring', () => {
@@ -394,7 +381,7 @@ test('tomorrow.io key renders under whichever picker uses it: the weather provid
     'weather-provider instance (the Setup tab\'s Tomorrow.io key sheet)');
   assert.ok(whens.includes(JSON.stringify(TOMORROWIO_RADAR_ONLY_WHEN)),
     'radar-only instance (the radar\'s Tomorrow.io key sheet)');
-  const sheetOf = (tabId, sheetId) => schema.tabs.find((t) => t.id === tabId).sections.find((s) => s.sheetId === sheetId);
+  const sheetOf = (tabId, sheetId) => placeOf(schema, tabId).sections.find((s) => s.sheetId === sheetId);
   assert.ok(sheetOf('setup', 'providerKeyTomorrowio').items.some((i) => i.messageKey === 'tomorrowioApiKey'
     && i.showWhen.key === 'provider'), 'the weather instance sits in Setup\'s key sheet');
   assert.ok(sheetOf('setup', 'radarKeyTomorrowio').items.some((i) => i.messageKey === 'tomorrowioApiKey'
@@ -413,8 +400,8 @@ test('no key rows on the Data sources card: every key lives in a key sheet that 
     .forEach((key) => {
       assert.equal(card.items.some((i) => i.messageKey === key), false, key + ' is not on the card');
     });
-  assert.equal(schema.tabs.find((t) => t.id === 'graphs').sections.some((s) => /^radarKey/.test(s.sheetId || '')), false,
-    'no key sheet left on the Graphs tab');
+  assert.equal(placeOf(schema, 'watchface:graphs').sections.some((s) => /^radarKey/.test(s.sheetId || '')), false,
+    'no key sheet beside the graphs');
   // In a key sheet the key field is the first row, so it joins nothing; the tomorrow.io
   // and Rainbow budget guards below it keep the loose join to the field (the read-out
   // between them).
@@ -428,9 +415,9 @@ test('no key rows on the Data sources card: every key lives in a key sheet that 
 });
 
 test('your bars: the Health and Radar bars\' dialogs and slots show on every watch that draws them, whatever the modes', () => {
-  // Since 3.0.0 the Status bars tab lists every bar, also one no screen shows (the Your status bars
+  // Since 3.0.0 Watchface › Status bars lists every bar, also one no screen shows (the Your status bars
   // card says "No screen"), so any bar can go onto any screen: the gate is the watch's alone.
-  const watch = schema.tabs.find((t) => t.id === 'watch');
+  const watch = placeOf(schema, 'watchface:bars');
   [['statusHealth', 'health'], ['statusRadar', 'radar']].forEach(([prefix, cap]) => {
     const dialog = watch.sections.find((s) => s.sheetId === 'bar-' + cap);
     [dialog].concat(['Left', 'Mid', 'Right'].map((part) => byKey(prefix + part))).forEach((item) => {
@@ -447,7 +434,7 @@ test('your bars: the Health and Radar bars\' dialogs and slots show on every wat
   });
 });
 
-test('hrScale is a range slider gated to HR hardware and the graph mode', () => {
+test('hrScale is a range slider, in the health graph\'s dialog, which only a watch with an HR sensor has', () => {
   const it = byKey('hrScale');
   assert.ok(it, 'hrScale item exists');
   assert.equal(it.type, 'range');
@@ -468,29 +455,20 @@ test('hrScale is a range slider gated to HR hardware and the graph mode', () => 
   assert.equal(it.step, 5);
   assert.equal(it.minSpan, 50);
   assert.equal(it.unit, 'BPM');
-  // The HR *line* only exists in the graph, and only sensor watches ever have data.
-  assert.deepEqual(it.showWhen, {
-    all: [{ env: 'hr' }, { key: 'healthMode', eq: 'all' }],
-  });
-});
-
-test('hrScale is hidden on aplite and on sensorless watches', () => {
-  const it = byKey('hrScale');
-  const S = { healthMode: 'all' };
-  const vis = (plat) => showWhen.isVisible(it, Object.assign({}, S, {
-    env: platform.computeEnv({ platform: plat }),
-  }));
+  const sheet = pieceSheet('healthGraph');
+  assert.ok(sheet.items.indexOf(it) !== -1);
+  const vis = (plat) => showWhen.isVisible(sheet, { env: platform.computeEnv({ platform: plat }) });
   assert.equal(vis('diorite'), true, 'Pebble 2 has an HR sensor');
   assert.equal(vis('emery'), true, 'Pebble Time 2 has an HR sensor');
   assert.equal(vis('aplite'), false, 'aplite has no health at all');
   assert.equal(vis('basalt'), false, 'no HR sensor -> no scale to set');
-  // Right platform, wrong mode.
-  assert.equal(showWhen.isVisible(it, {
-    healthMode: 'status', env: platform.computeEnv({ platform: 'diorite' }),
-  }), false, 'no graph in status mode');
+  // A note says so while no screen shows the graph; the scale can be set before one does.
+  const note = sheet.items[0];
+  assert.match(note.text, /^No screen shows the health graph\. Add it to a screen in /);
+  assert.deepEqual(note.showWhen, { key: 'healthMode', ne: 'all' });
 });
 
-test('radarNoRainText: visible default, 24-char UI cap, graph-only', () => {
+test('radarNoRainText: visible default, 24-char UI cap, while the radar runs', () => {
   const item = byKey('radarNoRainText');
   assert.ok(item, 'radarNoRainText item exists');
   assert.equal(item.type, 'text');
@@ -501,47 +479,23 @@ test('radarNoRainText: visible default, 24-char UI cap, graph-only', () => {
   // Soft UI cap; the real limit is 24 UTF-8 BYTES, enforced phone-side at pack
   // time.
   assert.equal(item.attributes.maxlength, 24);
-  // Only the radar GRAPH (rain_radar_layer.c) ever draws the message — the
-  // status bar and the countdown have no plot to write it on — so the field
-  // follows the graph, not the radar as a whole.
-  assert.deepEqual(item.showWhen, {key: 'radarMode', eq: 'graph'},
-    'shown only in Status + Graph mode');
-  const radarItems = schema.tabs.find((t) => t.id === 'graphs').sections.find((sec) => sec.id === 'radar').items;
-  const idx = radarItems.indexOf(item);
-  assert.ok(idx !== -1, 'lives in the Graphs tab\'s radar card');
-  assert.equal(radarItems[idx - 1].messageKey, 'radarSky',
-    'follows the radar appearance settings (colour, legend, sky rows), not mid-provider-config');
-  assert.equal(radarItems[idx - 2].type, 'staticText', 'the B&W legend');
-  assert.equal(radarItems[idx - 3].messageKey, 'radarColor');
-  // The bars' direction went behind More options, which render after the card's main rows.
-  assert.equal(radarItems[idx + 1].messageKey, 'radarBarFrom');
-  assert.equal(radarItems[idx + 1].more, true);
+  assert.deepEqual(item.showWhen, { key: 'radarEnabled', ne: false }, 'gone while the radar is off');
+  assert.deepEqual(pieceSheet('radarGraph').items.slice(-5).map((i) => i.messageKey || i.type),
+    ['radarColor', 'staticText', 'radarBarFrom', 'radarSky', 'radarNoRainText'],
+    'the bars\' rows, then the sky, then the message, all in view');
   // End-to-end through the real renderer: the maxlength attribute and the
   // visible default both land on the <input>.
   const eng = require('../../../src/pkjs/config-ui/lib/engine.js');
-  const S = eng.hydrate(schema, {});
-  S.radarMode = 'graph';   // a screen shows the radar graph (a new install has none)
   const ENV = platform.computeEnv({ platform: 'basalt' });
-  const body = eng.renderBody(schema, 'graphs', {
-    S: S, ENV: ENV, USERDATA: {}, openColor: null, openSelect: null,
-    openEdit: null, selectQuery: '', collapsed: {}, activePane: { graphs: 'radar' },
-    evalCtx: Object.assign({}, S, { env: ENV }),
-  });
-  assert.match(body, /data-k="radarNoRainText" value="You(?:'|&#39;|&#x27;|&apos;)re good :\)" placeholder="" maxlength="24"/,
+  const dialogHtml = (radarEnabled) => {
+    const S = Object.assign(eng.hydrate(schema, {}), { radarEnabled });
+    return eng.renderEditModal(schema, { S, ENV, USERDATA: {}, openEdit: 'radarGraph', openColor: null, openSelect: null,
+      openDate: null, selectQuery: '', collapsed: {}, evalCtx: Object.assign({}, S, { env: ENV }) });
+  };
+  assert.match(dialogHtml(true), /data-k="radarNoRainText" value="You(?:'|&#39;|&#x27;|&apos;)re good :\)" placeholder="" maxlength="24"/,
     'the rendered input carries the visible default and the 24 cap');
 
-  // ...and it disappears in the modes with no graph to draw it in.
-  ['status', 'countdown', 'off'].forEach((mode) => {
-    const S2 = eng.hydrate(schema, {});
-    S2.radarMode = mode;
-    const html = eng.renderBody(schema, 'graphs', {
-      S: S2, ENV: ENV, USERDATA: {}, openColor: null, openSelect: null,
-      openEdit: null, selectQuery: '', collapsed: {}, activePane: { graphs: 'radar' },
-      evalCtx: Object.assign({}, S2, { env: ENV }),
-    });
-    assert.ok(html.indexOf('data-k="radarNoRainText"') === -1,
-      'no-rain field hidden in radarMode=' + mode);
-  });
+  assert.equal(dialogHtml(false).indexOf('data-k="radarNoRainText"'), -1);
 });
 
 const metricOptions = (S, env, args) =>
@@ -601,22 +555,9 @@ test('windScale has twelve contextual slots: one per picker and wind unit, and o
   }));
 });
 
-// The Theme & night card (Watchface tab): the theme and everything that changes after dark,
-// in one home. Each night feature still keeps its hours in its own stored pair; one shared
-// Night hours row (page-only: uiOnly, never stored) stands for all three, and Separate
-// hours (More options, also page-only) brings each feature's own From–To back. So every
-// stored key in the card still means exactly what it meant before the card existed.
-const nightSection = () => schema.tabs.find((t) => t.id === 'watchface').sections
-  .find((s) => s.id === 'themeNight');
-const basaltEnv = platform.computeEnv({ platform: 'basalt' });
 const emeryEnv = platform.computeEnv({ platform: 'emery' });
-const visIn = (env) => (item, S) => showWhen.isVisible(item, Object.assign({ env: env }, S));
-// Separate hours on: the one state that brings each feature's own hour pair on screen.
-const NIGHT_SEPARATE = { key: 'nightHoursSeparate', eq: true };
 
-test('the Alerts tab: between Status bars and Graphs, hidden on aplite, holding the alerts\' cards and their sheets', () => {
-  assert.deepEqual(schema.tabs.map((t) => t.id),
-    ['weather', 'watchface', 'watch', 'alerts', 'graphs', 'setup']);
+test('the Alerts tab: hidden on aplite, holding the alerts\' cards and their sheets', () => {
   const tab = schema.tabs.find((t) => t.id === 'alerts');
   assert.equal(tab.label, 'Alerts');
   assert.deepEqual(tab.showWhen, { env: 'onDemand' }, 'env-hidden where the watch has no Alerts');
@@ -627,11 +568,10 @@ test('the Alerts tab: between Status bars and Graphs, hidden on aplite, holding 
   assert.equal(showWhen.isVisible(tab, { env: platform.computeEnv(null) }), true, 'an unknown watch reads as capable');
   const cards = tab.sections.filter((s) => !s.sheetOnly);
   assert.deepEqual(cards.map((s) => s.id), ['onDemand', 'countdowns', 'onDemandItems'],
-    'the About alerts card, the Countdowns card and the alert items\' card, and no other card (Bold is one setting, '
-    + 'on the Watchface tab)');
-  assert.equal(cards[0].title, 'About alerts');
+    'the Your alerts card, the Countdowns card and the alert items\' card, and no other card');
+  assert.equal(cards[0].title, 'Your alerts');
   assert.equal(cards[1].title, 'Countdowns');
-  // About alerts holds Double flick to dismiss (one switch for every big alert) and the Countdowns
+  // Your alerts holds Double flick to dismiss (one switch for every big alert) and the Countdowns
   // card the list of the countdowns kept, hidden; the others store nothing.
   const STORES = { onDemand: ['alertFlickDismiss'], countdowns: [COUNTDOWN_SETTINGS.LIST_KEY] };
   cards.forEach((c) => assert.deepEqual(c.items.filter((i) => i.messageKey).map((i) => i.messageKey),
@@ -642,535 +582,6 @@ test('the Alerts tab: between Status bars and Graphs, hidden on aplite, holding 
     ['odLists', 'odBattery', 'odBluetooth', 'odQuiet', 'odSleep', 'alertRain']
       .concat(ALERT_STEMS.map((stem) => 'alert' + stem),
         ['odMoon', 'countdown', 'pluginValueAdd', 'pluginValueValue', 'countdownAdd', 'countdownTimes']));
-});
-
-test('the Theme & night card sits between the screens\' cards and Time, and opens on the theme pickers', () => {
-  const wf = schema.tabs.find((t) => t.id === 'watchface');
-  const night = nightSection();
-  assert.equal(night.title, 'Theme & night');
-  // Cards only: a sheetOnly section is a dialog body, never drawn on the tab, so it
-  // does not count as "between" two cards — the dim colour's sheet sits in the array
-  // right below the card whose row opens it.
-  const cards = wf.sections.filter((s) => !s.sheetOnly);
-  const nightIndex = cards.indexOf(night);
-  // The tab opens on its block above the pinned watch: the new features. The warnings are the
-  // header's (warnings-panel.js); the tab keeps only their hidden word, in a dialog no row opens.
-  assert.deepEqual(cards.slice(0, 1).map((c) => [c.block, c.beforePin]), [['featureTips', true]]);
-  assert.deepEqual(wf.sections[0], { sheetOnly: true, sheetId: 'warningsAck',
-    items: [{ type: 'hidden', messageKey: 'warningsAck', defaultValue: '' }] });
-  assert.deepEqual(cards.slice(2, nightIndex).map((c) => c.id), ['screens', 'layout', 'presets', 'screenSwitching'],
-    'the Screens card (Layout on aplite) first under the watch, then Presets and Screen switching');
-  // The presets' switcher draws over the pinned watch and scrolls away with the page (the owner, 13 Dec:
-  // "moving it above the screens"): a bare section, no card (saved-presets-page.js), under the tips.
-  assert.deepEqual([wf.pinBlock, wf.pinThrough], ['watchPreview', 'screenSwitching']);
-  assert.deepEqual(cards[1], { id: 'presetSwitcher', block: 'presetSwitcher', bare: true, beforePin: true, items: [] });
-  // The Presets card, on every build and every watch: My presets with how many there are, Discover
-  // presets, and New preset; the list rides its hidden item.
-  const card = cards.find((c) => c.id === 'presets');
-  assert.deepEqual([card.title, card.block, card.showWhen, card.labelAction], ['Presets', undefined, undefined, undefined]);
-  assert.deepEqual(card.items.map((i) => [i.type, i.sheetId || i.block || i.messageKey, i.label]), [
-    ['sheet', 'myPresets', 'My presets'], ['sheet', 'discoverPresets', 'Discover presets'],
-    ['block', 'presetsNew', undefined], ['hidden', 'presets', undefined]]);
-  assert.deepEqual([card.items[0].navNoteFrom, card.items[1].navNoteFrom], [{ resolver: 'presetsCount' }, undefined]);
-  // Their windows: what a preset holds under the title, and a × that keeps what was changed in them.
-  [['myPresets', 'My presets'], ['discoverPresets', 'Discover presets']].forEach(([id, title]) => {
-    const w = wf.sections.find((s) => s.sheetId === id);
-    assert.deepEqual([w.sheetOnly, w.title, w.block, w.closeKeeps, w.labelAction], [true, title, id, true, undefined], id);
-    assert.match(w.intro, /^A preset saves how the watch looks: /, id);
-  });
-  assert.equal(wf.sections.find((s) => s.sheetId === 'presetsAll'), undefined, 'All presets is My presets now');
-  assert.equal(cards[nightIndex + 1].id, 'time', 'Time follows Theme & night');
-  // The theme pickers moved here from General's top card; the location rows did not.
-  assert.deepEqual(night.items.slice(0, 2).map((i) => i.messageKey), ['theme', 'theme']);
-  ['locationMode', 'location', 'gpsCacheMin'].forEach((k) =>
-    assert.ok(!night.items.some((i) => i.messageKey === k), k + ' is not in the Theme & night card'));
-});
-
-test('the Theme & night card: the theme, the Night hours, then dim backlight, the night theme and the battery saver', () => {
-  // The dim colour's row maps to '>' + its sheetId, since a `sheet` row stores nothing
-  // of its own — the rgb key it opens lives in the sheetOnly section below the card (see
-  // test/page/theme/config-night-color-sheet.test.js). Anything else without a key (a sub-header)
-  // would show up as '#<text>'.
-  // Each group is its switch, then its own hours (shown only with Separate hours on);
-  // only the night theme carries a mode row, because only it has a non-clock
-  // alternative (the sun) to choose — one key, relabelled per mode.
-  assert.deepEqual(nightSection().items.map(
-    (i) => i.messageKey || (i.sheetId ? '>' + i.sheetId : '#' + i.text)), [
-    'theme', 'theme', 'nightHoursFrom', 'nightHoursTo',
-    'backlightDim', 'backlightDimStartHour', 'backlightDimEndHour',
-    'themeAuto', 'themeNight', 'themeNight', 'themeAutoMode', 'themeAutoMode',
-    'themeAutoStartHour', 'themeAutoEndHour',
-    'sleepNightEnabled', 'sleepStartHour', 'sleepEndHour',
-    'nightHoursSeparate', '>backlightColor'
-  ]);
-  // Separate hours and the dim colour sit behind the card's More options.
-  assert.deepEqual(nightSection().items.filter((i) => i.more).map(
-    (i) => i.messageKey || '>' + i.sheetId), ['nightHoursSeparate', '>backlightColor']);
-});
-
-// The defect this restructure exists to prevent: a mode key whose runtime reader was
-// never written silently disabled the feature the user had just configured. The card
-// offers exactly ONE stored mode key, and it is the one that predates this work; the
-// shared Night hours and Separate hours are page-only, so nothing on the watch or phone
-// has to read them.
-test('themeAutoMode is the only mode key in the Theme & night card', () => {
-  const modes = nightSection().items.filter((i) => i.type === 'segmented');
-  assert.deepEqual(modes.map((i) => i.messageKey), ['themeAutoMode', 'themeAutoMode'],
-    'one key, two rows: relabelled per hours mode');
-  // Same stored values under both labels — 'manual' is relabelled, never renamed.
-  assert.deepEqual(modes[0].options, [['Night hours', 'manual'], ['Sunrise/sunset', 'sun']]);
-  assert.deepEqual(modes[1].options, [['Sunrise/sunset', 'sun'], ['Custom', 'manual']]);
-  modes.forEach((m) => assert.equal(m.defaultValue, 'sun'));
-  // Gated apart by Separate hours: exactly one shows at a time.
-  [false, true].forEach((sep) => {
-    const shown = modes.filter((m) => visIn(basaltEnv)(m, { themeAuto: true, nightHoursSeparate: sep }));
-    assert.deepEqual(shown, [modes[sep ? 1 : 0]], 'Separate hours ' + sep + ': one Hours row');
-  });
-  ['sleepNightMode', 'sleepNightStartHour', 'sleepNightEndHour', 'backlightDimMode']
-    .forEach((k) => assert.equal(byKey(k), undefined, k + ' is gone from the schema'));
-  ['nightHoursFrom', 'nightHoursTo', 'nightHoursSeparate'].forEach((k) =>
-    assert.equal(byKey(k).uiOnly, true, k + ' is page-only: never stored, never sent'));
-});
-
-// Each group opens on its own switch: a plain toggle row whose hint carries the group's
-// copy — label, hint under it, switch beside it, like every other toggle row on the
-// Watchface tab. No sub-header heads a group: a sub-header now splits a section into
-// cards of its own, which would tear the night features apart.
-const GROUP_KEYS = ['backlightDim', 'themeAuto', 'sleepNightEnabled'];
-test('each night group opens on its own switch row, which carries the copy', () => {
-  const night = nightSection();
-  assert.ok(!night.items.some((i) => i.type === 'subheader'), 'no sub-header in the Theme & night card');
-  GROUP_KEYS.forEach((k) => {
-    const toggle = byKey(k);
-    assert.ok(night.items.indexOf(toggle) !== -1, k + ' lives in the Theme & night card');
-    assert.equal(toggle.type, 'toggle', k + ' is the group\'s switch');
-    assert.ok(toggle.hint, k + ' explains its group in its own hint');
-  });
-});
-
-// --- the card's divider rule (owner review of the rendered page) ---
-// BETWEEN top-level rows: a line, there whether or not the group above it expanded. WITHIN
-// a group: none — the rows a switch reveals belong to that switch (joinPrevious) and read
-// as one block. These tests drive the real renderer to check it: every line in the card
-// sits directly above a top-level row, and every top-level row but the first has one.
-// Rendered, not read off the schema: which row draws a divider depends on what is
-// actually VISIBLE, which no amount of schema-reading would show.
-//
-// A top-level row (an OPENER) is the Theme picker, the shared Night hours, one of the
-// GROUP_KEYS switches, one of the More options rows (Separate hours, the dim colour), or
-// the More options row itself — found by the key its control carries, so the outline
-// names each one without relying on how the row is classed.
-const OPENER_RE = new RegExp('data-(?:k|select)="(?:' + ['theme', 'nightHoursFrom', 'nightHoursSeparate']
-  .concat(GROUP_KEYS).join('|') + ')"|data-edit-sheet="backlightColor"');
-// A row's opening tag: the card's rows are divs, its More options row a button.
-const ROW_TAG_RE = /<(?:div|button)(?: type="button")? class="((?:row|static|subhdr|intro|blockrow)(?:\s[^"]*)?)"/g;
-const nightOutline = (state, env, more) => {
-  const eng = require('../../../src/pkjs/config-ui/lib/engine.js');
-  const S = Object.assign(eng.hydrate(schema, {}), state || {});
-  const ENV = env || emeryEnv;
-  const body = eng.renderBody(schema, 'watchface', {
-    S: S, ENV: ENV, USERDATA: {}, openColor: null, openSelect: null,
-    openEdit: null, selectQuery: '', collapsed: {},
-    // more: the card's More options forced open; otherwise the engine decides, as the
-    // page does (open when one of them holds a customised value, e.g. Separate hours).
-    moreOpen: more ? new Proxy({}, { get: () => true }) : undefined,
-    evalCtx: Object.assign({}, S, { env: ENV }),
-  });
-  // The Theme & night card only: from its header to wherever the next card starts.
-  const at = body.indexOf('>Theme &amp; night<');
-  const card = body.slice(at, (body.indexOf('<div class="card', at) + 1) || undefined);
-  // Its chrome elements in order — rows, sub-headers, intros and blocks — as "<class>",
-  // or "<class>:<title>" for a top-level row (its .lbl, or the More row's own label),
-  // ignoring everything nested inside them. ` wrap` is dropped: it only says the hint is
-  // long enough to wrap under the label, which is copy, not a join or a line.
-  const out = [];
-  const re = new RegExp(ROW_TAG_RE.source, 'g');
-  let m;
-  while ((m = re.exec(card))) {
-    const own = card.slice(m.index + 1).split(/<(?:div|button)(?: type="button")? class="row/)[0];
-    const lbl = (/\bmore-row\b/.test(m[1]) && /class="more-lbl">([^<]*)</.exec(own))
-      || (OPENER_RE.test(own) && /class="lbl">([\s\S]*?)<\/div>/.exec(own));
-    // The label's text alone: its '?' button and any wrapping span stripped.
-    const text = lbl && lbl[1].replace(/<button[\s\S]*?<\/button>/g, '').replace(/<[^>]*>/g, '').trim();
-    out.push(m[1].replace(/ wrap\b/, '') + (lbl ? ':' + text : ''));
-  }
-  return out;
-};
-// An outline entry's class list, without the ":<title>" a top-level row carries.
-const clsOf = (entry) => entry.split(':')[0];
-const titleOf = (entry) => entry.slice(entry.indexOf(':') + 1);
-const isGroupOpener = (entry) => entry.indexOf(':') !== -1;
-// A row with neither join class keeps its bottom border: it draws a line.
-const drawsLine = (entry) => /^row\b/.test(entry) && !/\bnbl?\b/.test(clsOf(entry));
-// The states worth rendering: each switch off or on, the night theme on the sun or on the
-// clock, and the shared Night hours vs. Separate hours (each feature's own From–To).
-const NIGHT_STATES = {
-  'everything off': { backlightDim: false, themeAuto: false, sleepNightEnabled: false },
-  'defaults': {},
-  'everything on': { backlightDim: true, themeAuto: true, sleepNightEnabled: true },
-  'everything on, theme on night hours': { backlightDim: true,
-    themeAuto: true, themeAutoMode: 'manual', sleepNightEnabled: true },
-  'separate hours, everything on': { backlightDim: true, themeAuto: true, sleepNightEnabled: true,
-    nightHoursSeparate: true },
-  'separate hours, everything on, theme on custom hours': { backlightDim: true,
-    themeAuto: true, themeAutoMode: 'manual', sleepNightEnabled: true, nightHoursSeparate: true },
-};
-
-test('Theme & night: every line in the card introduces a top-level row, in every expansion state', () => {
-  Object.keys(NIGHT_STATES).forEach((name) => {
-    const st = NIGHT_STATES[name];
-    const separate = st.nightHoursSeparate === true;
-    // The shared Night hours and Separate hours show while a night feature reads hours.
-    const inUse = st.backlightDim !== false || st.sleepNightEnabled !== false
-      || (st.themeAuto === true && st.themeAutoMode === 'manual');
-    [false, true].forEach((more) => {
-      const label = name + (more ? ' (More options open)' : '');
-      const outline = nightOutline(st, emeryEnv, more);
-      // Separate hours is a customised value: its More options open on their own.
-      const moreShown = more || separate;
-      const moreRows = (inUse ? ['Separate hours'] : []).concat(st.backlightDim !== false ? ['Dim backlight color'] : []);
-      const expected = ['Theme'].concat(separate || !inUse ? [] : ['Night hours'],
-        ['Dim backlight', 'Night theme', 'Battery saver'],
-        moreShown ? moreRows : [],
-        moreRows.length ? [moreShown ? 'Fewer options' : 'More options'] : []);
-      assert.deepEqual(outline.filter(isGroupOpener).map(titleOf), expected, label + ': the top-level rows');
-      // A row that keeps its divider (no nb/nbl) either ENDS the card — whose divider
-      // .card .row:last-child removes anyway — or sits directly above a top-level row,
-      // where its line separates the two. So no line falls inside a group...
-      outline.forEach((entry, i) => {
-        if (!drawsLine(entry)) { return; }
-        assert.ok(i === outline.length - 1 || isGroupOpener(outline[i + 1]),
-          label + ': element ' + i + ' ("' + entry + '") draws a line inside a group');
-      });
-      // ...and every top-level row but the first has one above it.
-      outline.filter(isGroupOpener).slice(1).forEach((opener) => {
-        const i = outline.indexOf(opener);
-        assert.ok(drawsLine(outline[i - 1]),
-          label + ': "' + outline[i - 1] + '" draws no line above ' + titleOf(opener));
-      });
-    });
-  });
-});
-
-test('Theme & night: a group is separated from the one above even when it is collapsed', () => {
-  // The regression this rule exists for: with its switch off a group renders NOTHING
-  // but its switch row, and a join from the group below must not take that row's line
-  // away — or the two groups run together. Each collapsed switch row keeps its own
-  // divider, and that divider is the line into the next row.
-  // With no night feature on, the Night hours have nothing to drive: no shared row, no
-  // Separate hours — and so no More options either.
-  assert.deepEqual(nightOutline(NIGHT_STATES['everything off']), [
-    'row:Theme',
-    'row:Dim backlight',
-    'row:Night theme',
-    'row:Battery saver',
-  ], 'collapsed groups back to back, each only its switch row, each drawing its line');
-
-  // With the shared Night hours, Dim backlight and the battery saver have no rows of
-  // their own to reveal: the Night hours row above stands for their hours. The night
-  // theme reveals its theme and its Hours mode, joined tight under the switch; the
-  // group's LAST row keeps its divider, and that is the line into the next group.
-  assert.deepEqual(nightOutline(NIGHT_STATES['everything on, theme on night hours']), [
-    'row:Theme', 'row hours:Night hours',
-    'row:Dim backlight',
-    'row nb:Night theme', 'row nb indent', 'row indent',
-    'row:Battery saver',
-    'row more-row:More options',
-  ]);
-
-  // With Separate hours, each switch opens straight onto its own From–To — no mode row
-  // stands between Dim backlight or the battery saver and the hours they govern. Each
-  // switch row is `nb` (tight): the first row it reveals joins it. The More options are
-  // out (Separate hours is a customised value): Separate hours itself, then the dim
-  // colour — one nav row showing a swatch of the current value, its three channel
-  // sliders in a dialog.
-  assert.deepEqual(nightOutline(NIGHT_STATES['separate hours, everything on, theme on custom hours']), [
-    'row:Theme',
-    'row nb:Dim backlight', 'row hours indent',
-    'row nb:Night theme', 'row nb indent', 'row nb indent', 'row hours indent',
-    'row nb:Battery saver', 'row hours indent',
-    'row:Separate hours', 'row nav:Dim backlight color',
-    'row more-row:Fewer options',
-  ]);
-});
-
-test('Theme & night: a group the watch cannot offer takes its line with it', () => {
-  // basalt has a colour screen but a white backlight, so the whole Dim backlight group
-  // is gated away — switch and rows, and its colour under More options. The card simply
-  // steps from the Night hours to the NIGHT theme, with no stray line or empty row left
-  // where the dim group used to be.
-  assert.deepEqual(nightOutline({}, basaltEnv), [
-    'row:Theme', 'row hours:Night hours',
-    'row:Night theme',
-    'row:Battery saver',
-    'row more-row:More options',
-  ]);
-  assert.deepEqual(nightOutline({}, basaltEnv, true).filter(isGroupOpener).map(titleOf),
-    ['Theme', 'Night hours', 'Night theme', 'Battery saver', 'Separate hours', 'Fewer options'],
-    'no dim colour under More options either');
-  // aplite has no theme to pick or switch, so nothing is left to keep separate hours for:
-  // the Night hours and the battery saver, and no More options row at all.
-  assert.deepEqual(nightOutline({}, platform.computeEnv({ platform: 'aplite' })), [
-    'row hours:Night hours',
-    'row:Battery saver',
-  ]);
-});
-
-// --- the card's SPACING rule (owner review of the rendered page) ---
-// Dropping the divider is only half of "one block": the rows also have to step evenly.
-// The engine has two join flavours and they space differently — a TIGHT join
-// (joinPrevious: true) pulls 5px off each side of the seam via .row.nb / .row.nb + .row,
-// a LOOSE one (joinPrevious: 'loose') drops only the line and leaves the standard 14px —
-// so a group mixing them renders one gap at 10px and the next at 28px. That was the
-// report: "Enabled hours, from and the color are not evenly spaced". Every join INSIDE a
-// night group is tight — the switch row's own seam to the first row it reveals
-// included — so the whole card keeps one rhythm.
-//
-// The numbers are read out of shell.html rather than written here: change the CSS and
-// this test re-derives the gap instead of quietly pinning a stale one.
-const SHELL_CSS = require('node:fs').readFileSync(
-  require('node:path').join(__dirname, '..', '..', '../src/pkjs/config-ui/lib/shell.html'), 'utf8');
-const cssPx = (re, what) => {
-  const m = re.exec(SHELL_CSS);
-  assert.ok(m, 'shell.html still defines ' + what);
-  return Number(m[1]);
-};
-// .row's own padding shorthand ("14px 16px"), then the tight-join overrides.
-const ROW_PAD = cssPx(/\.row \{[^}]*padding:\s*(\d+)px\s+\d+px/, '.row padding');
-const NB_BOTTOM = cssPx(/\.row\.nb,[^{]*\{\s*padding-bottom:\s*(\d+)px/, '.row.nb padding-bottom');
-const NB_TOP = cssPx(/\.row\.nb \+ \.row,[^{]*\{\s*padding-top:\s*(\d+)px/, '.row.nb + .row padding-top');
-const TIGHT_GAP = NB_BOTTOM + NB_TOP;
-const LOOSE_GAP = ROW_PAD + ROW_PAD;
-
-/** Vertical gap between a row and the row directly below it, in px. Both halves are set
- * by the UPPER row's class: .row.nb trims its own padding-bottom and .row.nb + .row trims
- * the next row's padding-top; .nbl (loose) touches neither.
- * @param {string} upperCls class list of the row above the seam
- * @returns {number} gap in px
- */
-const rowGap = (upperCls) => (/\bnb\b/.test(upperCls) ? TIGHT_GAP : LOOSE_GAP);
-// The More options zone is page-wide chrome with paddings of its own (.row.nav,
-// .row.more-row): the card's own rhythm is measured on the rows above it.
-const isMoreChrome = (entry) => /\b(?:nav|more-row)\b/.test(clsOf(entry));
-// The whole More options zone: the card's more:true rows (read off the schema, so a plain
-// toggle row like Separate hours counts too) plus that chrome. While the zone is open it
-// starts at its first more:true row, not at the first nav/More row.
-const NIGHT_MORE_LABELS = nightSection().items.filter((i) => i.more).map((i) => i.label);
-const isMoreZone = (entry) => isMoreChrome(entry)
-  || (isGroupOpener(entry) && NIGHT_MORE_LABELS.indexOf(titleOf(entry)) >= 0);
-
-test('Theme & night: consecutive rows inside a group are evenly spaced, in every expansion state', () => {
-  assert.notEqual(TIGHT_GAP, LOOSE_GAP, 'the two join flavours really do space differently');
-  const seen = [];
-  Object.keys(NIGHT_STATES).forEach((name) => {
-    const outline = nightOutline(NIGHT_STATES[name]);
-    // .row.slot would bring a third padding (8px) into the card and break the two-number
-    // model above; nothing in this card uses it.
-    outline.forEach((cls) => assert.ok(!/\bslot\b/.test(cls), name + ': no compact slot rows here'));
-    // Split into groups at the top-level rows; inside a group, measure every row-to-row
-    // seam, starting with the switch row's own seam to the first row it reveals.
-    let group = null;
-    outline.forEach((entry, i) => {
-      if (!/^row/.test(entry)) { return; }
-      if (isGroupOpener(entry)) { group = titleOf(entry); }
-      const next = outline[i + 1];
-      // last row of its group: the card ends, or the next top-level row follows
-      if (!next || !/^row/.test(next) || isGroupOpener(next)) { return; }
-      const cls = clsOf(entry);
-      const gap = rowGap(cls);
-      seen.push({ state: name, group: group, gap: gap, cls: cls });
-    });
-    // Within each group, every seam is the same size.
-    const byGroup = {};
-    seen.filter((s) => s.state === name).forEach((s) => {
-      (byGroup[s.group] = byGroup[s.group] || []).push(s.gap);
-    });
-    Object.keys(byGroup).forEach((g) => {
-      const gaps = byGroup[g];
-      assert.deepEqual(gaps, gaps.map(() => gaps[0]),
-        name + ' / ' + g + ': rows step unevenly (' + gaps.join(', ') + 'px)');
-    });
-  });
-  // ...and the whole card settles on ONE rhythm, not a tight group beside a loose one.
-  assert.ok(seen.length >= 3, 'the states above really do exercise several seams');
-  seen.forEach((s) => assert.equal(s.gap, TIGHT_GAP,
-    s.state + ' / ' + s.group + ': "' + s.cls + '" leaves ' + s.gap + 'px, not the card\'s '
-    + TIGHT_GAP + 'px — every join inside a night group is tight'));
-});
-
-// --- the card's RHYTHM against the rest of the Watchface tab (the v1.18 regression) ---
-// Even steps inside a group are not enough: the card also has to step like the cards
-// around it. v1.18 opened every group with the threshold sheets' heading + intro chrome,
-// whose own standoffs knocked every seam touching them off the tab's row rhythm. The
-// invariant: the card is rows only, so every seam is a row seam sized by the same .row
-// paddings as the rest of the tab (ROW_PAD / NB_*, read from shell.html above) — tight
-// inside a group, one plain row divider between top-level rows.
-test('Theme & night: the card steps in the Watchface tab\'s row rhythm, on every watch and in every state', () => {
-  // Every platform, not a sample: the Theme and Theme at night rows have a colour copy
-  // and a B/W one (diorite/flint), and only rendering both pins each copy's own join.
-  const envs = {};
-  require('../../../package.template.json').pebble.targetPlatforms.forEach((p) => {
-    envs[p] = platform.computeEnv({ platform: p });
-  });
-  let seams = 0;
-  Object.keys(envs).forEach((envName) => {
-    Object.keys(NIGHT_STATES).forEach((state) => {
-      const name = envName + ' / ' + state;
-      const full = nightOutline(NIGHT_STATES[state], envs[envName]);
-      // Rows only: no heading bar and no intro block anywhere in the card.
-      full.forEach((e) => assert.match(e, /^row\b/, name + ': "' + e + '" is not a row'));
-      // The More options zone starts on a line of its own: the row above it is not joined.
-      const firstMore = full.findIndex(isMoreZone);
-      if (full.some((e) => isGroupOpener(e) && titleOf(e) === 'Separate hours')) {
-        // With the zone open, Separate hours (a plain toggle row) opens it: the seam into
-        // it is the one to check, not the one above the dim-colour nav row.
-        assert.equal(titleOf(full[firstMore]), 'Separate hours',
-          name + ': the open More options zone starts at Separate hours');
-      }
-      if (firstMore > 0) {
-        assert.ok(drawsLine(full[firstMore - 1]), name + ': "' + full[firstMore - 1]
-          + '" must draw the line above the More options');
-      }
-      const outline = full.filter((e) => !isMoreChrome(e));
-      // It opens on a top-level row, so the card title stands off it by one ROW_PAD, like
-      // every other card's first row.
-      assert.ok(isGroupOpener(outline[0]), name + ': the card opens on a top-level row');
-      for (let i = 1; i < outline.length; i++) {
-        const above = clsOf(outline[i - 1]);
-        seams++;
-        if (isGroupOpener(outline[i])) {
-          // Into the next top-level row: ROW_PAD, the row above's own 1px divider,
-          // ROW_PAD — exactly two unjoined rows, like any other divider on the tab.
-          assert.doesNotMatch(above, /\bnbl?\b/,
-            name + ': "' + above + '" must draw the line into the row below');
-          assert.equal(rowGap(above), LOOSE_GAP, name + ': top-level rows sit a divider apart');
-        } else {
-          assert.equal(rowGap(above), TIGHT_GAP, name + ': "' + above + '" -> "' + outline[i]
-            + '" steps ' + rowGap(above) + 'px, not a tight join\'s ' + TIGHT_GAP + 'px');
-        }
-      }
-    });
-  });
-  assert.ok(seams >= 20, 'the watches and states above really do exercise the card\'s seams');
-});
-
-// The card's one shared window is page-only: the Night hours stand for the three stored
-// pairs and write all three, so no stored key gained a meaning or a reader.
-test('the Theme & night card opens on the theme, then the shared Night hours, which store nothing', () => {
-  const night = nightSection();
-  assert.equal(night.intro, undefined, 'the card carries no intro of its own');
-  assert.equal(night.items[0].messageKey, 'theme', 'the Theme picker heads the card');
-  assert.ok(!night.items.some((i) => i.type === 'subheader'), 'no sub-header in the card');
-  const from = byKey('nightHoursFrom'), to = byKey('nightHoursTo');
-  assert.equal(from.groupLabel, 'Night hours', 'one From – To row, labelled Night hours');
-  assert.equal(from.inline, to.inline, 'rendered as one From/To row');
-  [from, to].forEach((it) => {
-    assert.equal(it.uiOnly, true, it.messageKey + ' is never stored');
-    assert.equal(it.onChange, 'nightHoursSync', it.messageKey + ' writes the three pairs');
-    assert.equal(it.initFrom.resolver, 'nightHoursValue', it.messageKey + ' opens on the pairs\' hours');
-    assert.deepEqual(it.showWhen.all[0], { not: NIGHT_SEPARATE }, it.messageKey + ' gives way to Separate hours');
-    // ...and shows only while a night feature reads hours (night-hours.js PAIRS inUse).
-    const inUse = it.showWhen.all[1].any;
-    assert.equal(inUse.length, 3, 'Dim backlight, the Night theme on its own hours, the Battery saver');
-  });
-  const sep = byKey('nightHoursSeparate');
-  assert.equal(sep.uiOnly, true);
-  assert.equal(sep.label, 'Separate hours');
-  assert.equal(sep.more, true, 'Separate hours sits behind More options');
-  assert.equal(sep.initFrom.resolver, 'nightHoursSeparate', 'on as the page opens when the pairs differ');
-});
-
-// The saver no longer only stops weather FETCHES: with the phone-battery slot it also
-// suppresses the status micro-send (a move of the charge into another 5-point bucket), so
-// the copy has to describe sending rather than fetching or it under-promises what the
-// toggle now turns off. The wording was dictated by the design
-// (docs/superpowers/specs/2026-08-20-phone-battery-slot-design.md §3), not derived. It
-// is the toggle's hint, and says "between the hours below" where the saver's own From/To
-// sits right under it (Separate hours), "during Night hours" where the shared row stands
-// for it.
-//
-// sleepStartHour/sleepEndHour are the saver's original keys and never meant anything
-// else: same keys, same options, same defaults. Nothing stored on any install changes
-// meaning, so the restructure needs no migration.
-test('the battery saver owns its hours outright and still talks about SENDING', () => {
-  const nightHours = require('../../../src/pkjs/page/theme/night-hours.js');
-  const on = byKey('sleepNightEnabled');
-  assert.equal(on.label, 'Battery saver', 'the word "Night" moved up to the card title');
-  assert.equal(on.defaultValue, true);
-  assert.equal(on.hint,
-    'Stop sending updates to your watch between the hours below to save battery.');
-  assert.equal(on.hintFrom.resolver, 'nightFeatureHint');
-  assert.equal(nightHours.nightFeatureHint({ nightHoursSeparate: false }, basaltEnv, on.hintFrom.args),
-    'Stop sending updates to your watch during Night hours to save battery.', 'the shared-mode copy');
-  assert.equal(nightHours.nightFeatureHint({ nightHoursSeparate: true }, basaltEnv, on.hintFrom.args), null,
-    'with Separate hours the row\'s own hint stands');
-
-  const from = byKey('sleepStartHour'), to = byKey('sleepEndHour');
-  assert.equal(from.label, 'From');
-  assert.equal(to.label, 'To');
-  assert.equal(from.groupLabel, 'From – To');
-  assert.equal(from.defaultValue, '0', 'unchanged — no install moves its window');
-  assert.equal(to.defaultValue, '7');
-  assert.equal(from.options.length, 24, 'the shared HOURS ladder');
-  assert.equal(from.inline, to.inline, 'rendered as one From/To row');
-  // Gated on the saver and Separate hours: no mode row stands between the switch and
-  // the hours.
-  assert.deepEqual(from.showWhen, { all: [{ key: 'sleepNightEnabled', eq: true }, NIGHT_SEPARATE] });
-  assert.deepEqual(to.showWhen, { all: [{ key: 'sleepNightEnabled', eq: true }, NIGHT_SEPARATE] });
-
-  const vis = visIn(basaltEnv);
-  assert.equal(vis(from, { sleepNightEnabled: false, nightHoursSeparate: true }), false,
-    'the hours follow the switch');
-  assert.equal(vis(from, { sleepNightEnabled: true, nightHoursSeparate: true }), true);
-  assert.equal(vis(to, { sleepNightEnabled: true, nightHoursSeparate: true }), true);
-  assert.equal(vis(from, { sleepNightEnabled: true, nightHoursSeparate: false }), false,
-    'with the shared Night hours the pair is the Night hours row');
-});
-
-test('Dim backlight is emery-only, on by default, and carries a dim-red RGB colour', () => {
-  const on = byKey('backlightDim');
-  assert.equal(on.type, 'toggle');
-  assert.equal(on.defaultValue, true);
-  // The LED fact, NOT capabilities:['COLOR'] — that one means "colour screen" and is
-  // true on basalt, which has a plain white backlight.
-  assert.deepEqual(on.showWhen, { env: 'colorBacklight' });
-  assert.equal(on.capabilities, undefined);
-
-  // The dim window is the feature's own pair, under the switch with Separate hours (the
-  // shared Night hours stand for it otherwise). 0–7 stands: it is the stretch where a
-  // full-brightness backlight actually hurts, and it is also night-light.js's own
-  // fallback, so a never-configured install and the page agree.
-  const from = byKey('backlightDimStartHour'), to = byKey('backlightDimEndHour');
-  assert.equal(from.defaultValue, '0');
-  assert.equal(to.defaultValue, '7');
-  assert.equal(from.label, 'From');
-  assert.equal(to.label, 'To');
-  assert.equal(from.inline, to.inline, 'rendered as one From/To row');
-  assert.equal(from.options.length, 24, 'the shared HOURS ladder');
-
-  // The colour keeps its key, its "r,g,b" format and its default — only its SURFACE
-  // moved: the sliders live in a dialog now, gated by that section rather than by the
-  // item (test/page/theme/config-night-color-sheet.test.js owns the surface itself).
-  const colour = byKey('backlightDimColor');
-  assert.equal(colour.type, 'rgb', 'three channel sliders storing one "r,g,b" string');
-  assert.equal(colour.defaultValue, '40,10,0', 'a dim red: the driver scales each channel by the watch brightness');
-
-  const BACKLIGHT_KEYS = ['backlightDim', 'backlightDimStartHour', 'backlightDimEndHour'];
-  const on_ = { backlightDim: true, nightHoursSeparate: true };
-  BACKLIGHT_KEYS.forEach((k) => {
-    assert.equal(visIn(emeryEnv)(byKey(k), on_), true, k + ' shows on emery');
-    assert.equal(visIn(basaltEnv)(byKey(k), on_), false,
-      k + ' hides on a colour screen with a white backlight');
-  });
-  const vis = visIn(emeryEnv);
-  assert.equal(vis(from, { backlightDim: true, nightHoursSeparate: true }), true,
-    'switched on, the hours are right there');
-  assert.equal(vis(to, { backlightDim: true, nightHoursSeparate: true }), true);
-  assert.equal(vis(from, { backlightDim: false, nightHoursSeparate: true }), false,
-    'switched off, only the switch row is left');
-  assert.equal(vis(to, { backlightDim: false, nightHoursSeparate: true }), false);
-  assert.equal(vis(from, { backlightDim: true, nightHoursSeparate: false }), false,
-    'with the shared Night hours the pair is the Night hours row');
 });
 
 test('metric options are spelled out fully on both pickers', () => {
@@ -1208,8 +619,8 @@ const hintOf = (key, S, env) => engineLib.resolveHint(byKey(key), S, env, S[key]
 const HEIGHT = {
   precip_prob: 'Half height is a 50% chance of rain, full height is 100%.',
   cloud: 'Half height is half the sky covered, full height is overcast.',
-  wind: 'The height follows the Wind graph scale setting.',
-  gust: 'The height follows the Wind graph scale setting.',
+  wind: 'The height follows the Wind graph scale.',
+  gust: 'The height follows the Wind graph scale.',
   uv: 'Half height is UV 5.5, full height is UV 11 (extreme).',
   pressure: 'Shows sea-level pressure. The height follows the Pressure graph scale below.',
   feels: 'Uses the same scale as the temperature curve.',
@@ -1221,8 +632,8 @@ const HEIGHT = {
 const STRIPE = {
   precip_prob: 'The color gets stronger in four steps: 1–10%, 11–30%, 31–60%, and 61–100% chance of rain.',
   cloud: 'The color gets stronger in four steps: 10–29%, 30–59%, 60–89%, and 90–100% of the sky covered.',
-  wind: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
-  gust: 'The color strength follows the Wind graph scale setting, with full color from 90% of its top.',
+  wind: 'The color gets stronger with the wind and is full from 90% of the Wind graph scale.',
+  gust: 'The color gets stronger with the wind and is full from 90% of the Wind graph scale.',
   uv: 'The color steps up at UV 3.3 and 6.6, with full color from UV 9.9.'
 };
 
@@ -1256,8 +667,8 @@ test('without style pickers (aplite) the metric picker keeps the height scale af
   const expected = {
     precip_prob: 'Half height is a 50% chance of rain, full height is 100%.',
     cloud: 'Half height is half the sky covered, full height is overcast.',
-    wind: 'The height follows the Wind graph scale setting.',
-    gust: 'Shows the hourly peak. The height follows the Wind graph scale setting.',
+    wind: 'The height follows the Wind graph scale.',
+    gust: 'Shows the hourly peak. The height follows the Wind graph scale.',
     uv: 'Half height is UV 5.5, full height is UV 11 (extreme).',
     pressure: 'Shows sea-level pressure. The height follows the Pressure graph scale below.',
     feels: 'Uses the same scale as the temperature curve.',
@@ -1389,8 +800,7 @@ test('startOnWeatherTab is a page-only toggle that defaults to Watchface', () =>
   const item = byKey('startOnWeatherTab');
   assert.equal(item.type, 'toggle');
   assert.equal(item.defaultValue, false, 'Watchface stays the opening tab out of the box');
-  assert.ok(item.label && item.hint, 'it is a user-facing setting, labelled and explained');
-  assert.match(item.hint, /instead of Watchface\./);
+  assert.equal(item.label, 'Start on the Weather tab');
   // Hide info text is the same kind of setting: it only shapes this page (the schema's
   // infoIconsKey), off by default so every explanation is in view out of the box.
   const hide = byKey('hideInfoText');
@@ -1448,6 +858,7 @@ test('aplite\'s Layout card: Full calendar, Compact calendar, No calendar, the r
   const section = watchface.sections.find((s) => s.id === 'layout');
   assert.equal(section.title, 'Layout');
   assert.deepEqual(section.showWhen, { env: 'platform', eq: 'aplite' }, 'aplite only');
+  assert.deepEqual(section.items.map((it) => it.label), ['Calendar', 'Status row below the clock']);
   const t = section.items[0];
   assert.equal(t.messageKey, 'layoutPreset');
   assert.equal(t.type, 'radio');
@@ -1457,17 +868,13 @@ test('aplite\'s Layout card: Full calendar, Compact calendar, No calendar, the r
   assert.deepEqual(global.PConf.optionsResolvers.get('apliteLayouts')({}, platform.computeEnv({ platform: 'aplite' })),
     [['Full calendar', 'fullCal'], ['Compact calendar', 'compactCal'], ['No calendar', 'noCal']]);
   assert.deepEqual(t.hintByValue, { fullCal: 'Shows a calendar with 3 rows.', compactCal: 'Shows a calendar with 2 rows.',
-    noCal: 'No calendar, so the forecast graph is bigger.' });
+    noCal: 'Shows a bigger forecast graph instead.' });
   // A stored value aplite runs as Compact calendar (view-cycle.js presetKeyFor: Weather only
   // and a custom layout fold to it; compactDense draws it without a status row) lies dormant.
   assert.deepEqual(t.dormantValues, ['compactDense', 'weatherOnly', 'custom']);
   assert.equal(byKey('layoutPreset'), t, 'the one layoutPreset row');
-  assert.equal(watchface.pinBlock, 'watchPreview', 'the watch, every screen of it, is pinned atop the tab');
-  // Not in Setup's Misc card (the old More tab's Misc).
-  const misc = schema.tabs.find((tab) => tab.id === 'setup').sections.find((s) => s.id === 'about');
-  assert.equal(misc.title, 'Misc');
-  assert.ok(!misc.items.some((i) => i.messageKey === 'layoutPreset'), 'not in the Misc section');
-  // "First week to display" only matters for a 3-row calendar; it is always shown.
+  assert.equal(watchface.panes[0].pinBlock, 'watchPreview', 'the watch, every screen of it, is pinned atop the pane');
+  // First row matters for a calendar with 3 rows alone and says so; it always shows.
   assert.equal(byKey('firstWeek').showWhen, undefined);
 });
 
@@ -1504,7 +911,7 @@ test('Screen switching: Double flick and Back to Default after, once there is a 
   assert.equal(flick.defaultValue, false, 'one flick switches until the user opts in');
   // Not "quick": a second flick under the 500 ms debounce reads as the same flick, and
   // a BMI160 watch delivers none sooner than ~1.28 s (layout.h VIEW_FLICK_PAIR_MS).
-  assert.equal(flick.hint, 'Switch only on a second flick within a few seconds of the first.');
+  assert.equal(flick.hint, 'Switches only on a second flick within a few seconds of the first.');
   assert.equal(reset.type, 'segmented');
   assert.equal(reset.label, 'Back to Default after');
   assert.equal(reset.defaultValue, '2');
@@ -1528,7 +935,7 @@ test('swapClockStatus: aplite\'s Layout card, applied exactly where the radio sh
   // A fresh install gets the swapped Compact layout: the status row reads better beside
   // the forecast than above the clock.
   assert.equal(it.defaultValue, true);
-  assert.match(it.hint, /status row below the clock/);
+  assert.equal(it.hint, 'Puts it next to the forecast graph.');
   const layout = schema.tabs.find((t) => t.id === 'watchface').sections.find((s) => s.id === 'layout');
   assert.ok(layout.items.indexOf(it) > 0, 'under the Layout radio (a screen\'s order says it elsewhere)');
   // The toggle follows the preset the radio DISPLAYS (a dormant value shows as Compact
@@ -1569,37 +976,36 @@ test('largeGraphFont is offered on emery only, and hidden when watchInfo is unav
   assert.equal(showWhen.isVisible(it, unknown), false, 'hidden without watchInfo');
 });
 
-test('the Forecast pane is the Your graphs card; a graph\'s cards are its dialog\'s, Other after Rain bars', () => {
+test('the Graphs pane is the Your graphs card; a graph\'s cards are its dialog\'s, Other after Rain bars', () => {
   const graphs = graphsTab();
   // The pane: the list alone, on every watch, with no pinned preview of its own (each row draws
   // its graph; the dialog pins the one it shows).
-  const ids = graphs.sections.filter((sec) => sec.pane === 'forecast' && !sec.sheetOnly).map((sec) => sec.id);
+  const ids = graphs.sections.filter((sec) => !sec.sheetOnly).map((sec) => sec.id);
   assert.deepEqual(ids, ['graphStyle']);
   const list = graphs.sections.find((sec) => sec.id === 'graphStyle');
   assert.equal(list.showWhen, undefined, 'every watch lists its graphs');
   assert.equal(list.block, 'graphList');
-  assert.equal(graphs.panes.find((p) => p.id === 'forecast').pinBlock, undefined);
+  assert.equal(graphs.panes.find((p) => p.id === 'graphs').pinBlock, undefined);
   // The dialog: the graph's preview pinned, its cards in order.
   const dlg = graphDialog(schema);
   assert.equal(dlg.pinBlock, 'forecastPreview');
-  assert.deepEqual(dialogCards(schema).map((c) => c.head.text), ['Lines', 'Rain bars', 'Other', '', 'Show on']);
-  assert.deepEqual(dialogCard(schema, 'Rain bars').items.map((it) => it.messageKey), ['barSource', 'rainBarColor', 'rainBarFrom'],
-    'only about the bars: the shading left');
-  // Other holds Day / night shading on every watch without graphs of its own. On the Pebble Time 2
-  // the shading is each screen's (docs/adr/0017), as the Forecast length is (docs/adr/0016), so the
-  // card hides there; the card and its row fail closed (a watch the page can't name keeps them).
-  const NO_STYLES = { not: { env: 'graphStyles' } };
-  const other = dialogCard(schema, 'Other');
-  assert.deepEqual(other.head.showWhen, NO_STYLES);
-  assert.deepEqual(other.items.map((it) => it.messageKey), ['dayNightShading']);
-  assert.deepEqual(other.items[0].showWhen, NO_STYLES);
+  assert.deepEqual(dialogCards(schema).map((c) => c.head.text), ['Lines', '', '', 'Show on']);
+  const bars = dialogCard(schema, 'barSource').items;
+  assert.deepEqual(bars.map((it) => it.messageKey), ['barSource', 'rainBarColor', 'rainBarFrom'], 'only about the bars');
+  // On or off, so a switch, whose label titles its card; the setting keeps its two words.
+  assert.deepEqual([bars[0].type, bars[0].label, bars[0].values, bars[0].defaultValue], ['toggle', 'Rain bars', ['rain', 'off'], 'rain']);
+  // The last card holds Day / night shading on every watch without graphs of its own, over Graph
+  // colors, which sets its colors. On the Pebble Time 2 the shading is each screen's (docs/adr/0017),
+  // as the Forecast length is (docs/adr/0016); the row fails closed (a watch the page can't name keeps it).
+  const look = dialogCard(schema, 'graphColors');
+  assert.deepEqual(look.items.map((it) => it.messageKey || it.sheetId || it.type), ['dayNightShading', 'graphColors', 'staticText']);
   const vis = (it, p) => showWhen.isVisible(it, { env: platform.computeEnv(p ? { platform: p } : null) });
-  assert.deepEqual(['emery', 'basalt', 'diorite', 'chalk', 'aplite', null].map((p) => vis(other.head, p)),
+  assert.deepEqual(['emery', 'basalt', 'diorite', 'chalk', 'aplite', null].map((p) => vis(look.items[0], p)),
     [false, true, true, true, true, true]);
   // No Axis values and no Shading and colors: their rows are each screen's, in the screen
   // editor's forecast graph sheet. Graph colors keeps its untitled card on every watch.
   ['Axis values', 'Shading and colors'].forEach((t) => assert.equal(dialogCards(schema).some((c) => c.head.text === t), false, t));
-  assert.equal(dialogCard(schema, '').head.showWhen, undefined);
+  assert.equal(look.head.showWhen, undefined);
   const keys = [].concat(...dialogCards(schema).map((c) => c.items.map((it) => it.messageKey)));
   ['forecastAxisNumbers', 'gridLines', 'gridValues', 'forecastAxisScale', 'largeGraphFont'].forEach((key) =>
     assert.equal(keys.indexOf(key), -1, key + ': no row in the graph\'s dialog'));
@@ -1615,7 +1021,7 @@ test('forecastHours: no row of its own (docs/adr/0016); the length each graph st
   assert.equal(it.type, 'hidden', 'no row: each screen sets its own length in the screen editor');
   assert.equal(it.defaultValue, '48', 'a new install looks as far ahead as the feed reaches');
   assert.equal(it.label, undefined);
-  const keys = schema.tabs.find((t) => t.id === 'graphs').sections.find((sec) => sec.sheetId === 'graphStyleKeys');
+  const keys = placeOf(schema, 'watchface:graphs').sections.find((sec) => sec.sheetId === 'graphStyleKeys');
   assert.ok(keys && keys.items.indexOf(it) !== -1, 'beside the graph styles\' other hidden keys');
   assert.equal(global.PConf.optionsResolvers.get('forecastSpanOptions'), undefined, 'no row, so no options of its own');
   // The screen editor's picker names the lengths as the row did (forecast-span-hours.js spanOptions,
@@ -1638,20 +1044,16 @@ test('forecastHours: no row of its own (docs/adr/0016); the length each graph st
     ['12 h', '24 h', '44 h'].concat(DAYS));
   // Its words are the screen editor's, the row's before (screens-page.js LENGTH_DESC).
   assert.deepEqual(Object.keys(SP.LENGTH_DESC), labels({}).map((o) => o[1]));
-  assert.equal(SP.LENGTH_DESC['48'], 'As many hours as your weather provider\'s hourly forecast '
-    + 'covers and the graph can fit, in narrow columns. The number of hours depends on the provider and '
-    + 'the graph\'s layout.');
+  assert.equal(SP.LENGTH_DESC['48'], 'As many hours as your weather provider forecasts and the graph can fit, in narrow columns.');
   assert.equal(SP.LENGTH_DESC['12'], 'The next 12 hours, in wider columns.');
   assert.equal(SP.LENGTH_DESC['24'], 'The next 24 hours.');
   assert.equal(SP.LENGTH_DESC['72'], 'Today and the next 2 days, in 3-hour steps, each day named under it.');
   assert.equal(SP.LENGTH_DESC['120'], 'Today and the next 4 days, in 3-hour steps, each day named under it.');
-  // The graph dialog's intro sends the reader to the screen's row, never to a row of the dialog.
-  const lines = schema.tabs.find((t) => t.id === 'graphs').sections.find((sec) => sec.sheetId === 'graph')
-    .items.find((i) => i.type === 'subheader' && i.text === 'Lines');
-  assert.match(lines.intro, /On Pebble Time 2 each screen sets its own forecast length: 12, 24, or up to 66 hours, or 3 or 5 days\. To change it, tap a screen on the Watchface tab, then the length on its forecast graph's row\./);
-  assert.doesNotMatch(lines.intro, /under Forecast length/);
-  // And the screen's display to the Edit on that row (docs/adr/0017).
-  assert.match(lines.intro, /graph's row\. To change the screen's High and low, Grid lines, and Day \/ night shading, tap Edit on that row\. /);
+  // The graph's dialog sends the reader to the screen, for its length and for its display (docs/adr/0017).
+  const pointer = graphDialog(schema).items.find((i) => i.type === 'staticText');
+  assert.equal(pointer.text, 'Each screen has its own forecast length, grid lines, and shading. To change them, '
+    + 'edit the screen in <button type="button" class="txt-link" data-goto-section="screens">Watchface › Screens</button>.');
+  assert.deepEqual(pointer.showWhen, { env: 'graphStyles' });
 });
 
 // Daily summary's editor (emery only; docs/adr/0015, src/pkjs/layout/domain/daily-summary.js): a
@@ -1699,9 +1101,9 @@ test('Daily summary: its editor over the screen editor, Days, Weather icons, Wee
 // A screen's forecast graph sheet (Pebble Time 2, docs/adr/0017; custom-layout-schema.js graphSection):
 // a dialog over the screen editor with the screen's High and low, Grid lines, Grid line values and
 // Day / night shading, page-only rows the editor sets from the screen's forecast graph, the scale
-// every screen shares under More, then Edit graph. Their keys stay each graph's, hidden.
+// every screen shares, then Edit graph. Their keys stay each graph's, hidden.
 test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line values and Day / night shading, page-only, '
-  + 'the scale under More, then Edit graph, emery only', () => {
+  + 'the scale, then Edit graph, emery only', () => {
   const forecastAxis = require('../../../src/pkjs/forecast-graphs/domain/forecast-axis.js');
   const GD = require('../../../src/pkjs/forecast-graphs/domain/graph-display.js');
   const sections = schema.tabs.find((t) => t.id === 'watchface').sections;
@@ -1717,7 +1119,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
     ['toggle', 'Grid lines', 'screenGraphGridLines', true, false],
     ['segmented', 'Grid line values', 'screenGraphGridValues', true, false],
     ['toggle', 'Day / night shading', 'screenGraphShading', true, false],
-    ['toggle', 'High/low includes feels-like & dew point', 'forecastAxisScale', false, true],
+    ['toggle', 'High and low from all lines', 'forecastAxisScale', false, false],
     ['subheader', '', undefined, false, false],
     ['button', 'Edit graph', undefined, false, false]]);
   const [nums, lines, values, shading, scale, , edit] = dlg.items;
@@ -1738,7 +1140,6 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
     graph: 'Shows the temperature\'s high and low on the graph, without an axis.',
     off: 'Removes the left axis and the high and low values.' });
   // Grid lines and their values, muted while the lines are off.
-  assert.equal(lines.hint, 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
   assert.deepEqual(lines.hintFrom, { resolver: 'gridLinesHint' });
   // Their options by the screen's High and low: beside On axis Right and Off alone (the owner's,
   // 11 Dec), a side stored before that they leave out kept, shown as the side the graph draws.
@@ -1762,24 +1163,20 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   // The shading's colors are the graph's: its hint sends there through Edit graph.
   assert.equal(shading.hint, 'Hatches the hours between sunset and sunrise and draws a line at midnight.');
   assert.deepEqual(shading.hintFrom, { resolver: 'colorNoteHint', args: {
-    colorNote: 'Set their colors under Edit graph › Graph colors › Night shading. A color that matches the background hides it.' } });
+    colorNote: 'Set the colors in Edit graph › Graph colors › Night shading.' } });
   // The scale every graph shares (graph-styles.js SHARED) is every screen's too, and says so.
   assert.equal(scale.defaultValue, false);
   assert.deepEqual(scale.hintTailFrom, { resolver: 'screenGraphShared' });
-  assert.equal(scale.hint, 'The high and low values come from all temperature lines on the graph, not only the air temperature.');
+  assert.equal(scale.hint, 'Counts the feels-like and dew point lines too, not only the air temperature.');
   assert.deepEqual(scale.showWhen, { all: [{ env: 'platform', eq: 'emery' }, { key: 'screenGraphHighLow', ne: 'off' },
     { when: 'screenGraphTempLine' }] }, 'while the screen\'s high and low are drawn and its graph draws a feels-like or dew point line');
   assert.equal(items.filter((i) => i.messageKey === 'forecastAxisScale').length, 1, 'one scale row');
-  // Larger graph fonts, every graph's labels (the rain radar's and the health graph's too), went to
-  // the Watchface tab's Screens card beside Bold values, which shows with or without a forecast graph.
+  // Larger graph fonts, every graph's labels (the rain radar's and the health graph's too), is beside
+  // Bold values in Theme & text, which shows with or without a forecast graph.
   assert.equal(items.filter((i) => i.messageKey === 'largeGraphFont').length, 1, 'one font row');
-  const screensCard = sections.find((sec) => sec.id === 'screens');
-  const font = screensCard.items.find((i) => i.messageKey === 'largeGraphFont');
-  assert.ok(font, 'in the Screens card');
-  assert.equal(screensCard.items.indexOf(font), screensCard.items.findIndex((i) => i.messageKey === 'statusBoldAll') + 1,
-    'after Bold values');
-  assert.deepEqual([font.defaultValue, font.more, font.hint], [true, true, 'Draw the graph axis labels in bigger type.']);
-  assert.deepEqual(font.hintTailFrom, { resolver: 'graphStyleShared' }, 'every graph shares it, while there are several');
+  const font = sections.find((sec) => sec.id === 'theme').items.find((i) => i.messageKey === 'largeGraphFont');
+  assert.ok(font, 'in the Theme & text card');
+  assert.deepEqual([font.defaultValue, font.hint], [true, 'For the times and values on every graph.']);
   assert.deepEqual([edit.action, edit.hintFrom], ['screenGraphEditGraph', { resolver: 'screenGraphEditHint' }]);
   // The keys stay each graph's, hidden beside the graph styles' other hidden keys: what a screen
   // without its own draws (graph-display.js over). High and low is On graph out of the box since
@@ -1797,13 +1194,13 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   assert.equal(forecastAxis.scale({}), scale.defaultValue);
   assert.equal(byKey('forecastAxisLine'), undefined, 'no Axis line row');
   assert.equal(byKey('forecastAxisOutline'), undefined, 'no Number outline row');
-  // The resolvers without args.screen read the flat keys, as the Graphs tab's rows did: the hints in
+  // The resolvers without args.screen read the flat keys, as a graph's rows do: the hints in
   // the watch's unit, the side Auto shows, a days graph's options.
   const hint = (name, S) => global.PConf.hintResolvers.get(name)(S, {}, {});
   assert.equal(hint('gridLinesHint', { temperatureUnits: 'c' }), 'Draws a dotted line every 5°, and a dashed one at 0° and every 20°.');
   assert.equal(hint('gridLinesHint', { temperatureUnits: 'f' }), 'Draws a dotted line every 10°, and a dashed one at 0° and every 40°.');
   assert.equal(hint('gridValuesHint', { gridLines: true, forecastAxisNumbers: 'graph' }),
-    'Where the lines\' values stand. Off draws the lines alone.');
+    'The side the values show on. Off shows the lines alone.');
   assert.equal(hint('gridValuesHint', { gridLines: false }), 'To show values here, turn on Grid lines.');
   // Beside High and low On axis (an absent key reads as On axis) it says why the values stand on
   // the right (the owner's, 11 Dec); a days graph draws a stored On axis On graph.
@@ -1814,7 +1211,7 @@ test('a screen\'s forecast graph sheet: High and low, Grid lines, Grid line valu
   const valuesHint = (S) => global.PConf.hintResolvers.get('gridValuesHint')(S, emery, {});
   assert.equal(valuesHint({ gridLines: true, forecastAxisNumbers: 'axis', forecastHours: '48' }), AXIS_HINT);
   assert.equal(valuesHint({ gridLines: true, forecastAxisNumbers: 'axis', forecastHours: '120' }),
-    'Where the lines\' values stand. Off draws the lines alone.');
+    'The side the values show on. Off shows the lines alone.');
   const shown = (S, env) => global.PConf.displayResolvers.get('gridValuesShown')(S, env || {}, {});
   assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'graph' }), 'right');
   assert.equal(shown({ gridValues: 'auto', forecastAxisNumbers: 'off' }), 'left');
@@ -1861,11 +1258,10 @@ test('the Rain radar picker (Setup › Data sources): Off, then DWD/Met.no/Rainb
   assert.equal(SP.radarSourceValue({ radarEnabled: false, radarProvider: 'dwd' }), 'off');
   assert.equal(SP.radarSourceValue({ radarEnabled: true, radarProvider: 'dwd' }), 'dwd');
   assert.equal(SP.radarSourceValue({}), 'rainbow', 'an absent source reads as the default');
-  // The two stored keys ride hidden rows on the Graphs tab's Rain radar pane, so Save writes them.
-  const pane = graphsTab().sections.find((sec) => sec.id === 'radar');
+  // The two stored keys ride hidden rows of the radar graph's dialog, so Save writes them.
   [['radarEnabled', true], ['radarProvider', 'rainbow']].forEach(([key, dflt]) => {
-    const row = pane.items.find((i) => i.messageKey === key);
-    assert.ok(row, key + ' is in the Rain radar pane');
+    const row = pieceSheet('radarGraph').items.find((i) => i.messageKey === key);
+    assert.ok(row, key + ' is in the rain radar\'s dialog');
     assert.equal(row.type, 'hidden', key);
     assert.equal(row.defaultValue, dflt, key);
   });
@@ -1977,13 +1373,6 @@ test('the radar picker and its key row read ONE key table for the row, its label
     assert.deepEqual(a, { picker: 'radarProvider' }, 'the picker, whose key-sources.js table the resolvers read'));
   assert.deepEqual(keyRow.showWhen, RADAR_ON_WHEN, 'while the radar runs');
   assert.equal(section.items[at + 3].messageKey, 'aqiSource', 'Air quality follows the key row');
-  // The radar's preview is the Graphs tab's Rain radar pane's pinned header, and the scale
-  // note rides the Radar color row's info text there.
-  assert.equal(items.filter((i) => i.blockBefore === 'radarPreview').length, 0, 'no row hosts the preview');
-  assert.equal(graphsTab().panes.find((p) => p.id === 'radar').pinBlock, 'radarPreview');
-  const colorHint = byKey('radarColor').hintFrom;
-  assert.equal(colorHint.resolver, 'radarColorHint');
-  assert.match(colorHint.args.note, /don't scale linearly/, 'the SCALE_NOTE');
 });
 
 test('"Rainbow (own key)"\'s key sheet: the key field and the budget guard, only while it drives a running radar', () => {
@@ -2030,8 +1419,9 @@ test('radar-only Tomorrow.io\'s key sheet: the weather provider\'s Tomorrow.io r
     assert.equal(at({ provider: 'dwd', radarProvider: p, radarEnabled: true }), false, 'closed for ' + p));
 });
 
-test('the Rain radar pane: why it draws nothing, then the look rows a screen showing the radar graph needs', () => {
-  const radarCard = graphsTab().sections.find((sec) => sec.id === 'radar');
+test('the rain radar\'s dialog: its picture pinned, why it draws nothing, then the look rows while the radar runs', () => {
+  const radarCard = pieceSheet('radarGraph');
+  assert.deepEqual([radarCard.title, radarCard.pinBlock], ['Rain radar', 'radarGraph']);
   // While the radar is off: a note with the way to Setup › Data sources.
   assert.deepEqual(radarCard.items[0], { type: 'staticText', style: 'info',
     text: 'The rain radar is off. Turn it on in <button type="button" class="txt-link"'
@@ -2039,21 +1429,17 @@ test('the Rain radar pane: why it draws nothing, then the look rows a screen sho
   // While it runs but no screen shows the radar graph (the worked-out mode is not Graph): a
   // note with the way to the screens, the Screens card.
   assert.equal(radarCard.items[1].type, 'staticText');
-  assert.equal(radarCard.items[1].text, 'No screen shows the rain radar. Add it to a screen on the <button type="button"'
-    + ' class="txt-link" data-goto-section="screens">Watchface tab</button>.');
+  assert.equal(radarCard.items[1].text, 'No screen shows the rain radar. Add it to a screen in <button type="button"'
+    + ' class="txt-link" data-goto-section="screens">Watchface › Screens</button>.');
   assert.deepEqual(radarCard.items[1].showWhen, { all: [{ key: 'radarEnabled', ne: false }, { key: 'radarMode', ne: 'graph' }] });
-  // The preview is no row's block: it is the radar pane's pinned header, which draws
-  // whatever the mode shows (a "Radar off" frame included).
-  assert.equal(items.filter((item) => item.blockBefore === 'radarPreview').length, 0, 'no row hosts the preview');
-  assert.equal(graphsTab().panes.find((p) => p.id === 'radar').pinBlock, 'radarPreview');
-  // The colour row and the B/W legend standing in for it: graph mode only.
-  const legend = radarCard.items.find((i) => i.type === 'staticText' && i.hinted);
-  [byKey('radarColor'), legend].forEach((item) => {
-    assert.ok(item.showWhen.all.some((condition) =>
-      condition.key === 'radarMode' && condition.eq === 'graph'));
+  // Everything else about its look needs the radar on, whether or not a screen shows it yet.
+  const on = { env: platform.computeEnv({ platform: 'emery' }), theme: 'dark', radarEnabled: true, radarMode: 'off' };
+  const looks = radarCard.items.slice(2).filter((i) => i.type !== 'hidden' && i.type !== 'staticText');
+  assert.deepEqual(looks.map((i) => i.messageKey), ['radarColor', 'radarBarFrom', 'radarSky', 'radarNoRainText']);
+  looks.forEach((i) => {
+    assert.equal(showWhen.isVisible(i, on), true, i.messageKey);
+    assert.equal(showWhen.isVisible(i, Object.assign({}, on, { radarEnabled: false })), false, i.messageKey + ': radar off');
   });
-  ['radarSky', 'radarNoRainText'].forEach((k) =>
-    assert.deepEqual(byKey(k).showWhen, { key: 'radarMode', eq: 'graph' }, k));
 });
 
 // Helper: the per-value "why" hint for a provider value (weather or radar picker) — the
@@ -2072,17 +1458,16 @@ test('each weather + radar provider has a per-value "why" hint on its picker', (
   });
   assert.equal(whyNote('radarSource', 'off'), undefined, 'Off says it in its own line');
   // Content spot-checks: the note carries the real "why".
-  assert.match(whyNote('provider', 'wunderground'), /crowd-sourced|250,000/i);
+  assert.match(whyNote('provider', 'wunderground'), /personal weather stations/);
   assert.match(whyNote('provider', 'dwd'), /Germany/);
-  assert.match(whyNote('radarSource', 'tomorrowio'), /budget/i, 'radar Tomorrow.io keeps the key/budget caveat');
+  assert.match(whyNote('radarSource', 'tomorrowio'), /calls count toward your Tomorrow\.io key's limit/,
+    'the radar spends the weather\'s budget');
   // "Rainbow (limited)"'s note, verbatim: how often the shared radar refreshes.
-  assert.equal(whyNote('radarSource', 'rainbow'), 'Refreshes at most every 30 minutes. Powered by '
-    + '<a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
-  // "Rainbow (own key)"'s note, verbatim: what the own key gets, and what it costs.
-  assert.equal(whyNote('radarSource', 'rainbowkey'),
-    'A worldwide nowcast from satellite and radar data. It uses your own Rainbow key, so it refreshes at every update. '
-    + 'A key is free: Rainbow\'s free plan covers 10,000 calls a month. Powered by '
-    + '<a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
+  assert.equal(whyNote('radarSource', 'rainbow'), 'Worldwide, from satellite and radar data. It updates at most every '
+    + '30 minutes. Powered by <a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
+  // "Rainbow (own key)"'s note, verbatim: what the own key gets.
+  assert.equal(whyNote('radarSource', 'rainbowkey'), 'Worldwide, from satellite and radar data. With a key of your own, '
+    + 'it updates as often as the weather. Powered by <a target=\'_blank\' href=\'https://rainbow.ai\'>Rainbow.ai</a>.');
   // Rainbow's terms ask for a "Powered by Rainbow.ai" link, under both Rainbow options.
   ['rainbow', 'rainbowkey'].forEach((v) => assert.match(whyNote('radarSource', v),
     /Powered by <a target='_blank' href='https:\/\/rainbow\.ai'>Rainbow\.ai<\/a>\.$/, v));
@@ -2121,7 +1506,7 @@ test('theme switching: toggle + Night theme + mode + custom hours, gated correct
   modes.forEach((mode) => {
     assert.equal(mode.type, 'segmented');
     assert.equal(mode.label, 'Hours');
-    assert.equal(mode.defaultValue, 'sun', 'enabling defaults to sunrise/sunset');
+    assert.equal(mode.defaultValue, 'sun', 'enabling defaults to sunset to sunrise');
     // No hintByValue here, deliberately: the switch's info text already says what it
     // does, and a per-value line under the segmented control wrapped badly on a phone.
     // The option labels carry the meaning instead.
@@ -2133,8 +1518,8 @@ test('theme switching: toggle + Night theme + mode + custom hours, gated correct
   // with Separate hours), never renamed, so an install that already picked fixed hours
   // keeps them.
   modes.forEach((mode) => assert.deepEqual(mode.options.map((o) => o[1]).sort(), ['manual', 'sun']));
-  assert.deepEqual(modes[0].options.map((o) => o[0]), ['Night hours', 'Sunrise/sunset']);
-  assert.deepEqual(modes[1].options.map((o) => o[0]), ['Sunrise/sunset', 'Custom']);
+  assert.deepEqual(modes[0].options.map((o) => o[0]), ['Sunset to sunrise', 'Night hours']);
+  assert.deepEqual(modes[1].options.map((o) => o[0]), ['Sunset to sunrise', 'Custom']);
 
   assert.equal(byKey('themeAutoStartHour').defaultValue, '20');
   assert.equal(byKey('themeAutoEndHour').defaultValue, '7');
@@ -2241,19 +1626,15 @@ test('bw-light hides every effective-color gate (color pickers, B/W legends, sca
   });
 });
 
-test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in watch/forecast/health/radar order, bars 4 to 6, then the slot dialogs', () => {
-  const watch = schema.tabs.find((t) => t.id === 'watch');
-  // The label was renamed (Status slots → Status bars); the id stays 'watch' —
-  // deep links and this very lookup key on it.
-  assert.equal(watch.label, 'Status bars', 'tab label renamed, id kept');
-  assert.equal(watch.pinBlock, undefined, 'nothing pinned atop the tab: Your status bars draws each bar');
-  // Your status bars (the owner's pick, 2026-11-09: a list of the bars, a dialog per bar). Bold
-  // is one setting, on the Watchface tab (Bold values): no Bold card here.
+test('the Status bars pane: Your status bars, then each bar\'s dialog in watch/forecast/health/radar order, bars 4 to 6, then the slot dialogs', () => {
+  const watch = placeOf(schema, 'watchface:bars');
+  assert.equal(watch.panes.find((p) => p.id === 'bars').pinBlock, undefined,
+    'nothing pinned atop the pane: Your status bars draws each bar');
+  // Your status bars: a list of the bars, a dialog per bar.
   const list = watch.sections[0];
   assert.deepEqual([list.id, list.title, list.block, list.items.length], ['yourBars', 'Your status bars', 'barsList', 0],
     'then the Your status bars card, drawn by screens-page.js barsCard');
-  assert.ok(/\bbar\b/.test(list.intro) && /Tap a bar/.test(list.intro) && !/Tap a slot/.test(list.intro),
-    'its intro describes the bars once: a tap on a bar opens all its settings, no slot is tapped alone');
+  assert.equal(list.intro, 'Tap a status bar to choose what its left, middle, and right slot show.');
   assert.deepEqual(watch.sections.filter((s) => !s.sheetOnly).map((s) => s.id), ['yourBars'],
     'the tab\'s one card');
   const titles = watch.sections.map((s) => s.title).filter(Boolean);
@@ -2318,7 +1699,7 @@ test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in w
   // slot' per slot instead of one per kind, since its Look is each slot's own; each serves
   // BOTH phone-battery kinds (18 and 19, the Icon + text and the Text look), which share
   // key 'PhoneBattery'. The weather condition slot's dialog follows, then the three weather slots
-  // that take another kind, in the slot list's order (schema.js sharingSlotSheets), then
+  // that take another kind, in the slot list's order (status-bars-schema.js sharingSlotSheets), then
   // the Plugin value's: one that each slot opens for itself (sheetArgs), as its source is each
   // slot's own. Its Add values, which opens over it, follows; then the app slots' dialogs, each a
   // Plugin value slot with its app fixed, in the catalog's order (app-slots-schema.js).
@@ -2352,11 +1733,6 @@ test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in w
     ['Battery', 'Bluetooth', 'Quiet time', 'Battery saver', 'Rain alert', 'Wind gusts alert', 'UV index alert',
       'Air quality (AQI) alert', 'Pollen alert', 'Wind speed alert', 'Moon phase', 'Countdown', 'Add values'],
     'the item sheets close the Alerts tab, in the card\'s order, then a countdown\'s dialog and its Add values');
-  // Time and Calendar close the Watchface tab (Daily summary has its editor over the screen
-  // editor, no card) — the Status bars tab holds nothing but slot config.
-  const wfTitles = schema.tabs.find((t) => t.id === 'watchface')
-    .sections.filter((s) => !s.sheetOnly).map((s) => s.title).filter(Boolean);
-  assert.deepEqual(wfTitles.slice(-2), ['Time', 'Calendar'], 'the Watchface tab ends with Time, then Calendar');
   assert.equal(byKey('statusTopLeft').hint, undefined, 'left-slot hint removed');
   const wsb = watch.sections.find((s) => s.title === 'Watch bar').items;
   assert.ok(!wsb.some((i) => i.type === 'staticText'), 'no note above the Watch bar slots');
@@ -2378,7 +1754,7 @@ test('Status bars tab (id watch): Your status bars, then each bar\'s dialog in w
 const ON_DEMAND_WHEN = { env: 'onDemand' };
 const OD = require('../../../src/pkjs/status-bars/domain/on-demand.js');
 const alertsTab = () => schema.tabs.find((t) => t.id === 'alerts');
-// The Alerts tab's first card, About alerts (the old Alert settings card's intro and reset).
+// The Alerts tab's first card, Your alerts.
 const onDemandSection = () => alertsTab().sections.find((s) => s.id === 'onDemand');
 // The Alerts tab's untitled card of rows, one per item, each opening its sheet.
 const onDemandItemsSection = () => alertsTab().sections.find((s) => s.id === 'onDemandItems');
@@ -2416,20 +1792,19 @@ test('the eight side lists: one plain hidden item each, ahead of the Alerts tab\
 const ALERT_CODES = ['battery', 'bt', 'qt', 'snooze', 'rain', 'gust', 'uv', 'aqi', 'pollen', 'wind'];
 const ITEM_SHEET = { battery: 'odBattery', bt: 'odBluetooth', qt: 'odQuiet', snooze: 'odSleep', rain: 'alertRain',
   gust: 'alertGust', uv: 'alertUv', aqi: 'alertAqi', pollen: 'alertPollen', wind: 'alertWind' };
-const SHOWS_ON_NOTE = 'On each bar, the alert can show on the left or the right, not both. When a bar runs out of'
-  + ' room, the alerts lower in the Alerts tab’s list are hidden first.';
+const SHOWS_ON_NOTE = 'Select where it shows, one side per bar.';
 const SUBJECT = { gust: 'the gust speed', uv: 'the UV index', aqi: 'the air quality index', pollen: 'the pollen level',
   wind: 'the wind speed' };
-const DEFAULT_VIEW_NOTE_TEXT = 'Your Default screen has no Watch bar, so this alert won’t show there. Tick a bar that screen shows.';
+const DEFAULT_VIEW_NOTE_TEXT = 'This doesn’t show on your Default screen, which has no Watch bar. Select a bar that screen shows.';
 
 test('every item sheet opens on its Shows on card: the note, the grid, the Default view note; the grid stores nothing', () => {
   ALERT_CODES.forEach((code) => {
     const sheet = alertSheet(ITEM_SHEET[code]);
     assert.ok(sheet, code + ': its sheet');
-    // The Shows on card: its sub-header carries the side rules as its intro.
+    // The Shows on card: its sub-header carries the note as its intro.
     assert.deepEqual(sheet.items[0], { type: 'subheader', text: 'Shows on', intro: SHOWS_ON_NOTE
-      + (SUBJECT[code] ? ' If the status slot on the same side shows ' + SUBJECT[code] + ', the alert shows in'
-        + ' that slot, in the alert’s colors, instead of adding its icon.' : '') }, code + ': the card and its note');
+      + (SUBJECT[code] ? ' If the slot on that side already shows ' + SUBJECT[code] + ', the alert colors that slot'
+        + ' instead.' : '') }, code + ': the card and its note');
     // Rain's two notes on why it may not show sit between the header and the grid.
     const at = sheet.items.findIndex((i) => i.type === 'checklist');
     assert.equal(at, code === 'rain' ? 3 : 1, code + ': the grid follows the header (and Rain\'s notes)');
@@ -2439,7 +1814,7 @@ test('every item sheet opens on its Shows on card: the note, the grid, the Defau
       optionsFrom: { resolver: 'onDemandBars', args: { code } }
     }, code + ': the grid');
     // Under the grid: where the fix is while the Default view shows no bar with Alerts —
-    // the same predicate as the About alerts card's own note.
+    // the same predicate as the Your alerts card's own note.
     const note = sheet.items[at + 1];
     assert.equal(note.type, 'staticText');
     assert.equal(note.style, 'info');
@@ -2458,9 +1833,10 @@ test('every item sheet opens on its Shows on card: the note, the grid, the Defau
 });
 
 test('the Quiet time and Sleep sheets: the Shows on card, nothing else', () => {
-  [['odQuiet', 'Quiet time', 'qt', 'Shows the quiet time icon at the edge of a status bar while Quiet Time is on.'],
-    ['odSleep', 'Battery saver', 'snooze', 'Shows the sleep icon at the edge of a status bar during the Battery saver hours'
-      + ' (Watchface › Theme & night).']].forEach(([id, title, code, intro]) => {
+  [['odQuiet', 'Quiet time', 'qt', 'Shows the quiet time icon while Quiet Time is on.'],
+    ['odSleep', 'Battery saver', 'snooze', 'Shows the sleep icon during the Battery saver hours, which you set in '
+      + '<button type="button" class="txt-link" data-goto-section="night">Watchface › Style</button>.']
+  ].forEach(([id, title, code, intro]) => {
     const sheet = alertSheet(id);
     assert.equal(sheet.sheetOnly, true);
     assert.deepEqual(sheet.showWhen, ON_DEMAND_WHEN);
@@ -2472,25 +1848,17 @@ test('the Quiet time and Sleep sheets: the Shows on card, nothing else', () => {
   });
 });
 
-test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' intro and reset, then the rows in order', () => {
+test('the Alerts tab\'s cards: gated to a watch with On demand; Your alerts\' intro and reset, then the rows in order', () => {
   const sec = onDemandSection();
-  assert.equal(sec.title, 'About alerts');
+  assert.equal(sec.title, 'Your alerts');
   assert.equal(sec.groupCard, undefined, 'a card of its own');
   assert.deepEqual(sec.showWhen, ON_DEMAND_WHEN);
-  // The owner's wording, 2026-10-01: when an alert shows, then examples; its last sentence
-  // the owner's of 2026-10-02 (each item's sheet opens on its Shows on grid). Its reset
-  // left the copy for a link row of its own.
-  // Its second paragraph (the owner, 2026-10-04) carries the warn level onto the graph
-  // lines, linking the Graphs tab's Forecast pane.
-  assert.equal(sec.intro, 'An alert shows at the edge of a status bar only when it reaches its warn level or is'
-    + ' active right now. The rest of the time it stays hidden. For example, the battery is low, Bluetooth is'
-    + ' disconnected, rain is coming, or the UV or wind forecast reaches its warn level. Open an alert to choose'
-    + ' which status bars show it, on the left or the right.'
-    + '<p class="intro-more">The warn level works on the graph too. Set the Visible values of a wind, gust, or UV'
-    + ' line to Alert (<button type="button" class="txt-link"'
-    + ' data-goto-section="graphStyle">Graphs › Forecast › a graph</button>), and the line shows only in the hours'
-    + ' that reach the warn level.</p>');
-  assert.equal(sec.intro.indexOf('data-action'), -1, 'no inline reset in the intro any more');
+  // What holds for every alert, said here once: when one shows, where to set it, and what gives way
+  // on a full bar (the watch's make-room order, on_demand.c). The reset sits beside the title.
+  assert.equal(sec.intro, 'Alerts show at the edges of your status bars, and only while they matter. Tap one to choose'
+    + ' where and when it shows. When a bar is full, its slots shorten or hide first, then the alerts lower on this'
+    + ' page.');
+  assert.deepEqual(sec.labelAction, { action: 'resetOnDemand', label: 'Reset alerts to defaults' });
   const ctx = (p) => ({ env: platform.computeEnv({ platform: p }) });
   const rowsSec = onDemandItemsSection();
   [sec, rowsSec].forEach((s) => {
@@ -2500,18 +1868,16 @@ test('the Alerts tab\'s cards: gated to a watch with On demand; About alerts\' i
   });
   // Double flick to dismiss first, one switch for every big alert, on the watches whose big alerts
   // answer a flick (the After a flick rows' gate), its label from the settings (Triple flick to
-  // dismiss with Double flick to switch); then the reset and the Default view note.
+  // dismiss with Double flick to switch); then the Default view note.
   assert.deepEqual(sec.items[0], { type: 'toggle', messageKey: 'alertFlickDismiss', label: 'Double flick to dismiss',
     labelFrom: { resolver: 'alertFlickDismissLabel' }, defaultValue: true,
     hint: 'Dismisses a countdown or the rain alert until its next one.', showWhen: { env: 'alertFlick' } },
   'Double flick to dismiss, a switch');
-  assert.deepEqual(sec.items[1], { type: 'button', style: 'link', action: 'resetOnDemand',
-    label: 'Reset alert settings to defaults' }, 'the reset, a link row');
-  assert.equal(sec.items.length, 3);
-  assert.equal(sec.items[2].type, 'staticText');
-  assert.equal(sec.items[2].style, 'info');
-  assert.equal(sec.items[2].text, 'Your Default screen has no Watch bar, so Alerts won’t show there.'
-    + ' Open an alert and, under Shows on, pick another status bar that screen shows.');
+  assert.equal(sec.items.length, 2);
+  assert.equal(sec.items[1].type, 'staticText');
+  assert.equal(sec.items[1].style, 'info');
+  assert.equal(sec.items[1].text, 'Alerts don’t show on your Default screen, which has no Watch bar.'
+    + ' Open an alert and select a bar that screen shows.');
   assert.equal(rowsSec.title, undefined, 'the rows\' card is untitled: its sub-headers name its groups');
   assert.deepEqual(rowsSec.showWhen, ON_DEMAND_WHEN);
   const it = rowsSec.items;
@@ -2592,23 +1958,18 @@ test('the Battery sheet: the warn level in the watch\'s charge steps and the Loo
   const sheet = alertSheet('odBattery');
   assert.equal(sheet.title, 'Battery');
   assert.deepEqual(sheet.showWhen, ON_DEMAND_WHEN);
-  assert.equal(sheet.intro, 'Shows the battery icon at the edge of a status bar while the watch battery is'
-    + ' at or below the warn level. If a bar already shows the battery in a status slot (Watch battery or Watch'
-    + ' battery percentage), the icon stays off that bar until that slot is hidden to make room.');
+  assert.equal(sheet.intro, 'Shows the battery icon while your watch’s battery is at or below the warn level. On a bar'
+    + ' whose battery slot shows the charge, the icon stays hidden.');
   // The Shows on card (header, grid, Default view note), then the Alert card.
   assert.deepEqual(sheet.items.slice(0, 3).map((i) => i.type), ['subheader', 'checklist', 'staticText']);
   assert.deepEqual(sheet.items[3], { type: 'subheader', text: 'Alert' });
   const row = (step, gate) => ({ type: 'range', single: true, messageKey: 'batteryLowLevel', label: 'Warn level',
-    min: step, max: 30, step, unit: '%', defaultValue: '10',
-    hint: 'Shows the battery icon when the battery is at or below this level.',
-    showWhen: gate });
+    min: step, max: 30, step, unit: '%', defaultValue: '10', showWhen: gate });
   assert.deepEqual(sheet.items[4], row(5, { env: 'fineBattery' }), 'emery: 5..30 in 5s');
   assert.deepEqual(sheet.items[5], row(10, { not: { env: 'fineBattery' } }), 'every other watch: 10..30 in 10s');
   assert.deepEqual(sheet.items[6], {
     type: 'segmented', messageKey: 'batteryLowDisplay', label: 'Look', defaultValue: 'icon',
-    options: [['Icon', 'icon'], ['Icon + value', 'value']],
-    hintByValue: { value: 'Adds the charge after the icon, like 8%. When the bar runs out of room, the status slot'
-      + ' on the alert’s side and the middle slot first shorten, then hide. Only then does it drop to the icon alone.' }
+    options: [['Icon', 'icon'], ['Icon + value', 'value']]
   });
   // The Look is last: the value prints bold where every value does (Bold values, on the
   // Watchface tab).
@@ -2631,7 +1992,7 @@ test('the Battery sheet: the warn level in the watch\'s charge steps and the Loo
 });
 
 test('aplite keeps the Watch bar\'s own battery, quiet time and Bluetooth rows, and only it', () => {
-  const wsb = schema.tabs.find((t) => t.id === 'watch').sections.find((s) => s.title === 'Watch bar').items;
+  const wsb = placeOf(schema, 'watchface:bars').sections.find((s) => s.title === 'Watch bar').items;
   const own = ['batteryLowOnly', 'showQt', 'vibe', 'btIcons'].map((k) => wsb.find((i) => i.messageKey === k));
   own.forEach((it) => assert.deepEqual(it.showWhen, { not: ON_DEMAND_WHEN }, it.messageKey));
   assert.equal(own[3].joinPrevious, 'loose', 'the two Bluetooth rows stay grouped');
@@ -2643,9 +2004,6 @@ test('aplite keeps the Watch bar\'s own battery, quiet time and Bluetooth rows, 
 
 test('rainCountdownHorizon: one row, the Rain sheet\'s Time window, ahead of its Look', () => {
   const rows = items.filter((i) => i.messageKey === 'rainCountdownHorizon');
-  // The Radar tab's 'Rain alert window' copy is gone with the Radar tab: the rain alert's
-  // window is set where the rest of the rain alert is (the owner's of 2026-10-02: "Rain
-  // alert window can be removed from the radar tab.. Alerts is enough").
   assert.equal(rows.length, 1, 'one row for the key');
   const sheet = alertSheet('alertRain');
   const at = sheet.items.indexOf(rows[0]);
@@ -2657,8 +2015,6 @@ test('rainCountdownHorizon: one row, the Rain sheet\'s Time window, ahead of its
   assert.equal(rows[0].label, 'Time window');
   assert.equal(rows[0].defaultValue, '60');
   assert.deepEqual(rows[0].options, [['30 min', '30'], ['60 min', '60'], ['2 hours', '120']]);
-  const radarSec = graphsTab().sections.find((s) => s.id === 'radar');
-  assert.ok(!radarSec.items.some((i) => i.messageKey === 'rainCountdownHorizon'), 'no copy beside the radar');
 });
 
 // Each metric alert's Days and tomorrow mark against the contract the bake reads them
@@ -2701,10 +2057,9 @@ test('the Days and tomorrow-mark rows agree with the contract, each alert\'s and
 });
 
 test('the reset-status-bars button sits beside the Your status bars title, ungated', () => {
-  const watch = schema.tabs.find((t) => t.id === 'watch');
+  const watch = placeOf(schema, 'watchface:bars');
   const list = watch.sections.find((s) => s.id === 'yourBars');
-  // The rotate-ccw button beside the card's title (engine cardHeaderHtml), in view: it was a
-  // text-link row under the All status bars card's More options (owner, 2026-10-04). It
+  // The Reset button beside the card's title (engine cardHeaderHtml), in view. It
   // dispatches blocks.js resetStatusSlots through the engine's [data-action] handler, which
   // asks first. Its label covers the slots and stays truthful on aplite.
   assert.deepEqual(list.labelAction, { action: 'resetStatusSlots', label: 'Reset status bars to defaults' });
@@ -2715,12 +2070,12 @@ test('the reset-status-bars button sits beside the Your status bars title, ungat
   assert.ok(!watch.sections.some((s) => s.id === 'statusAll'), 'the All status bars card is gone');
 });
 
-// The Rain alert's "Replaces the slot" (the owner's, 2026-11-14: one switch, in the Rain alert
+// The Rain alert's "Replace slot text" (the owner's, 2026-11-14: one switch, in the Rain alert
 // dialog, on by default; the metric alerts always sit beside their slot): the toggle follows
 // the Look in the Rain sheet's Alert card, reads its default from the contract, says what
-// each value does, and Reset alert settings puts it back. 3.2.0's All status bars row for
+// each value does, and the Alerts tab's reset puts it back. 3.2.0's All status bars row for
 // every weather alert is gone.
-test('Replaces the slot: the Rain alert\'s own switch, on by default, reset with the alert settings', () => {
+test('Replace slot text: the Rain alert\'s own switch, on by default, reset with the alerts', () => {
   const rows = items.filter((i) => i.messageKey === 'rainAlertReplacesSlot');
   assert.equal(rows.length, 1, 'one row for the key');
   const row = rows[0];
@@ -2729,13 +2084,13 @@ test('Replaces the slot: the Rain alert\'s own switch, on by default, reset with
   assert.ok(at !== -1, 'it lives in the Rain sheet');
   assert.equal(sheet.items[at - 1].messageKey, 'rainAlertDisplay', 'it follows the Look');
   assert.equal(row.type, 'toggle');
-  assert.equal(row.label, 'Replaces the slot');
+  assert.equal(row.label, 'Replace slot text');
   assert.equal(row.defaultValue, true);
   assert.equal(row.defaultValue, require('../../../src/pkjs/alerts/domain/status-thresholds.js').rainAlert(null).replacesSlot,
     'the default is the contract\'s');
   assert.equal(row.showWhen, undefined, 'ungated in its sheet: the sheet\'s own gate is enough');
-  assert.ok(/takes the place of the status slot/.test(row.hintByValue['true']), 'on: takes its place');
-  assert.ok(/beside the status slot/.test(row.hintByValue['false']), 'off: beside it');
+  assert.ok(/covers the slot on its side/.test(row.hintByValue['true']), 'on: takes its place');
+  assert.ok(/beside the slot on its side/.test(row.hintByValue['false']), 'off: beside it');
   assert.equal(items.filter((i) => i.messageKey === 'alertsReplaceSlot').length, 0, 'the shared row is gone');
   ['alertUv', 'alertWind', 'alertGust', 'alertAqi', 'alertPollen'].forEach((id) => {
     assert.ok(!alertSheet(id).items.some((i) => /Replace/i.test(i.messageKey || '')), id + ' has no switch');
@@ -2743,7 +2098,7 @@ test('Replaces the slot: the Rain alert\'s own switch, on by default, reset with
   const S = { rainAlertReplacesSlot: false };
   global.PConf.actions.resetOnDemand(null, S, { platform: 'basalt', onDemand: true },
     (k) => (k === 'rainAlertReplacesSlot' ? true : undefined));
-  assert.equal(S.rainAlertReplacesSlot, true, 'Reset alert settings puts it back');
+  assert.equal(S.rainAlertReplacesSlot, true, 'the reset puts it back');
 });
 
 test('every threshold sheet is sheetOnly and gated off on aplite (which compiles the highlight out)', () => {
@@ -2751,9 +2106,9 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
   // WW_THRESHOLD_HIGHLIGHT, so a threshold sheet there would silently do nothing. The
   // gate is section-level, and it composes with — not replaces — the per-item health
   // gate and the color pickers' COLOR-capability + non-B&W-theme rules.
-  const watch = schema.tabs.find((t) => t.id === 'watch');
+  const watch = placeOf(schema, 'watchface:bars');
   // Bars 4 to 6's made flags and the bars' names ride a sheetOnly section of their own, never
-  // opened as a sheet of its own (schema.js barKeysSection), and so do how often each plugin is
+  // opened as a sheet of its own (status-bars-schema.js barKeysSection), and so do how often each plugin is
   // read and Add value's lists, which have no rows (plugin-value-schema.js); a value's screen
   // opens over the Plugin value's dialog and holds no levels either, nor does each bar's dialog,
   // a sheet that holds slots (barDialog).
@@ -2833,7 +2188,7 @@ test('every threshold sheet is sheetOnly and gated off on aplite (which compiles
 // City's bold cell (the pressure-slot bug, d22581f/0a05a7a); both KINDS entries carry key
 // 'PhoneBattery', so both looks open the slot's one sheet.
 test('each slot has its Phone battery sheet, and the phone battery resolves to it in both looks', () => {
-  const watch = schema.tabs.find((t) => t.id === 'watch');
+  const watch = placeOf(schema, 'watchface:bars');
   assert.equal(watch.sections.filter((s) => s.sheetId === 'threshPhoneBattery').length, 0,
     'no sheet shared by every slot: the Look in it is each slot\'s own');
   const resolve = PConf.sheetResolvers.get('statusSlotEditSheet');
@@ -2885,7 +2240,7 @@ test('threshold config lives in per-slot edit sheets: pencils + sheet on basalt,
     };
   }
   function watchBody(platformName) {
-    return eng.renderBody(schema, 'watch', watchCx(platformName));
+    return renderPlace(eng, schema, 'watchface:bars', watchCx(platformName));
   }
   const apliteBody = watchBody('aplite');
   const basaltBody = watchBody('basalt');
@@ -2894,7 +2249,7 @@ test('threshold config lives in per-slot edit sheets: pencils + sheet on basalt,
     const who = i === 0 ? 'aplite' : 'basalt';
     THRESH_KEYS.forEach((k) => assert.equal(body.indexOf('data-k="' + k + '"'), -1,
       k + ' has no in-body control on ' + who + ' (sheet-only now)'));
-    assert.equal(body.indexOf('Set the warn and danger levels for this value'), -1,
+    assert.equal(body.indexOf('The alert shows from the warn level'), -1,
       who + ' body has no Alert levels intro (it lives in the sheets)');
   });
   // The pencil, in the Watch bar's dialog (a tap on its name in Your status bars opens it):
@@ -2920,7 +2275,7 @@ test('threshold config lives in per-slot edit sheets: pencils + sheet on basalt,
   assert.equal(basaltSheet.indexOf('Alert levels and colors are set in the'), -1, 'the old pointer box is gone');
   assert.equal(basaltSheet.indexOf('data-range="threshAqiWarn"'), -1, 'no levels in the slot sheet');
   const alertSheet = eng.renderEditModal(schema, watchCx('basalt', 'alertAqi'));
-  ['data-k="alertAqiDisplay"', 'Set the warn and danger levels', 'Alert levels', 'Air quality (AQI) alert',
+  ['data-k="alertAqiDisplay"', 'The alert shows from the warn level', 'Alert levels', 'Air quality (AQI) alert',
     'data-range="threshAqiWarn"'].forEach((frag) =>
     assert.ok(alertSheet.indexOf(frag) !== -1, 'basalt alert sheet carries ' + frag));
   assert.equal(alertSheet.indexOf('data-k="threshAqiOn"'), -1, 'no highlight switch in the alert sheet');
@@ -2928,7 +2283,7 @@ test('threshold config lives in per-slot edit sheets: pencils + sheet on basalt,
     'the slider renders live');
   assert.equal(eng.renderEditModal(schema, watchCx('aplite', 'threshAqi')), '',
     'aplite renders an empty sheet even when forced open');
-  // The rest of the Status bars tab is untouched on aplite. (Time/Calendar live
+  // The rest of the status bars is untouched on aplite. (Time/Calendar live
   // in the Watchface tab now, so probe an always-shown Watch-Status-Bar toggle.)
   assert.ok(barDialogs('aplite')[0].indexOf('data-k="showQt"') !== -1,
     'aplite keeps the Watch bar toggles, in its dialog');
@@ -2943,13 +2298,11 @@ const slotRowsOf = (sheet) => {
   const hdr = sheet.items.findIndex((i) => i.type === 'subheader');
   return hdr === -1 ? sheet.items : sheet.items.slice(0, hdr);
 };
-// The rows a card shows before its More options, which the engine draws after them, behind the
-// fold: the Icon row (schema.js slotIconRow) is under More options in every slot dialog whose card
-// has rows of its own besides it.
+// The rows a card shows before its More options, which the engine draws after them, behind the fold.
 const inView = (rows) => rows.filter((i) => !i.more);
 
 test('the wind and gust sheets carry the direction toggle', () => {
-  const sheets = schema.tabs.find((t) => t.id === 'watch').sections.filter((s) => s.sheetOnly);
+  const sheets = placeOf(schema, 'watchface:bars').sections.filter((s) => s.sheetOnly);
   ['threshWind', 'threshGust'].forEach((id) => {
     const sheet = sheets.find((s) => s.sheetId === id);
     assert.ok(sheet, 'no sheet ' + id);
@@ -2961,21 +2314,19 @@ test('the wind and gust sheets carry the direction toggle', () => {
     // defaults and shares one bearing, so arrowing both would draw it twice.
     assert.equal(item.defaultValue, id === 'threshWind',
       key + (id === 'threshWind' ? ' must ship on' : ' must ship off'));
-    assert.equal(item.label, 'Show wind direction');
-    // The description is the engine's `hint` (item.description renders nowhere), and it
-    // must name the direction: the arrow flies downwind, not along the reported bearing.
-    assert.match(String(item.hint), /arrow/i, key + ' explains what it draws');
-    assert.match(String(item.hint), /blowing/i, key + ' says which way the arrow points');
-    assert.match(String(item.hint), /No arrow is drawn while Day max shows a peak on its own\.$/, key + ' names the mode');
-    // The extra row follows the Value selection group as a row of its own (a divider
+    assert.equal(item.label, 'Direction arrow');
+    // The hint must name the direction: the arrow flies downwind, not along the reported
+    // bearing. Day max prints a peak on its own, which has no arrow.
+    assert.equal(item.hint, 'Points the way the wind blows. A peak on its own has none.', key);
+    // The extra row follows the Shows group as a row of its own (a divider
     // above it), above the highlight group: it configures the slot, not the highlight.
-    // Show unit closes the slot's own rows in view, its Icon row follows under More options;
+    // Unit closes the slot's own rows in view, its Icon row follows under More options;
     // the Alert highlighting card closes the sheet.
     assert.equal(item.joinPrevious, undefined, key + ' is a row of its own');
     const own = slotRowsOf(sheet);
     const shown = inView(own);
     assert.equal(shown[shown.length - 1].messageKey, id.slice(6).toLowerCase() + 'SlotUnit',
-      id + ' must close its slot rows in view with Show unit');
+      id + ' must close its slot rows in view with Unit');
     assert.equal(own[own.length - 1].messageKey, id.slice(6).toLowerCase() + 'SlotIcon', id + ': its Icon row last');
     assert.equal(own[own.length - 1].more, true, id + ': under More options, after the pair\'s rows there');
     assert.deepEqual(sheet.items.slice(own.length).map((i) => i.messageKey || i.text || i.sheetId),
@@ -2985,23 +2336,23 @@ test('the wind and gust sheets carry the direction toggle', () => {
     const unit = sheet.items.indexOf(shown[shown.length - 1]);
     const highlight = sheet.items.findIndex((i) => /^thresh.*On$/.test(i.messageKey || ''));
     assert.ok(mark < sheet.items.indexOf(item) && sheet.items.indexOf(item) < unit && unit < highlight,
-      key + ' must sit between the Value selection group and Show unit, above the highlight switch');
+      key + ' must sit between the Shows group and Unit, above the highlight switch');
   });
 });
 
 test('no other slot sheet carries a direction toggle', () => {
-  schema.tabs.find((t) => t.id === 'watch').sections
+  placeOf(schema, 'watchface:bars').sections
     .filter((s) => s.sheetOnly && s.sheetId !== 'threshWind' && s.sheetId !== 'threshGust')
     .forEach((s) => assert.ok(!s.items.some((i) => /SlotDirection$/.test(i.messageKey || '')),
       s.sheetId + ' must not offer a wind-direction toggle'));
 });
 
-// "Show unit": whether the slot prints its unit after the number. Only the six kinds
+// Unit: whether the slot prints its unit after the number. Only the six kinds
 // whose text the PHONE bakes can offer it — the watch-formatted kinds (distance, heart
 // rate, sleep, battery %) would need the flag on the wire. Each row lives on its kind's
 // own edit sheet, beside the other per-kind display rows.
 // `on`/`off` are the two renderings the hint has to name; `def` is the shipped state.
-// `on`/`off` null = the kind's unit follows the Units tab (wind, gusts), so its hint
+// `on`/`off` null = the kind's unit follows Setup's (wind, gusts), so its hint
 // deliberately names no example: quoting kph there reads as though the toggle also
 // PICKS the unit, and the engine's value-dependent hint keys off the item's own value.
 const UNIT_ROWS = [
@@ -3013,7 +2364,7 @@ const UNIT_ROWS = [
   { sheetId: 'threshDew', key: 'dewSlotUnit', on: '12°', off: '12', def: false },
   { sheetId: 'threshHighLow', key: 'highLowSlotUnit', on: '\u25B221°|\u25BC11°', off: '\u25B221|\u25BC11', def: false }
 ];
-const sheetById = (id) => schema.tabs.find((t) => t.id === 'watch').sections
+const sheetById = (id) => placeOf(schema, 'watchface:bars').sections
   .filter((s) => s.sheetOnly).find((s) => s.sheetId === id);
 
 test('the Date sheet carries the two format pickers, wire-lockstep', () => {
@@ -3027,10 +2378,8 @@ test('the Date sheet carries the two format pickers, wire-lockstep', () => {
   assert.ok(month && full, 'both pickers present');
   // Each picker says WHEN its string is on screen — the sheet's whole job is
   // explaining that the calendar decides which format applies.
-  assert.equal(month.label, 'Date format with calendar');
-  assert.equal(month.hint, 'Used when a calendar is on screen.');
-  assert.equal(full.label, 'Date format without calendar');
-  assert.equal(full.hint, 'Used when no calendar is on screen.');
+  assert.deepEqual([month.label, month.hint], ['Format on screens with the calendar', undefined]);
+  assert.deepEqual([full.label, full.hint], ['Format on screens without the calendar', undefined]);
   // The month list's values ARE the wire vocabulary (index = byte), lockstep with
   // date-format.js and through it the C enum; the full list resolves through
   // dateFullFormatOptions, pinned to the same rule in config-blocks.test.js.
@@ -3042,34 +2391,32 @@ test('the Date sheet carries the two format pickers, wire-lockstep', () => {
   assert.equal(full.defaultValue, 'auto');
 });
 
-test('the six phone-baked slot kinds each carry a Show unit toggle', () => {
+test('the six phone-baked slot kinds each carry a Unit toggle', () => {
   UNIT_ROWS.forEach((row) => {
     const sheet = sheetById(row.sheetId);
     assert.ok(sheet, 'no sheet ' + row.sheetId);
     const item = sheet.items.find((i) => i.messageKey === row.key);
     assert.ok(item, row.sheetId + ' is missing ' + row.key);
     assert.equal(item.type, 'toggle');
-    assert.equal(item.label, 'Show unit');
+    assert.equal(item.label, 'Unit');
     // The hint has to name the concrete effect for THIS kind — "shows the unit" alone
     // leaves the reader guessing what the slot will look like afterwards.
     if (row.on) {
       assert.ok(String(item.hint).indexOf(row.on) !== -1,
         row.key + ' hint must show the unit rendering (' + row.on + ')');
-      assert.ok(String(item.hint).indexOf('instead of ' + row.off + '.') !== -1,
+      assert.ok(String(item.hint).indexOf(row.on + ' instead of ' + row.off) === 0,
         row.key + ' hint must show the bare rendering (' + row.off + ')');
     } else {
-      assert.ok(!/kph|mph|\bkn\b/.test(String(item.hint)),
-        row.key + ' hint must not name a wind unit the Units tab controls');
-      assert.ok(String(item.hint).length > 20, row.key + ' still needs a real hint');
-      // The unit gives way to the direction arrow in a narrow slot (status-lines.js
-      // withUnit after the arrow byte), and the hint says so (settings audit #22).
-      assert.equal(item.hint, 'Prints the unit after the value when it fits. In a narrow left or'
-        + ' right slot, a pair plus the direction arrow leaves no room for it.', row.key);
+      // Setup sets the wind unit, so the hint names none. The unit gives way to the
+      // direction arrow in a narrow slot (status-lines.js withUnit after the arrow byte), and
+      // the hint says so (settings audit #22).
+      assert.equal(item.hint, 'Where it fits. In a left or right slot, two values with an arrow leave no room'
+        + ' for it.', row.key);
     }
-    // Show unit closes the slot's own rows in view (the Icon row follows under More options) — and
-    // on the two alert sheets the row configures the SLOT, not the highlight, so it stays above the
-    // highlight group.
-    const own = inView(slotRowsOf(sheet));
+    // Unit closes the rows of the slot's value (only the Icon row follows) — and on the two
+    // alert sheets the row configures the SLOT, not the highlight, so it stays above the highlight
+    // group.
+    const own = slotRowsOf(sheet).filter((i) => !i.more && !/SlotIcon$/.test(i.messageKey || ''));
     assert.equal(own[own.length - 1], item, row.key + ' closes the slot\'s own rows');
     const highlight = sheet.items.findIndex((i) => /^thresh.*On$/.test(i.messageKey || ''));
     if (highlight !== -1) {
@@ -3087,14 +2434,14 @@ test('the six phone-baked slot kinds each carry a Show unit toggle', () => {
   const temp = sheetById('threshTemp');
   assert.ok(temp.items.findIndex((i) => i.messageKey === 'tempSlotUnit') >
     temp.items.findIndex((i) => i.messageKey === 'tempSlotDisplay'),
-    'tempSlotUnit follows the Value selection row');
+    'tempSlotUnit follows the Shows row');
 });
 
 // The load-bearing part of this feature: an upgrade must not move a single pixel. The
 // four kinds that print a unit today ship ON, the two that never did ship OFF — so the
 // defaults are deliberately NOT uniform, and a blanket true/false would be a regression
 // for one half or the other.
-test('the Show unit defaults: a fresh install\'s, and the legacy look an absent key keeps', () => {
+test('the Unit defaults: a fresh install\'s, and the legacy look an absent key keeps', () => {
   const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
   UNIT_ROWS.forEach((row) => {
     assert.strictEqual(byKey(row.key).defaultValue, row.def,
@@ -3113,13 +2460,13 @@ test('the Show unit defaults: a fresh install\'s, and the legacy look an absent 
     'exactly the four kinds that printed a unit before the toggles keep it while absent');
 });
 
-// The Watch tab's "Reset status bars to defaults" button covers the per-kind display
+// Your status bars' Reset covers the per-kind display
 // rows too (their sheets carry no reset of their own — the threshold group's button is
 // scoped to the thresholds). Because the six defaults are NOT uniform, a blanket
 // reset-to-false would strip kph, hPa and the countdown's d from a bar the user only
 // asked to put back to stock — so pin the reset against the schema, not against a
 // hand-copied list.
-test('resetStatusSlots restores each Show unit toggle to its schema default', () => {
+test('resetStatusSlots restores each Unit toggle to its schema default', () => {
   const PConf = global.PConf;
   const env = { thresholds: true, color: true, health: true };
   // The engine hands actions its defaultAsStored resolver; the tests rebuild the
@@ -3158,29 +2505,27 @@ test('a segmented control too wide for the narrowest phone spans its row, each o
 });
 
 // The sun and moon slots' dialogs: the Sun's, which Sunrise/sunset and Day length open, each slot
-// for itself, says what the two show and holds Sunrise/sunset's Shows, the slot's own; the Moon
+// for itself, holds Sunrise/sunset's Shows, the slot's own, or says what Day length shows; the Moon
 // phase's leads with its Look, and Shows and Name show only where they print something.
-test('the Sun slot\'s dialog: what the two sun slots show, then Sunrise/sunset\'s Shows', () => {
+test('the Sun slot\'s dialog: Sunrise/sunset\'s Shows, or what Day length shows and its Icon', () => {
   const sun = sheetById('threshSun');
   assert.equal(sun.title, 'Sun slot');
-  assert.equal(sun.intro, 'Sunrise/sunset shows the next sunrise or sunset, dawn or dusk, or all 4 in turn, as '
-    + 'you select under Shows. Day length shows how long the sun is up today. Your phone works them out from '
-    + 'your location.');
+  assert.equal(sun.intro, undefined);
+  assert.deepEqual(sun.introNotes, [{ showWhen: { key: '@', eq: 'dayLength' }, text: 'Shows how long the sun is up today.' }],
+    'Day length\'s intro alone: Sunrise/sunset\'s Shows says what its slot shows');
   assert.deepEqual(sun.sheetArgs, slotCatalog.everySlotKey(), 'each slot opens it for itself');
-  assert.deepEqual(sun.items.map((it) => it.messageKey || it.type), ['@SunShows', 'staticText', 'dayLengthSlotIcon']);
-  const [shows, note, icon] = sun.items;
+  assert.deepEqual(sun.items.map((it) => it.messageKey || it.type), ['@SunShows', 'dayLengthSlotIcon']);
+  const [shows, icon] = sun.items;
   // Only Sunrise/sunset has a Shows; Day length's slot opens the same dialog without it.
   assert.deepEqual(shows.showWhen, { key: '@', eq: 'sun' });
   assert.deepEqual([shows.label, shows.options, shows.defaultValue, shows.sticky],
     ['Shows', [['Sunrise and sunset', 'sun'], ['Dawn and dusk', 'twilight'], ['Both', 'both']], 'sun', false],
     'the forecast\'s sunrise and sunset by default, stored only once another is picked');
   assert.deepEqual(shows.hintByValue, {
-    sun: 'The next sunrise or sunset.',
-    twilight: 'The next dawn or dusk: when it gets light in the morning and dark in the evening.',
-    both: 'Dawn, sunrise, sunset, and dusk in turn, each until it passes.'
+    sun: 'The next sunrise or sunset. For this slot only.',
+    twilight: 'The next dawn or dusk: when it gets light in the morning and dark in the evening. For this slot only.',
+    both: 'Dawn, sunrise, sunset, and dusk in turn, each until it passes. For this slot only.'
   });
-  assert.deepEqual([note.showWhen, note.hinted, note.text],
-    [{ key: '@', eq: 'sun' }, true, 'Each slot has its own Shows, so 2 slots can show different times.']);
   // Day length's slot opens it for its Icon row alone, in view, which every Day length slot shares.
   assert.deepEqual([icon.label, icon.more, icon.showWhen],
     ['Icon', undefined, { all: [{ env: 'slotIcons' }, { key: '@', eq: 'dayLength' }] }],
@@ -3196,20 +2541,18 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
     ['moonSlotLook', 'moonSlotShows', 'moonSlotName', 'subheader', 'staticText', 'staticText']);
   const [look, shows, name, header, list, note] = rows;
   assert.deepEqual([look.options, look.defaultValue], [[['Icon + text', 'both'], ['Text', 'text'], ['Icon', 'icon']], 'both']);
-  assert.deepEqual(look.hintByValue, { both: 'Shows the moon as it looks tonight and the text you pick under Shows.',
-    text: 'Shows the text alone.', icon: 'Shows the moon alone.' });
+  assert.deepEqual([look.hint, look.hintByValue], [undefined, undefined], 'the picture of the bar shows each Look');
   assert.deepEqual([shows.options, shows.defaultValue],
     [[['Phase', 'phase'], ['Lit', 'lit'], ['Full moon', 'full']], 'phase']);
   assert.deepEqual(shows.hintByValue, { phase: 'The phase’s name, like Wan gib for waning gibbous.',
     lit: 'How much of the moon is lit, like 89%.', full: 'The day of the next full moon, like Thu or 24 Dec.' });
   assert.deepEqual([name.options, name.defaultValue], [[['Short', 'short'], ['Full', 'full']], 'short']);
   assert.deepEqual(name.hintByValue, {
-    'short': 'Short names, like Wan gib, in every slot. Full shows Waning gibbous in the middle slot.',
-    full: 'Full names, like Waning gibbous, in the middle slot. A side slot shows Wan gib.' });
+    'short': 'Short names, like Wan gib.',
+    full: 'Full names, like Waning gibbous, where they fit: in the middle slot.' });
   assert.equal(header.text, 'Moon phases');
   assert.deepEqual(list.textFrom, { resolver: 'moonPhaseList' });
-  assert.equal(note.text, 'Worked out on your phone from the date, with no internet. South of the equator the picture '
-    + 'is mirrored, as you see the moon there.');
+  assert.equal(note.text, 'South of the equator, the picture is mirrored, as you see the moon there.');
   assert.equal(note.hinted, true, 'the note reads as a hint under the phases, in their card');
   // Shows and Name follow what the Look prints, and Name only names a phase.
   const seen = (item, S) => showWhen.isVisible(item, Object.assign({ env: platform.computeEnv({ platform: 'basalt' }) }, S));
@@ -3221,9 +2564,9 @@ test('the Moon phase slot\'s dialog: Look, Shows while it prints text, Name for 
 
 // The three weather slots from the Provider's other readings take the kind of the item whose glyph
 // they draw (the catalog's boldKind): each has a dialog of its own, which says what it shows. Only
-// the high and low's has rows, its own (config-slot-pair.test.js), with its Icon row under More
-// options; the two others' Icon row is their only row, in view. None has a Bold row, as Bold is one
-// setting now (Bold values, on the Watchface tab).
+// the high and low's has rows of its own (config-slot-pair.test.js) above its Icon row, the two
+// others' Icon row is their only one. None has a Bold row, as Bold is one setting now (Bold values,
+// on the Watchface tab).
 test('the three weather slots\' dialogs: what each shows, the high and low\'s own rows, and no Bold row', () => {
   const DIALOGS = {
     highLow: ['threshHighLow', 'Today\'s high and low slot', 'Shows today\'s high and low temperature.'],
@@ -3246,8 +2589,7 @@ test('the three weather slots\' dialogs: what each shows, the high and low\'s ow
       'highLowSlotUnit'] : [];
     assert.deepEqual(sheet.items.map((it) => it.messageKey), own.concat([code + 'SlotIcon']),
       code + ': its own rows, its Icon row, and no Bold row');
-    assert.equal(sheet.items[sheet.items.length - 1].more, code === 'highLow' ? true : undefined,
-      code + ': its Icon row ' + (code === 'highLow' ? 'under More options' : 'in view, its only row'));
+    assert.equal(sheet.items.some((it) => it.more), false, code + ': every row in view');
   });
   // The notes on where a reading can be missing, each only while it is (weather-sources-page.js
   // weatherFeed): the amount's where the weather model has none (weather-sources-page.test.js shows
@@ -3272,27 +2614,20 @@ test('feedWhen takes a reading and a provider the readings table knows, or fails
   assert.throws(() => feedWhen('rainChance', 'met.no'), /feedWhen: no provider met\.no/);
 });
 
-// Bold is one setting (the owner, 5 Dec): Bold values, the last row of the Watchface tab's
-// Screens card, wherever the watch bolds values (the threshold gate), on for a new install (the
-// owner, 11 Dec: "its easier to read"; an existing install keeps what it had). Every slot's
-// and alert's own Bold row is gone, and the Calendar week slot, whose dialog held its Bold alone,
-// has none (blocks.js NO_DIALOG). Heart rate's, which did too, holds its Icon row now, so its slot
-// has an Edit button only on a watch that draws a pick (blocks.js ICON_ONLY). Daily summary's own
-// Bold values (the owner, 7 Dec) is in its editor, page-only.
-test('Bold values is one switch, the last row in view of Watchface › Screens, and no slot or alert has a Bold row', () => {
-  const wf = schema.tabs.find((t) => t.id === 'watchface');
-  const screens = wf.sections.find((s) => s.id === 'screens');
-  assert.deepEqual(screens.items.map((it) => it.block || it.messageKey), ['screensCard', 'statusBoldAll', 'largeGraphFont'],
-    'the screens\' list, then the switch; Larger graph fonts behind More options (docs/adr/0017)');
-  assert.deepEqual(screens.items.map((it) => Boolean(it.more)), [false, false, true]);
-  assert.deepEqual(screens.items[1], { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold values',
+// Bold is one setting, wherever the watch bolds values (the threshold gate), on for a new install; an
+// existing install keeps what it had. No slot or alert has a Bold row of its own. Daily summary's own
+// Bold values is in its editor, page-only.
+test('Bold values is one switch, in Theme & text, and no slot or alert has a Bold row', () => {
+  const bold = byKey('statusBoldAll');
+  assert.deepEqual(bold, { type: 'toggle', messageKey: 'statusBoldAll', label: 'Bold values',
     defaultValue: true,
-    hint: 'All status bars, alerts, and the forecast graph\'s high and low show their values in bold.',
+    hint: 'In status bars, alerts, and the forecast graph\'s high and low.',
     showWhen: { env: 'thresholds' } });
+  assert.ok(placeOf(schema, 'watchface:style').sections.find((s) => s.id === 'theme').items.indexOf(bold) !== -1);
   assert.deepEqual(items.filter((it) => /Bold/.test(String(it.label || '')) && it.type !== 'subheader')
-    .map((it) => it.messageKey), ['statusBoldAll', 'dailyEditBold'],
+    .map((it) => it.messageKey), ['dailyEditBold', 'statusBoldAll'],
   'two rows on the page are labelled Bold: Bold values, and Daily summary\'s in its editor');
-  const shown = (p) => showWhen.isVisible(screens.items[1], { env: platform.computeEnv({ platform: p }) });
+  const shown = (p) => showWhen.isVisible(bold, { env: platform.computeEnv({ platform: p }) });
   assert.deepEqual(['aplite', 'basalt', 'diorite', 'emery', 'flint'].map(shown), [false, true, true, true, true],
     'not on aplite, which bolds no value');
   const resolve = PConf.sheetResolvers.get('statusSlotEditSheet');
@@ -3342,9 +2677,9 @@ test('resetStatusSlots restores each direction arrow to its schema default', () 
   });
 });
 
-test('no other slot sheet carries a Show unit toggle', () => {
+test('no other slot sheet carries a Unit toggle', () => {
   const owners = UNIT_ROWS.map((r) => r.sheetId);
-  schema.tabs.find((t) => t.id === 'watch').sections
+  placeOf(schema, 'watchface:bars').sections
     .filter((s) => s.sheetOnly && owners.indexOf(s.sheetId) === -1)
     .forEach((s) => assert.ok(!s.items.some((i) => /SlotUnit$/.test(i.messageKey || '')),
       s.sheetId + ' must not offer a unit toggle (the watch formats that kind)'));
@@ -3364,7 +2699,7 @@ test('a goal kind\'s dialog is gated whole, and gateAll keeps a row\'s own showW
   assert.deepEqual(gateAll([{}], null), [{}], 'a null gate gates nothing');
   // The shipped gated sheet still ends up gated: every VISIBLE row carries the health
   // gate (the two hidden companion rows are never drawn, so they never had one).
-  const health = schema.tabs.find((t) => t.id === 'watch').sections
+  const health = placeOf(schema, 'watchface:bars').sections
     .find((s) => s.sheetId === 'threshSteps');
   health.items.filter((i) => i.type !== 'hidden').forEach((i) =>
     assert.match(JSON.stringify(i.showWhen), /"env":"health"/,
@@ -3423,7 +2758,7 @@ test('the Third metric row and every line-style row hide behind the lineStyles c
   assert.equal(thirdSheet.title, 'Third metric');
   assert.ok(thirdSheet.items.indexOf(byKey('fourthLine')) !== -1, 'the picker lives in the Third metric dialog');
   assert.deepEqual(thirdSheet.showWhen, LINE_STYLES_GATE);
-  const linesCard = dialogCard(schema, 'Lines');
+  const linesCard = dialogCard(schema, 'lineMain');
   assert.deepEqual(linesCard.items.find((i) => i.sheetId === 'lineThird').showWhen, LINE_STYLES_GATE);
   assert.equal(linesCard.items.find((i) => i.sheetId === 'lineThird').label, 'Third metric');
   assert.deepEqual(byKey('secondaryLineStyle').showWhen, { all: [LINE_STYLES_GATE] });
@@ -3485,7 +2820,7 @@ test('a stored stripe on a metric that cannot be one shows the drawn style and s
   const env = STYLED_ENV;
   const LABELS = { line: 'Thin line', bold: 'Thick line', dots: 'Square dots', x: '× marks',
     stripeTop: 'Stripe at top', stripeBottom: 'Stripe at bottom' };
-  // Each line's style row lives in that line's own dialog (Graphs › Forecast › Lines).
+  // Each line's style row lives in that line's own dialog (a graph's dialog opens it).
   let openEdit = null;
   const render = (S) => {
     const cx = { S, ENV: env, USERDATA: {}, openColor: null, openSelect: null, openDate: null, openEdit,
@@ -3557,13 +2892,13 @@ test('pressureScale hint copy quotes the curve core (no drift)', () => {
   }
 });
 
-// --- Graph colors (Graphs tab, Forecast pane) -----------------------------------
+// --- Graph colors (a graph's dialog) ---------------------------------------------
 // One card on the pane with one row that opens the Graph colors dialog; the dialog holds one row
 // for the temperature, one per graph metric and the night band, each opening its own sheet. Every colour
 // is a CONCRETE per-polarity value defaulting to the built-in line-style.js resolves
 // today, so a picker opens with the colour the graph already draws highlighted — no Auto
 // sentinel, no curated palette.
-const graphCard = () => dialogCard(schema, '');
+const graphCard = () => dialogCard(schema, 'graphColors');
 const graphColorsDialog = () => graphsTab().sections.find((s) => s.sheetId === 'graphColors');
 const graphSheets = () => graphsTab().sections.filter((s) => s.sheetOnly && /^gc/.test(s.sheetId));
 const gcSheetById = (id) => graphSheets().find((s) => s.sheetId === id);
@@ -3583,21 +2918,20 @@ test('a graph\'s dialog carries ONE Graph colors card, a row with no title above
   assert.equal(dialogCards(schema).filter((c) => c.items.some((it) => it.sheetId === 'graphColors')).length, 1, 'one card');
   // Its row is visible without a tap; nothing in the dialog folds away but More options.
   assert.equal(graphDialog(schema).collapsible, undefined);
-  // One nav row, labelled for what it opens: the Graph colors dialog, its rows counted; it carries
-  // the theme gate, and a card with no row to show drops out (engine buildCards), so a B&W theme
+  // One nav row, labelled for what it opens: the Graph colors dialog; it carries the theme gate, and a card with no row to show drops out (engine buildCards), so a B&W theme
   // leaves no empty card under the plain subheader.
-  assert.deepEqual(card.items, [{ type: 'sheet', sheetId: 'graphColors', label: 'Graph colors',
-    hint: 'Pick the colors of the temperature, each metric, and the night shading.', navNote: '10', capabilities: ['COLOR'],
-    showWhen: { key: 'theme', nin: ['bw', 'bw-light'] } }]);
+  const row = card.items.find((it) => it.sheetId === 'graphColors');
+  assert.deepEqual(row, { type: 'sheet', sheetId: 'graphColors',
+    label: 'Graph colors', hint: 'For the temperature, each metric, and the night shading.',
+    capabilities: ['COLOR'], showWhen: { key: 'theme', nin: ['bw', 'bw-light'] } });
   const dialog = graphColorsDialog();
   assert.equal(dialog.sheetOnly, true);
   assert.equal(dialog.title, 'Graph colors');
   assert.ok(dialog.intro, 'the dialog says what its rows are');
   assert.equal(dialog.pinBlock, 'forecastPreview', 'the forecast preview pinned atop it');
   assert.deepEqual(dialog.capabilities, ['COLOR']);
-  assert.deepEqual(card.head, { type: 'subheader', text: '' },
-    'its own card on every watch, the Pebble Time 2 too since its Shading and colors card went to the screens (docs/adr/0017)');
-  [card.items[0], dialog].forEach((sec) => {
+  assert.deepEqual(card.head, { type: 'subheader', text: '' }, 'a card without a title on every watch');
+  [row, dialog].forEach((sec) => {
     assert.deepEqual(sec.capabilities, ['COLOR']);
     assert.deepEqual(sec.showWhen, { key: 'theme', nin: ['bw', 'bw-light'] });
     // Both gates, evaluated: a B&W theme or a B&W watch hides the whole card, header
@@ -3798,7 +3132,7 @@ test('the Weather tab is display-only: its own keys, blocks, and no watch coupli
   assert.equal(tab.label, 'Weather');
   assert.equal(schema.tabs.findIndex((t) => t.id === 'weather'), 0, 'leads the tab bar');
   // Leading the bar is not the same as opening the page: Watchface keeps that
-  // until the user flips the Misc toggle.
+  // until the user asks for the Weather tab in Setup.
   assert.deepEqual(tab.openWhen, { key: 'startOnWeatherTab', eq: true },
     'the Weather tab opens the page only on request');
   assert.equal(schema.tabs.find((t) => t.id === 'watchface').openDefault, true,
@@ -3840,36 +3174,19 @@ test('the Weather tab is display-only: its own keys, blocks, and no watch coupli
   }));
 });
 
-test('every day-max Value selection row carries its by-value hints; AQI adds its source note', () => {
-  // One sentence set per SELECTED mode, none for Now, pinned verbatim on each kind's
-  // own noun and samples. AQI keeps a resolver (blocks.js dayMaxHint) for its source
-  // note, which closes the row's own hintByValue entry (the engine's args.staticHint), so
-  // its args carry the notes alone (one copy, no drift).
-  const byKey = (k) => items.find((i) => i.messageKey === k);
-  const never = ' Tomorrow\'s peak never triggers Alert highlighting.';
-  const hints = (noun, sample) => ({
-    max: 'Shows the highest ' + noun + ' left today while that peak is still ahead or happening now.'
-      + ' After it, the slot shows tomorrow\'s peak with Tomorrow\'s peak mark, or the current reading'
-      + ' if tomorrow\'s isn\'t known.' + never,
-    both: 'Shows the ' + noun + ' now and the highest left today, like ' + sample + ', while that peak'
-      + ' is still ahead or happening now. After it, tomorrow\'s peak takes its place with'
-      + ' Tomorrow\'s peak mark, or the current reading shows alone if tomorrow\'s isn\'t known.' + never
-  });
-  assert.deepEqual(['uv', 'wind', 'gust', 'aqi'].map((p) => byKey(p + 'SlotDisplay').hintByValue), [
-    hints('UV index', '3/7'), hints('wind', '12/30'), hints('gusts', '20/45'),
-    hints('air quality index', '42/58')
-  ]);
-  assert.deepEqual(['uv', 'wind', 'gust'].map((p) => byKey(p + 'SlotDisplay').hintFrom),
-    [undefined, undefined, undefined], 'no resolver where no note applies');
-  assert.deepEqual(byKey('aqiSlotDisplay').hintFrom, {
+test('AQI\'s Shows adds the note on its source, which the resolver reads from its args', () => {
+  // blocks.js dayMaxHint closes the row's own hintByValue entry (the engine's
+  // args.staticHint) on the note, so the args carry the notes alone. Its hints and those of the
+  // other kinds: test/page/alerts/config-thresholds.test.js.
+  assert.deepEqual(items.find((i) => i.messageKey === 'aqiSlotDisplay').hintFrom, {
     resolver: 'dayMaxHint',
     args: {
       notes: {
         key: 'aqiSource',
         fallback: 'waqi',
         byValue: {
-          waqi: ' Your AQI provider (WAQI) has no forecast, so the current reading shows.',
-          auto: ' Auto mostly reads WAQI, which has no forecast, so the current reading shows.'
+          waqi: ' WAQI has no forecast, so the slot shows the current value.',
+          auto: ' Auto mostly reads WAQI, which has no forecast, so the slot shows the current value.'
         }
       }
     }
@@ -3879,7 +3196,7 @@ test('every day-max Value selection row carries its by-value hints; AQI adds its
 test('the day-max sheets\' keys are exactly the catalog\'s dayMaxSettingKeys', () => {
   // Reset and renderSignature take their keys from the catalog; the sheets build theirs
   // in dayMaxRows. The two must never drift apart, or a new row would neither reset nor
-  // re-bake. The Show unit, direction and Icon rows are the kinds' own, not the day max's.
+  // re-bake. The Unit, direction and Icon rows are the kinds' own, not the day max's.
   const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
   const kinds = new RegExp('^(' + catalog.DAY_MAX_KINDS.join('|') + ')Slot');
   const fromSheets = items.map((i) => i.messageKey)
@@ -3887,19 +3204,19 @@ test('the day-max sheets\' keys are exactly the catalog\'s dayMaxSettingKeys', (
   assert.deepEqual([...new Set(fromSheets)].sort(), catalog.dayMaxSettingKeys().slice().sort());
 });
 
-test('a dialog\'s lists are plain selects, but the lists of plugins, which a phone can list a dozen of', () => {
+test('a dialog\'s lists are plain selects, but the long ones, which are searched: plugins, countries and regions', () => {
   // Inside a sheetOnly section a `select` lists its options in a sheet over the dialog
   // (config-ui engine renderPickSheet), and a searchSelect its options with its search box over
-  // them: the plugins a Plugin value slot's Add value lists (plugin-value-page.test.js draws it),
-  // in a slot's Add values and in a countdown's (which hides it: a countdown's plugin is its
-  // kind's), and the dozen Add a plugin countdown lists (countdown-page.test.js).
+  // them: the plugins of a slot's Add values and of a countdown's (which hides it: a countdown's
+  // plugin is its kind's), the dozen Add a plugin countdown lists, and the holidays' Country and Region.
   const inSheets = [];
   schema.tabs.forEach((t) => t.sections.forEach((sec) => {
     if (sec.sheetOnly) { sec.items.forEach((it) => inSheets.push({ sheet: sec.sheetId, item: it })); }
   }));
   assert.deepEqual(inSheets.filter((e) => e.item.type === 'searchSelect')
     .map((e) => e.sheet + ':' + e.item.messageKey),
-  ['pluginValueAdd:@PluginValueAddPlugin', 'pluginValueAdd:@PluginValueAddPlugin', 'countdownAdd:countdownAddKind']);
+  ['pluginValueAdd:@PluginValueAddPlugin', 'calendar:holidayCountry', 'calendar:holidayRegion',
+    'pluginValueAdd:@PluginValueAddPlugin', 'countdownAdd:countdownAddKind']);
   // The rule has something to hold: the slot and alert sheets carry plain selects.
   const selects = inSheets.filter((e) => e.item.type === 'select').map((e) => e.item.messageKey);
   assert.ok(selects.indexOf('uvSlotSeparator') !== -1 && selects.indexOf('alertUvNextDayMark') !== -1,
@@ -3920,7 +3237,7 @@ test('no key is a colour in one item and another type in the next', () => {
   assert.ok(Object.keys(types).filter((k) => types[k].has('color')).length > 10, 'the rule has colours to hold');
 });
 
-test('Settings Theme is a dropdown of Auto, Light, Dark, Black', () => {
+test('the settings page\'s Theme is a dropdown of Auto, Light, Dark, Black', () => {
   let found = null;
   (function walk(n) {
     if (!n || typeof n !== 'object') { return; }

@@ -211,10 +211,9 @@ URL leaves them, the same on every watch, and apart from them the watch's App's 
 A preset is on while an Apply of it would change none of the page's settings
 (`saved-presets-on.js`); with none on, the page's look is Your
 settings, not saved as a preset. It holds how the watch looks and nothing else (the owner,
-12 Dec: "just the looks"): the settings of the Watchface, Status bars and Graphs tabs and of the
-bars' On demand items that are off their default, but for those that say how the watch behaves
-(screen switching, the battery saver, the dim backlight, the night theme's hours) or hold the
-user's own values (the goals, the heart-rate scale, a slot's countdown date, the week's first day,
+12 Dec: "just the looks"): the settings of the Watchface tab and of the bars' On demand items that
+are off their default, but for those that say how the watch behaves (screen switching, the battery
+saver, the dim backlight, the night theme's hours) or hold the user's own values (the goals, the heart-rate scale, a slot's countdown date, the week's first day,
 12h or 24h) (`saved-presets-look.js` lookKeys, the one place that says which, pinned per watch by
 `test/saved-presets-look.golden.json`). It never holds a private setting
 (`src/pkjs/settings/domain/private-settings.js`: the API keys, the location, the user's own words,
@@ -547,7 +546,7 @@ the condition's short form alone, and it cuts the date.
 _Avoid_: abbreviation.
 
 **Bold values**:
-The one Bold setting, a switch, the last row of the Watchface tab's Screens card (`statusBoldAll`;
+The one Bold setting, a switch, in Watchface › Style's Theme & text card (`statusBoldAll`;
 the owner, 5 Dec: all bold, or off), on for a new install (the owner, 11 Dec: "its easier to
 read"), while an existing install keeps what it had: off unless it was turned on
 (`clay-settings.js` upgradeBackfill). On, every value the status bars and the alerts
@@ -594,7 +593,7 @@ The status slot that shows the day's highest and lowest temperature, the high fi
 puts a mark before each value (`status_line.h` STATUS_TEXT_MARK_HIGH and _LOW), and the watch
 draws a small filled triangle in its place, pointing up before the high and down before the low
 (`status_text_marks.h`), as do the settings page's pictures (`watch-text.js` markShape). Between
-them stands the slot's separator, the bar by default; its Show unit puts the degree after each
+them stands the slot's separator, the bar by default; its Unit puts the degree after each
 value, off by default. A pair too long for its slot drops its spaces, then its units, then its
 separator (`status-pair.js` formatHighLow), so the units fit only a middle slot. Where the
 Battery saver's window runs past midnight, the slot shows tomorrow's pair, marked with ». Its
@@ -664,7 +663,7 @@ _Avoid_: hide, snooze (the Battery saver's word: its On demand item is `snooze`,
 snoozes in its hours).
 
 **Double flick to dismiss**:
-The switch, on the Alerts tab's About alerts card, by which flicks in a row dismiss a big alert
+The switch, on the Alerts tab's Your alerts card, by which flicks in a row dismiss a big alert
 (*After a flick*): one for every big alert, on by default. Its label says how many flicks it
 takes, two, or three while *Double flick* is on, when the page calls it Triple flick to dismiss
 (`alerts-page.js` alertFlickDismissLabel). Off, no flick dismisses one, a flick still shrinks
@@ -860,10 +859,10 @@ _Avoid_: Left axis values (the old name), axis values (the graph dialog's card i
 How a screen shows its forecast graph on emery: High and low, Grid lines, Grid line values and
 Day / night shading (`viewHighLow<i>`, `viewGridLines<i>`, `viewGridValues<i>`, `viewShading<i>`;
 `view-cycle.js` `GRAPH_DISPLAY`). The forecast graph row's Edit in the screen editor opens the
-**forecast graph sheet** over it: the screen's picture, the four, then under More options
-"High/low includes feels-like & dew point" (one setting for every graph, `graph-styles.js`
+**forecast graph sheet** over it: the screen's picture, the four, then
+"High and low from all lines" (one setting for every graph, `graph-styles.js`
 SHARED), then Edit graph, which opens the graph's dialog (its lines, rain bars and colors). Larger
-graph fonts, every graph's labels, sits in the Watchface tab's Screens card. A value the screen
+graph fonts, every graph's labels, sits beside Bold values in Watchface › Style. A value the screen
 has none of is its graph style's stored one, so settings stored before read as they did.
 `src/pkjs/forecast-graphs/domain/graph-display.js` reads and writes them, and the phone lays them
 over the graph's values in the record it sends for the screen: two screens with one graph and two
@@ -1000,7 +999,7 @@ keeps one per provider and kind. A fetch reuses it for the same request at a pla
 its kind serves it: a forecast or the other readings' fill as it was kept, for the rest of its
 refresh slot within the hour it was kept in; the UV fill for a few hours, re-anchored to the hour
 the new forecast starts at; the days fill for as long, with its own first hour.
-Force weather fetch drops them, and a fetch on its way then keeps nothing it asked for before.
+Update weather on save drops them, and a fetch on its way then keeps nothing it asked for before.
 _Avoid_: forecast cache (the Weather tab has a cache of its own), response cache.
 
 ## Radar
@@ -1011,7 +1010,7 @@ weather provider: DWD (best radar in Germany, exact spot and nearby area), Met.n
 radar in the Nordics, exact spot), Rainbow (global satellite and radar nowcast, exact spot,
 worldwide) or Tomorrow.io (ML nowcast on the user's own key, exact spot, worldwide). Every
 source answers the same interface, and "off" is itself a source whose tuples clear the radar.
-Rainbow is two sources, and the Radar provider picker (Graphs tab › Rain radar) offers both.
+Rainbow is two sources, and Rain radar in Setup › Data sources offers both.
 "Rainbow (limited)" (id `rainbow`) is shared Rainbow: it goes through the project's proxy
 on the project's key and its monthly allowance, so it refreshes at most every
 30 minutes. That is one request per UTC-aligned half-hour slot, wherever the watch is:

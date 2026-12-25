@@ -178,11 +178,11 @@ test('snapshot includes the gust direction toggle as a real boolean', () => {
   assert.strictEqual(buildSettingsSnapshot({}).gustSlotDirection, false);
 });
 
-// The three reported "Show unit" toggles (wind, gusts, temperature), same lockstep rule
+// The three reported Unit toggles (wind, gusts, temperature), same lockstep rule
 // again.
 const UNIT_FIELDS = ['windSlotUnit', 'gustSlotUnit', 'tempSlotUnit'];
 
-test('snapshot includes the wind, gust and temperature Show unit toggles as real booleans', () => {
+test('snapshot includes the wind, gust and temperature Unit toggles as real booleans', () => {
   UNIT_FIELDS.forEach((key) => {
     assert.strictEqual(buildSettingsSnapshot({ [key]: true })[key], true, key + ' reports on');
     assert.strictEqual(buildSettingsSnapshot({ [key]: false })[key], false, key + ' reports off');
@@ -194,7 +194,7 @@ test('snapshot includes the wind, gust and temperature Show unit toggles as real
 // also default from), so flipping a default can never leave telemetry reporting the old
 // one, and a column cannot lie about a default. seedDefaults backfills the keys at boot,
 // so this is belt and braces.
-test('an absent Show unit key reports what it renders, not false', () => {
+test('an absent Unit key reports what it renders, not false', () => {
   const catalog = require('../../../src/pkjs/status-bars/domain/status-line-catalog.js');
   const snap = buildSettingsSnapshot({});
   UNIT_FIELDS.forEach((key) => {
@@ -210,7 +210,7 @@ test('snapshot includes windUnits and distanceUnits', () => {
   assert.equal(buildSettingsSnapshot({ distanceUnits: 'imperial' }).distanceUnits, 'imperial');
 });
 
-// The Units tab's feels-like formula, raw like tempSlotDisplay (absent = the default).
+// The feels-like formula, raw like tempSlotDisplay (absent = the default).
 // Lockstep: it is also in the Deno .strip() schema (telemetry-ingest/handler.ts).
 test('snapshot includes feelsFormula raw', () => {
   assert.equal(buildSettingsSnapshot({ feelsFormula: 'steadman' }).feelsFormula, 'steadman');
@@ -265,7 +265,7 @@ test('snapshot reports onDemand, batteryLowLevel and batteryLowDisplay', () => {
   assert.equal(battery.batteryLowDisplay, 'value');
 });
 
-// The Rain alert dialog's "Replaces the slot": read like the thresholds blob packs it
+// The Rain alert dialog's "Replace slot text": read like the thresholds blob packs it
 // (status-thresholds.js rainAlert), absent where onDemand is. 3.2.0's alertsReplaceSlot
 // is no longer sent.
 test('snapshot reports rainReplacesSlot where On demand exists', () => {
@@ -939,9 +939,9 @@ const HEAVIEST_CUSTOM = Object.assign({}, HEAVIEST_SETTINGS, {
   layoutPreset: 'custom', healthMode: 'all', radarMode: 'graph', viewCount: '3',
   viewTop0: 'cal3', viewBody0: 'none', viewUpper0: 'weather', viewLower0: 'radar',
   viewOrder0: 'ABCT', viewAlign0: 'bottom',
-  viewTop1: 'radar', viewBody1: 'none', viewUpper1: 'health', viewLower1: 'weather',
+  viewTop1: 'radar', viewUpper1: 'health', viewLower1: 'weather',
   viewOrder1: 'ABCT', viewClockOff1: true, viewStripOff1: true, viewAlign1: 'bottom',
-  viewTop2: 'cal2', viewBody2: 'none', viewUpper2: 'radar', viewLower2: 'health',
+  viewTop2: 'cal2', viewUpper2: 'radar', viewLower2: 'health',
   viewOrder2: 'ACBT', viewClockOff2: false, viewStripOff2: true, viewAlign2: 'center',
   // Graph styles (emery): the flick screens' forecast graphs on styles 2 and 3, both at 5 days,
   // the longest option, so graphStyleCount and the screens' lengths report: the second screen's
@@ -1192,7 +1192,7 @@ test('snapshot reports each screen\'s length option on emery only, as an int: 12
   });
 });
 
-// High/low includes feels-like & dew point: emery only, as chosen (forecast-axis.js scale: absent or
+// High and low from all lines: emery only, as chosen (forecast-axis.js scale: absent or
 // junk reads the default), the Draw from precedent; every other watch, and an unknown one, reports
 // nothing. The High and low it qualifies is each screen's (graphDisplay0..2, below).
 test('snapshot reports the high and low\'s scale on emery only, as chosen, and the first graph\'s High and low no more', () => {
@@ -1636,7 +1636,7 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // and adding the Weather tab's three, made it 2745 of 4096, headroom 1351. The graph
 // styles (graphStyleCount, graphStyle2Hours, graphStyle3Hours; 3.0.0, emery only, the
 // custom fixture's flick screens on styles 2 and 3) made it 2810 of 4096, headroom 1286.
-// The rain alert's Replaces the slot and the weather condition's Look and Bold made it
+// The rain alert's Replace slot text and the weather condition's Look and Bold made it
 // 2896 of 4096, headroom 1200. Later fields made it 3394. The Plugin value slots' count and
 // icons (seven slots, one with each icon, in place of one icon) made it 3438 of 4096,
 // headroom 658. Their Looks made it 3469 of 4096, headroom 627. Their Label's field and the
@@ -1660,7 +1660,7 @@ test('reporting default agrees with the wire painting the built-in', () => {
 // the app slots (the Next event's field) made it 4094 of 4096, headroom 2. The Bold values switch in place
 // of the two Bold rows the header reported (the phone battery's and the weather condition's) made it
 // 4043 of 4096, headroom 53. Today's high and low on the Pebble Time 2 alone, with its own Separator
-// and Show unit, and the app slots' warnings, none of which the header reports, left it at 4043 of
+// and Unit, and the app slots' warnings, none of which the header reports, left it at 4043 of
 // 4096, headroom 53. The status slots' Icon picks, which the header doesn't report either, left it
 // there. The settings page's warnings, each kind's letter with its count after it, at their longest
 // (the page's 20 warnings, every kind among them: one character each), made it 4077 of 4096,

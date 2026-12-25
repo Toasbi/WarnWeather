@@ -43,7 +43,7 @@ test('decoded HTML contains app blocks (blocks.js) and PConf.engine.boot()', fun
 // test that loads blocks.js as its own Node module (require() exists there) while silently
 // throwing in the real webview the moment a user opened the Watchface tab. Execute the ACTUAL
 // generated script in a sandbox with no `require`, the way the webview runs it, and drive
-// the Watchface tab's watch preview, the Screens card and the Clock font pictures for real.
+// the Watchface tab's watch preview, the Screens card and the clock's Font pictures for real.
 test('generated page renders the Watchface tab preview without require() (webview has none)', function () {
     var vm = require('vm');
     var url = settings.generateUrl({ values: settings.getDefaults(), watchInfo: { platform: 'basalt' }, userData: {} });

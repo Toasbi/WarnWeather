@@ -141,7 +141,7 @@ test('registers into PConf.hooks', function () {
     assert.deepEqual(_H[0].keys, OB.HEAL_KEYS, 'the heal names the keys it may write');
 });
 
-test('onSubmit raises a GPS cache below the update interval up to the interval', function () {
+test('onSubmit raises a GPS interval below the update interval up to the interval', function () {
     var store = { locationMode: 'gps', location: '', provider: 'wunderground', owmApiKey: '', fetchIntervalMin: '60', gpsCacheMin: '30' };
     var initial = { provider: 'wunderground', owmApiKey: '', location: '' };
     var ctx = { get: function (k) { return store[k]; }, set: function (k, v) { store[k] = v; }, getInitial: function (k) { return initial[k]; } };
@@ -149,7 +149,7 @@ test('onSubmit raises a GPS cache below the update interval up to the interval',
     assert.equal(store.gpsCacheMin, '60');
 });
 
-test('onSubmit leaves a GPS cache at or above the interval unchanged', function () {
+test('onSubmit leaves a GPS interval at or above the interval unchanged', function () {
     var store = { locationMode: 'gps', location: '', provider: 'wunderground', owmApiKey: '', fetchIntervalMin: '15', gpsCacheMin: '30' };
     var ctx = { get: function (k) { return store[k]; }, set: function (k, v) { store[k] = v; }, getInitial: function () { return ''; } };
     OB.onSubmit(ctx);
@@ -158,7 +158,7 @@ test('onSubmit leaves a GPS cache at or above the interval unchanged', function 
 
 // --- the tomorrow.io budget guard at save time --------------------------------------
 // The page snaps fetchIntervalMin into its budget list only while that row renders (the
-// General tab); the radar provider/mode it depends on are edited on the Radar tab.
+// Setup tab); the screens, which decide whether the radar is fetched, are on the Watchface tab.
 function budgetCtx(over) {
     var store = Object.assign({
         provider: 'tomorrowio', radarProvider: 'tomorrowio', radarMode: 'graph',
@@ -174,7 +174,7 @@ test('onSubmit fits an interval the tomorrow.io budget no longer affords', funct
     var b = budgetCtx();
     OB.onSubmit(b.ctx);
     assert.equal(b.store.fetchIntervalMin, '15', 'the item default, which fits');
-    assert.equal(b.store.gpsCacheMin, '15', 'and the GPS cache raise sees the fitted interval');
+    assert.equal(b.store.gpsCacheMin, '15', 'and the GPS interval\'s raise sees the fitted interval');
 });
 
 test('onSubmit leaves an interval alone when it fits, the guard is off, or no tomorrow.io call is made', function () {
@@ -196,7 +196,7 @@ test('onSubmit leaves an interval alone when it fits, the guard is off, or no to
 });
 
 // --- the own-key Rainbow budget guard at save time ------------------------------------
-// "Rainbow (own key)" is picked on the Radar tab, the interval lives on General. Its free
+// "Rainbow (own key)" is a Rain radar source with a free plan of its own. That
 // plan's 10,000 calls a month cover 5-minute updates with no night pause (8,928 in a
 // 31-day month), so Save keeps every step of the ladder.
 function rainbowCtx(over) {

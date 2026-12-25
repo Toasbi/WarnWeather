@@ -62,8 +62,7 @@ test('the device settings URL stays under the WebView URL cap with worst-case us
   for (let i = 0; i < 20; i += 1) {
     notices.push({ key: i < WARNING_NOTICES.length ? WARNING_NOTICES[i] : 'n' + i, type: 'error', since: now,
       watch: 'OpenWeatherMap rejected the request (401)', provider: 'Brightsky (Deutscher Wetterdienst)',
-      reason: 'refused', html: '<b>OpenWeatherMap</b> rejected the request (HTTP 401). Check the API key in the '
-        + 'Weather tab and that the One Call by Call subscription is enabled for it.' });
+      reason: 'refused' });
   }
   store[KEYS.NOTICES_KEY] = JSON.stringify(notices);
   // An install from before the new-feature tips: none seen, so the card's tips ride along

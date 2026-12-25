@@ -422,7 +422,7 @@ test('a freshly scraped key that is refused too reports WU not answering, with a
   const wu = new WundergroundProvider();
   const notice = notices.noticeForFailure(out.failures[0], wu.name, 1, undefined, wu.shortName);
   assert.equal(notice.watch, 'Wunderground not answering', 'never "API key error"');
-  assert.equal(notice.html, '<b>Weather Underground</b> is not answering. The watch tries again in about an hour.');
+  assert.equal(notice.key, 'unavailable', 'the neutral "not answering", at once');
   assert.equal(log.scrapes, 1, 'exactly one re-scrape');
   assert.deepEqual(log.api, ['revokedkey', 'neverworks']);
   assert.equal(out.key, null, 'the refused key is dropped, so the retry scrapes afresh');
@@ -497,7 +497,7 @@ test('a cached WU key is kept on a failure that is not a key refusal', () => {
   assert.equal(out.key, 'cachedkey');
 });
 
-// --- the Units tab's feels-like formula ----------------------------------------
+// --- the feels-like formula ---------------------------------------------------
 // v1 hourly rh (%) + wspd (mph) and the v3 observation's relativeHumidity + windSpeed
 // feed 'steadman'; an hour without rh keeps WU's own feels_like.
 const feelsLikeF = require('../../../../src/pkjs/weather/domain/feels-like.js').feelsLikeF;

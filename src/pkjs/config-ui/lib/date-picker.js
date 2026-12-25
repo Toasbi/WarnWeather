@@ -209,7 +209,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
     // Touch events, not pointer events: once the browser takes a native pan it sends
     // pointercancel and never pointerup, while touchend still arrives.
     var touchHeld = false;
-    
+
     /**
      * Center each date wheel on its selected option.
      *
@@ -235,7 +235,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         suppressWheelScroll = false;
       }
     }
-    
+
     /**
      * Align after layout, and once after the opening animation when first shown.
      *
@@ -260,7 +260,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
         alignDateWheels(dlg);
       });
     }
-    
+
     /**
      * Find the wheel option nearest the visible center.
      *
@@ -282,7 +282,7 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
       return nearest
         ? parseInt(nearest.getAttribute('data-date-value'), 10) : null;
     }
-    
+
     /**
      * Commit and cancel every pending date wheel before a date render or close.
      * All selected parts are combined before clamping so the caller renders once.
@@ -380,13 +380,11 @@ var PConf = (typeof PConf !== 'undefined') ? PConf
   }
 
   PConf.datePicker = {
-    MONTH_NAMES: MONTH_NAMES,
     formatDateValue: formatDateValue,
     readDateParts: readDateParts,
     parseDateParts: parseDateParts,
     dateValueFromParts: dateValueFromParts,
     renderDateTrigger: renderDateTrigger,
-    renderDateWheel: renderDateWheel,
     renderDateWheels: renderDateWheels,
     renderDateModal: renderDateModal,
     createDateWiring: createDateWiring

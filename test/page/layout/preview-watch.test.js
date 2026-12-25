@@ -127,23 +127,24 @@ test('each view is a card of its own, the screen edge to edge on its own backgro
   assert.equal(dark.length, 3, 'three cards');
   dark.forEach((c) => assert.match(c, /background:#000000/, 'a dark watch: black cards'));
   cards(settings({ layoutPreset: 'compactCal', theme: 'light' })).forEach((c) => assert.match(c, /background:#FFFFFF/));
-  const watchface = schema.tabs.find((t) => t.id === 'watchface');
-  assert.equal(watchface.pinBare, true, 'the tab pins the block without a card of its own');
+  const [screens] = schema.tabs.find((t) => t.id === 'watchface').panes;
+  assert.deepEqual([screens.pinBlock, screens.pinBare], ['watchPreview', true],
+    'the Screens pane pins the block without a card of its own');
   const body = eng.renderBody(schema, 'watchface', { S: settings(), ENV: env, USERDATA: {}, collapsed: {},
     evalCtx: Object.assign({}, settings(), { env: env }), schema: schema, moreOpen: {} });
   assert.match(body, /<div class="pin-blk bare"><div class="wpv /);
 });
 
 /**
- * One rule's declarations, by its selector as written (comments dropped; a rule nested in an
- * @media block is not read).
+ * One rule's declarations, by its selector as written, alone or in a list (comments dropped; a rule
+ * nested in an @media block is not read).
  * @param {string} css A stylesheet.
  * @param {string} selector The rule's selector.
  * @returns {string} Its declarations, '' when the sheet has no such rule.
  */
 function ruleOf(css, selector) {
   const rule = css.replace(/\/\*[\s\S]*?\*\//g, '').split('}').map((r) => r.split('{'))
-    .find((r) => r.length === 2 && r[0].trim() === selector);
+    .find((r) => r.length === 2 && r[0].split(',').some((s) => s.trim() === selector));
   return rule ? rule[1] : '';
 }
 
@@ -241,7 +242,7 @@ test('aplite draws a single Default view; emery its own 200×228 screen', () => 
   assert.match(pw.watchPreview(S, plat.computeEnv({ platform: 'emery' }), {}), /viewBox="-12 -12 224 252"/);
 });
 
-test('the calendar: its week as Start week on says, today in its cell, Auto taking the weekday\'s colour', () => {
+test('the calendar: its week as Week starts on says, today in its cell, Auto taking the weekday\'s colour', () => {
   const env = plat.computeEnv({ platform: 'basalt' });
   const c = cycle(settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off' }), 'basalt');
   const friday = new Date(2026, 10, 6), sunday = new Date(2026, 10, 8);
@@ -285,7 +286,7 @@ test('the clock: the samples\' 15:00 in the time colour and the picked face\'s w
   assert.equal(svg({ timeFont: 'leco' }).indexOf('>15:00</text>'), -1, 'no stand-in text');
 });
 
-test('a light theme draws black on white, the status rows print the Status bars tab\'s slots', () => {
+test('a light theme draws black on white, the status rows print the bars\' slots', () => {
   const env = plat.computeEnv({ platform: 'basalt' });
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off', theme: 'light',
     statusForecastLeft: 'city', statusForecastMid: 'empty', statusForecastRight: 'empty', statusBoldAll: false });
@@ -321,9 +322,9 @@ test('a side slot\'s weather condition: the whole name beside an empty middle, t
   assert.ok(shows(emery, 'Partly cloudy') && shows(emery, 'Berlin'), 'emery: both whole');
 });
 
-// The Status bars tab's bar pictures print the text the watch shows: the short form where
+// The bars' pictures print the text the watch shows: the short form where
 // the watch's row swaps it in, not the whole name cut short by the page. In regular weight.
-test('the Status bars tab\'s bar pictures print the short form where the watch does', () => {
+test('the bars\' pictures print the short form where the watch does', () => {
   const sbp = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off',
     statusForecastLeft: 'condition', statusForecastMid: 'city', statusForecastRight: 'empty', citySlotIcon: true,
@@ -344,9 +345,9 @@ test('the Status bars tab\'s bar pictures print the short form where the watch d
 // The date's short form, the shorter format its format falls back to (date_format.h): beside the
 // Icon + text battery's "80%|5d" the default Watch bar of the 144 px watches leaves the date 31
 // px, too few for any month's "Jul 2026" (46 px) to "May 2026" (56), so the watch draws the month
-// alone, and so do the Status bars tab's pictures. The Pebble Time 2's wider bar keeps the whole
+// alone, and so do the bars' pictures. The Pebble Time 2's wider bar keeps the whole
 // date (72 px for its 56 to 66). In regular weight.
-test('the Status bars tab\'s bar pictures print the date\'s short form where the watch does', () => {
+test('the bars\' pictures print the date\'s short form where the watch does', () => {
   const sbp = require('../../../src/pkjs/page/status-bars/preview-status-bars.js');
   const S = settings({ layoutPreset: 'compactCal', radarMode: 'off', healthMode: 'off', statusTopLeft: 'aqi',
     statusTopMid: 'date', statusTopRight: 'battery', batterySlotLook: 'both', batterySlotDisplay: 'both',
@@ -390,9 +391,8 @@ function watchfaceBody(S, env) {
     evalCtx: Object.assign({}, S, { env: env }) });
 }
 
-// The Layout card's preset row is a list of names (the owner, 2026-11-06): the pinned watch at
-// the top of the tab already draws the views the picked preset gives. Only aplite has the card
-// now; every other watch edits its screens.
+// The Layout card's preset row is a list of names: the pinned watch at the top of the pane already
+// draws the views the picked preset gives. Only aplite has the card; every other watch edits its screens.
 test('only aplite has a Layout card: its three calendars by name, with no pictures', () => {
   [['basalt', 0], ['emery', 0], ['diorite', 0], ['aplite', 3]].forEach((p) => {
     const env = plat.computeEnv({ platform: p[0] });
@@ -401,8 +401,6 @@ test('only aplite has a Layout card: its three calendars by name, with no pictur
     assert.equal(opts.length, p[1], p[0] + ': one option per offered preset');
     assert.ok(!/class="pic( on)?" role="radio" aria-checked="(true|false)" data-k="layoutPreset"/.test(html),
       p[0] + ': no picture cards for the presets');
-    assert.ok(/class="pic( on)?" role="radio" aria-checked="(true|false)" data-k="timeFont"/.test(html),
-      p[0] + ': the Clock font row keeps its pictures');
   });
   assert.equal(global.PConf.pictureResolvers.get('layoutPresetPicture'), undefined, 'no preset picture resolver');
 });
@@ -422,7 +420,7 @@ test('the calendar marks the holidays the phone holds for the picked country, in
   assert.deepEqual(day(cal({}), 11), ['#FFFFFF', '400'], 'a regional one is not the whole country\'s');
   assert.deepEqual(day(cal({ holidayRegion: 'DE-BY' }), 11), ['#007DCE', '700'], 'but is its region\'s');
   assert.deepEqual(day(cal({ holidayCountry: 'AT' }), 3), ['#FFFFFF', '400'], 'another country: nothing held');
-  assert.deepEqual(day(cal({ holidaysEnabled: false }), 3), ['#FFFFFF', '400'], 'Holiday highlight off');
+  assert.deepEqual(day(cal({ holidaysEnabled: false }), 3), ['#FFFFFF', '400'], 'Holidays off');
   assert.deepEqual(day(cal({}, {}), 3), ['#FFFFFF', '400'], 'nothing cached');
   assert.deepEqual(day(cal({ theme: 'bw' }), 3), ['#FFFFFF', '700'], 'a B/W theme: the ink, still bold');
 });

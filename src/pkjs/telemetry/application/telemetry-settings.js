@@ -25,11 +25,11 @@
 //
 // A field earns its place by telling watches apart. Settings that read the same on every
 // 2.6 watch were dropped (the UV and temperature pairs' presentation, the AQI slot's
-// mode, the wind slot's direction, three Show unit toggles, the six Draw from / Bars
+// mode, the wind slot's direction, three Unit toggles, the six Draw from / Bars
 // from picks, the settings page's own theme), and so was provider: every event already
 // carries the weather provider it fetched from.
 
-// unitEnabled — a Show unit toggle, read like the bake prints the slot.
+// unitEnabled — a Unit toggle, read like the bake prints the slot.
 var slotText = require('../../status-bars/domain/slot-text.js');
 var batteryDays = require('../../status-bars/domain/battery-days.js');
 // wantedPluginValues: the values the Plugin value slots shown read.
@@ -100,7 +100,7 @@ var COUNTDOWN_SECONDS = Object.keys(countdownSettings.SECONDS).map(function (cod
     return seconds !== 'never';
 });
 
-// The Show unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has four more:
+// The Unit toggles worth a field (status-line-catalog.js UNIT_TOGGLES has four more:
 // pressure, rain countdown and dew point read the same on every 2.6 watch, and Today's high and
 // low's is the Pebble Time 2's alone).
 var REPORTED_UNIT_TOGGLES = ['windSlotUnit', 'gustSlotUnit', 'tempSlotUnit'];
@@ -653,7 +653,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
     var snapshot = {
         temperatureUnits: safe.temperatureUnits,
         tempSlotDisplay: safe.tempSlotDisplay,
-        // The Units tab's feels-like formula ('provider' | 'steadman'), raw like
+        // The feels-like formula ('provider' | 'steadman'), raw like
         // tempSlotDisplay: an absent key reads as the default ('provider').
         feelsFormula: safe.feelsFormula,
         // The UV, wind and gust slots' display mode ('current' | 'max' | 'both'), raw
@@ -755,7 +755,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // bars in the onDemand code's letters (on-demand.js telemetryMoreCode). Absent while none
         // of them is ticked, and where onDemand is. Lockstep with handler.ts -- deploy it first.
         onDemandMore: onDemand.telemetryMoreCode(safe, env),
-        // The Rain alert dialog's "Replaces the slot" (true, the default, takes the place of
+        // The Rain alert dialog's "Replace slot text" (true, the default, takes the place of
         // the slot on its side; false sits beside it), read like the thresholds blob packs it
         // (status-thresholds.js rainAlert). Absent where onDemand is: aplite has no On
         // demand. Lockstep with handler.ts -- deploy it first.
@@ -844,7 +844,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // whose big alerts answer a flick (platform.js env.alertFlick: emery); absent while none is
         // one (countdownFlick above). Lockstep with handler.ts -- deploy it first.
         countdownFlicks: countdownFlick,
-        // Double flick to dismiss, the About alerts card's switch (on as it ships): false while it
+        // Double flick to dismiss, the Your alerts card's switch (on as it ships): false while it
         // is off and the watch is sent a big alert (dismissOff above), absent otherwise. Lockstep
         // with handler.ts -- deploy it first.
         alertFlickDismiss: dismissOff ? false : undefined,
@@ -877,7 +877,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // Set only when the header outgrew MAX_SETTINGS_BYTES and lost its longest text fields
         // (fitHeader). Lockstep with handler.ts -- deploy it first.
         settingsTrimmed: undefined,
-        // emery only: the one watch with the toggle (schema.js shows the row there alone).
+        // emery only: the one watch with the toggle (screens-schema.js shows the row there alone).
         largeGraphFont: isEmery ? Boolean(safe.largeGraphFont) : undefined,
         // Each screen's Forecast length (docs/adr/0016), the option its forecast graph draws: 12 /
         // 24 / 48 (48 = the long span, whatever its label), or 72 / 120 for 3 days and 5 days, 0 for
@@ -901,7 +901,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         graphDisplay2: screenDisplay(2),
         // Graph styles (3.0.0, emery only): how many exist (1-6). Lockstep with handler.ts.
         graphStyleCount: env.graphStyles ? graphStyles.count(safe) : undefined,
-        // High/low includes feels-like & dew point, emery only (the one watch that offers it), one
+        // High and low from all lines, emery only (the one watch that offers it), one
         // setting for every screen and graph (graph-styles.js SHARED), as chosen (forecast-axis.js
         // scale: absent or junk reads the default): whether it applies at all is each screen's High
         // and low (graphDisplay0..2) and the line fields. Lockstep with handler.ts -- deploy it first.
@@ -962,7 +962,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         colorSaturday: safe.colorSaturday,
         colorUSFederal: safe.colorUSFederal,
         // The settings page's Weather tab, which the watch never sees: whether the page
-        // opens on it (Setup > Misc, read like the page's openWhen: only true is on), how
+        // opens on it (Setup › Settings page, read like the page's openWhen: only true is on), how
         // long ago the page last drew its graphs, and how many places it has saved.
         startOnWeatherTab: safe.startOnWeatherTab === true,
         weatherTabSeenDays: weatherTabSeenDays(safe.weatherTabSeenAt, now),
@@ -971,7 +971,7 @@ function buildSettingsSnapshot(settings, watchInfo, nowMs, warnings) {
         // ones aside, by the kind's letter (warningsCode). '' for none.
         warnings: warningsCode(warnings)
     };
-    // The reported "Show unit" toggles, each read the way the bake prints the slot
+    // The reported Unit toggles, each read the way the bake prints the slot
     // (slot-text.js unitEnabled, its absent value from the catalog's UNIT_TOGGLES, the
     // table page/settings/schema.js defaults from), so a flipped default can never
     // desynchronize what telemetry reports from what the watch renders: an absent key

@@ -145,7 +145,7 @@ var TIPS = [
         // row has the screen's Forecast length, its dropdown showing the hours, whose picker offers
         // 3 days and 5 days, and its Edit, which opens the screen's forecast graph sheet
         // (custom-layout-schema.js graphSection) with the Grid lines switch. Grid lines had a tip of
-        // its own, on the Graphs tab, until they went to the screens; 3.6.0 had not shipped it. Show
+        // its own, on the Graphs pane, until they went to the screens; 3.6.0 had not shipped it. Show
         // me brings the Screens card into view: the screens and Add screen.
         html: '3-day and 5-day graphs, Daily summary with each day\'s weather icon, high and low, and grid lines. ' +
             'On the Watchface tab, Add screen has many more ready-made screens. Or tap a screen, then Daily ' +
@@ -183,13 +183,13 @@ var TIPS = [
         // the Alerts tab's Sky card (page/alerts/alerts-schema.js odMoon). The item is wherever the
         // Alerts tab is, which is where the slots are: every watch but aplite (platform.js
         // isOnDemandPlatform). With them, the Icon row of each slot's dialog with a fixed icon
-        // (status-bars/domain/slot-icons.js), in view or under its More options (schema.js
+        // (status-bars/domain/slot-icons.js), in view or under its More options (status-bars-schema.js
         // slotIconRow), so the step stops at the Edit button, and says many slots: Moon phase and
         // Sunrise/sunset have no Icon row, nor do City, the weather condition and the app slots, and a
         // pick changes every slot set to that item (the row's hint says so). The rows are where the watch draws
         // a pick (slotIconsOffered), which is where the slots are but on a watch the page cannot name:
         // the tip shows where both are (RELEASE.md: features share a tip where they reach the same
-        // watches). Show me brings the Status bars tab's Your status bars card into view: every bar,
+        // watches). Show me brings the Status bars pane's Your status bars card into view: every bar,
         // whose slots it opens.
         html: 'Status bars can show humidity, precipitation amount, moon phase, and day length. For dawn ' +
             'and dusk, set a slot to Sunrise/sunset and tap Edit, and to pick the icon of many slots, tap Edit ' +
@@ -206,7 +206,7 @@ var TIPS = [
         // for an install that saw 3.4.0's tip or none (that tip is retired: RETIRED_IDS): its dialog's
         // Add value (page/status-bars/plugin-value-page.js addPlugins), which also leads an app with
         // a slot of its own to that slot. Both are offered where the Plugin value is. Show me brings
-        // the Status bars tab's Your status bars card into view: any bar.
+        // the Status bars pane's Your status bars card into view: any bar.
         html: 'Status bars have slots of their own for your apps: Tide, Stock, Weather station, and Smart ' +
             'home. For any other app, set a slot to Plugin value, tap Edit, and then tap Add value.',
         open: { section: 'yourBars' },
@@ -267,10 +267,9 @@ var TIPS = [
         id: 'blackTheme',
         since: '3.3.0',
         title: 'A black settings page',
-        html: 'This page can match the Pebble app\'s Black theme. On the Setup tab, open Advanced ' +
-            'and set Settings Theme to Black.',
-        // Show me opens the Advanced card, folded at first, and brings it into view.
-        open: { section: 'advanced' }
+        html: 'This page can match the Pebble app\'s Black theme. On the Setup tab, under Settings page, ' +
+            'set Theme to Black.',
+        open: { section: 'settingsPage' }
     }
 ];
 

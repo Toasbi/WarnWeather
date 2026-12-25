@@ -484,7 +484,7 @@ static void expect_in(const char *tag, const char *what, int got, int want) {
 }
 
 // A kind whose bold cell rides the alerts byte, past the full bold area, reads its own two
-// bits alone: the rain look and Replaces the slot below keep theirs, and neither the other
+// bits alone: the rain look and Replace slot text below keep theirs, and neither the other
 // such kind's cell beside it, bit 7 above them, the bold area nor the Battery byte reaches it.
 // A pre-alerts blob (every install at upgrade time) has no alerts byte: the default.
 static void alerts_byte_bold_checks(const char *tag, int kind, int shift, int other, int other_shift) {
@@ -551,7 +551,7 @@ static void rain_display_tests(void) {
     // The reserved value 3 reads as the legacy look.
     blob[THRESH_ALERTS_OFFSET] = 3;
     expect("rain.reserved", rain_of(blob, n), THRESH_RAIN_DISPLAY_TEXT);
-    // Bits 2-7 (Replaces the slot, the two bold cells, the reserved bit 7) never leak into
+    // Bits 2-7 (Replace slot text, the two bold cells, the reserved bit 7) never leak into
     // the look.
     blob[THRESH_ALERTS_OFFSET] = (uint8_t)(0xFC | 2);
     expect("rain.reserved_bits_ignored", rain_of(blob, n), THRESH_RAIN_DISPLAY_MINUTES);

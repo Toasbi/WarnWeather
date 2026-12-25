@@ -167,6 +167,24 @@ test('shell.html sizes the colour readout to fit a row beside the Edit button', 
     'and 33px is the height the trimmed readout has to fit inside');
 });
 
+test('shell.html: the pane switcher\'s rules outrank the segmented control\'s, whose wider padding would push it '
+  + 'past a 320 px phone\'s edge', () => {
+  assert.match(shell, /\.seg\.pane-seg \{[^}]*width: 100%/);
+  assert.match(shell, /\.seg\.pane-seg button \{[^}]*padding: 7px 6px/);
+  assert.doesNotMatch(shell, /\n\s*\.pane-seg/, 'one class ties with .seg, and the later rule wins');
+});
+
+test('shell.html: the small buttons take a tap around them, each placing the area by itself', () => {
+  const area = /([^{}]*)\{ content: ''; position: absolute; top: -10px; right: -5px; bottom: -10px; left: -5px; \}/.exec(shell);
+  assert.ok(area, 'the shared rule');
+  ['.ssel-modal-close', '.rng-max-edit', '.vchip .vx'].forEach((sel) => {
+    assert.ok(area[1].indexOf(sel + '::after') !== -1, sel);
+    assert.ok(shell.indexOf('  ' + sel + ' { position: relative;') !== -1, sel + ' holds its area');
+  });
+  // The header's icons place theirs in their own files (news.js, support.js, warnings-panel.js).
+  ['#newsHint', '#bmcHint', '#warnHint'].forEach((id) => assert.ok(area[1].indexOf('.hdr ' + id + '::after') !== -1, id));
+});
+
 test('shell.html gives the Edit button a height floor so a control-less row matches the slots', () => {
   // `.row .rgt.has-pen` stretches the button to whatever control sits beside it, but a
   // type:'sheet' row has an EMPTY control cell — without this floor its Edit button

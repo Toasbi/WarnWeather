@@ -371,6 +371,5 @@ module.exports = {
     movePluginValueOntoValues: movePluginValueOntoValues,
     moveAppValuesIntoAppSlots: moveAppValuesIntoAppSlots,
     emptyRetiredSlots: emptyRetiredSlots,
-    RETIRED_SLOT_ITEMS: RETIRED_SLOT_ITEMS,
-    SLOT_DEFAULTS_BEFORE_2_7: SLOT_DEFAULTS_BEFORE_2_7
+    RETIRED_SLOT_ITEMS: RETIRED_SLOT_ITEMS
 };

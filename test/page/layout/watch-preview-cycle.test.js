@@ -46,7 +46,7 @@ test('each preset\'s Default view, in the watch\'s order', () => {
   assert.deepEqual(off('compactDense'), off('compactCal'), 'dense with no row to add is compact');
   assert.deepEqual(off('noCal'), [['Watch bar', 'Clock', 'Forecast bar', 'Forecast']]);
   assert.deepEqual(off('bogus'), off('compactCal'), 'an unknown preset reads as Compact calendar');
-  // Swap clock and status row: the forecast row moves under the clock, next to the graph.
+  // Status row below the clock: the forecast row moves under the clock, next to the graph.
   assert.deepEqual(cycleBands({ layoutPreset: 'compactCal', healthMode: 'off', radarMode: 'off', swapClockStatus: true }),
     [['Watch bar', 'Calendar (2 rows)', 'Clock', 'Forecast bar', 'Forecast']]);
 });

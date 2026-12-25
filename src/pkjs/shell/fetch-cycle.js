@@ -366,7 +366,7 @@ function createFetchCycle(deps) {
         if (!platformLib.computeEnv(deps.getWatchInfo()).radar) {
             // The watch compiles the radar out (aplite: no WW_RAIN_RADAR) and drops
             // every RAIN_RADAR_* tuple, so skip the request and leave the keys out
-            // of the send. The Radar settings tab is hidden there, so an install
+            // of the send. The radar's settings are hidden there, so an install
             // whose settings were never saved still holds the 'graph' default — the
             // gate has to live here, not in the stored radarMode. An unknown
             // platform (no watchInfo) stays radar-capable, as in computeEnv.

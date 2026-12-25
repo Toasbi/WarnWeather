@@ -28,14 +28,9 @@
         // Watchface: a square watch, its strap above and below, the time on its face.
         'tab-watchface': glyph('<rect x="5.5" y="5.5" width="13" height="13" rx="3"/>'
             + '<path d="M8.6 5.5l.6-3h5.6l.6 3M8.6 18.5l.6 3h5.6l.6-3M9.5 12h5"/>'),
-        // Status bars: two rows of values.
-        'tab-status': glyph('<rect x="3.5" y="5" width="17" height="5.5" rx="2"/><rect x="3.5" y="13.5" width="17" height="5.5" rx="2"/>'
-            + '<path d="M9 5v5.5M15 13.5V19"/>'),
         // Alerts: a warning sign.
         'tab-alerts': glyph('<path d="M10.3 4.2L2.6 17.6A2 2 0 0 0 4.3 20.6h15.4a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z"/>'
             + '<path d="M12 9.5v4.2M12 17.2v.1"/>'),
-        // Graphs: a line rising over an axis.
-        'tab-graphs': glyph('<path d="M3.5 3.5v17h17"/><path d="M7.5 15.5l3.6-4.4 3.3 2.6 5.1-6.4"/>'),
         // Setup: three sliders.
         'tab-setup': glyph('<path d="M4 6.5h8M18 6.5h2M4 12h2M10 12h10M4 17.5h11M19 17.5h1"/>'
             + '<circle cx="15" cy="6.5" r="2.3"/><circle cx="8" cy="12" r="2.3"/><circle cx="17" cy="17.5" r="2.3"/>')

@@ -183,7 +183,7 @@ test('Escape in a name field still keeps the old name', async () => {
 
 test('New status bar opens its dialog with the name field in one tap: Back closes both, keeping the name', () => {
   const page = boot({ provider: 'dwd' }, 'emery');
-  page.clickTab('watch');
+  page.clickTab('watchface:bars');
   page.tapAction('newBar');
   const made = dialogShown(page);
   assert.ok(made && /^bar-/.test(made), 'the new bar\'s dialog');
@@ -227,7 +227,7 @@ test('a tab switch closes the dialog and keeps its entry for the page', async ()
   page.openTabSheet('setup', 'weatherSources');
   assert.equal(page.phone.layers, 1);
   await nextTap();
-  page.clickTab('graphs');
+  page.clickTab('watchface:graphs');
   assert.equal(page.modal.innerHTML, '', 'the switch closed the dialog');
   assert.deepEqual(page.phone.calls.go, [], 'and the page kept the entry: no step back');
 });
@@ -426,7 +426,7 @@ test('the screen editor: Back closes a bar\'s dialog over it first, then the edi
   assert.equal(editorTitle(page), 'Flick 1');
   assert.equal(page.phone.layers, 1, 'the editor has an entry');
   await nextTap();
-  page.tapEditor({ se: 'editbar', j: 0 });
+  page.tapEditor({ se: 'edit', j: 0 });
   assert.ok(/^bar-/.test(dialogShown(page)), 'the bar\'s dialog over the editor');
   assert.equal(page.phone.layers, 2);
   page.phone.back();

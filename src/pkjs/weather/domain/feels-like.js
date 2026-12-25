@@ -1,7 +1,7 @@
 // src/pkjs/weather/domain/feels-like.js
 //
 // Steadman apparent temperature ("feels like") for providers whose API exposes
-// no feels-like field (DWD/Brightsky, Met.no) — and, under the Units tab's
+// no feels-like field (DWD/Brightsky, Met.no) — and, under the Feels-like formula's
 // Steadman option, for every provider that sources humidity (the resolvers at
 // the bottom of this file):
 //
@@ -85,7 +85,7 @@ function feelsLikeFromDewF(tempF, dewPointF, windKmh) {
     return steadmanF(tempC, saturationVaporPressureHpa(dewC), windKmh);
 }
 
-// The Units tab's feelsFormula setting — which feels-like a provider ships:
+// The feelsFormula setting (Setup › Data sources › Weather) — which feels-like a provider ships:
 //   'provider' — the value the weather service itself reports where it has one.
 //                tomorrow.io and Weather Underground follow the US heat-index /
 //                wind-chill rule, which equals the air temperature between

@@ -3,7 +3,7 @@
 // the header, the slider and its cards; levelLook: the warn look and the two colours),
 // levelRows (both back to back, a goal kind's whole group), the two voices every word of
 // the group comes from, and the next-day mark options. Shared by schema.js (the goal kinds'
-// slot sheets, the day-max slots' Tomorrow's peak mark) and the Alerts tab, so neither has to
+// slot sheets, the day-max slots' Tomorrow's mark) and the Alerts tab, so neither has to
 // require the other. Plain CommonJS with an unguarded require(), like schema.js itself:
 // the schema is built in PKJS and reaches the page as data.
 var STATUS_THRESHOLDS = require('../../alerts/domain/status-thresholds.js');
@@ -22,15 +22,14 @@ var COLOR_THEME_WHEN = gates.COLOR_THEME_WHEN;
 // The contract's goal flag (status-thresholds.js isGoalKind) packs the same three
 // kinds; test/page/alerts/config-thresholds.test.js pins the labels to it.
 //
-// The intros are the only place the levels are explained now that the Watch-tab card
-// is gone. Both lead with what the pair IS: the slider is always live (the weather pair
-// also sets when the alert icon shows, highlighting or not), so the intro must not read
-// as if the numbers were the highlight's alone. The weather group has NO switch of its own
+// The intros are the only place the levels are explained. The weather pair also sets when the
+// alert icon shows, highlighting or not, so its intro must not read as if the numbers were the
+// highlight's alone. The weather group has NO switch of its own
 // — it sits in the kind's Alert sheet, whose 'Alert' switch shows the icon, while the
-// slot's 'Alert highlighting' switch lives in the slot sheet — so its intro says the look
-// applies to the alert icon always and to the slot only while that switch is on. The
+// slot's 'Alert highlighting' switch lives in the slot sheet — so its intro says what the
+// levels do to the alert, then who else uses them. The
 // goal group keeps its switch (goal kinds have no alert). Neither speaks of bold: a value at a
-// warn or danger level prints in bold whatever the Bold values switch (Watchface › Screens)
+// warn or danger level prints in bold whatever the Bold values switch (Watchface › Style)
 // says, which only the warn look's None hint tells (the owner, 6 Dec: the switch's hint leaves
 // the levels out).
 // The warn box is the group's warn look (thresh<K>WarnLook — none / outline / fill;
@@ -54,13 +53,15 @@ var ALERT_VOICE = {
     // title says what the pair is for, the label which two values the thumbs set.
     rangeLabel: 'Warn · danger',
     // No switch on the group: a weather kind's highlight switch is the slot sheet's
-    // 'Alert highlighting' row (schema.js highlightToggle), and its alert's switch heads the
+    // 'Alert highlighting' card (status-bars-schema.js highlightSwitch), and its alert's switch heads the
     // Alert sheet.
     switchLabel: null,
-    intro: 'Set the warn and danger levels for this value. From the warn level, the alert icon ' +
-        'gets the Warn look below, and from the danger level it is filled. A status slot ' +
-        'showing this value does the same while its Alert highlighting is on.',
+    intro: 'The alert shows from the warn level and stands out more from the danger level. A status ' +
+        'slot with Alert highlighting uses the same levels.',
     lookLabel: 'Warn look',
+    // The Warn look is one of the dialog's More options, as the colors are; the goals' Close look
+    // stays in view.
+    lookInMore: true,
     colorLabels: {warn: 'Warn color', danger: 'Danger color'},
     // Unset = AUTO: the theme fg for warn, the contract's red for danger (see the
     // colour rows in levelRows).
@@ -81,7 +82,7 @@ var ALERT_VOICE = {
             fill: 'At night (black-and-white theme) this looks the same as danger.'
         },
         sameColor: 'Warn and danger use the same color, so this looks like ' +
-            'danger. Pick a different warn color.'
+            'danger. Select a different warn color.'
     }
 };
 var GOAL_VOICE = {
@@ -89,11 +90,7 @@ var GOAL_VOICE = {
     rangeLabel: 'Close · goal',
     // Aria-only: the switch rides the group header, whose intro carries the meaning.
     switchLabel: 'Goals',
-    // "On color watches": on B&W the looks are drawn in the theme's ink and the color
-    // pickers below are hidden.
-    intro: 'Set the close and goal levels for this value. With the switch on, getting close ' +
-        'draws the Close look below, and reaching the goal fills the slot. On color watches, ' +
-        'you can change the colors below.',
+    intro: 'The slot gets the Close look when you\'re near your goal, and fills when you reach it.',
     lookLabel: 'Close look',
     colorLabels: {warn: 'Close color', danger: 'Goal fill color'},
     // Green = the celebration look, for both levels.
@@ -114,12 +111,12 @@ var GOAL_VOICE = {
             fill: 'At night (black-and-white theme) this looks the same as a reached goal.'
         },
         sameColor: 'Close and goal use the same color, so this looks like ' +
-            'a reached goal. Pick a different close color.'
+            'a reached goal. Select a different close color.'
     }
 };
 /**
- * The next-day mark options — the day-max slots' "Tomorrow's peak mark", each metric
- * alert's "Tomorrow's mark" and the Moon phase's, one list so they cannot drift — labelled
+ * The next-day mark options — the day-max slots' and each metric alert's "Tomorrow's
+ * mark" and the Moon phase's, one list so they cannot drift — labelled
  * on a sample peak of 6 from the formatter's own table, so each label shows where its mark
  * lands (three lead the number, the star trails it). 'none' would print a bare 6, which
  * reads as no choice at all, so it is spelled out.
@@ -139,7 +136,7 @@ function nextDayMarkOptions(sample) {
 // reset — and, in the goal voice only, the Goals switch), a zoned
 // dual-thumb slider for the warn/danger pair, and the warn look + two color
 // pickers. A weather kind's group has no switch: its highlight switch is the slot
-// sheet's 'Alert highlighting' row (schema.js highlightToggle), and its warn look + colors style the alert
+// sheet's 'Alert highlighting' card (status-bars-schema.js highlightSwitch), and its warn look + colors style the alert
 // icon whether or not that is on, so they are always live. Values live in the kind's
 // DISPLAYED unit (wind unit / km-mi / hours); a blank pair means the kind's seed
 // pair (status-thresholds.js resolvedPair), and toggling off keeps the pair — the
@@ -151,35 +148,33 @@ function nextDayMarkOptions(sample) {
 // on aplite / with health off); color pickers additionally hide on B&W
 // (capability + bw theme).
 // The group has ONE home per kind: the goal kinds' slot sheet
-// (schema.js goalSlotSheet), and for the five alert kinds the
+// (status-bars-schema.js goalSlotSheet), and for the five alert kinds the
 // alert sheet their Alerts-tab row opens (alerts-schema.js alertSheet) — their slot
-// sheets carry a row to it instead (schema.js alertSlotSheet's alertLevelsRow), so every key
+// sheets carry a row to it instead (status-bars-schema.js alertSlotSheet's alertLevelsRow), so every key
 // renders in exactly one place.
 // It is built in two halves: levelLead (the header, the slider and the hidden companions)
 // and levelLook (the warn look and the two colours). A goal sheet runs them back to back
-// (levelRows); an alert sheet puts its Look, Days and mark between them (the owner's
-// order, 2026-10-01: the levels, the Look row, then the rest). An alert's notes on its
-// default levels sit in its dialog's intro card (alerts-schema.js alertSheet introNotes).
+// (levelRows); an alert sheet puts its Look, Days and mark between them: the levels, the Look
+// row, then the rest.
 /**
  * The levels half of a kind's group: sub-header, (a voice with a switch) the switch, the
  * slider, then the slider's two hidden companions.
  * @param {string} keyStem Kind key stem, e.g. 'Steps' (thresh<Stem>Warn/...).
  * @param {Object} voice GOAL_VOICE or ALERT_VOICE: every word the group says, and
  *     whether it carries a switch of its own.
- * @param {string} hint Per-kind unit/scale hint under the slider (HTML allowed; '' for
- *     none).
+ * @param {(string|{resolver: string, args: Object})} hint What stands under the slider: a goal
+ *     kind's unit ('Steps per day.'), or the resolver that writes it (an alert kind's note on its
+ *     default levels).
  * @param {?Object} gate Extra showWhen for the whole group, or null.
+ * @param {Object} [offWhen] When the slider goes inert: a goal group's own switch being off.
  * @returns {Object[]} Those items, in order.
  */
-function levelLead(keyStem, voice, hint, gate) {
-    // The slider is ALWAYS live: the warn level is not the highlight's alone — a
-    // weather kind's alert icon shows from it whether or not the slot is coloured
-    // (status-wire bakedAlerts), so it must stay editable with the switch off.
-    // For a GOAL kind the highlight-only rows below (warn look + color pickers) go
-    // VISIBLE but disabled (muted, inert — the sheet shows what turning it on
-    // offers) while its switch is off. A weather
-    // kind's rows never do: they style its alert icon too, which the slot's switch
-    // does not touch. The toggle itself is STORED state — the one source of
+function levelLead(keyStem, voice, hint, gate, offWhen) {
+    // A weather kind's group is always live: its alert shows from the same levels and in the
+    // same look, whether or not the slot is coloured (status-wire bakedAlerts). A goal has no
+    // alert, so with its switch off its levels do nothing (the watch gets them as zeros,
+    // kindConfig) and its slider and look go inert together: visible but muted, so the sheet
+    // shows what turning it on offers. The toggle itself is STORED state — the one source of
     // "highlight on" (kindConfig's enable bit); pre-split blobs were backfilled from
     // their pair by migrations/v1_24.js. It writes no numbers: a blank pair already
     // means the kind's seed, which follows the unit and AQI-scale pickers.
@@ -210,15 +205,15 @@ function levelLead(keyStem, voice, hint, gate) {
         dangerKey: 'thresh' + keyStem + 'Danger',
         maxKey: 'thresh' + keyStem + 'Max',
         // The group's title and reset ride its card header; the row names the two values
-        // its thumbs set, which is also what its info text (or '?') hangs off. No
-        // disabledWhen: see the top of this function.
+        // its thumbs set, which is also what its info text (or '?') hangs off.
         label: voice.rangeLabel,
         defaultValue: '',
-        hint: hint,
+        disabledWhen: offWhen,
         // The chips' words ride the args: the resolver owns the numbers, the voice
         // the wording.
         rangeFrom: {resolver: 'thresholdRange', args: {keyStem: keyStem, chips: voice.chips}}
     };
+    range[typeof hint === 'string' ? 'hint' : 'hintFrom'] = hint;
     lead.push(range);
     // Every plain item in the group carries the same gate; applying it in one pass
     // (gateAll) means an item added above cannot forget its gate line. (The warn
@@ -243,16 +238,11 @@ function levelLead(keyStem, voice, hint, gate) {
  * @param {string} keyStem Kind key stem, e.g. 'Steps'.
  * @param {Object} voice GOAL_VOICE or ALERT_VOICE.
  * @param {?Object} gate Extra showWhen for the whole group, or null.
- * @param {Object} [offWhen] When these highlight-only rows go inert: a goal group's own
- *     switch being off. Absent for an alert group, whose rows style the alert icon too
- *     and so are always live.
- * @param {boolean} joinsAbove Whether the warn look keeps its joinPrevious. In a goal
- *     sheet it follows the hidden companions, which the engine's join look-ahead counts as
- *     a row, so the join has never shown there; in an alert sheet it follows Tomorrow's
- *     mark or Days, and a join would glue it to them, so it starts its own group.
+ * @param {Object} [offWhen] When these rows go inert: a goal group's own switch being off.
+ *     Absent for an alert group, whose rows style the alert icon too and so are always live.
  * @returns {Object[]} The warn look, warn color and danger color rows.
  */
-function levelLook(keyStem, voice, gate, offWhen, joinsAbove, moreLook) {
+function levelLook(keyStem, voice, gate, offWhen) {
     var colorWhen = gates.bothWhen(gate, COLOR_THEME_WHEN);
     var warnLook = {
         // The warn look — the box drawn at the warn level (a goal kind's "close"),
@@ -283,12 +273,12 @@ function levelLook(keyStem, voice, gate, offWhen, joinsAbove, moreLook) {
         showWhen: gate || undefined,
         disabledWhen: offWhen
     };
-    // Deleted rather than built without it, so a goal sheet's warn look keeps its key
-    // order (the golden pins goal sheets byte for byte).
-    if (!joinsAbove) { delete warnLook.joinPrevious; }
-    // An alert's warn look is one of its More options; a goal's stays in view (the
-    // colours are More options on both).
-    if (moreLook) { warnLook.more = true; }
+    // Under More options it follows the alert's Days or Tomorrow's mark, which it has nothing to
+    // do with: a group of its own.
+    if (voice.lookInMore) {
+        delete warnLook.joinPrevious;
+        warnLook.more = true;
+    }
     return [warnLook, {
         // An unset (or black / white) colour is AUTO — status-thresholds.js
         // thresholdColor, the one rule for the packer, the page and the on-open heal
@@ -328,13 +318,12 @@ function levelLook(keyStem, voice, gate, offWhen, joinsAbove, moreLook) {
  * @param {string} hint Per-kind unit/scale hint under the slider (HTML allowed; '' for
  *     none).
  * @param {?Object} gate Extra showWhen for the whole group, or null.
- * @param {Object} [offWhen] When the highlight-only rows (warn look + color pickers)
- *     go inert: the group's own switch being off.
+ * @param {Object} [offWhen] When the group's rows go inert: its own switch being off.
  * @returns {Object[]} The group's items: sub-header, (a voice with a switch) the
  *     switch, slider, the two hidden companions, warn look, warn color, danger color.
  */
 function levelRows(keyStem, voice, hint, gate, offWhen) {
-    return levelLead(keyStem, voice, hint, gate).concat(levelLook(keyStem, voice, gate, offWhen, true));
+    return levelLead(keyStem, voice, hint, gate, offWhen).concat(levelLook(keyStem, voice, gate, offWhen));
 }
 
 module.exports = {

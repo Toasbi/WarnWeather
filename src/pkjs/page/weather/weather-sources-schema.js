@@ -1,8 +1,8 @@
 // src/pkjs/page/weather/weather-sources-schema.js — ES5, PKJS-parsed. Where the weather comes
-// from, split out of schema.js like alerts-schema.js: the Weather row of Setup › Data sources,
-// and the Weather dialog it opens (dialogSections, which schema.js puts after the card): the
-// Provider picker with its options and its texts, Open-Meteo's Model picker under it, the calls a
-// day, its key row, and the pickers of the dialog's Other sources list. The notes' texts and the
+// from: the Weather row of Setup › Data sources, and the Weather dialog it opens (dialogSections,
+// which schema.js puts after the card): the Provider picker with its options and its texts,
+// Open-Meteo's Model picker under it, the calls a day, its key row, the feels-like formula, and the
+// pickers of the dialog's Other sources list. The notes' texts and the
 // pickers' options are weather-sources-page.js's. Plain CommonJS: the schema is built in PKJS and
 // reaches the page as data.
 
@@ -20,11 +20,11 @@ var WORDS = words.WORDS;
 var PROVIDER_OPTIONS = [
     ['Deutscher Wetterdienst', 'dwd', {desc: 'Best in Germany · no key', short: 'DWD'}],
     ['Met.no', 'metno', {desc: 'Best in the Nordics (behind yr.no) · no key'}],
-    ['Open-Meteo', 'openmeteo', {desc: 'ECMWF or a model you pick · no key'}],
-    ['OpenWeatherMap', 'openweathermap', {desc: 'Popular general-purpose API, worldwide · needs a free key'}],
+    ['Open-Meteo', 'openmeteo', {desc: 'Worldwide, with a choice of models · no key'}],
+    ['OpenWeatherMap', 'openweathermap', {desc: 'Worldwide · needs a free key'}],
     ['Tomorrow.io', 'tomorrowio', {desc: 'Precise local forecasts, worldwide · needs a free key'}],
-    ['Weather Underground', 'wunderground', {desc: 'Crowd-sourced network of 250,000+ local stations · no key'}],
-    ['Yandex Weather', 'yandex', {desc: 'Best across Russia & CIS · needs a key'}]
+    ['Weather Underground', 'wunderground', {desc: '250,000+ personal weather stations · no key'}],
+    ['Yandex Weather', 'yandex', {desc: 'Best in Russia and the CIS · needs a key'}]
 ];
 
 // Tomorrow.io's credit, which its terms ask for where its data is picked: its rationale below,
@@ -32,25 +32,25 @@ var PROVIDER_OPTIONS = [
 var TOMORROWIO_CREDIT = 'Powered by <a target=\'_blank\' href=\'https://www.tomorrow.io\'>Tomorrow.io</a>.';
 
 // Per-provider "why it's best" note: the Provider's hintByValue, so only the picked provider's
-// rationale renders. The hinted-row wrap layout flows it around the trigger and gives it the full
-// row width below. The short tags are the options' descs (PROVIDER_OPTIONS).
+// rationale renders. The short tags are the options' descs (PROVIDER_OPTIONS).
 var PROVIDER_WHY = {
-    dwd: 'Germany\'s national weather service, with the most accurate forecasts in Germany and decent ones across Central Europe (ICON model). No API key needed.',
-    metno: 'The service behind yr.no. Best in the Nordics, with a 2.5 km model, and solid worldwide. No API key needed.',
-    openmeteo: 'Free, no API key. Uses ECMWF\'s global model, or the model you pick under Model.',
-    openweathermap: 'A popular general-purpose API with solid worldwide coverage. Needs a free API key on the One Call 3.0 plan.',
-    tomorrowio: 'Minute-by-minute forecasts for your exact location, worldwide, from its own machine-learning models and satellites. Needs a free API key. ' + TOMORROWIO_CREDIT,
-    wunderground: 'A crowd-sourced network of 250,000+ personal weather stations, with many readings close to you. Strongest in the US and Europe. No API key needed.',
-    yandex: 'Best across Russia and the CIS, using the Meteum machine-learning forecast. Needs an API key.'
+    dwd: 'Germany\'s national weather service. Most accurate in Germany, and good across Central Europe.',
+    metno: 'Norway\'s weather service, the one behind yr.no. Best in the Nordics, and solid worldwide.',
+    openmeteo: 'Uses ECMWF\'s worldwide model, or the one you select under Model.',
+    openweathermap: 'Solid worldwide. Needs a free API key with One Call API 3.0.',
+    tomorrowio: 'Precise local forecasts, worldwide. Needs a free API key. ' + TOMORROWIO_CREDIT,
+    wunderground: 'Uses personal weather stations, many of them close to you. Strongest in the US and Europe.',
+    yandex: 'Best in Russia and the CIS. Needs an API key.'
 };
 
 // Where a model's precipitation chance comes from (open-meteo-models.js chance), said under the
-// Model row while it is picked: only a chance of its own matches its amounts.
-var NO_AMOUNT = ' doesn\'t match its amounts, so it brings no ' + WORDS.rainAmount + '.';
+// Model row while it is picked: only a chance of its own matches its amounts, so a model without
+// one brings no amount.
+var NO_AMOUNT = 'It brings no ' + WORDS.rainAmount + ', because its ' + WORDS.rainChance + ' comes from ';
 var CHANCE_WHY = {
-    borrowed: 'Its ' + WORDS.rainChance + ' comes from ECMWF and' + NO_AMOUNT,
-    coarser: 'Its ' + WORDS.rainChance + ' comes from a coarser model and' + NO_AMOUNT,
-    none: 'It has no ' + WORDS.rainChance + ' of its own, so the watch takes ECMWF\'s. That' + NO_AMOUNT
+    borrowed: NO_AMOUNT + 'ECMWF.',
+    coarser: NO_AMOUNT + 'a coarser model.',
+    none: NO_AMOUNT + 'ECMWF.'
 };
 
 // The Model row's hint for each national model, the picked one's only (hintByValue): where it
@@ -63,7 +63,7 @@ openMeteoModels.MODELS.forEach(function (model) {
     var area = model.covers
         ? html.capitalize(model.covers) + ' only; elsewhere the watch uses '
             + openMeteoModels.modelRow(openMeteoModels.DEFAULT).name + '.'
-        : 'Beyond its area it blends into a wider model.';
+        : 'Outside its area, a wider model takes over.';
     MODEL_WHY[model.id] = area + (CHANCE_WHY[model.chance] ? ' ' + CHANCE_WHY[model.chance] : '');
 });
 
@@ -95,6 +95,22 @@ var WEATHER_ROW = {
     label: 'Weather',
     hintFrom: {resolver: 'weatherSourcesSummary'},
     attentionFrom: {resolver: 'keyAttention', args: {picker: 'provider'}}
+};
+
+// How the feels-like is worked out, whichever provider it comes from. Phone-side only
+// (feels-like.js; fetch-cycle.js hands it to the provider with each fetch) and part of
+// renderSignature, so a change fetches again.
+var FEELS_ROW = {
+    type: 'segmented',
+    messageKey: 'feelsFormula',
+    label: 'Feels-like formula',
+    defaultValue: 'provider',
+    options: [['Provider', 'provider'], ['Steadman', 'steadman']],
+    hintByValue: {
+        provider: 'The value your provider sends. In mild weather, it can equal the temperature. '
+            + 'Providers without one use Steadman.',
+        steadman: 'Worked out from temperature, humidity, and wind in any weather.'
+    }
 };
 
 // The pickers of the Weather dialog's Other sources list, which have no rows of their own: the
@@ -135,14 +151,15 @@ var CALLS_LINE = {
 
 /**
  * The Weather dialog's sections. The dialog, opened by the Weather row (WEATHER_ROW): the
- * Provider, which serves the forecast, Open-Meteo's Model, the notes and the key row; then Other
+ * Provider, which serves the forecast, Open-Meteo's Model, the notes, the key row and the
+ * feels-like formula; then Other
  * sources, the values that come from another source than the Provider (block weatherOtherSources,
  * weather-sources-page.js). Every
  * list opens as a sheet over the dialog (engine renderPickSheet).
  * Then the pickers' own section (SOURCE_PICKERS), which has no rows: the list opens them over
  * the dialog. Never opened as a dialog itself (sheetOnly): the values hydrate and serialize with
  * the blob, as graphStyleKeys does for New graph.
- * @param {function(string, ?Object): Object} keyRow schema.js keyRow: the row under a picker
+ * @param {function(string, ?Object): Object} keyRow data-sources-schema.js keyRow: the row under a picker
  *   that opens its key's dialog.
  * @returns {Object[]} Schema sections (sheetOnly).
  */
@@ -177,7 +194,7 @@ function dialogSections(keyRow) {
             style: 'info',
             joinPrevious: true,
             textFrom: {resolver: 'keyMissingNote', args: {picker: 'provider'}}
-        }, keyRow('provider', null), {type: 'subheader', text: 'Other sources'}]
+        }, keyRow('provider', null), FEELS_ROW, {type: 'subheader', text: 'Other sources'}]
     }, {
         sheetOnly: true,
         sheetId: 'weatherSourcePickers',
@@ -187,4 +204,4 @@ function dialogSections(keyRow) {
 }
 
 module.exports = { TOMORROWIO_CREDIT: TOMORROWIO_CREDIT, PROVIDER_OPTIONS: PROVIDER_OPTIONS, PROVIDER_WHY: PROVIDER_WHY,
-    WEATHER_ROW: WEATHER_ROW, SOURCE_PICKERS: SOURCE_PICKERS, CALLS_LINE: CALLS_LINE, dialogSections: dialogSections };
+    WEATHER_ROW: WEATHER_ROW, CALLS_LINE: CALLS_LINE, dialogSections: dialogSections };

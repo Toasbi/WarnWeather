@@ -14,7 +14,7 @@
  * - Any provider/location, radar-provider/mode, or render-signature change
  *   makes the watch's current data (or chart) wrong: drop the last-sent
  *   weather caches (needsRefetch) and force a fetch.
- * - The "Force weather fetch" toggle forces a fetch on its own, and drops the forecast
+ * - The "Update weather on save" toggle forces a fetch on its own, and drops the forecast
  *   snapshots (dropSnapshots), so that fetch asks every provider again as the toggle's
  *   hint says; every other forced fetch may reuse this refresh slot's answers
  *   (weather/domain/forecast-snapshot.js).
@@ -38,7 +38,7 @@
  *     (limited)" and "Rainbow (own key)" are two of its values), radarMode or radarSky
  *     changed.
  *   {boolean} renderSettingsChanged renderSignature() differs across the save.
- *   {boolean} fetchToggle The one-shot "Force weather fetch" toggle.
+ *   {boolean} fetchToggle The one-shot "Update weather on save" toggle.
  *   {boolean} acked OK on a notice's warning rode the save (the settings page's warnings
  *     list: notices/adapter/warnings-store.js acknowledge), or went over the page's line to
  *     the phone at this visit (warnings-store.js takeLineNotices).

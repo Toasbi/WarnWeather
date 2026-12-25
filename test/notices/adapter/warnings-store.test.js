@@ -76,8 +76,8 @@ test('the page is handed the warnings that hold, and the phone keeps a record of
 
 test('a notice is a warning, and OK on it takes its line off the watch', () => {
   localStorage.clear();
-  notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', html: '', since: 100 });
-  notices.add({ key: 'ratelimit', type: 'info', provider: 'Open-Meteo', html: '', since: 200 });
+  notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', since: 100 });
+  notices.add({ key: 'ratelimit', type: 'info', provider: 'Open-Meteo', since: 200 });
   assert.deepEqual(open({ provider: 'openmeteo' }).map((w) => [w.id, w.since]), [['rateLimit', 200], ['location', 100]]);
 
   const done = warningsStore.acknowledge('location=s~rateLimit=s');
@@ -93,8 +93,8 @@ test('a notice is a warning, and OK on it takes its line off the watch', () => {
 
 test('the page\'s line brings each word as it is tapped: kept at once, the watch\'s line pushed where one went', () => {
   localStorage.clear();
-  notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', html: '', since: 100 });
-  notices.add({ key: 'ratelimit', type: 'info', provider: 'Open-Meteo', html: '', since: 200 });
+  notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', since: 100 });
+  notices.add({ key: 'ratelimit', type: 'info', provider: 'Open-Meteo', since: 200 });
   open({ provider: 'openmeteo' });
   let pushed = 0;
   const handle = warningsStore.pageAckHandler(() => { pushed += 1; });
@@ -115,7 +115,7 @@ test('the page\'s line brings each word as it is tapped: kept at once, the watch
     [['rateLimit', true], ['location', true]], 'under Seen at the next open, with no Save');
   assert.deepEqual(warningsStore.acknowledge('location=s~rateLimit=s'), { notices: [], hadWatchLine: false },
     'the Save return brings them again: nothing more');
-  notices.add({ key: 'coverage', type: 'error', provider: 'Open-Meteo', html: '', since: 300 });
+  notices.add({ key: 'coverage', type: 'error', provider: 'Open-Meteo', since: 300 });
   open({ provider: 'openmeteo' });
   handle({ type: 'warningsAck', ack: 'coverage=s' }, (reply) => answers.push(reply));
   open({ provider: 'openmeteo' });
@@ -129,7 +129,7 @@ test('telemetry is told the list the page would get now, and nothing is kept for
   const off = { pebble: {} };
   const options = (over) => Object.assign({ settings: SLOTTED, watchInfo: { platform: 'basalt' }, keySources: keySources,
     providerName: 'Open-Meteo', countdownWaits: {}, pebble: pebble([STOCKS]), now: 5000 }, over || {});
-  notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', html: '', since: 100 });
+  notices.add({ key: 'location', type: 'error', watch: 'No location access', reason: 'refused', since: 100 });
   const listed = warningsStore.listNow(options(off));
   assert.equal(store[KEYS.WARNINGS_KEY], undefined, 'no record kept for it');
   assert.deepEqual(listed.map((w) => [w.id, w.kind]), [['pluginsOff', 'pluginsOff'], ['location', 'location']],

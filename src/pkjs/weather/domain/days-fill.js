@@ -155,7 +155,6 @@ function holds(fill) {
 module.exports = {
     EASE_HOURS: EASE_HOURS,
     SERIES: SERIES,
-    EASED: EASED,
     ownEnd: ownEnd,
     stopsShort: stopsShort,
     easeAt: easeAt,

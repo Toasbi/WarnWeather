@@ -214,7 +214,7 @@ _Static_assert(THRESH_CONDITION == THRESH_BOLD_AREA_KINDS
 _Static_assert(THRESH_CONDITION_BOLD_SHIFT > 2
                && THRESH_PLUGIN_VALUE_BOLD_SHIFT == THRESH_CONDITION_BOLD_SHIFT + 2
                && THRESH_PLUGIN_VALUE_BOLD_SHIFT + 2 <= 8,
-               "the two cells sit side by side above the rain look and Replaces the slot bits");
+               "the two cells sit side by side above the rain look and Replace slot text bits");
 _Static_assert(THRESH_BATTERY_OFFSET == THRESH_ALERTS_OFFSET + 1
                && THRESH_WARN_LOOK_OFFSET == THRESH_BATTERY_OFFSET + 1,
                "the rain look and the Battery byte sit side by side, the warn look right behind");
@@ -299,7 +299,7 @@ void status_threshold_normalize(uint8_t blob[THRESH_SETTINGS_BYTES], int stored_
 int status_threshold_rain_display(const uint8_t blob[THRESH_SETTINGS_BYTES]);
 
 // Bit 2 of the alerts byte: the rain alert takes the place of the slot on its side while
-// it shows (the Rain alert dialog's "Replaces the slot", on by default). 3.2.0 set it for
+// it shows (the Rain alert dialog's "Replace slot text", on by default). 3.2.0 set it for
 // every weather alert; the metric alerts now always sit beside their slot.
 #define THRESH_RAIN_REPLACE_BIT 4u
 

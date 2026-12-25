@@ -144,7 +144,7 @@ test('the backfilled legacy values are what a blob without the keys already rend
   const legacy = claySettings.upgradeBackfill();
   assert.strictEqual(legacy.windSlotUnit, slotText.unitEnabled({}, 'windSlotUnit'));
   assert.strictEqual(legacy.gustSlotUnit, slotText.unitEnabled({}, 'gustSlotUnit'));
-  // An absent Value selection prints Now alone, as 'current' does.
+  // An absent Shows pick prints Now alone, as 'current' does.
   const payload = { WIND_TREND_UINT8: [12], WIND_DAY_PEAKS: [30, 0, 10] };
   assert.deepEqual(wireUnits.dayMaxShown('wind', payload, {}),
     wireUnits.dayMaxShown('wind', payload, { windSlotDisplay: legacy.windSlotDisplay }));
@@ -551,7 +551,7 @@ test('boot-only dev-config keys never persist into the settings blob', () => {
   // The denylist had drifted before: four boot-only keys (the update-check trio
   // and devPhoneBattery) leaked into the persisted blob, where they stayed even
   // after being deleted from dev-config.js. Pin every known boot-only key.
-  const store = installFakeStorage();
+  installFakeStorage();
   delete require.cache[require.resolve('../../../src/pkjs/settings/adapter/clay-settings')];
   const claySettings = require('../../../src/pkjs/settings/adapter/clay-settings');
   claySettings.seedDefaults(COLORS);
@@ -559,8 +559,6 @@ test('boot-only dev-config keys never persist into the settings blob', () => {
     clearPkjsStorageOnBoot: true,
     forceShowReleaseNotificationOnBoot: '1.0.0',
     maxNotifiedVersion: '1.0.0',
-    resetV134WeekendHolidayColorMigration: true,
-    resetV140HolidayRegionKeyMigration: true,
     resetUpdateNotifiedVersion: true,
     forceUpdateCheckOnBoot: true,
     overrideLatestStoreVersions: ['9.9.9'],
@@ -570,9 +568,8 @@ test('boot-only dev-config keys never persist into the settings blob', () => {
   const blob = claySettings.read();
   assert.equal(blob.provider, 'dwd');
   ['clearPkjsStorageOnBoot', 'forceShowReleaseNotificationOnBoot', 'maxNotifiedVersion',
-    'resetV134WeekendHolidayColorMigration', 'resetV140HolidayRegionKeyMigration',
-    'resetUpdateNotifiedVersion', 'forceUpdateCheckOnBoot',
-    'overrideLatestStoreVersions', 'devPhoneBattery'].forEach((k) => {
+    'resetUpdateNotifiedVersion', 'forceUpdateCheckOnBoot', 'overrideLatestStoreVersions',
+    'devPhoneBattery'].forEach((k) => {
     assert.ok(!(k in blob), k + ' must stay boot-only, never persisted');
   });
 });
